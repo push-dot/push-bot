@@ -1,9 +1,8 @@
 use crate::features::bots::{color_of, palette_of, Palette};
 use crate::shared::api::contract::{BotDetail, BotKind};
+use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::ink::{ink_for, theme_ink};
 use crate::shared::utils::text::keep_hangul_words;
-
-const PUSH_GREETING: &str = "안녕하세요. Push Bot이에요. 공고 찾기부터 서류, 지원까지 함께 챙길게요. 무엇부터 할까요?";
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ChatHeader {
@@ -28,18 +27,19 @@ pub fn spoken_name(name: &str) -> String {
     }
 }
 
-pub fn greeting_of(bot: &BotDetail) -> String {
+pub fn greeting_of(language: &str, bot: &BotDetail) -> String {
     if bot.bot.kind == BotKind::Push {
-        return PUSH_GREETING.into();
+        return catalog_text(language, "chat.header.pushGreeting", &[]);
     }
     let posting = match bot.posting.as_ref().map(|p| p.title.as_str()).filter(|t| !t.is_empty()) {
-        Some(title) => format!("{title} 공고를 기준으로 서류를 챙길게요. "),
+        Some(title) => catalog_text(language, "chat.header.postingContext", &[("title", title)]),
         None => String::new(),
     };
-    format!("안녕하세요. {}이에요. {posting}무엇부터 할까요?", spoken_name(&bot.bot.display_name))
+    let name = spoken_name(&bot.bot.display_name);
+    catalog_text(language, "chat.header.greeting", &[("name", &name), ("posting", &posting)])
 }
 
-pub fn header_of(bot: &BotDetail) -> ChatHeader {
+pub fn header_of(language: &str, bot: &BotDetail) -> ChatHeader {
     let spoken = spoken_name(&bot.bot.display_name);
     let palette = palette_of(match bot.bot.kind {
         BotKind::Company => Some(color_of(bot.bot.color)),
@@ -55,10 +55,10 @@ pub fn header_of(bot: &BotDetail) -> ChatHeader {
         palette,
         name: bot.bot.display_name.clone(),
         kind: bot.bot.kind,
-        profile_label: format!("{spoken} 프로필 보기"),
-        placeholder: format!("{spoken}에게 물어보기"),
-        clear_title: format!("{spoken}과 나눈 대화를 지울까요?"),
-        delete_title: format!("{spoken}을 삭제할까요?"),
-        greeting: keep_hangul_words(&greeting_of(bot)),
+        profile_label: catalog_text(language, "chat.header.profileLabel", &[("name", &spoken)]),
+        placeholder: catalog_text(language, "chat.header.placeholder", &[("name", &spoken)]),
+        clear_title: catalog_text(language, "chat.header.clearTitle", &[("name", &spoken)]),
+        delete_title: catalog_text(language, "chat.header.deleteTitle", &[("name", &spoken)]),
+        greeting: keep_hangul_words(&greeting_of(language, bot)),
     }
 }

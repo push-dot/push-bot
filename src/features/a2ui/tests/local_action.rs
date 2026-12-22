@@ -41,13 +41,13 @@ fn open_review_opens_the_diff_lines_the_surface_carries_else_the_document(versio
     let review = LocalAction::OpenReview {
         document_id: "00000000-0000-4000-8000-00000000d0c1".into(),
     };
-    let LocalEffect::OpenReview { lines } = local_effect(&edit, &review, &idle(None)) else {
+    let LocalEffect::OpenReview { lines } = local_effect("ko", &edit, &review, &idle(None)) else {
         panic!("no review")
     };
     assert_eq!(lines.iter().map(|l| l.sign.as_str()).collect::<Vec<_>>(), ["", "-", "+", ""]);
     let profile = fixture_of("result-profile", version);
     assert_eq!(
-        local_effect(&profile, &LocalAction::OpenReview { document_id: "d9".into() }, &idle(None)),
+        local_effect("ko", &profile, &LocalAction::OpenReview { document_id: "d9".into() }, &idle(None)),
         LocalEffect::OpenDocument { document_id: "d9".into() }
     );
 }
@@ -56,25 +56,25 @@ fn result_actions_follow_the_document_and_the_chat_state(version: A2uiVersion) {
     let failed = fixture_of("result-save-failed", version);
     let retry = result(A2uiResultActionId::RetrySave);
     assert_eq!(
-        local_effect(&failed, &retry, &idle(Some(&failed.surface_id))),
+        local_effect("ko", &failed, &retry, &idle(Some(&failed.surface_id))),
         LocalEffect::Send {
             text: "내 서류에 저장해 줘".into()
         }
     );
-    assert_eq!(local_effect(&failed, &retry, &idle(Some("newer"))), LocalEffect::None);
+    assert_eq!(local_effect("ko", &failed, &retry, &idle(Some("newer"))), LocalEffect::None);
     let busy = LocalContext {
         busy: true,
         newest_result_surface_id: Some(failed.surface_id.clone()),
     };
-    assert_eq!(local_effect(&failed, &retry, &busy), LocalEffect::None);
+    assert_eq!(local_effect("ko", &failed, &retry, &busy), LocalEffect::None);
     assert_eq!(
-        local_effect(&fixture_of("result-profile", version), &result(A2uiResultActionId::View), &idle(None)),
+        local_effect("ko", &fixture_of("result-profile", version), &result(A2uiResultActionId::View), &idle(None)),
         LocalEffect::OpenDocument {
             document_id: "00000000-0000-4000-8000-00000000d0c2".into()
         }
     );
     assert_eq!(
-        local_effect(&fixture_of("paper", version), &result(A2uiResultActionId::Convert), &idle(None)),
+        local_effect("ko", &fixture_of("paper", version), &result(A2uiResultActionId::Convert), &idle(None)),
         LocalEffect::None
     );
 }
@@ -83,7 +83,7 @@ fn apply_names_the_company_from_its_button_label(version: A2uiVersion) {
     assert_eq!(apply_company(Some("모아페이에 바로 지원하기")).as_deref(), Some("모아페이"));
     assert_eq!(apply_company(Some("지원하기")), None);
     assert_eq!(
-        local_effect(&fixture_of("result", version), &result(A2uiResultActionId::Apply), &idle(None)),
+        local_effect("ko", &fixture_of("result", version), &result(A2uiResultActionId::Apply), &idle(None)),
         LocalEffect::Send {
             text: "모아페이에 바로 지원해 줘".into()
         }
@@ -93,24 +93,24 @@ fn apply_names_the_company_from_its_button_label(version: A2uiVersion) {
 fn share_plan_posting_and_change_pass_on_what_the_view_needs(version: A2uiVersion) {
     let paper = fixture_of("paper", version);
     assert_eq!(
-        local_effect(&paper, &LocalAction::Share { document_id: "d1".into() }, &idle(None)),
+        local_effect("ko", &paper, &LocalAction::Share { document_id: "d1".into() }, &idle(None)),
         LocalEffect::Share {
             document_id: "d1".into(),
             name: Some("김푸시".into())
         }
     );
-    assert_eq!(local_effect(&paper, &LocalAction::OpenPlan, &idle(None)), LocalEffect::OpenPlan);
+    assert_eq!(local_effect("ko", &paper, &LocalAction::OpenPlan, &idle(None)), LocalEffect::OpenPlan);
     assert_eq!(
-        local_effect(&paper, &LocalAction::OpenPosting { posting_id: "p1".into() }, &idle(None)),
+        local_effect("ko", &paper, &LocalAction::OpenPosting { posting_id: "p1".into() }, &idle(None)),
         LocalEffect::OpenPosting { posting_id: "p1".into() }
     );
     let sections = fixture_of("choice-sections", version);
     assert_eq!(
-        local_effect(&sections, &LocalAction::Change { option_id: "m_file".into() }, &idle(None)),
+        local_effect("ko", &sections, &LocalAction::Change { option_id: "m_file".into() }, &idle(None)),
         LocalEffect::Change { label: "이력서.pdf".into() }
     );
     assert_eq!(
-        local_effect(&sections, &LocalAction::Change { option_id: "nope".into() }, &idle(None)),
+        local_effect("ko", &sections, &LocalAction::Change { option_id: "nope".into() }, &idle(None)),
         LocalEffect::None
     );
 }

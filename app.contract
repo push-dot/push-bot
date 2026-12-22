@@ -41,6 +41,7 @@ shape Opened
 shape DeviceTime
   utcOffset: number
   timeZone: string
+  resolvedLocale: string
 
 shape Access
   kind: AccessKind
@@ -184,7 +185,8 @@ component PushBot
     setScheme(theme)
   resource delivery = exactDelivery() as shape AppDelivery
   derive appVersion = delivery.version == "" ? "1.0.0" : delivery.version
-  resource access = access(appVersion, delivery.buildNumber) as shape Access
+  resource deviceTime = exactTime() as shape DeviceTime
+  resource access = access(appVersion, delivery.buildNumber, deviceTime.resolvedLocale) as shape Access
   resource siteActions = siteActions() as shape SiteActions
   resource gate = legalGate() as shape LegalGate
   task watchGate when access.kind == "admitted"
@@ -221,11 +223,11 @@ component PushBot
     match crashSent
       case some(r)
         if r.phase == "sent"
-          crashToast = "보내 주셔서 고마워요"
+          crashToast = t("crash.thanks")
           crashToastSeq = crashToastSeq + 1
           closeCrashReport()
         else if r.phase == "retry"
-          crashToast = "잠시 뒤에 다시 보낼게요"
+          crashToast = t("crash.retryNotice")
           crashToastSeq = crashToastSeq + 1
           closeCrashReport()
         else if r.phase == "invalid"
@@ -355,7 +357,6 @@ component PushBot
   action sessionChanged
     refresh access
     refresh gate
-  resource deviceTime = exactTime() as shape DeviceTime
   mutation offsetSet as shape Done
   task syncOffset key=deviceTime.utcOffset
     after(1, sendOffset)
@@ -467,7 +468,7 @@ component PushBot
                     if e.name == "materials" and not searching
                       MaterialsHeader()
                     else if e.name == "bots" and not searching
-                      HomeNativeHeader(label=(me.name != "" ? me.name : "계정"), initial=me.initial, onAccount=follow(path("my")), onNew=follow(path("newBot")))
+                      HomeNativeHeader(label=(me.name != "" ? me.name : t("my.account")), initial=me.initial, onAccount=follow(path("my")), onNew=follow(path("newBot")))
                     else if e.name == "chat" and findChat
                       ChatFindHeader(back=back)
                     else if e.name == "chat"
@@ -479,7 +480,7 @@ component PushBot
                     else if e.name == "materials" or e.name == "bots"
                       text "" display="none"
                     else if e.name == "docView"
-                      DocViewHeader(title=(not docHead.found ? "서류 보기" : e.params.kind == "file" or docHead.hasPosting or docHead.isCopy ? docHead.title : "지원용 프로필"), found=docHead.found, menu=(e.params.kind == "file" or docHead.hasPosting), shareDisabled=pending(docSaved), back=back, share=shareDoc)
+                      DocViewHeader(title=(not docHead.found ? t("documents.viewTitle") : e.params.kind == "file" or docHead.hasPosting or docHead.isCopy ? docHead.title : t("documents.applicationProfile")), found=docHead.found, menu=(e.params.kind == "file" or docHead.hasPosting), shareDisabled=pending(docSaved), back=back, share=shareDoc)
                     else if e.name == "docVersions"
                       TitleHeader(title=t("materials.versions.title"), testId="versions-title")
                     else if e.name == "docVersionDiff"
@@ -489,13 +490,13 @@ component PushBot
                     else if e.name == "newBot"
                       NewBotHeader(organizing=organizingNewBot, back=back, setOrganizing=setOrganizingNewBot)
                     else if e.name == "linkAdd"
-                      ModalTitleHeader(title="링크 추가", titleId="link-title", closeId="link-close", back=back)
+                      ModalTitleHeader(title=t("documents.addLink"), titleId="link-title", closeId="link-close", back=back)
                     else if e.name == "docRename"
-                      ModalTitleHeader(title="서류 이름 바꾸기", titleId="doc-rename-title", closeId="doc-rename-close", back=back)
+                      ModalTitleHeader(title=t("documents.rename"), titleId="doc-rename-title", closeId="doc-rename-close", back=back)
                     else if e.name == "evidenceEdit"
-                      ModalTitleHeader(title="경력 고치기", titleId="evidence-edit-title", closeId="evidence-edit-close", back=back)
+                      ModalTitleHeader(title=t("profile.careerEdit"), titleId="evidence-edit-title", closeId="evidence-edit-close", back=back)
                     else if e.name == "chatPick"
-                      ModalTitleHeader(title="자료 고르기", titleId="pick-title", closeId="pick-close", back=back)
+                      ModalTitleHeader(title=t("documents.pick"), titleId="pick-title", closeId="pick-close", back=back)
                     else if e.name == "quickAll" or (e.name == "quickStart" and isQuickInput(e.params.qs))
                       QuickHeader(botId=e.params.botId, qs=e.params.qs, back=back)
                     else if e.name == "chatReview"
@@ -509,57 +510,57 @@ component PushBot
                     else if e.name == "code"
                       CodeHeader(open=openCode)
                     else if e.name == "codePlugins"
-                      ModalTitleHeader(title="플러그인", titleId="code-plugins-title", closeId="code-plugins-close", back=back)
+                      ModalTitleHeader(title=t("code.plugins.title"), titleId="code-plugins-title", closeId="code-plugins-close", back=back)
                     else if e.name == "codeModel"
-                      ModalTitleHeader(title="모델", titleId="code-model-title", closeId="code-model-close", back=back)
+                      ModalTitleHeader(title=t("code.model.title"), titleId="code-model-title", closeId="code-model-close", back=back)
                     else if e.name == "codePublish"
-                      ModalTitleHeader(title="변경 사항", titleId="code-publish-title", closeId="code-publish-close", back=back)
+                      ModalTitleHeader(title=t("code.publish.title"), titleId="code-publish-title", closeId="code-publish-close", back=back)
                     else if e.name == "codeAttach"
-                      ModalTitleHeader(title="첨부", titleId="code-attach-title", closeId="code-attach-close", back=back)
+                      ModalTitleHeader(title=t("code.attach.title"), titleId="code-attach-title", closeId="code-attach-close", back=back)
                     else if e.name == "session"
-                      CodeSessionHeader(title=(e.params.sessionId == "new" ? "새 세션" : "Code"), back=back)
+                      CodeSessionHeader(title=(e.params.sessionId == "new" ? t("code.session.new") : "Code"), back=back)
                     else if e.name == "applications"
-                      TitleHeader(title="지원 내역", testId="title-applications")
+                      TitleHeader(title=t("applications.title"), testId="title-applications")
                     else if e.name == "my"
                       MyHeader(open=follow)
                     else if e.name == "profileSection"
-                      TitleHeader(title=(e.params.section == "home" ? "내 프로필" : e.params.section == "view" ? "기본 프로필" : e.params.section == "basic" ? "기본 정보" : e.params.section == "intro" ? "소개" : e.params.section == "career" ? "경력" : "기술 스택"), testId=(e.params.section == "home" ? "title-my-profile-home" : e.params.section == "view" ? "title-my-profile" : "title-my-profile-edit"))
+                      TitleHeader(title=(e.params.section == "home" ? t("my.profile") : e.params.section == "view" ? t("profile.base") : e.params.section == "basic" ? t("profile.basic") : e.params.section == "intro" ? t("profile.intro") : e.params.section == "career" ? t("profile.career") : t("profile.skills")), testId=(e.params.section == "home" ? "title-my-profile-home" : e.params.section == "view" ? "title-my-profile" : "title-my-profile-edit"))
                     else if e.name == "plan"
-                      TitleHeader(title="플랜", testId="title-my-plan")
+                      TitleHeader(title=t("billing.plan"), testId="title-my-plan")
                     else if e.name == "usage"
-                      TitleHeader(title="사용량", testId="title-my-usage")
+                      TitleHeader(title=t("billing.usage"), testId="title-my-usage")
                     else if e.name == "memory"
-                      TitleHeader(title="기억", testId="title-my-memories")
+                      TitleHeader(title=t("my.memories"), testId="title-my-memories")
                     else if e.name == "account"
-                      TitleHeader(title="계정", testId="title-my-account")
+                      TitleHeader(title=t("my.account"), testId="title-my-account")
                     else if e.name == "notifications"
                       TitleHeader(title=t("settings.notifications.title"), testId="title-my-notifications")
                     else if e.name == "theme"
-                      TitleHeader(title="테마", testId="title-my-theme")
+                      TitleHeader(title=t("my.theme"), testId="title-my-theme")
                     else if e.name == "vault"
-                      TitleHeader(title="로그인 정보", testId="title-my-vault")
+                      TitleHeader(title=t("my.vault"), testId="title-my-vault")
                     else if e.name == "connections"
-                      TitleHeader(title="연결", testId="title-my-connections")
+                      TitleHeader(title=t("my.connections"), testId="title-my-connections")
                     else if e.name == "deleteAccount"
-                      TitleHeader(title="회원 탈퇴", testId="title-my-delete")
+                      TitleHeader(title=t("my.deleteAccount"), testId="title-my-delete")
                     else if e.name == "terms" and e.params.section == "paidService"
-                      TitleHeader(title="유료 서비스 이용약관", testId="title-my-legal")
+                      TitleHeader(title=t("my.paidTerms"), testId="title-my-legal")
                     else if e.name == "terms" and e.params.section == "privacyPolicy"
-                      TitleHeader(title="개인정보 처리방침", testId="title-my-legal")
+                      TitleHeader(title=t("my.privacy"), testId="title-my-legal")
                     else if e.name == "terms" and e.params.section == "termsOfService"
-                      TitleHeader(title="서비스 이용약관", testId="title-my-legal")
+                      TitleHeader(title=t("my.terms"), testId="title-my-legal")
                     else if e.name == "terms" and e.params.section == "marketingConsent"
-                      TitleHeader(title="혜택·이벤트 알림 수신 동의", testId="title-my-legal")
+                      TitleHeader(title=t("my.marketingTerms"), testId="title-my-legal")
                     else if e.name == "terms" and e.params.section == "openSourceLicenses"
-                      TitleHeader(title="오픈소스 라이선스", testId="title-my-legal")
+                      TitleHeader(title=t("my.licenses"), testId="title-my-legal")
                     if isCrashReport(e.name)
                       CrashReportSheet(appVersion=crash.appVersion, build=crash.build, osVersion=crash.osVersion, message=crash.message, stackPreview=crash.stackPreview, diagnostics=crash.diagnostics, canSend=crash.canSend, busy=pending(crashSent), notice=crash.notice, send=sendCrash, dismiss=dismissCrash, close=back)
                     else if e.name == "notfound"
                       column flex=1 min-height=0 align-items="center" justify-content="center" gap=12 padding="0 24px" testId="notfound-screen"
-                        text "페이지를 찾을 수 없어요" role="heading" aria-level=1 class=h3 color="push.t1" text-align="center" testId="notfound-title"
-                        text "주소가 바뀌었거나 없는 페이지예요." class=b2 color="push.t3" text-align="center" testId="notfound-body"
+                        text t("notFound.title") role="heading" aria-level=1 class=h3 color="push.t1" text-align="center" testId="notfound-title"
+                        text t("notFound.body") class=b2 color="push.t3" text-align="center" testId="notfound-body"
                         button press=goHome min-height=44 padding="8px 20px" border-radius=22 background-color="push.fill" display="flex" align-items="center" justify-content="center" -exact-press-scale=0.97 testId="notfound-home"
-                          text "홈으로" class=c1 font-size="0.875rem" line-height="1.5rem" font-weight=700 color="push.t1"
+                          text t("notFound.home") class=c1 font-size="0.875rem" line-height="1.5rem" font-weight=700 color="push.t1"
                     else if ownsChat(e.name)
                       ChatScreens(route=e.name, botId=e.params.botId, qs=e.params.qs, requestId=e.params.requestId, at=searchParam(e, "at"), sessionChanged=sessionChanged, back=back, open=follow, openCodeSession=openCodeSession, openPlanScreen=openPlanScreen, plan=chatPlan.plan, swap=swap, active=(top(nav).name == e.name), askPush=askPush, pushState=pushPermission.state, pushPrompted=pushPrompted, markPushPrompted=markPushPrompted, onFind=setFinding, finding=findChat, findQuery=findQuery, editFind=editFinding, findWant=findWant, findOrdinal=findOrdinal, findCount=findHitIds.length, findLabel=findLabel, olderFind=olderFinding, newerFind=newerFinding, quickSendSeq=quickSendSeq, quickSendGo=quickSendGo, quickSendBot=quickSendBot, quickSendQs=quickSendQs, noteQuickSend=noteQuickSend, consumeQuickSend=consumeQuickSend)
                     else if ownsBots(e.name)
@@ -601,8 +602,8 @@ component UpdateRequiredScreen
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" testId="screen-update-required"
       column flex=1 min-height=0 align-items="center" justify-content="center" gap=12 padding="0 24px"
-        text "업데이트가 필요해요" role="heading" aria-level=1 class=h1 font-size="1.5rem" letter-spacing=-0.72 line-height="2rem" text-align="center" testId="update-required-title"
-        text "새 버전으로 업데이트하면 계속 쓸 수 있어요." class=b2 color="push.t2" text-align="center" testId="update-required-body"
+        text t("update.required.title") role="heading" aria-level=1 class=h1 font-size="1.5rem" letter-spacing=-0.72 line-height="2rem" text-align="center" testId="update-required-title"
+        text t("update.required.body") class=b2 color="push.t2" text-align="center" testId="update-required-body"
       column padding="14px 16px 24px"
         button press=update appearance="none" display="flex" align-items="center" justify-content="center" min-height=56 border-radius=28 background-color="push.ac" testId="update-required-cta"
-          text "업데이트하기" class=button color="push.onFill"
+          text t("update.required.action") class=button color="push.onFill"

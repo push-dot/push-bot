@@ -8,6 +8,7 @@ answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1" w
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [], "page": {"nextCursor": null, "hasMore": false}, "live": null}
 
 test "the first finished Bot answer offers notifications once, and 나중에 closes it"
+  locale "ko-KR"
   answer source pushPermissionState with {"available": true, "state": "prompt"}
   answer source subscribePush with {"apple": {"deviceToken": "aa", "appId": "app.push.bot", "installationId": "i1"}, "android": null}
   at "/bots/b1"

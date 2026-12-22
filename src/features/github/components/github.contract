@@ -24,4 +24,4 @@ shape GitHubRepos
   items: GitHubRepo[]
   error: string
 
-fn githubUserLine(accountLogin: string, userAuthorized: bool, userLogin: string): string = userAuthorized and userLogin != "" and userLogin != accountLogin ? `${userLogin} 계정으로 인증됨` : ""
+fn githubUserLine(accountLogin: string, userAuthorized: bool, userLogin: string): string = userAuthorized and userLogin != "" and userLogin != accountLogin ? t("github.authorizedAs", login=userLogin) : ""

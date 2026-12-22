@@ -1,8 +1,7 @@
-use crate::features::my::constants::FAILED_MEMORY_UPDATE;
-use crate::features::my::utils::failed_text;
+use crate::features::my::utils::failed_text_in;
+use crate::shared::utils::catalog::catalog_text;
 
 pub const MEMORY_DRAFT_MAX: usize = 300;
-pub const SAVED_TOAST: &str = "저장됐어요";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MemoryRow {
@@ -60,6 +59,10 @@ impl MemoryEditState {
 }
 
 pub fn reduce(state: &MemoryEditState, event: &MemoryEditEvent) -> MemoryEditState {
+    reduce_in("ko", state, event)
+}
+
+pub fn reduce_in(language: &str, state: &MemoryEditState, event: &MemoryEditEvent) -> MemoryEditState {
     let mut next = state.clone();
     match event {
         MemoryEditEvent::Edit { id, text, updated_at } => {
@@ -109,14 +112,14 @@ pub fn reduce(state: &MemoryEditState, event: &MemoryEditEvent) -> MemoryEditSta
         MemoryEditEvent::Saved { updated_at } => {
             next.saving = false;
             if updated_at.is_empty() {
-                next.error = failed_text(FAILED_MEMORY_UPDATE);
+                next.error = failed_text_in(language, "my.failed.memoryUpdate");
             } else {
                 next.editing.clear();
                 next.original = next.draft.clone();
                 next.original_updated_at = updated_at.clone();
                 next.conflict = None;
                 next.error.clear();
-                next.toast = SAVED_TOAST.into();
+                next.toast = catalog_text(language, "memories.saved", &[]);
             }
         }
         MemoryEditEvent::SaveFailed { error } => {

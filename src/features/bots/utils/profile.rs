@@ -1,9 +1,6 @@
 use super::bot::{to_bot, Bot};
-use crate::features::bots::constants::{
-    ALLOWED_COUNT, ALLOWED_ROW, ALLOWED_TAIL, ALWAYS, COLOR_ROW, COMPANIES_ROW, COUNT, DAY, DEADLINE_TAIL, DELETE_ROW, FIT_LABEL, MATERIALS_LABEL, MONTH,
-    NOTIFY_LABEL, POSTING_LABEL, SITE_COMPANY, SITE_POSTING,
-};
 use crate::shared::api::contract::{BotDetail, BotKind};
+use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::time::{Local, Zone};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -74,16 +71,18 @@ pub struct ProfileGroupsInput {
     pub allowed_count: f64,
 }
 
-pub fn allowed_line(at: &Local, kind: &str) -> String {
-    let day = format!("{}{MONTH}{}{DAY}{ALLOWED_TAIL}", at.month, at.day);
+pub fn allowed_line(language: &str, at: &Local, kind: &str) -> String {
+    let month = at.month.to_string();
+    let day = at.day.to_string();
+    let day = catalog_text(language, "bot.allowed.date", &[("m", &month), ("d", &day)]);
     match kind {
-        "posting" => format!("{day} · {SITE_POSTING}"),
-        "company" => format!("{day} · {SITE_COMPANY}"),
+        "posting" => format!("{day} · {}", catalog_text(language, "bot.site.posting", &[])),
+        "company" => format!("{day} · {}", catalog_text(language, "bot.site.company", &[])),
         _ => day,
     }
 }
 
-pub fn to_profile(dto: &BotDetail, zone: Zone) -> Option<Profile> {
+pub fn to_profile(language: &str, dto: &BotDetail, zone: Zone) -> Option<Profile> {
     let bot = to_bot(&dto.bot, zone)?;
     Some(Profile {
         bot,
@@ -102,7 +101,7 @@ pub fn to_profile(dto: &BotDetail, zone: Zone) -> Option<Profile> {
                     Some(AllowedSiteRow {
                         id: s.id.clone(),
                         host: s.host.clone(),
-                        line: allowed_line(&at, &s.kind),
+                        line: allowed_line(language, &at, &s.kind),
                     })
                 })
                 .collect()
@@ -110,48 +109,70 @@ pub fn to_profile(dto: &BotDetail, zone: Zone) -> Option<Profile> {
     })
 }
 
-pub fn deadline_value(deadline: Option<&Local>) -> String {
+pub fn deadline_value(language: &str, deadline: Option<&Local>) -> String {
     match deadline {
-        Some(d) => format!("{}{MONTH}{}{DAY}{DEADLINE_TAIL}", d.month, d.day),
-        None => ALWAYS.into(),
+        Some(d) => {
+            let month = d.month.to_string();
+            let day = d.day.to_string();
+            catalog_text(language, "bot.deadline.date", &[("m", &month), ("d", &day)])
+        }
+        None => catalog_text(language, "bot.posting.always", &[]),
     }
 }
 
-fn count_value(count: f64) -> String {
-    format!("{count}{COUNT}")
+fn count_value(language: &str, count: f64) -> String {
+    let count = count.to_string();
+    catalog_text(language, "bot.count", &[("n", &count)])
 }
 
-pub fn profile_groups(i: &ProfileGroupsInput) -> Vec<Vec<ProfileRow>> {
-    let row = |id, label: &str, value: String| ProfileRow {
-        id,
-        label: label.into(),
-        value,
-    };
+pub fn profile_groups(language: &str, i: &ProfileGroupsInput) -> Vec<Vec<ProfileRow>> {
+    let row = |id, label: String, value: String| ProfileRow { id, label, value };
     let mut facts = vec![];
     if i.has_posting {
-        facts.push(row(ProfileRowId::Posting, POSTING_LABEL, deadline_value(i.deadline.as_ref())));
+        facts.push(row(
+            ProfileRowId::Posting,
+            catalog_text(language, "bot.profile.posting", &[]),
+            deadline_value(language, i.deadline.as_ref()),
+        ));
     }
     if let Some(score) = i.fit_score {
-        facts.push(row(ProfileRowId::Fit, FIT_LABEL, score.to_string()));
+        facts.push(row(ProfileRowId::Fit, catalog_text(language, "bot.profile.fit", &[]), score.to_string()));
     }
     let mut docs = vec![];
     if let Some(count) = i.material_count {
-        docs.push(row(ProfileRowId::Materials, MATERIALS_LABEL, count_value(count)));
+        docs.push(row(
+            ProfileRowId::Materials,
+            catalog_text(language, "bot.profile.materials", &[]),
+            count_value(language, count),
+        ));
     }
     if i.allowed_count != 0.0 {
-        docs.push(row(ProfileRowId::Allowed, ALLOWED_ROW, format!("{}{ALLOWED_COUNT}", i.allowed_count)));
+        let count = i.allowed_count.to_string();
+        docs.push(row(
+            ProfileRowId::Allowed,
+            catalog_text(language, "bot.allowed.title", &[]),
+            catalog_text(language, "bot.profile.allowedCount", &[("n", &count)]),
+        ));
     }
     if i.kind == BotKind::Push && i.company_count != 0.0 {
-        docs.push(row(ProfileRowId::Companies, COMPANIES_ROW, count_value(i.company_count)));
+        docs.push(row(
+            ProfileRowId::Companies,
+            catalog_text(language, "bot.profile.companies", &[]),
+            count_value(language, i.company_count),
+        ));
     }
     let mut prefs = vec![];
     if i.kind == BotKind::Company {
-        prefs.push(row(ProfileRowId::Color, COLOR_ROW, String::new()));
+        prefs.push(row(ProfileRowId::Color, catalog_text(language, "bot.profile.color", &[]), String::new()));
     }
-    prefs.push(row(ProfileRowId::Notify, NOTIFY_LABEL, String::new()));
+    prefs.push(row(ProfileRowId::Notify, catalog_text(language, "bot.profile.notify", &[]), String::new()));
     let mut groups: Vec<Vec<ProfileRow>> = [facts, docs, prefs].into_iter().filter(|g| !g.is_empty()).collect();
     if i.kind == BotKind::Company {
-        groups.push(vec![row(ProfileRowId::Delete, DELETE_ROW, String::new())]);
+        groups.push(vec![row(
+            ProfileRowId::Delete,
+            catalog_text(language, "bot.profile.deleteRow", &[]),
+            String::new(),
+        )]);
     }
     groups
 }

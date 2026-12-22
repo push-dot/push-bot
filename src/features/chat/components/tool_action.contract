@@ -2,7 +2,7 @@ use b1, b2, c1, radiusLg from "../../../theme/tokens.contract"
 use ToolActionView, ToolActionRow, HandoverView from "./shapes.contract"
 use A2uiPushButton, A2uiTitle from "../../a2ui/index.contract"
 
-fn answeredText(answered: string): string = answered == "approved" ? "승인했어요" : answered == "rejected" ? "제출하지 않았어요" : answered == "resolved" ? "이미 답한 요청이에요." : ""
+fn answeredText(answered: string): string = answered == "approved" ? t("chat.tool.approved") : answered == "rejected" ? t("chat.tool.rejected") : answered == "resolved" ? t("chat.tool.resolved") : ""
 
 component ToolActionRowLine
   props
@@ -56,11 +56,11 @@ component ToolActionCard
             if view.fieldCount > 4 and r.fieldIndex == toggleAt
               column testId=`tool-action-more-slot-${view.id}-${r.fieldIndex}`
                 button press=toggle testId=`tool-action-more-${view.id}`
-                  text (expanded ? "접기" : `${view.fieldCount - 4}개 더 보기`) class=c1 font-weight=600 color="push.t1"
+                  text (expanded ? t("chat.tool.collapse") : t("chat.tool.moreCount", n=view.fieldCount - 4)) class=c1 font-weight=600 color="push.t1"
           if view.foot != ""
             text view.foot class=c1 color="push.t3" testId=`tool-action-foot-${view.id}`
       if view.tool == "site_submit"
-        text "사실과 다른 내용이 없는지 확인해 주세요" class=c1 color="push.t3" testId=`tool-action-ai-notice-${view.id}`
+        text t("chat.tool.factCheck") class=c1 color="push.t3" testId=`tool-action-ai-notice-${view.id}`
       if view.answered != ""
         text answeredText(view.answered) class=c1 color="push.t3" testId=`tool-action-state-${view.id}`
       else

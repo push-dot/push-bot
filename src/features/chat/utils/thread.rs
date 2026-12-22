@@ -12,52 +12,41 @@ use crate::features::chat::types::{
     ToolActionRowView, ToolActionView, ToolAnswer, ToolItem, ToolRowView, ToolState, VaultCard,
 };
 use crate::features::files::storage_quota_text;
-use crate::features::vault::{is_refused_label, secret_use_title, site_line, FLOW_SECRET_USE, KIND_LOGIN, MODE_EPHEMERAL, NOTE_EPHEMERAL, NOTE_PERSISTENT};
+use crate::features::vault::{is_refused_label, secret_use_title, site_line, FLOW_SECRET_USE, KIND_LOGIN, MODE_EPHEMERAL};
+use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::constants::SITE_ACTIONS_ENABLED;
 use crate::shared::utils::names::display_name;
 use crate::shared::utils::text::{encode_uri_component, keep_hangul_words, split_paragraphs};
 
-pub const THINK: &str = "생각 중";
-pub const QUEUE: &str = "순서를 기다리는 중";
-pub const STOP_RESUMABLE: &str = "작업을 중지했어요. 어떻게 할지 알려 주세요.";
-pub const STOP_DROPPED: &str = "중지했어요. 고치던 내용은 반영하지 않았어요.";
-pub const DEFAULT_ERROR: &str = "작업을 이어가지 못했어요. 다시 보내 주세요.";
 pub const READ_OFF_CODE: &str = "FILES_READ_OFF";
-pub const READ_OFF_TEXT: &str =
-    "내 자료 읽기가 꺼져 있어서 보관함의 서류와 북마크 공고를 읽을 수 없어요. 서류를 직접 첨부하거나, 마이 › 권한에서 내 자료 읽기를 켜 주세요.";
-const USAGE_BODY: &str = "이번 달 사용량을 모두 썼어요.";
 const USAGE_EXHAUSTED: [&str; 2] = ["FEATURE_DISABLED", "INSUFFICIENT_CREDITS"];
 const STORED_THINKING: [&str; 2] = ["생각 중", "생각하는 중…"];
-const LOST_TEXT: &str = "작업 중 문제가 생겼어요. 연결이 끊겼어요. 다시 해 볼까요?";
 const QUEUE_BUSY: &str = "QUEUE_BUSY";
 const BILLING_LOCKED: &str = "BILLING_LOCKED";
-const BUSY_PREFIX: &str = "지금 요청이 많아요.";
-const BILLING_PREFIX: &str = "결제 정보를 정리하고 있어요.";
-const RETRY_SUFFIX: &str = "초 뒤에 다시 보내 주세요.";
 const SECONDS_PER_MINUTE: f64 = 60.0;
 const ANSWERS_KEPT: usize = 500;
 const CARDS_KEPT: usize = 500;
 
-pub fn awaiting_text(awaiting: Awaiting) -> &'static str {
+pub fn awaiting_text(language: &str, awaiting: Awaiting) -> String {
     match awaiting {
-        Awaiting::Approval => "확인을 기다리고 있어요",
-        Awaiting::Choice => "답을 기다리고 있어요",
+        Awaiting::Approval => catalog_text(language, "chat.awaiting.approval", &[]),
+        Awaiting::Choice => catalog_text(language, "chat.awaiting.choice", &[]),
     }
 }
 
-fn error_text_of(code: &str) -> Option<&'static str> {
+fn error_text_of(language: &str, code: &str) -> Option<String> {
     Some(match code {
-        "FEATURE_DISABLED" | "INSUFFICIENT_CREDITS" => USAGE_BODY,
-        "PLAN_REQUIRED" => "플랜을 올리면 쓸 수 있어요.",
-        QUEUE_BUSY => "지금 요청이 많아요. 잠시 뒤에 다시 보내 주세요.",
-        "APPROVAL_ALREADY_RESOLVED" => "이미 답한 요청이에요.",
-        "APPROVAL_EXPIRED" => "시간이 지나서 답할 수 없어요. 다시 보내 주세요.",
-        "NOT_CONFIGURED" => "지금은 Bot을 쓸 수 없어요. 잠시 뒤에 다시 해 주세요.",
-        READ_OFF_CODE => READ_OFF_TEXT,
-        UPLOAD_FAILED => "파일을 올리지 못했어요. 네트워크를 확인하고 다시 올려 주세요.",
-        UPLOAD_REJECTED => "올릴 수 없는 파일이에요. PDF, Word, 텍스트 파일만 올릴 수 있어요.",
-        UPLOAD_TOO_LARGE => "20MB까지 올릴 수 있어요. 크기를 줄여서 다시 올려 주세요.",
-        UPLOAD_QUOTA => "파일을 더 올릴 수 없어요. 올릴 수 있는 파일 수나 용량을 다 썼어요.",
+        "FEATURE_DISABLED" | "INSUFFICIENT_CREDITS" => catalog_text(language, "chat.error.usageBody", &[]),
+        "PLAN_REQUIRED" => catalog_text(language, "chat.error.planRequired", &[]),
+        QUEUE_BUSY => catalog_text(language, "chat.error.queueBusy", &[]),
+        "APPROVAL_ALREADY_RESOLVED" => catalog_text(language, "chat.error.approvalResolved", &[]),
+        "APPROVAL_EXPIRED" => catalog_text(language, "chat.error.approvalExpired", &[]),
+        "NOT_CONFIGURED" => catalog_text(language, "chat.error.notConfigured", &[]),
+        READ_OFF_CODE => catalog_text(language, "chat.error.readOff", &[]),
+        UPLOAD_FAILED => catalog_text(language, "chat.error.uploadFailed", &[]),
+        UPLOAD_REJECTED => catalog_text(language, "chat.error.uploadRejected", &[]),
+        UPLOAD_TOO_LARGE => catalog_text(language, "chat.error.uploadTooLarge", &[]),
+        UPLOAD_QUOTA => catalog_text(language, "chat.error.uploadQuota", &[]),
         _ => return None,
     })
 }
@@ -98,54 +87,57 @@ pub fn run_outcome(status: &str) -> Option<RunOutcome> {
     })
 }
 
-pub fn code_session_status_label(status: &str) -> &'static str {
+pub fn code_session_status_label(language: &str, status: &str) -> String {
     match run_outcome(status) {
-        Some(RunOutcome::Succeeded) => "완료",
-        Some(RunOutcome::Interrupted) => "입력 대기",
-        Some(RunOutcome::Cancelled) => "취소됨",
-        Some(RunOutcome::Failed) => "실패",
+        Some(RunOutcome::Succeeded) => catalog_text(language, "code.session.status.completed", &[]),
+        Some(RunOutcome::Interrupted) => catalog_text(language, "code.session.status.waiting", &[]),
+        Some(RunOutcome::Cancelled) => catalog_text(language, "code.session.status.cancelled", &[]),
+        Some(RunOutcome::Failed) => catalog_text(language, "code.session.status.failed", &[]),
         None => match status {
-            "creating" => "준비 중",
-            "ready" => "열기",
-            "active" => "진행 중",
-            "archived" => "보관됨",
-            "running" => "진행 중",
-            "idle" => "대기",
-            _ => "",
+            "creating" => catalog_text(language, "chat.codeSession.creating", &[]),
+            "ready" => catalog_text(language, "chat.codeSession.ready", &[]),
+            "active" => catalog_text(language, "code.session.status.running", &[]),
+            "archived" => catalog_text(language, "chat.codeSession.archived", &[]),
+            "running" => catalog_text(language, "code.session.status.running", &[]),
+            "idle" => catalog_text(language, "chat.codeSession.idle", &[]),
+            _ => String::new(),
         },
     }
 }
 
-pub fn tool_status_label(status: &str) -> &'static str {
+pub fn tool_status_label(language: &str, status: &str) -> String {
     match run_outcome(status) {
-        Some(RunOutcome::Succeeded) => "완료",
-        Some(RunOutcome::Interrupted) => "대기",
-        Some(RunOutcome::Cancelled) => "취소됨",
-        Some(RunOutcome::Failed) => "실패",
+        Some(RunOutcome::Succeeded) => catalog_text(language, "code.session.status.completed", &[]),
+        Some(RunOutcome::Interrupted) => catalog_text(language, "chat.toolStatus.waiting", &[]),
+        Some(RunOutcome::Cancelled) => catalog_text(language, "code.session.status.cancelled", &[]),
+        Some(RunOutcome::Failed) => catalog_text(language, "code.session.status.failed", &[]),
         None => match status {
-            "running" => "진행 중",
-            _ => "",
+            "running" => catalog_text(language, "code.session.status.running", &[]),
+            _ => String::new(),
         },
     }
 }
 
-fn tool_elapsed(tool: &ToolItem) -> String {
+fn tool_elapsed(language: &str, tool: &ToolItem) -> String {
     if !matches!(tool.status.as_str(), "done" | "failed") {
         return String::new();
     }
     tool.elapsed_seconds()
         .filter(|seconds| *seconds >= 1.0)
-        .map(|seconds| format!("{:.1}초", seconds))
+        .map(|seconds| {
+            let seconds = format!("{seconds:.1}");
+            catalog_text(language, "chat.tool.elapsed", &[("s", &seconds)])
+        })
         .unwrap_or_default()
 }
 
-fn tool_line(tool: &ToolItem, label: &str) -> String {
+fn tool_line(language: &str, tool: &ToolItem, label: &str) -> String {
     let text = match tool.status.as_str() {
         "done" | "failed" if !tool.summary.is_empty() => tool.summary.clone(),
         "done" | "failed" => label.to_string(),
         _ => label.to_string(),
     };
-    let elapsed = tool_elapsed(tool);
+    let elapsed = tool_elapsed(language, tool);
     if elapsed.is_empty() {
         text
     } else {
@@ -195,7 +187,7 @@ pub struct EvidenceDraftView {
     pub answerable: bool,
 }
 
-fn vault_row(card: &VaultCard) -> VaultRow {
+fn vault_row(language: &str, card: &VaultCard) -> VaultRow {
     let site = site_line(&card.site_name, &card.site_domain);
     let base = VaultRow {
         flow: card.flow.clone(),
@@ -214,7 +206,15 @@ fn vault_row(card: &VaultCard) -> VaultRow {
         },
         _ => VaultRow {
             title: card.label.clone(),
-            note: if card.mode == MODE_EPHEMERAL { NOTE_EPHEMERAL } else { NOTE_PERSISTENT }.into(),
+            note: catalog_text(
+                language,
+                if card.mode == MODE_EPHEMERAL {
+                    "vault.note.ephemeral"
+                } else {
+                    "vault.note.persistent"
+                },
+                &[],
+            ),
             refused: is_refused_label(&card.label),
             ..base
         },
@@ -388,7 +388,7 @@ fn drawn_answer(id: &str, text: &str) -> Answer {
     })
 }
 
-fn card_of(surface_id: &str, kind: &str, messages: &str, ctx: &CardContext) -> Arc<SurfaceView> {
+fn card_of(language: &str, surface_id: &str, kind: &str, messages: &str, ctx: &CardContext) -> Arc<SurfaceView> {
     let input = ViewInput {
         card: CardInput {
             surface_id: surface_id.into(),
@@ -399,6 +399,7 @@ fn card_of(surface_id: &str, kind: &str, messages: &str, ctx: &CardContext) -> A
         interactive: ctx.answerable == surface_id,
         busy: ctx.busy,
         newest_result: ctx.newest_result.clone(),
+        language: language.into(),
     };
     let key = format!("{input:?}");
     CARDS.with(|kept| {
@@ -418,48 +419,62 @@ fn retry_after_of(details: Option<&Json>) -> f64 {
     }
 }
 
-fn queue_busy_text(details: Option<&Json>) -> String {
+fn default_error(language: &str) -> String {
+    catalog_text(language, "chat.error.default", &[])
+}
+
+fn queue_busy_text(language: &str, details: Option<&Json>) -> String {
     let sec = retry_after_of(details);
     if sec == 0.0 {
-        return error_text_of(QUEUE_BUSY).unwrap_or(DEFAULT_ERROR).into();
+        return error_text_of(language, QUEUE_BUSY).unwrap_or_else(|| default_error(language));
     }
     let billing = details.and_then(|d| d.get("reason")).and_then(Json::as_str) == Some(BILLING_LOCKED);
-    format!("{} {sec}{RETRY_SUFFIX}", if billing { BILLING_PREFIX } else { BUSY_PREFIX })
+    let prefix = if billing {
+        catalog_text(language, "chat.error.billingPrefix", &[])
+    } else {
+        catalog_text(language, "chat.error.busyPrefix", &[])
+    };
+    let sec = sec.to_string();
+    let suffix = catalog_text(language, "chat.error.retrySuffix", &[("n", &sec)]);
+    format!("{prefix} {suffix}")
 }
 
-pub fn error_text(code: &str, details: Option<&Json>) -> String {
+pub fn error_text(language: &str, code: &str, details: Option<&Json>) -> String {
     match code {
-        STREAM_LOST => LOST_TEXT.into(),
-        QUEUE_BUSY => queue_busy_text(details),
-        UPLOAD_QUOTA => storage_quota_text(details)
-            .map(|body| format!("저장 공간이 가득 찼어요. {body}"))
-            .unwrap_or_else(|| error_text_of(code).unwrap_or(DEFAULT_ERROR).into()),
-        _ => error_text_of(code).unwrap_or(DEFAULT_ERROR).into(),
+        STREAM_LOST => catalog_text(language, "chat.error.lost", &[]),
+        QUEUE_BUSY => queue_busy_text(language, details),
+        UPLOAD_QUOTA => storage_quota_text(language, details)
+            .map(|body| catalog_text(language, "chat.error.storageFull", &[("body", &body)]))
+            .unwrap_or_else(|| error_text_of(language, code).unwrap_or_else(|| default_error(language))),
+        _ => error_text_of(language, code).unwrap_or_else(|| default_error(language)),
     }
 }
 
-fn error_row_text(error: &ServerError) -> String {
+fn error_row_text(language: &str, error: &ServerError) -> String {
     if error.code == NEEDS_PERSON {
         return error.user_message.clone();
     }
-    error_text(&error.code, error.details.as_ref())
+    error_text(language, &error.code, error.details.as_ref())
 }
 
-pub fn elapsed_text(seconds: f64) -> String {
+pub fn elapsed_text(language: &str, seconds: f64) -> String {
     let min = (seconds / SECONDS_PER_MINUTE).floor();
     let sec = seconds % SECONDS_PER_MINUTE;
     if min > 0.0 {
-        format!("{min}분 {sec}초")
+        let min = min.to_string();
+        let sec = sec.to_string();
+        catalog_text(language, "chat.elapsed.minutes", &[("minutes", &min), ("seconds", &sec)])
     } else {
-        format!("{sec}초")
+        let sec = sec.to_string();
+        catalog_text(language, "chat.elapsed.seconds", &[("seconds", &sec)])
     }
 }
 
-fn notice_text(notice: &RunNotice) -> String {
+fn notice_text(language: &str, notice: &RunNotice) -> String {
     match notice {
         RunNotice::Failed { text } => text.clone(),
-        RunNotice::Stopped { resumable: true } => STOP_RESUMABLE.into(),
-        RunNotice::Stopped { resumable: false } => STOP_DROPPED.into(),
+        RunNotice::Stopped { resumable: true } => catalog_text(language, "chat.stop.resumable", &[]),
+        RunNotice::Stopped { resumable: false } => catalog_text(language, "chat.stop.dropped", &[]),
     }
 }
 
@@ -545,7 +560,7 @@ fn site_action_tool(tool: &str) -> bool {
     matches!(tool, "site_submit" | "submit_form" | "site_login" | "site_fill_secret")
 }
 
-fn row_of(item: &ChatItem, ctx: &CardContext) -> Option<ChatRow> {
+fn row_of(language: &str, item: &ChatItem, ctx: &CardContext) -> Option<ChatRow> {
     if !SITE_ACTIONS_ENABLED {
         match item {
             ChatItem::Vault(card) if card.kind == KIND_LOGIN => return None,
@@ -587,15 +602,15 @@ fn row_of(item: &ChatItem, ctx: &CardContext) -> Option<ChatRow> {
                 ..ChatRow::new(id, RowKind::Bot)
             }
         }
-        ChatItem::Notice { id, notice } => text_row(id, RowKind::Notice, &notice_text(notice)),
+        ChatItem::Notice { id, notice } => text_row(id, RowKind::Notice, &notice_text(language, notice)),
         ChatItem::Tool(tool) => {
             let label = tool.label.clone().filter(|l| !l.is_empty())?;
-            let line = tool_line(tool, &label);
+            let line = tool_line(language, tool, &label);
             ChatRow {
                 tool: Some(ToolRowView {
                     label,
-                    status: tool_status_label(&tool.status).into(),
-                    elapsed: tool_elapsed(tool),
+                    status: tool_status_label(language, &tool.status),
+                    elapsed: tool_elapsed(language, tool),
                     summary: tool.summary.clone(),
                     line,
                 }),
@@ -603,10 +618,10 @@ fn row_of(item: &ChatItem, ctx: &CardContext) -> Option<ChatRow> {
             }
         }
         ChatItem::Error { error, .. } if USAGE_EXHAUSTED.contains(&error.code.as_str()) => return None,
-        ChatItem::Error { id, error } if error.code == READ_OFF_CODE => text_row(id, RowKind::ReadOff, READ_OFF_TEXT),
+        ChatItem::Error { id, error } if error.code == READ_OFF_CODE => text_row(id, RowKind::ReadOff, &catalog_text(language, "chat.error.readOff", &[])),
         ChatItem::Error { id, error } => ChatRow {
             error_code: if error.code == NEEDS_PERSON { error.code.clone() } else { String::new() },
-            ..text_row(id, RowKind::Notice, &error_row_text(error))
+            ..text_row(id, RowKind::Notice, &error_row_text(language, error))
         },
         ChatItem::ToolAction { card, answer } => ChatRow {
             tool_action: Some(tool_action_view(card, *answer, ctx.answerable == card.id)),
@@ -634,7 +649,7 @@ fn row_of(item: &ChatItem, ctx: &CardContext) -> Option<ChatRow> {
             let messages = Json::Array(messages.clone()).to_string();
             ChatRow {
                 surface_kind: kind.clone(),
-                card: vec![card_of(id, kind, &messages, ctx)],
+                card: vec![card_of(language, id, kind, &messages, ctx)],
                 text: messages,
                 ..ChatRow::new(id, RowKind::Surface)
             }
@@ -656,34 +671,41 @@ fn row_of(item: &ChatItem, ctx: &CardContext) -> Option<ChatRow> {
             ..
         } => ChatRow {
             text: if title.is_empty() { "Code".into() } else { title.clone() },
-            label: code_session_status_label(status).into(),
+            label: code_session_status_label(language, status),
             session_id: session_id.clone(),
             code_status: status.clone(),
             repo_label: repo_label(repo_owner, repo_name, repo_ref),
             ..ChatRow::new(id, RowKind::CodeSession)
         },
         ChatItem::Vault(card) => ChatRow {
-            vault: vault_row(card),
+            vault: vault_row(language, card),
             ..ChatRow::new(&card.id, RowKind::Vault)
         },
         ChatItem::Think { .. } | ChatItem::Worked { .. } => return None,
     })
 }
 
-pub fn rows_of(items: &[ChatItem], ctx: &CardContext) -> Vec<ChatRow> {
-    items.iter().filter_map(|i| row_of(i, ctx)).collect()
+pub fn rows_of(language: &str, items: &[ChatItem], ctx: &CardContext) -> Vec<ChatRow> {
+    items.iter().filter_map(|i| row_of(language, i, ctx)).collect()
 }
 
-fn status_of(s: &ChatState) -> (String, Mascot) {
+fn status_of(language: &str, s: &ChatState) -> (String, Mascot) {
     match &s.run {
-        Run::Awaiting { awaiting: Some(awaiting), .. } => (awaiting_text(*awaiting).into(), Mascot::Help),
+        Run::Awaiting { awaiting: Some(awaiting), .. } => (awaiting_text(language, *awaiting), Mascot::Help),
         Run::Running { status, waiting_on, .. } => match status {
             _ if waiting_on.is_some() => (status.as_ref().map(|s| s.text.clone()).unwrap_or_default(), Mascot::Help),
-            None => (THINK.into(), Mascot::Think),
-            Some(st) if STORED_THINKING.contains(&st.text.as_str()) => (THINK.into(), Mascot::Think),
+            None => (catalog_text(language, "chat.status.thinking", &[]), Mascot::Think),
+            Some(st) if STORED_THINKING.contains(&st.text.as_str()) => (catalog_text(language, "chat.status.thinking", &[]), Mascot::Think),
             Some(st) => match st.ahead {
-                Some(ahead) if ahead > 0.0 => (format!("{QUEUE} · 앞에 작업 {ahead}개"), Mascot::Idle),
-                Some(_) => (QUEUE.into(), Mascot::Idle),
+                Some(ahead) if ahead > 0.0 => {
+                    let queue = catalog_text(language, "chat.status.queue", &[]);
+                    let ahead = ahead.to_string();
+                    (
+                        catalog_text(language, "chat.status.queueAhead", &[("queue", &queue), ("n", &ahead)]),
+                        Mascot::Idle,
+                    )
+                }
+                Some(_) => (catalog_text(language, "chat.status.queue", &[]), Mascot::Idle),
                 None => (st.text.strip_suffix('…').unwrap_or(&st.text).into(), Mascot::Work),
             },
         },
@@ -718,7 +740,7 @@ fn credits_refused(items: &[ChatItem]) -> bool {
     matches!(items.last(), Some(ChatItem::Error { error, .. }) if USAGE_EXHAUSTED.contains(&error.code.as_str()))
 }
 
-pub fn thread_of(s: &ChatState, now: f64, edits: &Edits, queued: bool) -> ThreadView {
+pub fn thread_of(language: &str, s: &ChatState, now: f64, edits: &Edits, queued: bool) -> ThreadView {
     let answerable = match &s.run {
         Run::Awaiting { surface_id, .. } => surface_id.clone().unwrap_or_default(),
         _ => String::new(),
@@ -737,9 +759,9 @@ pub fn thread_of(s: &ChatState, now: f64, edits: &Edits, queued: bool) -> Thread
         busy: running || queued,
         newest_result: newest_result.clone(),
     };
-    let (status, mascot) = status_of(s);
+    let (status, mascot) = status_of(language, s);
     ThreadView {
-        rows: rows_of(&s.items, &ctx),
+        rows: rows_of(language, &s.items, &ctx),
         running,
         status,
         mascot,

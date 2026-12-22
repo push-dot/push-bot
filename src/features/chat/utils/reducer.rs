@@ -2,12 +2,13 @@ use serde_json::{json, Value as Json};
 
 use super::resume::{close_link, IDLE};
 use crate::features::a2ui::{is_open_card, surface_of, with_model, CardInput};
-use crate::features::chat::constants::{MS_PER_SECOND, PROFILE_SAVED, PROFILE_UPDATE_TOOL, RECONNECT_BANNER_MS, RESUME_DELAYS_MS, STREAM_PARSE};
+use crate::features::chat::constants::{MS_PER_SECOND, PROFILE_UPDATE_TOOL, RECONNECT_BANNER_MS, RESUME_DELAYS_MS, STREAM_PARSE};
 use crate::features::chat::types::{
     date_ms, handover_operation, Awaiting, ChatAction, ChatItem, ChatState, EvidenceAnswer, Frame, HandoverStatus, Link, Run, RunNotice, RunStatus,
     StatusPhase, StreamEvent, ToolAnswer, ToolFrame, ToolItem, ToolState, VaultCard,
 };
-use crate::features::vault::{NOTICE_SECRET_IN_CHAT, STATUS_EXPIRED, STATUS_PENDING};
+use crate::features::vault::{STATUS_EXPIRED, STATUS_PENDING};
+use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::number::js_round;
 
 pub fn empty_chat() -> ChatState {
@@ -18,6 +19,14 @@ pub fn empty_chat() -> ChatState {
         reconnecting_banner: false,
         reconnect_failures: 0,
         reconnect_started_at: None,
+        language: "ko".into(),
+    }
+}
+
+pub fn empty_chat_in(language: &str) -> ChatState {
+    ChatState {
+        language: language.into(),
+        ..empty_chat()
     }
 }
 
@@ -224,7 +233,7 @@ fn tool(s: &ChatState, ev: &StreamEvent, t: &ToolFrame) -> ChatState {
             &items,
             ChatItem::AgentText {
                 id: format!("undo-{change}"),
-                text: PROFILE_SAVED.into(),
+                text: catalog_text(&s.language, "chat.profile.saved", &[]),
                 sources: None,
                 undo: Some(change),
                 message_id: None,
@@ -260,6 +269,7 @@ fn stop(s: &ChatState, resumable: bool, turn: Option<&str>) -> ChatState {
         reconnecting_banner: false,
         reconnect_failures: 0,
         reconnect_started_at: None,
+        language: s.language.clone(),
     }
 }
 
@@ -449,7 +459,7 @@ fn apply_event(s: &ChatState, ev: &StreamEvent) -> ChatState {
             items.push(ChatItem::Notice {
                 id: format!("secret-in-chat-{message_id}"),
                 notice: RunNotice::Failed {
-                    text: NOTICE_SECRET_IN_CHAT.into(),
+                    text: catalog_text(&s.language, "vault.notice.secretInChat", &[]),
                 },
             });
             ChatState { items, ..s.clone() }
@@ -651,6 +661,7 @@ pub fn reduce(s: &ChatState, action: &ChatAction) -> ChatState {
                 reconnecting_banner: false,
                 reconnect_failures: 0,
                 reconnect_started_at: None,
+                language: s.language.clone(),
             }
         }
         ChatAction::Resent => ChatState {
@@ -682,6 +693,7 @@ pub fn reduce(s: &ChatState, action: &ChatAction) -> ChatState {
                 reconnecting_banner: reconnect && s.reconnecting_banner,
                 reconnect_failures: if reconnect { s.reconnect_failures } else { 0 },
                 reconnect_started_at: if reconnect { Some(*at) } else { None },
+                language: s.language.clone(),
             }
         }
         ChatAction::Frame(ev) => frame(s, ev),
@@ -739,6 +751,7 @@ pub fn reduce(s: &ChatState, action: &ChatAction) -> ChatState {
             reconnecting_banner: false,
             reconnect_failures: 0,
             reconnect_started_at: None,
+            language: s.language.clone(),
         },
         ChatAction::Answer { surface_id, picked, at } => ChatState {
             items: answer_items(&s.items, surface_id, picked),

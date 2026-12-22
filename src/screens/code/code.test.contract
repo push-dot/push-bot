@@ -10,6 +10,7 @@ answer source githubIntegration with {"loaded": true, "enabled": true, "connecte
 answer source mePlans with {"header": "플랜마다\n쓸 수 있는 양이 달라요", "plan": "FREE", "open": true, "footer": "upgrade", "noticeTitle": "", "noticeBody": "", "manageUrl": "", "subscriptionTerms": ["PRO와 ULTRA는 1개월 구독이에요."], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}, "cards": [{"key": "ULTRA", "priceText": "₩149,000 / 1개월", "priceUnavailable": false, "badge": "추천", "current": false, "buyable": true, "itemId": "push.bot.ultra.monthly", "features": ["PRO의 4배 사용량", "역량 보완 프로젝트 무제한"]}, {"key": "PRO", "priceText": "₩44,000 / 1개월", "priceUnavailable": false, "badge": "", "current": false, "buyable": true, "itemId": "push.bot.pro.monthly", "features": ["FREE의 15배 사용량"]}, {"key": "FREE", "priceText": "무료", "priceUnavailable": false, "badge": "지금 쓰는 중", "current": true, "buyable": false, "itemId": "", "features": ["기본 사용량"]}]}
 
 test "a PRO person sees a pure empty Code tab with its add button"
+  locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   clock data
   tap "tab-code"
@@ -37,6 +38,7 @@ test "an ULTRA person also sees the empty Code tab"
   expect tree missing "code-pro-gate"
 
 test "a FREE person sees the Pro gate and upgrades from it"
+  locale "ko-KR"
   answer source meBilling with {"plan": "FREE", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "FREE · 이번 달", "refill": "12월 5일에 다시 채워져요.", "topupText": "", "open": true, "bots": [], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   tap "tab-code"
@@ -74,6 +76,7 @@ test "a PRO person who taps add opens a safe draft session"
   expect layout "tabs" width == 0
 
 test "연결 opens the plugin list and install, enable, and disable post to code-api"
+  locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source codePlugins with {"loaded": true, "error": "", "items": [{"id": "push-app", "name": "Push App", "description": "Push 기능", "kind": "tools", "installed": true, "enabled": true, "ready": true, "version": "1", "permissions": ["tools:push-app"], "addedPermissions": [], "reapprovalRequired": false}, {"id": "pstack", "name": "pstack", "description": "더 깊게", "kind": "skill", "installed": false, "enabled": false, "ready": false, "version": "0", "permissions": ["skills"], "addedPermissions": [], "reapprovalRequired": false}, {"id": "superpowers", "name": "superpowers", "description": "", "kind": "skill", "installed": true, "enabled": false, "ready": false, "version": "0", "permissions": ["skills"], "addedPermissions": [], "reapprovalRequired": false}]}
   answer source codePluginInstall with {"ok": true, "error": ""}
@@ -145,6 +148,7 @@ test "a failed re-approval keeps the sheet and shows the server message"
   expect tree has "plugin-pstack-reapprove"
 
 test "a plugin list error names the failure and a retry"
+  locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source codePlugins with {"loaded": true, "error": "플러그인을 불러오지 못했어요.", "items": []}
   tap "tab-code"
@@ -159,6 +163,7 @@ test "a plugin list error names the failure and a retry"
   expect tree has "code-plugins-empty"
 
 test "GitHub: connecting shows the account and the repositories the user authorized"
+  locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source codePlugins with {"loaded": true, "error": "", "items": []}
   answer source githubInstall with {"ok": true, "error": "", "configured": true, "needsInstall": false}
@@ -192,6 +197,7 @@ test "GitHub: the same account and user login shows the name once"
   expect tree missing "code-github-user"
 
 test "GitHub: an installed account without user authorization asks to authorize"
+  locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source codePlugins with {"loaded": true, "error": "", "items": []}
   answer source githubIntegration with {"loaded": true, "enabled": true, "connected": true, "accountLogin": "acme", "userAuthorized": false, "userLogin": "", "error": ""}
@@ -227,6 +233,7 @@ test "GitHub: authorize without an installation returns to the install step"
   expect tree missing "code-github-authorize"
 
 test "GitHub: a server without a GitHub App hides the action"
+  locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source codePlugins with {"loaded": true, "error": "", "items": []}
   answer source githubIntegration with {"loaded": true, "enabled": false, "connected": false, "accountLogin": "", "userAuthorized": false, "userLogin": "", "error": ""}
@@ -259,6 +266,7 @@ test "GitHub: disconnect asks, deletes, and returns to the connect action"
   expect tree has "code-github-connect"
 
 test "the Code home lists sessions and opens one"
+  locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "이력서 고치기", "status": "running"}]}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "이력서 고치기", "status": "idle", "messages": [{"id": "m1", "role": "user", "body": "첫 메시지", "createdAt": "2026-12-13T00:00:00Z"}], "events": []}}
@@ -299,6 +307,7 @@ test "a first user message with no # heading in a Bot-opened Code session stays 
   expect tree missing "code-plan-m1"
 
 test "an unknown Code session status says it is unknown"
+  locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "staging_check"}]}
   tap "tab-code"
@@ -306,6 +315,7 @@ test "an unknown Code session status says it is unknown"
   expect text "code-session-row-s1-status" == "알 수 없음"
 
 test "an idle Code session says it is waiting"
+  locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
   tap "tab-code"
@@ -313,6 +323,7 @@ test "an idle Code session says it is waiting"
   expect text "code-session-row-s1-status" == "대기 중"
 
 test "Code session rows show the four run outcomes"
+  locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "끝남", "status": "succeeded"}, {"id": "s2", "title": "기다림", "status": "interrupted"}, {"id": "s3", "title": "취소", "status": "cancelled"}, {"id": "s4", "title": "실패", "status": "failed"}, {"id": "s5", "title": "새 작업", "status": "idle"}]}
   tap "tab-code"
@@ -324,6 +335,7 @@ test "Code session rows show the four run outcomes"
   expect text "code-session-row-s5-status" == "대기 중"
 
 test "a Code session with no messages shows an empty state"
+  locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "completed"}]}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "completed", "conversationId": "c1", "approvalId": null, "messages": [], "events": []}}
@@ -337,6 +349,7 @@ test "a Code session with no messages shows an empty state"
   expect text "code-session-empty-title" == "아직 메시지가 없어요"
 
 test "a new Code session waits for the AI transfer notice and creates once after agreeing"
+  locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source codeConsents with {"off": true}
   answer source agreeConsents with {"ok": true}
@@ -533,6 +546,7 @@ test "tapping stop twice sends only one cancel"
   expect tree has "composer-send"
 
 test "the empty Code tab names the next step and starts a session"
+  locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   tap "tab-code"
   clock data
@@ -828,6 +842,7 @@ test "the Code @ menu explains a missing GitHub connection"
   expect tree missing "code-mention-file-title"
 
 test "the Code @ menu says when the session has no files"
+  locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/new/files" with 200 {"data": []}
   at "/code/new"
@@ -839,6 +854,7 @@ test "the Code @ menu says when the session has no files"
   expect tree missing "code-mention-file-title"
 
 test "a session shows its pending publish card and opens the full diff"
+  locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/publish" method GET with 200 {"data": {"id": "p1", "status": "PENDING", "repo": "push-bot", "branch": "push/code-s1", "baseBranch": "develop", "commitSha": "abc123", "title": "로그인 문구 다듬기", "summary": "버튼과 오류 문구를 다듬었어요.", "files": [{"path": "src/a.rs", "status": "modified", "added": 2, "removed": 1}, {"path": "src/b.rs", "status": "added", "added": 4, "removed": 0}], "totals": {"files": 2, "added": 6, "removed": 1}, "diff": "diff --git a/src/a.rs b/src/a.rs", "diffTruncated": false, "pullRequest": null, "publishedAs": null, "error": null, "createdAt": "2026-12-16T00:00:00Z", "publishedAt": null}}
@@ -939,6 +955,7 @@ test "a publish_pending stream event loads the publish card"
   expect text "publish-title" == "스트림에서 온 변경"
 
 test "approve posts with an Idempotency-Key and shows the PR"
+  locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/publish" method GET with 200 {"data": {"id": "p1", "status": "PENDING", "repo": "push-bot", "branch": "push/code-s1", "baseBranch": "develop", "commitSha": "abc123", "title": "로그인 문구 다듬기", "summary": "", "files": [], "totals": {"files": 0, "added": 0, "removed": 0}, "diff": "", "diffTruncated": false, "pullRequest": null, "publishedAs": null, "error": null, "createdAt": "2026-12-16T00:00:00Z", "publishedAt": null}}
@@ -955,6 +972,7 @@ test "approve posts with an Idempotency-Key and shows the PR"
   expect tree missing "publish-approve"
 
 test "discard asks for confirmation and shows the discarded note"
+  locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/publish" method GET with 200 {"data": {"id": "p1", "status": "PENDING", "repo": "push-bot", "branch": "push/code-s1", "baseBranch": "develop", "commitSha": "abc123", "title": "로그인 문구 다듬기", "summary": "", "files": [], "totals": {"files": 0, "added": 0, "removed": 0}, "diff": "", "diffTruncated": false, "pullRequest": null, "publishedAs": null, "error": null, "createdAt": "2026-12-16T00:00:00Z", "publishedAt": null}}
@@ -974,6 +992,7 @@ test "discard asks for confirmation and shows the discarded note"
   expect tree missing "publish-discard"
 
 test "a PUBLISH_NOT_PENDING approve re-reads the publish state"
+  locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/publish" method GET with 200 {"data": {"id": "p1", "status": "PENDING", "repo": "push-bot", "branch": "push/code-s1", "baseBranch": "develop", "commitSha": "abc123", "title": "로그인 문구 다듬기", "summary": "", "files": [], "totals": {"files": 0, "added": 0, "removed": 0}, "diff": "", "diffTruncated": false, "pullRequest": null, "publishedAs": null, "error": null, "createdAt": "2026-12-16T00:00:00Z", "publishedAt": null}}
@@ -1004,6 +1023,7 @@ test "a GITHUB_NOT_CONNECTED approve points to the Code home connect button"
   expect tree has "publish-approve"
 
 test "a GITHUB_PUSH_FAILED approve shows the failure and allows retry"
+  locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/publish" method GET with 200 {"data": {"id": "p1", "status": "PENDING", "repo": "push-bot", "branch": "push/code-s1", "baseBranch": "develop", "commitSha": "abc123", "title": "로그인 문구 다듬기", "summary": "", "files": [], "totals": {"files": 0, "added": 0, "removed": 0}, "diff": "", "diffTruncated": false, "pullRequest": null, "publishedAs": null, "error": null, "createdAt": "2026-12-16T00:00:00Z", "publishedAt": null}}
@@ -1033,6 +1053,7 @@ test "a network failure keeps the pending card and shows a short error"
   expect tree has "publish-approve"
 
 test "a truncated diff says it is cut"
+  locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/publish" method GET with 200 {"data": {"id": "p1", "status": "PENDING", "repo": "push-bot", "branch": "push/code-s1", "baseBranch": "develop", "commitSha": "abc123", "title": "큰 변경", "summary": "", "files": [], "totals": {"files": 0, "added": 0, "removed": 0}, "diff": "diff --git a/src/a.rs b/src/a.rs", "diffTruncated": true, "pullRequest": null, "publishedAs": null, "error": null, "createdAt": "2026-12-16T00:00:00Z", "publishedAt": null}}
@@ -1046,6 +1067,7 @@ test "a truncated diff says it is cut"
   expect text "publish-diff-truncated" == "diff가 길어서 일부만 보여요."
   expect text "publish-diff-line-0-text" == "diff --git a/src/a.rs b/src/a.rs"
 test "a FAILED publish shows Korean even when the server message is English"
+  locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/publish" method GET with 200 {"data": {"id": "p1", "status": "FAILED", "repo": "push-bot", "branch": "push/code-s1", "baseBranch": "develop", "commitSha": "abc123", "title": "로그인 문구 다듬기", "summary": "", "files": [], "totals": {"files": 0, "added": 0, "removed": 0}, "diff": "", "diffTruncated": false, "pullRequest": null, "publishedAs": null, "error": {"code": "GITHUB_PUSH_FAILED", "message": "GitHub push failed: non-fast-forward"}, "createdAt": "2026-12-16T00:00:00Z", "publishedAt": null}}
@@ -1057,6 +1079,7 @@ test "a FAILED publish shows Korean even when the server message is English"
   expect tree has "publish-retry"
 
 test "an action_pending stream event loads pending action cards"
+  locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/publish" method GET with 404 {"error": {"code": "NO_PUBLISH", "message": "none"}}
@@ -1089,6 +1112,7 @@ test "an action_pending stream event loads pending action cards"
   expect text "action-body-act-comment-1" == "재현 절차를 댓글로 남길게요."
 
 test "approving a merge shows the PR result and actedAs"
+  locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions" method GET with 200 {"data": [{"id": "act-merge-1", "type": "merge", "status": "PENDING", "repo": "cyjoon/push-bot", "target": {"kind": "pull_request", "number": 241, "url": "https://github.com/push-dot/push-bot/pull/241"}, "title": "feat(code): add publish approval card", "body": "", "merge": {"pr": {"number": 241, "url": "https://github.com/push-dot/push-bot/pull/241"}, "method": "squash", "mergeable": "clean", "checks": {"state": "success", "passed": 3, "failed": 0, "pending": 0}}, "result": null, "actedAs": null, "error": null, "createdAt": "2026-12-16T00:00:00Z", "decidedAt": null}]}
@@ -1105,6 +1129,7 @@ test "approving a merge shows the PR result and actedAs"
   expect tree missing "action-approve-act-merge-1"
 
 test "approving an issue shows the issue result and app actedAs"
+  locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions" method GET with 200 {"data": [{"id": "act-issue-1", "type": "issue", "status": "PENDING", "repo": "cyjoon/push-bot", "target": {"kind": "repo", "number": null, "url": null}, "title": "로그인 오류를 고쳐요", "body": "로그인 버튼을 누르면 아무 반응이 없어요.", "merge": null, "result": null, "actedAs": null, "error": null, "createdAt": "2026-12-16T00:00:00Z", "decidedAt": null}]}
@@ -1119,6 +1144,7 @@ test "approving an issue shows the issue result and app actedAs"
   expect text "action-acted-as-act-issue-1" == "Push 앱으로 이슈를 만들었어요"
 
 test "approving a comment shows the comment result and actedAs"
+  locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions" method GET with 200 {"data": [{"id": "act-comment-1", "type": "comment", "status": "PENDING", "repo": "cyjoon/push-bot", "target": {"kind": "issue", "number": 13, "url": "https://github.com/push-dot/push-bot/issues/13"}, "title": null, "body": "재현 절차를 댓글로 남길게요.", "merge": null, "result": null, "actedAs": null, "error": null, "createdAt": "2026-12-16T00:00:00Z", "decidedAt": null}]}
@@ -1133,6 +1159,7 @@ test "approving a comment shows the comment result and actedAs"
   expect text "action-acted-as-act-comment-1" == "내 GitHub 계정으로 댓글을 남겼어요"
 
 test "discarding an action asks for confirmation and shows the note"
+  locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions" method GET with 200 {"data": [{"id": "act-merge-1", "type": "merge", "status": "PENDING", "repo": "cyjoon/push-bot", "target": {"kind": "pull_request", "number": 241, "url": "https://github.com/push-dot/push-bot/pull/241"}, "title": "feat(code): add publish approval card", "body": "", "merge": {"pr": {"number": 241, "url": "https://github.com/push-dot/push-bot/pull/241"}, "method": "squash", "mergeable": "clean", "checks": {"state": "success", "passed": 3, "failed": 0, "pending": 0}}, "result": null, "actedAs": null, "error": null, "createdAt": "2026-12-16T00:00:00Z", "decidedAt": null}]}
@@ -1151,6 +1178,7 @@ test "discarding an action asks for confirmation and shows the note"
   expect tree missing "action-approve-act-merge-1"
 
 test "an ACTION_NOT_PENDING approve re-reads the action state"
+  locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions" method GET with 200 {"data": [{"id": "act-merge-1", "type": "merge", "status": "PENDING", "repo": "cyjoon/push-bot", "target": {"kind": "pull_request", "number": 241, "url": "https://github.com/push-dot/push-bot/pull/241"}, "title": "feat(code): add publish approval card", "body": "", "merge": {"pr": {"number": 241, "url": "https://github.com/push-dot/push-bot/pull/241"}, "method": "squash", "mergeable": "clean", "checks": {"state": "success", "passed": 3, "failed": 0, "pending": 0}}, "result": null, "actedAs": null, "error": null, "createdAt": "2026-12-16T00:00:00Z", "decidedAt": null}]}
@@ -1238,6 +1266,7 @@ test "an action BRANCH_PROTECTED error keeps the buttons"
   expect tree has "action-approve-act-merge-1"
 
 test "a 502 GITHUB_CALL_FAILED approve shows the Korean failure"
+  locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions" method GET with 200 {"data": [{"id": "act-merge-1", "type": "merge", "status": "PENDING", "repo": "cyjoon/push-bot", "target": {"kind": "pull_request", "number": 241, "url": "https://github.com/push-dot/push-bot/pull/241"}, "title": "feat(code): add publish approval card", "body": "", "merge": {"pr": {"number": 241, "url": "https://github.com/push-dot/push-bot/pull/241"}, "method": "squash", "mergeable": "clean", "checks": {"state": "success", "passed": 3, "failed": 0, "pending": 0}}, "result": null, "actedAs": null, "error": null, "createdAt": "2026-12-16T00:00:00Z", "decidedAt": null}]}
@@ -1253,6 +1282,7 @@ test "a 502 GITHUB_CALL_FAILED approve shows the Korean failure"
   expect tree missing "action-discard-act-merge-1"
 
 test "a FAILED action ignores the server's English message"
+  locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions" method GET with 200 {"data": [{"id": "act-merge-1", "type": "merge", "status": "FAILED", "repo": "cyjoon/push-bot", "target": {"kind": "pull_request", "number": 241, "url": "https://github.com/push-dot/push-bot/pull/241"}, "title": "feat(code): add publish approval card", "body": "", "merge": {"pr": {"number": 241, "url": "https://github.com/push-dot/push-bot/pull/241"}, "method": "squash", "mergeable": "clean", "checks": {"state": "success", "passed": 3, "failed": 0, "pending": 0}}, "result": null, "actedAs": null, "error": {"code": "GITHUB_CALL_FAILED", "message": "GitHub call failed"}, "createdAt": "2026-12-16T00:00:00Z", "decidedAt": "2026-12-16T00:01:00Z"}]}
@@ -1308,6 +1338,7 @@ test "a photo picked as a photo uploads as an image"
   expect tree has "code-staged-photo.png"
 
 test "a HEIC file picked as a file asks for the photo row"
+  locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   at "/code/new"
   clock data
@@ -1580,3 +1611,24 @@ test "a NEEDS_PERSON run error shows the server message and no retry"
   clock data
   expect text "code-session-error" == "지금은 작업을 시작할 수 없어요. 저희가 고치고 있어요."
   expect tree missing "code-session-retry"
+
+test "the Code tab and its empty state use the English catalog on an English device"
+  locale "en-US"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  tap "tab-code"
+  clock data
+  expect text "title-code" == "Code"
+  expect text "connect-code" == "Connect"
+  expect text "new-code-session" == "New session"
+  expect text "code-empty-title" == "No Code sessions yet"
+  expect text "code-empty-body" == "Start a new session and it will show up here."
+
+test "the Code Pro gate uses the English catalog on an English device"
+  locale "en-US"
+  answer source meBilling with {"plan": "FREE", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "FREE · 이번 달", "refill": "12월 5일에 다시 채워져요.", "topupText": "", "open": true, "bots": [], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  tap "tab-code"
+  clock data
+  expect text "code-pro-gate-title" == "Code is Pro only"
+  expect text "code-pro-gate-body" == "Upgrade to use Code"
+  expect text "code-pro-gate-action" == "Upgrade to Pro"

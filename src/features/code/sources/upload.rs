@@ -10,6 +10,7 @@ use crate::features::code::constants::{
 };
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::ApiFailure;
+use crate::shared::infra::language::app_text;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Step {
@@ -57,7 +58,11 @@ impl Upload {
         self.reply(false, String::new(), self.name.clone(), String::new(), self.size, title.into(), body.into())
     }
 
-    fn failure(&self, failure: &ApiFailure) -> Next {
+    fn fail_key(&self, app: &App, title_key: &str, body_key: &str) -> Next {
+        self.fail(&app_text(app, title_key, &[]), &app_text(app, body_key, &[]))
+    }
+
+    fn failure(&self, app: &App, failure: &ApiFailure) -> Next {
         let reason = failure.details.as_ref().and_then(|d| d.get("reason")).and_then(serde_json::Value::as_str);
         let (title, body) = match failure.status {
             415 => (UPLOAD_UNSUPPORTED_TITLE, UPLOAD_UNSUPPORTED_BODY),
@@ -66,16 +71,16 @@ impl Upload {
             400 => (UPLOAD_EMPTY_TITLE, UPLOAD_EMPTY_BODY),
             _ => (UPLOAD_FAILED_TITLE, UPLOAD_FAILED_BODY),
         };
-        self.fail(title, body)
+        self.fail_key(app, title, body)
     }
 }
 
 impl Flow for Upload {
-    fn step(&mut self, _app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
+    fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
         match (std::mem::replace(&mut self.at, Step::Start), got) {
             (Step::Start, _) => {
                 if self.size > MAX_ATTACHMENT_BYTES {
-                    return self.fail(UPLOAD_TOO_BIG_TITLE, UPLOAD_TOO_BIG_BODY);
+                    return self.fail_key(app, UPLOAD_TOO_BIG_TITLE, UPLOAD_TOO_BIG_BODY);
                 }
                 self.at = Step::Reading;
                 Next::Need(Need::Storage("fs.readFile", json!({ "path": self.path })))
@@ -87,30 +92,30 @@ impl Flow for Upload {
                     .and_then(exact_runner::agent::unbase64)
                     .unwrap_or_default();
                 if bytes.is_empty() {
-                    return self.fail(UPLOAD_EMPTY_TITLE, UPLOAD_EMPTY_BODY);
+                    return self.fail_key(app, UPLOAD_EMPTY_TITLE, UPLOAD_EMPTY_BODY);
                 }
                 if bytes.len() as f64 > MAX_ATTACHMENT_BYTES {
-                    return self.fail(UPLOAD_TOO_BIG_TITLE, UPLOAD_TOO_BIG_BODY);
+                    return self.fail_key(app, UPLOAD_TOO_BIG_TITLE, UPLOAD_TOO_BIG_BODY);
                 }
                 self.at = Step::Posting;
                 Next::Need(upload_need(&self.boundary, &self.name, &self.mime, &bytes))
             }
-            (Step::Reading, Got::Storage(Err(_))) => self.fail(UPLOAD_FAILED_TITLE, UPLOAD_FAILED_BODY),
+            (Step::Reading, Got::Storage(Err(_))) => self.fail_key(app, UPLOAD_FAILED_TITLE, UPLOAD_FAILED_BODY),
             (Step::Posting, Got::Api(result)) => match data_of(Got::Api(result)) {
                 Ok(Some(body)) => {
                     let id = body.get("id").and_then(serde_json::Value::as_str).unwrap_or_default().to_string();
                     if id.is_empty() {
-                        return self.fail(UPLOAD_FAILED_TITLE, UPLOAD_FAILED_BODY);
+                        return self.fail_key(app, UPLOAD_FAILED_TITLE, UPLOAD_FAILED_BODY);
                     }
                     let name = body.get("name").and_then(serde_json::Value::as_str).unwrap_or(self.name.as_str()).to_string();
                     let kind = body.get("kind").and_then(serde_json::Value::as_str).unwrap_or_default().to_string();
                     let size = body.get("sizeBytes").and_then(serde_json::Value::as_f64).unwrap_or(self.size);
                     self.reply(true, id, name, kind, size, String::new(), String::new())
                 }
-                Ok(None) => self.fail(UPLOAD_FAILED_TITLE, UPLOAD_FAILED_BODY),
-                Err(failure) => self.failure(&failure),
+                Ok(None) => self.fail_key(app, UPLOAD_FAILED_TITLE, UPLOAD_FAILED_BODY),
+                Err(failure) => self.failure(app, &failure),
             },
-            _ => self.fail(UPLOAD_FAILED_TITLE, UPLOAD_FAILED_BODY),
+            _ => self.fail_key(app, UPLOAD_FAILED_TITLE, UPLOAD_FAILED_BODY),
         }
     }
 }
@@ -141,7 +146,7 @@ mod tests {
             Next::Done(Reply::Answer(Ok(value))) => {
                 let shape = shapes::CodeUpload::from_value(&value).unwrap();
                 assert!(!shape.ok);
-                assert_eq!(shape.error_title, UPLOAD_TOO_BIG_TITLE);
+                assert_eq!(shape.error_title, "10MB까지 올릴 수 있어요");
             }
             _ => panic!("expected a refusal"),
         }
@@ -158,7 +163,7 @@ mod tests {
             Next::Done(Reply::Answer(Ok(value))) => {
                 let shape = shapes::CodeUpload::from_value(&value).unwrap();
                 assert!(!shape.ok);
-                assert_eq!(shape.error_title, UPLOAD_EMPTY_TITLE);
+                assert_eq!(shape.error_title, "파일을 올리지 못했어요");
             }
             _ => panic!("expected a refusal"),
         }
@@ -215,14 +220,15 @@ mod tests {
             details: reason.map(|r| json!({ "reason": r }).as_object().cloned().unwrap()),
         };
         let upload = Upload::new("app:/tmp/picked/1.txt", "a.txt", "text/plain", 2.0, "B".into());
-        let title = |f: &ApiFailure| match upload.failure(f) {
+        let app = app();
+        let title = |f: &ApiFailure| match upload.failure(&app, f) {
             Next::Done(Reply::Answer(Ok(value))) => shapes::CodeUpload::from_value(&value).unwrap().error_title,
             _ => panic!("expected a failure"),
         };
-        assert_eq!(title(&failure(415, None)), UPLOAD_UNSUPPORTED_TITLE);
-        assert_eq!(title(&failure(413, None)), UPLOAD_TOO_BIG_TITLE);
-        assert_eq!(title(&failure(413, Some("UPLOAD_QUOTA"))), UPLOAD_QUOTA_TITLE);
-        assert_eq!(title(&failure(400, None)), UPLOAD_EMPTY_TITLE);
-        assert_eq!(title(&failure(500, None)), UPLOAD_FAILED_TITLE);
+        assert_eq!(title(&failure(415, None)), "올릴 수 없는 파일이에요");
+        assert_eq!(title(&failure(413, None)), "10MB까지 올릴 수 있어요");
+        assert_eq!(title(&failure(413, Some("UPLOAD_QUOTA"))), "파일을 더 올릴 수 없어요");
+        assert_eq!(title(&failure(400, None)), "파일을 올리지 못했어요");
+        assert_eq!(title(&failure(500, None)), "파일을 올리지 못했어요");
     }
 }

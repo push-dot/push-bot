@@ -7,11 +7,10 @@ use super::answer::{can_submit, choice_state, respond, selection_path, submit_la
 use super::local_action::{local_effect, LocalAction, LocalContext, LocalEffect};
 use super::model::{path_of, read_pointer, resolve_boolean, resolve_json, resolve_string, resolve_todo_items, write_pointer};
 use super::parse::parse_frame;
-use crate::features::a2ui::constants::{
-    CONTAINER_TYPES, DISTRIBUTED, FIT_EXAMPLES, ICONS, LOCAL_NAMES, LOCAL_PATH, MAX_DEPTH, MEDIA_ORIGINS, MINUS_SIGN, MISSING_PREFIX, UNKNOWN_ICON,
-};
+use crate::features::a2ui::constants::{CONTAINER_TYPES, DISTRIBUTED, ICONS, LOCAL_NAMES, LOCAL_PATH, MAX_DEPTH, MEDIA_ORIGINS, MINUS_SIGN, UNKNOWN_ICON};
 use crate::features::a2ui::types::{ButtonAction, ChoiceOption, DiffLine, Dyn, Node, NodeKind, PushChoice, Surface};
 use crate::shared::api::contract::{A2uiAnswerContext, A2uiResultActionId};
+use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::number::{js_number, to_fixed};
 use crate::shared::utils::text::keep_hangul_words;
 
@@ -308,6 +307,7 @@ pub struct ViewContext<'a> {
     pub model: Json,
     pub interactive: bool,
     pub local: LocalContext,
+    pub language: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -324,6 +324,7 @@ pub struct ViewInput {
     pub interactive: bool,
     pub busy: bool,
     pub newest_result: String,
+    pub language: String,
 }
 
 pub fn field_name(label: &str, placeholder: &str) -> String {
@@ -408,7 +409,7 @@ fn effect_view(effect: &LocalEffect) -> EffectView {
 }
 
 fn local_press(ctx: &ViewContext, action: LocalAction) -> PressView {
-    match local_effect(ctx.surface, &action, &ctx.local) {
+    match local_effect(&ctx.language, ctx.surface, &action, &ctx.local) {
         LocalEffect::None => ignore_press(),
         effect => PressView {
             kind: PressKind::Local,
@@ -489,12 +490,67 @@ fn button_press(ctx: &ViewContext, action: &ButtonAction) -> PressView {
     local.map_or_else(ignore_press, |local| local_press(ctx, local))
 }
 
-fn icon_name(name: &str) -> String {
-    ICONS.iter().find(|(key, _, _)| *key == name).map_or(name, |(_, _, spoken)| spoken).to_string()
+fn icon_name(language: &str, name: &str) -> String {
+    match name {
+        "accountCircle" => catalog_text(language, "a2ui.icon.accountCircle", &[]),
+        "add" => catalog_text(language, "a2ui.icon.add", &[]),
+        "arrowBack" => catalog_text(language, "a2ui.icon.arrowBack", &[]),
+        "arrowForward" => catalog_text(language, "a2ui.icon.arrowForward", &[]),
+        "arrowUpward" => catalog_text(language, "a2ui.icon.arrowUpward", &[]),
+        "arrowDownward" => catalog_text(language, "a2ui.icon.arrowDownward", &[]),
+        "attachFile" => catalog_text(language, "a2ui.icon.attachFile", &[]),
+        "calendarToday" => catalog_text(language, "a2ui.icon.calendarToday", &[]),
+        "call" => catalog_text(language, "a2ui.icon.call", &[]),
+        "camera" => catalog_text(language, "a2ui.icon.camera", &[]),
+        "check" => catalog_text(language, "a2ui.icon.check", &[]),
+        "close" => catalog_text(language, "a2ui.icon.close", &[]),
+        "delete" => catalog_text(language, "a2ui.icon.delete", &[]),
+        "download" => catalog_text(language, "a2ui.icon.download", &[]),
+        "edit" => catalog_text(language, "a2ui.icon.edit", &[]),
+        "event" => catalog_text(language, "a2ui.icon.event", &[]),
+        "error" => catalog_text(language, "a2ui.icon.error", &[]),
+        "favorite" => catalog_text(language, "a2ui.icon.favorite", &[]),
+        "favoriteOff" => catalog_text(language, "a2ui.icon.favoriteOff", &[]),
+        "folder" => catalog_text(language, "a2ui.icon.folder", &[]),
+        "help" => catalog_text(language, "a2ui.icon.help", &[]),
+        "home" => catalog_text(language, "a2ui.icon.home", &[]),
+        "info" => catalog_text(language, "a2ui.icon.info", &[]),
+        "locationOn" => catalog_text(language, "a2ui.icon.locationOn", &[]),
+        "lock" => catalog_text(language, "a2ui.icon.lock", &[]),
+        "lockOpen" => catalog_text(language, "a2ui.icon.lockOpen", &[]),
+        "mail" => catalog_text(language, "a2ui.icon.mail", &[]),
+        "menu" => catalog_text(language, "a2ui.icon.menu", &[]),
+        "moreVert" => catalog_text(language, "a2ui.icon.moreVert", &[]),
+        "moreHoriz" => catalog_text(language, "a2ui.icon.moreHoriz", &[]),
+        "notifications" => catalog_text(language, "a2ui.icon.notifications", &[]),
+        "notificationsOff" => catalog_text(language, "a2ui.icon.notificationsOff", &[]),
+        "pause" => catalog_text(language, "a2ui.icon.pause", &[]),
+        "payment" => catalog_text(language, "a2ui.icon.payment", &[]),
+        "person" => catalog_text(language, "a2ui.icon.person", &[]),
+        "phone" => catalog_text(language, "a2ui.icon.phone", &[]),
+        "photo" => catalog_text(language, "a2ui.icon.photo", &[]),
+        "play" => catalog_text(language, "a2ui.icon.play", &[]),
+        "print" => catalog_text(language, "a2ui.icon.print", &[]),
+        "priorityHigh" => catalog_text(language, "a2ui.icon.priorityHigh", &[]),
+        "refresh" => catalog_text(language, "a2ui.icon.refresh", &[]),
+        "search" => catalog_text(language, "a2ui.icon.search", &[]),
+        "send" => catalog_text(language, "a2ui.icon.send", &[]),
+        "settings" => catalog_text(language, "a2ui.icon.settings", &[]),
+        "share" => catalog_text(language, "a2ui.icon.share", &[]),
+        "shoppingCart" => catalog_text(language, "a2ui.icon.shoppingCart", &[]),
+        "star" => catalog_text(language, "a2ui.icon.star", &[]),
+        "starOff" => catalog_text(language, "a2ui.icon.starOff", &[]),
+        "stop" => catalog_text(language, "a2ui.icon.stop", &[]),
+        "upload" => catalog_text(language, "a2ui.icon.upload", &[]),
+        "visibility" => catalog_text(language, "a2ui.icon.visibility", &[]),
+        "visibilityOff" => catalog_text(language, "a2ui.icon.visibilityOff", &[]),
+        "warning" => catalog_text(language, "a2ui.icon.warning", &[]),
+        _ => name.into(),
+    }
 }
 
 fn icon_symbol(name: &str) -> String {
-    let symbol = ICONS.iter().find(|(key, _, _)| *key == name).map(|(_, symbol, _)| *symbol);
+    let symbol = ICONS.iter().find(|(key, _)| *key == name).map(|(_, symbol)| *symbol);
     format!("symbol:sf/{}", symbol.unwrap_or(if name.is_empty() { UNKNOWN_ICON } else { name }))
 }
 
@@ -502,13 +558,13 @@ fn str_of(value: Option<&Dyn<String>>, model: &Json) -> String {
     resolve_string(value, model).unwrap_or_default()
 }
 
-fn label_of(node: &Node, model: &Json) -> String {
+fn label_of(language: &str, node: &Node, model: &Json) -> String {
     node.walk()
         .into_iter()
         .map(|n| match &n.kind {
             NodeKind::Text { text, .. } => str_of(Some(text), model),
             NodeKind::Image { description, .. } => str_of(description.as_ref(), model),
-            NodeKind::Icon { name } => icon_name(&str_of(Some(name), model)),
+            NodeKind::Icon { name } => icon_name(language, &str_of(Some(name), model)),
             _ => String::new(),
         })
         .filter(|s| !s.is_empty())
@@ -567,11 +623,19 @@ fn date_type(date: bool, time: bool) -> &'static str {
     }
 }
 
-fn date_field_name(kind: &str) -> &'static str {
+fn fit_examples(language: &str) -> [(String, f64); 3] {
+    [
+        (catalog_text(language, "a2ui.fit.skill", &[]), 8.0),
+        (catalog_text(language, "a2ui.fit.experience", &[]), 6.5),
+        (catalog_text(language, "a2ui.fit.domain", &[]), 5.0),
+    ]
+}
+
+fn date_field_name(language: &str, kind: &str) -> String {
     match kind {
-        "time" => "시간",
-        "datetime-local" => "날짜와 시간",
-        _ => "날짜",
+        "time" => catalog_text(language, "a2ui.date.time", &[]),
+        "datetime-local" => catalog_text(language, "a2ui.date.datetime", &[]),
+        _ => catalog_text(language, "a2ui.date.date", &[]),
     }
 }
 
@@ -700,7 +764,7 @@ fn payload(node: &Node, ctx: &ViewContext, view: &mut NodeView) {
         NodeKind::Icon { name } => {
             let name = str_of(Some(name), model);
             view.media = vec![MediaView {
-                description: icon_name(&name),
+                description: icon_name(&ctx.language, &name),
                 symbol: icon_symbol(&name),
                 ..MediaView::default()
             }]
@@ -742,7 +806,7 @@ fn payload(node: &Node, ctx: &ViewContext, view: &mut NodeView) {
             view.layout = vec![layout("row", Some("center"), Some("center"))];
             view.button = vec![ButtonView {
                 variant: variant.clone(),
-                label: label_of(child, model),
+                label: label_of(&ctx.language, child, model),
                 press: button_press(ctx, action),
             }];
         }
@@ -840,7 +904,11 @@ fn payload(node: &Node, ctx: &ViewContext, view: &mut NodeView) {
             let kind = date_type(*enable_date, *enable_time);
             let label = str_of(label.as_ref(), model);
             view.field = vec![FieldView {
-                name: if label.is_empty() { date_field_name(kind).into() } else { label.clone() },
+                name: if label.is_empty() {
+                    date_field_name(&ctx.language, kind)
+                } else {
+                    label.clone()
+                },
                 label,
                 value: current.and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default(),
                 placeholder: String::new(),
@@ -908,7 +976,7 @@ fn payload(node: &Node, ctx: &ViewContext, view: &mut NodeView) {
                 summary: f.summary.clone().unwrap_or_default(),
                 locked: f.locked,
                 bars: if f.locked {
-                    FIT_EXAMPLES.iter().map(|(label, score)| bar(label, *score, false)).collect()
+                    fit_examples(&ctx.language).iter().map(|(label, score)| bar(label, *score, false)).collect()
                 } else {
                     f.items.iter().map(|i| bar(&i.label, i.score, true)).collect()
                 },
@@ -916,7 +984,7 @@ fn payload(node: &Node, ctx: &ViewContext, view: &mut NodeView) {
                 missing: if f.missing.is_empty() {
                     String::new()
                 } else {
-                    std::iter::once(MISSING_PREFIX.to_string())
+                    std::iter::once(catalog_text(&ctx.language, "a2ui.fit.missingPrefix", &[]))
                         .chain(f.missing.iter().cloned())
                         .collect::<Vec<_>>()
                         .join(" · ")
@@ -1179,6 +1247,7 @@ pub fn surface_view(input: &ViewInput) -> SurfaceView {
             busy: input.busy,
             newest_result_surface_id: (!input.newest_result.is_empty()).then(|| input.newest_result.clone()),
         },
+        language: input.language.clone(),
     };
     SurfaceView {
         ok: true,

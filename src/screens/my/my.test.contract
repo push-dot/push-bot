@@ -61,6 +61,7 @@ test "the 마이 tab shows the account card, usage and subscription"
   expect tree missing "my-name"
   expect tree missing "my-settings"
 test "open source licenses are reachable from my and name the MPL and IJG crates"
+  locale "ko-KR"
   tap "tab-my"
   clock data
   tap "my-licenses"
@@ -71,6 +72,7 @@ test "open source licenses are reachable from my and name the MPL and IJG crates
   expect text "terms-block-1" == "jpeg-encoder 0.7.1: This software is based in part on the work of the Independent JPEG Group."
   expect text "terms-block-2" == "cssparser 0.38.0, dtoa-short 0.3.5 (MPL-2.0): https://github.com/servo/rust-cssparser https://github.com/servo/rust-cssparser/tree/main/dtoa-short"
 test "usage shows the percent, the bar and the per-Bot split"
+  locale "ko-KR"
   tap "tab-my"
   clock data
   tap "my-usage"
@@ -168,7 +170,7 @@ test "usage: changing the period asks the summary again"
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/ai/usage/summary" times == 3
 
 test "usage: CSV export sends the chosen period and device zone"
-  answer source exactTime with {"utcOffset": 540, "timeZone": "Asia/Seoul"}
+  time-zone "Asia/Seoul"
   tap "tab-my"
   clock data
   tap "my-usage"
@@ -183,6 +185,7 @@ test "usage: CSV export sends the chosen period and device zone"
   expect sent meUsageCsv.1 == "Asia/Seoul"
 
 test "the plan page marks the current plan and offers ULTRA"
+  locale "ko-KR"
   tap "tab-my"
   clock data
   tap "my-plan"
@@ -268,6 +271,7 @@ test "memories: retrying a conflict sends the server version"
   expect tree has "memory-conflict"
 
 test "conversation memory is cleared from the memory screen after a confirm"
+  locale "ko-KR"
   tap "tab-my"
   clock data
   type "root" "/my/memory"
@@ -295,6 +299,7 @@ test "a refused conversation memory clear says so"
   expect text "toast" == "대화 기억을 지우지 못했어요"
 
 test "an empty memory list says so"
+  locale "ko-KR"
   answer source meMemories with {"loaded": true, "items": []}
   tap "tab-my"
   clock data
@@ -315,6 +320,7 @@ test "memories: each row says whether its source conversation is gone"
   expect tree missing "memory-source-2"
 
 test "invite: the header 초대 opens a sheet with the reusable link"
+  locale "ko-KR"
   answer source meInvites with {"loaded": true, "admitted": true, "left": 2, "leftText": "남은 초대 2개", "links": [{"code": "ABCD2345", "url": "pushbot://invite/ABCD2345", "used": false}]}
   tap "tab-my"
   clock data
@@ -352,6 +358,7 @@ test "invite: the sheet stays inside the screen at the largest text size"
   expect layout "invite-sheet-share" right <= layout "invite-sheet" right
 
 test "account: logout asks, then returns to the login gate"
+  locale "ko-KR"
   tap "tab-my"
   clock data
   tap "my-account"
@@ -369,6 +376,7 @@ test "account: logout asks, then returns to the login gate"
   expect tree has "title-signed-out"
 
 test "account: a connected GitHub account disconnects after a confirm"
+  locale "ko-KR"
   answer source githubIntegration with {"loaded": true, "enabled": true, "connected": true, "accountLogin": "acme", "userAuthorized": true, "userLogin": "mona", "error": ""}
   answer source githubDisconnect with {"ok": true, "error": "", "configured": true, "needsInstall": false}
   tap "tab-my"
@@ -388,6 +396,7 @@ test "account: a connected GitHub account disconnects after a confirm"
   expect tree missing "account-github-disconnect"
 
 test "account: GitHub is not connected by default"
+  locale "ko-KR"
   tap "tab-my"
   clock data
   tap "my-account"
@@ -397,6 +406,7 @@ test "account: GitHub is not connected by default"
   expect tree missing "account-github-disconnect"
 
 test "delete: sends a code, then deletes only after the code and a confirm"
+  locale "ko-KR"
   tap "tab-my"
   clock data
   tap "my-account"
@@ -452,6 +462,7 @@ test "home: the usage line is read again after the tab comes back"
   expect text "my-usage" == "사용량 10%"
   expect text "my-tone" == "말투그대로"
 test "profile hub: an empty profile says so and the switch and applications stay"
+  locale "ko-KR"
   answer source meProfiles with {"items": []}
   tap "tab-my"
   clock data
@@ -474,6 +485,7 @@ test "profile hub: a failed profile read can be retried without hiding the rest"
   clock data
   expect text "profile-list-name" == "김푸시"
 test "profile hub: each profile is its own card and the base card opens that profile"
+  locale "ko-KR"
   answer source meProfiles with {"items": [{"id": "base", "name": "김푸시", "initial": "김", "role": "백엔드 개발자", "detail": "3년차", "kind": "base"}, {"id": "doc-resume", "name": "이력서 v3", "initial": "이", "role": "토스 · 서버 개발자", "detail": "", "kind": "document"}, {"id": "doc-intro", "name": "경력 소개", "initial": "경", "role": "당근 · 백엔드 엔지니어 외 1곳", "detail": "", "kind": "document"}]}
   tap "tab-my"
   clock data
@@ -492,6 +504,7 @@ test "profile hub: each profile is its own card and the base card opens that pro
   expect text "profile-name" == "김푸시"
   expect text "title-my-profile" == "기본 프로필"
 test "profile: sections open from the profile and a career is edited and saved"
+  locale "ko-KR"
   tap "tab-my"
   clock data
   tap "my-profile-home"
@@ -543,6 +556,7 @@ test "profile: a refused career save keeps the form and says why"
   expect tree has "career-company-0"
 
 test "legal pages are one document each, with the business lines under the policy and the terms"
+  locale "ko-KR"
   tap "tab-my"
   clock data
   tap "my-privacy"
@@ -621,6 +635,7 @@ test "notifications: a refused Bot switch says why"
   clock data
   expect tree has "notifications-error"
 test "profile: 내보내기 downloads the profile PDF for the share sheet, and a failed one says why"
+  locale "ko-KR"
   answer source saveFile with {"ok": false, "path": "", "name": "김푸시.pdf", "errorTitle": "", "errorBody": "파일을 공유하지 못했어요. 잠시 뒤에 다시 해 주세요."}
   tap "tab-my"
   clock data
@@ -661,6 +676,7 @@ test "home: tone and theme rows, and the theme page checks the chosen one"
   expect text "my-theme" == "테마다크"
   expect state theme == "dark"
 test "account: the marketing switch answers with a toast naming the day"
+  locale "ko-KR"
   tap "tab-my"
   clock data
   tap "my-account"
@@ -681,6 +697,7 @@ test "account: a refused marketing switch says so in a toast"
   clock data
   expect text "toast" == "알림 설정을 바꾸지 못했어요"
 test "account: a refused reference switch says so in a toast"
+  locale "ko-KR"
   answer source meSetReference with {"ok": false, "error": "동의를 바꾸지 못했어요"}
   tap "tab-my"
   clock data
@@ -815,6 +832,7 @@ test "home: the tone row shows 말투 and the chosen value"
   clock data
   expect text "my-tone" == "말투친근한 말투"
 test "every 마이 sub screen has a back button that returns to the 마이 tab"
+  locale "ko-KR"
   tap "tab-my"
   clock data
   tap "my-usage"
@@ -855,6 +873,7 @@ test "every 마이 sub screen has a back button that returns to the 마이 tab"
   clock settle
   expect tree has "title-my"
 test "the plan header is the upgrade line, centred"
+  locale "ko-KR"
   tap "tab-my"
   clock data
   tap "my-plan"
@@ -866,6 +885,7 @@ test "the plan header is the upgrade line, centred"
   expect text "plan-card-FREE" == "FREE무료기본 사용량"
   expect text "plan-restore" == "구매 항목 복원"
 test "the account card names the person and opens the account detail"
+  locale "ko-KR"
   tap "tab-my"
   clock data
   expect text "my-account-name" == "김푸시"
@@ -906,6 +926,7 @@ test "home: 프로필 공개 writes profilePublic and a refused write says why"
   expect sent meSetNotify.1 == false
   expect text "my-write-error" == "잠시 뒤에 다시 시도해 주세요."
 test "개인정보 처리방침 draws the same centred header as the other 마이 routes"
+  locale "ko-KR"
   tap "tab-my"
   clock data
   tap "my-privacy"
@@ -1050,6 +1071,7 @@ test "career: 경력 추가 stops at push-be's 30 rows"
   expect disabled "career-add"
 
 test "구매 항목 복원 that the store fails says so instead of doing nothing"
+  locale "ko-KR"
   answer source purchasesStatus with {"available": true, "store": "app-store", "canMakePayments": true, "storefront": "KOR", "apple": null, "android": null}
   fail source restorePurchases "store down"
   tap "tab-my"
@@ -1181,3 +1203,27 @@ test "a broken My home shape stays in the My tab and retry reads it again"
   clock data
   expect tree missing "home-failed"
   expect text "my-account-name" == "김푸시"
+
+test "the memory screen uses the English catalog on an English device"
+  locale "en-US"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source meMemories with {"loaded": true, "items": []}
+  tap "tab-my"
+  clock data
+  type "root" "/my/memory"
+  clock settle
+  clock data
+  expect text "title-my-memories" == "Memories"
+  expect text "memories-empty" == "Nothing remembered yet"
+
+test "the plan page uses the English catalog on an English device"
+  locale "en-US"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  tap "tab-my"
+  clock data
+  tap "my-plan"
+  clock settle
+  clock data
+  expect text "title-my-plan" == "Plan"
+  expect text "plan-upgrade" == "Upgrade to ULTRA"
+  expect text "plan-restore" == "Restore purchases"

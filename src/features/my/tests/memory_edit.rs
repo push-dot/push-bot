@@ -1,4 +1,5 @@
-use crate::features::my::{reduce, MemoryEditEvent, MemoryEditState, MemoryRow, ServerMemory, SAVED_TOAST};
+use crate::features::my::{reduce, MemoryEditEvent, MemoryEditState, MemoryRow, ServerMemory};
+use crate::shared::utils::catalog::catalog_text;
 
 fn row(id: &str, text: &str, updated_at: &str) -> MemoryRow {
     MemoryRow {
@@ -52,7 +53,7 @@ fn a_200_with_updated_at_closes_the_editor_and_says_saved() {
     let state = reduce(&saving, &MemoryEditEvent::Saved { updated_at: "v2".into() });
     assert!(!state.saving);
     assert_eq!(state.editing, "");
-    assert_eq!(state.toast, SAVED_TOAST);
+    assert_eq!(state.toast, catalog_text("ko", "memories.saved", &[]));
 }
 
 #[test]

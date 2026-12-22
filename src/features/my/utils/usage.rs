@@ -1,8 +1,6 @@
-use crate::features::my::constants::{
-    MICRO_CREDITS_PER_CREDIT, MINUTES_PER_DAY, MINUTES_PER_HOUR, PERCENT_MAX, REPLY_CAREER, REPLY_INVITE_CLOSED, REPLY_INVITE_LIMIT, REPLY_LATER,
-    REPLY_NETWORK, REPLY_NO_PHONE, REPLY_REAUTH, REPLY_SKILLS, REPLY_TENURE, SKILLS_MAX, SKILL_LENGTH_MAX,
-};
+use crate::features::my::constants::{MICRO_CREDITS_PER_CREDIT, MINUTES_PER_DAY, MINUTES_PER_HOUR, PERCENT_MAX, SKILLS_MAX, SKILL_LENGTH_MAX};
 use crate::shared::api::errors::{ApiFailure, ErrorKind};
+use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::constants::{DAY_MS, MINUTE_MS};
 use crate::shared::utils::number::{js_round, js_text, with_commas};
 use crate::shared::utils::text::is_js_space;
@@ -121,27 +119,41 @@ fn to_credits(micro: f64) -> f64 {
 }
 
 pub fn credits_text(micro: f64) -> String {
+    credits_text_in("ko", micro)
+}
+
+pub fn credits_text_in(language: &str, micro: f64) -> String {
     let credits = to_credits(micro);
     if !credits.is_finite() {
-        return "0 크레딧".into();
+        return catalog_text(language, "usage.creditsZero", &[]);
     }
-    format!("{} 크레딧", with_commas(credits.max(0.0) as i64))
+    let amount = with_commas(credits.max(0.0) as i64);
+    catalog_text(language, "usage.credits", &[("credits", &amount)])
 }
 
 pub fn topup_text(micro: f64) -> String {
+    topup_text_in("ko", micro)
+}
+
+pub fn topup_text_in(language: &str, micro: f64) -> String {
     let credits = to_credits(micro);
     if credits <= 0.0 {
         return String::new();
     }
-    format!("구매한 크레딧 {}", with_commas(credits as i64))
+    let amount = with_commas(credits as i64);
+    catalog_text(language, "usage.topup", &[("credits", &amount)])
 }
 
 pub fn usage_amount_text(spent_micro: f64, monthly_micro: f64) -> String {
+    usage_amount_text_in("ko", spent_micro, monthly_micro)
+}
+
+pub fn usage_amount_text_in(language: &str, spent_micro: f64, monthly_micro: f64) -> String {
     if to_credits(monthly_micro) <= 0.0 {
         return String::new();
     }
     let spent = with_commas(to_credits(spent_micro).max(0.0) as i64);
-    format!("{spent} / {}", credits_text(monthly_micro))
+    format!("{spent} / {}", credits_text_in(language, monthly_micro))
 }
 
 pub fn usage_percent(spent_micro: f64, monthly_micro: f64) -> f64 {
@@ -230,60 +242,98 @@ pub fn percent_text(n: f64) -> String {
 }
 
 pub fn usage_line_text(n: f64) -> String {
-    format!("사용량 {}", percent_text(n))
+    usage_line_text_in("ko", n)
+}
+
+pub fn usage_line_text_in(language: &str, n: f64) -> String {
+    catalog_text(language, "usage.line", &[("percent", &percent_text(n))])
 }
 
 pub fn usage_plan_text(plan: &str) -> String {
+    usage_plan_text_in("ko", plan)
+}
+
+pub fn usage_plan_text_in(language: &str, plan: &str) -> String {
     if plan.is_empty() {
-        "이번 달".into()
+        catalog_text(language, "usage.thisMonth", &[])
     } else {
-        format!("{plan} · 이번 달")
+        catalog_text(language, "usage.planThisMonth", &[("plan", plan)])
     }
 }
 
 pub fn tenure_text(years: Option<f64>) -> String {
-    years.map_or("연차".into(), |y| format!("{}년차", js_text(y)))
+    tenure_text_in("ko", years)
+}
+
+pub fn tenure_text_in(language: &str, years: Option<f64>) -> String {
+    years.map_or_else(
+        || catalog_text(language, "profile.years", &[]),
+        |y| catalog_text(language, "usage.tenure", &[("years", &js_text(y))]),
+    )
 }
 
 pub fn count_text(n: Option<f64>) -> String {
-    n.map_or(String::new(), |n| format!("{n}개"))
+    count_text_in("ko", n)
+}
+
+pub fn count_text_in(language: &str, n: Option<f64>) -> String {
+    n.map_or_else(String::new, |n| catalog_text(language, "applications.count", &[("count", &n.to_string())]))
 }
 
 pub fn month_day_text(iso: Option<&str>, zone: Zone) -> String {
+    month_day_text_in("ko", iso, zone)
+}
+
+pub fn month_day_text_in(language: &str, iso: Option<&str>, zone: Zone) -> String {
     iso.filter(|i| !i.is_empty())
         .and_then(|i| zone.parse(i))
-        .map(|at| month_day(&at))
+        .map(|at| catalog_text(language, "common.monthDay", &[("month", &at.month.to_string()), ("day", &at.day.to_string())]))
         .unwrap_or_default()
 }
 
 pub fn refill_text(day: &str) -> String {
+    refill_text_in("ko", day)
+}
+
+pub fn refill_text_in(language: &str, day: &str) -> String {
     if day.is_empty() {
         String::new()
     } else {
-        format!("{day}에 다시 채워져요.")
+        catalog_text(language, "usage.refill", &[("day", day)])
     }
 }
 
 pub fn ago_text(iso: &str, now: f64, zone: Zone) -> String {
-    let Some(at) = zone.parse(iso) else { return "방금".into() };
+    ago_text_in("ko", iso, now, zone)
+}
+
+pub fn ago_text_in(language: &str, iso: &str, now: f64, zone: Zone) -> String {
+    let Some(at) = zone.parse(iso) else {
+        return catalog_text(language, "usage.ago.now", &[]);
+    };
     let min = ((now - at.ms) / MINUTE_MS).floor();
     if min.is_nan() || min < 1.0 {
-        return "방금".into();
+        return catalog_text(language, "usage.ago.now", &[]);
     }
     if min < MINUTES_PER_HOUR {
-        return format!("{min}분 전");
+        return catalog_text(language, "usage.ago.minutes", &[("min", &min.to_string())]);
     }
     if min < MINUTES_PER_DAY {
-        return format!("{}시간 전", (min / MINUTES_PER_HOUR).floor());
+        let hours = (min / MINUTES_PER_HOUR).floor();
+        return catalog_text(language, "usage.ago.hours", &[("hours", &hours.to_string())]);
     }
     if min < MINUTES_PER_DAY * 2.0 {
-        return "어제".into();
+        return catalog_text(language, "usage.ago.yesterday", &[]);
     }
-    month_day(&at)
+    month_day_text_in(language, Some(iso), zone)
 }
 
 pub fn invites_left_text(left: f64) -> String {
-    format!("남은 초대 {left}개")
+    invites_left_text_in("ko", left)
+}
+
+pub fn invites_left_text_in(language: &str, left: f64) -> String {
+    catalog_text(language, "usage.invitesLeft", &[("left", &left.to_string())])
 }
 
 pub fn skills_fit(skills: &[String]) -> bool {
@@ -315,24 +365,27 @@ pub fn to_e164(phone: &str) -> String {
     }
 }
 
-pub fn reply_for(failure: Option<&ApiFailure>, other: &str, invalid: &str) -> Reply {
-    let error = |text: &str| Reply { ok: false, error: text.into() };
+pub fn reply_for_in(language: &str, failure: Option<&ApiFailure>, other_key: &str, invalid_key: &str) -> Reply {
+    let error = |key: &str| Reply {
+        ok: false,
+        error: catalog_text(language, key, &[]),
+    };
     let code = failure.map_or("", |f| f.code.as_str());
     match code {
-        "REAUTH_REQUIRED" => return error(REPLY_REAUTH),
-        "TENURE_INVALID" => return error(REPLY_TENURE),
-        "PHONE_MISSING" => return error(REPLY_NO_PHONE),
-        "SKILLS_INVALID" => return error(REPLY_SKILLS),
-        "CAREER_INVALID" => return error(REPLY_CAREER),
-        "INVITE_LIMIT" => return error(REPLY_INVITE_LIMIT),
-        "BOT_ACCESS_REQUIRED" => return error(REPLY_INVITE_CLOSED),
+        "REAUTH_REQUIRED" => return error("my.reply.reauth"),
+        "TENURE_INVALID" => return error("my.reply.tenure"),
+        "PHONE_MISSING" => return error("my.reply.noPhone"),
+        "SKILLS_INVALID" => return error("my.reply.skills"),
+        "CAREER_INVALID" => return error("my.reply.career"),
+        "INVITE_LIMIT" => return error("my.reply.inviteLimit"),
+        "BOT_ACCESS_REQUIRED" => return error("my.reply.inviteClosed"),
         _ => {}
     }
     match failure.map(|f| f.kind) {
-        Some(ErrorKind::Network) => error(REPLY_NETWORK),
-        Some(ErrorKind::RateLimited) => error(REPLY_LATER),
-        Some(ErrorKind::Invalid) => error(invalid),
-        _ => error(other),
+        Some(ErrorKind::Network) => error("my.reply.network"),
+        Some(ErrorKind::RateLimited) => error("my.reply.later"),
+        Some(ErrorKind::Invalid) => error(invalid_key),
+        _ => error(other_key),
     }
 }
 

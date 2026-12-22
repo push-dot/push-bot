@@ -34,6 +34,7 @@ pub fn fail(s: &ChatState, error: ServerError) -> ChatState {
         reconnecting_banner: false,
         reconnect_failures: 0,
         reconnect_started_at: None,
+        language: s.language.clone(),
     }
 }
 

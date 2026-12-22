@@ -5,6 +5,7 @@ answer source vaultDelete with {"ok": true, "error": ""}
 answer source vaultDisconnect with {"ok": true, "error": ""}
 
 test "the 로그인 정보 screen lists saved secrets and connected sites without any value"
+  locale "ko-KR"
   at "/my/vault"
   clock data
   expect text "title-my-vault" == "로그인 정보"
@@ -137,3 +138,13 @@ test "disconnect sends nothing when the device check cannot complete" on web
   clock settle
   expect sent vaultDisconnect times == 0
   expect tree has "vault-site-1"
+
+test "the vault empty state uses the English catalog on an English device"
+  locale "en-US"
+  answer source vaultList with {"loaded": true, "failed": false, "secrets": [], "sites": []}
+  at "/my/vault"
+  clock data
+  expect text "title-my-vault" == "Saved logins"
+  expect text "vault-intro" == "Logins Bot uses. Saved values can't be viewed, even in the app."
+  expect text "vault-secrets-empty" == "No saved info"
+  expect text "vault-sites-empty" == "No connected sites"

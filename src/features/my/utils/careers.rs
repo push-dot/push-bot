@@ -1,4 +1,5 @@
-use crate::features::my::constants::{PRESENT, TENURE_MAX};
+use crate::features::my::constants::TENURE_MAX;
+use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::number::js_number;
 use crate::shared::utils::text::{is_js_space, js_trim};
 use crate::shared::utils::time::Zone;
@@ -67,8 +68,12 @@ fn end_of_month(ym: &str) -> String {
 }
 
 pub fn career_period(started_on: Option<&str>, ended_on: Option<&str>) -> String {
+    career_period_in("ko", started_on, ended_on)
+}
+
+pub fn career_period_in(language: &str, started_on: Option<&str>, ended_on: Option<&str>) -> String {
     let ended_on = ended_on.filter(|e| !e.is_empty());
-    let end = ended_on.map_or(PRESENT.to_string(), |e| ym_text(Some(e)));
+    let end = ended_on.map_or_else(|| catalog_text(language, "my.present", &[]), |e| ym_text(Some(e)));
     match (started_on.filter(|s| !s.is_empty()), ended_on) {
         (Some(start), _) => format!("{} – {end}", ym_text(Some(start))),
         (None, Some(_)) => format!("– {end}"),

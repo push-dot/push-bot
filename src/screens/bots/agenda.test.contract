@@ -208,3 +208,11 @@ test "a failed agenda read shows an in-screen error and retry"
   clock settle
   expect tree missing "agenda-error"
   expect tree has "agenda-section-needs_me"
+
+test "a code-like task title shows the localized kind label"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/agenda" method GET with 200 {"data": {"counts": {"needsMe": 1, "inProgress": 0, "doneToday": 0}, "sections": [{"section": "needs_me", "items": [{"source": "task", "id": "t1", "title": "NEEDS_PERSON", "section": "needs_me", "at": "2026-12-22T00:00:00Z", "task": {"id": "t1", "title": "NEEDS_PERSON", "status": "open", "revision": 2, "botId": "b1", "conversationId": "c1", "applicationId": null, "dueAt": null, "waitingSince": null, "createdAt": "2026-12-22T00:00:00Z", "updatedAt": "2026-12-22T00:00:00Z"}}], "nextCursor": null}, {"section": "in_progress", "items": [], "nextCursor": null}, {"section": "done_today", "items": [], "nextCursor": null}]}}
+  at "/agenda"
+  clock data
+  expect tree has "agenda-section-needs_me"
+  expect text "agenda-title-t1" == "할 일"

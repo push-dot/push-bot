@@ -4,9 +4,10 @@ use serde_json::{json, Value};
 
 use super::flow::{Got, Need};
 use crate::app::App;
+use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::constants::DAY_MS;
 use crate::shared::utils::text::encode_uri_component;
-use crate::shared::utils::time::{clock_text, Zone};
+use crate::shared::utils::time::{clock_text_in, Zone};
 
 pub const DIR: &str = "app:/data/list-cache";
 pub const LAST_USER: &str = "app:/data/list-cache/last-user.json";
@@ -203,7 +204,11 @@ impl CacheRead {
 }
 
 pub fn updated_line(saved_at: f64, zone: Zone) -> String {
-    format!("마지막 업데이트 {}", clock_text(&zone.at(saved_at)))
+    updated_line_in("ko", saved_at, zone)
+}
+
+pub fn updated_line_in(language: &str, saved_at: f64, zone: Zone) -> String {
+    catalog_text(language, "app.updated", &[("time", &clock_text_in(language, &zone.at(saved_at)))])
 }
 
 fn storage_json(got: &Got) -> Option<Value> {

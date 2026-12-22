@@ -30,20 +30,22 @@ use crate::features::auth::{AccountDeleted, SignOut};
 use crate::features::billing::{billing as billing_of, get_billing};
 use crate::features::materials::avatar_src;
 use crate::features::my::{
-    aggregate_models, ago_text, career_period, careers_from_drafts, count_text, credits_text, current_role, google_connection_state, google_synced_text,
-    has_usage, invites_left_text, parse_tenure, reduce, reply_for, skills_fit, skills_from_text, tenure_text, to_career_draft, to_e164, usage_bucket_label,
-    usage_line_text, usage_percent, usage_range, usage_tokens_text, CareerDraft, GoogleLinkState, MemoryEditEvent, MemoryEditState, ServerMemory, Tenure,
-    UsagePeriod, ACCESS_MODES, DEFAULT_ACCESS_MODE, INVITE_LIMIT, REPLY_CODE_WRONG, REPLY_DELETE_FAILED, REPLY_LATER, TONES,
+    aggregate_models, ago_text, ago_text_in, career_period_in, careers_from_drafts, count_text_in, credits_text_in, current_role, google_connection_state,
+    google_synced_text_in, has_usage, invites_left_text_in, parse_tenure, reduce_in, reply_for_in, skills_fit, skills_from_text, tenure_text, tenure_text_in,
+    to_career_draft, to_e164, usage_bucket_label, usage_line_text_in, usage_percent, usage_range, usage_tokens_text, CareerDraft, GoogleLinkState,
+    MemoryEditEvent, MemoryEditState, ServerMemory, Tenure, UsagePeriod, ACCESS_MODES, DEFAULT_ACCESS_MODE, INVITE_LIMIT, TONES,
 };
 use crate::features::my::{
-    business_lines, failed_text, marketing_opt_in_notice, marketing_result, paid_lines, phone_text, support_body, support_mail, tone_row_label, SupportContext,
-    FAILED_CONVERSATION_MEMORY_REMOVE, FAILED_MARKETING, FAILED_MEMORY_REMOVE, FAILED_MEMORY_UPDATE, FAILED_REFERENCE, LANGS, READ_FILES_KEY, THEMES,
+    business_lines, failed_text_in, marketing_opt_in_notice_in, marketing_result_in, paid_lines, phone_text, support_body_in, support_mail_in, SupportContext,
+    LANGS, READ_FILES_KEY, THEMES,
 };
 use crate::features::terms::operator;
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::contract::read::{list, opt_text, text as json_text};
 use crate::shared::api::errors::{malformed_failure, ApiFailure, ErrorKind};
 use crate::shared::api::session::session_of;
+use crate::shared::infra::language::app_text;
+use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::text::initial_of;
 use crate::shared::utils::time::Zone;
 
@@ -84,15 +86,47 @@ pub const SOURCES: [&str; 34] = [
     "meUsageCsv",
 ];
 
-pub const GOOGLE_STATUS_FAILED: &str = "Google 연결 상태를 불러오지 못했어요.";
+pub const GOOGLE_STATUS_FAILED: &str = "my.google.statusFailed";
 
 const NOTIFY_ROWS: [(&str, &str, &str); 5] = [
-    ("notifyDeadline", "마감 임박 공고", "북마크한 공고 마감 3일 전"),
-    ("notifyOffer", "제안 받음", ""),
-    ("notifyComment", "댓글과 답글", ""),
-    ("notifyAiDone", "Bot 작업 완료", "앱을 닫아도 끝나면 알려드려요"),
-    ("notifyApplicationStage", "지원 상태 변경", ""),
+    ("notifyDeadline", "my.notify.deadline.label", "my.notify.deadline.sub"),
+    ("notifyOffer", "my.notify.offer", ""),
+    ("notifyComment", "my.notify.comment", ""),
+    ("notifyAiDone", "my.notify.aiDone", "my.notify.aiDoneSub"),
+    ("notifyApplicationStage", "my.notify.applicationStage", ""),
 ];
+
+fn localized_options(app: &App, rows: &[&str], key_for: impl Fn(&str) -> String) -> Vec<shapes::MyOption> {
+    rows.iter()
+        .map(|key| shapes::MyOption {
+            key: (*key).into(),
+            label: app_text(app, &key_for(key), &[]),
+        })
+        .collect()
+}
+
+pub(super) fn tone_option_key(key: &str) -> String {
+    match key {
+        "as_is" => "settings.tone.asIs".into(),
+        other => format!("settings.tone.{other}"),
+    }
+}
+
+fn access_option_key(key: &str) -> String {
+    match key {
+        "ALWAYS_ASK" => "settings.access.alwaysAsk".into(),
+        "AUTO" => "settings.access.auto".into(),
+        _ => "settings.access.bypass".into(),
+    }
+}
+
+fn theme_option_key(key: &str) -> String {
+    format!("my.theme.{key}")
+}
+
+pub(super) fn language_option_key(key: &str) -> String {
+    format!("language.{key}")
+}
 
 fn text(args: &[Value], at: usize) -> String {
     args.get(at).and_then(Value::as_str).unwrap_or_default().to_string()
@@ -115,10 +149,10 @@ fn consent_marketing_at(consent: Option<&Json>) -> Option<&str> {
         .or_else(|| consent.and_then(|c| c.get("terms")).and_then(|t| t.get("marketingAt")).and_then(Json::as_str))
 }
 
-fn memory_source(m: &Json) -> String {
+fn memory_source(language: &str, m: &Json) -> String {
     match m.get("sourceConversationId") {
-        Some(Json::String(_)) => "대화에서 저장했어요".to_string(),
-        Some(Json::Null) => "지운 대화에서 저장했어요".to_string(),
+        Some(Json::String(_)) => catalog_text(language, "my.memory.source.conversation", &[]),
+        Some(Json::Null) => catalog_text(language, "my.memory.source.deleted", &[]),
         _ => String::new(),
     }
 }
@@ -133,10 +167,6 @@ pub(super) fn ok() -> Value {
 
 pub(super) fn refused(error: String) -> Value {
     shapes::ReplyShapes { ok: false, error }.to_value()
-}
-
-fn reply_value(failure: Option<&ApiFailure>, other: &str, invalid: &str) -> Value {
-    refused(reply_for(failure, other, invalid).error)
 }
 
 fn invalid(code: &str) -> ApiFailure {
@@ -159,13 +189,17 @@ fn options(rows: &[(&str, &str)]) -> Vec<shapes::MyOption> {
         .collect()
 }
 
-fn write(fetch: Fetch, failure: Option<&'static str>) -> Steps {
+fn reply_value_in(app: &App, failure: Option<&ApiFailure>, other_key: &str, invalid_key: &str) -> Value {
+    refused(reply_for_in(&app.language, failure, other_key, invalid_key).error)
+}
+
+fn write(language: String, fetch: Fetch, failure: Option<String>) -> Steps {
     Steps::new(vec![fetch], move |_, _, _, got| {
         Ok(match &got[0] {
             Ok(_) => ok(),
-            Err(f) => match failure {
-                Some(text) => refused(text.into()),
-                None => reply_value(Some(f), REPLY_LATER, REPLY_LATER),
+            Err(f) => match &failure {
+                Some(text) => refused(text.clone()),
+                None => refused(reply_for_in(&language, Some(f), "my.reply.later", "my.reply.later").error),
             },
         })
     })
@@ -237,25 +271,29 @@ fn home(app: &App, store: &Store, got: Vec<Fetched>) -> Result<Value, ApiFailure
         .as_ref()
         .map(|p| current_role(&json_text(p, "headline"), &careers(p)))
         .filter(|r| !r.is_empty())
-        .unwrap_or_else(|| "희망 직무".into());
+        .unwrap_or_else(|| app_text(app, "my.desiredRole", &[]));
     Ok(shapes::MyHomeData {
         initial: initial_of(&name),
         name,
         role,
-        tenure: tenure_text(profile.as_ref().and_then(tenure)),
+        tenure: tenure_text_in(&app.language, profile.as_ref().and_then(tenure)),
         plan: billing
             .as_ref()
             .map(|b| b.billing.plan.map_or("", |p| p.as_str()).to_string())
             .unwrap_or_default(),
-        usage: if percent < 0.0 { String::new() } else { usage_line_text(percent) },
+        usage: if percent < 0.0 {
+            String::new()
+        } else {
+            usage_line_text_in(&app.language, percent)
+        },
         tone_key: settings.as_ref().and_then(|s| opt_text(s, "defaultTone")).unwrap_or_else(|| "as_is".into()),
         access_key: settings
             .as_ref()
             .and_then(|s| opt_text(s, "aiAccessMode"))
             .unwrap_or_else(|| DEFAULT_ACCESS_MODE.into()),
-        tone_options: options(&TONES),
-        access_options: options(&ACCESS_MODES),
-        memories: count_text(memories.as_ref().and_then(Json::as_array).map(|m| m.len() as f64)),
+        tone_options: localized_options(app, &TONES, tone_option_key),
+        access_options: localized_options(app, &ACCESS_MODES, access_option_key),
+        memories: count_text_in(&app.language, memories.as_ref().and_then(Json::as_array).map(|m| m.len() as f64)),
     }
     .to_value())
 }
@@ -280,7 +318,7 @@ fn profile_value(app: &mut App, got: Fetched) -> Result<Value, ApiFailure> {
         avatar: avatar_src(opt_text(&p, "avatarUrl").as_deref(), &format!("{}/", app.auth.base)),
         photo: has_avatar(&p),
         headline: json_text(&p, "headline"),
-        tenure: tenure_text(tenure),
+        tenure: tenure_text_in(&app.language, tenure),
         tenure_years: tenure.map(|t| crate::shared::utils::number::json_number(t).to_string()).unwrap_or_default(),
         intro: json_text(&p, "intro"),
         skills_text: skills.join(", "),
@@ -290,7 +328,7 @@ fn profile_value(app: &mut App, got: Fetched) -> Result<Value, ApiFailure> {
             .map(|c| shapes::MyCareer {
                 role: c.role.clone(),
                 company: c.company.clone(),
-                period: career_period(c.started_on.as_deref(), c.ended_on.as_deref()),
+                period: career_period_in(&app.language, c.started_on.as_deref(), c.ended_on.as_deref()),
             })
             .collect(),
         career_drafts: careers
@@ -313,7 +351,7 @@ fn profile_value(app: &mut App, got: Fetched) -> Result<Value, ApiFailure> {
     .to_value())
 }
 
-fn base_card(profile: &Json) -> Option<shapes::MyProfileCard> {
+fn base_card(language: &str, profile: &Json) -> Option<shapes::MyProfileCard> {
     let name = json_text(profile, "displayName");
     if name.is_empty() {
         return None;
@@ -324,12 +362,10 @@ fn base_card(profile: &Json) -> Option<shapes::MyProfileCard> {
         initial: initial_of(&name),
         name,
         role: current_role(&json_text(profile, "headline"), &jobs),
-        detail: tenure_text(tenure(profile)),
+        detail: tenure_text_in(language, tenure(profile)),
         kind: "base".into(),
     })
 }
-
-const NO_TARGET: &str = "지원한 곳이 없어요";
 
 fn document_items(materials: &Json) -> Vec<&Json> {
     materials
@@ -375,7 +411,7 @@ fn target_label(application: &Json) -> Option<String> {
     }
 }
 
-fn target_line(item: &Json, head: Option<&Json>, applications: &[Json]) -> String {
+fn target_line(language: &str, item: &Json, head: Option<&Json>, applications: &[Json]) -> String {
     let mut ids = application_ids(item);
     if let Some(head) = head {
         for id in application_ids(head) {
@@ -395,9 +431,12 @@ fn target_line(item: &Json, head: Option<&Json>, applications: &[Json]) -> Strin
         }
     }
     match labels.as_slice() {
-        [] => NO_TARGET.to_string(),
+        [] => catalog_text(language, "applications.noTarget", &[]),
         [one] => one.clone(),
-        [first, rest @ ..] => format!("{first} 외 {}곳", rest.len()),
+        [first, rest @ ..] => {
+            let count = rest.len().to_string();
+            catalog_text(language, "applications.otherPlaces", &[("first", first), ("count", &count)])
+        }
     }
 }
 
@@ -408,7 +447,7 @@ fn shown_documents(materials: &Json) -> Vec<&Json> {
         .collect()
 }
 
-fn document_cards(materials: &Json, heads: &[Fetched], applications: &[Json]) -> Vec<shapes::MyProfileCard> {
+fn document_cards(language: &str, materials: &Json, heads: &[Fetched], applications: &[Json]) -> Vec<shapes::MyProfileCard> {
     shown_documents(materials)
         .into_iter()
         .enumerate()
@@ -423,7 +462,7 @@ fn document_cards(materials: &Json, heads: &[Fetched], applications: &[Json]) ->
                 id,
                 initial: initial_of(&name),
                 name,
-                role: target_line(item, head, applications),
+                role: target_line(language, item, head, applications),
                 detail: String::new(),
                 kind: "document".into(),
             })
@@ -442,18 +481,18 @@ fn unavailable() -> ApiFailure {
     }
 }
 
-fn profiles_value(profile: Fetched, materials: Option<&Json>, heads: &[Fetched], applications: &[Json]) -> Result<Value, ApiFailure> {
+fn profiles_value(language: &str, profile: Fetched, materials: Option<&Json>, heads: &[Fetched], applications: &[Json]) -> Result<Value, ApiFailure> {
     let profile = match profile {
         Ok(Some(profile)) => profile,
         Ok(None) => return Err(unavailable()),
         Err(failure) => return Err(failure),
     };
     let mut items = Vec::new();
-    if let Some(card) = base_card(&profile) {
+    if let Some(card) = base_card(language, &profile) {
         items.push(card);
     }
     if let Some(materials) = materials {
-        items.extend(document_cards(materials, heads, applications));
+        items.extend(document_cards(language, materials, heads, applications));
     }
     Ok(shapes::MyProfileList { items }.to_value())
 }
@@ -516,7 +555,7 @@ impl ProfileList {
 }
 
 impl Flow for ProfileList {
-    fn step(&mut self, _app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
+    fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
         match std::mem::replace(&mut self.phase, ProfilePhase::Open) {
             ProfilePhase::Open => {
                 self.phase = ProfilePhase::Listed;
@@ -528,14 +567,14 @@ impl Flow for ProfileList {
                 let materials = rows.get_mut(1).and_then(|row| row.as_mut().ok()).and_then(Option::take);
                 let profile = rows.into_iter().next().unwrap_or(Err(unavailable()));
                 if profile.is_err() {
-                    return Next::Done(Reply::Answer(profiles_value(profile, None, &[], &[])));
+                    return Next::Done(Reply::Answer(profiles_value(&app.language, profile, None, &[], &[])));
                 }
                 let Some(materials) = materials else {
-                    return Next::Done(Reply::Answer(profiles_value(profile, None, &[], &applications)));
+                    return Next::Done(Reply::Answer(profiles_value(&app.language, profile, None, &[], &applications)));
                 };
                 let ids: Vec<String> = shown_documents(&materials).iter().map(|item| json_text(item, "id")).collect();
                 if ids.is_empty() {
-                    return Next::Done(Reply::Answer(profiles_value(profile, Some(&materials), &[], &applications)));
+                    return Next::Done(Reply::Answer(profiles_value(&app.language, profile, Some(&materials), &[], &applications)));
                 }
                 self.phase = ProfilePhase::Heads {
                     profile,
@@ -552,7 +591,7 @@ impl Flow for ProfileList {
                 let heads = read_all(got);
                 let missing = missing_application_ids(&shown_documents(&materials), &heads, &applications);
                 if missing.is_empty() {
-                    return Next::Done(Reply::Answer(profiles_value(profile, Some(&materials), &heads, &applications)));
+                    return Next::Done(Reply::Answer(profiles_value(&app.language, profile, Some(&materials), &heads, &applications)));
                 }
                 self.phase = ProfilePhase::Extra {
                     profile,
@@ -571,7 +610,7 @@ impl Flow for ProfileList {
                 for row in read_all(got).into_iter().flatten().flatten() {
                     applications.push(row);
                 }
-                Next::Done(Reply::Answer(profiles_value(profile, Some(&materials), &heads, &applications)))
+                Next::Done(Reply::Answer(profiles_value(&app.language, profile, Some(&materials), &heads, &applications)))
             }
         }
     }
@@ -591,9 +630,16 @@ fn settings_value(app: &mut App, got: Vec<Fetched>, diagnostics: &str) -> Result
     };
     let tone = TONES
         .iter()
-        .find(|t| Some(t.0) == s.get("defaultTone").and_then(Json::as_str))
-        .unwrap_or(&TONES[0]);
-    let locale = LANGS.iter().find(|l| Some(l.0) == s.get("locale").and_then(Json::as_str)).unwrap_or(&LANGS[0]);
+        .copied()
+        .find(|t| Some(*t) == s.get("defaultTone").and_then(Json::as_str))
+        .unwrap_or(TONES[0]);
+    let locale = LANGS
+        .iter()
+        .copied()
+        .find(|l| Some(*l) == s.get("locale").and_then(Json::as_str))
+        .unwrap_or(LANGS[0]);
+    let tone_label = app_text(app, &tone_option_key(tone), &[]);
+    let screen = app_text(app, "tab.my", &[]);
     Ok(shapes::MySettings {
         loaded: true,
         initial: String::new(),
@@ -603,8 +649,8 @@ fn settings_value(app: &mut App, got: Vec<Fetched>, diagnostics: &str) -> Result
             .iter()
             .map(|(key, label, sub)| shapes::MyNotify {
                 key: (*key).into(),
-                label: (*label).into(),
-                sub: (*sub).into(),
+                label: app_text(app, label, &[]),
+                sub: if sub.is_empty() { String::new() } else { app_text(app, sub, &[]) },
                 on: on(&s, key),
             })
             .collect(),
@@ -612,34 +658,34 @@ fn settings_value(app: &mut App, got: Vec<Fetched>, diagnostics: &str) -> Result
         reference: consent.as_ref().is_some_and(|c| on(c, "referenceData")),
         conversation_memory: consent.as_ref().and_then(|c| c.get("conversationMemory")).is_some_and(|m| on(m, "enabled")),
         read_files: on(&s, READ_FILES_KEY),
-        locale_key: locale.0.into(),
-        locale_label: locale.1.into(),
-        locale_options: options(&LANGS),
-        theme_options: options(&THEMES),
-        tone_key: tone.0.into(),
-        tone_label: tone_row_label(tone.1),
-        tone_options: options(&TONES),
+        locale_key: locale.into(),
+        locale_label: app_text(app, &language_option_key(locale), &[]),
+        locale_options: localized_options(app, &LANGS, language_option_key),
+        theme_options: localized_options(app, &THEMES, theme_option_key),
+        tone_key: tone.into(),
+        tone_label: app_text(app, "my.support.tone", &[("label", &tone_label)]),
+        tone_options: localized_options(app, &TONES, tone_option_key),
         support_url: {
             let os = crate::shared::infra::platform::os_label();
             let context = SupportContext {
                 version: &app.version,
                 build: &app.build,
-                screen: "마이",
+                screen: &screen,
                 os: &os,
                 diagnostics,
             };
-            support_mail(operator(), &context)
+            support_mail_in(&app.language, operator(), &context)
         },
         support_body: {
             let os = crate::shared::infra::platform::os_label();
             let context = SupportContext {
                 version: &app.version,
                 build: &app.build,
-                screen: "마이",
+                screen: &screen,
                 os: &os,
                 diagnostics,
             };
-            support_body(&context)
+            support_body_in(&app.language, &context)
         },
         business: business_lines(operator()),
     }
@@ -774,12 +820,17 @@ impl Flow for DeleteAccount {
                 Ok(contact) => {
                     let phone = to_e164(&contact.as_ref().map(|c| json_text(c, "phone")).unwrap_or_default());
                     if phone.is_empty() {
-                        return answer(reply_value(Some(&invalid("PHONE_MISSING")), REPLY_DELETE_FAILED, REPLY_CODE_WRONG));
+                        return answer(reply_value_in(
+                            app,
+                            Some(&invalid("PHONE_MISSING")),
+                            "my.reply.deleteFailed",
+                            "auth.otp.invalid",
+                        ));
                     }
                     self.step = Delete::Verify;
                     post_phone_verify(&phone, &self.code)
                 }
-                Err(f) => answer(reply_value(Some(&f), REPLY_DELETE_FAILED, REPLY_CODE_WRONG)),
+                Err(f) => answer(reply_value_in(app, Some(&f), "my.reply.deleteFailed", "auth.otp.invalid")),
             },
             Delete::Verify => match data_of(got).and_then(|v| session_of(&v.unwrap_or_default(), now)) {
                 Ok(session) => {
@@ -787,7 +838,7 @@ impl Flow for DeleteAccount {
                     self.step = Delete::Provider;
                     get_me()
                 }
-                Err(f) => answer(reply_value(Some(&f), REPLY_DELETE_FAILED, REPLY_CODE_WRONG)),
+                Err(f) => answer(reply_value_in(app, Some(&f), "my.reply.deleteFailed", "auth.otp.invalid")),
             },
             Delete::Provider => match data_of(got) {
                 Ok(me) => {
@@ -802,10 +853,10 @@ impl Flow for DeleteAccount {
                             self.step = Delete::Apple;
                             Next::Need(Need::Native(request))
                         }
-                        None => Self::error("Apple 확인을 마치지 못했어요. 다시 시도해 주세요."),
+                        None => Self::error(&app_text(app, "my.delete.appleFailed", &[])),
                     }
                 }
-                Err(f) => answer(reply_value(Some(&f), REPLY_DELETE_FAILED, REPLY_LATER)),
+                Err(f) => answer(reply_value_in(app, Some(&f), "my.reply.deleteFailed", "my.reply.later")),
             },
             Delete::Apple => match got {
                 Got::Native(outcome) => match apple_authorization_code(&outcome) {
@@ -813,10 +864,10 @@ impl Flow for DeleteAccount {
                         self.step = Delete::Remove;
                         delete_me(Some(&code))
                     }
-                    AppleCode::Cancelled => Self::error("Apple 확인을 마쳐야 탈퇴할 수 있어요"),
-                    AppleCode::Failed => Self::error("Apple 확인을 마치지 못했어요. 다시 시도해 주세요."),
+                    AppleCode::Cancelled => Self::error(&app_text(app, "my.delete.appleCancelled", &[])),
+                    AppleCode::Failed => Self::error(&app_text(app, "my.delete.appleFailed", &[])),
                 },
-                _ => Self::error("Apple 확인을 마치지 못했어요. 다시 시도해 주세요."),
+                _ => Self::error(&app_text(app, "my.delete.appleFailed", &[])),
             },
             Delete::Remove => match data_of(got) {
                 Ok(_) => {
@@ -826,7 +877,7 @@ impl Flow for DeleteAccount {
                         need => need,
                     }
                 }
-                Err(f) => answer(reply_value(Some(&f), REPLY_DELETE_FAILED, REPLY_LATER)),
+                Err(f) => answer(reply_value_in(app, Some(&f), "my.reply.deleteFailed", "my.reply.later")),
             },
             Delete::Forget => match self.forget.step(app, store, now, got) {
                 Next::Done(_) => answer(ok()),
@@ -836,7 +887,7 @@ impl Flow for DeleteAccount {
     }
 }
 
-fn google_integration_value(got: Fetched, now: f64, zone: Zone) -> Value {
+fn google_integration_value(app: &App, got: Fetched, now: f64, zone: Zone) -> Value {
     let value = match got {
         Ok(Some(body)) => {
             let wire = google_integration(&body);
@@ -844,24 +895,24 @@ fn google_integration_value(got: Fetched, now: f64, zone: Zone) -> Value {
             shapes::GoogleConnection {
                 enabled: wire.enabled,
                 state: state.as_str().into(),
-                status: state.text().into(),
-                synced: google_synced_text(wire.last_synced_at.as_deref(), now, zone),
+                status: state.text_in(&app.language),
+                synced: google_synced_text_in(&app.language, wire.last_synced_at.as_deref(), now, zone),
                 error: String::new(),
             }
         }
         Ok(None) => shapes::GoogleConnection {
             enabled: false,
             state: GoogleLinkState::Disconnected.as_str().into(),
-            status: GoogleLinkState::Disconnected.text().into(),
+            status: app_text(app, "common.notConnected", &[]),
             synced: String::new(),
             error: String::new(),
         },
         Err(_) => shapes::GoogleConnection {
             enabled: false,
             state: GoogleLinkState::Disconnected.as_str().into(),
-            status: GoogleLinkState::Disconnected.text().into(),
+            status: app_text(app, "common.notConnected", &[]),
             synced: String::new(),
-            error: GOOGLE_STATUS_FAILED.into(),
+            error: app_text(app, GOOGLE_STATUS_FAILED, &[]),
         },
     };
     value.to_value()
@@ -897,14 +948,14 @@ impl Flow for UsageSummaryFlow {
                             .iter()
                             .map(|b| shapes::MyUsageBucket {
                                 label: usage_bucket_label(&b.start, &self.period, app.time_zone(store)),
-                                total_text: credits_text(b.total_micro_credits),
+                                total_text: credits_text_in(&app.language, b.total_micro_credits),
                             })
                             .collect(),
                         models: models
                             .iter()
                             .map(|m| shapes::MyUsageModel {
                                 model: m.model.clone(),
-                                credits_text: credits_text(m.settled_micro_credits),
+                                credits_text: credits_text_in(&app.language, m.settled_micro_credits),
                                 input_tokens: usage_tokens_text(m.input_tokens),
                                 output_tokens: usage_tokens_text(m.output_tokens),
                             })
@@ -963,7 +1014,7 @@ impl Flow for UsageCsvFlow {
     }
 }
 
-pub fn start(_app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -> Option<Result<Start, DataError>> {
+pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -> Option<Result<Start, DataError>> {
     if let Some(flow) = feedback::start(source, args) {
         return Some(Ok(Start::Flow(flow)));
     }
@@ -974,7 +1025,7 @@ pub fn start(_app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -
             })
             .parallel(),
         ),
-        "meSetTalk" => flow(write(patch_settings(json!({ text(args, 0): text(args, 1) })), None)),
+        "meSetTalk" => flow(write(app.language.clone(), patch_settings(json!({ text(args, 0): text(args, 1) })), None)),
         "meMemories" => flow(Steps::new(vec![get_memories()], |app, store, now, mut got| {
             let zone = app.time_zone(store);
             let rows = got.remove(0)?;
@@ -984,9 +1035,9 @@ pub fn start(_app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -
                     Some(shapes::MyMemory {
                         id: json_text(m, "id"),
                         text: json_text(m, "text"),
-                        ago: ago_text(&json_text(m, "updatedAt"), now, zone),
+                        ago: ago_text_in(&app.language, &json_text(m, "updatedAt"), now, zone),
                         updated_at: json_text(m, "updatedAt"),
-                        source: memory_source(m),
+                        source: memory_source(&app.language, m),
                     })
                 }),
             }
@@ -996,7 +1047,7 @@ pub fn start(_app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -
             let id = text(args, 0);
             let draft = text(args, 1);
             let expected = text(args, 2);
-            flow(Steps::new(vec![patch_memory(&id, &draft, &expected)], move |_, _, _, got| {
+            flow(Steps::new(vec![patch_memory(&id, &draft, &expected)], move |app, _, _, got| {
                 let state = MemoryEditState {
                     editing: id.clone(),
                     draft: draft.clone(),
@@ -1005,24 +1056,27 @@ pub fn start(_app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -
                     ..Default::default()
                 };
                 let state = match &got[0] {
-                    Ok(Some(memory)) => reduce(
+                    Ok(Some(memory)) => reduce_in(
+                        &app.language,
                         &state,
                         &MemoryEditEvent::Saved {
                             updated_at: json_text(memory, "updatedAt"),
                         },
                     ),
-                    Ok(None) => reduce(
+                    Ok(None) => reduce_in(
+                        &app.language,
                         &state,
                         &MemoryEditEvent::SaveFailed {
-                            error: failed_text(FAILED_MEMORY_UPDATE),
+                            error: failed_text_in(&app.language, "my.failed.memoryUpdate"),
                         },
                     ),
                     Err(failure) => match memory_conflict(failure) {
-                        Some(server) => reduce(&state, &MemoryEditEvent::Conflicted(server)),
-                        None => reduce(
+                        Some(server) => reduce_in(&app.language, &state, &MemoryEditEvent::Conflicted(server)),
+                        None => reduce_in(
+                            &app.language,
                             &state,
                             &MemoryEditEvent::SaveFailed {
-                                error: failed_text(FAILED_MEMORY_UPDATE),
+                                error: failed_text_in(&app.language, "my.failed.memoryUpdate"),
                             },
                         ),
                     },
@@ -1031,13 +1085,19 @@ pub fn start(_app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -
             }))
         }
         "meRemoveMemory" => flow(write(
+            app.language.clone(),
             delete_memory(&text(args, 0)),
-            Some(Box::leak(failed_text(FAILED_MEMORY_REMOVE).into_boxed_str())),
+            Some(failed_text_in(&app.language, "my.failed.memoryRemove")),
         )),
-        "meClearMemories" => flow(write(delete_memories(), Some(Box::leak(failed_text(FAILED_MEMORY_REMOVE).into_boxed_str())))),
+        "meClearMemories" => flow(write(
+            app.language.clone(),
+            delete_memories(),
+            Some(failed_text_in(&app.language, "my.failed.memoryRemove")),
+        )),
         "meClearConversationMemories" => flow(write(
+            app.language.clone(),
             delete_conversation_memories(),
-            Some(Box::leak(failed_text(FAILED_CONVERSATION_MEMORY_REMOVE).into_boxed_str())),
+            Some(failed_text_in(&app.language, "my.failed.conversationMemoryRemove")),
         )),
         "meProfile" => flow(DropLog::new(Tracked::<_, ValuePark>::new(
             Steps::new(vec![get_profile()], |app, _, _, mut got| profile_value(app, got.remove(0))),
@@ -1048,7 +1108,7 @@ pub fn start(_app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -
             let section = text(args, 0);
             let body = match section.as_str() {
                 "basic" => match parse_tenure(&text(args, 3)) {
-                    Tenure::Invalid => return now_value(reply_value(Some(&invalid("TENURE_INVALID")), REPLY_LATER, REPLY_LATER)),
+                    Tenure::Invalid => return now_value(reply_value_in(app, Some(&invalid("TENURE_INVALID")), "my.reply.later", "my.reply.later")),
                     tenure => json!({
                         "displayName": text(args, 1),
                         "headline": text(args, 2),
@@ -1059,12 +1119,12 @@ pub fn start(_app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -
                 _ => {
                     let skills = skills_from_text(&text(args, 5));
                     if !skills_fit(&skills) {
-                        return now_value(reply_value(Some(&invalid("SKILLS_INVALID")), REPLY_LATER, REPLY_LATER));
+                        return now_value(reply_value_in(app, Some(&invalid("SKILLS_INVALID")), "my.reply.later", "my.reply.later"));
                     }
                     json!({ "skills": skills })
                 }
             };
-            flow(write(patch_profile(body), None))
+            flow(write(app.language.clone(), patch_profile(body), None))
         }
         "meSaveCareers" => {
             let drafts: Vec<CareerDraft> = match args.first() {
@@ -1072,20 +1132,20 @@ pub fn start(_app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -
                 _ => vec![],
             };
             let Some(careers) = careers_from_drafts(&drafts) else {
-                return now_value(reply_value(Some(&invalid("CAREER_INVALID")), REPLY_LATER, REPLY_LATER));
+                return now_value(reply_value_in(app, Some(&invalid("CAREER_INVALID")), "my.reply.later", "my.reply.later"));
             };
             let careers: Vec<Json> = careers
                 .iter()
                 .map(|c| json!({ "company": c.company, "role": c.role, "startedOn": c.started_on, "endedOn": c.ended_on, "description": c.description }))
                 .collect();
-            flow(write(patch_profile(json!({ "careers": careers })), None))
+            flow(write(app.language.clone(), patch_profile(json!({ "careers": careers })), None))
         }
         "meInvites" => flow(Invites {
             step: 0,
             admitted: false,
             left: 0.0,
         }),
-        "meCreateInvite" => flow(Steps::new(vec![post_invite()], |_, _, _, got| {
+        "meCreateInvite" => flow(Steps::new(vec![post_invite()], |app, _, _, got| {
             Ok(match &got[0] {
                 Ok(invite) => shapes::MyInviteReply {
                     ok: true,
@@ -1094,15 +1154,23 @@ pub fn start(_app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -
                 },
                 Err(f) => shapes::MyInviteReply {
                     ok: false,
-                    error: reply_for(Some(f), REPLY_LATER, REPLY_LATER).error,
+                    error: reply_for_in(&app.language, Some(f), "my.reply.later", "my.reply.later").error,
                     url: String::new(),
                 },
             }
             .to_value())
         })),
         "meSettings" => flow(Settings::new()),
-        "meSetReference" => flow(write(put_consents(json!({ "referenceData": flag(args, 0) })), Some(FAILED_REFERENCE))),
-        "meSetConversationMemory" => flow(write(put_consents(json!({ "conversationMemory": flag(args, 0) })), Some(FAILED_REFERENCE))),
+        "meSetReference" => flow(write(
+            app.language.clone(),
+            put_consents(json!({ "referenceData": flag(args, 0) })),
+            Some(app_text(app, "my.failed.reference", &[])),
+        )),
+        "meSetConversationMemory" => flow(write(
+            app.language.clone(),
+            put_consents(json!({ "conversationMemory": flag(args, 0) })),
+            Some(app_text(app, "my.failed.reference", &[])),
+        )),
         "meSetMarketing" => {
             let on = flag(args, 0);
             flow(Steps::new(vec![put_terms_consent(json!({ "marketing": on }))], move |app, store, now, got| {
@@ -1114,12 +1182,12 @@ pub fn start(_app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -
                         shapes::MarketingReply {
                             ok: true,
                             error: String::new(),
-                            message: marketing_result(marketing, terms.get("marketingAt").and_then(Json::as_str), &zone.at(now)),
+                            message: marketing_result_in(&app.language, marketing, terms.get("marketingAt").and_then(Json::as_str), &zone.at(now)),
                         }
                     }
                     Err(_) => shapes::MarketingReply {
                         ok: false,
-                        error: FAILED_MARKETING.into(),
+                        error: app_text(app, "my.failed.marketing", &[]),
                         message: String::new(),
                     },
                 }
@@ -1135,27 +1203,34 @@ pub fn start(_app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -
                         ok: true,
                         error: String::new(),
                         message: if on {
-                            marketing_opt_in_notice(consent_marketing_at(consent.as_ref()), &zone.at(now))
+                            marketing_opt_in_notice_in(&app.language, consent_marketing_at(consent.as_ref()), &zone.at(now))
                         } else {
                             String::new()
                         },
                     },
                     Err(_) => shapes::MarketingReply {
                         ok: false,
-                        error: FAILED_MARKETING.into(),
+                        error: app_text(app, "my.failed.marketing", &[]),
                         message: String::new(),
                     },
                 }
                 .to_value())
             }))
         }
-        "meSetNotify" => flow(write(patch_settings(json!({ text(args, 0): flag(args, 1) })), None)),
+        "meSetNotify" => flow(write(app.language.clone(), patch_settings(json!({ text(args, 0): flag(args, 1) })), None)),
         "meLogout" => flow(Then::new(SignOut::default(), Steps::new(vec![], |_, _, _, _| Ok(ok())))),
-        "meSendCode" => flow(Phone {
-            asked: 0,
-            then: Box::new(|phone| post_phone_send(&phone)),
-            failed: Box::new(|f| Next::Done(Reply::Answer(Ok(reply_value(Some(f), REPLY_LATER, REPLY_LATER))))),
-        }),
+        "meSendCode" => {
+            let language = app.language.clone();
+            flow(Phone {
+                asked: 0,
+                then: Box::new(|phone| post_phone_send(&phone)),
+                failed: Box::new(move |f| {
+                    Next::Done(Reply::Answer(Ok(refused(
+                        reply_for_in(&language, Some(f), "my.reply.later", "my.reply.later").error,
+                    ))))
+                }),
+            })
+        }
         "meDeleteAccount" => flow(DeleteAccount {
             code: text(args, 0),
             step: Delete::Contact,
@@ -1177,18 +1252,18 @@ pub fn start(_app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -
         ),
         "meGoogleIntegration" => flow(Steps::new(vec![get_google_integration()], |app, store, now, mut got| {
             let zone = app.time_zone(store);
-            Ok(google_integration_value(got.remove(0), now, zone))
+            Ok(google_integration_value(app, got.remove(0), now, zone))
         })),
         "meGoogleReconnect" => flow(GoogleReconnect::new()),
         "notionIntegration" => flow(Steps::new(vec![get_notion_integration()], |_, _, _, mut got| {
             Ok(notion::integration_value(got.remove(0)))
         })),
         "notionConnect" => flow(NotionConnect::new()),
-        "notionDisconnect" => flow(Steps::new(vec![delete_notion()], |_, _, _, mut got| {
-            Ok(notion::disconnect_value(got.remove(0)))
+        "notionDisconnect" => flow(Steps::new(vec![delete_notion()], |app, _, _, mut got| {
+            Ok(notion::disconnect_value(&app.language, got.remove(0)))
         })),
-        "notionImport" => flow(Steps::new(vec![post_notion_import(&text(args, 0))], |_, _, _, mut got| {
-            Ok(notion::import_value(got.remove(0)))
+        "notionImport" => flow(Steps::new(vec![post_notion_import(&text(args, 0))], |app, _, _, mut got| {
+            Ok(notion::import_value(&app.language, got.remove(0)))
         })),
         "meUsage" => {
             let period = text(args, 0);
@@ -1227,13 +1302,13 @@ struct Invites {
 }
 
 impl Flow for Invites {
-    fn step(&mut self, _app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
+    fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
         let done = |admitted: bool, left: f64, links: Vec<shapes::MyInviteLink>| {
             Next::Done(Reply::Answer(Ok(shapes::MyInvites {
                 loaded: true,
                 admitted,
                 left,
-                left_text: invites_left_text(left),
+                left_text: invites_left_text_in(&app.language, left),
                 links,
             }
             .to_value())))
@@ -1343,7 +1418,7 @@ mod profile_list_tests {
 
     #[test]
     fn a_document_card_names_the_application_it_was_made_for() {
-        let value = profiles_value(ok(profile()), Some(&materials()), &heads(), &applications()).expect("cards");
+        let value = profiles_value("ko", ok(profile()), Some(&materials()), &heads(), &applications()).expect("cards");
         let list = cards(value);
         let roles: Vec<&str> = list.items.iter().map(|card| card.role.as_str()).collect();
         assert_eq!(roles, ["개발자", "토스 · 서버 개발자", "당근 · 백엔드 엔지니어 외 1곳", "지원한 곳이 없어요"]);
@@ -1373,14 +1448,14 @@ mod profile_list_tests {
             json!({ "id": "a2", "company": "", "title": "서버 개발자" }),
             json!({ "id": "a3", "company": "  ", "title": "" }),
         ];
-        let list = cards(profiles_value(ok(profile()), Some(&materials), &heads, &applications).expect("cards"));
+        let list = cards(profiles_value("ko", ok(profile()), Some(&materials), &heads, &applications).expect("cards"));
         let roles: Vec<&str> = list.items.iter().skip(1).map(|card| card.role.as_str()).collect();
         assert_eq!(roles, ["토스", "서버 개발자", "지원한 곳이 없어요"]);
     }
 
     #[test]
     fn a_materials_failure_still_keeps_the_base_profile() {
-        let value = profiles_value(ok(profile()), None, &[], &[]).expect("base card");
+        let value = profiles_value("ko", ok(profile()), None, &[], &[]).expect("base card");
         let list = cards(value);
         assert_eq!(list.items.len(), 1);
         assert_eq!(list.items[0].id, "base");
@@ -1421,9 +1496,9 @@ mod memory_edit_tests {
 
     #[test]
     fn a_memory_source_says_whether_its_conversation_is_gone() {
-        assert_eq!(memory_source(&json!({ "sourceConversationId": "c1" })), "대화에서 저장했어요");
-        assert_eq!(memory_source(&json!({ "sourceConversationId": null })), "지운 대화에서 저장했어요");
-        assert_eq!(memory_source(&json!({})), "");
+        assert_eq!(memory_source("ko", &json!({ "sourceConversationId": "c1" })), "대화에서 저장했어요");
+        assert_eq!(memory_source("ko", &json!({ "sourceConversationId": null })), "지운 대화에서 저장했어요");
+        assert_eq!(memory_source("ko", &json!({})), "");
     }
 
     #[test]

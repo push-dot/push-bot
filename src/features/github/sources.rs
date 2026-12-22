@@ -12,14 +12,10 @@ use crate::features::github::api::{
 };
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::ApiFailure;
+use crate::shared::infra::language::app_text;
+use crate::shared::utils::catalog::catalog_text;
 
 pub const SOURCES: [&str; 5] = ["githubIntegration", "githubInstall", "githubAuthorize", "githubRepos", "githubDisconnect"];
-
-pub const CONNECT_FAILED: &str = "GitHub를 연결하지 못했어요. 잠시 뒤에 다시 연결해 주세요.";
-pub const DISCONNECT_FAILED: &str = "GitHub 연결을 해제하지 못했어요.";
-pub const NOT_CONFIGURED: &str = "지금은 GitHub 연결을 쓸 수 없어요.";
-pub const STATUS_FAILED: &str = "GitHub 상태를 불러오지 못했어요.";
-pub const REPOS_FAILED: &str = "저장소를 불러오지 못했어요.";
 
 fn reply_value(ok: bool, error: String, configured: bool, needs_install: bool) -> Value {
     shapes::GitHubReply {
@@ -31,7 +27,7 @@ fn reply_value(ok: bool, error: String, configured: bool, needs_install: bool) -
     .to_value()
 }
 
-fn status_view(got: Fetched) -> Result<Value, ApiFailure> {
+fn status_view(language: &str, got: Fetched) -> Result<Value, ApiFailure> {
     let status = match got {
         Ok(Some(body)) => {
             let status = read_status(&body);
@@ -61,13 +57,13 @@ fn status_view(got: Fetched) -> Result<Value, ApiFailure> {
             account_login: String::new(),
             user_authorized: false,
             user_login: String::new(),
-            error: STATUS_FAILED.into(),
+            error: catalog_text(language, "github.statusFailed", &[]),
         },
     };
     Ok(status.to_value())
 }
 
-fn repos_view(got: Fetched) -> Result<Value, ApiFailure> {
+fn repos_view(language: &str, got: Fetched) -> Result<Value, ApiFailure> {
     let repos = match got {
         Ok(Some(body)) => shapes::GitHubRepos {
             loaded: true,
@@ -98,16 +94,16 @@ fn repos_view(got: Fetched) -> Result<Value, ApiFailure> {
             loaded: true,
             connected: true,
             items: vec![],
-            error: REPOS_FAILED.into(),
+            error: catalog_text(language, "github.reposFailed", &[]),
         },
     };
     Ok(repos.to_value())
 }
 
-fn disconnect_view(got: Fetched) -> Value {
+fn disconnect_view(language: &str, got: Fetched) -> Value {
     match got {
         Ok(_) => reply_value(true, String::new(), true, false),
-        Err(_) => reply_value(false, DISCONNECT_FAILED.into(), true, false),
+        Err(_) => reply_value(false, catalog_text(language, "github.disconnectFailed", &[]), true, false),
     }
 }
 
@@ -170,37 +166,37 @@ impl GitHubAuth {
         }
     }
 
-    fn failed(&self, failure: ApiFailure) -> Value {
+    fn failed(&self, app: &App, failure: ApiFailure) -> Value {
         match (self.kind, failure.code.as_str()) {
-            (AuthKind::Install, "NOT_CONFIGURED") => reply_value(false, NOT_CONFIGURED.into(), false, false),
+            (AuthKind::Install, "NOT_CONFIGURED") => reply_value(false, app_text(app, "github.unavailable", &[]), false, false),
             (AuthKind::Authorize, "GITHUB_NOT_CONNECTED") => reply_value(false, String::new(), true, true),
-            _ => reply_value(false, CONNECT_FAILED.into(), true, false),
+            _ => reply_value(false, app_text(app, "github.connectFailed", &[]), true, false),
         }
     }
 }
 
 impl Flow for GitHubAuth {
-    fn step(&mut self, _app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
+    fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
         match std::mem::replace(&mut self.step, AuthStep::Authorizing) {
             AuthStep::Start => self.request(),
             AuthStep::Authorizing => match got {
                 Got::Api(result) => match data_of(Got::Api(result)) {
                     Ok(Some(body)) => match self.started(&body) {
                         Some((url, state)) => Next::Need(Need::Native(open_auth_session(&url, CALLBACK, &state, false))),
-                        None => done(reply_value(false, CONNECT_FAILED.into(), true, false)),
+                        None => done(reply_value(false, app_text(app, "github.connectFailed", &[]), true, false)),
                     },
-                    Ok(None) => done(reply_value(false, CONNECT_FAILED.into(), true, false)),
-                    Err(failure) => done(self.failed(failure)),
+                    Ok(None) => done(reply_value(false, app_text(app, "github.connectFailed", &[]), true, false)),
+                    Err(failure) => done(self.failed(app, failure)),
                 },
                 Got::Native(outcome) => match auth_reply(&outcome) {
                     Ok(callback) => match callback_status(&callback).as_deref() {
                         Some("connected") | Some("updated") | Some("authorized") => done(reply_value(true, String::new(), true, false)),
-                        _ => done(reply_value(false, CONNECT_FAILED.into(), true, false)),
+                        _ => done(reply_value(false, app_text(app, "github.connectFailed", &[]), true, false)),
                     },
                     Err((499, _)) => done(reply_value(false, String::new(), true, false)),
-                    Err(_) => done(reply_value(false, CONNECT_FAILED.into(), true, false)),
+                    Err(_) => done(reply_value(false, app_text(app, "github.connectFailed", &[]), true, false)),
                 },
-                _ => done(reply_value(false, CONNECT_FAILED.into(), true, false)),
+                _ => done(reply_value(false, app_text(app, "github.connectFailed", &[]), true, false)),
             },
         }
     }
@@ -212,11 +208,13 @@ fn flow(steps: Steps) -> Option<Result<Start, DataError>> {
 
 pub fn start(_app: &mut App, _store: &mut Store, source: &str, _args: &[Value]) -> Option<Result<Start, DataError>> {
     match source {
-        "githubIntegration" => flow(Steps::new(vec![get_status()], |_, _, _, mut got| status_view(got.remove(0)))),
+        "githubIntegration" => flow(Steps::new(vec![get_status()], |app, _, _, mut got| status_view(&app.language, got.remove(0)))),
         "githubInstall" => Some(Ok(Start::Flow(Box::new(GitHubAuth::install())))),
         "githubAuthorize" => Some(Ok(Start::Flow(Box::new(GitHubAuth::authorize())))),
-        "githubRepos" => flow(Steps::new(vec![get_repos()], |_, _, _, mut got| repos_view(got.remove(0)))),
-        "githubDisconnect" => flow(Steps::new(vec![delete_status()], |_, _, _, mut got| Ok(disconnect_view(got.remove(0))))),
+        "githubRepos" => flow(Steps::new(vec![get_repos()], |app, _, _, mut got| repos_view(&app.language, got.remove(0)))),
+        "githubDisconnect" => flow(Steps::new(vec![delete_status()], |app, _, _, mut got| {
+            Ok(disconnect_view(&app.language, got.remove(0)))
+        })),
         _ => None,
     }
 }
@@ -341,7 +339,10 @@ mod tests {
             "https://github.com/apps/push/installations/new?state=s1",
             callback("error", "s1"),
         );
-        assert_eq!(answer(world.run(GitHubAuth::install())), (false, CONNECT_FAILED.into(), true, false));
+        assert_eq!(
+            answer(world.run(GitHubAuth::install())),
+            (false, catalog_text("ko", "github.connectFailed", &[]), true, false)
+        );
     }
 
     #[test]
@@ -351,7 +352,10 @@ mod tests {
             "https://github.com/apps/push/installations/new?state=s1",
             callback("denied", "s1"),
         );
-        assert_eq!(answer(world.run(GitHubAuth::install())), (false, CONNECT_FAILED.into(), true, false));
+        assert_eq!(
+            answer(world.run(GitHubAuth::install())),
+            (false, catalog_text("ko", "github.connectFailed", &[]), true, false)
+        );
     }
 
     #[test]
@@ -365,7 +369,7 @@ mod tests {
         });
         let (ok, error, configured, _) = answer(world.run(GitHubAuth::install()));
         assert!(!ok);
-        assert_eq!(error, NOT_CONFIGURED);
+        assert_eq!(error, catalog_text("ko", "github.unavailable", &[]));
         assert!(!configured);
     }
 
@@ -386,20 +390,26 @@ mod tests {
                 reply(404, json!({ "error": { "code": "NOT_FOUND", "message": "" } }))
             })
         });
-        assert_eq!(answer(world.run(GitHubAuth::install())), (false, CONNECT_FAILED.into(), true, false));
+        assert_eq!(
+            answer(world.run(GitHubAuth::install())),
+            (false, catalog_text("ko", "github.connectFailed", &[]), true, false)
+        );
     }
 
     #[test]
     fn the_status_reads_the_connected_account_and_user() {
-        let value = status_view(Ok(Some(json!({
-            "enabled": true,
-            "connected": true,
-            "installationId": 7,
-            "accountLogin": "octocat",
-            "connectedAt": "2026-12-16T00:00:00Z",
-            "userAuthorized": true,
-            "userLogin": "mona"
-        }))))
+        let value = status_view(
+            "ko",
+            Ok(Some(json!({
+                "enabled": true,
+                "connected": true,
+                "installationId": 7,
+                "accountLogin": "octocat",
+                "connectedAt": "2026-12-16T00:00:00Z",
+                "userAuthorized": true,
+                "userLogin": "mona"
+            }))),
+        )
         .expect("status");
         let parsed = shape_json("GitHubStatus", &value);
         assert_eq!(parsed["enabled"], true);
@@ -419,18 +429,21 @@ mod tests {
             user_message: None,
             details: None,
         };
-        let value = status_view(Err(failure)).expect("status");
+        let value = status_view("ko", Err(failure)).expect("status");
         let parsed = shape_json("GitHubStatus", &value);
         assert_eq!(parsed["connected"], false);
-        assert_eq!(parsed["error"], STATUS_FAILED);
+        assert_eq!(parsed["error"], catalog_text("ko", "github.statusFailed", &[]));
     }
 
     #[test]
     fn repos_read_full_name_visibility_and_default_branch() {
-        let value = repos_view(Ok(Some(json!([
-            { "fullName": "push-bot/app", "private": false, "defaultBranch": "main" },
-            { "fullName": "push-bot/secret", "private": true, "defaultBranch": "develop" }
-        ]))))
+        let value = repos_view(
+            "ko",
+            Ok(Some(json!([
+                { "fullName": "push-bot/app", "private": false, "defaultBranch": "main" },
+                { "fullName": "push-bot/secret", "private": true, "defaultBranch": "develop" }
+            ]))),
+        )
         .expect("repos");
         let parsed = shape_json("GitHubRepos", &value);
         assert_eq!(parsed["connected"], true);
@@ -449,7 +462,7 @@ mod tests {
             user_message: None,
             details: None,
         };
-        let value = repos_view(Err(failure)).expect("repos");
+        let value = repos_view("ko", Err(failure)).expect("repos");
         let parsed = shape_json("GitHubRepos", &value);
         assert_eq!(parsed["connected"], false);
         assert_eq!(parsed["items"], json!([]));

@@ -1,5 +1,7 @@
 use exact_data::crypto::{base64url, digest, Sha};
 
+use crate::shared::utils::catalog::catalog_text;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Provider {
     Google,
@@ -35,7 +37,11 @@ impl Provider {
 }
 
 pub fn login_failed(provider: Provider) -> String {
-    format!("{} 로그인에 실패했어요", provider.label())
+    login_failed_in("ko", provider)
+}
+
+pub fn login_failed_in(language: &str, provider: Provider) -> String {
+    catalog_text(language, "auth.loginFailed", &[("provider", provider.label())])
 }
 
 pub fn pkce_challenge(verifier: &str) -> String {

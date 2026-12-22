@@ -3,8 +3,8 @@ use exact_runner::{FailureKind, Outcome, Request, Response, Store};
 use serde_json::Value;
 
 use super::constants::{
-    ACCEPT_HEADER, API_PATH, AUTHORIZATION_HEADER, CLIENT_APP, CLIENT_APP_HEADER, CLIENT_VERSION_HEADER, CONTENT_TYPE_HEADER, IDEMPOTENCY_KEY_HEADER,
-    JSON_TYPE, NETWORK_ERROR_MESSAGE, SESSION_SECRET, STREAM_SUFFIX,
+    ACCEPT_HEADER, ACCEPT_LANGUAGE_HEADER, API_PATH, AUTHORIZATION_HEADER, CLIENT_APP, CLIENT_APP_HEADER, CLIENT_VERSION_HEADER, CONTENT_TYPE_HEADER,
+    IDEMPOTENCY_KEY_HEADER, JSON_TYPE, NETWORK_ERROR_MESSAGE, SESSION_SECRET, STREAM_SUFFIX,
 };
 use super::envelope::unwrap;
 use crate::shared::api::errors::{aborted_failure, failure_from, malformed_failure, network_failure, user_message_of, ApiFailure};
@@ -68,6 +68,7 @@ pub struct Exchange {
     sent: Option<String>,
     refused: Option<Response>,
     version: String,
+    language: String,
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -205,6 +206,7 @@ impl Exchange {
             sent: None,
             refused: None,
             version: DEFAULT_APP_VERSION.into(),
+            language: "ko".into(),
         }
     }
 
@@ -217,6 +219,12 @@ impl Exchange {
         self.send_inner(base, token)
     }
 
+    pub fn send_with_context(&mut self, base: &str, token: Option<&str>, version: &str, language: &str) -> Request {
+        self.version = version.into();
+        self.language = language.into();
+        self.send_inner(base, token)
+    }
+
     fn send_inner(&mut self, base: &str, token: Option<&str>) -> Request {
         let token = token.filter(|t| !t.is_empty());
         self.sent = token.map(str::to_string);
@@ -225,6 +233,7 @@ impl Exchange {
             (ACCEPT_HEADER, JSON_TYPE.to_string()),
             (CLIENT_APP_HEADER, CLIENT_APP.to_string()),
             (CLIENT_VERSION_HEADER, self.version.clone()),
+            (ACCEPT_LANGUAGE_HEADER, self.language.clone()),
         ];
         if o.body.is_some() {
             defaults.push((CONTENT_TYPE_HEADER, JSON_TYPE.into()));

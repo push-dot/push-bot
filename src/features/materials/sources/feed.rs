@@ -12,6 +12,7 @@ use crate::features::materials::{materials_view, merge_pages, AddAction, ListSta
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::contract::{MaterialCounts, MaterialsPage};
 use crate::shared::api::errors::{is_aborted, malformed_failure, ApiFailure, ErrorKind};
+use crate::shared::infra::language::app_language;
 use crate::shared::infra::secret::Sessions;
 use crate::shared::utils::links::postings_links;
 
@@ -57,7 +58,7 @@ fn view(app: &App, store: &Store, now: f64, tab: MaterialTab, q: &str, page: Opt
         },
         sections: vec![],
     };
-    let mut v = materials_view(page.unwrap_or(&empty), tab, q, &app.time_zone(store).at(now));
+    let mut v = materials_view(app_language(app), page.unwrap_or(&empty), tab, q, &app.time_zone(store).at(now));
     if v.state == ListState::Empty && v.action == AddAction::Browse {
         let links = postings_links();
         v.app_url = links.app;

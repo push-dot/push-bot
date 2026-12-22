@@ -4,6 +4,7 @@ answer source applications with {"epoch": 1, "updatedAt": "", "total": 0, "hasMo
 answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "FREE", "usage": "", "toneKey": "as_is", "toneOptions": [{"key": "as_is", "label": "그대로"}], "accessKey": "AUTO", "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": ""}
 
 test "the materials tab lists sections and rows read from materials"
+  locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   fail source bots
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 1}, "sections": [{"section": "doc", "items": [{"kind": "file", "id": "f1", "title": "서준_이력서.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [{"kind": "link", "id": "l1", "title": "x", "url": "https://github.com/seojun-kim", "host": "github.com", "linkKind": "github", "addedAt": "2026-10-03T06:00:00Z", "lastCheckedAt": null, "lastCheckOk": null}], "nextCursor": null}]}}
@@ -207,6 +208,7 @@ test "empty tabs: 서류 올리기 is offered, 링크 추가 opens its sheet, �
   expect tree has "materials-empty-action"
 
 test "a detail sheet reads its material and sends it to a chosen Bot"
+  locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   fail source bots
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "file", "id": "f1", "title": "서준_이력서.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
@@ -330,6 +332,7 @@ test "a refused link keeps the sheet and says why"
   expect text "link-error" == "링크를 추가하지 못했어요"
 
 test "deleting asks first, deletes that material, and undo restores it"
+  locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   fail source bots
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 1}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [{"kind": "link", "id": "l1", "title": "x", "url": "https://github.com/seojun-kim", "host": "github.com", "linkKind": "github", "addedAt": "2026-10-03T06:00:00Z", "lastCheckedAt": null, "lastCheckOk": null}], "nextCursor": null}]}}
@@ -350,6 +353,7 @@ test "deleting asks first, deletes that material, and undo restores it"
   expect tree missing "toast"
 
 test "a restore that fails says so"
+  locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   fail source bots
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 1}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [{"kind": "link", "id": "l1", "title": "x", "url": "https://github.com/seojun-kim", "host": "github.com", "linkKind": "github", "addedAt": "2026-10-03T06:00:00Z", "lastCheckedAt": null, "lastCheckOk": null}], "nextCursor": null}]}}
@@ -449,3 +453,16 @@ test "at the largest text size the material filter stays one line below the titl
   expect layout "tab-bookmark" height <= 44
   expect layout "tab-all" height == layout "tab-bookmark" height within 0.5
   expect layout "title-materials" width <= 90
+
+test "materials title, error and retry use the English catalog on an English device"
+  locale "en-US"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  fail source bots
+  fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials"
+  tap "tab-materials"
+  clock +10
+  clock data
+  clock settle
+  expect text "title-materials" == "Library"
+  expect tree has "materials-error"
+  expect text "materials-retry" == "Try again"

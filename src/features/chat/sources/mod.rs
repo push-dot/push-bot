@@ -80,6 +80,10 @@ pub struct Chat {
 }
 
 impl Chat {
+    pub fn set_language(&mut self, language: &str) {
+        self.sessions.set_language(language);
+    }
+
     pub fn read_settled(&self, read: u64) -> bool {
         let mentions = matches!(self.mentions, Some(Mentionable::Reading { id, .. }) if id == read);
         !mentions && !self.copied.values().any(|c| *c == Copied::Reading(read))

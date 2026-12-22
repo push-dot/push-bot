@@ -5,6 +5,7 @@ answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "
 answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": [], "skillsText": "", "careers": [], "careerDrafts": []}
 
 test "Google NEEDS_REAUTH shows the reauth line"
+  locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "scopes": [], "gmailStatus": "NEEDS_REAUTH", "calendarStatus": "CONNECTED", "needsReauth": true, "lastSyncedAt": null}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
   at "/my/connections"
@@ -24,6 +25,7 @@ test "Google CONNECTED shows 연결됨"
   expect tree missing "connection-google-reauth"
 
 test "Google DISCONNECTED shows 연결 안 됨"
+  locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
   at "/my/connections"
@@ -32,6 +34,7 @@ test "Google DISCONNECTED shows 연결 안 됨"
   expect text "connection-google-connect" == "연결하기"
 
 test "GitHub connected shows the account login"
+  locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": true, "installationId": 7, "accountLogin": "octocat", "connectedAt": "2026-12-01T00:00:00Z", "userAuthorized": true, "userLogin": "mona"}}
   at "/my/connections"
@@ -39,6 +42,7 @@ test "GitHub connected shows the account login"
   expect text "connection-github-status" == "연결됨 (octocat)"
 
 test "a service the server disabled says it cannot be used now"
+  locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": false, "connected": false, "scopes": [], "gmailStatus": "DISABLED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
   at "/my/connections"
@@ -67,6 +71,7 @@ test "a successful Google reconnect clears the reauth line"
   expect text "connection-google-status" == "연결됨"
 
 test "a failed Google reconnect keeps the reauth line and shows the retry toast"
+  locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "scopes": [], "gmailStatus": "NEEDS_REAUTH", "calendarStatus": "CONNECTED", "needsReauth": true, "lastSyncedAt": null}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
   answer source meGoogleReconnect with {"ok": false, "error": "연결하지 못했어요. 다시 시도해 주세요."}
@@ -79,6 +84,7 @@ test "a failed Google reconnect keeps the reauth line and shows the retry toast"
   expect tree has "connection-google-reconnect"
 
 test "GitHub 연결하기 starts the install flow and shows the connected account"
+  locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
   answer source githubInstall with {"ok": true, "error": "", "configured": true, "needsInstall": false}
@@ -101,6 +107,7 @@ test "Notion stays hidden until the server offers it"
   expect tree missing "connection-notion-connect"
 
 test "Notion connects and shows the connected state"
+  locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion" method GET with 200 {"data": {"enabled": true, "connected": false, "pageIds": []}}
@@ -115,6 +122,7 @@ test "Notion connects and shows the connected state"
   expect tree missing "connection-notion-connect"
 
 test "Notion disconnect asks first and clears the connection"
+  locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion" method GET with 200 {"data": {"enabled": true, "connected": true, "pageIds": ["p1"]}}

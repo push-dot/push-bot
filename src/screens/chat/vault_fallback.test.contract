@@ -20,6 +20,7 @@ test "the secure sheet fetches its own request when the chat session has not ado
   expect tree has "secure-value"
 
 test "a secure request that is gone says so instead of loading forever"
+  locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/vault/requests?status=pending" method GET with 200 {"data": {"items": []}}
   at "/bots/mock-vault/secure/missing"
   clock data

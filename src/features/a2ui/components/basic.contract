@@ -142,4 +142,4 @@ component A2uiUnsupportedView
   view
     row gap=8 align-items="center" padding=12 width="100%" box-sizing="border-box" background-color="push.card" class=radiusSm testId=`a2ui-${id}-unsupported`
       image "symbol:smartphone" color="push.t2" font-size="1rem" aria-hidden=true
-      text "이 카드는 Push 앱에서 볼 수 있어요" class=c1 color="push.t2" flex=1 min-width=0
+      text t("a2ui.unsupported") class=c1 color="push.t2" flex=1 min-width=0

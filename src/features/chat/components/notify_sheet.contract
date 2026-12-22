@@ -8,4 +8,4 @@ component NotifySheet
     askPush()
     back()
   view
-    SheetBody(title="답변이 끝나면 알려드릴까요?", description="앱을 닫아도 Bot이 답을 마치면 알림을 보내요.", titleId="notify-prompt-title", testId="notify-prompt", gap=12, page=false, closeId="", close=back, actionLabel="알림 받기", action=accept, actionId="notify-accept", actionDisabled=false, secondaryLabel="나중에", secondary=back, secondaryId="notify-later", secondaryDisabled=false, slimAction=false, actionTone="brand")
+    SheetBody(title=t("chat.notify.title"), description=t("chat.notify.body"), titleId="notify-prompt-title", testId="notify-prompt", gap=12, page=false, closeId="", close=back, actionLabel=t("chat.notify.accept"), action=accept, actionId="notify-accept", actionDisabled=false, secondaryLabel=t("chat.notify.later"), secondary=back, secondaryId="notify-later", secondaryDisabled=false, slimAction=false, actionTone="brand")

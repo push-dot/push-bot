@@ -128,6 +128,7 @@ test "a result file that downloads goes to the share sheet with no error"
   expect enabled "file-share-file-f7"
 
 test "a profile change offers 되돌리기, and an undo turns it into 되돌렸어요"
+  locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "헤드라인 고쳐 줘", "attachments": []}, "answer": null, "events": [{"type": "tool", "name": "update_my_profile", "state": "ok", "summary": "프로필 고침", "result": {"changeId": "c1"}, "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": null}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/profile/changes/c1" method GET with 200 {"data": {"id": "c1", "fields": ["headline"], "undone": false, "createdAt": "2026-12-03T00:00:01Z"}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/profile/changes/c1/undo" method POST with 200 {"data": {"userId": "u1"}}

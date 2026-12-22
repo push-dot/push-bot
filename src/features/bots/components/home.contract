@@ -112,7 +112,7 @@ component HomeLoading
   state nameWidths = [96, 120, 80, 110, 90, 130]
   state lineWidths = [210, 180, 230, 160, 200, 0]
   view
-    column role="progressbar" aria-label="Bot 목록을 불러오는 중이에요" padding-top="calc(var(--exact-safe-area-inset-top) + 4px)" testId="bots-loading"
+    column role="progressbar" aria-label=t("bot.home.loading") padding-top="calc(var(--exact-safe-area-inset-top) + 4px)" testId="bots-loading"
       column align-items="center" gap=10 padding="2px 32px 14px"
         Skeleton(width="96px", height=96, radius=34)
         column margin-top=6
@@ -248,16 +248,16 @@ component ChatHome
             EmptyArea(areaId="bot-search-area", testId="bot-search")
               column align-items="center" gap=12 padding="0 24px"
                 if hint
-                  text "Bot 이름이나 대화 내용으로 찾아보세요" color="push.t3" font-size=15 line-height="22px" text-align="center" testId="bot-search-message"
+                  text t("bot.home.searchHint") color="push.t3" font-size=15 line-height="22px" text-align="center" testId="bot-search-message"
                 else if searchPending
-                  progress aria-label="검색하는 중이에요" testId="bot-search-progress"
-                  text "검색하는 중이에요" color="push.t3" font-size=15 line-height="22px" text-align="center" testId="bot-search-message"
+                  progress aria-label=t("bot.home.searching") testId="bot-search-progress"
+                  text t("bot.home.searching") color="push.t3" font-size=15 line-height="22px" text-align="center" testId="bot-search-message"
                 else if searchFailed
-                  text "검색하지 못했어요" color="push.t3" font-size=15 line-height="22px" text-align="center" testId="bot-search-message"
+                  text t("bot.home.searchFailed") color="push.t3" font-size=15 line-height="22px" text-align="center" testId="bot-search-message"
                   button press=retrySearch min-height=40 padding="8px 14px" border-radius=20 background-color="push.fill" display="flex" align-items="center" justify-content="center" -exact-press-scale=0.97 testId="bot-search-retry"
-                    text "다시 시도" class=c1 font-size="0.875rem" line-height="1.5rem" font-weight=700 letter-spacing=-0.32 color="push.t1" white-space="nowrap"
+                    text t("common.retry") class=c1 font-size="0.875rem" line-height="1.5rem" font-weight=700 letter-spacing=-0.32 color="push.t1" white-space="nowrap"
                 else
-                  text "검색 결과가 없어요" color="push.t3" font-size=15 line-height="22px" text-align="center" testId="bot-search-message"
+                  text t("bot.home.noResults") color="push.t3" font-size=15 line-height="22px" text-align="center" testId="bot-search-message"
           else
             scroll flex=1 min-height=0 padding-bottom=150 -exact-scroll-edge-effect-style="top right bottom left soft" testId="bot-search-scroll"
               column display="flex" flex-direction="column"
@@ -271,9 +271,9 @@ component ChatHome
                   MessageRow(message=m, query=q, index=i, live=move, open=openMessage, testId=`search-message-${m.messageId}`)
       else if not data.loaded and (data.failed or failed(data))
         column padding="48px 36px 0" gap=8 align-items="center" role="alert" testId="bots-error"
-          text "Bot 목록을 불러오지 못했어요" class=h3 text-align="center"
-          text "인터넷 연결을 확인하고 다시 시도해 주세요." class=b2 color="push.t3" text-align="center"
-          Button(label="다시 시도", variant="secondary", size="sm", icon="", press=reload, disabled=false, pending=false, testId="bots-error-retry")
+          text t("bot.listLoadFailed") class=h3 text-align="center"
+          text t("bot.networkError") class=b2 color="push.t3" text-align="center"
+          Button(label=t("common.retry"), variant="secondary", size="sm", icon="", press=reload, disabled=false, pending=false, testId="bots-error-retry")
       else if not data.loaded
         HomeLoading()
       else
@@ -289,7 +289,7 @@ component ChatHome
               row align-items="center" gap=10 margin="8px 16px 0" padding="12px 14px" border-radius=16 background-color="push.bg2" testId="bot-notice"
                 image "symbol:alert" font-size=18 color="push.t2" aria-hidden=true
                 text notice.title class=b2 flex=1
-                button press=closeNotice aria-label="공지 닫기" width=36 height=36 display="flex" align-items="center" justify-content="center" testId="bot-notice-close"
+                button press=closeNotice aria-label=t("bot.home.noticeClose") width=36 height=36 display="flex" align-items="center" justify-content="center" testId="bot-notice-close"
                   image "symbol:close" font-size=14 color="push.t3"
             if data.hasPush
               column width="100%" box-sizing="border-box" padding="0 20px"
@@ -304,7 +304,7 @@ component ChatHome
                 HomeRow(row=r, line=r.line, query="", index=i, live=(move and i < 8), menu=true, xl=xl, aim=aim, open=openChat, testId=`bot-row-${r.id}`)
       if toast != ""
         Toast(message=toast, dismiss=hideToast, seq=toastSeq)
-      SearchDock(value=text, input=type, focus=openSearch, lostFocus=closeSearch, open=searchOpen, placeholder="Bot 이름이나 대화 내용으로 검색", label="Bot 검색", testId="home-search", clear=clearSearch, cancel=closeSearch)
+      SearchDock(value=text, input=type, focus=openSearch, lostFocus=closeSearch, open=searchOpen, placeholder=t("bot.home.searchPlaceholder"), label=t("bot.home.searchLabel"), testId="home-search", clear=clearSearch, cancel=closeSearch)
       column id="bot-menu" popover="auto" role="menu" width=300 gap=4 padding=8 background-color="push.bg" border-radius=28 testId="bot-menu"
         button contextPreview=true press=openChat(aimed) popovertarget="bot-menu" popovertargetaction="hide" aria-label=rowName display="flex" flex-direction="column" align-items="stretch" text-align="left" width="100%" box-sizing="border-box" padding=20 gap=16 background-color="push.bg" border-radius=28 testId="bot-preview"
           row align-items="center" gap=12 width="100%"
@@ -312,27 +312,27 @@ component ChatHome
             column flex=1 min-width=0 gap=2
               text rowName class=h3 line-clamp=2
               text rowTime class=c1 color="push.t3"
-          text (rowLine != "" ? rowLine : "아직 나눈 대화가 없어요") class=b2 color=(rowLine != "" ? "push.t2" : "push.t3") line-clamp=5
+          text (rowLine != "" ? rowLine : t("bot.home.noConversation")) class=b2 color=(rowLine != "" ? "push.t2" : "push.t3") line-clamp=5
         if not rowPush
           button press=openProfile popovertarget="bot-menu" popovertargetaction="hide" testId="bot-menu-profile"
             image "symbol:sf/person" aria-hidden=true
-            text "Bot 프로필 보기"
+            text t("bot.home.viewProfile")
         button press=openChat(aimed) popovertarget="bot-menu" popovertargetaction="hide" testId="bot-menu-find"
           image "symbol:sf/magnifyingglass" aria-hidden=true
-          text "채팅에서 찾기"
+          text t("chat.find.placeholder")
         button press=markRead popovertarget="bot-menu" popovertargetaction="hide" testId="bot-menu-read"
           image "symbol:sf/checkmark.circle" aria-hidden=true
-          text "읽음으로 표시"
+          text t("bot.home.markRead")
         if not rowPush
           button press=toggleMute popovertarget="bot-menu" popovertargetaction="hide" testId="bot-menu-mute"
             image (rowMuted ? "symbol:sf/bell" : "symbol:sf/bell.slash") aria-hidden=true
-            text (rowMuted ? "알림 켜기" : "알림 끄기")
+            text (rowMuted ? t("bot.home.unmute") : t("bot.home.mute"))
           button press=askDelete destructive=true popovertarget="bot-menu" popovertargetaction="hide" testId="bot-menu-delete"
             image "symbol:sf/trash" aria-hidden=true
-            text "삭제"
-      dialog id=`bot-delete-${scope}` role="alertdialog" aria-label="Bot을 삭제할까요?"
-        text "대화 기록이 지워지고 되돌릴 수 없어요."
+            text t("bot.delete")
+      dialog id=`bot-delete-${scope}` role="alertdialog" aria-label=t("bot.home.deleteTitle")
+        text t("bot.home.deleteBody")
         button press=confirmDelete destructive=true commandfor=`bot-delete-${scope}` command="close" testId="bot-delete-confirm"
-          text "삭제"
+          text t("bot.delete")
         button commandfor=`bot-delete-${scope}` command="close" testId="bot-delete-cancel"
-          text "취소"
+          text t("common.cancel")

@@ -6,10 +6,10 @@ use crate::shared::utils::time::{Local, Zone};
 
 #[test]
 fn only_a_pending_evidence_needs_review() {
-    assert_eq!(status_label("PENDING"), "확인 필요");
+    assert_eq!(status_label("ko", "PENDING"), "확인 필요");
     assert!(needs_review("PENDING"));
     for status in ["USER_PROVIDED", "VERIFIED", "REJECTED"] {
-        assert_eq!(status_label(status), "");
+        assert_eq!(status_label("ko", status), "");
         assert!(!needs_review(status));
     }
 }
@@ -132,7 +132,7 @@ fn rows_are_section_headers_followed_by_their_materials_with_fo_mobile_copy() {
         vec![posting(Some("2026-11-12"))],
         vec![link("https://github.com/seojun-kim", "github.com", LinkKind::Github)],
     ]);
-    let view = materials_view(&p, ALL, "", &now());
+    let view = materials_view("ko", &p, ALL, "", &now());
     assert_eq!(view.state, ListState::List);
     let rows: Vec<(RowType, &str, &str, f64)> = view.rows.iter().map(|r| (r.row_type, r.title.as_str(), r.sub.as_str(), r.count)).collect();
     use RowType::{Material as M, Section as S};
@@ -159,7 +159,7 @@ fn posting_copies_sit_under_their_base_with_the_posting_label() {
         vec![],
         vec![],
     ]);
-    let view = materials_view(&p, ALL, "", &now());
+    let view = materials_view("ko", &p, ALL, "", &now());
     let rows: Vec<(RowType, &str, &str)> = view.rows.iter().map(|r| (r.row_type, r.title.as_str(), r.sub.as_str())).collect();
     use RowType::{Copy, Material as M, Section as S};
     assert_eq!(
@@ -179,20 +179,27 @@ fn posting_copies_sit_under_their_base_with_the_posting_label() {
 #[test]
 fn a_copy_sub_line_is_the_posting_alone_with_or_without_a_company() {
     let with_company = materials_view(
+        "ko",
         &page(vec![vec![doc(), copy("d2", "d1", "토스 · 백엔드 엔지니어")], vec![], vec![]]),
         ALL,
         "",
         &now(),
     );
     assert_eq!(with_company.rows[2].sub, "토스 · 백엔드 엔지니어 공고용");
-    let without_company = materials_view(&page(vec![vec![doc(), copy("d2", "d1", "백엔드 엔지니어")], vec![], vec![]]), ALL, "", &now());
+    let without_company = materials_view(
+        "ko",
+        &page(vec![vec![doc(), copy("d2", "d1", "백엔드 엔지니어")], vec![], vec![]]),
+        ALL,
+        "",
+        &now(),
+    );
     assert_eq!(without_company.rows[2].sub, "백엔드 엔지니어 공고용");
 }
 
 #[test]
 fn copies_follow_their_base_even_when_the_server_lists_them_first() {
     let p = page(vec![vec![copy("d2", "d1", "Backend"), doc()], vec![], vec![]]);
-    let view = materials_view(&p, ALL, "", &now());
+    let view = materials_view("ko", &p, ALL, "", &now());
     let ids: Vec<&str> = view.rows.iter().map(|r| r.id.as_str()).collect();
     assert_eq!(ids, ["", "d1", "d2"]);
 }
@@ -200,27 +207,27 @@ fn copies_follow_their_base_even_when_the_server_lists_them_first() {
 #[test]
 fn a_copy_without_its_base_is_a_top_level_row_with_the_posting_label() {
     let p = page(vec![vec![copy("d2", "gone", "Backend")], vec![], vec![]]);
-    let view = materials_view(&p, ALL, "", &now());
+    let view = materials_view("ko", &p, ALL, "", &now());
     let rows: Vec<(RowType, &str, &str)> = view.rows.iter().map(|r| (r.row_type, r.title.as_str(), r.sub.as_str())).collect();
     assert_eq!(rows, [(RowType::Section, "서류", ""), (RowType::Material, "기본 이력서", "Backend 공고용"),]);
 }
 
 #[test]
 fn a_document_without_copies_keeps_one_row_and_a_copy_without_a_posting_title_has_no_label() {
-    let view = materials_view(&page(vec![vec![doc()], vec![], vec![]]), ALL, "", &now());
+    let view = materials_view("ko", &page(vec![vec![doc()], vec![], vec![]]), ALL, "", &now());
     assert_eq!(view.rows.len(), 2);
     assert_eq!(
         (view.rows[1].row_type, view.rows[1].title.as_str(), view.rows[1].sub.as_str()),
         (RowType::Material, "기본 이력서", "Push 프로필 · 7월 15일")
     );
     let p = page(vec![vec![doc(), copy("d2", "d1", "")], vec![], vec![]]);
-    let view = materials_view(&p, ALL, "", &now());
+    let view = materials_view("ko", &p, ALL, "", &now());
     assert_eq!(view.rows[2].sub, "Push 프로필 · 7월 16일");
 }
 
 #[test]
 fn a_row_carries_its_delete_question_and_confirmation() {
-    let view = materials_view(&page(vec![vec![file()]]), ALL, "", &now());
+    let view = materials_view("ko", &page(vec![vec![file()]]), ALL, "", &now());
     assert_eq!(
         (view.rows[1].ask_title.as_str(), view.rows[1].done.as_str()),
         ("‘서준_이력서’를 삭제할까요?", "서류를 삭제했어요")
@@ -229,28 +236,28 @@ fn a_row_carries_its_delete_question_and_confirmation() {
 
 #[test]
 fn a_posting_without_a_deadline_is_always_open_a_far_deadline_has_no_countdown() {
-    let open = materials_view(&page(vec![vec![], vec![posting(None)]]), ALL, "", &now());
+    let open = materials_view("ko", &page(vec![vec![], vec![posting(None)]]), ALL, "", &now());
     assert_eq!(sub(&open, 1), "공고 · 상시 채용 · 북마크 10월 30일");
-    let far = materials_view(&page(vec![vec![], vec![posting(Some("2026-12-20"))]]), ALL, "", &now());
+    let far = materials_view("ko", &page(vec![vec![], vec![posting(Some("2026-12-20"))]]), ALL, "", &now());
     assert_eq!(sub(&far, 1), "공고 · 마감 12월 20일 · 북마크 10월 30일");
 }
 
 #[test]
 fn linkedin_hosts_get_their_own_label() {
     let p = page(vec![vec![], vec![], vec![link("https://linkedin.com/in/a", "linkedin.com", LinkKind::Job)]]);
-    assert_eq!(sub(&materials_view(&p, ALL, "", &now()), 1), "링크 · LinkedIn · 10월 3일 추가");
+    assert_eq!(sub(&materials_view("ko", &p, ALL, "", &now()), 1), "링크 · LinkedIn · 10월 3일 추가");
 }
 
 #[test]
 fn empty_states_name_the_next_step_per_tab_a_search_shows_its_own_copy() {
-    let link_tab = materials_view(&page(vec![]), MaterialTab::Section(MaterialSection::Link), "", &now());
+    let link_tab = materials_view("ko", &page(vec![]), MaterialTab::Section(MaterialSection::Link), "", &now());
     assert_eq!(
         (link_tab.state, link_tab.title.as_str(), link_tab.action, link_tab.action_label.as_str()),
         (ListState::Empty, "저장한 링크가 없어요", AddAction::Link, "링크 추가")
     );
-    let bookmark = materials_view(&page(vec![]), MaterialTab::Section(MaterialSection::Bookmark), "", &now());
+    let bookmark = materials_view("ko", &page(vec![]), MaterialTab::Section(MaterialSection::Bookmark), "", &now());
     assert_eq!((bookmark.action, bookmark.action_label.as_str()), (AddAction::Browse, "공고 둘러보기"));
-    let search = materials_view(&page(vec![]), ALL, " 토스 ", &now());
+    let search = materials_view("ko", &page(vec![]), ALL, " 토스 ", &now());
     assert_eq!(
         (search.state, search.title.as_str(), search.action_label.as_str()),
         (ListState::Empty, "‘토스’와 맞는 자료가 없어요", "")
@@ -259,15 +266,15 @@ fn empty_states_name_the_next_step_per_tab_a_search_shows_its_own_copy() {
 
 #[test]
 fn search_empty_title_picks_gwa_or_wa_by_the_last_syllable() {
-    assert_eq!(search_empty_title("이력서"), "‘이력서’와 맞는 자료가 없어요");
-    assert_eq!(search_empty_title("공고"), "‘공고’와 맞는 자료가 없어요");
-    assert_eq!(search_empty_title("북"), "‘북’과 맞는 자료가 없어요");
+    assert_eq!(search_empty_title("ko", "이력서"), "‘이력서’와 맞는 자료가 없어요");
+    assert_eq!(search_empty_title("ko", "공고"), "‘공고’와 맞는 자료가 없어요");
+    assert_eq!(search_empty_title("ko", "북"), "‘북’과 맞는 자료가 없어요");
 }
 
 #[test]
 fn delete_copy_picks_eul_or_reul_and_names_the_noun() {
     assert_eq!(
-        delete_copy(MaterialKind::File, "이력서 최종"),
+        delete_copy("ko", MaterialKind::File, "이력서 최종"),
         DeleteCopy {
             title: "‘이력서 최종’을 삭제할까요?".into(),
             body: "30일 뒤 완전히 지워져요.".into(),
@@ -275,8 +282,8 @@ fn delete_copy_picks_eul_or_reul_and_names_the_noun() {
             failed: "서류를 삭제하지 못했어요".into(),
         }
     );
-    assert_eq!(delete_copy(MaterialKind::Link, "github.com").title, "‘github.com’를 삭제할까요?");
-    assert_eq!(delete_copy(MaterialKind::Posting, "도토리").done, "북마크를 삭제했어요");
+    assert_eq!(delete_copy("ko", MaterialKind::Link, "github.com").title, "‘github.com’를 삭제할까요?");
+    assert_eq!(delete_copy("ko", MaterialKind::Posting, "도토리").done, "북마크를 삭제했어요");
 }
 
 fn detail(m: Material) -> MaterialDetail {
@@ -295,7 +302,7 @@ fn fact(label: &str, value: &str) -> Fact {
 
 #[test]
 fn file_facts() {
-    let v = detail_view(Some(&detail(file())), MaterialKind::File, "f1", &now(), "", "");
+    let v = detail_view("ko", Some(&detail(file())), MaterialKind::File, "f1", &now(), "", "");
     assert!(v.found);
     assert_eq!(
         (v.title.as_str(), v.share_name.as_str(), v.open_label.as_str(), v.open_url.as_str()),
@@ -315,6 +322,7 @@ fn file_facts() {
 #[test]
 fn a_copy_detail_names_its_posting_and_marks_itself_a_copy() {
     let v = detail_view(
+        "ko",
         Some(&detail(copy("d2", "d1", "토스 · 백엔드 엔지니어"))),
         MaterialKind::Document,
         "d2",
@@ -333,7 +341,7 @@ fn a_copy_detail_names_its_posting_and_marks_itself_a_copy() {
             fact("쓰인 대화", "모아페이 Bot"),
         ]
     );
-    let base = detail_view(Some(&detail(doc())), MaterialKind::Document, "d1", &now(), "", "");
+    let base = detail_view("ko", Some(&detail(doc())), MaterialKind::Document, "d1", &now(), "", "");
     assert!(!base.is_copy);
     assert_eq!(
         base.facts,
@@ -349,7 +357,15 @@ fn a_copy_detail_names_its_posting_and_marks_itself_a_copy() {
 #[test]
 fn posting_facts_show_the_countdown_and_employment_type() {
     let d = detail(posting(Some("2026-11-12")));
-    let v = detail_view(Some(&d), MaterialKind::Posting, "p1", &now(), "https://web/postings/p1", "push://postings/p1");
+    let v = detail_view(
+        "ko",
+        Some(&d),
+        MaterialKind::Posting,
+        "p1",
+        &now(),
+        "https://web/postings/p1",
+        "push://postings/p1",
+    );
     assert_eq!(
         (v.open_label.as_str(), v.open_url.as_str(), v.open_app_url.as_str()),
         ("공고로 이동", "https://web/postings/p1", "push://postings/p1")
@@ -368,12 +384,12 @@ fn posting_facts_show_the_countdown_and_employment_type() {
 #[test]
 fn link_detail_keeps_the_title_the_person_saw_a_missing_detail_is_not_found() {
     let d = detail(link("https://seojun.dev/a", "seojun.dev", LinkKind::Blog));
-    let v = detail_view(Some(&d), MaterialKind::Link, "l1", &now(), "https://seojun.dev/a", "");
+    let v = detail_view("ko", Some(&d), MaterialKind::Link, "l1", &now(), "https://seojun.dev/a", "");
     assert_eq!(
         (v.title.as_str(), v.open_label.as_str(), v.open_url.as_str()),
         ("x", "바로가기", "https://seojun.dev/a")
     );
-    let missing = detail_view(None, MaterialKind::Link, "l9", &now(), "", "");
+    let missing = detail_view("ko", None, MaterialKind::Link, "l9", &now(), "", "");
     assert_eq!((missing.found, missing.id.as_str()), (false, "l9"));
 }
 
@@ -384,19 +400,19 @@ fn a_section_tab_offers_more_while_a_cursor_remains_the_all_tab_never_does() {
         s.next_cursor = Some("c".into());
     }
     let doc_tab = MaterialTab::Section(MaterialSection::Doc);
-    assert!(materials_view(&with_cursor, doc_tab, "", &now()).has_more);
-    assert!(!materials_view(&with_cursor, ALL, "", &now()).has_more);
-    assert!(!materials_view(&page(vec![vec![file()]]), doc_tab, "", &now()).has_more);
+    assert!(materials_view("ko", &with_cursor, doc_tab, "", &now()).has_more);
+    assert!(!materials_view("ko", &with_cursor, ALL, "", &now()).has_more);
+    assert!(!materials_view("ko", &page(vec![vec![file()]]), doc_tab, "", &now()).has_more);
 }
 
 #[test]
 fn an_empty_list_or_doc_tab_offers_upload() {
-    let all = materials_view(&page(vec![]), ALL, "", &now());
+    let all = materials_view("ko", &page(vec![]), ALL, "", &now());
     assert_eq!(
         (all.state, all.action, all.action_label.as_str()),
         (ListState::Empty, AddAction::Upload, "서류 올리기")
     );
-    let doc_tab = materials_view(&page(vec![]), MaterialTab::Section(MaterialSection::Doc), "", &now());
+    let doc_tab = materials_view("ko", &page(vec![]), MaterialTab::Section(MaterialSection::Doc), "", &now());
     assert_eq!(doc_tab.action_label, "서류 올리기");
 }
 
@@ -413,7 +429,7 @@ fn file_sizes_round_as_fo_mobile_does() {
             created_by: None,
             updated_at: String::new(),
         };
-        detail_facts(&detail(m), &now())[0].value.clone()
+        detail_facts("ko", &detail(m), &now())[0].value.clone()
     };
     assert_eq!(sized(1_250_000.0), "1.3MB");
     assert_eq!(sized(400.0), "1KB");
@@ -427,4 +443,11 @@ fn later_pages_append_their_items_and_take_the_last_cursor() {
     assert_eq!(merged.sections[0].items, [file(), doc()]);
     assert_eq!(merged.sections[0].next_cursor.as_deref(), Some("next"));
     assert_eq!(merge_pages(&[]), None);
+}
+
+#[test]
+fn english_material_labels_come_from_the_catalog() {
+    assert_eq!(section_label("en", MaterialSection::Doc), "Documents");
+    assert_eq!(add_label("en", AddAction::Upload), "Upload document");
+    assert_eq!(delete_copy("en", MaterialKind::File, "이력서").title, "Delete '이력서'?");
 }

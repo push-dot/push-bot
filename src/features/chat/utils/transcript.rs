@@ -146,6 +146,7 @@ pub fn restore_turns(turns: &[Turn], live: Option<&Live>) -> ChatState {
         reconnecting_banner: false,
         reconnect_failures: 0,
         reconnect_started_at: None,
+        language: s.language.clone(),
     }
 }
 

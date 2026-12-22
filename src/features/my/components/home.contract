@@ -48,7 +48,7 @@ component MyHomeLive
   derive saveError = match saved { case some(r) => r.error, case none => "" }
   derive toneRow = first(home.toneOptions.filter(o => o.key == home.toneKey))
   derive toneShown = match toneRow { case some(o) => o.label, case none => "" }
-  derive toneText = home.toneKey == "as_is" or toneShown == "" ? "그대로" : `${toneShown} 말투`
+  derive toneText = home.toneKey == "as_is" or toneShown == "" ? t("settings.tone.asIs") : t("settings.tone.row", tone=toneShown)
   derive accessRow = first(home.accessOptions.filter(o => o.key == home.accessKey))
   derive accessShown = match accessRow { case some(o) => o.label, case none => "" }
   action reload
@@ -102,7 +102,7 @@ component MyHomeLive
             ScreenError(testId="home-error", titleTestId="home-failed", retryTestId="home-retry", retry=reload)
           else if not current(home) or not current(settings)
             column align-items="center" padding="40px 24px" display="flex" flex-direction="column" testId="home-loading"
-              progress aria-label="불러오는 중이에요"
+              progress aria-label=t("common.loadingLong")
           else
             MyGroup()
               if home.name != ""

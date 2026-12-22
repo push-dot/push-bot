@@ -1,8 +1,6 @@
 use crate::features::bots::api::plan_limit;
-use crate::features::bots::constants::{
-    BOT_LIMIT_BODY_TAIL, CONFLICT_BODY, CONFLICT_TITLE, FALLBACK_BODY, FALLBACK_TITLE, LIMIT_BODY, LIMIT_BODY_MID, LIMIT_TITLE, PROTECTED_BODY, PROTECTED_TITLE,
-};
 use crate::shared::api::errors::ApiFailure;
+use crate::shared::utils::catalog::catalog_text;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BotErrorKind {
@@ -51,24 +49,35 @@ fn copy(title: &str, body: &str) -> BotErrorCopy {
     }
 }
 
-fn limit_copy(failure: Option<&ApiFailure>) -> BotErrorCopy {
+fn limit_copy(language: &str, failure: Option<&ApiFailure>) -> BotErrorCopy {
+    let title = catalog_text(language, "bot.error.limitTitle", &[]);
     if let Some((limit, plan)) = plan_limit(failure) {
-        return copy(LIMIT_TITLE, &format!("{plan}{LIMIT_BODY_MID}{limit}{BOT_LIMIT_BODY_TAIL}"));
+        let limit = limit.to_string();
+        return copy(&title, &catalog_text(language, "bot.error.limitBody", &[("plan", &plan), ("limit", &limit)]));
     }
-    copy(LIMIT_TITLE, LIMIT_BODY)
+    copy(&title, &catalog_text(language, "bot.error.limitReached", &[]))
 }
 
-pub fn bot_error_copy(failure: Option<&ApiFailure>) -> BotErrorCopy {
+pub fn bot_error_copy(language: &str, failure: Option<&ApiFailure>) -> BotErrorCopy {
     match bot_error_kind(failure) {
-        BotErrorKind::Limit => limit_copy(failure),
-        BotErrorKind::Protected => copy(PROTECTED_TITLE, PROTECTED_BODY),
-        BotErrorKind::Conflict => copy(CONFLICT_TITLE, CONFLICT_BODY),
-        BotErrorKind::Other => copy(FALLBACK_TITLE, FALLBACK_BODY),
+        BotErrorKind::Limit => limit_copy(language, failure),
+        BotErrorKind::Protected => copy(
+            &catalog_text(language, "bot.error.protectedTitle", &[]),
+            &catalog_text(language, "bot.error.protectedBody", &[]),
+        ),
+        BotErrorKind::Conflict => copy(
+            &catalog_text(language, "bot.error.conflictTitle", &[]),
+            &catalog_text(language, "bot.error.conflictBody", &[]),
+        ),
+        BotErrorKind::Other => copy(
+            &catalog_text(language, "chat.error.failed", &[]),
+            &catalog_text(language, "chat.error.tryLater", &[]),
+        ),
     }
 }
 
-pub fn bot_reply_of(failure: Option<&ApiFailure>) -> BotReply {
-    let BotErrorCopy { title, body } = bot_error_copy(failure);
+pub fn bot_reply_of(language: &str, failure: Option<&ApiFailure>) -> BotReply {
+    let BotErrorCopy { title, body } = bot_error_copy(language, failure);
     BotReply {
         ok: false,
         code: failure.map_or("UNKNOWN".into(), |f| f.code.clone()),

@@ -205,6 +205,7 @@ test "stop cancels the run and leaves a note"
   expect tree has "composer-send"
 
 test "a stop answered 409 finds the run already over and ends it as stopped"
+  locale "ko-KR"
   at "/bots/b1"
   clock data
   answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
@@ -278,6 +279,7 @@ test "a message sent while a run works waits in the queue, the run finishes, the
   expect tree missing "chat-status"
 
 test "clearing the chat asks first and empties the thread"
+  locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "안녕", "attachments": []}, "answer": null, "events": [], "assistant": {"messageId": "a1", "text": "반가워요", "sources": []}}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method DELETE with 204
   at "/bots/b1"
@@ -397,6 +399,7 @@ test "a first load that fails says so, and the retry reads the transcript again"
   expect tree has "chat-greeting"
 
 test "a company Bot's menu deletes the Bot after asking, and leaves the chat"
+  locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b2" with 200 {"data": {"id": "b2", "kind": "company", "displayName": "토스", "companyName": "토스", "color": "violet", "postingId": "p1", "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": null, "unread": false, "activity": null, "outcome": null, "posting": {"id": "p1", "title": "서버 개발자", "deadline": null, "closed": false}, "fit": null}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b2/transcript" method GET with 200 {"data": [], "page": {"nextCursor": null, "hasMore": false}, "live": null}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b2" method DELETE with 204
@@ -414,6 +417,7 @@ test "a company Bot's menu deletes the Bot after asking, and leaves the chat"
   expect tree missing "chat"
 
 test "a clear the server refuses says to try later"
+  locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method DELETE with 500 {"error": {"code": "INTERNAL", "message": "down"}}
   at "/bots/b1"
   clock data
@@ -426,6 +430,7 @@ test "a clear the server refuses says to try later"
   expect text "chat-action-error" == "잠시 뒤에 다시 해 주세요."
 
 test "a send the server refuses for the consent opens the sheet, and agreeing sends the same message once"
+  locale "ko-KR"
   at "/bots/b1"
   clock data
   answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 403 {"error": {"code": "CONSENT_REQUIRED", "message": "consent", "details": {}}}
@@ -516,6 +521,7 @@ test "closing the sheet keeps the message, and the next send opens the sheet aga
   expect tree has "queued-queued-1"
 
 test "a consent that cannot be saved says why and keeps the sheet"
+  locale "ko-KR"
   at "/bots/b1"
   clock data
   answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 403 {"error": {"code": "CONSENT_REQUIRED", "message": "consent", "details": {}}}
@@ -533,6 +539,7 @@ test "a consent that cannot be saved says why and keeps the sheet"
   expect tree has "consent-sheet"
 
 test "a Push Bot asks for the consent when the account has not given it"
+  locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method GET with 200 {"data": {"referenceData": false}}
   at "/bots/b1"
   clock data
@@ -564,6 +571,7 @@ test "a busy queue says how many seconds to wait"
   expect text "notice-err-1" == "지⁠금 요⁠청⁠이 많⁠아⁠요⁠. 12⁠초 뒤⁠에 다⁠시 보⁠내 주⁠세⁠요⁠."
 
 test "a run counts its seconds next to the status text"
+  locale "ko-KR"
   at "/bots/b1"
   clock data
   answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
@@ -581,6 +589,7 @@ test "a run counts its seconds next to the status text"
   expect text "chat-status-tail" == "1분 5초"
 
 test "the new messages pill counts bot replies that came in while the reader was above the end, and a tap clears it"
+  locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t8", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m8", "text": "질문 8", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "답변 8: 내용을 정리했어요.", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": {"messageId": "a8", "text": "a", "sources": []}}, {"id": "t7", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m7", "text": "질문 7", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "답변 7: 내용을 정리했어요.", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": {"messageId": "a7", "text": "a", "sources": []}}, {"id": "t6", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m6", "text": "질문 6", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "답변 6: 내용을 정리했어요.", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": {"messageId": "a6", "text": "a", "sources": []}}, {"id": "t5", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m5", "text": "질문 5", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "답변 5: 내용을 정리했어요.", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": {"messageId": "a5", "text": "a", "sources": []}}, {"id": "t4", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m4", "text": "질문 4", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "답변 4: 내용을 정리했어요.", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": {"messageId": "a4", "text": "a", "sources": []}}, {"id": "t3", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m3", "text": "질문 3", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "답변 3: 내용을 정리했어요.", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": {"messageId": "a3", "text": "a", "sources": []}}, {"id": "t2", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m2", "text": "질문 2", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "답변 2: 내용을 정리했어요.", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": {"messageId": "a2", "text": "a", "sources": []}}, {"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "질문 1", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "답변 1: 내용을 정리했어요.", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": {"messageId": "a1", "text": "a", "sources": []}}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
   at "/bots/b1"
   clock data
@@ -864,6 +873,17 @@ test "an empty chat offers the quick start chips, and they go once there is a dr
   expect tree missing "chip-coffee"
   type "composer" "안녕"
   expect tree missing "chat-quick-start"
+
+test "the quick start chips use the English catalog on an English device"
+  locale "en-US"
+  at "/bots/b1"
+  pass source access
+  reload
+  clock data
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  clock data
+  expect tree has "chip-link"
+  expect text "chip-link" == "Match with a job link"
 
 test "the quick start chips stay on one line and scroll sideways instead of wrapping"
   prefer root-font-size "53"
@@ -1205,6 +1225,7 @@ test "closed payments show the banner without a button"
   expect tree missing "chat-credit-action"
 
 test "FILES_READ_OFF says why in a bubble with 서류 첨부 and 설정 열기"
+  locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "j1", "status": "FAILED", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "내 이력서 봐 줘", "attachments": []}, "answer": null, "events": [{"type": "error", "error": {"code": "FILES_READ_OFF", "message": "off"}, "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": null}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
   at "/bots/b1"
   clock data
@@ -1369,6 +1390,7 @@ test "the composer button group keeps one gap in both layouts"
   expect layout "composer-send" left == layout "composer-mention" right + 4 within 0.5
 
 test "a send that fails before any frame shows a retry under its bubble and sends again"
+  locale "ko-KR"
   at "/bots/b1"
   clock data
   answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
@@ -1466,6 +1488,7 @@ test "a streaming AI reply grows the last bubble and adds one at a blank line"
   expect text "bot-j1:1-3" == "third"
 
 test "an AI answer reports its message id, Bot id and reason"
+  locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "질문", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "답변", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": {"messageId": "a1", "text": "답변", "sources": []}}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/message-reports" method POST with 201 {"data": {"id": "r1"}}
   at "/bots/b1"
@@ -1489,6 +1512,7 @@ test "an AI answer reports its message id, Bot id and reason"
   expect text "toast" == "신고했어요. 검토할게요."
 
 test "a failed AI answer report says so"
+  locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "질문", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "답변", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": {"messageId": "a1", "text": "답변", "sources": []}}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/message-reports" method POST with 500 {"error": {"code": "INTERNAL", "message": "down"}}
   at "/bots/b1"
@@ -1695,3 +1719,19 @@ test "a NEEDS_PERSON run error without a user message uses the catalog line"
   clock data
   expect text "notice-text-err-j1:1" == "지금은 작업을 시작할 수 없어요. 저희가 고치고 있어요."
   expect tree missing "user-retry-local-1"
+
+test "chat errors and the chat menu use the English catalog on an English device"
+  locale "en-US"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 500 {"error": {"code": "INTERNAL", "message": "down"}}
+  at "/bots/b1"
+  clock data
+  expect tree has "chat-error"
+  expect text "chat-retry" == "Try again"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [], "page": {"nextCursor": null, "hasMore": false}, "live": null}
+  tap "chat-retry"
+  clock data
+  expect tree missing "chat-error"
+  tap "chat-more"
+  clock settle
+  expect text "menu-clear" == "Clear conversation"
+  expect text "menu-find" == "Find in chat"

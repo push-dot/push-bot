@@ -1,3 +1,4 @@
+use super::catalog::catalog_text;
 use super::constants::{DAY_MS, MINUTE_MS};
 
 pub const KOREA: Zone = Zone::new(540);
@@ -189,11 +190,23 @@ pub fn iso_string(ms: f64) -> String {
 }
 
 pub fn month_day(at: &Local) -> String {
-    format!("{}월 {}일", at.month, at.day)
+    month_day_in("ko", at)
+}
+
+pub fn month_day_in(language: &str, at: &Local) -> String {
+    catalog_text(language, "common.monthDay", &[("month", &at.month.to_string()), ("day", &at.day.to_string())])
 }
 
 pub fn clock_text(at: &Local) -> String {
-    let half = if at.hour < 12 { "오전" } else { "오후" };
+    clock_text_in("ko", at)
+}
+
+pub fn clock_text_in(language: &str, at: &Local) -> String {
+    let half = if at.hour < 12 {
+        catalog_text(language, "common.am", &[])
+    } else {
+        catalog_text(language, "common.pm", &[])
+    };
     let hour = if at.hour % 12 == 0 { 12 } else { at.hour % 12 };
     format!("{half} {hour}:{:02}", at.minute)
 }

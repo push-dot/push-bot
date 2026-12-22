@@ -1,10 +1,7 @@
+use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::text::is_js_space;
 use std::collections::HashSet;
 
-pub const REVIEW_TITLE: &str = "Push 프로필";
-pub const REVIEW_CLOSE: &str = "닫기";
-const ADDED: &str = "새 줄";
-const REMOVED: &str = "이전 줄";
 const UNITS: [&str; 15] = ["ms", "%", "배", "건", "명", "원", "초", "분", "시간", "개월", "일", "년", "회", "만", "억"];
 const SECTION_MARK: &str = "## ";
 const TITLE_MARK: &str = "# ";
@@ -314,7 +311,7 @@ pub fn review_rows(lines: &[ReviewLine]) -> Vec<ReviewRow> {
         .collect()
 }
 
-pub fn review_view(lines: &[ReviewLine]) -> Vec<ReviewRowView> {
+pub fn review_view(language: &str, lines: &[ReviewLine]) -> Vec<ReviewRowView> {
     let rows = review_rows(lines);
     rows.iter()
         .enumerate()
@@ -324,7 +321,12 @@ pub fn review_view(lines: &[ReviewLine]) -> Vec<ReviewRowView> {
                 ReviewSign::None => String::new(),
                 sign => {
                     let words: Vec<&str> = [text.as_str(), row.date.as_str()].into_iter().filter(|s| !s.is_empty()).collect();
-                    format!("{}, {}", if sign == ReviewSign::Plus { ADDED } else { REMOVED }, words.join(" "))
+                    let marker = if sign == ReviewSign::Plus {
+                        catalog_text(language, "chat.review.added", &[])
+                    } else {
+                        catalog_text(language, "chat.review.removed", &[])
+                    };
+                    format!("{marker}, {}", words.join(" "))
                 }
             };
             ReviewRowView {
@@ -427,7 +429,7 @@ mod tests {
 
     #[test]
     fn the_view_tucks_an_added_line_under_the_removed_one_and_labels_changed_lines() {
-        let view = review_view(&[line("-", "결제 API 개발"), line("+", "결제 승인 API 재설계\nKafka 파이프라인")]);
+        let view = review_view("ko", &[line("-", "결제 API 개발"), line("+", "결제 승인 API 재설계\nKafka 파이프라인")]);
         let got: Vec<(ReviewSign, &str, bool)> = view.iter().map(|r| (r.row.sign, r.text.as_str(), r.pull)).collect();
         assert_eq!(
             got,

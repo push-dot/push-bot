@@ -18,18 +18,19 @@ use crate::app::runtime::Start;
 use crate::app::steps::{Fetch, Fetched, Steps};
 use crate::app::App;
 use crate::features::auth::failed as data_failed;
-use crate::features::bots::constants::{BOT_PREFIX, BOT_SUFFIX, CONSENT_REQUIRED_CODE, CONSENT_SAVE_FAILED, CONVERSATIONS};
+use crate::features::bots::constants::{BOT_SUFFIX, CONSENT_REQUIRED_CODE, CONSENT_SAVE_FAILED};
 use crate::features::bots::visible_notice;
+use crate::features::bots::{agenda_title, palette_of, Palette};
 use crate::features::bots::{as_link, color_a11y, limit_copy, link_result, posting_row, LinkResult, PostingRow};
 use crate::features::bots::{bot_reply_of, ok_bot_reply, BotReply};
 use crate::features::bots::{bot_row, home_view, poll_ms_of, row_time, to_bots, Bot, BotRow};
 use crate::features::bots::{company_names, profile_groups, to_profile, ProfileGroupsInput};
-use crate::features::bots::{palette_of, Palette};
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::contract::read::{self, list, list_counted};
 use crate::shared::api::contract::{BotColor, BotKind};
 use crate::shared::api::errors::{is_aborted, malformed_failure, ApiFailure, ErrorKind};
 use crate::shared::infra::constants::NOTICE_SECRET;
+use crate::shared::infra::language::app_language;
 use crate::shared::infra::secret::kept;
 use crate::shared::utils::links::posting_links;
 use crate::shared::utils::number::with_commas;
@@ -123,7 +124,7 @@ fn empty_row() -> shapes::BotRowView {
     }
 }
 
-fn swatches() -> Vec<shapes::SwatchView> {
+fn swatches(language: &str) -> Vec<shapes::SwatchView> {
     BotColor::ALL
         .iter()
         .enumerate()
@@ -134,7 +135,7 @@ fn swatches() -> Vec<shapes::SwatchView> {
                 body: p.body.into(),
                 fold_dark: p.fold_dark.into(),
                 fold_light: p.fold_light.into(),
-                a11y: color_a11y(index),
+                a11y: color_a11y(language, index),
             }
         })
         .collect()
@@ -200,8 +201,8 @@ fn agenda_item_shape(item: AgendaWireItem) -> shapes::AgendaItem {
     shapes::AgendaItem {
         id: item.id,
         target_id: item.target_id,
-        source: item.source,
-        title: item.title,
+        source: item.source.clone(),
+        title: agenda_title(&item.source, &item.title),
         section: item.section,
         at: item.at,
         bot_id: item.bot_id,
@@ -310,8 +311,9 @@ fn bots_data(app: &mut App, now: &Local, got: Fetched, asked: u64) -> Result<Val
     if dropped > 0 {
         note_dropped(app, "chat", dropped);
     }
-    let view = home_view(&all, now);
-    let limit = envelope.get("limit").and_then(read::bot_limit).map(|l| limit_copy(&l));
+    let language = app_language(app).to_string();
+    let view = home_view(&language, &all, now);
+    let limit = envelope.get("limit").and_then(read::bot_limit).map(|l| limit_copy(&language, &l));
     Ok(shapes::BotsData {
         loaded: true,
         failed: false,
@@ -360,6 +362,7 @@ fn bots_failed(failed: bool) -> Value {
 }
 
 fn search_data(app: &App, now: &Local, search: Fetched, home: Fetched) -> Result<Value, ApiFailure> {
+    let language = app_language(app);
     let data = match search {
         Ok(envelope) => envelope.and_then(|e| e.get("data").cloned()).unwrap_or_default(),
         Err(failure) => {
@@ -383,15 +386,18 @@ fn search_data(app: &App, now: &Local, search: Fetched, home: Fetched) -> Result
         let dto = read::bot(row)?;
         let bot = to_bots(&[dto], zone(app)).pop()?;
         Some(shapes::SearchBotView {
-            row: row_view(&bot_row(&bot, now)),
+            row: row_view(&bot_row(language, &bot, now)),
             line: keep_hangul_words(&read::text(row, "line")),
         })
     });
     let messages: Vec<shapes::SearchMessageView> = list(data.get("messages"), |m| {
         let at = zone(app).parse(&read::text(m, "at"))?;
-        let time = row_time(&at, now);
+        let time = row_time(language, &at, now);
         let bot = read::bot_ref(m.get("bot").unwrap_or(&Json::Null));
-        let done = home.iter().find(|b| b.id == bot.id).is_some_and(|b| bot_row(b, now).mascot.as_str() == "done");
+        let done = home
+            .iter()
+            .find(|b| b.id == bot.id)
+            .is_some_and(|b| bot_row(language, b, now).mascot.as_str() == "done");
         let palette = if bot.kind == BotKind::Push {
             palette_of(None)
         } else {
@@ -418,12 +424,14 @@ fn search_data(app: &App, now: &Local, search: Fetched, home: Fetched) -> Result
         bot_title: if bots.is_empty() {
             String::new()
         } else {
-            format!("{BOT_PREFIX}{}", total("botTotal"))
+            let count = total("botTotal").to_string();
+            crate::shared::utils::catalog::catalog_text(language, "bot.search.botCount", &[("n", &count)])
         },
         message_title: if messages.is_empty() {
             String::new()
         } else {
-            format!("{CONVERSATIONS}{}", total("messageTotal"))
+            let count = total("messageTotal").to_string();
+            crate::shared::utils::catalog::catalog_text(language, "bot.search.conversationCount", &[("n", &count)])
         },
         empty: bots.is_empty() && messages.is_empty(),
         bots,
@@ -437,12 +445,13 @@ fn paint(p: Palette) -> (String, String, String) {
 }
 
 fn profile_data(app: &App, id: &str, detail: Fetched, home: Option<Fetched>) -> Result<Value, ApiFailure> {
+    let language = app_language(app);
     let failed = |failed: bool| shapes::ProfileData { failed, ..Default::default() }.to_value();
     let detail = match detail {
         Ok(detail) => detail.unwrap_or_default(),
         Err(failure) => return rethrown(failure).map(failed),
     };
-    let Some(profile) = read::bot_detail(&detail).and_then(|d| to_profile(&d, zone(app))) else {
+    let Some(profile) = read::bot_detail(&detail).and_then(|d| to_profile(language, &d, zone(app))) else {
         return Ok(failed(true));
     };
     let companies = home
@@ -451,15 +460,18 @@ fn profile_data(app: &App, id: &str, detail: Fetched, home: Option<Fetched>) -> 
         .unwrap_or_default();
     let bot = &profile.bot;
     let posting = profile.posting.as_ref();
-    let groups = profile_groups(&ProfileGroupsInput {
-        kind: bot.kind,
-        has_posting: posting.is_some(),
-        deadline: posting.and_then(|p| p.deadline),
-        fit_score: profile.fit_score,
-        material_count: profile.material_count,
-        company_count: companies.len() as f64,
-        allowed_count: profile.allowed_sites.as_ref().map_or(0.0, |s| s.len() as f64),
-    });
+    let groups = profile_groups(
+        language,
+        &ProfileGroupsInput {
+            kind: bot.kind,
+            has_posting: posting.is_some(),
+            deadline: posting.and_then(|p| p.deadline),
+            fit_score: profile.fit_score,
+            material_count: profile.material_count,
+            company_count: companies.len() as f64,
+            allowed_count: profile.allowed_sites.as_ref().map_or(0.0, |s| s.len() as f64),
+        },
+    );
     let links = posting.map(|p| posting_links(&p.id));
     let (body, fold_dark, fold_light) = paint(palette_of(bot.color));
     let _ = id;
@@ -505,7 +517,7 @@ fn profile_data(app: &App, id: &str, detail: Fetched, home: Option<Fetched>) -> 
                 line: s.line,
             })
             .collect(),
-        swatches: swatches(),
+        swatches: swatches(app_language(app)),
         companies,
     }
     .to_value())
@@ -531,6 +543,7 @@ fn no_search() -> shapes::NewSearchData {
 }
 
 fn new_search_data(app: &App, link: bool, got: Fetched) -> Result<Value, ApiFailure> {
+    let language = app_language(app);
     let value = match got {
         Ok(value) => value.unwrap_or_default(),
         Err(failure) => {
@@ -546,7 +559,7 @@ fn new_search_data(app: &App, link: bool, got: Fetched) -> Result<Value, ApiFail
         }
     };
     if link {
-        let (status, row) = match link_result(&read::link_preview(&value), zone(app)) {
+        let (status, row) = match link_result(language, &read::link_preview(&value), zone(app)) {
             LinkResult::Found(row) => ("found", posting_view(row)),
             LinkResult::NotAPosting => ("not_a_posting", Default::default()),
         };
@@ -568,7 +581,7 @@ fn new_search_data(app: &App, link: bool, got: Fetched) -> Result<Value, ApiFail
     }
     let rows: Vec<shapes::PostingRowView> = list(value.get("data"), read::posting)
         .iter()
-        .map(|p| posting_view(posting_row(p, zone(app))))
+        .map(|p| posting_view(posting_row(language, p, zone(app))))
         .collect();
     Ok(shapes::NewSearchData {
         empty: rows.is_empty(),
@@ -608,21 +621,23 @@ fn reply_value(reply: BotReply) -> Value {
     .to_value()
 }
 
-fn write_reply(got: &Fetched) -> BotReply {
+fn write_reply(language: &str, got: &Fetched) -> BotReply {
     match got {
         Ok(_) => ok_bot_reply(),
-        Err(failure) => bot_reply_of(Some(failure)),
+        Err(failure) => bot_reply_of(language, Some(failure)),
     }
 }
 
 fn write(fetch: Fetch) -> Steps {
-    Steps::new(vec![fetch], |_, _, _, got| {
-        Ok(reply_value(got.first().map(write_reply).unwrap_or_else(ok_bot_reply)))
+    Steps::new(vec![fetch], |app, _, _, got| {
+        Ok(reply_value(
+            got.first().map(|got| write_reply(app_language(app), got)).unwrap_or_else(ok_bot_reply),
+        ))
     })
 }
 
 fn create_reply(app: &App, got: &Fetched) -> shapes::CreateReply {
-    let reply = write_reply(got);
+    let reply = write_reply(app_language(app), got);
     let bot_id = match got {
         Ok(Some(bot)) => read::bot(bot).and_then(|b| to_bots(&[b], zone(app)).pop()).map(|b| b.id).unwrap_or_default(),
         _ => String::new(),
@@ -662,7 +677,7 @@ fn sync(app: &mut App) -> &mut Bots {
 pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> Option<Result<Start, DataError>> {
     let id = text(args, 0);
     match source {
-        "botSwatches" => now_value(Value::List(swatches().iter().map(ContractValue::to_value).collect())),
+        "botSwatches" => now_value(Value::List(swatches(app_language(app)).iter().map(ContractValue::to_value).collect())),
         "bots" => {
             let asked = app.auth.sessions.sign_in();
             flow(DropLog::new(Steps::new(vec![get_bots().whole()], move |app, store, now, mut got| {
@@ -721,7 +736,7 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
                                 .ok()
                                 .flatten()
                                 .and_then(|d| read::bot_detail(&d))
-                                .and_then(|d| to_profile(&d, zone(app)))
+                                .and_then(|d| to_profile(app_language(app), &d, zone(app)))
                                 .and_then(|p| p.posting.map(|p| p.title))
                                 .unwrap_or_default(),
                         })
@@ -765,7 +780,7 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
                     let revision = read::number(bot, "revision");
                     sync(app).revisions.insert(id, revision);
                 }
-                Ok(reply_value(write_reply(got)))
+                Ok(reply_value(write_reply(app_language(app), got)))
             }))
         }
         "deleteBot" => flow(write(delete_bot(&id))),

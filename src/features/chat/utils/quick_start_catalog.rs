@@ -1,215 +1,136 @@
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+use crate::shared::utils::catalog::catalog_text;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct QuickStart {
     pub key: &'static str,
-    pub label: &'static str,
+    pub label: String,
     pub icon: &'static str,
-    pub title: &'static str,
-    pub description: &'static str,
+    pub title: String,
+    pub description: String,
     pub layout: &'static str,
-    pub action: &'static str,
+    pub action: String,
     pub multi: bool,
     pub instant: bool,
-    pub list_label: &'static str,
-    pub doc_label: &'static str,
+    pub list_label: String,
+    pub doc_label: String,
     pub reads_hub: bool,
-    pub custom: &'static str,
+    pub custom: String,
 }
 
-pub const QUICK_STARTS: [QuickStart; 13] = [
-    QuickStart {
+#[derive(Debug, Clone, Copy)]
+struct QuickStartMeta {
+    key: &'static str,
+    icon: &'static str,
+    layout: &'static str,
+    multi: bool,
+    instant: bool,
+    reads_hub: bool,
+}
+
+const QUICK_STARTS: [QuickStartMeta; 13] = [
+    QuickStartMeta {
         key: "link",
-        label: "공고 링크로 맞추기",
         icon: "qs-job-link",
-        title: "어떤 공고에 맞출까요?",
-        description: "링크를 붙여넣으면 서류를 맞춰 고쳐요.",
         layout: "link",
-        action: "맞추기 시작",
         multi: false,
         instant: false,
-        list_label: "",
-        doc_label: "",
         reads_hub: true,
-        custom: "",
     },
-    QuickStart {
+    QuickStartMeta {
         key: "match",
-        label: "나에게 맞는 공고 찾기",
         icon: "qs-match",
-        title: "이 조건으로 찾아볼까요?",
-        description: "",
         layout: "match",
-        action: "공고 찾기",
         multi: false,
         instant: false,
-        list_label: "",
-        doc_label: "",
         reads_hub: false,
-        custom: "",
     },
-    QuickStart {
+    QuickStartMeta {
         key: "gap",
-        label: "부족한 점 찾기",
         icon: "qs-gap",
-        title: "어떤 공고와 비교할까요?",
-        description: "공고 요건과 내 서류를 비교해요.",
         layout: "pick",
-        action: "부족한 점 찾기",
         multi: false,
         instant: false,
-        list_label: "공고",
-        doc_label: "",
         reads_hub: true,
-        custom: "",
     },
-    QuickStart {
+    QuickStartMeta {
         key: "fit",
-        label: "적합도 보기",
         icon: "qs-fit",
-        title: "어떤 공고와 비교할까요?",
-        description: "적합도를 보고, 이어서 점수를 올려요.",
         layout: "pick",
-        action: "적합도 보기",
         multi: false,
         instant: false,
-        list_label: "공고",
-        doc_label: "",
         reads_hub: true,
-        custom: "",
     },
-    QuickStart {
+    QuickStartMeta {
         key: "boost",
-        label: "점수 올리기",
         icon: "qs-boost",
-        title: "어떤 서류의 점수를 올릴까요?",
-        description: "공고에 맞춰 최대 5번까지 고쳐요.",
         layout: "pick",
-        action: "점수 올리기 시작",
         multi: false,
         instant: false,
-        list_label: "공고",
-        doc_label: "올릴 서류",
         reads_hub: false,
-        custom: "",
     },
-    QuickStart {
+    QuickStartMeta {
         key: "deadline",
-        label: "마감 임박 공고 정리",
         icon: "qs-deadline",
-        title: "마감 임박 공고 정리",
-        description: "",
         layout: "pick",
-        action: "",
         multi: false,
         instant: true,
-        list_label: "",
-        doc_label: "",
         reads_hub: false,
-        custom: "",
     },
-    QuickStart {
+    QuickStartMeta {
         key: "status",
-        label: "지원 현황 정리",
         icon: "qs-status",
-        title: "어떤 지원을 정리할까요?",
-        description: "단계별로 지금 상황과 다음에 할 일을 정리해요.",
         layout: "status",
-        action: "count",
         multi: true,
         instant: false,
-        list_label: "",
-        doc_label: "",
         reads_hub: false,
-        custom: "",
     },
-    QuickStart {
+    QuickStartMeta {
         key: "calendar",
-        label: "캘린더 관리",
         icon: "qs-calendar",
-        title: "캘린더로 무엇을 할까요?",
-        description: "지원·면접·마감·커피챗을 한곳에서 정리해요.",
         layout: "calendar",
-        action: "tasks",
         multi: false,
         instant: false,
-        list_label: "",
-        doc_label: "",
         reads_hub: false,
-        custom: "",
     },
-    QuickStart {
+    QuickStartMeta {
         key: "hub",
-        label: "기본 프로필 다듬기",
         icon: "qs-hub",
-        title: "어떤 부분을 다듬을까요?",
-        description: "바꾸기 전에 먼저 보여드려요.",
         layout: "cards",
-        action: "다듬기 시작",
         multi: true,
         instant: false,
-        list_label: "",
-        doc_label: "",
         reads_hub: true,
-        custom: "",
     },
-    QuickStart {
+    QuickStartMeta {
         key: "exp",
-        label: "경험 만들기",
         icon: "qs-experience",
-        title: "어떤 경험을 만들까요?",
-        description: "갭 분석에서 부족했던 경험이에요.",
         layout: "cards",
-        action: "프로젝트 기획 시작",
         multi: false,
         instant: false,
-        list_label: "",
-        doc_label: "",
         reads_hub: false,
-        custom: "직접 입력하기",
     },
-    QuickStart {
+    QuickStartMeta {
         key: "reply",
-        label: "제안 답장 쓰기",
         icon: "qs-reply",
-        title: "어떤 제안에 답장할까요?",
-        description: "제안 내용과 내 프로필을 읽고 답장 초안을 써요.",
         layout: "reply",
-        action: "",
         multi: false,
         instant: false,
-        list_label: "",
-        doc_label: "",
         reads_hub: false,
-        custom: "",
     },
-    QuickStart {
+    QuickStartMeta {
         key: "coffee",
-        label: "커피챗 제안 쓰기",
         icon: "qs-coffee",
-        title: "누구에게 제안할까요?",
-        description: "상대 프로필과 내 경력을 읽고 제안 글을 써요.",
         layout: "pick",
-        action: "제안 글 쓰기",
         multi: false,
         instant: false,
-        list_label: "",
-        doc_label: "",
         reads_hub: false,
-        custom: "",
     },
-    QuickStart {
+    QuickStartMeta {
         key: "post",
-        label: "커리어 글 쓰기",
         icon: "qs-post",
-        title: "어떤 이야기를 쓸까요?",
-        description: "내 활동에서 쓸 만한 주제를 골라 봤어요.",
         layout: "cards",
-        action: "초안 쓰기",
         multi: false,
         instant: false,
-        list_label: "",
-        doc_label: "",
         reads_hub: false,
-        custom: "직접 주제 정하기",
     },
 ];
 
@@ -217,15 +138,122 @@ const COMPANY_KEYS: [&str; 4] = ["fit", "gap", "boost", "exp"];
 
 pub const HIDDEN_UNTIL_RECRUITING_APP: [&str; 10] = ["match", "gap", "fit", "boost", "deadline", "status", "calendar", "hub", "reply", "coffee"];
 
-pub fn quick_starts_for(bot_kind: &str) -> Vec<QuickStart> {
-    let visible = |q: &QuickStart| !HIDDEN_UNTIL_RECRUITING_APP.contains(&q.key);
+fn text(language: &str, meta: QuickStartMeta) -> QuickStart {
+    let mut q = QuickStart {
+        key: meta.key,
+        label: String::new(),
+        icon: meta.icon,
+        title: String::new(),
+        description: String::new(),
+        layout: meta.layout,
+        action: String::new(),
+        multi: meta.multi,
+        instant: meta.instant,
+        list_label: String::new(),
+        doc_label: String::new(),
+        reads_hub: meta.reads_hub,
+        custom: String::new(),
+    };
+    match meta.key {
+        "link" => {
+            q.label = catalog_text(language, "chat.quickStart.link.label", &[]);
+            q.title = catalog_text(language, "chat.quickStart.link.title", &[]);
+            q.description = catalog_text(language, "chat.quickStart.link.description", &[]);
+            q.action = catalog_text(language, "chat.quickStart.link.action", &[]);
+        }
+        "match" => {
+            q.label = catalog_text(language, "chat.quickStart.match.label", &[]);
+            q.title = catalog_text(language, "chat.quickStart.match.title", &[]);
+            q.action = catalog_text(language, "chat.quickStart.match.action", &[]);
+        }
+        "gap" => {
+            q.label = catalog_text(language, "chat.quickStart.gap.label", &[]);
+            q.title = catalog_text(language, "chat.quickStart.gap.title", &[]);
+            q.description = catalog_text(language, "chat.quickStart.gap.description", &[]);
+            q.action = catalog_text(language, "chat.quickStart.gap.action", &[]);
+            q.list_label = catalog_text(language, "chat.quickStart.list.postings", &[]);
+        }
+        "fit" => {
+            q.label = catalog_text(language, "chat.quickStart.fit.label", &[]);
+            q.title = catalog_text(language, "chat.quickStart.fit.title", &[]);
+            q.description = catalog_text(language, "chat.quickStart.fit.description", &[]);
+            q.action = catalog_text(language, "chat.quickStart.fit.action", &[]);
+            q.list_label = catalog_text(language, "chat.quickStart.list.postings", &[]);
+        }
+        "boost" => {
+            q.label = catalog_text(language, "chat.quickStart.boost.label", &[]);
+            q.title = catalog_text(language, "chat.quickStart.boost.title", &[]);
+            q.description = catalog_text(language, "chat.quickStart.boost.description", &[]);
+            q.action = catalog_text(language, "chat.quickStart.boost.action", &[]);
+            q.list_label = catalog_text(language, "chat.quickStart.list.postings", &[]);
+            q.doc_label = catalog_text(language, "chat.quickStart.boost.doc", &[]);
+        }
+        "deadline" => {
+            q.label = catalog_text(language, "chat.quickStart.deadline.label", &[]);
+            q.title = catalog_text(language, "chat.quickStart.deadline.title", &[]);
+        }
+        "status" => {
+            q.label = catalog_text(language, "chat.quickStart.status.label", &[]);
+            q.title = catalog_text(language, "chat.quickStart.status.title", &[]);
+            q.description = catalog_text(language, "chat.quickStart.status.description", &[]);
+            q.action = "count".into();
+        }
+        "calendar" => {
+            q.label = catalog_text(language, "chat.quickStart.calendar.label", &[]);
+            q.title = catalog_text(language, "chat.quickStart.calendar.title", &[]);
+            q.description = catalog_text(language, "chat.quickStart.calendar.description", &[]);
+            q.action = "tasks".into();
+        }
+        "hub" => {
+            q.label = catalog_text(language, "chat.quickStart.hub.label", &[]);
+            q.title = catalog_text(language, "chat.quickStart.hub.title", &[]);
+            q.description = catalog_text(language, "chat.quickStart.hub.description", &[]);
+            q.action = catalog_text(language, "chat.quickStart.hub.action", &[]);
+        }
+        "exp" => {
+            q.label = catalog_text(language, "chat.quickStart.exp.label", &[]);
+            q.title = catalog_text(language, "chat.quickStart.exp.title", &[]);
+            q.description = catalog_text(language, "chat.quickStart.exp.description", &[]);
+            q.action = catalog_text(language, "chat.quickStart.exp.action", &[]);
+            q.custom = catalog_text(language, "chat.quickStart.exp.custom", &[]);
+        }
+        "reply" => {
+            q.label = catalog_text(language, "chat.quickStart.reply.label", &[]);
+            q.title = catalog_text(language, "chat.quickStart.reply.title", &[]);
+            q.description = catalog_text(language, "chat.quickStart.reply.description", &[]);
+        }
+        "coffee" => {
+            q.label = catalog_text(language, "chat.quickStart.coffee.label", &[]);
+            q.title = catalog_text(language, "chat.quickStart.coffee.title", &[]);
+            q.description = catalog_text(language, "chat.quickStart.coffee.description", &[]);
+            q.action = catalog_text(language, "chat.quickStart.coffee.action", &[]);
+        }
+        "post" => {
+            q.label = catalog_text(language, "chat.quickStart.post.label", &[]);
+            q.title = catalog_text(language, "chat.quickStart.post.title", &[]);
+            q.description = catalog_text(language, "chat.quickStart.post.description", &[]);
+            q.action = catalog_text(language, "chat.quickStart.post.action", &[]);
+            q.custom = catalog_text(language, "chat.quickStart.post.custom", &[]);
+        }
+        _ => {}
+    }
+    q
+}
+
+pub fn quick_starts_for(language: &str, bot_kind: &str) -> Vec<QuickStart> {
+    let visible = |q: &QuickStartMeta| !HIDDEN_UNTIL_RECRUITING_APP.contains(&q.key);
     if bot_kind == "company" {
-        COMPANY_KEYS.iter().filter_map(|key| quick_start_of(key)).filter(visible).collect()
+        COMPANY_KEYS
+            .iter()
+            .filter_map(|key| QUICK_STARTS.iter().find(|q| q.key == *key))
+            .filter(|q| visible(q))
+            .map(|q| text(language, *q))
+            .collect()
     } else {
-        QUICK_STARTS.iter().copied().filter(visible).collect()
+        QUICK_STARTS.iter().filter(|q| visible(q)).map(|q| text(language, *q)).collect()
     }
 }
 
-pub fn quick_start_of(key: &str) -> Option<QuickStart> {
-    QUICK_STARTS.iter().find(|q| q.key == key).copied()
+pub fn quick_start_of(language: &str, key: &str) -> Option<QuickStart> {
+    QUICK_STARTS.iter().find(|q| q.key == key).map(|q| text(language, *q))
 }

@@ -6,15 +6,15 @@ use super::stage::Staged;
 use crate::features::bots::palette_of;
 use crate::features::materials::api::{bot_ref, detail as detail_of, link_key, link_kind};
 use crate::features::materials::api::{delete_material, get_bots, get_material, post_link, restore_material};
-use crate::features::materials::constants::ADD_LINK_FAILED;
 use crate::shared::api::contract::{BotKind, Material};
 
 use super::one;
 use crate::app::steps::{Fetched, Steps};
-use crate::features::materials::{delete_copy, detail_view, CITED, RESTORE_FAILED};
+use crate::features::materials::{delete_copy, detail_view};
 use crate::shapes;
 use crate::shapes::ContractValue;
 use crate::shared::api::errors::{malformed_failure, ApiFailure, ErrorKind};
+use crate::shared::infra::language::{app_language, app_text};
 use crate::shared::utils::links::posting_links;
 
 type Reply = Result<Answer, ApiFailure>;
@@ -52,9 +52,9 @@ pub fn detail(kind: &str, id: &str) -> Steps {
                     Material::Link { url, .. } => url.clone(),
                     _ => posting.as_ref().map(|p| p.web.clone()).unwrap_or_default(),
                 };
-                detail_view(Some(d), kind, &id, &local, &url, &posting.map(|p| p.app).unwrap_or_default())
+                detail_view(app_language(app), Some(d), kind, &id, &local, &url, &posting.map(|p| p.app).unwrap_or_default())
             }
-            None => detail_view(None, kind, &id, &local, "", ""),
+            None => detail_view(app_language(app), None, kind, &id, &local, "", ""),
         };
         answer(detail_shape(&view))
     })
@@ -62,19 +62,22 @@ pub fn detail(kind: &str, id: &str) -> Steps {
 
 pub fn remove(kind: &str, id: &str, title: &str) -> Steps {
     let Some(kind) = kind_of(kind) else { return refused() };
-    let failed = delete_copy(kind, title).failed;
-    send(delete_material(kind, id), move |got| match got {
-        Ok(_) => reply(true, ""),
-        Err(f) if f.kind == ErrorKind::Conflict => reply(false, CITED),
-        Err(_) => reply(false, &failed),
+    let title = title.to_string();
+    call(delete_material(kind, id), move |app, _, _, got| {
+        let failed = delete_copy(app_language(app), kind, &title).failed;
+        match got {
+            Ok(_) => reply(true, ""),
+            Err(f) if f.kind == ErrorKind::Conflict => reply(false, &app_text(app, "materials.cited", &[])),
+            Err(_) => reply(false, &failed),
+        }
     })
 }
 
 pub fn restore(kind: &str, id: &str) -> Steps {
     let Some(kind) = kind_of(kind) else { return refused() };
-    send(restore_material(kind, id), |got| match got {
+    call(restore_material(kind, id), |app, _, _, got| match got {
         Ok(_) => reply(true, ""),
-        Err(_) => reply(false, RESTORE_FAILED),
+        Err(_) => reply(false, &app_text(app, "materials.restore.failedShort", &[])),
     })
 }
 
@@ -83,11 +86,11 @@ pub fn add_link(url: &str, kind: &str) -> Steps {
     if !kind.is_empty() {
         body["kind"] = json!(kind);
     }
-    send(post_link(body), |got| {
+    call(post_link(body), |app, _, _, got| {
         let ok = got.is_ok();
         answer(shapes::LinkReply {
             ok,
-            error: if ok { "" } else { ADD_LINK_FAILED }.into(),
+            error: if ok { String::new() } else { app_text(app, "materials.link.addFailed", &[]) },
         })
     })
 }

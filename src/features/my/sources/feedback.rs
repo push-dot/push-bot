@@ -6,11 +6,12 @@ use crate::app::App;
 use crate::features::auth::SHARE_DIR;
 use crate::features::files::file_name_of;
 use crate::shapes::{self, ContractValue};
+use crate::shared::infra::language::app_text;
 
 pub const DIR: &str = "app:/cache/share/feedback";
 
-const FAILED_TITLE: &str = "사진을 붙이지 못했어요";
-const FAILED_BODY: &str = "잠시 뒤에 다시 시도해 주세요.";
+const FAILED_TITLE: &str = "my.screenshot.failedTitle";
+const FAILED_BODY: &str = "common.tryAgainLater";
 
 fn answer(value: impl ContractValue) -> Next {
     Next::Done(Reply::Answer(Ok(value.to_value())))
@@ -43,12 +44,18 @@ impl StageScreenshot {
 }
 
 impl Flow for StageScreenshot {
-    fn step(&mut self, _app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
+    fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
         match self.step {
             0 => {
                 self.step = 1;
                 if !self.path.starts_with("app:/tmp/picked/") || self.name.is_empty() {
-                    return saved(false, String::new(), self.name.clone(), FAILED_TITLE.into(), FAILED_BODY.into());
+                    return saved(
+                        false,
+                        String::new(),
+                        self.name.clone(),
+                        app_text(app, FAILED_TITLE, &[]),
+                        app_text(app, FAILED_BODY, &[]),
+                    );
                 }
                 Next::Need(Need::Storage("fs.rm", json!({ "path": DIR })))
             }
@@ -73,7 +80,13 @@ impl Flow for StageScreenshot {
                     let name = file_name_of(&self.name);
                     saved(true, format!("{DIR}/{name}"), name, String::new(), String::new())
                 }
-                _ => saved(false, String::new(), self.name.clone(), FAILED_TITLE.into(), FAILED_BODY.into()),
+                _ => saved(
+                    false,
+                    String::new(),
+                    self.name.clone(),
+                    app_text(app, FAILED_TITLE, &[]),
+                    app_text(app, FAILED_BODY, &[]),
+                ),
             },
         }
     }

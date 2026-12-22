@@ -32,6 +32,7 @@ test "a site submit card shows the host, button, fields, secret and warning"
   expect text "tool-action-option-card-4-reject" == "닫기"
 
 test "a site submit card with 7 fields shows 4 and an inline 3개 더 보기 toggle"
+  locale "ko-KR"
   at "/bots/b1"
   clock data
   answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
@@ -118,6 +119,7 @@ test "mock-site-4 opens answerable and approve shows the approved state" on ios
   expect text "tool-action-state-mock-site-4" == "승인했어요"
 
 test "mock-site-7 opens answerable and cancel shows the closed state"
+  locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/mock-site-7" with 200 {"data": {"id": "mock-site-7", "kind": "company", "displayName": "사이트 제출 7", "lastActivityAt": "2026-12-16T00:00:00Z", "posting": null, "fit": null}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/mock-site-7/transcript" method GET with 200 {"data": [{"id": "turn-mock-site-7", "status": "DONE", "createdAt": "2026-12-16T00:00:00Z", "user": {"messageId": "turn-mock-site-7-u", "text": "지원서를 내 줘", "attachments": []}, "answer": null, "events": [{"type": "approval", "id": "mock-site-7", "kind": "TOOL_ACTION", "title": "사이트에서 제출해요", "summary": "지원서를 보내기 전에 한 번 더 확인해 주세요.", "toolName": "update_application_stage", "args": {"i": 7, "label": "지원하기", "url": "https://example.co.kr/apply/123", "fields": []}, "options": [{"id": "approve", "label": "실행"}, {"id": "reject", "label": "닫기"}], "seq": 1, "at": "2026-12-16T00:00:00Z"}], "assistant": null}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/mock-site-7/approvals/mock-site-7" method POST with 200 {"data": {"id": "mock-site-7", "status": "REJECTED", "optionId": "reject", "jobId": "job-mock"}}
@@ -132,6 +134,7 @@ test "mock-site-7 opens answerable and cancel shows the closed state"
   expect text "tool-action-state-mock-site-7" == "제출하지 않았어요"
 
 test "mock-site-0 opens with an answerable card"
+  locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/mock-site-0" with 200 {"data": {"id": "mock-site-0", "kind": "company", "displayName": "사이트 제출 0", "lastActivityAt": "2026-12-16T00:00:00Z", "posting": null, "fit": null}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/mock-site-0/transcript" method GET with 200 {"data": [{"id": "turn-mock-site-0", "status": "DONE", "createdAt": "2026-12-16T00:00:00Z", "user": {"messageId": "turn-mock-site-0-u", "text": "지원서를 내 줘", "attachments": []}, "answer": null, "events": [{"type": "approval", "id": "mock-site-0", "kind": "TOOL_ACTION", "title": "사이트에서 제출해요", "summary": "지원서를 보내기 전에 한 번 더 확인해 주세요.", "toolName": "update_application_stage", "args": {"i": 0, "label": "지원하기", "url": "https://example.co.kr/apply/123", "fields": []}, "options": [{"id": "approve", "label": "실행"}, {"id": "reject", "label": "닫기"}], "seq": 1, "at": "2026-12-16T00:00:00Z"}], "assistant": null}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/mock-site-0/approvals/mock-site-0" method POST with 200 {"data": {"id": "mock-site-0", "status": "REJECTED", "optionId": "reject", "jobId": "job-mock"}}
@@ -145,6 +148,7 @@ test "mock-site-0 opens with an answerable card"
   expect text "tool-action-state-mock-site-0" == "제출하지 않았어요"
 
 test "mock-site-no-rows opens with an answerable card"
+  locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/mock-site-no-rows" with 200 {"data": {"id": "mock-site-no-rows", "kind": "company", "displayName": "사이트 제출 요약", "lastActivityAt": "2026-12-16T00:00:00Z", "posting": null, "fit": null}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/mock-site-no-rows/transcript" method GET with 200 {"data": [{"id": "turn-mock-site-no-rows", "status": "DONE", "createdAt": "2026-12-16T00:00:00Z", "user": {"messageId": "turn-mock-site-no-rows-u", "text": "지원서를 내 줘", "attachments": []}, "answer": null, "events": [{"type": "approval", "id": "mock-site-no-rows", "kind": "TOOL_ACTION", "title": "사이트에서 제출해요", "summary": "사이트에서 제출해요", "toolName": "update_application_stage", "args": {"i": 3, "label": "지원하기", "url": "https://example.co.kr/apply/123", "fields": []}, "options": [{"id": "approve", "label": "실행"}, {"id": "reject", "label": "닫기"}], "seq": 1, "at": "2026-12-16T00:00:00Z"}], "assistant": null}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/mock-site-no-rows/approvals/mock-site-no-rows" method POST with 200 {"data": {"id": "mock-site-no-rows", "status": "REJECTED", "optionId": "reject", "jobId": "job-mock"}}
@@ -159,6 +163,7 @@ test "mock-site-no-rows opens with an answerable card"
   expect text "tool-action-state-mock-site-no-rows" == "제출하지 않았어요"
 
 test "reject answers without a device check" on web
+  locale "ko-KR"
   at "/bots/b1"
   clock data
   answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200

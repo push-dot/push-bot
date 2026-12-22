@@ -3,7 +3,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use serde_json::{json, Value as Json};
 
 use super::view::{chat_view, Extra};
-use crate::features::chat::constants::{CONSENT_REQUIRED, MATERIAL_KINDS, STOP_FAILED, STOP_FORBIDDEN};
+use crate::features::chat::constants::{CONSENT_REQUIRED, MATERIAL_KINDS};
 use crate::features::chat::{
     empty_chat, fail, message_ids_of, reduce, restore_turns, rows_of, text_row, thread_of, CardContext, ChatAction, ChatItem, ChatRow, ChatState, CloseReason,
     Edits, Frame, HandoverStatus, RowKind, Run, ServerError, StreamEvent, ThreadView,
@@ -13,6 +13,7 @@ use crate::features::materials::Staged;
 use crate::shapes;
 use crate::shared::api::contract::Turn;
 use crate::shared::api::errors::{ApiFailure, ErrorKind};
+use crate::shared::utils::catalog::catalog_text;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Outgoing {
@@ -80,10 +81,10 @@ pub struct Session {
 }
 
 impl Session {
-    fn fresh(epoch: u64) -> Session {
+    fn fresh(epoch: u64, language: &str) -> Session {
         Session {
             epoch,
-            state: empty_chat(),
+            state: crate::features::chat::empty_chat_in(language),
             version: 0.0,
             pending: None,
             pending_local: String::new(),
@@ -134,8 +135,8 @@ impl Session {
             .collect()
     }
 
-    pub fn thread(&self, now: f64) -> ThreadView {
-        thread_of(&self.state, now, &self.cards, !self.held.is_empty())
+    pub fn thread(&self, language: &str, now: f64) -> ThreadView {
+        thread_of(language, &self.state, now, &self.cards, !self.held.is_empty())
     }
 
     pub fn live_rows(&self, rows: Vec<ChatRow>) -> Vec<ChatRow> {
@@ -144,8 +145,8 @@ impl Session {
             .collect()
     }
 
-    pub fn view(&self, now: f64, stop_error: &str) -> shapes::ChatView {
-        let mut thread = self.thread(now);
+    pub fn view(&self, language: &str, now: f64, stop_error: &str) -> shapes::ChatView {
+        let mut thread = self.thread(language, now);
         let mut rows = self.live_rows(std::mem::take(&mut thread.rows));
         if let Some(failed) = &self.failed_send {
             for row in &mut rows {
@@ -272,7 +273,7 @@ impl Session {
         self.older = vec![];
         self.older_pages = 0;
         self.cursor = next_cursor;
-        self.known = rows_of(&self.state.items, &CardContext::default()).into_iter().map(|r| r.id).collect();
+        self.known = rows_of("ko", &self.state.items, &CardContext::default()).into_iter().map(|r| r.id).collect();
         self.failed_send = None;
         self.loaded = true;
         self.version += 1.0;
@@ -379,7 +380,7 @@ impl Session {
     }
 
     pub fn older_rows(&self) -> Vec<ChatRow> {
-        rows_of(&restore_turns(&self.turns_shown(), None).items, &CardContext::default())
+        rows_of("ko", &restore_turns(&self.turns_shown(), None).items, &CardContext::default())
     }
 }
 
@@ -387,6 +388,7 @@ impl Session {
 pub struct Sessions {
     by_bot: HashMap<String, Session>,
     epochs: u64,
+    language: String,
 }
 
 impl Sessions {
@@ -394,14 +396,20 @@ impl Sessions {
         Sessions {
             by_bot: HashMap::new(),
             epochs: self.epochs,
+            language: self.language,
         }
+    }
+
+    pub fn set_language(&mut self, language: &str) {
+        self.language = language.into();
     }
 
     pub fn of(&mut self, bot: &str) -> &mut Session {
         let epochs = &mut self.epochs;
+        let language = self.language.clone();
         self.by_bot.entry(bot.into()).or_insert_with(|| {
             *epochs += 1;
-            Session::fresh(*epochs)
+            Session::fresh(*epochs, &language)
         })
     }
 
@@ -412,7 +420,7 @@ impl Sessions {
     pub fn cleared(&mut self, bot: &str) -> &mut Session {
         let version = self.of(bot).version;
         self.epochs += 1;
-        let mut s = Session::fresh(self.epochs);
+        let mut s = Session::fresh(self.epochs, &self.language);
         s.version = version + 1.0;
         s.loaded = true;
         self.by_bot.insert(bot.into(), s);
@@ -438,11 +446,11 @@ pub fn error_of(f: &ApiFailure) -> ServerError {
     }
 }
 
-pub fn stop_copy(kind: ErrorKind) -> &'static str {
+pub fn stop_copy(language: &str, kind: ErrorKind) -> String {
     if kind == ErrorKind::Forbidden {
-        STOP_FORBIDDEN
+        catalog_text(language, "chat.stop.forbidden", &[])
     } else {
-        STOP_FAILED
+        catalog_text(language, "chat.stop.failed", &[])
     }
 }
 

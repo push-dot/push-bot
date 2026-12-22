@@ -7,11 +7,13 @@ use crate::app::steps::Fetched;
 use crate::app::App;
 use crate::features::my::api::{get_notion_connect, notion_integration};
 use crate::shapes::{self, ContractValue};
+use crate::shared::infra::language::app_text;
+use crate::shared::utils::catalog::catalog_text;
 
 pub const CALLBACK: &str = "push://integrations/notion/callback";
-pub const CONNECT_FAILED: &str = "Notion을 연결하지 못했어요. 잠시 뒤에 다시 해 주세요.";
-pub const DISCONNECT_FAILED: &str = "Notion 연결을 해제하지 못했어요.";
-pub const IMPORT_FAILED: &str = "Notion 페이지를 가져오지 못했어요.";
+pub const CONNECT_FAILED: &str = "my.notion.connectFailed";
+pub const DISCONNECT_FAILED: &str = "my.notion.disconnectFailed";
+pub const IMPORT_FAILED: &str = "my.notion.importFailed";
 
 fn text(v: &Json, key: &str) -> String {
     v.get(key).and_then(Json::as_str).unwrap_or_default().to_string()
@@ -21,8 +23,9 @@ fn reply(ok: bool, error: &str) -> Value {
     shapes::ReplyShapes { ok, error: error.into() }.to_value()
 }
 
-fn done(ok: bool, error: &str) -> Next {
-    Next::Done(Reply::Answer(Ok(reply(ok, error))))
+fn done(app: &App, ok: bool, error_key: &str) -> Next {
+    let error = if error_key.is_empty() { String::new() } else { app_text(app, error_key, &[]) };
+    Next::Done(Reply::Answer(Ok(reply(ok, &error))))
 }
 
 fn query_param(callback: &str, name: &str) -> Option<String> {
@@ -49,7 +52,7 @@ pub fn integration_value(got: Fetched) -> Value {
     value.to_value()
 }
 
-pub fn import_value(got: Fetched) -> Value {
+pub fn import_value(language: &str, got: Fetched) -> Value {
     let value = match got {
         Ok(Some(body)) => shapes::NotionImport {
             ok: true,
@@ -67,7 +70,7 @@ pub fn import_value(got: Fetched) -> Value {
         },
         Err(_) => shapes::NotionImport {
             ok: false,
-            error: IMPORT_FAILED.into(),
+            error: catalog_text(language, IMPORT_FAILED, &[]),
             source_id: String::new(),
             title: String::new(),
             text: String::new(),
@@ -76,10 +79,10 @@ pub fn import_value(got: Fetched) -> Value {
     value.to_value()
 }
 
-pub fn disconnect_value(got: Fetched) -> Value {
+pub fn disconnect_value(language: &str, got: Fetched) -> Value {
     match got {
         Ok(_) => reply(true, ""),
-        Err(_) => reply(false, DISCONNECT_FAILED),
+        Err(_) => reply(false, &catalog_text(language, DISCONNECT_FAILED, &[])),
     }
 }
 
@@ -106,7 +109,7 @@ impl NotionConnect {
 }
 
 impl Flow for NotionConnect {
-    fn step(&mut self, _app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
+    fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
         match std::mem::replace(&mut self.step, Step::Done) {
             Step::Start => {
                 self.step = Step::Authorizing;
@@ -118,30 +121,30 @@ impl Flow for NotionConnect {
                         let url = text(&body, "authorizationUrl");
                         let state = text(&body, "state");
                         if url.is_empty() || state.is_empty() {
-                            return done(false, CONNECT_FAILED);
+                            return done(app, false, CONNECT_FAILED);
                         }
                         self.state = state.clone();
                         self.step = Step::Authorizing;
                         Next::Need(Need::Native(open_auth_session(&url, CALLBACK, &state, false)))
                     }
-                    _ => done(false, CONNECT_FAILED),
+                    _ => done(app, false, CONNECT_FAILED),
                 },
                 Got::Native(outcome) => match auth_reply(&outcome) {
                     Ok(callback) => {
                         let status = query_param(&callback, "status");
                         let state = query_param(&callback, "state");
                         if status.as_deref() == Some("connected") && state.as_deref() == Some(self.state.as_str()) {
-                            done(true, "")
+                            done(app, true, "")
                         } else {
-                            done(false, CONNECT_FAILED)
+                            done(app, false, CONNECT_FAILED)
                         }
                     }
-                    Err((499, _)) => done(false, ""),
-                    Err(_) => done(false, CONNECT_FAILED),
+                    Err((499, _)) => done(app, false, ""),
+                    Err(_) => done(app, false, CONNECT_FAILED),
                 },
-                _ => done(false, CONNECT_FAILED),
+                _ => done(app, false, CONNECT_FAILED),
             },
-            Step::Done => done(false, CONNECT_FAILED),
+            Step::Done => done(app, false, CONNECT_FAILED),
         }
     }
 }

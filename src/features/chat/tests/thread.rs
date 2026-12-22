@@ -6,11 +6,12 @@ use crate::features::a2ui::{surface_view, CardInput, EditKind, ModelEdit, PressK
 use crate::features::chat::{
     code_session_status_label, elapsed_text, empty_chat, error_text, event_of, header_of, reduce, restore_turns, run_outcome, thread_of, tool_status_label,
     turn_failed, ChatAction, ChatItem, ChatState, Edits, EvidenceAnswer, EvidenceDraftCard, Mascot, RowKind, RunOutcome, ServerError, SourceLink,
-    ToolActionArgs, ToolActionCard, ToolActionOption, ToolActionRow, ToolAnswer, ToolItem, ToolState, VaultCard, READ_OFF_TEXT,
+    ToolActionArgs, ToolActionCard, ToolActionOption, ToolActionRow, ToolAnswer, ToolItem, ToolState, VaultCard,
 };
 use crate::features::files::{upload_failure_of, UploadPurpose};
 use crate::shared::api::contract::{Attachment, Turn, TurnAssistant, TurnUser};
 use crate::shared::api::errors::{ApiFailure, ErrorKind};
+use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::text::keep_hangul_words;
 
 const AT: &str = "2026-11-25T21:00:00Z";
@@ -34,7 +35,7 @@ fn send(id: &str, text: &str, at: f64) -> ChatAction {
 }
 
 fn view(s: &ChatState) -> crate::features::chat::ThreadView {
-    thread_of(s, 0.0, &Edits::new(), false)
+    thread_of("ko", s, 0.0, &Edits::new(), false)
 }
 
 fn tool_row(s: &ChatState) -> crate::features::chat::ToolRowView {
@@ -203,7 +204,7 @@ fn a_streamed_answer_keeps_one_parsed_entry_however_many_frames_it_takes_and_the
 fn a_frame_that_leaves_a_card_alone_reuses_its_drawn_view_one_that_changes_its_edits_or_the_run_draws_it_again() {
     let (shown, f) = shown_card("choice-single", "골라 줘");
     let card_in = |s: &ChatState, edits: &Edits| {
-        thread_of(s, 0.0, edits, false)
+        thread_of("ko", s, 0.0, edits, false)
             .rows
             .into_iter()
             .find(|r| r.kind == RowKind::Surface)
@@ -232,6 +233,7 @@ fn a_frame_that_leaves_a_card_alone_reuses_its_drawn_view_one_that_changes_its_e
         interactive: false,
         busy: true,
         newest_result: String::new(),
+        language: "ko".into(),
     });
     assert_eq!(*edited, expected);
 }
@@ -269,7 +271,7 @@ fn a_cards_send_waits_while_messages_are_queued_as_fo_mobiles_run_surface_action
     let (shown, _) = shown_card("result-save-failed", "저장해 줘");
     let idle = reduce(&shown, &frame(json!({ "type": "done", "operation": null }), 2.0, "j1"));
     let retry_of = |queued: bool| {
-        let row = thread_of(&idle, 0.0, &Edits::new(), queued)
+        let row = thread_of("ko", &idle, 0.0, &Edits::new(), queued)
             .rows
             .into_iter()
             .find(|r| r.kind == RowKind::Surface)
@@ -329,17 +331,17 @@ fn the_mascot_and_status_line_follow_the_run_phase() {
 
 #[test]
 fn a_busy_queue_names_the_wait_and_a_billing_lock_says_why() {
-    assert_eq!(error_text("QUEUE_BUSY", None), "지금 요청이 많아요. 잠시 뒤에 다시 보내 주세요.");
+    assert_eq!(error_text("ko", "QUEUE_BUSY", None), "지금 요청이 많아요. 잠시 뒤에 다시 보내 주세요.");
     assert_eq!(
-        error_text("QUEUE_BUSY", Some(&json!({ "retryAfterSec": 8.2 }))),
+        error_text("ko", "QUEUE_BUSY", Some(&json!({ "retryAfterSec": 8.2 }))),
         "지금 요청이 많아요. 9초 뒤에 다시 보내 주세요."
     );
     assert_eq!(
-        error_text("QUEUE_BUSY", Some(&json!({ "retryAfterSec": 30, "reason": "BILLING_LOCKED" }))),
+        error_text("ko", "QUEUE_BUSY", Some(&json!({ "retryAfterSec": 30, "reason": "BILLING_LOCKED" }))),
         "결제 정보를 정리하고 있어요. 30초 뒤에 다시 보내 주세요."
     );
     assert_eq!(
-        error_text("QUEUE_BUSY", Some(&json!({ "retryAfterSec": 0 }))),
+        error_text("ko", "QUEUE_BUSY", Some(&json!({ "retryAfterSec": 0 }))),
         "지금 요청이 많아요. 잠시 뒤에 다시 보내 주세요."
     );
 }
@@ -347,7 +349,7 @@ fn a_busy_queue_names_the_wait_and_a_billing_lock_says_why() {
 #[test]
 fn elapsed_time_reads_in_seconds_then_minutes_and_seconds() {
     assert_eq!(
-        [0.0, 12.0, 59.0, 60.0, 65.0, 3600.0].map(elapsed_text),
+        [0.0, 12.0, 59.0, 60.0, 65.0, 3600.0].map(|s| elapsed_text("ko", s)),
         ["0초", "12초", "59초", "1분 0초", "1분 5초", "60분 0초"]
     );
 }
@@ -355,9 +357,9 @@ fn elapsed_time_reads_in_seconds_then_minutes_and_seconds() {
 #[test]
 fn a_running_chat_reports_its_seconds_from_the_run_start_an_idle_one_none() {
     let running = reduce(&empty_chat(), &send("u1", "해 줘", 1_000.0));
-    assert_eq!(thread_of(&running, 13_900.0, &Edits::new(), false).elapsed, 12.0);
-    assert_eq!(thread_of(&running, 500.0, &Edits::new(), false).elapsed, 0.0);
-    assert_eq!(thread_of(&empty_chat(), 5_000.0, &Edits::new(), false).elapsed, -1.0);
+    assert_eq!(thread_of("ko", &running, 13_900.0, &Edits::new(), false).elapsed, 12.0);
+    assert_eq!(thread_of("ko", &running, 500.0, &Edits::new(), false).elapsed, 0.0);
+    assert_eq!(thread_of("ko", &empty_chat(), 5_000.0, &Edits::new(), false).elapsed, -1.0);
 }
 
 fn refused(code: &str) -> ChatState {
@@ -377,7 +379,8 @@ fn a_send_refused_for_credits_draws_no_line_and_marks_the_chat_out_of_credits() 
 fn files_read_off_is_its_own_row_with_fo_mobile_words() {
     let v = view(&refused("FILES_READ_OFF"));
     let last = v.rows.last().unwrap();
-    assert_eq!((last.kind, last.text.as_str()), (RowKind::ReadOff, READ_OFF_TEXT));
+    let read_off = catalog_text("ko", "chat.error.readOff", &[]);
+    assert_eq!((last.kind, last.text.as_str()), (RowKind::ReadOff, read_off.as_str()));
     assert!(v.failed);
 }
 
@@ -393,6 +396,7 @@ fn a_busy_queue_or_an_upload_refusal_does_not_light_the_lamp_red_a_stop_does_not
 fn a_run_that_ends_on_a_card_says_what_it_waits_for_with_a_tail_that_counts_from_the_line() {
     let done = |awaiting: &str| {
         thread_of(
+            "ko",
             &with_frame(json!({ "type": "done", "operation": null, "awaiting": awaiting })),
             9_000.0,
             &Edits::new(),
@@ -622,8 +626,8 @@ fn upload_refusals_read_as_the_files_words() {
             user_message: None,
             details: details.clone().and_then(|d| d.as_object().cloned()),
         };
-        let notice = upload_failure_of(&f, UploadPurpose::Chat);
-        assert_eq!(error_text(code, details.as_ref()), format!("{}. {}", notice.title, notice.body));
+        let notice = upload_failure_of("ko", &f, UploadPurpose::Chat);
+        assert_eq!(error_text("ko", code, details.as_ref()), format!("{}. {}", notice.title, notice.body));
     }
     let details = json!({"limitBytes": 1073741824, "usedBytes": 1073741824});
     let f = ApiFailure {
@@ -634,9 +638,9 @@ fn upload_refusals_read_as_the_files_words() {
         user_message: None,
         details: details.as_object().cloned(),
     };
-    assert_eq!(upload_failure_of(&f, UploadPurpose::Chat).title, "저장 공간이 가득 찼어요");
+    assert_eq!(upload_failure_of("ko", &f, UploadPurpose::Chat).title, "저장 공간이 가득 찼어요");
     assert_eq!(
-        error_text("UPLOAD_QUOTA", Some(&details)),
+        error_text("ko", "UPLOAD_QUOTA", Some(&details)),
         "저장 공간이 가득 찼어요. 1.0GB 중 1.0GB를 쓰고 있어요. 파일을 지우고 다시 올려 주세요."
     );
 }
@@ -666,8 +670,8 @@ fn the_header_pill_is_named_as_fo_mobiles_profile_label_the_spoken_name_then_pro
         material_count: None,
         allowed_sites: None,
     };
-    assert_eq!(header_of(&bot("모아페이", BotKind::Company)).profile_label, "모아페이 Bot 프로필 보기");
-    assert_eq!(header_of(&bot("Push Bot", BotKind::Push)).profile_label, "Push Bot 프로필 보기");
+    assert_eq!(header_of("ko", &bot("모아페이", BotKind::Company)).profile_label, "모아페이 Bot 프로필 보기");
+    assert_eq!(header_of("ko", &bot("Push Bot", BotKind::Push)).profile_label, "Push Bot 프로필 보기");
 }
 
 fn tool_card(rows: Option<Vec<ToolActionRow>>) -> ToolActionCard {
@@ -900,10 +904,41 @@ fn run_outcomes_unify_the_four_endings_and_their_legacy_statuses() {
     assert_eq!(run_outcome("completed"), Some(RunOutcome::Succeeded));
     assert_eq!(run_outcome("waiting_input"), Some(RunOutcome::Interrupted));
     assert_eq!(run_outcome("idle"), None);
-    assert_eq!(code_session_status_label("cancelled"), "취소됨");
-    assert_eq!(code_session_status_label("idle"), "대기");
-    assert_eq!(code_session_status_label("succeeded"), "완료");
-    assert_eq!(tool_status_label("done"), "완료");
-    assert_eq!(tool_status_label("waiting"), "대기");
-    assert_eq!(tool_status_label("failed"), "실패");
+    assert_eq!(code_session_status_label("ko", "cancelled"), "취소됨");
+    assert_eq!(code_session_status_label("ko", "idle"), "대기");
+    assert_eq!(code_session_status_label("ko", "succeeded"), "완료");
+    assert_eq!(tool_status_label("ko", "done"), "완료");
+    assert_eq!(tool_status_label("ko", "waiting"), "대기");
+    assert_eq!(tool_status_label("ko", "failed"), "실패");
+}
+
+#[test]
+fn english_header_copy_comes_from_the_catalog() {
+    use crate::shared::api::contract::{Bot, BotColor, BotDetail, BotKind};
+    let bot = |display_name: &str, kind| BotDetail {
+        bot: Bot {
+            id: "b".into(),
+            kind,
+            display_name: display_name.into(),
+            company_name: String::new(),
+            color: Some(BotColor::Teal),
+            posting_id: None,
+            notifications_muted: false,
+            revision: 0.0,
+            created_at: String::new(),
+            last_activity_at: String::new(),
+            last_message: None,
+            unread: false,
+            activity: None,
+            outcome: None,
+        },
+        posting: None,
+        fit: None,
+        material_count: None,
+        allowed_sites: None,
+    };
+    let header = header_of("en", &bot("모아페이", BotKind::Company));
+    assert_eq!(header.profile_label, "View 모아페이 Bot profile");
+    assert_eq!(header.placeholder, "Ask 모아페이 Bot");
+    assert_eq!(header.clear_title, "Delete your conversation with 모아페이 Bot?");
 }

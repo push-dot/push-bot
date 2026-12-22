@@ -10,6 +10,7 @@ use crate::features::materials::api::{get_chat_materials, page as page_of};
 use crate::features::materials::{materials_view, MaterialTab};
 use crate::shapes::ContractValue;
 use crate::shared::api::errors::malformed_failure;
+use crate::shared::infra::language::app_language;
 
 pub struct ChatMaterials {
     steps: Steps,
@@ -25,7 +26,7 @@ impl ChatMaterials {
             let Some(page) = page_of(&raw) else {
                 return Err(malformed_failure(200));
             };
-            let view = materials_view(&page, MaterialTab::All, "", &app.time_zone(store).at(now));
+            let view = materials_view(app_language(app), &page, MaterialTab::All, "", &app.time_zone(store).at(now));
             Ok(shape_view(&view).to_value())
         });
         ChatMaterials { steps }

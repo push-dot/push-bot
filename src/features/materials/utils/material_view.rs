@@ -1,11 +1,9 @@
 use super::links::{host_of, link_label, LinkLabel};
-use crate::features::materials::constants::{
-    ALWAYS_OPEN, DELETE_BODY, EMPLOYMENT_LABEL, FACT_ADDED, FACT_ADDRESS, FACT_BOOKMARK, FACT_CAREER, FACT_DEADLINE, FACT_EDITED, FACT_KIND, FACT_LOCATION,
-    FACT_MADE_AT, FACT_POSTING, FACT_USED_IN, JOINER, MADE_BY_BOT, MADE_BY_HAND, NEWCOMER, POSTING_FOR, PUSH_PROFILE, SEARCH_EMPTY_BODY, SOON_DAYS,
-};
+use crate::features::materials::constants::{JOINER, SOON_DAYS};
 use crate::shared::api::contract::{
     BotKind, BotRef, LinkKind, Material, MaterialDetail, MaterialKind, MaterialSection, MaterialsPage, MaterialsSectionPage, Origin,
 };
+use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::names::{display_name, has_batchim};
 use crate::shared::utils::number::{js_round, to_fixed};
 use crate::shared::utils::time::{clock_text, month_day, Local};
@@ -93,36 +91,52 @@ pub struct DeleteCopy {
     pub failed: String,
 }
 
-pub fn section_label(section: MaterialSection) -> &'static str {
+pub fn section_label(language: &str, section: MaterialSection) -> String {
     match section {
-        MaterialSection::Doc => "서류",
-        MaterialSection::Bookmark => "북마크",
-        MaterialSection::Link => "링크",
+        MaterialSection::Doc => catalog_text(language, "materials.section.doc", &[]),
+        MaterialSection::Bookmark => catalog_text(language, "materials.section.bookmark", &[]),
+        MaterialSection::Link => catalog_text(language, "materials.section.link", &[]),
     }
 }
 
-pub fn add_label(action: AddAction) -> &'static str {
+pub fn add_label(language: &str, action: AddAction) -> String {
     match action {
-        AddAction::Link => "링크 추가",
-        AddAction::Upload => "서류 올리기",
-        AddAction::Browse => "공고 둘러보기",
+        AddAction::Link => catalog_text(language, "materials.addLink", &[]),
+        AddAction::Upload => catalog_text(language, "materials.uploadDoc", &[]),
+        AddAction::Browse => catalog_text(language, "materials.add.browse", &[]),
     }
 }
 
-fn empty_of(tab: MaterialTab) -> (&'static str, &'static str, AddAction) {
+fn empty_of(language: &str, tab: MaterialTab) -> (String, String, AddAction) {
     match tab {
-        MaterialTab::All => ("아직 자료가 없어요", "서류, 링크, 북마크가 여기 모여요.", AddAction::Upload),
-        MaterialTab::Section(MaterialSection::Doc) => ("아직 서류가 없어요", "올린 서류는 모든 Bot이 함께 써요.", AddAction::Upload),
-        MaterialTab::Section(MaterialSection::Bookmark) => ("북마크한 공고가 없어요", "공고를 북마크하면 여기 모여요.", AddAction::Browse),
-        MaterialTab::Section(MaterialSection::Link) => ("저장한 링크가 없어요", "링크는 Bot이 서류를 고칠 때 참고해요.", AddAction::Link),
+        MaterialTab::All => (
+            catalog_text(language, "materials.empty.all.title", &[]),
+            catalog_text(language, "materials.empty.all.body", &[]),
+            AddAction::Upload,
+        ),
+        MaterialTab::Section(MaterialSection::Doc) => (
+            catalog_text(language, "materials.empty.doc.title", &[]),
+            catalog_text(language, "materials.empty.doc.body", &[]),
+            AddAction::Upload,
+        ),
+        MaterialTab::Section(MaterialSection::Bookmark) => (
+            catalog_text(language, "materials.empty.bookmark.title", &[]),
+            catalog_text(language, "materials.empty.bookmark.body", &[]),
+            AddAction::Browse,
+        ),
+        MaterialTab::Section(MaterialSection::Link) => (
+            catalog_text(language, "materials.empty.link.title", &[]),
+            catalog_text(language, "materials.empty.link.body", &[]),
+            AddAction::Link,
+        ),
     }
 }
 
-fn open_label(kind: MaterialKind) -> &'static str {
+fn open_label(language: &str, kind: MaterialKind) -> String {
     match kind {
-        MaterialKind::File | MaterialKind::Document => "서류로 들어가기",
-        MaterialKind::Posting => "공고로 이동",
-        MaterialKind::Link => "바로가기",
+        MaterialKind::File | MaterialKind::Document => catalog_text(language, "materials.open.doc", &[]),
+        MaterialKind::Posting => catalog_text(language, "materials.open.posting", &[]),
+        MaterialKind::Link => catalog_text(language, "materials.open.link", &[]),
     }
 }
 
@@ -130,11 +144,11 @@ fn opens_outside(kind: MaterialKind) -> bool {
     matches!(kind, MaterialKind::Posting | MaterialKind::Link)
 }
 
-fn noun(kind: MaterialKind) -> &'static str {
+fn noun(language: &str, kind: MaterialKind) -> String {
     match kind {
-        MaterialKind::File | MaterialKind::Document => "서류",
-        MaterialKind::Posting => "북마크",
-        MaterialKind::Link => "링크",
+        MaterialKind::File | MaterialKind::Document => catalog_text(language, "materials.noun.doc", &[]),
+        MaterialKind::Posting => catalog_text(language, "materials.noun.bookmark", &[]),
+        MaterialKind::Link => catalog_text(language, "materials.noun.link", &[]),
     }
 }
 
@@ -146,14 +160,14 @@ fn section_of(kind: MaterialKind) -> MaterialSection {
     }
 }
 
-fn link_text(label: LinkLabel) -> &'static str {
+fn link_text(language: &str, label: LinkLabel) -> String {
     match label {
-        LinkLabel::Linkedin => "LinkedIn",
-        LinkLabel::Kind(LinkKind::Job) => "채용 페이지",
-        LinkLabel::Kind(LinkKind::Github) => "GitHub",
-        LinkLabel::Kind(LinkKind::Portfolio) => "포트폴리오",
-        LinkLabel::Kind(LinkKind::Blog) => "블로그",
-        LinkLabel::Kind(LinkKind::Other) => "기타",
+        LinkLabel::Linkedin => "LinkedIn".into(),
+        LinkLabel::Kind(LinkKind::Job) => catalog_text(language, "materials.link.kind.job", &[]),
+        LinkLabel::Kind(LinkKind::Github) => "GitHub".into(),
+        LinkLabel::Kind(LinkKind::Portfolio) => catalog_text(language, "materials.link.kind.portfolio", &[]),
+        LinkLabel::Kind(LinkKind::Blog) => catalog_text(language, "materials.link.kind.blog", &[]),
+        LinkLabel::Kind(LinkKind::Other) => catalog_text(language, "materials.link.kind.other", &[]),
     }
 }
 
@@ -165,13 +179,17 @@ pub fn file_size(bytes: f64) -> String {
     }
 }
 
-fn deadline_label(deadline: Option<Local>, now: &Local) -> String {
-    let Some(deadline) = deadline else { return ALWAYS_OPEN.into() };
+fn deadline_label(language: &str, deadline: Option<Local>, now: &Local) -> String {
+    let Some(deadline) = deadline else {
+        return catalog_text(language, "bot.posting.always", &[]);
+    };
     let left = now.zone.days_between(now, &deadline);
+    let date = month_day(&deadline);
     if (0..=SOON_DAYS).contains(&left) {
-        format!("마감 {}(D-{left})", month_day(&deadline))
+        let left = left.to_string();
+        catalog_text(language, "materials.deadline.soon", &[("date", &date), ("left", &left)])
     } else {
-        format!("마감 {}", month_day(&deadline))
+        catalog_text(language, "materials.deadline.date", &[("date", &date)])
     }
 }
 
@@ -182,12 +200,12 @@ fn bot_name(bot: &BotRef) -> String {
     }
 }
 
-fn made_by_label(origin: Origin, created_by: &Option<BotRef>) -> String {
+fn made_by_label(language: &str, origin: Origin, created_by: &Option<BotRef>) -> String {
     match (origin, created_by) {
-        (Origin::Upload, _) => MADE_BY_HAND.into(),
-        (_, None) => MADE_BY_BOT.into(),
-        (_, Some(bot)) if bot.kind == BotKind::Push => format!("{}이 만듦", bot.display_name),
-        (_, Some(bot)) => format!("{} Bot이 만듦", bot.display_name),
+        (Origin::Upload, _) => catalog_text(language, "materials.origin.upload", &[]),
+        (_, None) => catalog_text(language, "materials.origin.bot", &[]),
+        (_, Some(bot)) if bot.kind == BotKind::Push => catalog_text(language, "materials.origin.push", &[("name", &bot.display_name)]),
+        (_, Some(bot)) => catalog_text(language, "materials.origin.company", &[("name", &bot.display_name)]),
     }
 }
 
@@ -208,38 +226,48 @@ fn day_text(iso: &str, now: &Local) -> String {
     month_day_of(iso, now).unwrap_or_default()
 }
 
-fn sub_of(m: &Material, now: &Local) -> String {
+fn sub_of(language: &str, m: &Material, now: &Local) -> String {
     match m {
         Material::File {
             updated_at,
             origin,
             created_by,
             ..
-        } => format!("{}{JOINER}{}", day_text(updated_at, now), made_by_label(*origin, created_by)),
+        } => format!("{}{JOINER}{}", day_text(updated_at, now), made_by_label(language, *origin, created_by)),
         Material::Document { updated_at, posting_title, .. } => {
-            let base = format!("{PUSH_PROFILE}{JOINER}{}", day_text(updated_at, now));
+            let base = format!("{}{JOINER}{}", catalog_text(language, "materials.pushProfile", &[]), day_text(updated_at, now));
             match posting_title.as_deref().filter(|t| !t.is_empty()) {
-                Some(posting) if is_copy(m) => format!("{posting} {POSTING_FOR}"),
-                Some(posting) => format!("{base}{JOINER}{posting} {POSTING_FOR}"),
+                Some(posting) if is_copy(m) => catalog_text(language, "materials.postingFor", &[("posting", posting)]),
+                Some(posting) => format!("{base}{JOINER}{}", catalog_text(language, "materials.postingFor", &[("posting", posting)])),
                 None => base,
             }
         }
         Material::Posting { deadline, bookmarked_at, .. } => {
             let deadline = deadline.as_deref().and_then(|d| now.zone.day_of(d));
             let bookmarked = day_text(bookmarked_at, now);
-            format!("공고{JOINER}{}{JOINER}북마크 {bookmarked}", deadline_label(deadline, now))
+            format!(
+                "{}{JOINER}{}{JOINER}{}",
+                catalog_text(language, "materials.kind.posting", &[]),
+                deadline_label(language, deadline, now),
+                catalog_text(language, "materials.sub.bookmarked", &[("date", &bookmarked)])
+            )
         }
         Material::Link { host, link_kind, added_at, .. } => format!(
-            "링크{JOINER}{}{JOINER}{} 추가",
-            link_text(link_label(host, *link_kind)),
-            day_text(added_at, now)
+            "{}{JOINER}{}{JOINER}{}",
+            catalog_text(language, "materials.kind.link", &[]),
+            link_text(language, link_label(host, *link_kind)),
+            catalog_text(language, "materials.sub.added", &[("date", &day_text(added_at, now))])
         ),
     }
 }
 
-pub fn search_empty_title(q: &str) -> String {
+pub fn search_empty_title(language: &str, q: &str) -> String {
     let word = q.trim();
-    format!("‘{word}’{} 맞는 자료가 없어요", if has_batchim(word) { "과" } else { "와" })
+    if has_batchim(word) {
+        catalog_text(language, "materials.search.empty.batchim", &[("word", word)])
+    } else {
+        catalog_text(language, "materials.search.empty.noBatchim", &[("word", word)])
+    }
 }
 
 pub fn merge_pages(pages: &[MaterialsPage]) -> Option<MaterialsPage> {
@@ -297,8 +325,8 @@ fn grouped(items: &[Material]) -> Vec<(&Material, RowType)> {
     rows
 }
 
-fn material_row(m: &Material, row_type: RowType, now: &Local) -> MaterialRow {
-    let copy = delete_copy(m.kind(), &detail_title(m));
+fn material_row(language: &str, m: &Material, row_type: RowType, now: &Local) -> MaterialRow {
+    let copy = delete_copy(language, m.kind(), &detail_title(m));
     MaterialRow {
         key: format!("{}:{}", kind_key(m.kind()), m.id()),
         row_type,
@@ -307,13 +335,13 @@ fn material_row(m: &Material, row_type: RowType, now: &Local) -> MaterialRow {
         kind: m.kind(),
         id: m.id().into(),
         title: material_title(m),
-        sub: sub_of(m, now),
+        sub: sub_of(language, m, now),
         ask_title: copy.title,
         done: copy.done,
     }
 }
 
-pub fn materials_view(page: &MaterialsPage, tab: MaterialTab, q: &str, now: &Local) -> MaterialsView {
+pub fn materials_view(language: &str, page: &MaterialsPage, tab: MaterialTab, q: &str, now: &Local) -> MaterialsView {
     let base = MaterialsView {
         state: ListState::List,
         title: String::new(),
@@ -339,12 +367,12 @@ pub fn materials_view(page: &MaterialsPage, tab: MaterialTab, q: &str, now: &Loc
                 count: page.counts.of(s.section),
                 kind: MaterialKind::File,
                 id: String::new(),
-                title: section_label(s.section).into(),
+                title: section_label(language, s.section),
                 sub: String::new(),
                 ask_title: String::new(),
                 done: String::new(),
             };
-            let items = grouped(&s.items).into_iter().map(|(m, row_type)| material_row(m, row_type, now));
+            let items = grouped(&s.items).into_iter().map(|(m, row_type)| material_row(language, m, row_type, now));
             std::iter::once(head).chain(items).collect::<Vec<_>>()
         })
         .collect();
@@ -355,18 +383,18 @@ pub fn materials_view(page: &MaterialsPage, tab: MaterialTab, q: &str, now: &Loc
     if !q.trim().is_empty() {
         return MaterialsView {
             state: ListState::Empty,
-            title: search_empty_title(q),
-            body: SEARCH_EMPTY_BODY.into(),
+            title: search_empty_title(language, q),
+            body: catalog_text(language, "materials.search.emptyBody", &[]),
             ..base
         };
     }
-    let (title, body, action) = empty_of(tab);
+    let (title, body, action) = empty_of(language, tab);
     MaterialsView {
         state: ListState::Empty,
-        title: title.into(),
-        body: body.into(),
+        title,
+        body,
         action,
-        action_label: add_label(action).into(),
+        action_label: add_label(language, action),
         ..base
     }
 }
@@ -388,19 +416,26 @@ pub fn kind_key(kind: MaterialKind) -> &'static str {
     }
 }
 
-fn career_of(min: Option<f64>, max: Option<f64>) -> Option<String> {
+fn career_of(language: &str, min: Option<f64>, max: Option<f64>) -> Option<String> {
     let truthy = |n: Option<f64>| n.filter(|n| *n != 0.0 && !n.is_nan());
     match (min, max) {
         (None, None) => None,
-        _ if truthy(min).is_none() && truthy(max).is_none() => Some(NEWCOMER.into()),
-        (_, Some(max)) if truthy(Some(max)).is_some() => Some(format!("{}–{max}년", min.unwrap_or(0.0))),
-        (min, _) => Some(format!("{}년 이상", min.unwrap_or_default())),
+        _ if truthy(min).is_none() && truthy(max).is_none() => Some(catalog_text(language, "materials.career.newcomer", &[])),
+        (_, Some(max)) if truthy(Some(max)).is_some() => {
+            let min = min.unwrap_or(0.0).to_string();
+            let max = max.to_string();
+            Some(catalog_text(language, "materials.career.range", &[("min", &min), ("max", &max)]))
+        }
+        (min, _) => {
+            let min = min.unwrap_or_default().to_string();
+            Some(catalog_text(language, "materials.career.minOnly", &[("min", &min)]))
+        }
     }
 }
 
-fn facts_of(rows: Vec<(&str, Option<String>)>) -> Vec<Fact> {
+fn facts_of(rows: Vec<(String, Option<String>)>) -> Vec<Fact> {
     rows.into_iter()
-        .filter_map(|(label, value)| value.filter(|v| !v.is_empty()).map(|value| Fact { label: label.into(), value }))
+        .filter_map(|(label, value)| value.filter(|v| !v.is_empty()).map(|value| Fact { label, value }))
         .collect()
 }
 
@@ -408,15 +443,16 @@ fn edited(iso: &str, now: &Local) -> Option<String> {
     now.zone.parse(iso).map(|d| format!("{} {}", month_day(&d), clock_text(&d)))
 }
 
-fn deadline_fact(deadline: &Option<String>, closed: bool, now: &Local) -> String {
+fn deadline_fact(language: &str, deadline: &Option<String>, closed: bool, now: &Local) -> String {
     let Some(deadline) = deadline.as_deref().and_then(|d| now.zone.day_of(d)) else {
-        return ALWAYS_OPEN.into();
+        return catalog_text(language, "bot.posting.always", &[]);
     };
     let left = now.zone.days_between(now, &deadline);
+    let date = month_day(&deadline);
     if closed || left < 0 {
-        format!("{} (마감)", month_day(&deadline))
+        catalog_text(language, "materials.deadline.closedFact", &[("date", &date)])
     } else {
-        format!("{} (D-{left})", month_day(&deadline))
+        format!("{date} (D-{left})")
     }
 }
 
@@ -424,9 +460,9 @@ fn used_by_text(used_by: &[BotRef]) -> String {
     used_by.iter().map(bot_name).collect::<Vec<_>>().join(", ")
 }
 
-fn made_by_fact(origin: Origin, created_by: &Option<BotRef>) -> Option<String> {
+fn made_by_fact(language: &str, origin: Origin, created_by: &Option<BotRef>) -> Option<String> {
     match origin {
-        Origin::Upload => Some(MADE_BY_HAND.into()),
+        Origin::Upload => Some(catalog_text(language, "materials.origin.upload", &[])),
         Origin::Ai => created_by.as_ref().map(bot_name),
     }
 }
@@ -435,7 +471,18 @@ fn joined(parts: &[Option<String>]) -> String {
     parts.iter().flatten().filter(|p| !p.is_empty()).cloned().collect::<Vec<_>>().join(JOINER)
 }
 
-pub fn detail_facts(d: &MaterialDetail, now: &Local) -> Vec<Fact> {
+fn employment_label(language: &str, kind: &str) -> Option<String> {
+    Some(match kind {
+        "full_time" => catalog_text(language, "materials.employment.fullTime", &[]),
+        "contract" => catalog_text(language, "materials.employment.contract", &[]),
+        "intern" => catalog_text(language, "materials.employment.intern", &[]),
+        "freelance" => catalog_text(language, "materials.employment.freelance", &[]),
+        "dispatch" => catalog_text(language, "materials.employment.dispatch", &[]),
+        _ => return None,
+    })
+}
+
+pub fn detail_facts(language: &str, d: &MaterialDetail, now: &Local) -> Vec<Fact> {
     let used = || Some(used_by_text(&d.used_by));
     let copy = is_copy(&d.material);
     match &d.material {
@@ -447,10 +494,22 @@ pub fn detail_facts(d: &MaterialDetail, now: &Local) -> Vec<Fact> {
             updated_at,
             ..
         } => facts_of(vec![
-            (FACT_KIND, Some(joined(&[page_count.map(|n| format!("{n}쪽")), Some(file_size(*size))]))),
-            (FACT_MADE_AT, made_by_fact(*origin, created_by)),
-            (FACT_EDITED, edited(updated_at, now)),
-            (FACT_USED_IN, used()),
+            (
+                catalog_text(language, "materials.fact.kind", &[]),
+                Some(joined(&[
+                    page_count.map(|n| {
+                        let n = n.to_string();
+                        catalog_text(language, "materials.pageCount", &[("n", &n)])
+                    }),
+                    Some(file_size(*size)),
+                ])),
+            ),
+            (
+                catalog_text(language, "materials.fact.madeAt", &[]),
+                made_by_fact(language, *origin, created_by),
+            ),
+            (catalog_text(language, "materials.fact.edited", &[]), edited(updated_at, now)),
+            (catalog_text(language, "materials.fact.usedIn", &[]), used()),
         ]),
         Material::Document {
             origin,
@@ -461,11 +520,17 @@ pub fn detail_facts(d: &MaterialDetail, now: &Local) -> Vec<Fact> {
         } => {
             let posting = if copy { posting_title.clone().unwrap_or_default() } else { String::new() };
             facts_of(vec![
-                (FACT_KIND, Some(PUSH_PROFILE.into())),
-                (FACT_POSTING, Some(posting)),
-                (FACT_MADE_AT, made_by_fact(*origin, created_by)),
-                (FACT_EDITED, edited(updated_at, now)),
-                (FACT_USED_IN, used()),
+                (
+                    catalog_text(language, "materials.fact.kind", &[]),
+                    Some(catalog_text(language, "materials.pushProfile", &[])),
+                ),
+                (catalog_text(language, "materials.fact.posting", &[]), Some(posting)),
+                (
+                    catalog_text(language, "materials.fact.madeAt", &[]),
+                    made_by_fact(language, *origin, created_by),
+                ),
+                (catalog_text(language, "materials.fact.edited", &[]), edited(updated_at, now)),
+                (catalog_text(language, "materials.fact.usedIn", &[]), used()),
             ])
         }
         Material::Posting {
@@ -478,15 +543,18 @@ pub fn detail_facts(d: &MaterialDetail, now: &Local) -> Vec<Fact> {
             bookmarked_at,
             ..
         } => {
-            let employment = employment_type
-                .as_deref()
-                .filter(|t| !t.is_empty())
-                .and_then(|t| EMPLOYMENT_LABEL.iter().find(|(k, _)| *k == t).map(|(_, v)| v.to_string()));
+            let employment = employment_type.as_deref().filter(|t| !t.is_empty()).and_then(|t| employment_label(language, t));
             facts_of(vec![
-                (FACT_DEADLINE, Some(deadline_fact(deadline, *closed, now))),
-                (FACT_CAREER, Some(joined(&[career_of(*career_min, *career_max), employment]))),
-                (FACT_LOCATION, location.clone()),
-                (FACT_BOOKMARK, month_day_of(bookmarked_at, now)),
+                (
+                    catalog_text(language, "materials.fact.deadline", &[]),
+                    Some(deadline_fact(language, deadline, *closed, now)),
+                ),
+                (
+                    catalog_text(language, "materials.fact.career", &[]),
+                    Some(joined(&[career_of(language, *career_min, *career_max), employment])),
+                ),
+                (catalog_text(language, "materials.fact.location", &[]), location.clone()),
+                (catalog_text(language, "materials.fact.bookmark", &[]), month_day_of(bookmarked_at, now)),
             ])
         }
         Material::Link {
@@ -496,9 +564,12 @@ pub fn detail_facts(d: &MaterialDetail, now: &Local) -> Vec<Fact> {
             added_at,
             ..
         } => facts_of(vec![
-            (FACT_ADDRESS, Some(host_of(url))),
-            (FACT_KIND, Some(link_text(link_label(host, *link_kind)).into())),
-            (FACT_ADDED, month_day_of(added_at, now)),
+            (catalog_text(language, "materials.fact.address", &[]), Some(host_of(url))),
+            (
+                catalog_text(language, "materials.fact.kind", &[]),
+                Some(link_text(language, link_label(host, *link_kind))),
+            ),
+            (catalog_text(language, "materials.fact.added", &[]), month_day_of(added_at, now)),
         ]),
     }
 }
@@ -510,7 +581,15 @@ pub fn detail_title(m: &Material) -> String {
     }
 }
 
-pub fn detail_view(d: Option<&MaterialDetail>, kind: MaterialKind, id: &str, now: &Local, open_url: &str, open_app_url: &str) -> MaterialDetailView {
+pub fn detail_view(
+    language: &str,
+    d: Option<&MaterialDetail>,
+    kind: MaterialKind,
+    id: &str,
+    now: &Local,
+    open_url: &str,
+    open_app_url: &str,
+) -> MaterialDetailView {
     let Some(d) = d else {
         return MaterialDetailView {
             found: false,
@@ -536,20 +615,25 @@ pub fn detail_view(d: Option<&MaterialDetail>, kind: MaterialKind, id: &str, now
             Material::File { title, .. } => title.clone(),
             _ => detail_title(m),
         },
-        open_label: open_label(m.kind()).into(),
+        open_label: open_label(language, m.kind()),
         open_url: if outside { open_url.into() } else { String::new() },
         open_app_url: if outside { open_app_url.into() } else { String::new() },
-        facts: detail_facts(d, now),
+        facts: detail_facts(language, d, now),
         is_copy: is_copy(m),
     }
 }
 
-pub fn delete_copy(kind: MaterialKind, title: &str) -> DeleteCopy {
-    let noun = noun(kind);
+pub fn delete_copy(language: &str, kind: MaterialKind, title: &str) -> DeleteCopy {
+    let noun = noun(language, kind);
+    let title_text = if has_batchim(title) {
+        catalog_text(language, "materials.delete.title.batchim", &[("title", title)])
+    } else {
+        catalog_text(language, "materials.delete.title.noBatchim", &[("title", title)])
+    };
     DeleteCopy {
-        title: format!("‘{title}’{} 삭제할까요?", if has_batchim(title) { "을" } else { "를" }),
-        body: DELETE_BODY.into(),
-        done: format!("{noun}를 삭제했어요"),
-        failed: format!("{noun}를 삭제하지 못했어요"),
+        title: title_text,
+        body: catalog_text(language, "materials.deleteBody", &[]),
+        done: catalog_text(language, "materials.delete.done", &[("noun", &noun)]),
+        failed: catalog_text(language, "materials.delete.failed", &[("noun", &noun)]),
     }
 }

@@ -252,7 +252,7 @@ fn library(source: &str, args: &[Value]) -> Option<Result<app::runtime::Start, D
         .map(|flow| Ok(app::runtime::Start::Flow(flow)))
 }
 
-fn shape(source: &str, reply: app::flow::Reply) -> Result<Value, DataError> {
+fn shape(language: &str, source: &str, reply: app::flow::Reply) -> Result<Value, DataError> {
     if features::github::SOURCES.contains(&source) {
         features::github::shape(reply)
     } else if features::bots::SOURCES.contains(&source) {
@@ -264,7 +264,7 @@ fn shape(source: &str, reply: app::flow::Reply) -> Result<Value, DataError> {
     } else if features::code::SOURCES.contains(&source) {
         features::code::shape(reply)
     } else if features::vault::SOURCES.contains(&source) {
-        features::vault::shape(reply)
+        features::vault::shape(language, reply)
     } else if features::chat::SOURCES.contains(&source) {
         features::chat::shape(reply)
     } else if features::materials::SOURCES.contains(&source) || features::applications::SOURCES.contains(&source) || features::files::SOURCES.contains(&source)
@@ -310,7 +310,8 @@ impl DataSource for PushBot {
         match source {
             "termsDocument" => Ok(features::terms::terms_document(args)),
             "siteActions" => Ok(shapes::ContractValue::to_value(&shapes::SiteActions { enabled: SITE_ACTIONS_ENABLED })),
-            _ => features::a2ui::answer(source, args).unwrap_or_else(|| Err(DataError::UnknownSource(source.into()))),
+            _ => features::a2ui::answer(shared::infra::language::app_language(&self.0.app), source, args)
+                .unwrap_or_else(|| Err(DataError::UnknownSource(source.into()))),
         }
     }
 
@@ -362,7 +363,10 @@ impl DataSource for PushBot {
             .or_else(|| library(source, args))
             .or_else(|| features::chat::start(app, store, source, args))
         {
-            Some(start) => self.0.start(target, store, source, start?, shape),
+            Some(start) => {
+                let language = crate::shared::infra::language::app_language(&self.0.app).to_string();
+                self.0.start(target, store, source, start?, |source, reply| shape(&language, source, reply))
+            }
             None => self.query(source, args).map(Answer::Now),
         }
     }
@@ -374,7 +378,8 @@ impl DataSource for PushBot {
     fn parse_for(&mut self, target: Target, store: &mut Store, _source: &str, _args: &[Value], outcome: Outcome) -> Result<Answer, DataError> {
         let revision = self.0.app.update.revision;
         let gate = self.0.app.gate.revision;
-        let answer = self.0.parse(target, None, store, outcome, shape);
+        let language = crate::shared::infra::language::app_language(&self.0.app).to_string();
+        let answer = self.0.parse(target, None, store, outcome, |source, reply| shape(&language, source, reply));
         if self.0.app.update.revision != revision {
             self.1.changed(UPDATE_TOPIC);
         }
@@ -395,7 +400,8 @@ impl DataSource for PushBot {
     ) -> Result<Option<Answer>, DataError> {
         let revision = self.0.app.update.revision;
         let gate = self.0.app.gate.revision;
-        let answer = self.0.parse(target, fetch, store, outcome, shape);
+        let language = crate::shared::infra::language::app_language(&self.0.app).to_string();
+        let answer = self.0.parse(target, fetch, store, outcome, |source, reply| shape(&language, source, reply));
         if self.0.app.update.revision != revision {
             self.1.changed(UPDATE_TOPIC);
         }
@@ -410,7 +416,8 @@ impl DataSource for PushBot {
     }
 
     fn overlay(&mut self, source: &str, args: &[Value], answer: &Value, writes: &[Write<'_>]) -> Result<Option<Overlaid>, DataError> {
-        Ok(features::bots::overlay(source, args, answer, writes).or_else(|| features::my::overlay(source, answer, writes)))
+        Ok(features::bots::overlay(source, args, answer, writes)
+            .or_else(|| features::my::overlay(crate::shared::infra::language::app_language(&self.0.app), source, answer, writes)))
     }
 
     fn dispatch(&mut self, token: u64, _store: &Store) -> Dispatch {

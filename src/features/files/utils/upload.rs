@@ -1,13 +1,11 @@
 use crate::features::files::constants::{
-    CHAT_EXTENSIONS, FAILED_BODY, FAILED_TITLE, FALLBACK_NAME, GB, MATERIAL_EXTENSIONS, MAX_EXTENSION_UNITS, MAX_NAME_BYTES, MB, MIME_BY_EXT, OCTET_STREAM,
-    PDF_SOURCE_EXTENSIONS, QUOTA_BODY, QUOTA_TITLE, REJECTED_CHAT, REJECTED_MATERIAL, REJECTED_TITLE, STORAGE_QUOTA_EXCEEDED, TOO_BIG_BODY, TOO_BIG_TAIL,
-    UPLOAD_QUOTA,
+    CHAT_EXTENSIONS, FALLBACK_NAME, GB, MATERIAL_EXTENSIONS, MAX_EXTENSION_UNITS, MAX_NAME_BYTES, MB, MIME_BY_EXT, OCTET_STREAM, PDF_SOURCE_EXTENSIONS,
+    STORAGE_QUOTA_EXCEEDED, UPLOAD_QUOTA,
 };
-pub use crate::features::files::constants::{
-    DOCUMENT_NOT_FINALIZED, MAX_DOCUMENT_UPLOAD_BYTES, MAX_UPLOAD_NAME_UNITS, OPEN_FAILED, SHARE_FAILED, SHARE_NOT_FINALIZED, SOURCE_UPLOAD_KIND, TRY_LATER,
-};
+pub use crate::features::files::constants::{DOCUMENT_NOT_FINALIZED, MAX_DOCUMENT_UPLOAD_BYTES, MAX_UPLOAD_NAME_UNITS, SOURCE_UPLOAD_KIND};
 use crate::features::files::types::*;
 use crate::shared::api::errors::ApiFailure;
+use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::number::to_fixed;
 use crate::shared::utils::text::is_js_space;
 use serde_json::Value as Json;
@@ -33,16 +31,17 @@ pub fn mime_of(p: &Picked) -> String {
         .to_string()
 }
 
-fn too_big_title(limit: f64) -> String {
-    format!("{}{TOO_BIG_TAIL}", limit / MB)
+fn too_big_title(language: &str, limit: f64) -> String {
+    let mb = (limit / MB).to_string();
+    catalog_text(language, "files.tooBig.title", &[("mb", &mb)])
 }
 
-fn rejected(purpose: UploadPurpose) -> Notice {
+fn rejected(language: &str, purpose: UploadPurpose) -> Notice {
     let body = match purpose {
-        UploadPurpose::Chat => REJECTED_CHAT,
-        UploadPurpose::Material => REJECTED_MATERIAL,
+        UploadPurpose::Chat => catalog_text(language, "files.rejected.chat", &[]),
+        UploadPurpose::Material => catalog_text(language, "files.rejected.material", &[]),
     };
-    notice(REJECTED_TITLE, body)
+    notice(&catalog_text(language, "files.rejected.title", &[]), &body)
 }
 
 pub fn upload_failure_kind(f: &ApiFailure) -> UploadFailure {
@@ -64,40 +63,52 @@ pub fn storage_size_text(bytes: f64) -> String {
     }
 }
 
-pub fn storage_quota_text(details: Option<&Json>) -> Option<String> {
+pub fn storage_quota_text(language: &str, details: Option<&Json>) -> Option<String> {
     let details = details?;
     let limit = details.get("limitBytes").and_then(Json::as_f64)?;
     let used = details.get("usedBytes").and_then(Json::as_f64)?;
-    Some(format!(
-        "{} 중 {}를 쓰고 있어요. 파일을 지우고 다시 올려 주세요.",
-        storage_size_text(used),
-        storage_size_text(limit)
-    ))
+    let used = storage_size_text(used);
+    let limit = storage_size_text(limit);
+    Some(catalog_text(language, "files.quota.body", &[("used", &used), ("limit", &limit)]))
 }
 
-pub fn upload_failure_of(f: &ApiFailure, purpose: UploadPurpose) -> Notice {
+pub fn upload_failure_of(language: &str, f: &ApiFailure, purpose: UploadPurpose) -> Notice {
     match upload_failure_kind(f) {
-        UploadFailure::Rejected => rejected(purpose),
-        UploadFailure::TooBig => notice(&too_big_title(MAX_DOCUMENT_UPLOAD_BYTES), TOO_BIG_BODY),
-        UploadFailure::Quota => notice(QUOTA_TITLE, QUOTA_BODY),
+        UploadFailure::Rejected => rejected(language, purpose),
+        UploadFailure::TooBig => notice(
+            &too_big_title(language, MAX_DOCUMENT_UPLOAD_BYTES),
+            &catalog_text(language, "files.tooBig.body", &[]),
+        ),
+        UploadFailure::Quota => notice(
+            &catalog_text(language, "files.quota.title", &[]),
+            &catalog_text(language, "files.quota.full", &[]),
+        ),
         UploadFailure::StorageQuota => {
             let details = f.details.as_ref().map(|d| Json::Object(d.clone()));
-            let body = storage_quota_text(details.as_ref()).unwrap_or_else(|| "파일을 지우고 다시 올려 주세요.".into());
-            notice("저장 공간이 가득 찼어요", &body)
+            let body = storage_quota_text(language, details.as_ref()).unwrap_or_else(|| catalog_text(language, "files.quota.fallback", &[]));
+            notice(&catalog_text(language, "files.quota.storageTitle", &[]), &body)
         }
-        UploadFailure::Failed => notice(FAILED_TITLE, FAILED_BODY),
+        UploadFailure::Failed => notice(
+            &catalog_text(language, "files.failed.title", &[]),
+            &catalog_text(language, "files.failed.body", &[]),
+        ),
     }
 }
 
-pub fn refusal_of(p: &Picked, purpose: UploadPurpose) -> Option<Notice> {
+pub fn refusal_of(language: &str, p: &Picked, purpose: UploadPurpose) -> Option<Notice> {
     let names = match purpose {
         UploadPurpose::Chat => &CHAT_EXTENSIONS[..],
         UploadPurpose::Material => &MATERIAL_EXTENSIONS[..],
     };
     if !ends_with_extension(&p.name, names) {
-        return Some(rejected(purpose));
+        return Some(rejected(language, purpose));
     }
-    (p.size > MAX_DOCUMENT_UPLOAD_BYTES).then(|| notice(&too_big_title(MAX_DOCUMENT_UPLOAD_BYTES), TOO_BIG_BODY))
+    (p.size > MAX_DOCUMENT_UPLOAD_BYTES).then(|| {
+        notice(
+            &too_big_title(language, MAX_DOCUMENT_UPLOAD_BYTES),
+            &catalog_text(language, "files.tooBig.body", &[]),
+        )
+    })
 }
 
 pub fn pdf_name(name: &str) -> String {
@@ -153,11 +164,14 @@ pub fn upload_name(name: &str) -> String {
     format!("{stem}{ext}")
 }
 
-pub fn share_error_of(kind: ShareKind, code: &str) -> Notice {
+pub fn share_error_of(language: &str, kind: ShareKind, code: &str) -> Notice {
     match kind {
-        ShareKind::Artifact => notice(OPEN_FAILED, TRY_LATER),
-        _ if code == DOCUMENT_NOT_FINALIZED => notice("", SHARE_NOT_FINALIZED),
-        _ => notice("", SHARE_FAILED),
+        ShareKind::Artifact => notice(
+            &catalog_text(language, "files.open.failed", &[]),
+            &catalog_text(language, "chat.error.tryLater", &[]),
+        ),
+        _ if code == DOCUMENT_NOT_FINALIZED => notice("", &catalog_text(language, "files.share.notFinalized", &[])),
+        _ => notice("", &catalog_text(language, "files.share.failed", &[])),
     }
 }
 
@@ -207,13 +221,13 @@ mod tests {
 
     #[test]
     fn chat_takes_pdf_word_and_text_materials_take_pdf_and_word_both_stop_at_the_size_bound() {
-        assert_eq!(refusal_of(&named("이력서.PDF"), Chat), None);
-        assert_eq!(refusal_of(&named("notes.md"), Chat), None);
-        assert_eq!(refusal_of(&named("notes.md"), Material).unwrap().body, "PDF, Word 파일만 올릴 수 있어요.");
-        assert_eq!(refusal_of(&named("photo.png"), Chat).unwrap().title, "올릴 수 없는 파일이에요");
-        assert_eq!(refusal_of(&picked("a.pdf", MAX_DOCUMENT_UPLOAD_BYTES, ""), Chat), None);
+        assert_eq!(refusal_of("ko", &named("이력서.PDF"), Chat), None);
+        assert_eq!(refusal_of("ko", &named("notes.md"), Chat), None);
+        assert_eq!(refusal_of("ko", &named("notes.md"), Material).unwrap().body, "PDF, Word 파일만 올릴 수 있어요.");
+        assert_eq!(refusal_of("ko", &named("photo.png"), Chat).unwrap().title, "올릴 수 없는 파일이에요");
+        assert_eq!(refusal_of("ko", &picked("a.pdf", MAX_DOCUMENT_UPLOAD_BYTES, ""), Chat), None);
         assert_eq!(
-            refusal_of(&picked("a.pdf", MAX_DOCUMENT_UPLOAD_BYTES + 1.0, ""), Chat).unwrap().title,
+            refusal_of("ko", &picked("a.pdf", MAX_DOCUMENT_UPLOAD_BYTES + 1.0, ""), Chat).unwrap().title,
             "20MB까지 올릴 수 있어요"
         );
     }
@@ -231,15 +245,15 @@ mod tests {
     #[test]
     fn an_artifact_that_will_not_open_alerts_a_share_toasts_why_an_unfinished_document_in_its_own_words() {
         assert_eq!(
-            share_error_of(ShareKind::Artifact, ""),
+            share_error_of("ko", ShareKind::Artifact, ""),
             notice("파일을 열지 못했어요", "잠시 뒤에 다시 해 주세요.")
         );
         assert_eq!(
-            share_error_of(ShareKind::Document, "DOCUMENT_NOT_FINALIZED"),
+            share_error_of("ko", ShareKind::Document, "DOCUMENT_NOT_FINALIZED"),
             notice("", "아직 마무리되지 않은 서류라 공유할 수 없어요.")
         );
         assert_eq!(
-            share_error_of(ShareKind::Source, "INTERNAL").body,
+            share_error_of("ko", ShareKind::Source, "INTERNAL").body,
             "파일을 공유하지 못했어요. 잠시 뒤에 다시 해 주세요."
         );
     }
@@ -260,27 +274,36 @@ mod tests {
 
     #[test]
     fn a_refused_upload_says_which_too_large_a_type_push_be_refuses_or_anything_else() {
-        assert_eq!(upload_failure_of(&failure(413, "X", None), Material).title, "20MB까지 올릴 수 있어요");
+        assert_eq!(upload_failure_of("ko", &failure(413, "X", None), Material).title, "20MB까지 올릴 수 있어요");
         assert_eq!(
-            upload_failure_of(&failure(413, "X", Some(json!({"reason": "UPLOAD_QUOTA"}))), Chat),
+            upload_failure_of("ko", &failure(413, "X", Some(json!({"reason": "UPLOAD_QUOTA"}))), Chat),
             notice("파일을 더 올릴 수 없어요", "올릴 수 있는 파일 수나 용량을 다 썼어요.")
         );
         assert_eq!(
-            upload_failure_of(&failure(400, "X", None), Material),
+            upload_failure_of("ko", &failure(400, "X", None), Material),
             notice("올릴 수 없는 파일이에요", "PDF, Word 파일만 올릴 수 있어요.")
         );
-        assert_eq!(upload_failure_of(&failure(500, "X", None), Chat).body, "네트워크를 확인하고 다시 올려 주세요.");
+        assert_eq!(
+            upload_failure_of("ko", &failure(500, "X", None), Chat).body,
+            "네트워크를 확인하고 다시 올려 주세요."
+        );
     }
 
     #[test]
     fn a_storage_quota_413_names_the_used_and_limit_sizes() {
         let f = failure(413, "STORAGE_QUOTA_EXCEEDED", Some(json!({"limitBytes": 1073741824, "usedBytes": 1073741824})));
         assert_eq!(
-            upload_failure_of(&f, Material),
+            upload_failure_of("ko", &f, Material),
             notice("저장 공간이 가득 찼어요", "1.0GB 중 1.0GB를 쓰고 있어요. 파일을 지우고 다시 올려 주세요.")
         );
         assert_eq!(storage_size_text(200.0 * MB), "200.0MB");
         assert_eq!(storage_size_text(5.0 * GB), "5.0GB");
-        assert_eq!(storage_quota_text(Some(&json!({}))), None);
+        assert_eq!(storage_quota_text("ko", Some(&json!({}))), None);
+    }
+
+    #[test]
+    fn english_upload_words_come_from_the_catalog() {
+        assert_eq!(refusal_of("en", &named("photo.png"), Chat).unwrap().title, "This file can't be uploaded");
+        assert_eq!(upload_failure_of("en", &failure(413, "X", None), Chat).title, "You can upload up to 20MB");
     }
 }

@@ -1,3 +1,4 @@
+use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::hangul::with_particle;
 
 pub fn site_line(name: &str, domain: &str) -> String {
@@ -17,18 +18,32 @@ fn site_name(name: &str, domain: &str) -> String {
 }
 
 pub fn secret_use_title(name: &str, domain: &str) -> String {
+    secret_use_title_in("ko", name, domain)
+}
+
+pub fn secret_use_title_in(language: &str, name: &str, domain: &str) -> String {
     match site_name(name, domain).as_str() {
-        "" => "저장한 정보를 써도 될까요?".into(),
-        site => format!("{site}에서 저장한 정보를 써도 될까요?"),
+        "" => catalog_text(language, "vault.copy.useTitle", &[]),
+        site => catalog_text(language, "vault.copy.useTitleSite", &[("site", site)]),
     }
 }
 
 pub fn delete_title(label: &str) -> String {
-    format!("{} 지울까요?", with_particle(label, "을/를"))
+    delete_title_in("ko", label)
+}
+
+pub fn delete_title_in(language: &str, label: &str) -> String {
+    let korean = language.get(..2).map_or(true, |prefix| prefix.eq_ignore_ascii_case("ko"));
+    let label = if korean { with_particle(label, "을/를") } else { label.to_string() };
+    catalog_text(language, "vault.copy.deleteTitle", &[("label", &label)])
 }
 
 pub fn disconnect_title(name: &str, domain: &str) -> String {
-    format!("{} 연결을 끊을까요?", site_name(name, domain))
+    disconnect_title_in("ko", name, domain)
+}
+
+pub fn disconnect_title_in(language: &str, name: &str, domain: &str) -> String {
+    catalog_text(language, "vault.copy.disconnectTitle", &[("site", &site_name(name, domain))])
 }
 
 #[cfg(test)]

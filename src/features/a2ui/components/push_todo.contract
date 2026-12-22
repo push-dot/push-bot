@@ -15,7 +15,7 @@ component A2uiPushTodo
   resource media = exactViewport() as shape A2uiMotion
   view
     column gap=10 width="100%" align-items="flex-start" testId=`a2ui-${id}`
-      A2uiTitle(text="할 일", testId=`a2ui-${id}-title`)
+      A2uiTitle(text=t("a2ui.todo"), testId=`a2ui-${id}-title`)
       for item in items key=item.n
         row gap=10 align-items="center" testId=`a2ui-${id}-item-${item.n}`
           if item.state == "done"

@@ -9,6 +9,7 @@ answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/sources?ki
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/bookmarks?limit=50" with 200 {"data": [], "page": {"nextCursor": null, "hasMore": false}}
 
 test "a tall document preview is capped at 240 and opens the full file sheet"
+  locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "이력서 써 줘", "attachments": []}, "answer": null, "events": [{"type": "a2ui", "kind": "paper", "surfaceId": "paper1", "messages": [{"version": "v0.9.1", "createSurface": {"surfaceId": "paper1", "catalogId": "https://push.app/a2ui/catalogs/push/v1/catalog.json"}}, {"version": "v0.9.1", "updateComponents": {"surfaceId": "paper1", "components": [{"id": "root", "component": "PushDocument", "status": "writing", "title": "Document preview", "name": "doc.txt", "meta": "", "lines": ["line 1", "line 2", "line 3", "line 4", "line 5", "line 6", "line 7", "line 8", "line 9", "line 10", "line 11", "line 12", "line 13", "line 14", "line 15", "line 16", "line 17", "line 18", "line 19", "line 20"]}]}}, {"version": "v0.9.1", "updateDataModel": {"surfaceId": "paper1", "path": "/", "value": {}}}], "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": null}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
   at "/bots/b1"
   clock data
