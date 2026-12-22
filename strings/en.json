@@ -109,6 +109,7 @@
   "usage.csvFailed": "Couldn't export usage",
   "a2ui.aiGenerated": "Made by AI",
   "a2ui.change": "Change",
+  "a2ui.choice.closed": "Closed",
   "a2ui.close": "Close",
   "a2ui.expand": "View larger",
   "a2ui.exportNotice": "Before exporting, check that nothing is inaccurate",

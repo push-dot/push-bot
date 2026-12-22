@@ -110,6 +110,7 @@
   "usage.csvFailed": "사용량을 내보내지 못했어요",
   "a2ui.aiGenerated": "AI가 만든 내용이에요",
   "a2ui.change": "변경",
+  "a2ui.choice.closed": "닫았어요",
   "a2ui.close": "닫기",
   "a2ui.expand": "크게 보기",
   "a2ui.exportNotice": "내보내기 전에 사실과 다른 내용이 없는지 확인해 주세요",

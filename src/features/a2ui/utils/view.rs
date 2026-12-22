@@ -168,6 +168,8 @@ pub struct ChoiceView {
     pub form: String,
     pub open: bool,
     pub live: bool,
+    pub answered: String,
+    pub picked_label: String,
     pub questions: Vec<QuestionView>,
     pub buttons: Vec<OptionView>,
     pub secondary: Vec<FooterButtonView>,
@@ -687,17 +689,42 @@ fn choice_view(ctx: &ViewContext, choice: &PushChoice) -> ChoiceView {
             .enumerate()
             .map(|(i, c)| OptionView {
                 primary: i == 1,
-                dim: !state.open && !state.picked.contains(&c.id),
+                dim: !live,
                 ..option_view(ctx, choice, &first.id, c)
             })
             .collect(),
         _ => vec![],
     };
     let show_submit = choice.submit.is_some() || choice.questions.last().is_some_and(|q| q.multiple);
+    let picked = if choice.form == "buttons" {
+        state.picked.first().cloned().unwrap_or_default()
+    } else {
+        String::new()
+    };
+    let picked_label = choice
+        .questions
+        .iter()
+        .flat_map(|q| q.choices.iter())
+        .find(|c| c.id == picked)
+        .map(|c| c.label.clone())
+        .unwrap_or_default();
+    let answered = if choice.form != "buttons" || state.open {
+        String::new()
+    } else if picked == "approve" {
+        "approved".into()
+    } else if picked == "reject" {
+        "closed".into()
+    } else if !picked.is_empty() && !picked_label.is_empty() {
+        "picked".into()
+    } else {
+        "resolved".into()
+    };
     ChoiceView {
         form: choice.form.clone(),
         open: state.open,
         live,
+        answered,
+        picked_label,
         questions: choice
             .questions
             .iter()
@@ -1145,6 +1172,7 @@ pub fn keep_node_words(n: NodeView) -> NodeView {
             .choice
             .into_iter()
             .map(|c| ChoiceView {
+                picked_label: k(&c.picked_label),
                 questions: c
                     .questions
                     .into_iter()
