@@ -1652,3 +1652,16 @@ test "the Code Pro gate uses the English catalog on an English device"
   expect text "code-pro-gate-title" == "Code is Pro only"
   expect text "code-pro-gate-body" == "Upgrade to use Code"
   expect text "code-pro-gate-action" == "Upgrade to Pro"
+
+test "the last Code session scrolls fully above the new session button"
+  size 390x844
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업 1", "status": "idle"}, {"id": "s2", "title": "작업 2", "status": "idle"}, {"id": "s3", "title": "작업 3", "status": "idle"}, {"id": "s4", "title": "작업 4", "status": "idle"}, {"id": "s5", "title": "작업 5", "status": "idle"}, {"id": "s6", "title": "작업 6", "status": "idle"}, {"id": "s7", "title": "작업 7", "status": "idle"}, {"id": "s8", "title": "작업 8", "status": "idle"}, {"id": "s9", "title": "작업 9", "status": "idle"}, {"id": "s10", "title": "작업 10", "status": "idle"}, {"id": "s11", "title": "작업 11", "status": "idle"}, {"id": "s12", "title": "작업 12", "status": "idle"}, {"id": "s13", "title": "작업 13", "status": "idle"}, {"id": "s14", "title": "작업 14", "status": "idle"}, {"id": "s15", "title": "작업 15", "status": "idle"}, {"id": "s16", "title": "작업 16", "status": "idle"}, {"id": "s17", "title": "작업 17", "status": "idle"}, {"id": "s18", "title": "작업 18", "status": "idle"}, {"id": "s19", "title": "작업 19", "status": "idle"}, {"id": "s20", "title": "작업 20", "status": "idle"}]}
+  tap "tab-code"
+  clock data
+  expect tree has "code-session-row-s20"
+  scroll "code-session-row-s20"
+  clock settle
+  expect layout "code-session-row-s20" bottom <= layout "new-code-session" top
+  expect layout "code-session-row-s20" bottom <= layout "code-sessions" bottom

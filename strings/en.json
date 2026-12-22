@@ -717,7 +717,7 @@
   "connections.calendarOnly": "Calendar only",
   "connections.gmailOnly": "Gmail only",
   "connections.googleDisconnectTitle": "Disconnect Google?",
-  "connections.googleDisconnectBody": "Mail and events imported to Push will also be deleted. The originals in Google stay as they are",
+  "connections.googleDisconnectBody": "Imported events will also be deleted. Anything already in your chats or Bot's memory stays.",
   "connections.googleDisconnected": "Disconnected from Google",
   "connections.notionDisconnectTitle": "Disconnect Notion?",
   "connections.notionDisconnectBody": "Imported materials will also be deleted",

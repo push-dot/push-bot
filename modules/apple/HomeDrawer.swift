@@ -32,6 +32,7 @@ final class DrawerDriver: NSObject, UIGestureRecognizerDelegate {
     private var closeElement: ExactElement?
     private var chatElement: ExactElement?
     private var backgroundElement: ExactElement?
+    private var scrimElement: ExactElement?
     private var corner: CornerCutoutsView?
     private var reduceMotionObserver: NSObjectProtocol?
     private var edge: UIScreenEdgePanGestureRecognizer?
@@ -51,7 +52,6 @@ final class DrawerDriver: NSObject, UIGestureRecognizerDelegate {
     private var springStartTime: Double = 0
     private var springVelocity: CGFloat = 0
     private var springLinear = false
-    private let dimAlpha: CGFloat = 0.4
     private let threshold: CGFloat = 300
     private let springW: Double = 18
 
@@ -141,6 +141,9 @@ final class DrawerDriver: NSObject, UIGestureRecognizerDelegate {
         case "home-drawer-bg":
             backgroundElement = element
             corner?.cutColor = panelColor
+        case "home-drawer-scrim":
+            scrimElement = element
+            dim?.backgroundColor = scrimColor ?? UIColor.black.withAlphaComponent(0.4)
         case "home-drawer-open": openElement = element
         case "home-drawer-close": closeElement = element
         case "home-drawer-chat": chatElement = element
@@ -153,6 +156,7 @@ final class DrawerDriver: NSObject, UIGestureRecognizerDelegate {
         if element === closeElement { closeElement = nil }
         if element === chatElement { chatElement = nil }
         if element === backgroundElement { backgroundElement = nil }
+        if element === scrimElement { scrimElement = nil }
         guard element === panelElement else { return }
         clearEscape()
         removeCorner()
@@ -162,8 +166,10 @@ final class DrawerDriver: NSObject, UIGestureRecognizerDelegate {
         progress = 0
         removeDim()
         panel?.layer.sublayerTransform = CATransform3DIdentity
+        panel?.isHidden = false
         panel = nil
         panelElement = nil
+        scrimElement = nil
         authoredOpen = false
         closeRequested = false
         dataHome = false
@@ -173,6 +179,11 @@ final class DrawerDriver: NSObject, UIGestureRecognizerDelegate {
     /// (`applyBoxLayer`), already resolved for the app's theme.
     private var panelColor: UIColor? {
         backgroundElement?.view?.layer.backgroundColor.map { UIColor(cgColor: $0) }
+    }
+
+    /// The theme's scrim (`push.scrim`), already resolved for the app's theme.
+    private var scrimColor: UIColor? {
+        scrimElement?.view?.layer.backgroundColor.map { UIColor(cgColor: $0) }
     }
 
     private func installEscape() {
@@ -224,6 +235,7 @@ final class DrawerDriver: NSObject, UIGestureRecognizerDelegate {
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
                 self.corner?.cutColor = self.panelColor
+                self.dim?.backgroundColor = self.scrimColor ?? UIColor.black.withAlphaComponent(0.4)
             }
         }
     }
@@ -295,12 +307,14 @@ final class DrawerDriver: NSObject, UIGestureRecognizerDelegate {
         removeDim()
         tabsView?.layer.sublayerTransform = CATransform3DIdentity
         panel?.layer.sublayerTransform = CATransform3DIdentity
+        panel?.isHidden = false
         panel = nil
         panelElement = nil
         openElement = nil
         closeElement = nil
         chatElement = nil
         backgroundElement = nil
+        scrimElement = nil
         tabController = nil
         tabsView = nil
         hostWindow = nil
@@ -394,9 +408,13 @@ final class DrawerDriver: NSObject, UIGestureRecognizerDelegate {
         }
         if p > 0 {
             ensureDim()
-            dim?.alpha = dimAlpha * p
+            dim?.alpha = p
         } else {
             dim?.alpha = 0
+        }
+        let hidden = drawerPanelHidden(authoredOpen: authoredOpen, progress: Double(p))
+        if panel?.isHidden != hidden {
+            panel?.isHidden = hidden
         }
         CATransaction.commit()
         if p == 0 { removeDim() }
@@ -411,7 +429,7 @@ final class DrawerDriver: NSObject, UIGestureRecognizerDelegate {
             return
         }
         let dim = UIView(frame: tabsView.bounds)
-        dim.backgroundColor = .black
+        dim.backgroundColor = scrimColor ?? UIColor.black.withAlphaComponent(0.4)
         dim.alpha = 0
         dim.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         dim.layer.zPosition = 1000
@@ -546,6 +564,7 @@ final class DrawerDriver: NSObject, UIGestureRecognizerDelegate {
             stopAnimation()
             dragging = true
             dragStart = progress
+            panel?.isHidden = false
             ensureDim()
         case .changed:
             let value = dragStart + gesture.translation(in: tabsView).x / max(drawerWidth, 1)

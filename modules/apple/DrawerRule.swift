@@ -22,3 +22,10 @@ func drawerHomeLoss(
     if authoredOpen { return .snapClosed }
     return progress > 0 || target > 0 ? .animateClosed : .none
 }
+
+/// Whether the panel is hidden at rest: authored closed and no opening
+/// progress. It hides only once the closing motion has ended, and an edge
+/// swipe shows it again before the panel moves.
+func drawerPanelHidden(authoredOpen: Bool, progress: Double) -> Bool {
+    !authoredOpen && progress <= 0
+}

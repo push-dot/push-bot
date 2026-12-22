@@ -62,13 +62,14 @@ test "a disabled GitHub row is hidden while Google stays"
   expect tree has "connection-google-status"
   expect tree missing "connection-github-status"
 
-test "Google with Gmail disabled shows the calendar-only line and stays connected"
+test "Google with Gmail disabled shows no second line repeating the calendar name"
   locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "scopes": [], "gmailStatus": "DISABLED", "calendarStatus": "CONNECTED", "needsReauth": false, "lastSyncedAt": null}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
   at "/my/connections"
   clock data
-  expect text "connection-google-description" == "캘린더"
+  expect text "connection-google-name" == "Google 캘린더"
+  expect tree missing "connection-google-description"
   expect text "connection-google-status" == "연결됨"
   expect tree missing "connection-google-connect"
 
@@ -160,13 +161,20 @@ test "the Google disconnect dialog is English on an English device"
   clock data
   tap "connection-google-disconnect"
   clock settle
-  expect text "google-disconnect-body" == "Mail and events imported to Push will also be deleted. The originals in Google stay as they are"
+  expect text "google-disconnect-body" == "Imported events will also be deleted. Anything already in your chats or Bot's memory stays."
 
-test "a failed status read shows the retry"
+test "a failed status read shows its row with the error and Try again"
+  locale "ko-KR"
   at "/my/connections"
   clock data
-  expect tree has "connections-failed"
-  expect tree has "connections-retry"
+  expect tree has "connection-google-error"
+  expect tree has "connection-google-retry"
+  expect tree has "connection-github-error"
+  expect tree has "connection-github-retry"
+  expect tree missing "connection-notion-error"
+  expect tree missing "connections-failed"
+  expect text "connection-google-error" == "불러오지 못했어요"
+  expect text "connection-google-retry" == "다시 시도"
 
 test "a successful Google reconnect clears the reauth line"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "scopes": [], "gmailStatus": "NEEDS_REAUTH", "calendarStatus": "CONNECTED", "needsReauth": true, "lastSyncedAt": null}}
@@ -266,15 +274,18 @@ test "Notion needs reauth shows reconnect"
   expect text "connection-notion-reconnect" == "다시 연결"
   expect tree missing "connection-notion-connect"
 
-test "a failed Notion status read shows the retry"
+test "a failed Notion status read shows its row with the error and Try again"
   locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion" method GET with 500 {"error": {"code": "INTERNAL", "message": "x"}}
   at "/my/connections"
   clock data
-  expect tree has "connections-failed"
-  expect tree has "connections-retry"
+  expect tree has "connection-notion-error"
+  expect tree has "connection-notion-retry"
+  expect tree missing "connections-failed"
+  expect text "connection-notion-error" == "불러오지 못했어요"
+  expect text "connection-notion-retry" == "다시 시도"
 
 test "the 연결 row opens the connections screen"
   locale "ko-KR"
@@ -440,4 +451,89 @@ test "the consent review follows the app language"
   clock data
   expect text "connection-notion-consent-needed" == "You need to agree to keep using this"
   expect text "connection-notion-consent-review" == "Review"
+
+test "the Google row uses the calendar service name in English"
+  locale "en-US"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  at "/my/connections"
+  clock data
+  expect text "connection-google-name" == "Google Calendar"
+  expect text "connection-google-description" == "Gmail & Calendar"
+
+test "opening and returning to connections reads Google, GitHub and Notion again"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "scopes": [], "gmailStatus": "CONNECTED", "calendarStatus": "CONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": true, "installationId": 7, "accountLogin": "octocat", "connectedAt": "2026-12-01T00:00:00Z", "userAuthorized": true, "userLogin": "mona"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion" method GET with 200 {"data": {"enabled": true, "connected": true, "needsReauth": false, "pageIds": ["p1"]}}
+  at "/my/connections"
+  clock +1
+  clock data
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET times == 2
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET times == 2
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion" method GET times == 2
+  back
+  clock settle
+  tap "my-connections"
+  clock settle
+  clock +1
+  clock data
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET times == 4
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET times == 4
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion" method GET times == 4
+
+test "a refresh keeps the old answers until the new ones arrive"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "scopes": [], "gmailStatus": "CONNECTED", "calendarStatus": "CONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": true, "installationId": 7, "accountLogin": "octocat", "connectedAt": "2026-12-01T00:00:00Z", "userAuthorized": true, "userLogin": "mona"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion" method GET with 200 {"data": {"enabled": true, "connected": true, "needsReauth": false, "pageIds": ["p1"]}}
+  at "/my/connections"
+  clock +1
+  clock data
+  expect text "connection-google-status" == "연결됨"
+  expect text "connection-github-status" == "연결됨 (octocat)"
+  expect text "connection-notion-status" == "연결됨"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}} after 200
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": true, "installationId": 8, "accountLogin": "hubot", "connectedAt": "2026-12-01T00:00:00Z", "userAuthorized": true, "userLogin": "hubot"}} after 200
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion" method GET with 200 {"data": {"enabled": true, "connected": true, "needsReauth": false, "pageIds": ["p1", "p2"]}} after 200
+  prefer visibility-state hidden
+  clock +1
+  prefer visibility-state visible
+  clock +1
+  expect text "connection-google-status" == "연결됨"
+  expect text "connection-github-status" == "연결됨 (octocat)"
+  expect text "connection-notion-status" == "연결됨"
+  expect tree missing "connections-loading"
+  clock +200
+  clock data
+  expect text "connection-google-status" == "연결 안 됨"
+  expect text "connection-github-status" == "연결됨 (hubot)"
+
+test "a failed refresh shows each row with Try again and retries it"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "scopes": [], "gmailStatus": "CONNECTED", "calendarStatus": "CONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": true, "installationId": 7, "accountLogin": "octocat", "connectedAt": "2026-12-01T00:00:00Z", "userAuthorized": true, "userLogin": "mona"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion" method GET with 200 {"data": {"enabled": true, "connected": true, "needsReauth": false, "pageIds": ["p1"]}}
+  at "/my/connections"
+  clock +1
+  clock data
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 500 {"error": {"code": "INTERNAL", "message": "x"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 500 {"error": {"code": "INTERNAL", "message": "x"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion" method GET with 500 {"error": {"code": "INTERNAL", "message": "x"}}
+  prefer visibility-state hidden
+  clock +1
+  prefer visibility-state visible
+  clock +1
+  clock data
+  expect tree has "connection-google-error"
+  expect tree has "connection-google-retry"
+  expect tree has "connection-github-error"
+  expect tree has "connection-github-retry"
+  expect tree has "connection-notion-error"
+  expect tree has "connection-notion-retry"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "scopes": [], "gmailStatus": "CONNECTED", "calendarStatus": "CONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  tap "connection-google-retry"
+  clock data
+  expect tree missing "connection-google-error"
+  expect text "connection-google-status" == "연결됨"
 

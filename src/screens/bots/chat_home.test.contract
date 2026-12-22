@@ -482,3 +482,143 @@ test "the drawer rows grow at a large text size and the footer stays"
   expect layout "home-drawer-scroll" height >= 1
   expect layout "home-drawer-footer" bottom == layout "home-drawer" bottom within 1
   expect tree has "home-drawer-new-bot"
+
+test "the drawer fits its panel and stays hidden while closed at 320"
+  size 320x700
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "help", "unreadDot": false, "line": "", "time": "방금", "a11y": "Push Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "Push Bot"}, "companies": [], "pollMs": 0, "hasLimit": false, "limitTitle": "", "limitBody": "", "limitRows": [], "companyNames": [], "existing": [], "companyCount": "0"}
+  clock data
+  expect layout "home-drawer" width == 0
+  expect layout "home-drawer-footer" width == 0
+  expect layout "home-drawer-chat" width == 0
+  expect layout "home-drawer-my" width == 0
+  expect layout "home-drawer-new-bot" width == 0
+  tap "home-drawer-open"
+  clock settle
+  expect layout "home-drawer-footer" width == layout "home-drawer" width
+  expect layout "home-drawer-footer" left >= layout "home-drawer" left
+  expect layout "home-drawer-footer" right <= layout "home-drawer" right
+  expect layout "home-drawer-scroll" left >= layout "home-drawer" left
+  expect layout "home-drawer-scroll" right <= layout "home-drawer" right
+  expect layout "home-drawer-chat" left >= layout "home-drawer" left
+  expect layout "home-drawer-chat" right <= layout "home-drawer" right
+  expect layout "home-drawer-connections" left >= layout "home-drawer" left
+  expect layout "home-drawer-connections" right <= layout "home-drawer" right
+  expect layout "home-drawer-chat-icon-box" width == 24
+  expect layout "home-drawer-code-icon-box" width == 24
+  expect layout "home-drawer-library-icon-box" width == 24
+  expect layout "home-drawer-connections-icon-box" width == 24
+  expect layout "home-drawer-chat-label" left == layout "home-drawer-code-label" left
+  expect layout "home-drawer-chat-label" left == layout "home-drawer-library-label" left
+  expect layout "home-drawer-chat-label" left == layout "home-drawer-connections-label" left
+  expect layout "home-drawer-chat" height == 48
+  expect layout "home-drawer-code" height == 48
+  expect layout "home-drawer-library" height == 48
+  expect layout "home-drawer-connections" height == 48
+  expect layout "home-drawer-my" height >= 44
+  expect layout "home-drawer-new-bot" height >= 44
+  expect layout "home-drawer-my" left >= layout "home-drawer" left
+  expect layout "home-drawer-new-bot" right <= layout "home-drawer" right
+
+test "the drawer fits its panel and stays hidden while closed at 390"
+  size 390x844
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "help", "unreadDot": false, "line": "", "time": "방금", "a11y": "Push Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "Push Bot"}, "companies": [], "pollMs": 0, "hasLimit": false, "limitTitle": "", "limitBody": "", "limitRows": [], "companyNames": [], "existing": [], "companyCount": "0"}
+  clock data
+  expect layout "home-drawer" width == 0
+  expect layout "home-drawer-footer" width == 0
+  expect layout "home-drawer-chat" width == 0
+  expect layout "home-drawer-my" width == 0
+  expect layout "home-drawer-new-bot" width == 0
+  tap "home-drawer-open"
+  clock settle
+  expect layout "home-drawer-footer" width == layout "home-drawer" width
+  expect layout "home-drawer-footer" left >= layout "home-drawer" left
+  expect layout "home-drawer-footer" right <= layout "home-drawer" right
+  expect layout "home-drawer-scroll" left >= layout "home-drawer" left
+  expect layout "home-drawer-scroll" right <= layout "home-drawer" right
+  expect layout "home-drawer-chat" left >= layout "home-drawer" left
+  expect layout "home-drawer-chat" right <= layout "home-drawer" right
+  expect layout "home-drawer-connections" left >= layout "home-drawer" left
+  expect layout "home-drawer-connections" right <= layout "home-drawer" right
+  expect layout "home-drawer-chat-icon-box" width == 24
+  expect layout "home-drawer-code-icon-box" width == 24
+  expect layout "home-drawer-library-icon-box" width == 24
+  expect layout "home-drawer-connections-icon-box" width == 24
+  expect layout "home-drawer-chat-label" left == layout "home-drawer-code-label" left
+  expect layout "home-drawer-chat-label" left == layout "home-drawer-library-label" left
+  expect layout "home-drawer-chat-label" left == layout "home-drawer-connections-label" left
+  expect layout "home-drawer-chat" height == 48
+  expect layout "home-drawer-code" height == 48
+  expect layout "home-drawer-library" height == 48
+  expect layout "home-drawer-connections" height == 48
+  expect layout "home-drawer-my" height >= 44
+  expect layout "home-drawer-new-bot" height >= 44
+  expect layout "home-drawer-my" left >= layout "home-drawer" left
+  expect layout "home-drawer-new-bot" right <= layout "home-drawer" right
+
+test "the drawer fits its panel and stays hidden while closed at 440"
+  size 440x956
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "help", "unreadDot": false, "line": "", "time": "방금", "a11y": "Push Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "Push Bot"}, "companies": [], "pollMs": 0, "hasLimit": false, "limitTitle": "", "limitBody": "", "limitRows": [], "companyNames": [], "existing": [], "companyCount": "0"}
+  clock data
+  expect layout "home-drawer" width == 0
+  expect layout "home-drawer-footer" width == 0
+  expect layout "home-drawer-chat" width == 0
+  expect layout "home-drawer-my" width == 0
+  expect layout "home-drawer-new-bot" width == 0
+  tap "home-drawer-open"
+  clock settle
+  expect layout "home-drawer-footer" width == layout "home-drawer" width
+  expect layout "home-drawer-footer" left >= layout "home-drawer" left
+  expect layout "home-drawer-footer" right <= layout "home-drawer" right
+  expect layout "home-drawer-scroll" left >= layout "home-drawer" left
+  expect layout "home-drawer-scroll" right <= layout "home-drawer" right
+  expect layout "home-drawer-chat" left >= layout "home-drawer" left
+  expect layout "home-drawer-chat" right <= layout "home-drawer" right
+  expect layout "home-drawer-connections" left >= layout "home-drawer" left
+  expect layout "home-drawer-connections" right <= layout "home-drawer" right
+  expect layout "home-drawer-chat-icon-box" width == 24
+  expect layout "home-drawer-code-icon-box" width == 24
+  expect layout "home-drawer-library-icon-box" width == 24
+  expect layout "home-drawer-connections-icon-box" width == 24
+  expect layout "home-drawer-chat-label" left == layout "home-drawer-code-label" left
+  expect layout "home-drawer-chat-label" left == layout "home-drawer-library-label" left
+  expect layout "home-drawer-chat-label" left == layout "home-drawer-connections-label" left
+  expect layout "home-drawer-chat" height == 48
+  expect layout "home-drawer-code" height == 48
+  expect layout "home-drawer-library" height == 48
+  expect layout "home-drawer-connections" height == 48
+  expect layout "home-drawer-my" height >= 44
+  expect layout "home-drawer-new-bot" height >= 44
+  expect layout "home-drawer-my" left >= layout "home-drawer" left
+  expect layout "home-drawer-new-bot" right <= layout "home-drawer" right
+
+test "the hero badge keeps the section spacing below the agenda row"
+  size 390x844
+  prefer prefers-reduced-motion reduce
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "help", "unreadDot": false, "line": "", "time": "방금", "a11y": "Push Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "Push Bot"}, "companies": [], "pollMs": 0, "hasLimit": false, "limitTitle": "", "limitBody": "", "limitRows": [], "companyNames": [], "existing": [], "companyCount": "0"}
+  answer source agenda with {"loaded": true, "failed": false, "counts": {"needsMe": 2, "inProgress": 0, "doneToday": 0}, "sections": []}
+  clock data
+  expect tree has "agenda-row"
+  expect tree has "mascot-help-badge"
+  expect layout "mascot-help-badge" top == layout "agenda-row" bottom + 8 within 0.5
+
+test "the drawer footer wraps inside the panel at the largest text size"
+  size 320x700
+  prefer root-font-size "53"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "help", "unreadDot": false, "line": "", "time": "방금", "a11y": "Push Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "Push Bot"}, "companies": [], "pollMs": 0, "hasLimit": false, "limitTitle": "", "limitBody": "", "limitRows": [], "companyNames": [], "existing": [], "companyCount": "0"}
+  clock data
+  tap "home-drawer-open"
+  clock settle
+  expect layout "home-drawer-footer" right <= layout "home-drawer" right
+  expect layout "home-drawer-my" height >= 44
+  expect layout "home-drawer-new-bot" height >= 44
+  expect layout "home-drawer-my" left >= layout "home-drawer" left
+  expect layout "home-drawer-new-bot" right <= layout "home-drawer" right
+  expect layout "home-drawer-my-label" left >= layout "home-drawer-my" left
+  expect layout "home-drawer-my-label" right <= layout "home-drawer-my" right
+  expect layout "home-drawer-new-bot-label" left >= layout "home-drawer-new-bot" left
+  expect layout "home-drawer-new-bot-label" right <= layout "home-drawer-new-bot" right
