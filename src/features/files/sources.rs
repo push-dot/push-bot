@@ -12,6 +12,7 @@ use crate::features::files::api::{created_id, title_of};
 use crate::features::files::{file_name_of, pdf_name, refusal_of, share_error_of, upload_failure_of, Picked, ShareKind, UploadPurpose};
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::ApiFailure;
+use crate::shared::infra::language::app_language;
 use crate::shared::utils::text::encode_uri_component;
 
 #[derive(Debug, Default)]
@@ -110,8 +111,8 @@ impl Save {
         self
     }
 
-    fn failed(&self, code: &str) -> Next {
-        let notice = share_error_of(share_kind(&self.kind).unwrap_or(ShareKind::Source), code);
+    fn failed(&self, app: &App, code: &str) -> Next {
+        let notice = share_error_of(app_language(app), share_kind(&self.kind).unwrap_or(ShareKind::Source), code);
         answer(shapes::SavedFile {
             ok: false,
             path: String::new(),
@@ -149,10 +150,10 @@ impl Flow for Save {
     fn step(&mut self, app: &mut App, _store: &mut Store, now: f64, got: Got) -> Next {
         match std::mem::replace(&mut self.step, SaveStep::Start) {
             SaveStep::Start => match share_kind(&self.kind) {
-                None => self.failed(""),
+                None => self.failed(app, ""),
                 Some(ShareKind::Artifact) => match api_path_of(&self.reference, &app.auth.base) {
                     Some((path, query)) => self.download(app, now, path, query, self.name.clone()),
-                    None => self.failed(""),
+                    None => self.failed(app, ""),
                 },
                 Some(ShareKind::Source) => self.download(
                     app,
@@ -175,7 +176,7 @@ impl Flow for Save {
                 }
             },
             SaveStep::Head => match data_of(got) {
-                Err(f) => self.failed(&f.code),
+                Err(f) => self.failed(app, &f.code),
                 Ok(doc) => {
                     let doc = doc.unwrap_or_default();
                     let id = |key: &str| doc.get(key).filter(|v| !v.is_null());
@@ -184,7 +185,7 @@ impl Flow for Save {
                         .and_then(|v| v.as_str())
                         .unwrap_or_default();
                     if version.is_empty() {
-                        return self.failed("");
+                        return self.failed(app, "");
                     }
                     let path = format!(
                         "documents/{}/versions/{}/export",
@@ -208,7 +209,7 @@ impl Flow for Save {
                 storage("fs.mkdir", &folder)
             }
             SaveStep::Folder(mut d) => match got {
-                Got::Storage(Err(_)) => self.failed(""),
+                Got::Storage(Err(_)) => self.failed(app, ""),
                 _ => {
                     d.target = format!("{}/{}", d.target, d.name);
                     let next = download(d.path.clone(), std::mem::take(&mut d.query), d.target.clone());
@@ -217,7 +218,7 @@ impl Flow for Save {
                 }
             },
             SaveStep::Get(d) => match got {
-                Got::Api(Err(f)) => self.failed(&f.code),
+                Got::Api(Err(f)) => self.failed(app, &f.code),
                 _ => {
                     *app.library().files.slot(self.preview) = Some(d.target.clone());
                     answer(shapes::SavedFile {
@@ -280,16 +281,16 @@ impl Upload {
         })
     }
 
-    fn failed(&self, f: &ApiFailure) -> Next {
-        let notice = upload_failure_of(f, self.purpose);
+    fn failed(&self, language: &str, f: &ApiFailure) -> Next {
+        let notice = upload_failure_of(language, f, self.purpose);
         self.reply(false, "", notice.title, notice.body)
     }
 }
 
 impl Flow for Upload {
-    fn step(&mut self, _app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
+    fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
         if got == Got::Start {
-            if let Some(refusal) = refusal_of(&self.picked, self.purpose) {
+            if let Some(refusal) = refusal_of(app_language(app), &self.picked, self.purpose) {
                 return self.reply(false, "", refusal.title, refusal.body);
             }
             return Next::Need(upload_need(&self.picked));
@@ -299,7 +300,7 @@ impl Flow for Upload {
                 let id = created_id(made.as_ref());
                 self.reply(true, &id, String::new(), String::new())
             }
-            Err(f) => self.failed(&f),
+            Err(f) => self.failed(app_language(app), &f),
         }
     }
 }
