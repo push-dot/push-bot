@@ -47,13 +47,13 @@ shape CodeAction
   decidedAt: string
   clientError: string
 
-fn actionMergeable(value: string): string = value == "clean" ? "머지할 수 있어요" : value == "blocked" ? "머지가 막혀 있어요" : value == "dirty" ? "충돌을 해결해야 해요" : value == "unstable" ? "일부 체크가 실패했어요" : value == "behind" ? "브랜치를 최신으로 맞춰야 해요" : value == "draft" ? "초안 PR이에요" : "머지 상태를 확인하고 있어요"
+fn actionMergeable(value: string): string = value == "clean" ? t("code.action.mergeable.clean") : value == "blocked" ? t("code.action.mergeable.blocked") : value == "dirty" ? t("code.action.mergeable.dirty") : value == "unstable" ? t("code.action.mergeable.unstable") : value == "behind" ? t("code.action.mergeable.behind") : value == "draft" ? t("code.action.mergeable.draft") : t("code.action.mergeable.unknown")
 fn actionMergeableColor(value: string): string = value == "clean" ? "push.green" : (value == "dirty" or value == "blocked" or value == "unstable") ? "push.red" : "push.t3"
-fn actionChecks(checks: CodeActionChecks): string = checks.state == "none" ? "체크 없음" : `체크 ${checks.passed}개 통과 · ${checks.failed}개 실패 · ${checks.pending}개 대기`
-fn actionTargetLabel(target: CodeActionTarget): string = target.kind == "pull_request" ? `PR #${target.number}` : target.kind == "issue" ? `이슈 #${target.number}` : ""
-fn actionResultLabel(kind: string): string = kind == "merge" ? "PR 보기" : kind == "issue" ? "이슈 보기" : "댓글 보기"
-fn actionActor(kind: string, value: string): string = value == "user" ? (kind == "merge" ? "내 GitHub 계정으로 머지했어요" : kind == "issue" ? "내 GitHub 계정으로 이슈를 만들었어요" : "내 GitHub 계정으로 댓글을 남겼어요") : value == "app" ? (kind == "merge" ? "Push 앱으로 머지했어요" : kind == "issue" ? "Push 앱으로 이슈를 만들었어요" : "Push 앱으로 댓글을 남겼어요") : ""
-fn actionErrorText(code: string): string = code == "GITHUB_NOT_CONNECTED" ? "GitHub를 연결해 주세요. Code 홈 위쪽 연결 버튼에서 연결할 수 있어요." : code == "PR_NOT_FROM_SESSION" ? "이 세션에서 만든 PR만 머지할 수 있어요." : code == "PR_NOT_MERGEABLE" ? "지금은 머지할 수 없는 PR이에요." : code == "CHECKS_FAILING" ? "체크가 끝나야 머지할 수 있어요." : code == "BRANCH_PROTECTED" ? "브랜치 보호 설정 때문에 머지할 수 없어요." : code == "GITHUB_CALL_FAILED" ? "GitHub에서 처리하지 못했어요." : code == "GITHUB_PERMISSION_REQUIRED" ? "GitHub 권한이 더 필요해요. Code 홈 위쪽 연결 버튼에서 권한을 다시 허용해 주세요." : code == "GITHUB_REPO_NOT_ALLOWED" ? "이 저장소에는 접근 권한이 없어요. GitHub 앱 설정에서 저장소를 허용해 주세요." : "요청을 처리하지 못했어요. 다시 해 주세요."
+fn actionChecks(checks: CodeActionChecks): string = checks.state == "none" ? t("code.action.checks.none") : t("code.action.checks.summary", passed=checks.passed, failed=checks.failed, pending=checks.pending)
+fn actionTargetLabel(target: CodeActionTarget): string = target.kind == "pull_request" ? `PR #${target.number}` : target.kind == "issue" ? t("code.action.issueTarget", number=target.number) : ""
+fn actionResultLabel(kind: string): string = kind == "merge" ? t("code.action.viewPr") : kind == "issue" ? t("code.action.viewIssue") : t("code.action.viewComment")
+fn actionActor(kind: string, value: string): string = value == "user" ? (kind == "merge" ? t("code.action.actor.user.merge") : kind == "issue" ? t("code.action.actor.user.issue") : t("code.action.actor.user.comment")) : value == "app" ? (kind == "merge" ? t("code.action.actor.app.merge") : kind == "issue" ? t("code.action.actor.app.issue") : t("code.action.actor.app.comment")) : ""
+fn actionErrorText(code: string): string = code == "GITHUB_NOT_CONNECTED" ? t("code.action.error.notConnected") : code == "PR_NOT_FROM_SESSION" ? t("code.action.error.notFromSession") : code == "PR_NOT_MERGEABLE" ? t("code.action.error.notMergeable") : code == "CHECKS_FAILING" ? t("code.action.error.checksFailing") : code == "BRANCH_PROTECTED" ? t("code.action.error.branchProtected") : code == "GITHUB_CALL_FAILED" ? t("code.action.error.githubFailed") : code == "GITHUB_PERMISSION_REQUIRED" ? t("code.action.error.permissionRequired") : code == "GITHUB_REPO_NOT_ALLOWED" ? t("code.action.error.repoNotAllowed") : t("code.action.error.failed")
 fn actionPrNumber(action: CodeAction): number = action.merge.pr.number != 0 ? action.merge.pr.number : action.target.number
 fn actionPrUrl(action: CodeAction): string = action.merge.pr.url != "" ? action.merge.pr.url : action.target.url
 
@@ -81,7 +81,7 @@ component ActionCard
           if action.repo != ""
             text action.repo class=c1 color="push.t3" testId=`action-repo-${action.id}`
           text actionChecks(action.merge.checks) class=c1 color="push.t3" testId=`action-checks-${action.id}`
-          text "squash 머지" class=c1 color="push.t3" testId=`action-method-${action.id}`
+          text t("code.action.squash") class=c1 color="push.t3" testId=`action-method-${action.id}`
       else if action.kind == "issue"
         column display="flex" flex-direction="column" gap=4
           if action.repo != ""
@@ -104,9 +104,9 @@ component ActionCard
             text action.clientError class=c1 color="push.red" role="alert" testId=`action-error-${action.id}`
           row display="flex" gap=8
             button press=approve(action.id) disabled=busy appearance="none" flex=1 min-height=48 border-radius=24 background-color="push.t1" opacity=(busy ? 0.4 : 1) testId=`action-approve-${action.id}`
-              text "승인" color="push.bg" class=b1 font-weight=700
+              text t("code.action.approve") color="push.bg" class=b1 font-weight=700
             button press=askDiscard disabled=busy appearance="none" flex=1 min-height=48 border-radius=24 background-color="push.bg" opacity=(busy ? 0.4 : 1) testId=`action-discard-${action.id}`
-              text "취소" color="push.t1" class=b1 font-weight=700
+              text t("common.cancel") color="push.t1" class=b1 font-weight=700
       else if action.status == "DONE"
         column display="flex" flex-direction="column" gap=4
           if actionActor(action.kind, action.actedAs) != ""
@@ -115,12 +115,12 @@ component ActionCard
             link href=action.result.url color="push.t1" testId=`action-result-${action.id}`
               text actionResultLabel(action.kind) class=b1 font-weight=700 color="push.t1"
       else if action.status == "DISCARDED"
-        text "제안을 취소했어요." class=c1 color="push.t3" testId=`action-discarded-${action.id}`
+        text t("code.action.discarded") class=c1 color="push.t3" testId=`action-discarded-${action.id}`
       else if action.status == "FAILED"
         text actionErrorText(action.error.code) class=c1 color="push.red" role="alert" testId=`action-failed-${action.id}`
-      dialog id=`action-discard-${action.id}` role="alertdialog" aria-label="제안을 취소할까요?"
-        text "취소하면 되돌릴 수 없어요." class=c1 color="push.t2"
+      dialog id=`action-discard-${action.id}` role="alertdialog" aria-label=t("code.action.discardTitle")
+        text t("code.action.discardBody") class=c1 color="push.t2"
         button press=discard(action.id) destructive=true commandfor=`action-discard-${action.id}` command="close" testId=`action-discard-confirm-${action.id}`
-          text "버리기"
+          text t("code.action.discard")
         button commandfor=`action-discard-${action.id}` command="close" testId=`action-discard-cancel-${action.id}`
-          text "닫기"
+          text t("common.close")

@@ -84,7 +84,7 @@ component MyConnectionsScreen
       case some(r)
         if r.ok
           refresh notion
-          toast = "Notion 연결을 끊었어요"
+          toast = t("connections.notionDisconnected")
         else if r.error != ""
           toast = r.error
       case none
@@ -100,24 +100,24 @@ component MyConnectionsScreen
             text t("common.retry")
       else if not current(google) or not current(github)
         column align-items="center" padding="40px 24px" display="flex" flex-direction="column" testId="connections-loading"
-          progress aria-label="연결 상태를 불러오는 중이에요"
+          progress aria-label=t("connections.loading")
       else
         MyGroup()
           column display="flex" flex-direction="column"
             row display="flex" align-items="center" gap=12 min-height=56 padding="8px 0" box-sizing="border-box"
               column flex=1 min-width=0 display="flex" flex-direction="column" gap=2
                 text "Google" class=b1 line-height="1.375rem" color="push.t1" text-align="left"
-                text "Gmail·캘린더" color="push.t3" class=c1
+                text t("connections.google") color="push.t3" class=c1
               if not google.enabled
-                text "지금은 쓸 수 없어요" color="push.t2" class=b2 text-align="right" testId="connection-google-status"
+                text t("connections.unavailable") color="push.t2" class=b2 text-align="right" testId="connection-google-status"
               else if google.state == "reauth"
-                text "다시 연결이 필요해요" color="push.t2" class=b2 text-align="right" testId="connection-google-reauth"
+                text t("connections.reauthNeeded") color="push.t2" class=b2 text-align="right" testId="connection-google-reauth"
                 button press=connectGoogle disabled=pending(googleLinked) testId="connection-google-reconnect" padding="8px 12px" background-color="push.fill" border-radius=16
-                  text "다시 연결" class=c1 font-weight=700 color="push.t1"
+                  text t("connections.reconnect") class=c1 font-weight=700 color="push.t1"
               else if google.state == "disconnected"
                 text google.status color="push.t2" class=b2 text-align="right" testId="connection-google-status"
                 button press=connectGoogle disabled=pending(googleLinked) testId="connection-google-connect" padding="8px 12px" background-color="push.fill" border-radius=16
-                  text "연결하기" class=c1 font-weight=700 color="push.t1"
+                  text t("common.connect") class=c1 font-weight=700 color="push.t1"
               else
                 text google.status color="push.t2" class=b2 text-align="right" testId="connection-google-status"
             if google.synced != ""
@@ -127,29 +127,29 @@ component MyConnectionsScreen
             row display="flex" align-items="center" gap=12 min-height=56 padding="8px 0" box-sizing="border-box"
               text "GitHub" flex=1 class=b1 line-height="1.375rem" color="push.t1" text-align="left"
               if not github.enabled
-                text "지금은 쓸 수 없어요" color="push.t2" class=b2 text-align="right" testId="connection-github-status"
+                text t("connections.unavailable") color="push.t2" class=b2 text-align="right" testId="connection-github-status"
               else if github.connected
-                text (github.accountLogin != "" ? `연결됨 (${github.accountLogin})` : "연결됨") color="push.t2" class=b2 text-align="right" testId="connection-github-status"
+                text (github.accountLogin != "" ? t("common.connectedWith", login=github.accountLogin) : t("common.connected")) color="push.t2" class=b2 text-align="right" testId="connection-github-status"
               else
-                text "연결 안 됨" color="push.t2" class=b2 text-align="right" testId="connection-github-status"
+                text t("common.notConnected") color="push.t2" class=b2 text-align="right" testId="connection-github-status"
                 button press=connectGithub disabled=pending(githubLinked) testId="connection-github-connect" padding="8px 12px" background-color="push.fill" border-radius=16
-                  text "연결하기" class=c1 font-weight=700 color="push.t1"
+                  text t("common.connect") class=c1 font-weight=700 color="push.t1"
             if notion.enabled
               column height=1 background-color="push.line"
               column display="flex" flex-direction="column"
                 row display="flex" align-items="center" gap=12 min-height=56 padding="8px 0" box-sizing="border-box"
                   text "Notion" flex=1 class=b1 line-height="1.375rem" color="push.t1" text-align="left"
                   if notion.connected
-                    text "연결됨" color="push.t2" class=b2 text-align="right" testId="connection-notion-status"
+                    text t("common.connected") color="push.t2" class=b2 text-align="right" testId="connection-notion-status"
                     button press=askNotionDisconnect testId="connection-notion-disconnect" padding="8px 12px" background-color="push.fill" border-radius=16
-                      text "연결 끊기" class=c1 font-weight=700 color="push.t1"
+                      text t("connections.disconnect") class=c1 font-weight=700 color="push.t1"
                   else
-                    text "연결 안 됨" color="push.t2" class=b2 text-align="right" testId="connection-notion-status"
+                    text t("common.notConnected") color="push.t2" class=b2 text-align="right" testId="connection-notion-status"
                     button press=connectNotion disabled=pending(notionLinked) testId="connection-notion-connect" padding="8px 12px" background-color="push.fill" border-radius=16
-                      text "연결하기" class=c1 font-weight=700 color="push.t1"
-      dialog id=`notion-disconnect-${scope}` role="alertdialog" aria-label="Notion 연결을 끊을까요?"
-        text "가져온 자료도 지워져요" testId="notion-disconnect-body"
+                      text t("common.connect") class=c1 font-weight=700 color="push.t1"
+      dialog id=`notion-disconnect-${scope}` role="alertdialog" aria-label=t("connections.notionDisconnectTitle")
+        text t("connections.notionDisconnectBody") testId="notion-disconnect-body"
         button press=disconnectNotion destructive=true commandfor=`notion-disconnect-${scope}` command="close" testId="notion-disconnect-confirm"
-          text "끊기"
+          text t("common.disconnectConfirm")
         button commandfor=`notion-disconnect-${scope}` command="close" testId="notion-disconnect-cancel"
-          text "취소"
+          text t("common.cancel")

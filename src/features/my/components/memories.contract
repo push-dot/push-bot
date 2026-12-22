@@ -72,7 +72,7 @@ component MyMemoriesScreen
         if r.ok and r.updatedAt != ""
           editing = ""
           conflict = none
-          toast = "저장됐어요"
+          toast = t("memories.saved")
         else if r.conflict
           conflict = some(MemoryConflict(text=r.serverText, updatedAt=r.serverUpdatedAt))
         else
@@ -117,7 +117,7 @@ component MyMemoriesScreen
   action afterForgot
     match forgot
       case some(r)
-        toast = r.ok ? "대화 기억을 지웠어요" : r.error
+        toast = r.ok ? t("memories.conversationCleared") : r.error
       case none
         toast = toast
   action hideToast
@@ -126,18 +126,18 @@ component MyMemoriesScreen
     MyPage(toast=toast, dismiss=hideToast)
       if failed(memories)
         column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
-          text "기억을 불러오지 못했어요." color="push.t2" class=b1 testId="memories-failed"
+          text t("memories.loadFailed") color="push.t2" class=b1 testId="memories-failed"
           button press=reload testId="memories-retry"
             text t("common.retry")
       else if not current(memories)
         column align-items="center" padding="40px 24px" display="flex" flex-direction="column" testId="memories-loading"
-          progress aria-label="기억을 불러오는 중이에요"
+          progress aria-label=t("memories.loading")
       else if memories.loaded and memories.items.length == 0
         column align-items="center" gap=8 padding="40px 24px" display="flex" flex-direction="column"
-          text "아직 기억한 내용이 없어요" class=b1 font-weight=700 testId="memories-empty"
-          text "원하는 조건이나 취향을 말해주면 Bot이 기억해 둬요." color="push.t3" class=c1 text-align="center"
+          text t("memories.empty") class=b1 font-weight=700 testId="memories-empty"
+          text t("memories.emptyBody") color="push.t3" class=c1 text-align="center"
       else
-        MyNote(text="Bot이 대화하면서 기억해 둔 내용이에요. 모든 Bot이 함께 봐요.", testId="memories-intro")
+        MyNote(text=t("memories.intro"), testId="memories-intro")
         column margin-top=12 display="flex" flex-direction="column"
           MyGroup()
             for m, i in memories.items key=m.id
@@ -146,48 +146,48 @@ component MyMemoriesScreen
                   column height=1 background-color="push.line"
                 if editing == m.id
                   column padding="12px 0" gap=8 display="flex" flex-direction="column"
-                    input value=draft input=type aria-label="기억" maxlength=300 testId="memory-input"
+                    input value=draft input=type aria-label=t("memories.label") maxlength=300 testId="memory-input"
                     if conflicting
                       column gap=6 padding="10px 12px" border-radius=12 background-color="push.fill" display="flex" flex-direction="column" testId="memory-conflict"
-                        text "다른 곳에서 먼저 고친 내용이 있어요." color="push.t2" class=c1
+                        text t("memories.conflict") color="push.t2" class=c1
                         text conflictText color="push.t1" class=b1 testId="memory-conflict-text"
                         row display="flex" flex-wrap="wrap" gap=8
                           button press=useServer testId="memory-use-server"
-                            text "서버 글 쓰기" color="push.acText" font-weight=700
+                            text t("memories.useServer") color="push.acText" font-weight=700
                           button press=retrySave testId="memory-retry-save"
-                            text "내 글로 다시 저장" color="push.acText" font-weight=700
+                            text t("memories.useMine") color="push.acText" font-weight=700
                     row display="flex" flex-wrap="wrap" gap=8
                       button press=drop testId="memory-remove"
-                        text "지우기" color="push.red"
+                        text t("common.delete") color="push.red"
                       column flex=1
                       button press=cancel testId="memory-cancel"
-                        text "취소"
+                        text t("common.cancel")
                       button press=save disabled=(not saveable) testId="memory-save"
-                        text (saving ? "저장 중이에요" : "저장") color="push.acText" font-weight=700 testId="memory-save-label"
+                        text (saving ? t("common.saving") : t("common.save")) color="push.acText" font-weight=700 testId="memory-save-label"
                 else
                   button press=edit(m.id, m.text, m.updatedAt) testId=`memory-${i}` display="flex" flex-direction="column" align-items="flex-start" gap=4 min-height=56 box-sizing="border-box" padding="12px 0" justify-content="center"
                     text keepWords(m.text) class=b1 color="push.t1" text-align="left"
                     text m.ago color="push.t3" class=c1
                     if m.source != ""
                       text m.source color="push.t3" class=c1 testId=`memory-source-${i}`
-          MyNote(text="눌러서 고치거나 지울 수 있어요.", testId="memories-hint")
+          MyNote(text=t("memories.hint"), testId="memories-hint")
         if writeError != ""
           text writeError color="push.red" class=c1 padding="8px 24px 0 24px" testId="memories-error"
         column padding="16px 20px 0 20px" display="flex" flex-direction="column"
-          MyButton(label="모두 지우기", kind="quiet", disabled=(pending(changed) or saving), press=askClear, testId="memories-clear")
+          MyButton(label=t("memories.clearAll"), kind="quiet", disabled=(pending(changed) or saving), press=askClear, testId="memories-clear")
       if current(memories)
-        MyNote(text="다른 대화에서 나눈 내용(대화 기억)은 이 목록과 따로 저장돼요.", testId="conversation-memory-intro")
+        MyNote(text=t("memories.conversationIntro"), testId="conversation-memory-intro")
         column padding="8px 20px 0 20px" display="flex" flex-direction="column"
-          MyButton(label="대화 기억 지우기", kind="quiet", disabled=pending(forgot), press=askForget, testId="conversation-memory-clear")
-      dialog id=`clear-memories-${scope}` role="alertdialog" aria-label="기억을 모두 지울까요?"
-        text "지운 기억은 되돌릴 수 없어요."
+          MyButton(label=t("memories.clearConversation"), kind="quiet", disabled=pending(forgot), press=askForget, testId="conversation-memory-clear")
+      dialog id=`clear-memories-${scope}` role="alertdialog" aria-label=t("memories.clearTitle")
+        text t("memories.clearBody")
         button press=clear destructive=true commandfor=`clear-memories-${scope}` command="close" testId="memories-clear-confirm"
-          text "모두 지우기"
+          text t("memories.clearAll")
         button commandfor=`clear-memories-${scope}` command="close" testId="memories-clear-cancel"
-          text "취소"
-      dialog id=`forget-conversations-${scope}` role="alertdialog" aria-label="대화 기억을 지울까요?"
-        text "대화는 그대로 두고, Bot이 찾아 참고하던 사본만 지워요. 되돌릴 수 없어요."
+          text t("common.cancel")
+      dialog id=`forget-conversations-${scope}` role="alertdialog" aria-label=t("memories.forgetTitle")
+        text t("memories.forgetBody")
         button press=forget destructive=true commandfor=`forget-conversations-${scope}` command="close" testId="conversation-memory-clear-confirm"
-          text "지우기"
+          text t("common.delete")
         button commandfor=`forget-conversations-${scope}` command="close" testId="conversation-memory-clear-cancel"
-          text "취소"
+          text t("common.cancel")

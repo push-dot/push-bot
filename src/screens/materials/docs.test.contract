@@ -415,6 +415,7 @@ test "a Push document shows its careers with what they did and its projects with
 
 
 test "a Push document without a posting shows its profile, with no menu and no bar"
+  locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   fail source bots
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "document", "id": "d1", "title": "기본 이력서", "docKind": "RESUME", "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-07-15T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}

@@ -234,7 +234,7 @@ component CodeSession
     let idle = queue.length == 0 and not pending(uploaded)
     let firstList = idle ? ok.slice(0, 1) : []
     let rest = idle ? ok.slice(1) : ok
-    let heicStaged = heic.map(f => Staged(path=f.path, name=f.name, mime=f.type, size=f.size, status="error", id="", kind="", error="HEIC 사진은 '사진'에서 골라 주세요."))
+    let heicStaged = heic.map(f => Staged(path=f.path, name=f.name, mime=f.type, size=f.size, status="error", id="", kind="", error=t("code.attach.heicError")))
     let firstStaged = firstList.map(f => Staged(path=f.path, name=f.name, mime=f.type, size=f.size, status="uploading", id="", kind="", error=""))
     clearPicked(sessionId)
     attached = attached.concat(heicStaged).concat(firstStaged)
@@ -343,10 +343,10 @@ component CodeSession
     column flex=1 min-height=0 display="flex" flex-direction="column" position="relative" background-color="push.bg" color="push.t1" testId=`code-session-${sessionId}`
       if sessionId != "new" and not view.loaded
         column flex=1 align-items="center" justify-content="center" display="flex" flex-direction="column" testId="code-session-loading"
-          progress aria-label="세션을 불러오는 중이에요"
+          progress aria-label=t("code.sessions.loading")
       else
         if view.loaded and queue.length == 0 and not pending(sent) and not pending(uploaded) and sessionId != "new" and view.lines.length == 0 and view.live == "" and not view.running and not view.hasPublish and view.actions.length == 0 and view.note == "" and codeErrorText(view.errorCode, view.error) == ""
-          EmptyState(areaId="code-session-empty-area", testId="code-session-empty", title="아직 메시지가 없어요", body="메시지를 보내면 여기에 나와요.", actionLabel="", actionTestId="code-session-empty-action", act=focusComposer)
+          EmptyState(areaId="code-session-empty-area", testId="code-session-empty", title=t("code.session.empty.title"), body=t("code.session.empty.body"), actionLabel="", actionTestId="code-session-empty-action", act=focusComposer)
         else
           scroll flex=1 min-height=0 testId="code-transcript" scrollFollowEnd=true scroll=moved
             column display="flex" flex-direction="column" gap=8 padding="16px 16px 8px"
@@ -398,12 +398,12 @@ component CodeSession
                 text codeErrorText(view.errorCode, view.error) class=c1 color="push.red" role="alert" testId="code-session-error"
         column padding="8px 12px 12px" flex-shrink=0
           CodeComposer(draft=currentDraft, running=view.running, canSend=canSend, model=model, mentionOpen=mentionAt.open, mentionEmpty=files.empty, mentionGroups=files.groups, attached=attached, errorAttachment=view.errorAttachment, errorText=view.error, edit=edit, send=send, stop=stop, startMention=startMention, openModel=openModel, pickFile=pickFile, attach=attach, unstage=unstage)
-      dialog id=`publish-discard-${sessionId}` role="alertdialog" aria-label="변경을 버릴까요?"
-        text "버리면 되돌릴 수 없어요." class=c1 color="push.t2"
+      dialog id=`publish-discard-${sessionId}` role="alertdialog" aria-label=t("code.publish.discardTitle")
+        text t("code.publish.discardBody") class=c1 color="push.t2"
         button press=discard destructive=true commandfor=`publish-discard-${sessionId}` command="close" testId="publish-discard-confirm"
-          text "버리기"
+          text t("code.action.discard")
         button commandfor=`publish-discard-${sessionId}` command="close" testId="publish-discard-cancel"
-          text "닫기"
+          text t("common.close")
       if consentOpen
         column position="absolute" inset=0 z-index=20 display="flex" flex-direction="column" background-color="push.sheet"
           ConsentView(failed=consentFailed, busy=pending(granted), agree=agreeConsent, decline=declineConsent, readMore=readConsent)

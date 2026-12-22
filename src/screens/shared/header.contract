@@ -16,7 +16,7 @@ component ModalTitleHeader
     back: action
   view
     header display="flex" align-items="center" gap=8
-      button id="close" buttonStyle="glass" press=back aria-label="닫기" testId=closeId
+      button id="close" buttonStyle="glass" press=back aria-label=t("common.close") testId=closeId
         image "symbol:close"
       text title role="heading" aria-level=2 class=h3 flex=1 text-align="center" testId=titleId
 

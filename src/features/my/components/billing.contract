@@ -88,7 +88,7 @@ component PurchaseRecovery
   view
     column display="none" testId="purchase-recovery"
 
-fn storeFailText(code: string): string = (code == "AbortError" or code == "" or code == "ITEM_UNAVAILABLE") ? "" : "결제하지 못했어요. 잠시 후 다시 시도해 주세요."
+fn storeFailText(code: string): string = (code == "AbortError" or code == "" or code == "ITEM_UNAVAILABLE") ? "" : t("billing.failed")
 
 component MyCheckout
   props
@@ -106,7 +106,7 @@ component MyCheckout
   slot
   state alert = ""
   state alertTitle = ""
-  state alertClose = "닫기"
+  state alertClose = t("common.close")
   state tries = 0
   state waiting = false
   state waitSeq = 0
@@ -123,17 +123,17 @@ component MyCheckout
   action tell(message: string)
     alertTitle = ""
     alert = message
-    alertClose = "닫기"
+    alertClose = t("common.close")
     showModal(`${testId}-alert-${scope}`)
   action preparing
-    alertTitle = "결제를 준비하고 있어요"
-    alert = "곧 결제할 수 있어요. 준비되면 알려드릴게요."
-    alertClose = "확인"
+    alertTitle = t("billing.preparing.title")
+    alert = t("billing.preparing.body")
+    alertClose = t("common.ok")
     showModal(`${testId}-alert-${scope}`)
   action dismiss
     alertTitle = ""
     alert = ""
-    alertClose = "닫기"
+    alertClose = t("common.close")
   action startPurchase
     tries = tries + 1
     if itemId == "" and web
@@ -146,9 +146,9 @@ component MyCheckout
       send account = meAccount()
   action proceed
     if not open and itemId != ""
-      tell("지금은 결제할 수 없어요. 잠시 뒤에 다시 해 주세요.")
+      tell(t("billing.closed"))
     else if failed(store)
-      tell("결제하지 못했어요. 잠시 후 다시 시도해 주세요.")
+      tell(t("billing.failed"))
     else
       startPurchase()
   action startReady
@@ -171,7 +171,7 @@ component MyCheckout
     match account
       case some(a)
         if a.id == ""
-          tell("결제하지 못했어요. 잠시 후 다시 시도해 주세요.")
+          tell(t("billing.failed"))
         else
           send bought = purchase(itemId=itemId, accountToken=a.id)
       case none
@@ -234,23 +234,23 @@ component MyLegalLinks
   view
     row gap=16 padding="12px 24px 0 24px" display="flex" align-items="center"
       link href=path("terms", "termsOfService") testId=`${testId}-terms`
-        text "이용약관" color="push.t2" class=c1 text-decoration="underline"
+        text t("billing.terms") color="push.t2" class=c1 text-decoration="underline"
       link href="https://push.devcyjoon.tech/paid-terms" testId=`${testId}-paid`
-        text "유료 서비스 이용약관" color="push.t2" class=c1 text-decoration="underline"
+        text t("my.paidTerms") color="push.t2" class=c1 text-decoration="underline"
       link href=path("terms", "privacyPolicy") testId=`${testId}-privacy`
-        text "개인정보 처리방침" color="push.t2" class=c1 text-decoration="underline"
+        text t("my.privacy") color="push.t2" class=c1 text-decoration="underline"
 
 component MyRefundNotice
   props
     testId: string
   view
     column gap=8 padding="12px 24px 0 24px" display="flex" flex-direction="column"
-      text "쓰기 시작한 크레딧과 사용량은 청약철회가 안 돼요. 환불은 App Store나 support@push.devcyjoon.tech로 요청해 주세요." color="push.t3" class=c1 testId=`${testId}-notice`
+      text t("billing.refundNotice") color="push.t3" class=c1 testId=`${testId}-notice`
       row gap=16 display="flex" align-items="center"
         link href="https://push.devcyjoon.tech/paid-terms" testId=`${testId}-paid`
-          text "유료 서비스 이용약관" color="push.t2" class=c1 text-decoration="underline"
+          text t("my.paidTerms") color="push.t2" class=c1 text-decoration="underline"
         link href=path("terms", "privacyPolicy") testId=`${testId}-privacy`
-          text "개인정보 처리방침" color="push.t2" class=c1 text-decoration="underline"
+          text t("my.privacy") color="push.t2" class=c1 text-decoration="underline"
 
 fn itemOf(items: ItemDetails[], id: string): option<ItemDetails> = first(items.filter(i => i.itemId == id))
 
@@ -308,18 +308,18 @@ component MyUsage
             text t("common.retry")
       else if not current(billing)
         column align-items="center" padding="40px 24px" display="flex" flex-direction="column" testId="usage-loading"
-          progress aria-label="사용량을 불러오는 중이에요"
+          progress aria-label=t("billing.usage.loading")
       else
         if billing.hasUsage
           column margin="16px 20px 0 20px" padding="18px 16px" gap=10 background-color="push.bg2" class=radiusCard display="flex" flex-direction="column"
             row display="flex" align-items="baseline" justify-content="space-between"
               text billing.percentText class=h1 font-size="2.125rem" line-height="2.5rem" letter-spacing=-1.02 font-variant-numeric="tabular-nums" testId="usage-percent"
               text billing.planLine color="push.t3" class=c1 testId="usage-plan"
-            column height=6 border-radius=3 background-color="push.fill2" overflow="hidden" role="progressbar" aria-valuenow=billing.percent aria-valuemin=0 aria-valuemax=100 aria-label="이번 달 사용량" testId="usage-track"
+            column height=6 border-radius=3 background-color="push.fill2" overflow="hidden" role="progressbar" aria-valuenow=billing.percent aria-valuemin=0 aria-valuemax=100 aria-label=t("billing.usage.thisMonth") testId="usage-track"
               column height=6 border-radius=3 background-color="push.ac" width=billing.percentText
             text billing.amountText color="push.t3" class=c1 font-variant-numeric="tabular-nums" testId="usage-amount"
           if billing.bots.length > 0
-            MyTitle(label="Bot별")
+            MyTitle(label=t("billing.usage.byBot"))
             MyGroup()
               for b, i in billing.bots key=b.name
                 column display="flex" flex-direction="column"
@@ -330,8 +330,8 @@ component MyUsage
                     text `${b.used} · ${b.percent}` color="push.t2" class=b2 font-variant-numeric="tabular-nums"
         else
           column align-items="center" gap=8 padding="60px 24px" display="flex" flex-direction="column" testId="usage-empty"
-            text "이번 달 사용량이 없어요" class=b1 color="push.t2" text-align="center"
-            text "플랜을 시작하면 사용량이 여기에 보여요." class=b2 color="push.t3" text-align="center"
+            text t("billing.usage.empty") class=b1 color="push.t2" text-align="center"
+            text t("billing.usage.emptyBody") class=b2 color="push.t3" text-align="center"
         MyTitle(label=t("usage.byPeriod"))
         row gap=8 padding="0 20px 8px 20px" display="flex"
           button press=pickDay padding="8px 16px" border-radius=999 background-color=(period == "day" ? "push.acSoft" : "push.fill") testId="usage-period-day"
@@ -347,7 +347,7 @@ component MyUsage
               text t("common.retry")
         else if not current(usage)
           column align-items="center" padding="24px" display="flex" flex-direction="column" testId="usage-period-loading"
-            progress aria-label="사용량을 불러오는 중이에요"
+            progress aria-label=t("billing.usage.loading")
         else if not usage.hasUsage
           column align-items="center" gap=8 padding="24px" display="flex" flex-direction="column" testId="usage-period-empty"
             text t("usage.empty") class=b1 color="push.t2" text-align="center"
@@ -381,9 +381,9 @@ component MyUsage
           MyNote(text=billing.topupText, testId="usage-topup")
         MyRefundNotice(testId="usage-refund")
         column padding="16px 20px 0 20px" display="flex" flex-direction="column"
-          MyCheckout(scope=scope, itemId="push.bot.credits.topup", plan=billing.plan, open=billing.open, disabled=(not billing.credits.buyable), ready=hasItem(items, "push.bot.credits.topup"), label="크레딧 구매", testId="usage-credits", done=reload, notify=notify, retryProducts=retryPrices)
+          MyCheckout(scope=scope, itemId="push.bot.credits.topup", plan=billing.plan, open=billing.open, disabled=(not billing.credits.buyable), ready=hasItem(items, "push.bot.credits.topup"), label=t("billing.buyCredits"), testId="usage-credits", done=reload, notify=notify, retryProducts=retryPrices)
             column min-height=52 padding="8px 16px" gap=2 align-items="center" justify-content="center" background-color="push.fill" class=radiusCard display="flex" flex-direction="column" box-sizing="border-box"
-              text "크레딧 구매" class=button color="push.t1"
+              text t("billing.buyCredits") class=button color="push.t1"
               text billing.credits.priceText class=c1 color="push.t2" testId="usage-credits-price"
         MyPurchaseTerms(terms=billing.credits.terms, testId="usage-credit-terms")
         MyLegalLinks(testId="usage-legal")
@@ -434,7 +434,7 @@ component MyPlan
                 text t("common.retry")
           else if not current(plans)
             column align-items="center" padding="40px 24px" display="flex" flex-direction="column" testId="plan-loading"
-              progress aria-label="플랜을 불러오는 중이에요"
+              progress aria-label=t("billing.plan.loading")
           else if plans.plan != ""
             text plans.header class=h2 text-align="center" white-space="pre-line" padding="10px 24px 16px 24px" testId="plan-header"
             MyRefundNotice(testId="plan-refund")
@@ -446,9 +446,9 @@ component MyPlan
               MyCheckout(scope=scope, itemId=cardAt(plans, 2).itemId, plan=plans.plan, open=plans.open, disabled=(not cardAt(plans, 2).buyable), ready=hasItem(items, cardAt(plans, 2).itemId), label=cardAt(plans, 2).key, testId=`plan-${cardAt(plans, 2).key}`, done=reload, notify=notify, retryProducts=retryPrices)
                 MyPlanCardView(p=cardAt(plans, 2))
             column margin="12px 20px 0 20px" display="flex" flex-direction="column"
-              MyCheckout(scope=scope, itemId="push.bot.credits.topup", plan=plans.plan, open=plans.open, disabled=(not plans.credits.buyable), ready=hasItem(items, "push.bot.credits.topup"), label="크레딧 구매", testId="plan-credits", done=reload, notify=notify, retryProducts=retryPrices)
+              MyCheckout(scope=scope, itemId="push.bot.credits.topup", plan=plans.plan, open=plans.open, disabled=(not plans.credits.buyable), ready=hasItem(items, "push.bot.credits.topup"), label=t("billing.buyCredits"), testId="plan-credits", done=reload, notify=notify, retryProducts=retryPrices)
                 row min-height=56 padding="0 16px" gap=12 align-items="center" background-color="push.bg2" class=radiusCard display="flex"
-                  text "크레딧 구매" flex=1 class=b2 font-weight=700 color="push.t1"
+                  text t("billing.buyCredits") flex=1 class=b2 font-weight=700 color="push.t1"
                   text plans.credits.priceText class=c1 color="push.t2" testId="plan-credits-price"
                   Chevron(size=18, color="push.t3")
             if plans.noticeTitle != ""
@@ -457,21 +457,21 @@ component MyPlan
                 text plans.noticeBody color="push.t2" class=b2 testId="plan-notice-body"
                 if plans.manageUrl != ""
                   link href=plans.manageUrl testId="plan-manage"
-                    text "구독 관리 열기" color="push.acText" class=b2 font-weight=700
+                    text t("billing.manageSubscription") color="push.acText" class=b2 font-weight=700
             if plans.subscriptionTerms.length > 0
               MyPurchaseTerms(terms=plans.subscriptionTerms, testId="plan-subscription-terms")
             MyPurchaseTerms(terms=plans.credits.terms, testId="plan-credit-terms")
             MyLegalLinks(testId="plan-legal")
             column margin="12px 20px 0 20px" display="flex" flex-direction="column"
-              MyCheckout(scope=scope, itemId="", plan=plans.plan, open=true, disabled=false, ready=true, label="구매 항목 복원", testId="plan-restore", done=reload, notify=notify, retryProducts=retryPrices)
+              MyCheckout(scope=scope, itemId="", plan=plans.plan, open=true, disabled=false, ready=true, label=t("billing.restore"), testId="plan-restore", done=reload, notify=notify, retryProducts=retryPrices)
                 row min-height=44 padding="0 16px" align-items="center" justify-content="center" display="flex"
-                  text "구매 항목 복원" class=b2 color="push.t2"
+                  text t("billing.restore") class=b2 color="push.t2"
       if plans.footer == "upgrade"
         column padding="14px 16px 6px 16px" display="flex" flex-direction="column"
-          MyCheckout(scope=scope, itemId="push.bot.ultra.monthly", plan=plans.plan, open=plans.open, disabled=(not cardAt(plans, 0).buyable), ready=hasItem(items, "push.bot.ultra.monthly"), label="ULTRA로 업그레이드", testId="plan-upgrade", done=reload, notify=notify, retryProducts=retryPrices)
+          MyCheckout(scope=scope, itemId="push.bot.ultra.monthly", plan=plans.plan, open=plans.open, disabled=(not cardAt(plans, 0).buyable), ready=hasItem(items, "push.bot.ultra.monthly"), label=t("billing.upgradeUltra"), testId="plan-upgrade", done=reload, notify=notify, retryProducts=retryPrices)
             row min-height=52 padding="0 16px" align-items="center" justify-content="center" background-color="push.ac" class=radiusCard display="flex"
-              text "ULTRA로 업그레이드" class=button color="push.onFill"
+              text t("billing.upgradeUltra") class=button color="push.onFill"
       else if plans.footer == "ultraActive"
         column padding="14px 16px 6px 16px" display="flex" flex-direction="column"
           row min-height=52 padding="0 16px" align-items="center" justify-content="center" background-color="push.ac" class=radiusCard display="flex" opacity=0.4 aria-disabled=true testId="plan-ultra-active"
-            text "지금 ULTRA를 쓰고 있어요" class=button color="push.onFill"
+            text t("billing.ultraActive") class=button color="push.onFill"
