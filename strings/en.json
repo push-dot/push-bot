@@ -94,5 +94,14 @@
   "agenda.action.finish": "Finish",
   "agenda.action.stop": "Stop",
   "agenda.action.reopen": "Reopen",
-  "agenda.actionFailed": "We couldn't process that"
+  "agenda.actionFailed": "We couldn't process that",
+  "usage.byPeriod": "By period",
+  "usage.byModel": "By model",
+  "usage.period.day": "Day",
+  "usage.period.week": "Week",
+  "usage.period.month": "Month",
+  "usage.empty": "No usage in this period",
+  "usage.tokens": "In {input} · out {output}",
+  "usage.csv": "Export CSV",
+  "usage.csvFailed": "Couldn't export usage"
 }

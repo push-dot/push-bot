@@ -2,11 +2,67 @@ use serde_json::{json, Value as Json};
 
 use crate::app::flow::{api, Got, Need, Next};
 use crate::app::steps::{Fetch, Fetched};
-use crate::shared::infra::http::{data, Method, Options};
+use crate::shared::api::errors::{malformed_failure, ApiFailure};
+use crate::shared::infra::http::{data, with_status, Method, Options};
 use crate::shared::utils::text::encode_uri_component;
 
 pub fn get_profile() -> Fetch {
     Fetch::new(Method::Get, "me/profile")
+}
+
+fn usage_query(bucket: &str, from: &str, to: &str, tz: &str) -> Vec<(String, String)> {
+    vec![
+        ("bucket".into(), bucket.into()),
+        ("from".into(), from.into()),
+        ("to".into(), to.into()),
+        ("tz".into(), tz.into()),
+    ]
+}
+
+pub fn usage_summary_request(bucket: &str, from: &str, to: &str, tz: &str) -> (Method, String, Options) {
+    (
+        Method::Get,
+        "ai/usage/summary".into(),
+        Options {
+            query: usage_query(bucket, from, to, tz),
+            ..Options::default()
+        },
+    )
+}
+
+pub fn usage_csv_request(bucket: &str, from: &str, to: &str, tz: &str, path: &str) -> (Method, String, Options) {
+    let mut query = usage_query(bucket, from, to, tz);
+    query.push(("format".into(), "csv".into()));
+    (
+        Method::Get,
+        "ai/usage/summary".into(),
+        Options {
+            query,
+            body_to: Some(path.into()),
+            ..Options::default()
+        },
+    )
+}
+
+pub fn usage_summary_next(bucket: &str, from: &str, to: &str, tz: &str) -> Next {
+    let (method, path, options) = usage_summary_request(bucket, from, to, tz);
+    Next::Need(Need::Api(method, path, options))
+}
+
+pub fn usage_csv_next(bucket: &str, from: &str, to: &str, tz: &str, path: &str) -> Next {
+    let (method, path, options) = usage_csv_request(bucket, from, to, tz, path);
+    Next::Need(Need::Api(method, path, options))
+}
+
+pub fn usage_summary_response(got: Got) -> Result<(u16, Option<Json>), ApiFailure> {
+    match got {
+        Got::Api(result) => result.and_then(|response| with_status(&response)),
+        _ => Err(malformed_failure(0)),
+    }
+}
+
+pub fn usage_csv_written(got: Got) -> bool {
+    matches!(got, Got::Api(Ok(response)) if (200..300).contains(&response.status) && response.body_written().is_some())
 }
 
 pub fn get_settings() -> Fetch {

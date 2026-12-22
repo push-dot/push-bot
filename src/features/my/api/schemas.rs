@@ -1,7 +1,52 @@
 use serde_json::Value as Json;
 
-use crate::features::my::Career;
+use crate::features::my::{Career, UsageBucket, UsageModel, UsageSummary};
 use crate::shared::api::contract::read::{flag, list, list_counted, opt_number, opt_text, text};
+
+fn usage_model(v: &Json) -> Option<UsageModel> {
+    let object = v.as_object()?;
+    Some(UsageModel {
+        model: object.get("model")?.as_str()?.to_string(),
+        input_tokens: object.get("inputTokens")?.as_f64()?,
+        output_tokens: object.get("outputTokens")?.as_f64()?,
+        settled_micro_credits: object.get("settledMicroCredits")?.as_f64()?,
+    })
+}
+
+fn usage_bucket(v: &Json) -> Option<(UsageBucket, usize)> {
+    let object = v.as_object()?;
+    let start = object.get("start")?.as_str()?.to_string();
+    let settled_micro_credits = object.get("settledMicroCredits")?.as_f64()?;
+    let write_off_micro_credits = object.get("writeOffMicroCredits")?.as_f64()?;
+    let total_micro_credits = object.get("totalMicroCredits")?.as_f64()?;
+    object.get("models")?.as_array()?;
+    let (models, dropped) = list_counted(object.get("models"), usage_model);
+    Some((
+        UsageBucket {
+            start,
+            models,
+            settled_micro_credits,
+            write_off_micro_credits,
+            total_micro_credits,
+        },
+        dropped,
+    ))
+}
+
+pub fn usage_summary(v: &Json) -> Option<UsageSummary> {
+    let items = v.get("buckets")?.as_array()?;
+    let mut summary = UsageSummary::default();
+    for item in items {
+        match usage_bucket(item) {
+            Some((bucket, dropped)) => {
+                summary.buckets.push(bucket);
+                summary.dropped += dropped;
+            }
+            None => summary.dropped += 1,
+        }
+    }
+    Some(summary)
+}
 
 pub fn careers(v: &Json) -> Vec<Career> {
     list(v.get("careers"), |c| {
@@ -25,6 +70,49 @@ pub fn tenure(v: &Json) -> Option<f64> {
 
 pub fn has_avatar(v: &Json) -> bool {
     v.get("avatarUrl").and_then(Json::as_str).is_some_and(|a| !a.is_empty())
+}
+
+#[cfg(test)]
+mod usage_tests {
+    use serde_json::json;
+
+    use super::usage_summary;
+
+    #[test]
+    fn a_summary_needs_a_buckets_array() {
+        assert!(usage_summary(&json!({})).is_none());
+        assert!(usage_summary(&json!({ "buckets": {} })).is_none());
+        assert!(usage_summary(&json!({ "buckets": [] })).is_some());
+    }
+
+    #[test]
+    fn a_broken_bucket_or_model_is_dropped_and_counted() {
+        let summary = usage_summary(&serde_json::json!({
+            "buckets": [
+                {
+                    "start": "2026-12-01T00:00:00Z",
+                    "models": [
+                        { "model": "gpt-5", "inputTokens": 1, "outputTokens": 2, "settledMicroCredits": 3 },
+                        { "model": "broken", "inputTokens": "many" }
+                    ],
+                    "settledMicroCredits": 3,
+                    "writeOffMicroCredits": 0,
+                    "totalMicroCredits": 3
+                },
+                {
+                    "start": "2026-12-02T00:00:00Z",
+                    "models": "not a list",
+                    "settledMicroCredits": 0,
+                    "writeOffMicroCredits": 0,
+                    "totalMicroCredits": 0
+                }
+            ]
+        }))
+        .expect("a summary");
+        assert_eq!(summary.buckets.len(), 1);
+        assert_eq!(summary.buckets[0].models.len(), 1);
+        assert_eq!(summary.dropped, 2);
+    }
 }
 
 pub fn on(v: &Json, name: &str) -> bool {

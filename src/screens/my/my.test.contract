@@ -2,6 +2,8 @@ fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
 answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
 answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "PRO", "usage": "사용량 42%", "toneKey": "friendly", "accessKey": "AUTO", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": "2개"}
 answer source meBilling with {"plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "topupText": "", "open": true, "bots": [{"name": "이력서 Bot", "used": "200 크레딧", "percent": "30%"}], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
+answer source meUsage with {"hasUsage": true, "buckets": [{"label": "2026.07", "totalText": "1,000 크레딧"}, {"label": "2026.08", "totalText": "500 크레딧"}], "models": [{"model": "gpt-5", "creditsText": "900 크레딧", "inputTokens": "1,000", "outputTokens": "2,000"}, {"model": "claude-opus-5-5", "creditsText": "600 크레딧", "inputTokens": "300", "outputTokens": "400"}]}
+answer source meUsageCsv with {"ok": true, "path": "app:/cache/share/usage.csv", "name": "usage.csv", "errorTitle": "", "errorBody": ""}
 answer source mePlans with {"header": "Push 업그레이드하기", "plan": "PRO", "open": true, "footer": "upgrade", "noticeTitle": "", "noticeBody": "", "manageUrl": "", "subscriptionTerms": ["PRO와 ULTRA는 1개월 구독이에요."], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}, "cards": [{"key": "ULTRA", "priceText": "₩149,000 / 1개월 (부가세 포함)", "priceUnavailable": false, "badge": "추천", "current": false, "buyable": true, "itemId": "push.bot.ultra.monthly", "features": ["PRO의 모든 혜택", "PRO의 4배 월간 크레딧"]}, {"key": "PRO", "priceText": "₩44,000 / 1개월 (부가세 포함)", "priceUnavailable": false, "badge": "지금 쓰는 중", "current": true, "buyable": false, "itemId": "push.bot.pro.monthly", "features": ["무료 플랜의 모든 혜택", "무료 플랜의 15배 월간 크레딧", "Push Code 사용"]}, {"key": "FREE", "priceText": "무료", "priceUnavailable": false, "badge": "", "current": false, "buyable": false, "itemId": "", "features": ["기본 사용량"]}]}
 answer source meMemories with {"loaded": true, "items": [{"id": "m1", "text": "서울 근무를 원해요", "ago": "방금", "updatedAt": "2026-12-03T00:00:00Z", "source": ""}, {"id": "m2", "text": "스타트업 선호", "ago": "어제", "updatedAt": "2026-12-02T00:00:00Z", "source": ""}]}
 answer source meEditMemory with {"ok": true, "error": "", "updatedAt": "2026-12-03T00:00:00Z", "conflict": false, "serverText": "", "serverUpdatedAt": ""}
@@ -110,6 +112,75 @@ test "usage: zero spent still shows 0 and the full allowance"
   expect text "usage-percent" == "0%"
   expect text "usage-amount" == "0 / 1,500 크레딧"
   expect tree missing "usage-bot-0"
+
+test "usage: period buckets and per-model totals come from the summary"
+  locale "ko-KR"
+  tap "tab-my"
+  clock data
+  tap "my-usage"
+  clock settle
+  clock data
+  expect text "usage-bucket-0" == "2026.071,000 크레딧"
+  expect text "usage-bucket-1" == "2026.08500 크레딧"
+  expect text "usage-model-0" == "gpt-5입력 1,000 · 출력 2,000900 크레딧"
+  expect text "usage-model-1" == "claude-opus-5-5입력 300 · 출력 400600 크레딧"
+
+test "usage: an empty period says so"
+  answer source meUsage with {"hasUsage": false, "buckets": [], "models": []}
+  tap "tab-my"
+  clock data
+  tap "my-usage"
+  clock settle
+  clock data
+  expect tree has "usage-period-empty"
+  expect tree missing "usage-bucket-0"
+
+test "usage: a failed summary says so and retries"
+  fail source meUsage
+  tap "tab-my"
+  clock data
+  tap "my-usage"
+  clock settle
+  clock data
+  expect tree has "usage-period-failed"
+  tap "usage-period-retry"
+  clock data
+  expect tree has "usage-period-failed"
+  answer source meUsage with {"hasUsage": true, "buckets": [{"label": "2026.07", "totalText": "1,000 크레딧"}], "models": [{"model": "gpt-5", "creditsText": "900 크레딧", "inputTokens": "1,000", "outputTokens": "2,000"}]}
+  clock data
+  expect tree has "usage-model-0"
+  expect tree missing "usage-period-failed"
+
+test "usage: changing the period asks the summary again"
+  pass source meUsage
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/ai/usage/summary" with 200 {"data": {"buckets": []}}
+  tap "tab-my"
+  clock data
+  tap "my-usage"
+  clock settle
+  clock data
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/ai/usage/summary" times == 1
+  tap "usage-period-day"
+  clock data
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/ai/usage/summary" times == 2
+  tap "usage-period-week"
+  clock data
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/ai/usage/summary" times == 3
+
+test "usage: CSV export sends the chosen period and device zone"
+  answer source exactTime with {"utcOffset": 540, "timeZone": "Asia/Seoul"}
+  tap "tab-my"
+  clock data
+  tap "my-usage"
+  clock settle
+  clock data
+  tap "usage-period-week"
+  clock data
+  tap "usage-csv"
+  clock data
+  expect sent meUsageCsv times == 1
+  expect sent meUsageCsv.0 == "week"
+  expect sent meUsageCsv.1 == "Asia/Seoul"
 
 test "the plan page marks the current plan and offers ULTRA"
   tap "tab-my"

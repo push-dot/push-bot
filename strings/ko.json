@@ -95,5 +95,14 @@
   "agenda.action.finish": "끝내기",
   "agenda.action.stop": "멈추기",
   "agenda.action.reopen": "다시 열기",
-  "agenda.actionFailed": "처리하지 못했어요"
+  "agenda.actionFailed": "처리하지 못했어요",
+  "usage.byPeriod": "기간별",
+  "usage.byModel": "모델별",
+  "usage.period.day": "일",
+  "usage.period.week": "주",
+  "usage.period.month": "월",
+  "usage.empty": "이 기간에는 사용량이 없어요",
+  "usage.tokens": "입력 {input} · 출력 {output}",
+  "usage.csv": "CSV로 내보내기",
+  "usage.csvFailed": "사용량을 내보내지 못했어요"
 }
