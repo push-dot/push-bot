@@ -263,6 +263,7 @@ fn view_of(name: &str, version: A2uiVersion) -> crate::features::a2ui::SurfaceVi
         interactive: true,
         busy: false,
         newest_result: String::new(),
+        language: "ko".into(),
     })
 }
 

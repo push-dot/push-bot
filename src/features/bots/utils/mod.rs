@@ -2,6 +2,7 @@ mod agenda_title;
 mod bot;
 mod create;
 mod errors;
+mod localized;
 mod notice;
 mod optimistic;
 mod palette;

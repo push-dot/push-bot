@@ -1,9 +1,9 @@
+use std::borrow::Cow;
 use std::fmt::Write as _;
 
+use super::localized::{self, Slot};
 use super::palette::{color_of, palette_of, Palette};
-use crate::features::bots::constants::{
-    BOT_SUFFIX, DAY, FAILED_LINE, HOURS_AGO, LIVE_POLL_MS, MINUTES_AGO, MONTH, NOW, ROW_TIME_DAY_MS, ROW_TIME_HOUR_MS, ROW_TIME_MINUTE_MS, YESTERDAY,
-};
+use crate::features::bots::constants::{BOT_SUFFIX, LIVE_POLL_MS, ROW_TIME_DAY_MS, ROW_TIME_HOUR_MS, ROW_TIME_MINUTE_MS};
 use crate::shared::api::contract::{self as c, BotColor, BotKind};
 use crate::shared::utils::text::keep_hangul_words;
 use crate::shared::utils::time::{Local, Zone};
@@ -28,20 +28,20 @@ impl MascotState {
         }
     }
 
-    fn label(self) -> &'static str {
+    fn label(self, language: &str) -> &'static str {
         match self {
-            MascotState::Help => "확인 필요",
-            MascotState::Done => "완료 안 읽음",
-            MascotState::Work => "작업 중",
-            MascotState::Think => "생각 중",
-            MascotState::Idle => "대기",
+            MascotState::Help => localized::mascot_help(language),
+            MascotState::Done => localized::mascot_done(language),
+            MascotState::Work => localized::mascot_work(language),
+            MascotState::Think => localized::mascot_think(language),
+            MascotState::Idle => localized::mascot_idle(language),
         }
     }
 
-    fn spoken(self) -> &'static str {
+    fn spoken(self, language: &str) -> &'static str {
         match self {
-            MascotState::Done => "완료, 안 읽음",
-            other => other.label(),
+            MascotState::Done => localized::mascot_done_spoken(language),
+            other => other.label(language),
         }
     }
 }
@@ -130,41 +130,51 @@ pub fn mascot_of(activity: &Activity, failed: bool, unread: bool) -> MascotState
     }
 }
 
-fn line_of(bot: &Bot) -> &str {
+fn line_of<'a>(language: &str, bot: &'a Bot) -> Cow<'a, str> {
     match &bot.activity {
-        Activity::Waiting { card_title } => card_title,
-        Activity::Working { label } => label,
-        Activity::Thinking { label: Some(label) } if !label.is_empty() => label,
-        Activity::Idle if bot.failed => FAILED_LINE,
-        _ => &bot.last_preview,
+        Activity::Waiting { card_title } => Cow::Borrowed(card_title),
+        Activity::Working { label } => Cow::Borrowed(label),
+        Activity::Thinking { label: Some(label) } if !label.is_empty() => Cow::Borrowed(label),
+        Activity::Idle if bot.failed => Cow::Borrowed(localized::row_failed(language)),
+        _ => Cow::Borrowed(&bot.last_preview),
     }
 }
 
 const NUMBER_ROOM: usize = 24;
 
-fn number_line(value: impl std::fmt::Display, suffix: &str) -> String {
-    let mut out = String::with_capacity(NUMBER_ROOM + suffix.len());
-    let _ = write!(out, "{value}{suffix}");
-    out
-}
-
-pub fn row_time(at: &Local, now: &Local) -> String {
+pub fn row_time(language: &str, at: &Local, now: &Local) -> String {
     let diff = (now.ms - at.ms).max(0.0);
     if diff < ROW_TIME_MINUTE_MS {
-        return NOW.into();
+        return localized::now(language).into();
     }
     if diff < ROW_TIME_HOUR_MS {
-        return number_line((diff / ROW_TIME_MINUTE_MS).floor(), MINUTES_AGO);
+        let mut out = String::with_capacity(NUMBER_ROOM);
+        localized::push_template(
+            &mut out,
+            localized::minutes_ago(language),
+            &[("n", Slot::Number((diff / ROW_TIME_MINUTE_MS).floor()))],
+        );
+        return out;
     }
     if diff < ROW_TIME_DAY_MS {
-        return number_line((diff / ROW_TIME_HOUR_MS).floor(), HOURS_AGO);
+        let mut out = String::with_capacity(NUMBER_ROOM);
+        localized::push_template(
+            &mut out,
+            localized::hours_ago(language),
+            &[("n", Slot::Number((diff / ROW_TIME_HOUR_MS).floor()))],
+        );
+        return out;
     }
     if diff < 2.0 * ROW_TIME_DAY_MS {
-        return YESTERDAY.into();
+        return localized::yesterday(language).into();
     }
-    let mut out = String::with_capacity(3 * NUMBER_ROOM + MONTH.len() + DAY.len() + 7);
+    let mut out = String::with_capacity(3 * NUMBER_ROOM + 16);
     if at.year == now.year {
-        let _ = write!(out, "{}{MONTH}{}{DAY}", at.month, at.day);
+        localized::push_template(
+            &mut out,
+            localized::month_day(language),
+            &[("m", Slot::Number(at.month as f64)), ("d", Slot::Number(at.day as f64))],
+        );
     } else {
         let _ = write!(out, "{}. {}. {}.", at.year, at.month, at.day);
     }
@@ -188,16 +198,17 @@ pub struct BotRow {
     pub palette: Palette,
 }
 
-fn a11y_of(bot: &Bot, mascot: MascotState, line: &str, time: &str) -> String {
+fn a11y_of(language: &str, bot: &Bot, mascot: MascotState, line: &str, time: &str) -> String {
     if bot.kind == BotKind::Push {
-        let label = mascot.label();
+        let label = mascot.label(language);
         let mut out = String::with_capacity(bot.name.len() + 2 + label.len());
         out.push_str(&bot.name);
         out.push_str(", ");
-        out.push_str(label);
+        out.push_str(&label);
         return out;
     }
-    let parts = [mascot.spoken(), line, time];
+    let spoken = mascot.spoken(language);
+    let parts = [spoken, line, time];
     let mut capacity = bot.name.len() + BOT_SUFFIX.len();
     for part in parts {
         if !part.is_empty() {
@@ -216,13 +227,14 @@ fn a11y_of(bot: &Bot, mascot: MascotState, line: &str, time: &str) -> String {
     out
 }
 
-pub fn bot_row(bot: &Bot, now: &Local) -> BotRow {
+pub fn bot_row(language: &str, bot: &Bot, now: &Local) -> BotRow {
+    localized::warm(language);
     let mascot = mascot_of(&bot.activity, bot.failed, bot.unread);
     let read_mascot = mascot_of(&bot.activity, bot.failed, false);
-    let line = line_of(bot);
-    let time = row_time(&bot.last_activity_at, now);
-    let read_a11y = a11y_of(bot, read_mascot, line, &time);
-    let a11y = a11y_of(bot, mascot, line, &time);
+    let line = line_of(language, bot);
+    let time = row_time(language, &bot.last_activity_at, now);
+    let read_a11y = a11y_of(language, bot, read_mascot, &line, &time);
+    let a11y = a11y_of(language, bot, mascot, &line, &time);
     BotRow {
         id: bot.id.clone(),
         name: bot.name.clone(),
@@ -232,7 +244,7 @@ pub fn bot_row(bot: &Bot, now: &Local) -> BotRow {
         read_mascot,
         read_a11y,
         a11y,
-        line: keep_hangul_words(line),
+        line: keep_hangul_words(&line),
         time,
         muted: bot.muted,
         revision: bot.revision,
@@ -246,11 +258,11 @@ pub struct HomeView {
     pub companies: Vec<BotRow>,
 }
 
-pub fn home_view(bots: &[Bot], now: &Local) -> HomeView {
+pub fn home_view(language: &str, bots: &[Bot], now: &Local) -> HomeView {
     let mut companies = Vec::with_capacity(bots.len());
-    companies.extend(bots.iter().filter(|b| b.kind != BotKind::Push).map(|b| bot_row(b, now)));
+    companies.extend(bots.iter().filter(|b| b.kind != BotKind::Push).map(|b| bot_row(language, b, now)));
     HomeView {
-        push: bots.iter().find(|b| b.kind == BotKind::Push).map(|b| bot_row(b, now)),
+        push: bots.iter().find(|b| b.kind == BotKind::Push).map(|b| bot_row(language, b, now)),
         companies,
     }
 }

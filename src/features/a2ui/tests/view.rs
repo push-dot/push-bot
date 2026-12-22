@@ -19,6 +19,7 @@ fn input_of(card: CardInput) -> ViewInput {
         interactive: true,
         busy: false,
         newest_result: String::new(),
+        language: "ko".into(),
     }
 }
 

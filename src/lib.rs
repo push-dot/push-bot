@@ -310,7 +310,8 @@ impl DataSource for PushBot {
         match source {
             "termsDocument" => Ok(features::terms::terms_document(args)),
             "siteActions" => Ok(shapes::ContractValue::to_value(&shapes::SiteActions { enabled: SITE_ACTIONS_ENABLED })),
-            _ => features::a2ui::answer(source, args).unwrap_or_else(|| Err(DataError::UnknownSource(source.into()))),
+            _ => features::a2ui::answer(shared::infra::language::app_language(&self.0.app), source, args)
+                .unwrap_or_else(|| Err(DataError::UnknownSource(source.into()))),
         }
     }
 

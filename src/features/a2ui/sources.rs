@@ -354,7 +354,7 @@ fn flag(args: &[Value], at: usize) -> bool {
 
 pub const SOURCES: [&str; 3] = ["a2uiView", "a2uiPreviewFrame", "a2uiPreviewAnswered"];
 
-pub fn answer(source: &str, args: &[Value]) -> Option<Result<Value, DataError>> {
+pub fn answer(language: &str, source: &str, args: &[Value]) -> Option<Result<Value, DataError>> {
     Some(match source {
         "a2uiView" => {
             let edits = args.get(3).and_then(Vec::<shapes::A2uiEdit>::from_value).unwrap_or_default();
@@ -368,6 +368,7 @@ pub fn answer(source: &str, args: &[Value]) -> Option<Result<Value, DataError>> 
                 interactive: flag(args, 4),
                 busy: flag(args, 5),
                 newest_result: text(args, 6),
+                language: language.into(),
             };
             Ok(view(&surface_view(&input)).to_value())
         }
