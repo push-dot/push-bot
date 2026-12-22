@@ -942,7 +942,7 @@
   "chat.quickStart.hub.action": "Start polishing",
   "chat.quickStart.exp.label": "Build experience",
   "chat.quickStart.exp.title": "What experience should we build?",
-  "chat.quickStart.exp.description": "This fills a gap from the gap analysis.",
+  "chat.quickStart.exp.description": "Build an experience to add to your resume.",
   "chat.quickStart.exp.action": "Plan a project",
   "chat.quickStart.exp.custom": "Enter my own",
   "chat.quickStart.reply.label": "Draft a reply",
