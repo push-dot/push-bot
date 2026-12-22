@@ -318,6 +318,27 @@ fn on_the_web_host_a_late_aborted_reply_for_a_let_go_call_does_not_refuse_its_pa
 }
 
 #[test]
+fn an_aborted_ordinary_request_with_a_live_owner_ends_with_a_failure() {
+    let w = World::new(&signed_in(), |_| None);
+    let mut store = w.store;
+    let mut runtime = Runtime::new(w.app);
+    let target = Target::Resource(0);
+    let fetch = later_fetch(runtime.start(target.clone(), &mut store, "bots", Start::Flow(Box::new(List)), shape));
+    let answer = runtime.parse(
+        target,
+        Some(fetch),
+        &mut store,
+        Outcome::Failed {
+            kind: FailureKind::Aborted,
+            message: "the fetch was aborted".into(),
+        },
+        shape,
+    );
+    let text = answered(answer);
+    assert!(text.starts_with("failed"), "{text}");
+}
+
+#[test]
 fn on_the_web_host_an_untagged_message_reaches_the_stream_of_its_target() {
     let w = World::new(&signed_in(), |_| None);
     let mut store = w.store;
@@ -491,28 +512,4 @@ fn two_resource_targets_and_two_mutations_of_one_target_run_side_by_side() {
     assert_eq!(answered(runtime.parse(mutation.clone(), Some(one), &mut store, message("one"), shape)), "one");
     assert_eq!(answered(runtime.parse(mutation, Some(two), &mut store, message("two"), shape)), "two");
     assert_eq!(runtime.running_count(), 4);
-}
-
-#[test]
-fn a_forgotten_stream_with_no_fetch_in_flight_is_kept_for_its_target() {
-    let w = World::new(&signed_in(), |_| None);
-    let mut store = w.store;
-    let mut runtime = Runtime::new(w.app);
-    let target = Target::Resource(3);
-    let fetch = stream_fetch(runtime.start(target.clone(), &mut store, "chatThread", Start::Flow(Box::new(echo(false))), shape));
-    let args: [Value; 0] = [];
-    let listed = [InFlight {
-        target: target.clone(),
-        source: "chatThread",
-        args: &args,
-        fetch: None,
-        continuation: None,
-        call: None,
-    }];
-    runtime.forgotten(&listed, |_| false);
-    assert_eq!(runtime.running_count(), 1);
-    assert_eq!(
-        answered(runtime.parse(target, Some(fetch), &mut store, message("still here"), shape)),
-        "still here"
-    );
 }

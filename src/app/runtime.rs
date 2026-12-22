@@ -34,7 +34,6 @@ struct Running {
     target: Target,
     task: Task,
     source: String,
-    args: String,
     held: Option<bool>,
     more: Vec<Request>,
     stream_fetch: Option<u64>,
@@ -77,6 +76,11 @@ impl Runtime {
         self
     }
 
+    #[cfg(test)]
+    pub fn running_count(&self) -> usize {
+        self.running.len()
+    }
+
     fn cancel_where(&mut self, gone: impl Fn(&Running) -> bool) -> Vec<u64> {
         let (cancelled, kept): (Vec<Running>, Vec<Running>) = std::mem::take(&mut self.running).into_iter().partition(|r| gone(r));
         self.running = kept;
@@ -106,18 +110,6 @@ impl Runtime {
         start: Start,
         shape: impl Fn(&str, Reply) -> Result<Value, DataError>,
     ) -> Result<Answer, DataError> {
-        self.start_with_args(target, store, source, &[], start, shape)
-    }
-
-    pub fn start_with_args(
-        &mut self,
-        target: Target,
-        store: &mut Store,
-        source: &str,
-        args: &[Value],
-        start: Start,
-        shape: impl Fn(&str, Reply) -> Result<Value, DataError>,
-    ) -> Result<Answer, DataError> {
         match start {
             Start::Now(value) => Ok(Answer::Now(value)),
             Start::Flow(flow) => {
@@ -134,7 +126,6 @@ impl Runtime {
                     target,
                     task,
                     source: source.into(),
-                    args: format!("{args:?}"),
                     held: None,
                     more: vec![],
                     stream_fetch: None,
@@ -186,11 +177,6 @@ impl Runtime {
         }
     }
 
-    #[cfg(test)]
-    pub fn running_count(&self) -> usize {
-        self.running.len()
-    }
-
     pub fn more(&mut self, target: Target) -> Vec<Request> {
         self.running
             .iter_mut()
@@ -208,15 +194,6 @@ impl Runtime {
         shape: impl Fn(&str, Reply) -> Result<Value, DataError>,
     ) -> Result<Option<Answer>, DataError> {
         if fetch.is_some_and(|fetch| self.cancelled_streams.contains(&fetch)) {
-            return Ok(None);
-        }
-        if matches!(
-            outcome,
-            Outcome::Failed {
-                kind: FailureKind::Aborted,
-                ..
-            }
-        ) {
             return Ok(None);
         }
         let outcome = match self.collect(target, fetch, outcome) {
@@ -336,12 +313,7 @@ impl Runtime {
     }
 
     pub fn forgotten(&mut self, in_flight: &[InFlight<'_>], kept: impl Fn(&Target) -> bool) {
-        let asked = |r: &Running, f: &InFlight<'_>| {
-            f.target == r.target
-                && (f.fetch.is_some_and(|x| r.task.owns(x))
-                    || (f.fetch.is_none() && f.source == r.source && format!("{:?}", f.args) == r.args)
-                    || f.continuation == Some(r.task.id()))
-        };
+        let asked = |r: &Running, f: &InFlight<'_>| f.target == r.target && (f.fetch.is_some_and(|x| r.task.owns(x)) || f.continuation == Some(r.task.id()));
         let live = |r: &Running| kept(&r.target) || in_flight.iter().any(|f| asked(r, f));
         let gone: Vec<u64> = self.running.iter().filter(|r| !live(r)).map(|r| r.task.id()).collect();
         self.cancel_where(|r| gone.contains(&r.task.id()));

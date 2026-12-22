@@ -112,75 +112,47 @@
     "calls": [
       {
         "source": "chatBot",
-        "args": [
-          "b 1"
-        ]
+        "args": ["b 1"]
       },
       {
         "source": "chatConsent",
-        "args": [
-          "b 1",
-          0
-        ]
+        "args": ["b 1", 0]
       },
       {
         "source": "chatMatches",
-        "args": [
-          "b 1",
-          "서류"
-        ]
+        "args": ["b 1", "서류"]
       },
       {
         "source": "chatCredits",
-        "args": [
-          "b 1",
-          true,
-          true
-        ]
+        "args": ["b 1", true, true]
       },
       {
         "source": "chatCredits",
-        "args": [
-          "b 1",
-          false,
-          true
-        ]
+        "args": ["b 1", false, true]
       },
       {
         "source": "chatConvert",
-        "args": [
-          "f1"
-        ]
+        "args": ["f1"]
       },
       {
         "source": "chatConvert",
-        "args": [
-          "f2"
-        ]
+        "args": ["f2"]
       },
       {
         "source": "chatChips",
-        "args": [
-          "push"
-        ]
+        "args": ["push"]
       },
       {
         "source": "chatChips",
-        "args": [
-          "company"
-        ]
+        "args": ["company"]
       },
       {
         "source": "chatPostingLink",
-        "args": [
-          "p 1"
-        ]
+        "args": ["p 1"]
       },
       {
         "source": "chatCopiedLink",
-        "args": [
-          "b 1"
-        ]
+        "args": ["b 1"]
       }
     ],
     "requests": [
@@ -433,38 +405,23 @@
     "calls": [
       {
         "source": "chatQuick",
-        "args": [
-          "b1",
-          "fit"
-        ]
+        "args": ["b1", "fit"]
       },
       {
         "source": "chatQuick",
-        "args": [
-          "b1",
-          "boost"
-        ]
+        "args": ["b1", "boost"]
       },
       {
         "source": "chatQuick",
-        "args": [
-          "b1",
-          "status"
-        ]
+        "args": ["b1", "status"]
       },
       {
         "source": "chatQuick",
-        "args": [
-          "b1",
-          "reply"
-        ]
+        "args": ["b1", "reply"]
       },
       {
         "source": "chatQuick",
-        "args": [
-          "b1",
-          "deadline"
-        ]
+        "args": ["b1", "deadline"]
       }
     ],
     "requests": [
@@ -518,12 +475,8 @@
         "listLabel": "공고",
         "docLabel": "",
         "custom": "",
-        "segments": [
-          "북마크 2"
-        ],
-        "empties": [
-          ""
-        ],
+        "segments": ["북마크 2"],
+        "empties": [""],
         "items": [
           {
             "id": "p1",
@@ -627,14 +580,8 @@
         "listLabel": "",
         "docLabel": "",
         "custom": "",
-        "segments": [
-          "진행 중 1",
-          "전체 1"
-        ],
-        "empties": [
-          "",
-          ""
-        ],
+        "segments": ["진행 중 1", "전체 1"],
+        "empties": ["", ""],
         "items": [
           {
             "id": "a1",
@@ -757,27 +704,19 @@
     "calls": [
       {
         "source": "@mentions",
-        "args": [
-          "안녕"
-        ]
+        "args": ["안녕"]
       },
       {
         "source": "@mentions",
-        "args": [
-          "안녕 @"
-        ]
+        "args": ["안녕 @"]
       },
       {
         "source": "@mentions",
-        "args": [
-          "안녕 @토"
-        ]
+        "args": ["안녕 @토"]
       },
       {
         "source": "@mentions",
-        "args": [
-          "안녕 @없는"
-        ]
+        "args": ["안녕 @없는"]
       }
     ],
     "requests": [
@@ -880,92 +819,47 @@
     "calls": [
       {
         "source": "chatAttach",
-        "args": [
-          "b1",
-          "app:/tmp/picked/1.pdf",
-          "이력서.pdf",
-          "application/pdf",
-          3
-        ]
+        "args": ["b1", "app:/tmp/picked/1.pdf", "이력서.pdf", "application/pdf", 3]
       },
       {
         "source": "chatAttach",
-        "args": [
-          "b1",
-          "app:/tmp/picked/2.exe",
-          "a.exe",
-          "",
-          3
-        ]
+        "args": ["b1", "app:/tmp/picked/2.exe", "a.exe", "", 3]
       },
       {
         "source": "chatMention",
-        "args": [
-          "b1",
-          "posting",
-          "p1",
-          "토스 백엔드",
-          "이거 봐줘 @토"
-        ]
+        "args": ["b1", "posting", "p1", "토스 백엔드", "이거 봐줘 @토"]
       },
       {
         "source": "chatMention",
-        "args": [
-          "b1",
-          "file",
-          "d1",
-          "이력서",
-          "@"
-        ]
+        "args": ["b1", "file", "d1", "이력서", "@"]
       },
       {
         "source": "chatStaged",
-        "args": [
-          "b1",
-          0
-        ]
+        "args": ["b1", 0]
       },
       {
         "source": "chatUnstage",
-        "args": [
-          "b1",
-          "posting-p1"
-        ]
+        "args": ["b1", "posting-p1"]
       },
       {
         "source": "chatStaged",
-        "args": [
-          "b1",
-          1
-        ]
+        "args": ["b1", 1]
       },
       {
         "source": "chatDraftAdd",
-        "args": [
-          "b1",
-          "첫째 자료"
-        ]
+        "args": ["b1", "첫째 자료"]
       },
       {
         "source": "chatDraftAdd",
-        "args": [
-          "b1",
-          "둘째 자료"
-        ]
+        "args": ["b1", "둘째 자료"]
       },
       {
         "source": "chatDraftTake",
-        "args": [
-          "b1",
-          "안녕"
-        ]
+        "args": ["b1", "안녕"]
       },
       {
         "source": "chatDraftTake",
-        "args": [
-          "b1",
-          "그대로"
-        ]
+        "args": ["b1", "그대로"]
       },
       {
         "source": "chatOpenReview",
@@ -993,15 +887,11 @@
       },
       {
         "source": "chatReview",
-        "args": [
-          "b1"
-        ]
+        "args": ["b1"]
       },
       {
         "source": "chatReview",
-        "args": [
-          "b2"
-        ]
+        "args": ["b2"]
       }
     ],
     "requests": [],
@@ -1186,37 +1076,23 @@
     "calls": [
       {
         "source": "chatPickList",
-        "args": [
-          "b1"
-        ]
+        "args": ["b1"]
       },
       {
         "source": "chatChangeOpen",
-        "args": [
-          "b1",
-          "이력서"
-        ]
+        "args": ["b1", "이력서"]
       },
       {
         "source": "chatChange",
-        "args": [
-          "b1",
-          "menu"
-        ]
+        "args": ["b1", "menu"]
       },
       {
         "source": "chatChange",
-        "args": [
-          "b1",
-          "docs"
-        ]
+        "args": ["b1", "docs"]
       },
       {
         "source": "chatChange",
-        "args": [
-          "b1",
-          "bookmarks"
-        ]
+        "args": ["b1", "bookmarks"]
       }
     ],
     "requests": [
@@ -1343,35 +1219,23 @@
     "calls": [
       {
         "source": "chatCopiedLink",
-        "args": [
-          "b1"
-        ]
+        "args": ["b1"]
       },
       {
         "source": "chatReadClipboard",
-        "args": [
-          "b1",
-          "link"
-        ]
+        "args": ["b1", "link"]
       },
       {
         "source": "chatCopiedLink",
-        "args": [
-          "b1"
-        ]
+        "args": ["b1"]
       },
       {
         "source": "chatReadClipboard",
-        "args": [
-          "b1",
-          "gap"
-        ]
+        "args": ["b1", "gap"]
       },
       {
         "source": "chatCopiedLink",
-        "args": [
-          "b1"
-        ]
+        "args": ["b1"]
       }
     ],
     "requests": [],
@@ -1473,47 +1337,33 @@
         "args": [
           {
             "source": "chatMentionLists",
-            "args": [
-              "b1"
-            ]
+            "args": ["b1"]
           },
           {
             "source": "chatMentionLists",
-            "args": [
-              "b1"
-            ]
+            "args": ["b1"]
           },
           {
             "source": "chatMentionLists",
-            "args": [
-              "b1"
-            ]
+            "args": ["b1"]
           }
         ]
       },
       {
         "source": "@advance",
-        "args": [
-          30000
-        ]
+        "args": [30000]
       },
       {
         "source": "@mentions",
-        "args": [
-          "@토"
-        ]
+        "args": ["@토"]
       },
       {
         "source": "@advance",
-        "args": [
-          1
-        ]
+        "args": [1]
       },
       {
         "source": "@mentions",
-        "args": [
-          "@"
-        ]
+        "args": ["@"]
       }
     ],
     "requests": [
@@ -1832,17 +1682,11 @@
     "calls": [
       {
         "source": "chatConsent",
-        "args": [
-          "b1",
-          0
-        ]
+        "args": ["b1", 0]
       },
       {
         "source": "chatDraftAdd",
-        "args": [
-          "b1",
-          "첫째 자료"
-        ]
+        "args": ["b1", "첫째 자료"]
       },
       {
         "source": "chatOpenReview",
@@ -1858,9 +1702,7 @@
       },
       {
         "source": "@mentions",
-        "args": [
-          "@"
-        ]
+        "args": ["@"]
       },
       {
         "source": "@clearSession",
@@ -1868,22 +1710,15 @@
       },
       {
         "source": "chatDraftTake",
-        "args": [
-          "b1",
-          ""
-        ]
+        "args": ["b1", ""]
       },
       {
         "source": "chatReview",
-        "args": [
-          "b1"
-        ]
+        "args": ["b1"]
       },
       {
         "source": "@mentions",
-        "args": [
-          "@"
-        ]
+        "args": ["@"]
       }
     ],
     "requests": [
@@ -2013,24 +1848,15 @@
     "calls": [
       {
         "source": "chatThread",
-        "args": [
-          "b1",
-          0
-        ]
+        "args": ["b1", 0]
       },
       {
         "source": "chatSend",
-        "args": [
-          "b1",
-          "검토해 줘"
-        ]
+        "args": ["b1", "검토해 줘"]
       },
       {
         "source": "chatThread",
-        "args": [
-          "b1",
-          1
-        ]
+        "args": ["b1", 1]
       },
       {
         "source": "@push",
@@ -2080,10 +1906,7 @@
       },
       {
         "source": "chatThread",
-        "args": [
-          "b1",
-          2
-        ]
+        "args": ["b1", 2]
       },
       {
         "source": "@push",
@@ -2239,7 +2062,7 @@
           {
             "id": "local-1",
             "messageId": "",
-            "kind": "sending",
+            "kind": "user",
             "text": "검토해 줘",
             "errorCode": "",
             "retryable": true,
@@ -2366,12 +2189,12 @@
         "awaiting": false,
         "creditsOut": false,
         "failed": false,
-        "unaccepted": true,
-        "acceptInMs": 15000,
+        "unaccepted": false,
+        "acceptInMs": -1,
         "retrying": false,
         "rereadMs": 0,
         "rereadKey": 0,
-        "diagnosticsPending": false,
+        "diagnosticsPending": true,
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 1,
@@ -2382,7 +2205,7 @@
           {
             "id": "local-1",
             "messageId": "",
-            "kind": "sending",
+            "kind": "user",
             "text": "검토해 줘",
             "errorCode": "",
             "retryable": true,
@@ -2555,12 +2378,12 @@
         "awaiting": false,
         "creditsOut": false,
         "failed": false,
-        "unaccepted": true,
-        "acceptInMs": 15000,
+        "unaccepted": false,
+        "acceptInMs": -1,
         "retrying": false,
         "rereadMs": 0,
         "rereadKey": 0,
-        "diagnosticsPending": false,
+        "diagnosticsPending": true,
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 2,
@@ -2571,7 +2394,7 @@
           {
             "id": "local-1",
             "messageId": "",
-            "kind": "sending",
+            "kind": "user",
             "text": "검토해 줘",
             "errorCode": "",
             "retryable": true,
@@ -2744,12 +2567,12 @@
         "awaiting": false,
         "creditsOut": false,
         "failed": false,
-        "unaccepted": true,
-        "acceptInMs": 15000,
+        "unaccepted": false,
+        "acceptInMs": -1,
         "retrying": false,
         "rereadMs": 0,
         "rereadKey": 0,
-        "diagnosticsPending": false,
+        "diagnosticsPending": true,
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 3,
@@ -2760,7 +2583,7 @@
           {
             "id": "local-1",
             "messageId": "",
-            "kind": "sending",
+            "kind": "user",
             "text": "검토해 줘",
             "errorCode": "",
             "retryable": true,
@@ -2995,12 +2818,12 @@
         "awaiting": false,
         "creditsOut": false,
         "failed": false,
-        "unaccepted": true,
-        "acceptInMs": 15000,
+        "unaccepted": false,
+        "acceptInMs": -1,
         "retrying": false,
         "rereadMs": 0,
         "rereadKey": 0,
-        "diagnosticsPending": false,
+        "diagnosticsPending": true,
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 4,
@@ -3011,7 +2834,7 @@
           {
             "id": "local-1",
             "messageId": "",
-            "kind": "sending",
+            "kind": "user",
             "text": "검토해 줘",
             "errorCode": "",
             "retryable": true,
@@ -3246,12 +3069,12 @@
         "awaiting": false,
         "creditsOut": false,
         "failed": false,
-        "unaccepted": true,
-        "acceptInMs": 15000,
+        "unaccepted": false,
+        "acceptInMs": -1,
         "retrying": false,
         "rereadMs": 0,
         "rereadKey": 0,
-        "diagnosticsPending": false,
+        "diagnosticsPending": true,
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 4,
@@ -3265,7 +3088,7 @@
           {
             "id": "local-1",
             "messageId": "",
-            "kind": "sending",
+            "kind": "user",
             "text": "검토해 줘",
             "errorCode": "",
             "retryable": true,
@@ -3500,12 +3323,12 @@
         "awaiting": false,
         "creditsOut": false,
         "failed": false,
-        "unaccepted": true,
-        "acceptInMs": 15000,
+        "unaccepted": false,
+        "acceptInMs": -1,
         "retrying": false,
         "rereadMs": 0,
         "rereadKey": 0,
-        "diagnosticsPending": false,
+        "diagnosticsPending": true,
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 6,
@@ -3551,24 +3374,15 @@
     "calls": [
       {
         "source": "chatThread",
-        "args": [
-          "b1",
-          0
-        ]
+        "args": ["b1", 0]
       },
       {
         "source": "chatSend",
-        "args": [
-          "b1",
-          "공고 봐 줘"
-        ]
+        "args": ["b1", "공고 봐 줘"]
       },
       {
         "source": "chatThread",
-        "args": [
-          "b1",
-          1
-        ]
+        "args": ["b1", 1]
       },
       {
         "source": "@push",
@@ -3583,10 +3397,7 @@
       },
       {
         "source": "chatThread",
-        "args": [
-          "b1",
-          2
-        ]
+        "args": ["b1", 2]
       },
       {
         "source": "@push",
@@ -3836,7 +3647,7 @@
           {
             "id": "local-1",
             "messageId": "",
-            "kind": "sending",
+            "kind": "user",
             "text": "공고 봐 줘",
             "errorCode": "",
             "retryable": true,
@@ -3963,12 +3774,12 @@
         "awaiting": false,
         "creditsOut": false,
         "failed": false,
-        "unaccepted": true,
-        "acceptInMs": 15000,
+        "unaccepted": false,
+        "acceptInMs": -1,
         "retrying": false,
         "rereadMs": 0,
         "rereadKey": 0,
-        "diagnosticsPending": false,
+        "diagnosticsPending": true,
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 1,
@@ -4014,24 +3825,15 @@
     "calls": [
       {
         "source": "chatThread",
-        "args": [
-          "b1",
-          0
-        ]
+        "args": ["b1", 0]
       },
       {
         "source": "chatSend",
-        "args": [
-          "b1",
-          "계속"
-        ]
+        "args": ["b1", "계속"]
       },
       {
         "source": "chatThread",
-        "args": [
-          "b1",
-          1
-        ]
+        "args": ["b1", 1]
       },
       {
         "source": "@push",
@@ -4055,10 +3857,7 @@
       },
       {
         "source": "chatThread",
-        "args": [
-          "b1",
-          2
-        ]
+        "args": ["b1", 2]
       },
       {
         "source": "@push",
@@ -4073,10 +3872,7 @@
       },
       {
         "source": "chatThread",
-        "args": [
-          "b1",
-          3
-        ]
+        "args": ["b1", 3]
       }
     ],
     "requests": [
@@ -4237,7 +4033,7 @@
           {
             "id": "local-1",
             "messageId": "",
-            "kind": "sending",
+            "kind": "user",
             "text": "계속",
             "errorCode": "",
             "retryable": true,
@@ -4364,12 +4160,12 @@
         "awaiting": false,
         "creditsOut": false,
         "failed": false,
-        "unaccepted": true,
-        "acceptInMs": 15000,
+        "unaccepted": false,
+        "acceptInMs": -1,
         "retrying": false,
         "rereadMs": 0,
         "rereadKey": 0,
-        "diagnosticsPending": false,
+        "diagnosticsPending": true,
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 1,
@@ -4380,7 +4176,7 @@
           {
             "id": "local-1",
             "messageId": "",
-            "kind": "sending",
+            "kind": "user",
             "text": "계속",
             "errorCode": "",
             "retryable": true,
@@ -4507,12 +4303,12 @@
         "awaiting": false,
         "creditsOut": false,
         "failed": false,
-        "unaccepted": true,
-        "acceptInMs": 15000,
+        "unaccepted": false,
+        "acceptInMs": -1,
         "retrying": false,
         "rereadMs": 0,
         "rereadKey": 0,
-        "diagnosticsPending": false,
+        "diagnosticsPending": true,
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 1,
@@ -4526,7 +4322,7 @@
           {
             "id": "local-1",
             "messageId": "",
-            "kind": "sending",
+            "kind": "user",
             "text": "계속",
             "errorCode": "",
             "retryable": true,
@@ -4653,71 +4449,22 @@
         "awaiting": false,
         "creditsOut": false,
         "failed": false,
-        "unaccepted": true,
-        "acceptInMs": 15000,
+        "unaccepted": false,
+        "acceptInMs": -1,
         "retrying": false,
         "rereadMs": 0,
         "rereadKey": 0,
-        "diagnosticsPending": false,
+        "diagnosticsPending": true,
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 2,
         "eventSeq": 1
       },
       {
-        "rows": [
-          {
-            "id": "local-1",
-            "messageId": "",
-            "kind": "sending",
-            "text": "계속",
-            "errorCode": "",
-            "retryable": true,
-            "retry": false,
-            "retryTurn": "",
-            "blocks": [],
-            "paragraphs": [],
-            "sources": [],
-            "surfaceKind": "",
-            "url": "",
-            "marked": {
-              "parts": [
-                {
-                  "text": "계⁠속",
-                  "bold": false,
-                  "route": "",
-                  "mark": 0,
-                  "code": false
-                }
-              ]
-            },
-            "live": false,
-            "card": [],
-            "toolAction": null,
-            "handover": null,
-            "tool": null,
-            "evidence": null,
-            "undo": "",
-            "label": "",
-            "sessionId": "",
-            "codeStatus": "",
-            "repoLabel": "",
-            "vault": {
-              "flow": "",
-              "kind": "",
-              "requestId": "",
-              "status": "",
-              "title": "",
-              "site": "",
-              "note": "",
-              "refused": false,
-              "identity": false
-            }
-          }
-        ],
-        "running": true,
-        "status": "생각 중",
-        "mascot": "think",
+        "rows": [],
+        "running": false,
+        "status": "",
+        "mascot": "idle",
         "link": "closed",
         "delayMs": 0,
         "refresh": false,
@@ -4729,17 +4476,17 @@
         "sending": false,
         "flushable": false,
         "stopError": "",
-        "elapsed": 0,
+        "elapsed": -1,
         "consent": false,
         "awaiting": false,
         "creditsOut": false,
         "failed": false,
-        "unaccepted": true,
-        "acceptInMs": 15000,
+        "unaccepted": false,
+        "acceptInMs": -1,
         "retrying": false,
         "rereadMs": 0,
         "rereadKey": 0,
-        "diagnosticsPending": false,
+        "diagnosticsPending": true,
         "lastEventAt": 0,
         "lastByteAt": 0,
         "byteSeq": 0,
@@ -4791,24 +4538,15 @@
     "calls": [
       {
         "source": "chatThread",
-        "args": [
-          "b1",
-          0
-        ]
+        "args": ["b1", 0]
       },
       {
         "source": "chatSend",
-        "args": [
-          "b1",
-          "서류 봐 줘"
-        ]
+        "args": ["b1", "서류 봐 줘"]
       },
       {
         "source": "chatThread",
-        "args": [
-          "b1",
-          1
-        ]
+        "args": ["b1", 1]
       },
       {
         "source": "@push",
@@ -4824,16 +4562,11 @@
       },
       {
         "source": "chatGrant",
-        "args": [
-          "b1"
-        ]
+        "args": ["b1"]
       },
       {
         "source": "chatThread",
-        "args": [
-          "b1",
-          2
-        ]
+        "args": ["b1", 2]
       },
       {
         "source": "@push",
@@ -5096,7 +4829,7 @@
           {
             "id": "local-1",
             "messageId": "",
-            "kind": "sending",
+            "kind": "user",
             "text": "서류 봐 줘",
             "errorCode": "",
             "retryable": true,
@@ -5223,12 +4956,12 @@
         "awaiting": false,
         "creditsOut": false,
         "failed": false,
-        "unaccepted": true,
+        "unaccepted": false,
         "acceptInMs": -1,
         "retrying": false,
         "rereadMs": 0,
         "rereadKey": 0,
-        "diagnosticsPending": false,
+        "diagnosticsPending": true,
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 1,
@@ -5262,24 +4995,15 @@
     "calls": [
       {
         "source": "chatThread",
-        "args": [
-          "b1",
-          0
-        ]
+        "args": ["b1", 0]
       },
       {
         "source": "chatSend",
-        "args": [
-          "b1",
-          "이전 계정"
-        ]
+        "args": ["b1", "이전 계정"]
       },
       {
         "source": "chatThread",
-        "args": [
-          "b1",
-          1
-        ]
+        "args": ["b1", 1]
       },
       {
         "source": "@clearSession",
@@ -5291,24 +5015,15 @@
       },
       {
         "source": "chatThread",
-        "args": [
-          "b1",
-          0
-        ]
+        "args": ["b1", 0]
       },
       {
         "source": "chatSend",
-        "args": [
-          "b1",
-          "다음 계정"
-        ]
+        "args": ["b1", "다음 계정"]
       },
       {
         "source": "chatThread",
-        "args": [
-          "b1",
-          1
-        ]
+        "args": ["b1", 1]
       },
       {
         "source": "@deliver",
@@ -5322,9 +5037,7 @@
       },
       {
         "source": "chatFlush",
-        "args": [
-          "b1"
-        ]
+        "args": ["b1"]
       },
       {
         "source": "@push",
@@ -5685,7 +5398,7 @@
           {
             "id": "local-1",
             "messageId": "",
-            "kind": "sending",
+            "kind": "user",
             "text": "다음 계정",
             "errorCode": "",
             "retryable": true,
@@ -5812,12 +5525,12 @@
         "awaiting": false,
         "creditsOut": false,
         "failed": false,
-        "unaccepted": true,
-        "acceptInMs": 15000,
+        "unaccepted": false,
+        "acceptInMs": -1,
         "retrying": false,
         "rereadMs": 0,
         "rereadKey": 0,
-        "diagnosticsPending": false,
+        "diagnosticsPending": true,
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 1,
@@ -5862,24 +5575,15 @@
     "calls": [
       {
         "source": "chatThread",
-        "args": [
-          "b1",
-          0
-        ]
+        "args": ["b1", 0]
       },
       {
         "source": "chatSend",
-        "args": [
-          "b1",
-          "해 줘"
-        ]
+        "args": ["b1", "해 줘"]
       },
       {
         "source": "chatThread",
-        "args": [
-          "b1",
-          1
-        ]
+        "args": ["b1", 1]
       },
       {
         "source": "@push",
@@ -5892,9 +5596,7 @@
       },
       {
         "source": "chatStop",
-        "args": [
-          "b1"
-        ]
+        "args": ["b1"]
       },
       {
         "source": "@push",
@@ -6050,7 +5752,7 @@
           {
             "id": "local-1",
             "messageId": "",
-            "kind": "sending",
+            "kind": "user",
             "text": "해 줘",
             "errorCode": "",
             "retryable": true,
@@ -6177,12 +5879,12 @@
         "awaiting": false,
         "creditsOut": false,
         "failed": false,
-        "unaccepted": true,
-        "acceptInMs": 15000,
+        "unaccepted": false,
+        "acceptInMs": -1,
         "retrying": false,
         "rereadMs": 0,
         "rereadKey": 0,
-        "diagnosticsPending": false,
+        "diagnosticsPending": true,
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 1,
@@ -6193,7 +5895,7 @@
           {
             "id": "local-1",
             "messageId": "",
-            "kind": "sending",
+            "kind": "user",
             "text": "해 줘",
             "errorCode": "",
             "retryable": true,
@@ -6368,8 +6070,8 @@
         "awaiting": false,
         "creditsOut": false,
         "failed": false,
-        "unaccepted": true,
-        "acceptInMs": 15000,
+        "unaccepted": false,
+        "acceptInMs": -1,
         "retrying": false,
         "rereadMs": 0,
         "rereadKey": 0,
@@ -6384,7 +6086,7 @@
           {
             "id": "local-1",
             "messageId": "",
-            "kind": "sending",
+            "kind": "user",
             "text": "해 줘",
             "errorCode": "",
             "retryable": true,
@@ -6559,8 +6261,8 @@
         "awaiting": false,
         "creditsOut": false,
         "failed": false,
-        "unaccepted": true,
-        "acceptInMs": 15000,
+        "unaccepted": false,
+        "acceptInMs": -1,
         "retrying": false,
         "rereadMs": 0,
         "rereadKey": 0,
@@ -6610,34 +6312,19 @@
     "calls": [
       {
         "source": "chatThread",
-        "args": [
-          "b1",
-          0
-        ]
+        "args": ["b1", 0]
       },
       {
         "source": "chatAttach",
-        "args": [
-          "b1",
-          "app:/tmp/picked/1.pdf",
-          "이력서.pdf",
-          "application/pdf",
-          3
-        ]
+        "args": ["b1", "app:/tmp/picked/1.pdf", "이력서.pdf", "application/pdf", 3]
       },
       {
         "source": "chatSend",
-        "args": [
-          "b1",
-          "봐 줘"
-        ]
+        "args": ["b1", "봐 줘"]
       },
       {
         "source": "chatThread",
-        "args": [
-          "b1",
-          1
-        ]
+        "args": ["b1", 1]
       }
     ],
     "requests": [
@@ -6922,9 +6609,7 @@
         "body": {
           "data": {
             "id": "c1",
-            "fields": [
-              "headline"
-            ],
+            "fields": ["headline"],
             "undone": false,
             "createdAt": "2026-12-01T00:00:00Z"
           }
@@ -6937,9 +6622,7 @@
         "body": {
           "data": {
             "id": "c2",
-            "fields": [
-              "skills"
-            ],
+            "fields": ["skills"],
             "undone": true,
             "createdAt": "2026-12-01T00:00:00Z"
           }
@@ -7005,32 +6688,19 @@
     "calls": [
       {
         "source": "profileChanges",
-        "args": [
-          [
-            "c1",
-            "c2",
-            "c3",
-            "c4"
-          ]
-        ]
+        "args": [["c1", "c2", "c3", "c4"]]
       },
       {
         "source": "undoProfileChange",
-        "args": [
-          "c1"
-        ]
+        "args": ["c1"]
       },
       {
         "source": "undoProfileChange",
-        "args": [
-          "c2"
-        ]
+        "args": ["c2"]
       },
       {
         "source": "undoProfileChange",
-        "args": [
-          "c4"
-        ]
+        "args": ["c4"]
       }
     ],
     "requests": [

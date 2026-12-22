@@ -650,7 +650,7 @@ impl Session {
             _ => None,
         };
         if let (Some(local), Some((id, text, masked))) = (local, user_message) {
-            let mine = self.sending_id == local && self.sending.is_some();
+            let mine = self.sending_id == local && (self.sending.is_some() || self.accepted.contains(local));
             if !mine {
                 self.on_action(action, now);
                 return;
@@ -668,6 +668,13 @@ impl Session {
             self.state.liveness.slow = false;
             self.state.liveness.last_lost_read_at = 0.0;
             return;
+        }
+        if let (Some(local), ChatAction::Frame(event)) = (local, &action) {
+            let mine = self.sending_id == local && self.sending.is_some();
+            let keepalive = matches!(&event.frame, Frame::Notice { text } if text.is_empty());
+            if mine && !keepalive && event.turn.is_some() {
+                self.accept_sending(local, now, Some(200));
+            }
         }
         self.on_action(action, now);
     }

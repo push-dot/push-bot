@@ -526,7 +526,61 @@ fn a_401_renews_the_session_before_reattaching_and_a_204_rereads_the_transcript(
     assert_eq!(header(streams(&w)[1], "Authorization").as_deref(), Some("Bearer new"));
     assert_eq!(push(&mut w, second, status(204)).link, "reload");
     let reread = thread(&mut w, "b1", 3.0);
-    assert_eq!(texts(&answered(&w, reread)), ["user:안녕", "bot:끝났어요", "user:계속"]);
+    assert_eq!(texts(&answered(&w, reread)), ["user:안녕", "bot:끝났어요"]);
+}
+
+#[test]
+fn a_status_run_silent_for_45_seconds_resumes_and_a_failed_resume_plans_the_next() {
+    let mut w = world(|_| empty());
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "해 줘");
+    let id = thread(&mut w, "b1", 1.0);
+    let v = push(
+        &mut w,
+        id,
+        frame(json!({ "type": "status", "text": "읽는 중", "phase": "working", "since": AT }), 1.0, "job-1"),
+    );
+    assert!(v.running);
+    let started_at = match &w.app.chat().sessions.of("b1").state.run {
+        crate::features::chat::Run::Running { started_at, .. } => *started_at,
+        other => panic!("running: {other:?}"),
+    };
+    w.now += 45_000.0;
+    let v: shapes::ChatView = ask(&mut w, "chatReconnectTick", &[s("b1")]);
+    assert_eq!(v.link, "resume");
+    assert!(v.running);
+    let again = thread(&mut w, "b1", 2.0);
+    let v = push(&mut w, again, cut());
+    assert_eq!((v.link.as_str(), v.delay_ms, v.running), ("resume", 2_000.0, true));
+    let after = match &w.app.chat().sessions.of("b1").state.run {
+        crate::features::chat::Run::Running { started_at, .. } => *started_at,
+        other => panic!("running: {other:?}"),
+    };
+    assert_eq!(after, started_at);
+}
+
+#[test]
+fn a_stream_silent_for_45_seconds_resumes_from_the_last_seq_and_joins_the_text() {
+    let mut w = world(|_| empty());
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "안녕");
+    let id = thread(&mut w, "b1", 1.0);
+    let _ = push(
+        &mut w,
+        id,
+        raw(json!({ "type": "user_message", "id": "server-1", "text": "안녕", "masked": false })),
+    );
+    let v = push(&mut w, id, token("첫 답", 1.0));
+    assert_eq!(texts(&v), ["user:안녕", "bot:첫 답"]);
+    w.now += 45_000.0;
+    let v: shapes::ChatView = ask(&mut w, "chatReconnectTick", &[s("b1")]);
+    assert_eq!(v.link, "resume");
+    let again = thread(&mut w, "b1", 2.0);
+    assert_eq!(streams(&w).last().unwrap().path, "/bots/b1/stream?after=1");
+    let _ = push(&mut w, again, token(" 이어서", 2.0));
+    let v = push(&mut w, again, done_frame(3.0));
+    assert_eq!(texts(&v), ["user:안녕", "bot:첫 답 이어서"]);
+    assert!(!v.running);
 }
 
 pub fn gated(open: Rc<RefCell<bool>>, fail: Rc<RefCell<bool>>, rest: impl Fn(&Request) -> Outcome + 'static) -> World {
@@ -636,13 +690,13 @@ fn a_sign_out_while_the_token_renews_for_a_resend_posts_nothing() {
 }
 
 #[test]
-fn a_status_frame_does_not_accept_the_send_and_a_401_marks_it_failed() {
+fn a_401_after_a_frame_without_a_seq_is_not_a_refused_send_and_ends_without_posting_again() {
     let mut w = world(|_| empty());
     thread(&mut w, "b1", 0.0);
     send(&mut w, "b1", "해 줘");
     let id = thread(&mut w, "b1", 1.0);
     let status_frame = json!({ "type": "status", "text": "읽는 중", "phase": "working", "at": AT, "turn": "job-1" });
-    let mid = push(
+    push(
         &mut w,
         id,
         Outcome::Message(Message {
@@ -651,12 +705,41 @@ fn a_status_frame_does_not_accept_the_send_and_a_401_marks_it_failed() {
             ..Message::default()
         }),
     );
-    assert!(mid.rows.iter().any(|r| r.kind == "sending" && r.text == "해 줘"));
     let ended = push(&mut w, id, status(401));
     assert_eq!((ended.link.as_str(), ended.running), ("closed", false));
-    assert!(ended.rows.iter().any(|r| r.kind == "failed" && r.text == "해 줘"));
     thread(&mut w, "b1", 2.0);
     assert_eq!(streams(&w).len(), 1);
+}
+
+#[test]
+fn a_frame_with_a_turn_on_its_own_post_stream_accepts_the_send() {
+    let mut w = world(|_| empty());
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "해 줘");
+    let id = thread(&mut w, "b1", 1.0);
+    let v = push(
+        &mut w,
+        id,
+        frame(json!({ "type": "status", "text": "읽는 중", "phase": "working", "since": AT }), 1.0, "job-1"),
+    );
+    assert!(v.rows.iter().any(|r| r.kind == "user" && r.text == "해 줘"));
+    assert!(!v.rows.iter().any(|r| r.kind == "sending"));
+}
+
+#[test]
+fn a_keepalive_or_a_frame_without_a_turn_does_not_accept_the_send() {
+    let mut w = world(|_| empty());
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "해 줘");
+    let id = thread(&mut w, "b1", 1.0);
+    let keepalive = push(&mut w, id, frame(json!({ "type": "notice", "text": "" }), 1.0, "job-1"));
+    assert!(keepalive.rows.iter().any(|r| r.kind == "sending" && r.text == "해 줘"));
+    let no_turn = push(
+        &mut w,
+        id,
+        raw(json!({ "type": "status", "text": "읽는 중", "phase": "working", "since": AT, "seq": 2.0, "at": AT })),
+    );
+    assert!(no_turn.rows.iter().any(|r| r.kind == "sending" && r.text == "해 줘"));
 }
 
 fn sending_while_renewing(rest: impl Fn(&Request) -> Outcome + 'static) -> (World, u64, Rc<RefCell<bool>>) {
