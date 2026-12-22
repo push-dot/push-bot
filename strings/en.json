@@ -1352,6 +1352,7 @@
   "applications.stage.interview": "Interview",
   "applications.stage.passed": "Passed",
   "applications.stage.rejected": "Rejected",
+  "applications.stage.withdrawn": "Withdrawn",
   "applications.date": "{month}/{day}",
   "vault.note.persistent": "Stored securely",
   "vault.note.ephemeral": "Used once and deleted",
