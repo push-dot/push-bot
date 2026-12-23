@@ -68,7 +68,7 @@ fn a_wrong_top_level_shape_fails_the_whole_read() {
 
 #[test]
 fn the_csv_export_asks_for_csv_and_shares_the_written_file() {
-    let mut world = World::new(&[], |_request| {
+    let mut world = World::new(&[], move |_request| {
         Some(Outcome::Response(Response {
             status: 200,
             headers: vec![(BODY_WRITTEN.into(), "42".into())],
@@ -86,4 +86,46 @@ fn the_csv_export_asks_for_csv_and_shares_the_written_file() {
     assert!(world.calls[0].path.contains("from=2026-11-06"));
     assert!(world.calls[0].path.contains("tz=Asia%2FSeoul"));
     assert!(world.calls[0].path.ends_with("format=csv"));
+}
+
+#[test]
+fn a_period_amount_below_one_credit_still_has_usage() {
+    let bucket = |total: f64, models: serde_json::Value| {
+        json!({"data": {"buckets": [{
+            "start": "2026-12-01T00:00:00Z",
+            "models": models,
+            "settledMicroCredits": total,
+            "writeOffMicroCredits": 0,
+            "totalMicroCredits": total
+        }]}})
+    };
+    let mut world = World::new(&[], move |_request| {
+        Some(reply(
+            200,
+            bucket(
+                2_400.0,
+                json!([{"model": "gpt-5", "inputTokens": 1, "outputTokens": 2, "settledMicroCredits": 2_400}]),
+            ),
+        ))
+    });
+    world.now = NOW;
+    let value = answer(run(&mut world, "meUsage", &[Value::str("month"), Value::str("Asia/Seoul")]));
+    let summary = crate::shapes::MyUsageSummary::from_value(&value).expect("a usage summary");
+    assert!(summary.has_usage);
+    assert_eq!(summary.buckets[0].total_text, "1크레딧 미만");
+    assert_eq!(summary.models[0].credits_text, "1크레딧 미만");
+
+    let mut world = World::new(&[], move |_request| Some(reply(200, bucket(0.0, json!([])))));
+    world.now = NOW;
+    let value = answer(run(&mut world, "meUsage", &[Value::str("month"), Value::str("Asia/Seoul")]));
+    let summary = crate::shapes::MyUsageSummary::from_value(&value).expect("a usage summary");
+    assert!(!summary.has_usage);
+    assert_eq!(summary.buckets[0].total_text, "0 크레딧");
+
+    let mut world = World::new(&[], move |_request| Some(reply(200, json!({"data": {"buckets": []}}))));
+    world.now = NOW;
+    let value = answer(run(&mut world, "meUsage", &[Value::str("month"), Value::str("Asia/Seoul")]));
+    let summary = crate::shapes::MyUsageSummary::from_value(&value).expect("a usage summary");
+    assert!(!summary.has_usage);
+    assert!(summary.buckets.is_empty());
 }

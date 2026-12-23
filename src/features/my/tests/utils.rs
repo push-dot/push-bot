@@ -560,3 +560,19 @@ fn the_invite_sheet_shows_and_shares_the_server_address_and_builds_none() {
     assert!(sheet.contains("text=t(\"invite.shareText\", url=url)"));
     assert!(!sheet.contains("https://"));
 }
+
+#[test]
+fn a_bot_use_below_one_credit_says_so_instead_of_zero() {
+    let billing = BillingLike {
+        monthly_micro_credits: 6_000.0,
+        usage_by_bot: Some(vec![BotUsageWire {
+            id: "b1".into(),
+            name: "이력서 Bot".into(),
+            used_micro_credits: 2_400.0,
+        }]),
+        ..Default::default()
+    };
+    let rows = usage_by_bot("ko", &billing);
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].used, "1크레딧 미만");
+}
