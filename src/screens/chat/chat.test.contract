@@ -459,6 +459,86 @@ test "a failed message stays under the load error when a reopened chat is offlin
   clock data
   expect tree has "chat-error"
   expect tree has "user-failed-local-1"
+  expect layout "chat-error" top >= layout "chat-more" bottom
+  expect layout "chat-retry" bottom <= 956
+  expect layout "user-failed-local-1" top >= layout "chat-error" bottom
+
+test "the offline load error and failed row fit 320 by 568"
+  size 320x568
+  locale "ko-KR"
+  at "/bots/b1"
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    fail "connection lost"
+  type "composer" "네"
+  tap "composer-send"
+  clock data
+  expect tree has "user-failed-local-1"
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "b1", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "Push Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "Push Bot"}, "companies": [], "pollMs": 0, "hasLimit": false, "limitTitle": "", "limitBody": "", "limitRows": [], "companyNames": [], "existing": [], "companyCount": "0"}
+  back
+  clock data
+  clock settle
+  expect tree has "bot-hero"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 500 {"error": {"code": "INTERNAL", "message": "down"}}
+  tap "bot-hero"
+  clock data
+  expect tree has "chat-error"
+  expect tree has "user-failed-local-1"
+  expect layout "chat-error" top >= layout "chat-more" bottom
+  expect layout "chat-retry" bottom <= 568
+  expect layout "user-failed-local-1" top >= layout "chat-error" bottom
+
+test "the offline load error and failed row fit 320 by 568 at the largest text"
+  size 320x568
+  locale "ko-KR"
+  prefer root-font-size "53"
+  at "/bots/b1"
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    fail "connection lost"
+  type "composer" "네"
+  tap "composer-send"
+  clock data
+  expect tree has "user-failed-local-1"
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "b1", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "Push Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "Push Bot"}, "companies": [], "pollMs": 0, "hasLimit": false, "limitTitle": "", "limitBody": "", "limitRows": [], "companyNames": [], "existing": [], "companyCount": "0"}
+  back
+  clock data
+  clock settle
+  expect tree has "bot-hero"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 500 {"error": {"code": "INTERNAL", "message": "down"}}
+  tap "bot-hero"
+  clock data
+  expect tree has "chat-error"
+  expect tree has "user-failed-local-1"
+  expect layout "chat-error" top >= layout "chat-more" bottom
+  expect layout "chat-retry" bottom <= 568
+  expect layout "user-failed-local-1" top >= layout "chat-error" bottom
+
+test "the offline load error and failed row fit 440 by 956 at the largest text"
+  size 440x956
+  locale "ko-KR"
+  prefer root-font-size "53"
+  at "/bots/b1"
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    fail "connection lost"
+  type "composer" "네"
+  tap "composer-send"
+  clock data
+  expect tree has "user-failed-local-1"
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "b1", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "Push Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "Push Bot"}, "companies": [], "pollMs": 0, "hasLimit": false, "limitTitle": "", "limitBody": "", "limitRows": [], "companyNames": [], "existing": [], "companyCount": "0"}
+  back
+  clock data
+  clock settle
+  expect tree has "bot-hero"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 500 {"error": {"code": "INTERNAL", "message": "down"}}
+  tap "bot-hero"
+  clock data
+  expect tree has "chat-error"
+  expect tree has "user-failed-local-1"
+  expect layout "chat-error" top >= layout "chat-more" bottom
+  expect layout "chat-retry" bottom <= 956
+  expect layout "user-failed-local-1" top >= layout "chat-error" bottom
 
 test "a company Bot's menu deletes the Bot after asking, and leaves the chat"
   locale "ko-KR"
