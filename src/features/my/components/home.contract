@@ -55,6 +55,7 @@ component MyHomeLive
   mutation clearedShot as shape Done
   state toast = ""
   state notice = ""
+  state noticeSeq = 0
   state shotError = ""
   state memorySending = false
   derive saveError = match saved { case some(r) => r.error, case none => "" }
@@ -111,6 +112,7 @@ component MyHomeLive
     toast = ""
   action openNotice(kind: string)
     notice = kind
+    noticeSeq = noticeSeq + 1
     showModal(`my-notice-${scope}`)
   action closeNotice
     close(`my-notice-${scope}`)
@@ -193,7 +195,6 @@ component MyHomeLive
               MyRowButton(label=t("my.paidTerms"), first=false, testId="my-paid", press=openNotice("paidTerms"))
               MyRowButton(label=t("my.terms"), first=false, testId="my-terms", press=openNotice("termsOfService"))
               MyRow(label=t("my.licenses"), value="", href=path("terms", "openSourceLicenses"), first=false, bold=false, testId="my-licenses")
-              MyRow(label=t("my.licenses"), value="", href=path("terms", "openSourceLicenses"), first=false, bold=false, testId="my-licenses")
             column margin="12px 20px 0" padding="0 16px" background-color="push.bg2" class=radiusCard display="flex" flex-direction="column"
               button press=pickScreenshot testId="my-support-screenshot" display="flex" flex-direction="row" align-items="center" gap=12 min-height=56
                 text t("my.screenshot") flex=1 class=b1 color="push.t1" text-align="left"
@@ -216,4 +217,4 @@ component MyHomeLive
             text (settings.memoryCoversSaved ? t("my.memory.onBody3") : t("my.memory.onBody3Short")) font-size="0.9375rem" line-height="1.375rem" color="push.t2" testId="memory-on-body-3"
             text t("my.memory.onBody4") font-size="0.9375rem" line-height="1.375rem" color="push.t2" testId="memory-on-body-4"
             column height=1 testId="memory-on-end"
-      NoticeSheet(dialogId=`my-notice-${scope}`, testId="my-notice", title=noticeTitle, lines=[], docKind=noticeDoc, close=closeNotice)
+      NoticeSheet(dialogId=`my-notice-${scope}`, testId="my-notice", title=noticeTitle, lines=[], docKind=noticeDoc, openSeq=noticeSeq, close=closeNotice)

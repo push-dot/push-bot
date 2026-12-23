@@ -54,6 +54,7 @@ component MyAccountScreen
   state aiAgreeFailed = false
   state reopenSheet = ""
   state notice = ""
+  state noticeSeq = 0
   state aiShownOn = false
   state aiShownDate = ""
   derive aiBusy = pending(aiOff) or (current(aiTransfer) and aiTransfer.pending)
@@ -97,6 +98,7 @@ component MyAccountScreen
     toast = ""
   action openMarketingNotice
     notice = "marketingConsent"
+    noticeSeq = noticeSeq + 1
     showModal(`account-notice-${scope}`)
   action closeNotice
     close(`account-notice-${scope}`)
@@ -240,4 +242,4 @@ component MyAccountScreen
           TransferNoticeBody(updated=false, readMore=readAiNotice, prefix="")
       dialog id=`ai-transfer-agree-${scope}` testId="ai-transfer-agree-dialog" width="100%" box-sizing="border-box" cancel=closeAiAgree max-height="100vh"
         ConsentView(failed=aiAgreeFailed, busy=pending(aiAgreed), updated=(current(aiTransfer) and aiTransfer.on and not aiTransfer.valid), agree=agreeAiTransfer, decline=closeAiAgree, readMore=readAiAgree, prefix="")
-      NoticeSheet(dialogId=`account-notice-${scope}`, testId="account-notice", title=noticeTitle, lines=[], docKind=notice, close=closeNotice)
+      NoticeSheet(dialogId=`account-notice-${scope}`, testId="account-notice", title=noticeTitle, lines=[], docKind=notice, openSeq=noticeSeq, close=closeNotice)

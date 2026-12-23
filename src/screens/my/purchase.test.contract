@@ -882,3 +882,12 @@ test "plan notice lines and buttons stay inside the window at the largest text s
   expect layout "plan-info-privacy" height >= 44
   expect layout "plan-info-privacy" left >= layout "root" left
   expect layout "plan-info-privacy" right <= layout "root" right
+
+test "the usage credit line stands directly above the credit button"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "PRO", "monthlyMicroCredits": 9000000, "spentMicroCredits": 4500000}}
+  at "/my/usage"
+  clock data
+  scroll "usage-credits-line"
+  expect layout "usage-credits-line" bottom <= layout "usage-credits" top
+  expect layout "usage-credits" top >= layout "usage-credits-line" bottom

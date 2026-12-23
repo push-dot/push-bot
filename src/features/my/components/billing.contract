@@ -229,39 +229,6 @@ component MyCheckout
       button press=dismiss commandfor=`${testId}-alert-${scope}` command="close" testId=`${testId}-alert-close`
         text alertClose
 
-component MyPurchaseTerms
-  props
-    terms: string[]
-    testId: string
-  view
-    column gap=6 padding="12px 24px 0 24px" display="flex" flex-direction="column" testId=testId
-      for t, i in terms key=t
-        text t color="push.t3" class=c1 testId=`${testId}-${i}`
-
-component MyLegalLinks
-  props
-    testId: string
-  view
-    row gap=16 padding="12px 24px 0 24px" display="flex" align-items="center"
-      link href=path("terms", "termsOfService") testId=`${testId}-terms`
-        text t("billing.terms") color="push.t2" class=c1 text-decoration="underline"
-      link href="https://push.devcyjoon.tech/paid-terms" testId=`${testId}-paid`
-        text t("my.paidTerms") color="push.t2" class=c1 text-decoration="underline"
-      link href=path("terms", "privacyPolicy") testId=`${testId}-privacy`
-        text t("my.privacy") color="push.t2" class=c1 text-decoration="underline"
-
-component MyRefundNotice
-  props
-    testId: string
-  view
-    column gap=8 padding="12px 24px 0 24px" display="flex" flex-direction="column"
-      text t("billing.refundNotice") color="push.t3" class=c1 testId=`${testId}-notice`
-      row gap=16 display="flex" align-items="center"
-        link href="https://push.devcyjoon.tech/paid-terms" testId=`${testId}-paid`
-          text t("my.paidTerms") color="push.t2" class=c1 text-decoration="underline"
-        link href=path("terms", "privacyPolicy") testId=`${testId}-privacy`
-          text t("my.privacy") color="push.t2" class=c1 text-decoration="underline"
-
 fn itemOf(items: ItemDetails[], id: string): option<ItemDetails> = first(items.filter(i => i.itemId == id))
 
 fn priceOf(items: ItemDetails[], id: string): string = match itemOf(items, id) { case some(i) => i.displayPrice, case none => "" }
@@ -283,12 +250,14 @@ component MyUsage
   state toast = ""
   state period = "month"
   state notice = ""
+  state noticeSeq = 0
   action notify(message: string)
     toast = message
   action hideToast
     toast = ""
   action openNotice(kind: string)
     notice = kind
+    noticeSeq = noticeSeq + 1
     showModal(`usage-notice-${scope}`)
   action closeNotice
     close(`usage-notice-${scope}`)
@@ -420,7 +389,7 @@ component MyUsage
         if billing.topupText != ""
           MyNote(text=billing.topupText, testId="usage-topup")
         if billing.credits.buyable
-          text t("billing.renewLine.credits") class=c1 color="push.t2" font-size="min(0.8125rem, 22px)" line-height="min(1.125rem, 30px)" text-align="center" padding="12px 20px 0 20px" testId="plan-credits-line"
+          text t("billing.renewLine.credits") class=c1 color="push.t2" font-size="min(0.8125rem, 22px)" line-height="min(1.125rem, 30px)" text-align="center" padding="12px 20px 0 20px" testId="usage-credits-line"
         column padding="16px 20px 0 20px" display="flex" flex-direction="column"
           MyCheckout(scope=scope, itemId="push.bot.credits.topup", plan=billing.plan, open=billing.open, disabled=(not billing.credits.buyable), priceCase=topupCase, label=t("billing.buyCredits"), testId="usage-credits", done=reload, notify=notify, retryProducts=retryMissing)
             column min-height=52 padding="8px 16px" gap=2 align-items="center" justify-content="center" background-color="push.fill" class=radiusCard display="flex" flex-direction="column" box-sizing="border-box"
@@ -440,7 +409,7 @@ component MyUsage
             text t("my.paidTerms") class=c1 color="push.t2" text-decoration-line="underline"
           button press=openNotice("privacyPolicy") appearance="none" min-height=44 padding=0 background-color="transparent" display="flex" align-items="center" testId="usage-info-privacy"
             text t("my.privacy") class=c1 color="push.t2" text-decoration-line="underline"
-        NoticeSheet(dialogId=`usage-notice-${scope}`, testId="usage-info", title=noticeTitle, lines=noticeLines, docKind=noticeDoc, close=closeNotice)
+        NoticeSheet(dialogId=`usage-notice-${scope}`, testId="usage-info", title=noticeTitle, lines=noticeLines, docKind=noticeDoc, openSeq=noticeSeq, close=closeNotice)
 
 fn cardAt(plans: MyPlans, i: number): MyPlanCard = match plans.cards.at(i) { case some(c) => c, case none => MyPlanCard(key="", priceText="", priceUnavailable=false, badge="", current=false, buyable=false, itemId="", features=[], modelNote="", modelNoteAfter=-1) }
 
@@ -469,12 +438,14 @@ component MyPlan
     back: action
   state toast = ""
   state notice = ""
+  state noticeSeq = 0
   action notify(message: string)
     toast = message
   action hideToast
     toast = ""
   action openNotice(kind: string)
     notice = kind
+    noticeSeq = noticeSeq + 1
     showModal(`plan-notice-${scope}`)
   action closeNotice
     close(`plan-notice-${scope}`)
@@ -576,4 +547,4 @@ component MyPlan
         column padding="14px 16px 6px 16px" display="flex" flex-direction="column"
           row min-height=52 padding="0 16px" align-items="center" justify-content="center" background-color="push.ac" class=radiusCard display="flex" opacity=0.4 aria-disabled=true testId="plan-ultra-active"
             text t("billing.ultraActive") class=button color="push.onFill"
-      NoticeSheet(dialogId=`plan-notice-${scope}`, testId="plan-info", title=noticeTitle, lines=noticeLines, docKind=noticeDoc, close=closeNotice)
+      NoticeSheet(dialogId=`plan-notice-${scope}`, testId="plan-info", title=noticeTitle, lines=noticeLines, docKind=noticeDoc, openSeq=noticeSeq, close=closeNotice)

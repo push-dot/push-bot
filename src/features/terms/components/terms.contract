@@ -56,22 +56,23 @@ component TermsBody
     showTitle: bool
   resource doc = termsDocument(kind) as shape TermsText
   view
-    column padding=`8px 24px ${bottom}px` gap=24 display="flex" flex-direction="column"
+    column padding=(showTitle ? `8px 24px ${bottom}px` : `8px 0 ${bottom}px`) gap=24 display="flex" flex-direction="column"
       column gap=6
         if showTitle
           text doc.title role="heading" aria-level=1 class=h1 font-size="1.5rem" line-height="2rem" letter-spacing=-0.72 testId="terms-title"
         text doc.effective class=c1 color="push.t3" testId="terms-effective"
       for block in doc.intro key=block.id
-        TermsBlockView(block=block)
+        TermsBlockView(block=block, markerInset=(showTitle ? -20 : 0))
       for article in doc.articles key=article.id
         column gap=8
           text article.heading role="heading" aria-level=2 class=h3 testId=`terms-article-${article.id}`
           for block in article.blocks key=block.id
-            TermsBlockView(block=block)
+            TermsBlockView(block=block, markerInset=(showTitle ? -20 : 0))
 
 component TermsBlockView
   props
     block: TermsBlock
+    markerInset: number
   view
     column display="flex" flex-direction="column"
       if block.kind == "table"
@@ -85,7 +86,7 @@ component TermsBlockView
         column gap=10 testId=`terms-list-${block.id}`
           for item in block.items key=item.id
             row align-items="flex-start"
-              text item.marker class=b2 color="push.t2" line-height="1.5rem" width="2.1875rem" margin-left=-20 padding-right=13 text-align="right" flex-shrink=0
+              text item.marker class=b2 color="push.t2" line-height="1.5rem" width="2.1875rem" margin-left=markerInset padding-right=13 text-align="right" flex-shrink=0 testId=`terms-marker-${block.id}-${item.id}`
               text item.text class=b2 color="push.t2" line-height="1.5rem" flex=1
       else
         text block.text class=b2 color="push.t2" line-height="1.5rem" testId=`terms-block-${block.id}`
