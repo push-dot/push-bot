@@ -516,8 +516,18 @@ impl ChatFlow for Thread {
                                     }
                                 }
                             }
-                            let read_unread = s.unread_file_turn;
-                            s.unread_file_turn = false;
+                            let read_unread = match &s.state.link {
+                                Link::Closed => {
+                                    let read = s.unread_file_turn;
+                                    s.unread_file_turn = false;
+                                    read
+                                }
+                                Link::Reload => {
+                                    s.unread_file_turn = false;
+                                    false
+                                }
+                                _ => false,
+                            };
                             flush_sends(app, &bot);
                             if read_unread {
                                 self.at = Step::AfterFile;

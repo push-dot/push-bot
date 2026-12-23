@@ -2432,7 +2432,9 @@ fn a_resumed_file_turn_reads_the_transcript_once() {
     let reads = Rc::new(RefCell::new(0));
     let seen = reads.clone();
     let mut w = world(move |r| {
-        if r.url.contains("/transcript") {
+        if r.url.contains("/sources") {
+            reply(201, json!({ "data": { "id": "s9" } }))
+        } else if r.url.contains("/transcript") {
             *seen.borrow_mut() += 1;
             if *seen.borrow() == 1 {
                 page(vec![], None, Json::Null)
@@ -2444,21 +2446,20 @@ fn a_resumed_file_turn_reads_the_transcript_once() {
         }
     });
     thread(&mut w, "b1", 0.0);
-    {
-        let s = w.app.chat().sessions.of("b1");
-        s.state.link = crate::features::chat::Link::Resume {
-            turn: Some("t1".into()),
-            seq: 1.0,
-            retries: 0,
-            delay_ms: 0.0,
-            refresh: false,
-        };
-        s.unread_file_turn = true;
-    }
+    stage_file(&mut w, "b1");
+    send(&mut w, "b1", "봐 줘");
     let id = thread(&mut w, "b1", 1.0);
     assert_eq!(streams(&w).len(), 1);
+    push(&mut w, id, frame(json!({ "type": "token", "text": "읽는 중" }), 1.0, "j1"));
+    assert!(w.app.chat().sessions.of("b1").unread_file_turn);
+    push(&mut w, id, cut());
+    assert_eq!(*reads.borrow(), 1, "no read while the turn reconnects");
+    assert!(w.app.chat().sessions.of("b1").unread_file_turn, "the read waits for the end");
+    let id = thread(&mut w, "b1", 2.0);
+    assert_eq!(streams(&w).len(), 2, "the stream resumes");
+    push(&mut w, id, frame(json!({ "type": "done", "operation": null }), 2.0, "j1"));
     push(&mut w, id, status(204));
-    assert_eq!(*reads.borrow(), 2, "one read when the resumed stream ends");
+    assert_eq!(*reads.borrow(), 2, "one read when the resumed turn ends");
     assert!(!w.app.chat().sessions.of("b1").unread_file_turn);
 }
 
