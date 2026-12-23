@@ -173,7 +173,7 @@ component MyHomeLive
               if siteActions
                 MyRow(label=t("my.vault"), value="", href=path("vault"), first=false, bold=false, testId="my-vault")
               MyRow(label=t("my.connections"), value="", href=path("connections"), first=false, bold=false, testId="my-connections")
-              MySwitch(label=t("my.memory"), sub=memorySub, learn="", href="", on=settings.conversationMemory, first=false, testId="my-memory", toggle=toggleMemory, learnAction=hideToast)
+              MySwitch(label=t("my.memory"), sub=memorySub, learn="", href="", on=settings.conversationMemory, first=false, testId="my-memory", toggle=toggleMemory, learnAction=hideToast, loaded=settings.loaded)
               MyRow(label=t("my.memory.saved"), value="", href=path("memory"), first=false, bold=false, testId="my-memory-saved")
             if saveError != ""
               text saveError color="push.red" class=c1 padding="8px 24px 0 24px" testId="my-save-error"

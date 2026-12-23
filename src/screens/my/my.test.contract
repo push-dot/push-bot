@@ -1865,13 +1865,45 @@ test "account: a failed switch-off keeps the agreement and shows the error line"
   tap "my-account"
   clock settle
   clock data
+  clock +1
+  clock data
   type "account-ai-transfer" "false"
   clock settle
   tap "ai-transfer-off-confirm"
+  answer source meAiTransfer with {"loaded": false, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false}
   clock data
   expect sent meSetAiTransfer times == 1
   expect text "account-ai-transfer-error" == "동의를 바꾸지 못했어요"
   expect text "account-ai-transfer-sub" == "2026년 12월 21일에 동의했어요"
+  expect text "account-ai-transfer" == "true"
+
+test "account: a failed switch-off keeps the switch on, and the next one clears the error"
+  locale "ko-KR"
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false}
+  answer source meSetAiTransfer with {"ok": false, "error": "동의를 바꾸지 못했어요", "pending": false}
+  at "/my/account"
+  clock data
+  clock +1
+  clock data
+  type "account-ai-transfer" "false"
+  clock settle
+  tap "ai-transfer-off-confirm"
+  answer source meAiTransfer with {"loaded": false, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false}
+  clock data
+  clock settle
+  expect text "account-ai-transfer-error" == "동의를 바꾸지 못했어요"
+  expect text "account-ai-transfer" == "true"
+  expect text "account-ai-transfer-sub" == "2026년 12월 21일에 동의했어요"
+  answer source meSetAiTransfer with {"ok": true, "error": "", "pending": false}
+  type "account-ai-transfer" "false"
+  clock settle
+  tap "ai-transfer-off-confirm"
+  answer source meAiTransfer with {"loaded": true, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false}
+  clock data
+  clock settle
+  expect text "account-ai-transfer" == "false"
+  expect text "account-ai-transfer-sub" == "동의하지 않았어요"
+  expect tree missing "account-ai-transfer-error"
 
 test "account: a slow switch-off is busy for four seconds and sends one request"
   locale "ko-KR"

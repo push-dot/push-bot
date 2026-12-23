@@ -89,6 +89,12 @@ component MySwitch
     testId: string
     toggle: action
     learnAction: action
+    loaded: bool
+  state shown = on
+  task syncShown when loaded key=on
+    after(1, syncShownAction)
+  action syncShownAction
+    shown = on
   view
     column display="flex" flex-direction="column"
       if not first
@@ -105,7 +111,7 @@ component MySwitch
             else
               button press=learnAction appearance="none" padding=0 background-color="transparent" testId=`${testId}-learn`
                 text learn color="push.acText" class=c1
-        input type="checkbox" switch checked=on change=toggle aria-label=label testId=testId
+        input type="checkbox" switch checked=(loaded ? on : shown) change=toggle aria-label=label testId=testId
 
 component MyRowButton
   props

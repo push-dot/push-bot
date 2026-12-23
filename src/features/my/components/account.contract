@@ -54,9 +54,17 @@ component MyAccountScreen
   state aiAgreeFailed = false
   state reopenSheet = ""
   state notice = ""
+  state aiShownOn = false
+  state aiShownDate = ""
   derive aiBusy = pending(aiOff) or (current(aiTransfer) and aiTransfer.pending)
   derive hasData = settings.loaded and profile.loaded
-  derive aiSub = not current(aiTransfer) or not aiTransfer.loaded ? "" : aiTransfer.on ? (aiTransfer.date != "" ? t("my.account.aiTransferDate", date=aiTransfer.date) : "") : t("my.account.aiTransferOff")
+  derive aiOn = aiTransfer.loaded ? aiTransfer.on : aiShownOn
+  derive aiSub = not aiTransfer.loaded ? (aiShownDate != "" ? t("my.account.aiTransferDate", date=aiShownDate) : "") : aiTransfer.on ? (aiTransfer.date != "" ? t("my.account.aiTransferDate", date=aiTransfer.date) : "") : t("my.account.aiTransferOff")
+  task rememberAi when aiTransfer.loaded key=`${aiTransfer.on}:${aiTransfer.date}`
+    after(1, rememberAiAction)
+  action rememberAiAction
+    aiShownOn = aiTransfer.on
+    aiShownDate = aiTransfer.date
   derive aiError = aiCheck and current(aiTransfer) and not pending(aiTransfer) and (not aiTransfer.loaded or aiTransfer.on) ? t("my.failed.aiTransfer") : ""
   mutation leaving as shape Reply then afterLogout
   mutation unlinked as shape GitHubReply then afterUnlinked
@@ -200,8 +208,8 @@ component MyAccountScreen
                   text t("common.disconnect") class=c1 font-weight=700 color="push.t1"
               else
                 text t("common.notConnected") color="push.t2" class=b2 testId="account-github-status"
-          MySwitch(label=t("my.account.marketing"), sub=t("my.account.marketingSub"), learn=t("common.learnMore"), href="", on=settings.marketing, first=false, testId="account-marketing", toggle=toggleMarketing, learnAction=openMarketingNotice)
-          AiTransferRow(label=t("my.account.aiTransfer"), sub=aiSub, learn=t("my.account.aiTransferLink"), busyLabel=t("my.account.aiTransferBusy"), on=(current(aiTransfer) and aiTransfer.on), busy=aiBusy, testId="account-ai-transfer", toggle=toggleAiTransfer, openNotice=openAiNotice)
+          MySwitch(label=t("my.account.marketing"), sub=t("my.account.marketingSub"), learn=t("common.learnMore"), href="", on=settings.marketing, first=false, testId="account-marketing", toggle=toggleMarketing, learnAction=openMarketingNotice, loaded=settings.loaded)
+          AiTransferRow(label=t("my.account.aiTransfer"), sub=aiSub, learn=t("my.account.aiTransferLink"), busyLabel=t("my.account.aiTransferBusy"), on=aiOn, busy=aiBusy, testId="account-ai-transfer", toggle=toggleAiTransfer, openNotice=openAiNotice)
           if aiError != ""
             text aiError color="push.red" class=c1 padding="0 0 8px 0" testId="account-ai-transfer-error"
           column display="flex" flex-direction="column"
