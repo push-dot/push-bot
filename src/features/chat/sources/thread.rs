@@ -736,7 +736,15 @@ impl Thread {
     }
 }
 
+fn move_failed_to_end(s: &mut super::session::Session, id: &str) {
+    if let Some(at) = s.state.items.iter().position(|item| item.id() == id) {
+        let item = s.state.items.remove(at);
+        s.state.items.push(item);
+    }
+}
+
 fn start_resend(s: &mut super::session::Session, failed: FailedSend, now: f64) {
+    move_failed_to_end(s, &failed.id);
     if failed.needs_consent {
         s.consent = Some(failed.body.clone());
         s.consent_id = failed.id.clone();
@@ -847,6 +855,8 @@ impl ChatFlow for Resend {
                 return self.done(app, now);
             };
             let failed = s.failed_sends[at].clone();
+            move_failed_to_end(s, &failed.id);
+            s.version += 1.0;
             if failed.needs_consent {
                 s.failed_sends.remove(at);
                 start_resend(s, failed, now);

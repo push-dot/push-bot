@@ -993,3 +993,66 @@ fn try_again_follows_a_live_turn_that_is_not_in_the_page() {
     assert_eq!(v.link, "resume");
     assert_eq!(streams(&w).len(), before, "the retry only reads the chat");
 }
+
+fn retry_local(w: &mut World, local: &str) -> Box<dyn crate::app::flow::Flow> {
+    match start(&mut w.app, &mut w.store, "chatResend", &[s("b1"), s(local)]).unwrap().unwrap() {
+        Start::Flow(flow) => flow,
+        _ => panic!("chatResend is a flow"),
+    }
+}
+
+fn item_ids(w: &mut World) -> Vec<String> {
+    w.app.chat().sessions.of("b1").state.items.iter().map(|item| item.id().to_string()).collect()
+}
+
+fn spawn_retry(w: &mut World, local: &str) -> u64 {
+    let flow = retry_local(w, local);
+    w.spawn_boxed(flow)
+}
+
+#[test]
+fn retrying_an_old_message_moves_it_to_the_end_once() {
+    let mut w = world(|_| empty());
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "첫 메시지");
+    let session = w.app.chat().sessions.of("b1");
+    session.fail_sending(NOW, None, Some("timeout".into()), false);
+    session.state.items.push(crate::features::chat::ChatItem::User {
+        id: "local-2".into(),
+        text: "새 메시지".into(),
+        chips: None,
+        attachments: vec![],
+    });
+    let first = spawn_retry(&mut w, "local-1");
+    w.settle();
+    assert!(w.done.contains_key(&first));
+    assert_eq!(item_ids(&mut w), ["local-2", "local-1"]);
+    let second = spawn_retry(&mut w, "local-1");
+    w.settle();
+    assert!(w.done.contains_key(&second));
+    assert_eq!(item_ids(&mut w), ["local-2", "local-1"], "two taps keep one bubble at the end");
+    let session = w.app.chat().sessions.of("b1");
+    session.fail_sending(NOW, None, Some("timeout".into()), false);
+    let v = session.view("ko", NOW, "");
+    assert_eq!(v.rows.last().map(|r| (r.id.as_str(), r.kind.as_str())), Some(("local-1", "failed")));
+    assert!(v.rows.iter().any(|r| r.id == "local-2"));
+}
+
+#[test]
+fn retrying_moves_the_message_even_when_the_transcript_read_fails() {
+    let mut w = world(|_| reply(500, json!({ "error": { "code": "INTERNAL", "message": "down" } })));
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "첫 메시지");
+    let session = w.app.chat().sessions.of("b1");
+    session.fail_sending(NOW, None, Some("timeout".into()), false);
+    session.state.items.push(crate::features::chat::ChatItem::User {
+        id: "local-2".into(),
+        text: "새 메시지".into(),
+        chips: None,
+        attachments: vec![],
+    });
+    let retry = spawn_retry(&mut w, "local-1");
+    w.settle();
+    assert!(w.done.contains_key(&retry));
+    assert_eq!(item_ids(&mut w), ["local-2", "local-1"]);
+}
