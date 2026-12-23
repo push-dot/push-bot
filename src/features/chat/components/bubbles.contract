@@ -155,7 +155,7 @@ component BotBlockView
         // exact-accept lower-key-position
         for l, i in block.lines key=i
           row align-items="flex-start"
-            text `${i + 1}.` class=b1 color=color width=24 flex-shrink=0
+            text `${(block.level > 0 ? block.level : 1) + i}.` class=b1 color=color min-width=24 flex-shrink=0 white-space="nowrap" testId=`ordered-${block.level}-${i}`
             column flex=1 min-width=0
               RichText(line=l, size="b1", weight=400, color=color, linkColor=linkColor, xl=xl, opacity=1)
     else

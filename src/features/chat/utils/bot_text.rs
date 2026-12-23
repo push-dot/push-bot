@@ -77,11 +77,15 @@ fn bullet_item(line: &str) -> Option<&str> {
     after_marker(line, |r| r.starts_with('•').then_some('•'.len_utf8()))
 }
 
-fn ordered_item(line: &str) -> Option<&str> {
-    after_marker(line, |r| {
-        let digits = r.len() - r.trim_start_matches(|c: char| c.is_ascii_digit()).len();
-        (digits > 0 && r[digits..].starts_with(['.', ')'])).then_some(digits + 1)
-    })
+fn ordered_item(line: &str) -> Option<(u8, &str)> {
+    let rest = line.trim_start_matches(is_js_space);
+    let digits = rest.len() - rest.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+    if digits == 0 || !rest[digits..].starts_with(['.', ')']) {
+        return None;
+    }
+    let number = rest[..digits].parse().ok()?;
+    let text = content(&rest[digits + 1..])?;
+    Some((number, text))
 }
 
 fn heading(line: &str) -> Option<(usize, &str)> {
@@ -397,14 +401,14 @@ fn block(kind: BlockKind) -> Block {
     }
 }
 
-fn list_kind(line: &str) -> Option<(BlockKind, &str)> {
-    if let Some(text) = ordered_item(line) {
-        return Some((BlockKind::Ordered, text));
+fn list_kind(line: &str) -> Option<(BlockKind, &str, u8)> {
+    if let Some((number, text)) = ordered_item(line) {
+        return Some((BlockKind::Ordered, text, number));
     }
     if let Some(text) = bullet_item(line) {
-        return Some((BlockKind::Bullets, text));
+        return Some((BlockKind::Bullets, text, 0));
     }
-    list_item(line).map(|text| (BlockKind::List, text))
+    list_item(line).map(|text| (BlockKind::List, text, 0))
 }
 
 fn leading_ticks(line: &str) -> usize {
@@ -532,8 +536,9 @@ fn split_text(text: &str, inline_code: bool, autolink: bool, fences: bool) -> Ve
         let item = list_kind(line);
         let last = blocks.last_mut();
         match (item, last) {
-            (Some((kind, text)), Some(last)) if last.kind == kind => last.lines.push(line_of_with(text, code, links)),
-            (Some((kind, text)), _) => blocks.push(Block {
+            (Some((kind, text, _)), Some(last)) if last.kind == kind => last.lines.push(line_of_with(text, code, links)),
+            (Some((kind, text, level)), _) => blocks.push(Block {
+                level,
                 lines: vec![line_of_with(text, code, links)],
                 ..block(kind)
             }),
@@ -701,6 +706,21 @@ mod tests {
     }
 
     #[test]
+    fn ordered_blocks_keep_the_number_they_start_with() {
+        let blocks = split_bot_text("14. a\ntext\n15. b");
+        assert_eq!(
+            blocks.iter().map(|b| (b.kind, b.level)).collect::<Vec<_>>(),
+            [(BlockKind::Ordered, 14), (BlockKind::Paragraph, 0), (BlockKind::Ordered, 15)]
+        );
+        let blocks = split_bot_text("1. a\n2. b");
+        assert_eq!(blocks.len(), 1);
+        assert_eq!((blocks[0].kind, blocks[0].level, blocks[0].lines.len()), (BlockKind::Ordered, 1, 2));
+        let blocks = split_bot_text("9. a\n10. b\n11. c");
+        assert_eq!(blocks.len(), 1);
+        assert_eq!((blocks[0].kind, blocks[0].level, blocks[0].lines.len()), (BlockKind::Ordered, 9, 3));
+    }
+
+    #[test]
     fn markdown_marks_read_as_fo_mobile_reads_them() {
         let kinds = |text: &str| split_bot_text(text).iter().map(|b| (b.kind, b.level)).collect::<Vec<_>>();
         assert_eq!(
@@ -708,7 +728,7 @@ mod tests {
             [
                 (BlockKind::Paragraph, 0),
                 (BlockKind::Heading, 2),
-                (BlockKind::Ordered, 0),
+                (BlockKind::Ordered, 1),
                 (BlockKind::Bullets, 0)
             ]
         );

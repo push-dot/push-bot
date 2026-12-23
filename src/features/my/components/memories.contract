@@ -241,7 +241,7 @@ component MyMemoriesScreen
                 row display="flex" align-items="flex-start" gap=12 padding="12px 0"
                   column flex=1 min-width=0 display="flex" flex-direction="column" gap=4
                     text topic.title class=b1 font-weight=700 color="push.t1" overflow-wrap="break-word" testId=`memory-topic-${topic.id}-title`
-                    text topic.body class=b1 color="push.t1" overflow-wrap="break-word" testId=`memory-topic-${topic.id}-body`
+                    text topic.body class=b1 color="push.t1" overflow-wrap="break-word" white-space="pre-wrap" testId=`memory-topic-${topic.id}-body`
                   button press=askDeleteTopic(topic.id) disabled=pending(topicRemoved) testId=`memory-topic-delete-${topic.id}`
                     text t("common.delete") color="push.red"
         if topicError != ""

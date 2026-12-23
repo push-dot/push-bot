@@ -47,7 +47,7 @@ component ToolActionCard
     column width="100%" box-sizing="border-box" gap=12 padding=12 background-color="push.bg2" class=radiusLg testId=`tool-action-${view.id}`
       A2uiTitle(text=view.title, testId=`tool-action-title-${view.id}`)
       if view.summary.trim() != "" and view.summary.trim() != view.title.trim()
-        text view.summary class=b2 color="push.t2" testId=`tool-action-summary-${view.id}`
+        text view.summary class=b2 color="push.t2" white-space="pre-wrap" testId=`tool-action-summary-${view.id}`
       if view.hasRows
         column gap=10
           for r, i in view.rows key=r.label

@@ -1604,6 +1604,43 @@ test "a company Bot thread with color #191F28 renders white user bubble text"
   expect sample "user-m2" at 5 10 == "#191F28" within 2
   expect sample "user-text-m2" at 2 8 == "#FFFFFF" within 2
 
+test "an ordered answer keeps the numbers it was written with"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "질문", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "14. a\ntext\n15. b", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": {"messageId": "a1", "text": "14. a\ntext\n15. b", "sources": []}}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
+  at "/bots/b1"
+  clock data
+  expect text "ordered-14-0" == "14."
+  expect text "ordered-15-0" == "15."
+
+test "ordered answers keep one, two and three digit numbers at the largest text"
+  size 320x568
+  locale "ko-KR"
+  prefer root-font-size "53"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "질문", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "9. a\n10. b\n11. c", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": {"messageId": "a1", "text": "9. a\n10. b\n11. c", "sources": []}}, {"id": "t2", "status": "DONE", "createdAt": "2026-12-03T00:00:02Z", "user": {"messageId": "m2", "text": "질문", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "99. a\n100. b\n101. c", "seq": 1, "at": "2026-12-03T00:00:03Z"}], "assistant": {"messageId": "a2", "text": "99. a\n100. b\n101. c", "sources": []}}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
+  at "/bots/b1"
+  clock data
+  expect text "ordered-9-0" == "9."
+  expect text "ordered-9-1" == "10."
+  expect text "ordered-9-2" == "11."
+  expect text "ordered-99-0" == "99."
+  expect text "ordered-99-1" == "100."
+  expect text "ordered-99-2" == "101."
+  expect layout "ordered-9-0" width >= 24
+  expect layout "ordered-99-2" width >= 24
+
+test "a tool approval card keeps line breaks in its title and summary"
+  locale "ko-KR"
+  at "/bots/b1"
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    event {"type": "approval", "id": "card-lines", "kind": "TOOL_ACTION", "title": "첫째 줄\n둘째 줄", "summary": "요약 첫째 줄\n요약 둘째 줄", "toolName": "code", "args": {"i": 0, "label": "", "url": ""}, "options": [{"id": "approve", "label": "보내기"}, {"id": "reject", "label": "닫기"}], "rows": [], "seq": 1, "at": "2026-12-03T00:00:01Z", "turn": "j1"}
+    event {"type": "done", "operation": null, "awaiting": "approval", "seq": 2, "at": "2026-12-03T00:00:02Z", "turn": "j1"}
+  type "composer" "질문"
+  tap "composer-send"
+  clock data
+  expect text "tool-action-title-card-lines" == "첫째 줄\n둘째 줄"
+  expect text "tool-action-summary-card-lines" == "요약 첫째 줄\n요약 둘째 줄"
+
 test "an AI bubble shows a single newline as a line break"
   at "/bots/b1"
   clock data
