@@ -4,7 +4,7 @@ use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::constants::{DAY_MS, MINUTE_MS};
 use crate::shared::utils::number::{js_round, js_text, with_commas};
 use crate::shared::utils::text::is_js_space;
-use crate::shared::utils::time::{month_day, Local, Zone};
+use crate::shared::utils::time::{iso_string, month_day, Local, Zone};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PlanKey {
@@ -203,13 +203,13 @@ pub fn usage_by_bot(language: &str, b: &BillingLike) -> Vec<BotUsage> {
 }
 
 pub fn usage_range(period: &str, now: f64, zone: Zone) -> (String, String) {
-    let today = zone.at(now);
+    let utc = Zone::new(0);
     let from = match UsagePeriod::of(period) {
-        Some(UsagePeriod::Day) => zone.at(now - 6.0 * DAY_MS),
-        Some(UsagePeriod::Week) => zone.at(now - 27.0 * DAY_MS),
-        _ => month_start(zone, &today, 5),
+        Some(UsagePeriod::Day) => iso_string(zone.start_of_day(&zone.at(now - 6.0 * DAY_MS))),
+        Some(UsagePeriod::Week) => iso_string(zone.start_of_day(&zone.at(now - 27.0 * DAY_MS))),
+        _ => date_text(&month_start(utc, &utc.at(now), 5)),
     };
-    (date_text(&from), date_text(&today))
+    (from, iso_string(now))
 }
 
 fn month_start(zone: Zone, today: &Local, months_back: i64) -> Local {
@@ -425,20 +425,50 @@ mod tests {
     #[test]
     fn a_day_range_is_the_last_seven_days_in_the_device_zone() {
         let now = KOREA.date(2026, 12, 22).ms + 12.0 * 3_600_000.0;
-        assert_eq!(usage_range("day", now, KOREA), ("2026-12-16".into(), "2026-12-22".into()));
+        assert_eq!(
+            usage_range("day", now, KOREA),
+            ("2026-12-15T15:00:00.000Z".into(), "2026-12-22T03:00:00.000Z".into())
+        );
     }
 
     #[test]
     fn a_week_range_is_four_weeks_and_a_month_range_starts_five_months_back() {
         let now = KOREA.date(2026, 12, 22).ms;
-        assert_eq!(usage_range("week", now, KOREA), ("2026-11-25".into(), "2026-12-22".into()));
-        assert_eq!(usage_range("month", now, KOREA), ("2026-07-01".into(), "2026-12-22".into()));
+        assert_eq!(
+            usage_range("week", now, KOREA),
+            ("2026-11-24T15:00:00.000Z".into(), "2026-12-21T15:00:00.000Z".into())
+        );
+        assert_eq!(usage_range("month", now, KOREA), ("2026-07-01".into(), "2026-12-21T15:00:00.000Z".into()));
+    }
+
+    #[test]
+    fn a_day_range_starts_at_local_midnight_in_utc() {
+        let now = KOREA.date(2026, 12, 22).ms + 30.0 * 60_000.0;
+        assert_eq!(
+            usage_range("day", now, KOREA),
+            ("2026-12-15T15:00:00.000Z".into(), "2026-12-21T15:30:00.000Z".into())
+        );
+        let now = Zone::new(-300).date(2026, 12, 22).ms + 12.0 * 3_600_000.0;
+        assert_eq!(
+            usage_range("day", now, Zone::new(-300)),
+            ("2026-12-16T05:00:00.000Z".into(), "2026-12-22T17:00:00.000Z".into())
+        );
+        assert_eq!(
+            usage_range("week", now, Zone::new(-300)),
+            ("2026-11-25T05:00:00.000Z".into(), "2026-12-22T17:00:00.000Z".into())
+        );
+    }
+
+    #[test]
+    fn the_month_index_comes_from_the_utc_date() {
+        let now = KOREA.date(2026, 1, 1).ms + 8.0 * 3_600_000.0;
+        assert_eq!(usage_range("month", now, KOREA), ("2025-07-01".into(), "2025-12-31T23:00:00.000Z".into()));
     }
 
     #[test]
     fn a_month_range_crosses_the_year() {
         let now = KOREA.date(2026, 1, 15).ms;
-        assert_eq!(usage_range("month", now, KOREA), ("2025-08-01".into(), "2026-01-15".into()));
+        assert_eq!(usage_range("month", now, KOREA), ("2025-08-01".into(), "2026-01-14T15:00:00.000Z".into()));
     }
 
     #[test]
