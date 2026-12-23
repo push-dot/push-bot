@@ -1638,6 +1638,56 @@ test "topic notes: a failed delete keeps the row and shows the error"
   expect tree has "memory-topic-t1-title"
   expect text "memory-topics-error" == "기억을 지우지 못했어요. 잠시 뒤에 다시 해 주세요."
 
+test "topic notes: a new delete clears the old error while it runs and after it works"
+  locale "ko-KR"
+  pass source meRemoveMemoryTopic
+  answer source meMemoryTopics with {"loaded": true, "items": [{"id": "t1", "title": "이직 조건", "body": "서울 근무", "botId": null, "createdAt": "2026-12-03T00:00:00Z", "updatedAt": "2026-12-03T00:00:00Z"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/memory-topics/t1" method DELETE with 500 {"error": {"code": "INTERNAL", "message": "x"}}
+  tap "tab-my"
+  clock data
+  type "root" "/my/memory"
+  clock settle
+  clock data
+  tap "memory-topic-delete-t1"
+  tap "memory-topic-delete-confirm"
+  clock data
+  clock settle
+  expect text "memory-topics-error" == "기억을 지우지 못했어요. 잠시 뒤에 다시 해 주세요."
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/memory-topics/t1" method DELETE with 204 after 500
+  tap "memory-topic-delete-t1"
+  tap "memory-topic-delete-confirm"
+  answer source meMemoryTopics with {"loaded": true, "items": []}
+  expect tree missing "memory-topics-error"
+  clock +300
+  expect tree missing "memory-topics-error"
+  clock data
+  clock settle
+  expect tree missing "memory-topics-error"
+  expect tree missing "memory-topic-t1-title"
+
+test "memory empty states are centred at the largest text"
+  size 320x568
+  locale "ko-KR"
+  prefer root-font-size "53"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source meMemories with {"loaded": true, "items": []}
+  answer source meMemoryTopics with {"loaded": true, "items": []}
+  tap "tab-my"
+  clock data
+  type "root" "/my/memory"
+  clock settle
+  clock data
+  expect tree has "memories-empty"
+  expect tree has "memory-topics-empty"
+  expect layout "memories-empty" left == layout "memories-empty-note" left + 24
+  expect layout "memories-empty" right == layout "memories-empty-note" right - 24
+  expect layout "memories-empty-body" left == layout "memories-empty-note" left + 24
+  expect layout "memories-empty-body" right == layout "memories-empty-note" right - 24
+  expect layout "memory-topics-title" left == layout "memory-topics-section" left
+  expect layout "memory-topics-title" right == layout "memory-topics-section" right
+  expect layout "memory-topics-empty" left == layout "memory-topics-section" left
+  expect layout "memory-topics-empty" right == layout "memory-topics-section" right
+
 test "topic notes: a double tap on delete sends one request"
   locale "ko-KR"
   pass source meRemoveMemoryTopic

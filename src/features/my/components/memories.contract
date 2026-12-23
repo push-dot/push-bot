@@ -58,10 +58,11 @@ component MyMemoriesScreen
   state saving = false
   state topicToDelete = ""
   state topicDeleting = false
+  state topicErrorHidden = false
   state conflict: option<MemoryConflict> = none
   derive writeError = match saved { case some(r) => saving ? "" : r.error, case none => "" }
   derive topicFailed = match failure(topicRemoved) { case some(_) => true, case none => false }
-  derive topicError = topicFailed ? t("my.failed.memoryRemove") : match topicRemoved { case some(r) => r.error, case none => "" }
+  derive topicError = topicErrorHidden ? "" : topicFailed ? t("my.failed.memoryRemove") : match topicRemoved { case some(r) => r.ok ? "" : r.error, case none => "" }
   derive saveable = draft.trim() != "" and draft.trim().length <= 300 and draft.trim() != original and not saving
   derive conflicting = match conflict { case some(_) => true, case none => false }
   derive conflictText = match conflict { case some(c) => c.text, case none => "" }
@@ -80,9 +81,11 @@ component MyMemoriesScreen
   action confirmDeleteTopic
     if topicToDelete != "" and not topicDeleting and not pending(topicRemoved)
       topicDeleting = true
+      topicErrorHidden = true
       send topicRemoved = meRemoveMemoryTopic(topicToDelete)
   action afterTopicRemoved
     topicDeleting = false
+    topicErrorHidden = false
     close(`memory-topic-delete-${scope}`)
   task topicDeleteFailed when topicFailed
     after(1, afterTopicRemoved)
@@ -172,9 +175,9 @@ component MyMemoriesScreen
         column align-items="center" padding="40px 24px" display="flex" flex-direction="column" testId="memories-loading"
           progress aria-label=t("memories.loading")
       else if memories.loaded and memories.items.length == 0
-        column align-items="center" gap=8 padding="40px 24px" display="flex" flex-direction="column"
-          text t("memories.empty") class=b1 font-weight=700 testId="memories-empty"
-          text t("memories.emptyBody") color="push.t3" class=c1 text-align="center"
+        column align-items="center" gap=8 padding="40px 24px" display="flex" flex-direction="column" testId="memories-empty-note"
+          text t("memories.empty") class=b1 font-weight=700 text-align="center" width="100%" testId="memories-empty"
+          text t("memories.emptyBody") color="push.t3" class=c1 text-align="center" width="100%" testId="memories-empty-body"
         if canClear
           column padding="16px 20px 0 20px" display="flex" flex-direction="column"
             MyButton(label=t("memories.clearAll"), kind="quiet", disabled=(pending(cleared) or saving), press=askClear, testId="memories-clear")
@@ -217,8 +220,8 @@ component MyMemoriesScreen
           text writeError color="push.red" class=c1 padding="8px 24px 0 24px" testId="memories-error"
         column padding="16px 20px 0 20px" display="flex" flex-direction="column"
           MyButton(label=t("memories.clearAll"), kind="quiet", disabled=(pending(cleared) or saving), press=askClear, testId="memories-clear")
-      column margin-top=12 display="flex" flex-direction="column"
-        text t("memories.topics.title") color="push.t3" font-weight=700 padding="22px 24px 8px 24px" class=c1 testId="memory-topics-title"
+      column margin-top=12 display="flex" flex-direction="column" testId="memory-topics-section"
+        text t("memories.topics.title") color="push.t3" font-weight=700 padding="22px 24px 8px 24px" class=c1 text-align=(memoryTopics.items.length == 0 ? "center" : "left") width="100%" box-sizing="border-box" testId="memory-topics-title"
         if not topicsHasData and failed(memoryTopics)
           column align-items="center" gap=12 padding="24px" display="flex" flex-direction="column"
             text t("memories.loadFailed") color="push.t2" class=b1 testId="memory-topics-failed"
@@ -228,7 +231,7 @@ component MyMemoriesScreen
           column align-items="center" padding="24px" display="flex" flex-direction="column" testId="memory-topics-loading"
             progress aria-label=t("memories.loading")
         else if memoryTopics.items.length == 0
-          text t("memories.topics.empty") color="push.t3" class=c1 padding="0 24px" testId="memory-topics-empty"
+          text t("memories.topics.empty") color="push.t3" class=c1 padding="0 24px" text-align="center" width="100%" box-sizing="border-box" testId="memory-topics-empty"
         else
           MyGroup()
             for topic, i in memoryTopics.items key=topic.id
