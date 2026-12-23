@@ -46,7 +46,7 @@ component NoticeSheet
   action showStartAction
     scrollIntoView(`${testId}-title`, block="start")
   view
-    dialog id=dialogId testId=`${testId}-dialog` width="100%" box-sizing="border-box" max-height="100vh" cancel=close
+    dialog id=dialogId testId=`${testId}-dialog` width="100%" box-sizing="border-box" max-width="100%" max-height="calc(100vh - 16px)" cancel=close display="flex" flex-direction="column"
       SheetBody(title=title, description="", titleId=`${testId}-title`, testId=testId, gap=12, page=false, scrollBody=true, scrollTitle=true, closeId="", close=close, actionLabel="", action=close, actionId="", actionDisabled=false, secondaryLabel=t("common.close"), secondary=close, secondaryId=`${testId}-close`, secondaryDisabled=false, slimAction=false, actionTone="brand")
         if docKind != ""
           if failed(doc)

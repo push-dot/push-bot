@@ -444,7 +444,7 @@ component SignedOutScreen
               if pending(sent)
                 progress width=20 height=20 color="push.onFill" aria-label=t("auth.otp.sending") testId="send-code-progress"
               text (pending(sent) ? t("common.sending") : t("auth.otp.send")) class=button color="push.onFill"
-        dialog id="country-picker" aria-label=t("auth.phone.countryCode") testId="country-sheet"
+        dialog id="country-picker" aria-label=t("auth.phone.countryCode") testId="country-sheet" width="100%" box-sizing="border-box" max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"
           SheetBody(title=t("auth.phone.countryCode"), description="", titleId="country-title", testId="country-sheet-body", gap=4, page=false, scrollBody=true, scrollTitle=true, closeId="", close=openCountry, actionLabel="", action=openCountry, actionId="", actionDisabled=false, secondaryLabel="", secondary=openCountry, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
             column
               for c in countryCodes() key=c

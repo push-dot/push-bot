@@ -1559,7 +1559,7 @@ test "an unsupported upload shows its error on the chip"
   pick "code-attach-file-input" "fixtures/hello.txt"
   clock settle
   clock data
-  expect text "code-staged-error-hello.txt" == "hello.txt: 올릴 수 없는 파일이에요"
+  expect text "code-staged-error-hello.txt" == "hello.txt: 올릴 수 없는 파일이에요 PNG, JPG, GIF, WEBP, PDF, 텍스트 파일만 올릴 수 있어요."
   expect tree has "code-staged-hello.txt"
 
 test "an unreadable upload shows its error on the chip and a second pick works"
@@ -1574,7 +1574,7 @@ test "an unreadable upload shows its error on the chip and a second pick works"
   pick "code-attach-file-input" "fixtures/hello.txt"
   clock settle
   clock data
-  expect text "code-staged-error-hello.txt" == "hello.txt: 글자를 읽을 수 없는 파일이에요"
+  expect text "code-staged-error-hello.txt" == "hello.txt: 글자를 읽을 수 없는 파일이에요 글자를 선택할 수 있는 PDF나 텍스트 파일로 올려 주세요."
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/attachments" method POST with 201 {"data": {"id": "att-1", "name": "hello.txt", "mediaType": "text/plain", "kind": "text", "sizeBytes": 17, "createdAt": "2026-12-16T00:00:00Z"}}
   tap "composer-attach"
   clock settle
@@ -1596,7 +1596,7 @@ test "a too-large upload shows its error on the chip"
   pick "code-attach-file-input" "fixtures/hello.txt"
   clock settle
   clock data
-  expect text "code-staged-error-hello.txt" == "hello.txt: 10MB까지 올릴 수 있어요"
+  expect text "code-staged-error-hello.txt" == "hello.txt: 10MB까지 올릴 수 있어요 크기를 줄여서 다시 올려 주세요."
 
 test "an upload quota shows its error on the chip"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -1609,7 +1609,7 @@ test "an upload quota shows its error on the chip"
   pick "code-attach-file-input" "fixtures/hello.txt"
   clock settle
   clock data
-  expect text "code-staged-error-hello.txt" == "hello.txt: 파일을 더 올릴 수 없어요"
+  expect text "code-staged-error-hello.txt" == "hello.txt: 파일을 더 올릴 수 없어요 올릴 수 있는 파일 수나 용량을 다 썼어요."
 
 test "an empty upload shows its error on the chip"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -1622,7 +1622,7 @@ test "an empty upload shows its error on the chip"
   pick "code-attach-file-input" "fixtures/hello.txt"
   clock settle
   clock data
-  expect text "code-staged-error-hello.txt" == "hello.txt: 파일을 올리지 못했어요"
+  expect text "code-staged-error-hello.txt" == "hello.txt: 파일을 올리지 못했어요 파일을 다시 골라 주세요."
 
 test "an action GITHUB_PERMISSION_REQUIRED error keeps the buttons"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -2483,3 +2483,91 @@ test "the Code consent sheet is a dialog and returns after the privacy page"
   clock data
   clock +1000
   expect closed "code-consent-dialog"
+
+test "the Code AI transfer sheet keeps both buttons whole at phone size"
+  size 440x956
+  prefer safe-area "62 0 34 0"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
+  answer source codeConsents with {"off": true}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
+  at "/code/s1"
+  clock data
+  clock +1
+  clock settle
+  expect open "code-consent-dialog"
+  expect layout "consent-agree" top >= layout "code-consent-dialog" top
+  expect layout "consent-agree" bottom <= layout "code-consent-dialog" bottom
+  expect layout "consent-decline" top >= layout "code-consent-dialog" top
+  expect layout "consent-decline" bottom <= layout "code-consent-dialog" bottom
+  expect layout "consent-agree" height == layout "consent-decline" height
+  expect layout "consent-agree" width == layout "consent-decline" width
+  expect layout "consent-agree-label" width <= layout "consent-agree" width
+  expect layout "consent-decline-label" width <= layout "consent-decline" width
+
+test "the Code AI transfer sheet keeps both buttons whole at phone size with the largest text"
+  size 440x956
+  prefer safe-area "62 0 34 0"
+  prefer root-font-size "53"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
+  answer source codeConsents with {"off": true}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
+  at "/code/s1"
+  clock data
+  clock +1
+  clock settle
+  expect open "code-consent-dialog"
+  expect layout "consent-agree" top >= layout "code-consent-dialog" top
+  expect layout "consent-agree" bottom <= layout "code-consent-dialog" bottom
+  expect layout "consent-decline" top >= layout "code-consent-dialog" top
+  expect layout "consent-decline" bottom <= layout "code-consent-dialog" bottom
+  expect layout "consent-agree" height == layout "consent-decline" height
+  expect layout "consent-agree" width == layout "consent-decline" width
+  expect layout "consent-agree-label" width <= layout "consent-agree" width
+  expect layout "consent-decline-label" width <= layout "consent-decline" width
+
+test "the Code AI transfer sheet keeps both buttons whole at 320 with the largest text"
+  size 320x568
+  prefer root-font-size "53"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
+  answer source codeConsents with {"off": true}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
+  at "/code/s1"
+  clock data
+  clock +1
+  clock settle
+  expect open "code-consent-dialog"
+  expect layout "consent-agree" top >= layout "code-consent-dialog" top
+  expect layout "consent-agree" bottom <= layout "code-consent-dialog" bottom
+  expect layout "consent-decline" top >= layout "code-consent-dialog" top
+  expect layout "consent-decline" bottom <= layout "code-consent-dialog" bottom
+  expect layout "consent-agree" height == layout "consent-decline" height
+  expect layout "consent-agree" width == layout "consent-decline" width
+  expect layout "consent-agree-label" width <= layout "consent-agree" width
+  expect layout "consent-decline-label" width <= layout "consent-decline" width
+
+test "the Code AI transfer sheet keeps both buttons whole at 320"
+  size 320x568
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
+  answer source codeConsents with {"off": true}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
+  at "/code/s1"
+  clock data
+  clock +1
+  clock settle
+  expect open "code-consent-dialog"
+  expect layout "consent-agree" top >= layout "code-consent-dialog" top
+  expect layout "consent-agree" bottom <= layout "code-consent-dialog" bottom
+  expect layout "consent-decline" top >= layout "code-consent-dialog" top
+  expect layout "consent-decline" bottom <= layout "code-consent-dialog" bottom
+  expect layout "consent-agree" height == layout "consent-decline" height
+  expect layout "consent-agree" width == layout "consent-decline" width
+  expect layout "consent-agree-label" width <= layout "consent-agree" width
+  expect layout "consent-decline-label" width <= layout "consent-decline" width

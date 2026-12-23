@@ -259,7 +259,7 @@ component CodePlugins
           text t("common.disconnect")
         button commandfor=`code-github-disconnect-${scope}` command="close" testId="code-github-disconnect-cancel"
           text t("common.cancel")
-      dialog id=`code-plugin-reapprove-${scope}` aria-label=t("code.plugins.reapprove.title") testId="code-plugin-reapprove-sheet" max-height="100vh"
+      dialog id=`code-plugin-reapprove-${scope}` aria-label=t("code.plugins.reapprove.title") testId="code-plugin-reapprove-sheet" max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"
         SheetBody(title=t("code.plugins.reapprove.title"), description=t("code.plugins.reapprove.description"), titleId="code-plugin-reapprove-title", testId="code-plugin-reapprove-body", gap=12, page=false, scrollBody=true, scrollTitle=true, closeId="", close=closeReapproval, actionLabel=t("code.plugins.reapprove.approve"), action=approveReapproval, actionId="code-plugin-reapprove-approve", actionDisabled=pending(reapproved), secondaryLabel=t("code.plugins.reapprove.later"), secondary=closeReapproval, secondaryId="code-plugin-reapprove-later", secondaryDisabled=pending(reapproved), slimAction=false, actionTone="brand")
           column gap=8
             for perm, i in reapprovePerms key=i

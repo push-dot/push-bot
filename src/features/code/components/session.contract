@@ -500,5 +500,5 @@ component CodeSession
           text t("code.action.discard")
         button commandfor=`publish-discard-${sessionId}` command="close" testId="publish-discard-cancel"
           text t("common.close")
-      dialog id=`code-consent-${sessionId}-${scope}` testId="code-consent-dialog" width="100%" box-sizing="border-box" cancel=declineConsent max-height="100vh"
+      dialog id=`code-consent-${sessionId}-${scope}` testId="code-consent-dialog" width="100%" box-sizing="border-box" cancel=declineConsent max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"
         ConsentView(failed=consentFailed, busy=pending(granted), updated=false, agree=agreeConsent, decline=declineConsent, readMore=readConsent, prefix="")

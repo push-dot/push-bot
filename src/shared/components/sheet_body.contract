@@ -1,8 +1,5 @@
 shape SheetViewport
   keyboardHeight: number
-  height: number
-  safeAreaTop: number
-  safeAreaBottom: number
 
 component SheetTitle
   props
@@ -41,7 +38,7 @@ component SheetBody
   slot
   resource viewport = exactViewport() as shape SheetViewport else empty()
   view
-    column display="flex" flex-direction="column" flex-grow=1 flex-shrink=1 min-height=0 box-sizing="border-box" max-height=(page ? "100vh" : (viewport.height > 0 ? `${viewport.height - viewport.safeAreaTop - viewport.safeAreaBottom - 16}px` : "100vh")) gap=gap padding=(page ? "0 16px 0" : "17px 16px 0") padding-bottom=(viewport.keyboardHeight > 0 ? "12px" : "calc(var(--exact-safe-area-inset-bottom) + 4px)") background-color=(page ? "push.bg" : "transparent") color="push.t1" testId=testId -exact-safe-area-ignore="container bottom"
+    column display="flex" flex-direction="column" flex-grow=1 flex-shrink=1 min-height=0 box-sizing="border-box" max-height=(page ? "100vh" : "100%") gap=gap padding=(page ? "0 16px 0" : "17px 16px 0") padding-bottom=(viewport.keyboardHeight > 0 ? "12px" : "calc(var(--exact-safe-area-inset-bottom) + 4px)") background-color=(page ? "push.bg" : "transparent") color="push.t1" testId=testId -exact-safe-area-ignore="container bottom"
       if not scrollBody and not page and (title != "" or description != "")
         SheetTitle(title=title, description=description, titleId=titleId)
       if scrollBody

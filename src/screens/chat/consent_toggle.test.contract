@@ -44,3 +44,80 @@ test "a confirmed AI transfer lets the Bot answer without the sheet"
   clock data
   clock settle
   expect text "bot-j1:1" == "도⁠와⁠드⁠릴⁠게⁠요"
+
+
+test "the chat AI transfer sheet keeps both buttons whole at phone size"
+  size 440x956
+  prefer safe-area "62 0 34 0"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" with 200 {"data": {"aiTransfer": null}}
+  at "/bots/b1"
+  clock data
+  clock +1
+  clock settle
+  expect tree has "consent-sheet"
+  expect layout "consent-agree" top >= layout "consent-sheet" top
+  expect layout "consent-agree" bottom <= layout "consent-sheet" bottom
+  expect layout "consent-decline" top >= layout "consent-sheet" top
+  expect layout "consent-decline" bottom <= layout "consent-sheet" bottom
+  expect layout "consent-agree" height == layout "consent-decline" height
+  expect layout "consent-agree" width == layout "consent-decline" width
+  expect layout "consent-agree-label" width <= layout "consent-agree" width
+  expect layout "consent-decline-label" width <= layout "consent-decline" width
+
+test "the chat AI transfer sheet keeps both buttons whole at phone size with the largest text"
+  size 440x956
+  prefer safe-area "62 0 34 0"
+  prefer root-font-size "53"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" with 200 {"data": {"aiTransfer": null}}
+  at "/bots/b1"
+  clock data
+  clock +1
+  clock settle
+  expect tree has "consent-sheet"
+  expect layout "consent-agree" top >= layout "consent-sheet" top
+  expect layout "consent-agree" bottom <= layout "consent-sheet" bottom
+  expect layout "consent-decline" top >= layout "consent-sheet" top
+  expect layout "consent-decline" bottom <= layout "consent-sheet" bottom
+  expect layout "consent-agree" height == layout "consent-decline" height
+  expect layout "consent-agree" width == layout "consent-decline" width
+  expect layout "consent-agree-label" width <= layout "consent-agree" width
+  expect layout "consent-decline-label" width <= layout "consent-decline" width
+
+test "the chat AI transfer sheet keeps both buttons whole at 320 with the largest text"
+  size 320x568
+  prefer root-font-size "53"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" with 200 {"data": {"aiTransfer": null}}
+  at "/bots/b1"
+  clock data
+  clock +1
+  clock settle
+  expect tree has "consent-sheet"
+  expect layout "consent-agree" top >= layout "consent-sheet" top
+  expect layout "consent-agree" bottom <= layout "consent-sheet" bottom
+  expect layout "consent-decline" top >= layout "consent-sheet" top
+  expect layout "consent-decline" bottom <= layout "consent-sheet" bottom
+  expect layout "consent-agree" height == layout "consent-decline" height
+  expect layout "consent-agree" width == layout "consent-decline" width
+  expect layout "consent-agree-label" width <= layout "consent-agree" width
+  expect layout "consent-decline-label" width <= layout "consent-decline" width
+
+test "the chat AI transfer sheet keeps both buttons whole at 320"
+  size 320x568
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" with 200 {"data": {"aiTransfer": null}}
+  at "/bots/b1"
+  clock data
+  clock +1
+  clock settle
+  expect tree has "consent-sheet"
+  expect layout "consent-agree" top >= layout "consent-sheet" top
+  expect layout "consent-agree" bottom <= layout "consent-sheet" bottom
+  expect layout "consent-decline" top >= layout "consent-sheet" top
+  expect layout "consent-decline" bottom <= layout "consent-sheet" bottom
+  expect layout "consent-agree" height == layout "consent-decline" height
+  expect layout "consent-agree" width == layout "consent-decline" width
+  expect layout "consent-agree-label" width <= layout "consent-agree" width
+  expect layout "consent-decline-label" width <= layout "consent-decline" width

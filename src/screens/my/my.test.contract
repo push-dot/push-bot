@@ -326,6 +326,8 @@ test "conversation memory is cleared from the memory screen after a confirm"
   clock settle
   clock data
   expect tree has "conversation-memory-intro"
+  expect layout "conversation-memory-intro" left == layout "memories-intro" left
+  expect layout "conversation-memory-intro" right == layout "memories-intro" right
   tap "conversation-memory-clear"
   expect tree has "conversation-memory-clear-confirm"
   clock settle
@@ -1687,6 +1689,7 @@ test "memory empty states are centred at the largest text"
   expect layout "memory-topics-title" right == layout "memory-topics-section" right
   expect layout "memory-topics-empty" left == layout "memory-topics-section" left
   expect layout "memory-topics-empty" right == layout "memory-topics-section" right
+  expect layout "conversation-memory-intro" centerX == layout "root" centerX
 
 test "topic notes: a double tap on delete sends one request"
   locale "ko-KR"
@@ -2623,3 +2626,91 @@ test "the notice links line up with their rows (320 en normal)"
   expect layout "account-marketing-learn" left == layout "account-marketing-sub" left within 0.5
   expect layout "account-ai-transfer-learn" height >= 44
   expect layout "account-marketing-learn" height >= 44
+
+test "account: the AI transfer agreement keeps both buttons whole at phone size"
+  size 440x956
+  prefer safe-area "62 0 34 0"
+  locale "ko-KR"
+  answer source meAiTransfer with {"loaded": true, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false}
+  tap "tab-my"
+  clock data
+  tap "my-account"
+  clock settle
+  clock data
+  type "account-ai-transfer" "true"
+  clock settle
+  expect open "ai-transfer-agree-dialog"
+  expect layout "consent-agree" top >= layout "ai-transfer-agree-dialog" top
+  expect layout "consent-agree" bottom <= layout "ai-transfer-agree-dialog" bottom
+  expect layout "consent-decline" top >= layout "ai-transfer-agree-dialog" top
+  expect layout "consent-decline" bottom <= layout "ai-transfer-agree-dialog" bottom
+  expect layout "consent-agree" height == layout "consent-decline" height
+  expect layout "consent-agree" width == layout "consent-decline" width
+  expect layout "consent-agree-label" width <= layout "consent-agree" width
+  expect layout "consent-decline-label" width <= layout "consent-decline" width
+
+test "account: the AI transfer agreement keeps both buttons whole at phone size with the largest text"
+  size 440x956
+  prefer safe-area "62 0 34 0"
+  prefer root-font-size "53"
+  locale "ko-KR"
+  answer source meAiTransfer with {"loaded": true, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false}
+  tap "tab-my"
+  clock data
+  tap "my-account"
+  clock settle
+  clock data
+  type "account-ai-transfer" "true"
+  clock settle
+  expect open "ai-transfer-agree-dialog"
+  expect layout "consent-agree" top >= layout "ai-transfer-agree-dialog" top
+  expect layout "consent-agree" bottom <= layout "ai-transfer-agree-dialog" bottom
+  expect layout "consent-decline" top >= layout "ai-transfer-agree-dialog" top
+  expect layout "consent-decline" bottom <= layout "ai-transfer-agree-dialog" bottom
+  expect layout "consent-agree" height == layout "consent-decline" height
+  expect layout "consent-agree" width == layout "consent-decline" width
+  expect layout "consent-agree-label" width <= layout "consent-agree" width
+  expect layout "consent-decline-label" width <= layout "consent-decline" width
+
+test "account: the AI transfer agreement keeps both buttons whole at 320 with the largest text"
+  size 320x568
+  prefer root-font-size "53"
+  locale "ko-KR"
+  answer source meAiTransfer with {"loaded": true, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false}
+  tap "tab-my"
+  clock data
+  tap "my-account"
+  clock settle
+  clock data
+  type "account-ai-transfer" "true"
+  clock settle
+  expect open "ai-transfer-agree-dialog"
+  expect layout "consent-agree" top >= layout "ai-transfer-agree-dialog" top
+  expect layout "consent-agree" bottom <= layout "ai-transfer-agree-dialog" bottom
+  expect layout "consent-decline" top >= layout "ai-transfer-agree-dialog" top
+  expect layout "consent-decline" bottom <= layout "ai-transfer-agree-dialog" bottom
+  expect layout "consent-agree" height == layout "consent-decline" height
+  expect layout "consent-agree" width == layout "consent-decline" width
+  expect layout "consent-agree-label" width <= layout "consent-agree" width
+  expect layout "consent-decline-label" width <= layout "consent-decline" width
+
+test "account: the AI transfer agreement keeps both buttons whole at 320"
+  size 320x568
+  locale "ko-KR"
+  answer source meAiTransfer with {"loaded": true, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false}
+  tap "tab-my"
+  clock data
+  tap "my-account"
+  clock settle
+  clock data
+  type "account-ai-transfer" "true"
+  clock settle
+  expect open "ai-transfer-agree-dialog"
+  expect layout "consent-agree" top >= layout "ai-transfer-agree-dialog" top
+  expect layout "consent-agree" bottom <= layout "ai-transfer-agree-dialog" bottom
+  expect layout "consent-decline" top >= layout "ai-transfer-agree-dialog" top
+  expect layout "consent-decline" bottom <= layout "ai-transfer-agree-dialog" bottom
+  expect layout "consent-agree" height == layout "consent-decline" height
+  expect layout "consent-agree" width == layout "consent-decline" width
+  expect layout "consent-agree-label" width <= layout "consent-agree" width
+  expect layout "consent-decline-label" width <= layout "consent-decline" width

@@ -941,7 +941,7 @@ component ChatScreen
           text t("chat.menu.delete")
         button commandfor=`chat-delete-${botId}` command="close"
           text t("common.cancel")
-      dialog id=`chat-report-${botId}` aria-label=t("chat.menu.report")
+      dialog id=`chat-report-${botId}` aria-label=t("chat.menu.report") width="100%" box-sizing="border-box" max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"
         SheetBody(title=t("chat.menu.report"), description="", titleId="report-title", testId="report-sheet", gap=8, page=false, scrollBody=false, scrollTitle=true, closeId="", close=back, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="mono")
           column gap=8
             button press=report("harmful") commandfor=`chat-report-${botId}` command="close" testId="report-reason-harmful" width="100%" box-sizing="border-box" min-height=52 padding="0 16px" border-radius=16 background-color="push.fill" display="flex" align-items="center"
