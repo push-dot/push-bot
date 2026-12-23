@@ -259,8 +259,8 @@ component CodePlugins
           text t("common.disconnect")
         button commandfor=`code-github-disconnect-${scope}` command="close" testId="code-github-disconnect-cancel"
           text t("common.cancel")
-      dialog id=`code-plugin-reapprove-${scope}` aria-label=t("code.plugins.reapprove.title") testId="code-plugin-reapprove-sheet"
-        SheetBody(title=t("code.plugins.reapprove.title"), description=t("code.plugins.reapprove.description"), titleId="code-plugin-reapprove-title", testId="code-plugin-reapprove-body", gap=12, page=false, closeId="", close=closeReapproval, actionLabel=t("code.plugins.reapprove.approve"), action=approveReapproval, actionId="code-plugin-reapprove-approve", actionDisabled=pending(reapproved), secondaryLabel=t("code.plugins.reapprove.later"), secondary=closeReapproval, secondaryId="code-plugin-reapprove-later", secondaryDisabled=pending(reapproved), slimAction=false, actionTone="brand")
+      dialog id=`code-plugin-reapprove-${scope}` aria-label=t("code.plugins.reapprove.title") testId="code-plugin-reapprove-sheet" max-height="100vh"
+        SheetBody(title=t("code.plugins.reapprove.title"), description=t("code.plugins.reapprove.description"), titleId="code-plugin-reapprove-title", testId="code-plugin-reapprove-body", gap=12, page=false, scrollBody=true, scrollTitle=true, closeId="", close=closeReapproval, actionLabel=t("code.plugins.reapprove.approve"), action=approveReapproval, actionId="code-plugin-reapprove-approve", actionDisabled=pending(reapproved), secondaryLabel=t("code.plugins.reapprove.later"), secondary=closeReapproval, secondaryId="code-plugin-reapprove-later", secondaryDisabled=pending(reapproved), slimAction=false, actionTone="brand")
           column gap=8
             for perm, i in reapprovePerms key=i
               text perm class=b1 color="push.t1" testId=`code-plugin-reapprove-permission-${i}`

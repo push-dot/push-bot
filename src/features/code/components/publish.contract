@@ -119,7 +119,7 @@ component CodePublishDiff
     back: action
   resource sheet = codePublish(sessionId) as shape CodePublishSheet else empty()
   view
-    SheetBody(title="", description="", titleId="", testId="publish-diff-sheet", gap=8, page=true, closeId="publish-diff-close", close=back, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="mono")
+    SheetBody(title="", description="", titleId="", testId="publish-diff-sheet", gap=8, page=true, scrollBody=false, scrollTitle=true, closeId="publish-diff-close", close=back, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="mono")
       if not current(sheet)
         column align-items="center" justify-content="center" display="flex" padding=24
           progress aria-label=t("code.publish.loading")

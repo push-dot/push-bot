@@ -28,24 +28,23 @@ component BotPickList
   action noop
     refresh bots
   view
-    SheetBody(title=title, description=subtitle, titleId="bot-pick-title", testId="bot-pick-sheet", gap=8, page=false, closeId="", close=noop, actionLabel="", action=noop, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
-      scroll max-height="60vh" min-height=0 testId="bot-pick-scroll"
-        column display="flex" flex-direction="column"
-          if failed(bots)
-            column align-items="center" gap=8 padding="32px 24px" role="alert" testId="bot-pick-error"
-              text t("bot.listLoadFailed") class=h2 text-align="center"
-              text t("bot.networkError") class=b2 color="push.t3" text-align="center"
-              button press=reload testId="bot-pick-retry"
-                text t("common.retry") class=c1 font-weight=700
-          else if pending(bots) and bots.length == 0
-            column align-items="center" padding="32px 24px" testId="bot-pick-loading"
-              progress aria-label=t("bot.home.loading")
-          for b in bots key=b.id
-            row testId=`bot-${b.id}`
-              button press=pick(b.id) text-align="left" flex=1 display="flex" align-items="center" gap=12 padding="10px 8px" aria-label=b.name testId=`pick-${b.id}`
-                Mascot(size=40, state="idle", body=b.body, foldDark=b.foldDark, foldLight=b.foldLight, unread=false, move=false, delay=0, eyes="auto")
-                text b.name font-size="1rem" line-height="1.5rem" font-weight=700 text-align="left" flex=1 min-width=0 line-clamp=1
-                image "symbol:forward-chevron" font-size="1rem" color="push.t3" aria-hidden=true
+    SheetBody(title=title, description=subtitle, titleId="bot-pick-title", testId="bot-pick-sheet", gap=8, page=false, scrollBody=true, scrollTitle=true, closeId="", close=noop, actionLabel="", action=noop, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
+      column display="flex" flex-direction="column"
+        if failed(bots)
+          column align-items="center" gap=8 padding="32px 24px" role="alert" testId="bot-pick-error"
+            text t("bot.listLoadFailed") class=h2 text-align="center"
+            text t("bot.networkError") class=b2 color="push.t3" text-align="center"
+            button press=reload testId="bot-pick-retry"
+              text t("common.retry") class=c1 font-weight=700
+        else if pending(bots) and bots.length == 0
+          column align-items="center" padding="32px 24px" testId="bot-pick-loading"
+            progress aria-label=t("bot.home.loading")
+        for b in bots key=b.id
+          row testId=`bot-${b.id}`
+            button press=pick(b.id) text-align="left" flex=1 display="flex" align-items="center" gap=12 padding="10px 8px" aria-label=b.name testId=`pick-${b.id}`
+              Mascot(size=40, state="idle", body=b.body, foldDark=b.foldDark, foldLight=b.foldLight, unread=false, move=false, delay=0, eyes="auto")
+              text b.name font-size="1rem" line-height="1.5rem" font-weight=700 text-align="left" flex=1 min-width=0 line-clamp=1
+              image "symbol:forward-chevron" font-size="1rem" color="push.t3" aria-hidden=true
 
 component SendBotSheet
   props
@@ -70,7 +69,7 @@ component SendBotSheet
     if head.found
       BotPickList(title=t("materials.send.title"), subtitle=head.title, pick=pick, back=back)
     else
-      SheetBody(title=t("materials.send.title"), description="", titleId="bot-pick-title", testId="bot-pick-sheet", gap=8, page=false, closeId="", close=noop, actionLabel="", action=noop, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
+      SheetBody(title=t("materials.send.title"), description="", titleId="bot-pick-title", testId="bot-pick-sheet", gap=8, page=false, scrollBody=true, scrollTitle=true, closeId="", close=noop, actionLabel="", action=noop, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
         if pending(head)
           column align-items="center" padding="32px 24px" testId="bot-pick-loading"
             progress aria-label=t("materials.loadingAria")

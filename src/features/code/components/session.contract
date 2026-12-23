@@ -498,5 +498,5 @@ component CodeSession
         button commandfor=`publish-discard-${sessionId}` command="close" testId="publish-discard-cancel"
           text t("common.close")
       if consentOpen
-        dialog id=`code-consent-${sessionId}` testId="code-consent-dialog" width="100%" box-sizing="border-box" cancel=declineConsent
+        dialog id=`code-consent-${sessionId}` testId="code-consent-dialog" width="100%" box-sizing="border-box" cancel=declineConsent max-height="100vh"
           ConsentView(failed=consentFailed, busy=pending(granted), updated=false, agree=agreeConsent, decline=declineConsent, readMore=readConsent)

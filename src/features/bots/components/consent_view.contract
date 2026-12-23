@@ -6,46 +6,45 @@ component TransferNoticeBody
     updated: bool
     readMore: action
   view
-    scroll max-height="60vh" min-height=0
-      column padding="0 0 12px" gap=12
-        if updated
-          text t("bot.consent.updated") class=b2 color="push.t2" testId="consent-updated"
-        text t("bot.consent.transferNotice") class=h3 testId="consent-ai-transfer"
-        text t("bot.consent.country") class=b2 color="push.t2" testId="consent-country"
-        text t("bot.consent.recipients") class=h3 margin-top=8
-        text t("bot.consent.recipientsBody") class=b2 color="push.t2" testId="consent-recipients"
-        text t("bot.consent.dataItems") class=h3 margin-top=8
-        text t("bot.consent.dataBody") class=b2 color="push.t2" testId="consent-data"
-        text t("bot.consent.timing") class=h3 margin-top=8
-        text t("bot.consent.timingBody") class=b2 color="push.t2" testId="consent-timing"
-        text t("bot.consent.retention") class=h3 margin-top=8
-        column testId="consent-purpose"
-          text t("bot.consent.retentionBody") class=b2 color="push.t2" testId="consent-retention"
-        text t("bot.consent.refusal") class=h3 margin-top=8
-        column testId="consent-refuse"
-          text t("bot.consent.refusalBody") class=b2 color="push.t2" testId="consent-decline-note"
-        text t("bot.consent.contact") class=h3 margin-top=8
-        text t("bot.consent.contactBody") class=b2 color="push.t2" testId="consent-contact"
-        column testId="consent-code"
-          text t("bot.consent.codeSession") class=h3 margin-top=8
-          text t("bot.consent.country") class=b2 color="push.t2" testId="consent-code-country"
-          text t("bot.consent.codeRecipients") class=b2 color="push.t2" testId="consent-code-recipients"
-          text t("bot.consent.codeData") class=b2 color="push.t2" testId="consent-code-data"
-          text t("bot.consent.codeTiming") class=b2 color="push.t2" testId="consent-code-timing"
-          text t("bot.consent.codeRetention") class=b2 color="push.t2" testId="consent-code-retention"
-          text t("bot.consent.codeRefusal") class=b2 color="push.t2" testId="consent-code-refuse"
-          text t("bot.consent.codeContact") class=b2 color="push.t2" testId="consent-code-contact"
-        column testId="consent-gmail"
-          text t("bot.consent.gmail") class=h3 margin-top=8
-          text t("bot.consent.country") class=b2 color="push.t2" testId="consent-gmail-country"
-          text t("bot.consent.gmailRecipients") class=b2 color="push.t2" testId="consent-gmail-recipients"
-          text t("bot.consent.gmailData") class=b2 color="push.t2" testId="consent-gmail-data"
-          text t("bot.consent.gmailTiming") class=b2 color="push.t2" testId="consent-gmail-timing"
-          text t("bot.consent.gmailRetention") class=b2 color="push.t2" testId="consent-gmail-retention"
-          text t("bot.consent.gmailRefusal") class=b2 color="push.t2" testId="consent-gmail-refuse"
-          text t("bot.consent.gmailContact") class=b2 color="push.t2" testId="consent-gmail-contact"
-        button press=readMore aria-label=t("bot.consent.readMore") testId="consent-detail" align-self="flex-start" margin-top=5 padding=0 -exact-hit-slop=12
-          text t("bot.consent.readMore") class=c1 font-weight=600 text-decoration-line="underline"
+    column padding="0 0 12px" gap=12
+      if updated
+        text t("bot.consent.updated") class=b2 color="push.t2" testId="consent-updated"
+      text t("bot.consent.transferNotice") class=h3 testId="consent-ai-transfer"
+      text t("bot.consent.country") class=b2 color="push.t2" testId="consent-country"
+      text t("bot.consent.recipients") class=h3 margin-top=8
+      text t("bot.consent.recipientsBody") class=b2 color="push.t2" testId="consent-recipients"
+      text t("bot.consent.dataItems") class=h3 margin-top=8
+      text t("bot.consent.dataBody") class=b2 color="push.t2" testId="consent-data"
+      text t("bot.consent.timing") class=h3 margin-top=8
+      text t("bot.consent.timingBody") class=b2 color="push.t2" testId="consent-timing"
+      text t("bot.consent.retention") class=h3 margin-top=8
+      column testId="consent-purpose"
+        text t("bot.consent.retentionBody") class=b2 color="push.t2" testId="consent-retention"
+      text t("bot.consent.refusal") class=h3 margin-top=8
+      column testId="consent-refuse"
+        text t("bot.consent.refusalBody") class=b2 color="push.t2" testId="consent-decline-note"
+      text t("bot.consent.contact") class=h3 margin-top=8
+      text t("bot.consent.contactBody") class=b2 color="push.t2" testId="consent-contact"
+      column testId="consent-code"
+        text t("bot.consent.codeSession") class=h3 margin-top=8
+        text t("bot.consent.country") class=b2 color="push.t2" testId="consent-code-country"
+        text t("bot.consent.codeRecipients") class=b2 color="push.t2" testId="consent-code-recipients"
+        text t("bot.consent.codeData") class=b2 color="push.t2" testId="consent-code-data"
+        text t("bot.consent.codeTiming") class=b2 color="push.t2" testId="consent-code-timing"
+        text t("bot.consent.codeRetention") class=b2 color="push.t2" testId="consent-code-retention"
+        text t("bot.consent.codeRefusal") class=b2 color="push.t2" testId="consent-code-refuse"
+        text t("bot.consent.codeContact") class=b2 color="push.t2" testId="consent-code-contact"
+      column testId="consent-gmail"
+        text t("bot.consent.gmail") class=h3 margin-top=8
+        text t("bot.consent.country") class=b2 color="push.t2" testId="consent-gmail-country"
+        text t("bot.consent.gmailRecipients") class=b2 color="push.t2" testId="consent-gmail-recipients"
+        text t("bot.consent.gmailData") class=b2 color="push.t2" testId="consent-gmail-data"
+        text t("bot.consent.gmailTiming") class=b2 color="push.t2" testId="consent-gmail-timing"
+        text t("bot.consent.gmailRetention") class=b2 color="push.t2" testId="consent-gmail-retention"
+        text t("bot.consent.gmailRefusal") class=b2 color="push.t2" testId="consent-gmail-refuse"
+        text t("bot.consent.gmailContact") class=b2 color="push.t2" testId="consent-gmail-contact"
+      button press=readMore aria-label=t("bot.consent.readMore") testId="consent-detail" align-self="flex-start" margin-top=5 padding=0 -exact-hit-slop=12
+        text t("bot.consent.readMore") class=c1 font-weight=600 text-decoration-line="underline"
 
 component ConsentView
   props
@@ -59,7 +58,7 @@ component ConsentView
     agree()
   view
     column display="flex" flex-direction="column" flex-grow=1 min-height=0 background-color="push.sheet"
-      SheetBody(title=t("bot.consent.title"), description="", titleId="consent-title", testId="consent-sheet", gap=14, page=false, closeId="", close=decline, actionLabel=t("bot.consent.agree"), action=confirm, actionId="consent-agree", actionDisabled=busy, secondaryLabel=t("bot.consent.decline"), secondary=decline, secondaryId="consent-decline", secondaryDisabled=busy, slimAction=false, actionTone="brand")
+      SheetBody(title=t("bot.consent.title"), description="", titleId="consent-title", testId="consent-sheet", gap=14, page=false, scrollBody=true, scrollTitle=true, closeId="", close=decline, actionLabel=t("bot.consent.agree"), action=confirm, actionId="consent-agree", actionDisabled=busy, secondaryLabel=t("bot.consent.decline"), secondary=decline, secondaryId="consent-decline", secondaryDisabled=busy, slimAction=false, actionTone="brand")
         TransferNoticeBody(updated=updated, readMore=readMore)
         if failed
           text t("bot.consent.error") class=c1 color="push.red" role="alert" testId="consent-error"

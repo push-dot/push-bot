@@ -46,7 +46,7 @@ test "quick chips that work without the recruiting app open their body on the fi
   clock data
   clock settle
   expect tree has "quick-sheet"
-  expect tree has "qs-body"
+  expect tree has "quick-sheet-scroll"
   expect tree has "qs-url"
   expect tree has "qs-go"
   back
@@ -56,7 +56,7 @@ test "quick chips that work without the recruiting app open their body on the fi
   clock data
   clock settle
   expect tree has "quick-sheet"
-  expect tree has "qs-body"
+  expect tree has "quick-sheet-scroll"
   expect tree has "qs-custom"
   expect tree has "qs-go"
   back
@@ -66,7 +66,7 @@ test "quick chips that work without the recruiting app open their body on the fi
   clock data
   clock settle
   expect tree has "quick-sheet"
-  expect tree has "qs-body"
+  expect tree has "quick-sheet-scroll"
   expect tree has "qs-custom"
   expect tree has "qs-go"
 

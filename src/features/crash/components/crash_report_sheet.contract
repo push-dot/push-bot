@@ -16,7 +16,7 @@ component CrashReportSheet
     dismiss: action
     close: action
   view
-    SheetBody(title=t("crash.title"), description=t("crash.description"), titleId="crash-title", testId="crash-sheet", gap=12, page=false, closeId="crash-close", close=close, actionLabel=(canSend ? t("crash.send") : ""), action=send, actionId="crash-send", actionDisabled=busy, secondaryLabel=t("crash.dismiss"), secondary=dismiss, secondaryId="crash-dismiss", secondaryDisabled=busy, slimAction=false, actionTone="brand")
+    SheetBody(title=t("crash.title"), description=t("crash.description"), titleId="crash-title", testId="crash-sheet", gap=12, page=false, scrollBody=true, scrollTitle=true, closeId="crash-close", close=close, actionLabel=(canSend ? t("crash.send") : ""), action=send, actionId="crash-send", actionDisabled=busy, secondaryLabel=t("crash.dismiss"), secondary=dismiss, secondaryId="crash-dismiss", secondaryDisabled=busy, slimAction=false, actionTone="brand")
       column display="flex" flex-direction="column" gap=12 testId="crash-preview"
         column display="flex" flex-direction="column" gap=4
           text t("crash.appVersion") class=c1 color="push.t3"

@@ -232,9 +232,9 @@ component MyAccountScreen
         button commandfor=`logout-${scope}` command="close" testId="logout-cancel"
           text t("common.cancel")
       if aiNotice
-        dialog id=`ai-transfer-notice-${scope}` testId="ai-transfer-notice-dialog" width="100%" box-sizing="border-box" cancel=closeAiNotice
-          SheetBody(title=t("bot.consent.title"), description="", titleId="ai-transfer-notice-title", testId="ai-transfer-notice", gap=14, page=false, closeId="", close=closeAiNotice, actionLabel="", action=closeAiNotice, actionId="", actionDisabled=false, secondaryLabel=t("common.close"), secondary=closeAiNotice, secondaryId="ai-transfer-notice-close", secondaryDisabled=false, slimAction=false, actionTone="brand")
+        dialog id=`ai-transfer-notice-${scope}` testId="ai-transfer-notice-dialog" width="100%" box-sizing="border-box" cancel=closeAiNotice max-height="100vh"
+          SheetBody(title=t("bot.consent.title"), description="", titleId="ai-transfer-notice-title", testId="ai-transfer-notice", gap=14, page=false, scrollBody=true, scrollTitle=true, closeId="", close=closeAiNotice, actionLabel="", action=closeAiNotice, actionId="", actionDisabled=false, secondaryLabel=t("common.close"), secondary=closeAiNotice, secondaryId="ai-transfer-notice-close", secondaryDisabled=false, slimAction=false, actionTone="brand")
             TransferNoticeBody(updated=false, readMore=readAiNotice)
       if aiAgree
-        dialog id=`ai-transfer-agree-${scope}` testId="ai-transfer-agree-dialog" width="100%" box-sizing="border-box" cancel=closeAiAgree
+        dialog id=`ai-transfer-agree-${scope}` testId="ai-transfer-agree-dialog" width="100%" box-sizing="border-box" cancel=closeAiAgree max-height="100vh"
           ConsentView(failed=aiAgreeFailed, busy=pending(aiAgreed), updated=(current(aiTransfer) and aiTransfer.on and not aiTransfer.valid), agree=agreeAiTransfer, decline=closeAiAgree, readMore=readAiAgree)

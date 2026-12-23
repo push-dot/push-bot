@@ -169,92 +169,91 @@ component QuickStartSheet
     else
       failedStart = true
   view
-    SheetBody(title=q.title, description=(all ? "" : q.description), titleId="qs-title", testId=(all ? "quick-all" : "quick-sheet"), gap=12, page=(all or input), closeId="sheet-close", close=back, actionLabel=actionLabel, action=go, actionId="qs-go", actionDisabled=(not canGo), secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="mono")
+    SheetBody(title=q.title, description=(all ? "" : q.description), titleId="qs-title", testId=(all ? "quick-all" : "quick-sheet"), gap=12, page=(all or input), scrollBody=true, scrollTitle=true, closeId="sheet-close", close=back, actionLabel=actionLabel, action=go, actionId="qs-go", actionDisabled=(not canGo), secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="mono")
       if not ready
         text (failed(q) ? t("chat.quick.loadFailed") : t("chat.quick.loading")) class=b2 color="push.t3" text-align="center" padding="24px 0 8px" testId="qs-loading"
         if failed(q)
           button press=retry testId="qs-retry" align-self="center" height=44 padding="0 20px" class=radiusPill background-color="push.fill"
             text t("common.retry") class=b2 font-weight=700
       else
-        scroll flex-grow=(all or input ? 1 : 0) max-height=(all or input ? "none" : "60vh") min-height=0 testId="qs-body"
-          column gap=12 padding="0 0 16px"
-            if (all or input) and q.description != ""
-              text q.description class=b2 color="push.t3"
-            if q.layout == "link"
-              input value=url input=editUrl placeholder="https://" aria-label=t("chat.quick.linkAria") inputmode="url" autofocus=true testId="qs-url" padding="14px 16px" border-radius=26 backgroundMaterial="glass" box-shadow="push.shadow.glass"
-              if clip.url != "" and url != clip.url
-                button press=pasteClip aria-label=t("chat.quick.paste") testId="qs-paste" display="flex" flex-direction="row" align-items="center" gap=12 padding="12px 16px" class=radiusMd background-color="push.fill2" text-align="left"
-                  image "symbol:copy" font-size="1.125rem" color="push.t1" aria-hidden=true
-                  column flex=1 min-width=0
-                    text t("chat.quick.copiedLink") class=c2 font-weight=700 color="push.t1"
-                    text clip.label class=b2 white-space="nowrap" overflow="hidden" text-overflow="ellipsis" testId="qs-paste-url"
-                  text t("chat.quick.paste") class=b2 font-weight=700 color="push.t1"
-            if q.layout == "match"
-              row flex-wrap="wrap" gap=8
-                for c in chips key=c
-                  button press=dropChip(c) aria-label=t("chat.quick.removeChip", c=c) testId=`qs-chip-${c}` display="flex" flex-direction="row" align-items="center" gap=6 padding="8px 12px" class=radiusPill background-color="push.fill2" color="push.t1"
-                    text c class=c1 font-weight=700
-                    image "symbol:close"
-                button press=addOpen testId="qs-add-chip" display="flex" flex-direction="row" align-items="center" gap=4 padding="8px 12px" class=radiusPill background-color="push.fill"
-                  image "symbol:add"
-                  text t("chat.quick.addCondition") class=c1 font-weight=600
-              if adding
-                row gap=8 align-items="center"
-                  input value=typed input=editTyped placeholder=t("chat.quick.conditionPlaceholder") aria-label=t("chat.quick.addCondition") autofocus=true submit=addChip testId="qs-chip-input" flex=1 min-width=0 padding="14px 16px" border-radius=16 background-color="push.bg2"
-                  button press=addChip testId="qs-chip-add" height=44 padding="0 16px" class=radiusPill background-color="push.fill"
-                    text t("chat.quick.add") class=b2 font-weight=700
-              row align-items="center" gap=12 padding="12px 16px" class=radiusCard background-color="push.bg2"
-                text t("chat.quick.fitOnly") class=b2 flex=1
-                button press=flipOption role="switch" aria-checked=option aria-label=t("chat.quick.fitOnlyAria") testId="qs-option" width=51 height=31 box-sizing="border-box" border-radius=16 background-color=(option ? "push.green" : "push.fill2") display="flex" flex-direction="row" align-items="center" justify-content=(option ? "flex-end" : "flex-start") padding=2
-                  column width=27 height=27 border-radius=14 background-color="push.onFill"
-            if q.layout == "calendar"
-              column padding="4px 16px" class=radiusCard background-color="push.bg2" testId="qs-week"
-                text t("chat.quick.weekCount", n=q.items.length) class=c1 font-weight=700 color="push.t3" padding="8px 0"
-              row flex-wrap="wrap" gap=8
-                for t, n in tasks key=t
-                  button press=setTask(n) role="radio" aria-checked=(n == task) testId=`qs-task-${n}` height=48 padding="0 18.5px" box-sizing="border-box" class=radiusPill background-color=(n == task ? "push.fill2" : "push.bg2") border=(n == task ? "1.5px solid push.t1" : "1.5px solid transparent")
-                    text t class=b1 font-weight=600
-            if q.docLabel != "" and q.layout == "pick"
-              button press=togglePickingDoc testId="qs-doc" aria-label=`${q.docLabel} ${docName}` display="flex" flex-direction="row" align-items="center" gap=12 padding="12px 16px" class=radiusCard background-color="push.bg2" text-align="left"
+        column gap=12 padding="0 0 16px"
+          if (all or input) and q.description != ""
+            text q.description class=b2 color="push.t3"
+          if q.layout == "link"
+            input value=url input=editUrl placeholder="https://" aria-label=t("chat.quick.linkAria") inputmode="url" autofocus=true testId="qs-url" padding="14px 16px" border-radius=26 backgroundMaterial="glass" box-shadow="push.shadow.glass"
+            if clip.url != "" and url != clip.url
+              button press=pasteClip aria-label=t("chat.quick.paste") testId="qs-paste" display="flex" flex-direction="row" align-items="center" gap=12 padding="12px 16px" class=radiusMd background-color="push.fill2" text-align="left"
+                image "symbol:copy" font-size="1.125rem" color="push.t1" aria-hidden=true
                 column flex=1 min-width=0
-                  text q.docLabel class=c2 font-weight=600 color="push.t3"
-                  text docName class=b2 font-weight=700 white-space="nowrap" overflow="hidden" text-overflow="ellipsis" testId="qs-doc-name"
+                  text t("chat.quick.copiedLink") class=c2 font-weight=700 color="push.t1"
+                  text clip.label class=b2 white-space="nowrap" overflow="hidden" text-overflow="ellipsis" testId="qs-paste-url"
+                text t("chat.quick.paste") class=b2 font-weight=700 color="push.t1"
+          if q.layout == "match"
+            row flex-wrap="wrap" gap=8
+              for c in chips key=c
+                button press=dropChip(c) aria-label=t("chat.quick.removeChip", c=c) testId=`qs-chip-${c}` display="flex" flex-direction="row" align-items="center" gap=6 padding="8px 12px" class=radiusPill background-color="push.fill2" color="push.t1"
+                  text c class=c1 font-weight=700
+                  image "symbol:close"
+              button press=addOpen testId="qs-add-chip" display="flex" flex-direction="row" align-items="center" gap=4 padding="8px 12px" class=radiusPill background-color="push.fill"
+                image "symbol:add"
+                text t("chat.quick.addCondition") class=c1 font-weight=600
+            if adding
+              row gap=8 align-items="center"
+                input value=typed input=editTyped placeholder=t("chat.quick.conditionPlaceholder") aria-label=t("chat.quick.addCondition") autofocus=true submit=addChip testId="qs-chip-input" flex=1 min-width=0 padding="14px 16px" border-radius=16 background-color="push.bg2"
+                button press=addChip testId="qs-chip-add" height=44 padding="0 16px" class=radiusPill background-color="push.fill"
+                  text t("chat.quick.add") class=b2 font-weight=700
+            row align-items="center" gap=12 padding="12px 16px" class=radiusCard background-color="push.bg2"
+              text t("chat.quick.fitOnly") class=b2 flex=1
+              button press=flipOption role="switch" aria-checked=option aria-label=t("chat.quick.fitOnlyAria") testId="qs-option" width=51 height=31 box-sizing="border-box" border-radius=16 background-color=(option ? "push.green" : "push.fill2") display="flex" flex-direction="row" align-items="center" justify-content=(option ? "flex-end" : "flex-start") padding=2
+                column width=27 height=27 border-radius=14 background-color="push.onFill"
+          if q.layout == "calendar"
+            column padding="4px 16px" class=radiusCard background-color="push.bg2" testId="qs-week"
+              text t("chat.quick.weekCount", n=q.items.length) class=c1 font-weight=700 color="push.t3" padding="8px 0"
+            row flex-wrap="wrap" gap=8
+              for t, n in tasks key=t
+                button press=setTask(n) role="radio" aria-checked=(n == task) testId=`qs-task-${n}` height=48 padding="0 18.5px" box-sizing="border-box" class=radiusPill background-color=(n == task ? "push.fill2" : "push.bg2") border=(n == task ? "1.5px solid push.t1" : "1.5px solid transparent")
+                  text t class=b1 font-weight=600
+          if q.docLabel != "" and q.layout == "pick"
+            button press=togglePickingDoc testId="qs-doc" aria-label=`${q.docLabel} ${docName}` display="flex" flex-direction="row" align-items="center" gap=12 padding="12px 16px" class=radiusCard background-color="push.bg2" text-align="left"
+              column flex=1 min-width=0
+                text q.docLabel class=c2 font-weight=600 color="push.t3"
+                text docName class=b2 font-weight=700 white-space="nowrap" overflow="hidden" text-overflow="ellipsis" testId="qs-doc-name"
+              image "symbol:forward-chevron" font-size="1rem" color="push.t3" aria-hidden=true
+            if pickingDoc
+              column
+                for d in q.docs key=d.id
+                  button press=pickDoc(d.id) role="radio" aria-checked=(d.id == docSel) testId=`qs-doc-${d.id}` display="flex" flex-direction="row" align-items="center" gap=12 min-height=48 padding="0 4px"
+                    PickMark(on=(d.id == docSel), square=false)
+                    text d.name class=b2 flex=1 white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
+            if not listOpen
+              button press=togglePickingJob testId="qs-job" aria-label=`${q.listLabel} ${jobLine}` display="flex" flex-direction="row" align-items="center" gap=12 padding="12px 16px" class=radiusCard background-color="push.bg2" text-align="left"
+                column flex=1 min-width=0
+                  text q.listLabel class=c2 font-weight=600 color="push.t3"
+                  text jobLine class=b2 font-weight=700 white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
                 image "symbol:forward-chevron" font-size="1rem" color="push.t3" aria-hidden=true
-              if pickingDoc
-                column
-                  for d in q.docs key=d.id
-                    button press=pickDoc(d.id) role="radio" aria-checked=(d.id == docSel) testId=`qs-doc-${d.id}` display="flex" flex-direction="row" align-items="center" gap=12 min-height=48 padding="0 4px"
-                      PickMark(on=(d.id == docSel), square=false)
-                      text d.name class=b2 flex=1 white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
-              if not listOpen
-                button press=togglePickingJob testId="qs-job" aria-label=`${q.listLabel} ${jobLine}` display="flex" flex-direction="row" align-items="center" gap=12 padding="12px 16px" class=radiusCard background-color="push.bg2" text-align="left"
-                  column flex=1 min-width=0
-                    text q.listLabel class=c2 font-weight=600 color="push.t3"
-                    text jobLine class=b2 font-weight=700 white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
-                  image "symbol:forward-chevron" font-size="1rem" color="push.t3" aria-hidden=true
-            if q.segments.length > 1 and (q.docLabel == "" or listOpen) and isList
-              row padding=2 class=radiusPill background-color="push.fill" testId="qs-segments"
-                for s, n in q.segments key=s
-                  button press=setSeg(n) role="tab" aria-selected=(n == seg) testId=`qs-seg-${n}` flex=1 height=32 class=radiusPill background-color=(n == seg ? "push.bg" : "transparent")
-                    text s class=c1 font-weight=700 color=(n == seg ? "push.t1" : "push.t3")
-            if isList and listOpen
-              if visible.length == 0 and emptyText != ""
-                text emptyText class=b2 color="push.t3" text-align="center" padding="16px 0"
-              for it in shown key=it.id
-                QsRow(item=it, layout=q.layout, on=ids.includes(it.id), press=rowPress(it.id))
-              if more > 0
-                button press=seeAll testId="qs-see-all" display="flex" flex-direction="row" align-items="center" min-height=44
-                  text t("chat.seeAll") class=b2 color="push.t3" flex=1 text-align="left"
-                  image "symbol:forward-chevron"
-            if q.layout == "cards"
-              for it in q.items key=it.id
-                button press=pickRow(it.id) role=(q.multi ? "checkbox" : "radio") aria-checked=ids.includes(it.id) testId=`qs-card-${it.id}` display="flex" flex-direction="row" align-items="flex-start" gap=12 padding="16px" border-radius=16 background-color=(ids.includes(it.id) and not typing ? "push.fill2" : "push.bg2") border=(ids.includes(it.id) and not typing ? "1.5px solid push.t1" : "1.5px solid transparent") text-align="left"
-                  PickMark(on=(ids.includes(it.id) and not typing), square=true)
-                  column flex=1 gap=4
-                    text it.title class=b1 font-weight=700
-                    if it.sub != ""
-                      text it.sub class=c1 color="push.t2"
-              if q.custom != ""
-                textarea value=custom input=editCustom placeholder=q.custom aria-label=q.custom rows=2 autofocus=true testId="qs-custom" padding="14px 16px" border-radius=26 backgroundMaterial="glass" box-shadow="push.shadow.glass" min-height=(all ? 52 : 54)
+          if q.segments.length > 1 and (q.docLabel == "" or listOpen) and isList
+            row padding=2 class=radiusPill background-color="push.fill" testId="qs-segments"
+              for s, n in q.segments key=s
+                button press=setSeg(n) role="tab" aria-selected=(n == seg) testId=`qs-seg-${n}` flex=1 height=32 class=radiusPill background-color=(n == seg ? "push.bg" : "transparent")
+                  text s class=c1 font-weight=700 color=(n == seg ? "push.t1" : "push.t3")
+          if isList and listOpen
+            if visible.length == 0 and emptyText != ""
+              text emptyText class=b2 color="push.t3" text-align="center" padding="16px 0"
+            for it in shown key=it.id
+              QsRow(item=it, layout=q.layout, on=ids.includes(it.id), press=rowPress(it.id))
+            if more > 0
+              button press=seeAll testId="qs-see-all" display="flex" flex-direction="row" align-items="center" min-height=44
+                text t("chat.seeAll") class=b2 color="push.t3" flex=1 text-align="left"
+                image "symbol:forward-chevron"
+          if q.layout == "cards"
+            for it in q.items key=it.id
+              button press=pickRow(it.id) role=(q.multi ? "checkbox" : "radio") aria-checked=ids.includes(it.id) testId=`qs-card-${it.id}` display="flex" flex-direction="row" align-items="flex-start" gap=12 padding="16px" border-radius=16 background-color=(ids.includes(it.id) and not typing ? "push.fill2" : "push.bg2") border=(ids.includes(it.id) and not typing ? "1.5px solid push.t1" : "1.5px solid transparent") text-align="left"
+                PickMark(on=(ids.includes(it.id) and not typing), square=true)
+                column flex=1 gap=4
+                  text it.title class=b1 font-weight=700
+                  if it.sub != ""
+                    text it.sub class=c1 color="push.t2"
+            if q.custom != ""
+              textarea value=custom input=editCustom placeholder=q.custom aria-label=q.custom rows=2 autofocus=true testId="qs-custom" padding="14px 16px" border-radius=26 backgroundMaterial="glass" box-shadow="push.shadow.glass" min-height=(all ? 52 : 54)
         if failedStart or failed(started)
           text t("chat.quick.startFailed") class=c1 color="push.red" role="alert" testId="qs-error"

@@ -2113,6 +2113,7 @@ test "home: rows come back after failed reads when the reads recover"
   answer source meInvites with {"loaded": true, "admitted": true, "left": 2, "leftText": "남은 초대 2개", "links": [{"code": "ABCD2345", "url": "pushbot://invite/ABCD2345", "used": false}]}
   tap "tab-my"
   clock data
+  clock settle
   expect tree has "my-account"
   fail source meHome
   fail source meSettings
@@ -2176,6 +2177,7 @@ test "home: the rows stay behind the invite sheet and read again on close"
   answer source meInvites with {"loaded": true, "admitted": true, "left": 2, "leftText": "남은 초대 2개", "links": [{"code": "ABCD2345", "url": "pushbot://invite/ABCD2345", "used": false}]}
   tap "tab-my"
   clock data
+  clock settle
   expect tree has "my-account"
   tap "my-invite-button"
   clock settle
@@ -2202,6 +2204,7 @@ test "account: the read-only AI transfer notice is a dialog sheet with its close
   clock settle
   expect open "ai-transfer-notice-dialog"
   expect open "ai-transfer-notice-dialog"
+  expect layout "ai-transfer-notice-dialog" height <= layout "root" height - 16
   expect layout "ai-transfer-notice-close" bottom <= layout "root" bottom
   expect layout "ai-transfer-notice-close" top >= layout "ai-transfer-notice" top
   expect layout "ai-transfer-notice-close" bottom <= layout "ai-transfer-notice" bottom
@@ -2223,6 +2226,7 @@ test "account: the AI transfer agreement is a dialog sheet"
   clock settle
   expect open "ai-transfer-agree-dialog"
   expect open "ai-transfer-agree-dialog"
+  expect layout "ai-transfer-agree-dialog" height <= layout "root" height - 16
   expect layout "consent-agree" bottom <= layout "root" bottom
   expect layout "consent-decline" bottom <= layout "root" bottom
   tap "consent-agree"
@@ -2249,3 +2253,103 @@ test "account: the notice returns after reading the privacy page"
   clock data
   clock +400
   expect open "ai-transfer-notice-dialog"
+
+test "sheet buttons keep their normal height"
+  locale "ko-KR"
+  answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[],"marketing":false,"conversationMemory":false,"memoryCoversSaved":true,"memoryConsentVersion":"2.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[],"themeOptions":[],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":[]}
+  tap "tab-my"
+  clock data
+  type "my-memory" "true"
+  clock settle
+  expect open "memory-on-dialog"
+  expect layout "memory-on-confirm" height == 56 within 0.5
+  expect layout "memory-on-cancel" height == 56 within 0.5
+  expect layout "memory-on-confirm-label" width <= layout "memory-on-confirm" width
+  expect layout "memory-on-cancel-label" width <= layout "memory-on-cancel" width
+  tap "memory-on-cancel"
+  clock settle
+  answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[],"marketing":false,"conversationMemory":true,"memoryCoversSaved":true,"memoryConsentVersion":"2.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[],"themeOptions":[],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":[]}
+  type "my-memory" "false"
+  clock settle
+  expect open "memory-off-dialog"
+  expect layout "memory-off-confirm" height == 56 within 0.5
+  expect layout "memory-off-cancel" height == 56 within 0.5
+  expect layout "memory-off-confirm-label" width <= layout "memory-off-confirm" width
+  expect layout "memory-off-cancel-label" width <= layout "memory-off-cancel" width
+
+test "memory sheets keep their buttons in view at the largest text size"
+  size 320x568
+  prefer root-font-size "53"
+  locale "ko-KR"
+  answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[],"marketing":false,"conversationMemory":false,"memoryCoversSaved":true,"memoryConsentVersion":"2.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[],"themeOptions":[],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":[]}
+  tap "tab-my"
+  clock data
+  type "my-memory" "true"
+  clock settle
+  expect open "memory-on-dialog"
+  expect layout "memory-on-dialog" height <= layout "root" height - 16
+  expect layout "memory-on-confirm" bottom <= layout "root" bottom
+  expect layout "memory-on-cancel" bottom <= layout "root" bottom
+  expect layout "memory-on-confirm" left >= layout "root" left
+  expect layout "memory-on-confirm" right <= layout "root" right
+  expect layout "memory-on-cancel" left >= layout "root" left
+  expect layout "memory-on-cancel" right <= layout "root" right
+  expect layout "memory-on-confirm-label" width <= layout "memory-on-confirm" width
+  expect layout "memory-on-cancel-label" width <= layout "memory-on-cancel" width
+  tap "memory-on-cancel"
+  clock settle
+  answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[],"marketing":false,"conversationMemory":true,"memoryCoversSaved":true,"memoryConsentVersion":"2.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[],"themeOptions":[],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":[]}
+  type "my-memory" "false"
+  clock settle
+  expect open "memory-off-dialog"
+  expect layout "memory-off-dialog" height <= layout "root" height - 16
+  expect layout "memory-off-confirm" bottom <= layout "root" bottom
+  expect layout "memory-off-cancel" bottom <= layout "root" bottom
+  expect layout "memory-off-confirm" left >= layout "root" left
+  expect layout "memory-off-confirm" right <= layout "root" right
+  expect layout "memory-off-cancel" left >= layout "root" left
+  expect layout "memory-off-cancel" right <= layout "root" right
+  expect layout "memory-off-confirm-label" width <= layout "memory-off-confirm" width
+  expect layout "memory-off-cancel-label" width <= layout "memory-off-cancel" width
+
+test "the AI transfer notice keeps its close button in view at the largest text size"
+  size 320x568
+  prefer root-font-size "53"
+  locale "ko-KR"
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false}
+  tap "tab-my"
+  clock data
+  tap "my-account"
+  clock settle
+  clock data
+  tap "account-ai-transfer-learn"
+  clock settle
+  expect open "ai-transfer-notice-dialog"
+  expect layout "ai-transfer-notice-dialog" height <= layout "root" height - 16
+  expect layout "ai-transfer-notice-close" bottom <= layout "root" bottom
+  expect layout "ai-transfer-notice-close" left >= layout "root" left
+  expect layout "ai-transfer-notice-close" right <= layout "root" right
+  expect layout "ai-transfer-notice-close-label" width <= layout "ai-transfer-notice-close" width
+
+test "the AI transfer agreement keeps its buttons in view at the largest text size"
+  size 320x568
+  prefer root-font-size "53"
+  locale "ko-KR"
+  answer source meAiTransfer with {"loaded": true, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false}
+  tap "tab-my"
+  clock data
+  tap "my-account"
+  clock settle
+  clock data
+  type "account-ai-transfer" "true"
+  clock settle
+  expect open "ai-transfer-agree-dialog"
+  expect layout "ai-transfer-agree-dialog" height <= layout "root" height - 16
+  expect layout "consent-agree" bottom <= layout "root" bottom
+  expect layout "consent-decline" bottom <= layout "root" bottom
+  expect layout "consent-agree" left >= layout "root" left
+  expect layout "consent-agree" right <= layout "root" right
+  expect layout "consent-decline" left >= layout "root" left
+  expect layout "consent-decline" right <= layout "root" right
+  expect layout "consent-agree-label" width <= layout "consent-agree" width
+  expect layout "consent-decline-label" width <= layout "consent-decline" width

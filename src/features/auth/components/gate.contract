@@ -445,13 +445,12 @@ component SignedOutScreen
                 progress width=20 height=20 color="push.onFill" aria-label=t("auth.otp.sending") testId="send-code-progress"
               text (pending(sent) ? t("common.sending") : t("auth.otp.send")) class=button color="push.onFill"
         dialog id="country-picker" aria-label=t("auth.phone.countryCode") testId="country-sheet"
-          SheetBody(title=t("auth.phone.countryCode"), description="", titleId="country-title", testId="country-sheet-body", gap=4, page=false, closeId="", close=openCountry, actionLabel="", action=openCountry, actionId="", actionDisabled=false, secondaryLabel="", secondary=openCountry, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
-            scroll max-height="60vh" min-height=0
-              column
-                for c in countryCodes() key=c
-                  button press=pickCountry(c) commandfor="country-picker" command="close" testId=`country-${c}` appearance="none" display="flex" flex-direction="row" align-items="center" gap=8 min-height=52 padding="0 4px" text-align="left"
-                    text countryName(c) class=b1 flex=1
-                    text dialOf(c) class=b1 font-weight=700 color="push.t2"
+          SheetBody(title=t("auth.phone.countryCode"), description="", titleId="country-title", testId="country-sheet-body", gap=4, page=false, scrollBody=true, scrollTitle=true, closeId="", close=openCountry, actionLabel="", action=openCountry, actionId="", actionDisabled=false, secondaryLabel="", secondary=openCountry, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
+            column
+              for c in countryCodes() key=c
+                button press=pickCountry(c) commandfor="country-picker" command="close" testId=`country-${c}` appearance="none" display="flex" flex-direction="row" align-items="center" gap=8 min-height=52 padding="0 4px" text-align="left"
+                  text countryName(c) class=b1 flex=1
+                  text dialOf(c) class=b1 font-weight=700 color="push.t2"
       else
         header display="flex" align-items="center" padding="0 16px" min-height=44
           button press=changeNumber appearance="none" aria-label=t("common.back") testId="otp-back" width=44 height=44 border-radius=22 display="flex" align-items="center" justify-content="center" backgroundMaterial="glass"
