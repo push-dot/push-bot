@@ -2417,3 +2417,21 @@ test "the paid terms row opens its sheet"
   tap "my-notice-close"
   clock settle
   expect closed "my-notice-dialog"
+
+test "theme: dark and light apply without leaving the theme page"
+  locale "ko-KR"
+  tap "tab-my"
+  clock data
+  tap "my-theme"
+  clock settle
+  expect text "title-my-theme" == "테마"
+  tap "theme-dark"
+  clock settle
+  expect state theme == "dark"
+  expect tree has "theme-mark-dark"
+  expect tree has "title-my-theme"
+  tap "theme-light"
+  clock settle
+  expect state theme == "light"
+  expect tree has "theme-mark-light"
+  expect tree has "title-my-theme"

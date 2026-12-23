@@ -185,7 +185,6 @@ component PushBot
   action clearCodePicked(sessionId: string)
     codePicked = codePicked.filter(c => c.sessionId != sessionId)
   action pickTheme(v: string)
-    startViewTransition()
     theme = v
     setScheme(v)
   task applyTheme when theme != "system" key=theme
