@@ -2107,7 +2107,7 @@ test "account: the AI transfer confirmation is in English and cancel sends nothi
   type "account-ai-transfer" "false"
   clock settle
   expect tree has "ai-transfer-off-title"
-  expect text "ai-transfer-off-body" == "Bot chat, Code, reading scanned documents and memory tidying will stop. Your saved chats and documents stay. You can turn this on again at any time."
+  expect text "ai-transfer-off-body" == "Bot chat, Code, and memory tidying will stop. Your saved chats and documents stay. You can turn this on again at any time."
   tap "ai-transfer-off-cancel"
   clock data
   expect sent meSetAiTransfer times == 0
