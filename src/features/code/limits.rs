@@ -150,3 +150,92 @@ pub fn code_limits_value(language: &str, zone: Zone, now: f64, got: Fetched) -> 
     .to_value())
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::shared::utils::time::KOREA;
+
+    const UTC: Zone = Zone::new(0);
+
+    fn at(hour: u32, minute: u32) -> f64 {
+        KOREA.date(2026, 12, 23).ms + f64::from(hour * 60 + minute) * 60_000.0
+    }
+
+    #[test]
+    fn every_duration_boundary_reads_in_both_languages() {
+        let cases = [
+            (59_000.0, "1분", "1 min"),
+            (60_000.0, "1분", "1 min"),
+            (59.0 * 60_000.0, "59분", "59 min"),
+            (60.0 * 60_000.0, "1시간", "1 hr"),
+            (23.0 * 3_600_000.0, "23시간", "23 hr"),
+            (24.0 * 3_600_000.0, "1일", "1 days"),
+            (3.0 * 24.0 * 3_600_000.0, "3일", "3 days"),
+        ];
+        for (ms, ko, en) in cases {
+            assert_eq!(duration_text("ko", 0.0, ms), ko);
+            assert_eq!(duration_text("en", 0.0, ms), en);
+        }
+        assert_eq!(duration_text("en", 0.0, 40.0 * 60_000.0), "40 min");
+    }
+
+    #[test]
+    fn a_same_day_when_uses_the_device_clock() {
+        let now = at(20, 0);
+        assert_eq!(when_text("ko", now, "2026-12-23T11:20:00Z", KOREA), "오후 8:20");
+        assert_eq!(when_text("en", now, "2026-12-23T11:20:00Z", KOREA), "at 8:20 PM");
+    }
+
+    #[test]
+    fn another_day_when_names_the_month_and_day() {
+        let now = at(20, 0);
+        assert_eq!(when_text("ko", now, "2026-12-24T06:20:00Z", KOREA), "12월 24일 오후 3:20");
+        assert_eq!(when_text("en", now, "2026-12-24T06:20:00Z", KOREA), "on Dec 24 at 3:20 PM");
+        assert_eq!(when_text("ko", now, "2026-12-30T06:20:00Z", KOREA), "12월 30일 오후 3:20");
+        assert_eq!(when_text("en", now, "2026-12-30T06:20:00Z", KOREA), "on Dec 30 at 3:20 PM");
+    }
+
+    #[test]
+    fn when_uses_the_given_zone() {
+        let now = at(20, 0);
+        assert_eq!(when_text("ko", now, "2026-12-23T11:20:00Z", KOREA), "오후 8:20");
+        assert_eq!(when_text("en", now, "2026-12-23T11:20:00Z", UTC), "at 11:20 AM");
+    }
+
+    #[test]
+    fn a_row_says_when_it_resets_or_that_the_period_has_not_started() {
+        let now = at(20, 0);
+        assert_eq!(limit_reset_text("ko", now, Some("2026-12-23T11:20:00Z"), KOREA), "20분 뒤 다시 채워져요");
+        assert_eq!(limit_reset_text("en", now, Some("2026-12-23T11:20:00Z"), KOREA), "Resets in 20 min");
+        assert_eq!(limit_reset_text("ko", now, None, KOREA), "Code를 쓰면 기간이 시작돼요");
+        assert_eq!(limit_reset_text("en", now, None, KOREA), "Starts when you use Code");
+    }
+
+    #[test]
+    fn a_limit_row_uses_the_approved_texts() {
+        assert_eq!(limit_label("ko", LIMIT_FIVE_HOURS), "5시간 한도 {percent}% 사용");
+        assert_eq!(limit_label("en", LIMIT_WEEK), "Weekly limit: {percent}% used");
+        assert_eq!(limit_label("ko", "MONTH"), "");
+    }
+
+    #[test]
+    fn blocked_text_follows_the_limit_and_reason() {
+        let now = at(20, 0);
+        assert_eq!(
+            limit_blocked_text("ko", LIMIT_FIVE_HOURS, Some("2026-12-23T11:20:00Z"), now, KOREA),
+            "5시간 한도를 다 썼어요. 오후 8:20에 다시 쓸 수 있어요."
+        );
+        assert_eq!(
+            limit_blocked_text("en", LIMIT_WEEK, Some("2026-12-30T06:20:00Z"), now, KOREA),
+            "You've reached your weekly limit. You can use Code again on Dec 30 at 3:20 PM."
+        );
+        assert_eq!(
+            limit_blocked_text("ko", "MONTH", Some("2026-12-30T06:20:00Z"), now, KOREA),
+            "Code를 쓸 수 있는 만큼 다 썼어요. 한도가 다시 채워지면 이어서 할 수 있어요."
+        );
+        assert_eq!(
+            refusal_text("en", "RUNNING", LIMIT_WEEK, None, now, KOREA),
+            "Send this again when your other Code run finishes."
+        );
+    }
+}
