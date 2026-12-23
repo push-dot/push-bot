@@ -290,6 +290,7 @@ const KOREAN_EXEMPTIONS: &[(&str, &str)] = &[
     ("src/shared/utils/hangul/constants.rs", "Hangul range constants"),
     ("src/shared/utils/hangul/particle.rs", "Korean particle handling"),
     ("src/shared/utils/names.rs", "name parsing"),
+    ("src/shared/utils/resident_number.rs", "resident number context words"),
     ("src/shared/utils/text.rs", "text parsing"),
 ];
 
