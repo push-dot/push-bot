@@ -23,7 +23,7 @@ use crate::features::code::constants::{
     RESUME_DELAYS_MS, SEND_FAILED, SESSIONS_FAILED, STREAM_LOST,
 };
 use crate::shapes::{self, ContractValue};
-use crate::shared::api::errors::{malformed_failure, ApiFailure};
+use crate::shared::api::errors::{failure_text, malformed_failure, ApiFailure};
 use crate::shared::infra::language::app_text;
 use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::text::split_paragraphs;
@@ -281,14 +281,6 @@ fn answer(view: &View) -> Next {
 
 fn emit(view: &View) -> Next {
     Next::Emit(Reply::Answer(Ok(view.value())))
-}
-
-fn failure_text(language: &str, failure: &ApiFailure, fallback_key: &str) -> String {
-    if failure.message.is_empty() {
-        catalog_text(language, fallback_key, &[])
-    } else {
-        failure.message.clone()
-    }
 }
 
 fn title_of(text: &str) -> String {
@@ -1455,7 +1447,7 @@ impl PublishAction {
         let not_connected = app_text(app, PUBLISH_GITHUB_NOT_CONNECTED, &[]);
         let push_failed = app_text(app, PUBLISH_PUSH_FAILED, &[]);
         let network = app_text(app, PUBLISH_NETWORK, &[]);
-        let discard_failed = app_text(app, PUBLISH_DISCARD_FAILED, &[]);
+        let language = app.language.clone();
         let slot = app.code().slot(&self.route);
         if failure.code == GITHUB_NOT_CONNECTED {
             slot.view.publish_error = not_connected;
@@ -1472,10 +1464,8 @@ impl PublishAction {
             }
         } else if failure.status == 0 {
             slot.view.publish_error = network;
-        } else if !failure.message.is_empty() {
-            slot.view.publish_error = failure.message.clone();
         } else {
-            slot.view.publish_error = if self.approve { push_failed } else { discard_failed };
+            slot.view.publish_error = failure_text(&language, &failure, if self.approve { PUBLISH_PUSH_FAILED } else { PUBLISH_DISCARD_FAILED });
         }
         slot.view.bump();
         self.done(app)

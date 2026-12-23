@@ -89,13 +89,14 @@ component CodeHome
                     text sessionStatus(s.status) class=c1 color="push.t3" testId=`code-session-row-${s.id}-status`
                   button id=`code-session-delete-${s.id}` press=askDelete(s.id, s.status == "running") aria-label=t("common.delete") tabindex=-1 width=1 height=1 opacity=0 position="absolute" right=0 bottom=0 testId=`code-session-delete-action-${s.id}`
           column position="absolute" left=0 right=0 bottom=0 height="calc(var(--exact-safe-area-inset-bottom) + 8px + 22px)" z-index=4 background-color="push.bg" pointer-events="none" aria-hidden=true testId="code-list-cover"
-      if shownDeleteError != ""
-        text shownDeleteError class=c1 color="push.red" role="alert" padding="8px 16px 0" testId="code-sessions-action-error"
       column id=`code-row-menu-${scope}` popover="auto" role="menu" width="300px" position-area="bottom" gap=4 padding=8 background-color="push.bg" border-radius=28 testId="code-row-menu"
         button press=askDelete(aimed, deleteRunning) popovertarget=`code-row-menu-${scope}` popovertargetaction="hide" destructive=true testId="code-row-menu-delete"
           image "symbol:sf/trash" aria-hidden=true
           text t("common.delete")
       CodeDeleteSheet(dialogId=`code-session-delete-${scope}`, titleId="code-session-delete-title", testId="code-session-delete", running=deleteRunning, busy=deleting, confirm=confirmDelete, cancel=cancelDelete, dismiss=cancelDelete)
-      row class=searchDock bottom=searchDockBottom(0)
-        button class=searchFieldBox width="100%" press=open(newSessionPath(plan)) appearance="none" display="flex" align-items="center" justify-content="center" background-color="push.ac" testId="new-code-session" aria-label=t("code.session.new")
-          text t("code.session.new") color="push.onFill" font-size="1.0625rem" line-height="1.5rem" font-weight=700
+      column class=searchDock bottom=searchDockBottom(0) align-items="stretch" gap=8
+        if shownDeleteError != ""
+          text shownDeleteError class=c1 color="push.red" role="alert" text-align="center" testId="code-sessions-action-error"
+        row width="100%"
+          button class=searchFieldBox width="100%" press=open(newSessionPath(plan)) appearance="none" display="flex" align-items="center" justify-content="center" background-color="push.ac" testId="new-code-session" aria-label=t("code.session.new")
+            text t("code.session.new") color="push.onFill" font-size="1.0625rem" line-height="1.5rem" font-weight=700

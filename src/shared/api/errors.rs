@@ -1,5 +1,6 @@
 use serde_json::{Map, Value};
 
+use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::constants::{HTTP_ERROR, INVALID_RESPONSE, MALFORMED_BODY, NETWORK_ERROR};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -84,6 +85,14 @@ pub fn user_message_of(body: Option<&Value>) -> Option<String> {
         .and_then(Value::as_str)
         .filter(|s| !s.is_empty())
         .map(str::to_string)
+}
+
+pub fn failure_text(language: &str, failure: &ApiFailure, fallback_key: &str) -> String {
+    failure
+        .user_message
+        .clone()
+        .filter(|message| !message.is_empty())
+        .unwrap_or_else(|| catalog_text(language, fallback_key, &[]))
 }
 
 pub fn failure_from(status: u16, body: Option<&Value>, fallback_message: &str) -> ApiFailure {

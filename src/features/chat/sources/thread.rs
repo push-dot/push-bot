@@ -18,8 +18,9 @@ use crate::features::chat::{
 };
 use crate::features::files::{upload_failure_kind, UploadFailure};
 use crate::shapes::{self, ContractValue};
-use crate::shared::api::errors::{ApiFailure, ErrorKind};
+use crate::shared::api::errors::{failure_text, ApiFailure, ErrorKind};
 use crate::shared::infra::language::app_language;
+use crate::shared::utils::catalog::catalog_text;
 
 const HTTP_ACCEPTED: u16 = 202;
 const HTTP_NO_CONTENT: u16 = 204;
@@ -644,7 +645,7 @@ impl ChatFlow for Thread {
                     let error = ServerError {
                         code: upload_code(&f).into(),
                         message: f.message.clone(),
-                        user_message: f.message.clone(),
+                        user_message: f.user_message.clone().unwrap_or_default(),
                         details: f.details.as_ref().map(|d| Json::Object(d.clone())),
                     };
                     let s = app.chat().sessions.of(&bot);
@@ -949,6 +950,7 @@ impl ChatFlow for Handover {
             });
             return post_operation_input(&self.operation_id);
         }
+        let language = app_language(app).to_string();
         let s = app.chat().sessions.of(&self.bot);
         match data_of(got) {
             Ok(Some(data)) => {
@@ -961,24 +963,26 @@ impl ChatFlow for Handover {
                     let error = data.get("error");
                     let code = error.and_then(|e| e.get("code")).and_then(Json::as_str).unwrap_or_default();
                     let message = error
-                        .and_then(|e| e.get("userMessage").or_else(|| e.get("message")))
+                        .and_then(|e| e.get("userMessage"))
                         .and_then(Json::as_str)
-                        .unwrap_or_default();
+                        .filter(|message| !message.is_empty())
+                        .map(str::to_string)
+                        .unwrap_or_else(|| catalog_text(&language, "chat.error.failed", &[]));
                     s.dispatch(&ChatAction::HandoverFailed {
                         operation_id: self.operation_id.clone(),
-                        message: message.into(),
+                        message,
                         expired: code == "HANDOVER_EXPIRED",
                     });
                 }
             }
             Ok(None) => s.dispatch(&ChatAction::HandoverFailed {
                 operation_id: self.operation_id.clone(),
-                message: String::new(),
+                message: catalog_text(&language, "chat.error.failed", &[]),
                 expired: false,
             }),
             Err(f) => s.dispatch(&ChatAction::HandoverFailed {
                 operation_id: self.operation_id.clone(),
-                message: f.user_message.clone().unwrap_or(f.message),
+                message: failure_text(&language, &f, "chat.error.failed"),
                 expired: f.code == "HANDOVER_EXPIRED",
             }),
         }

@@ -666,8 +666,6 @@ fn row_of(language: &str, item: &ChatItem, ctx: &CardContext) -> Option<ChatRow>
                 error_row_text(language, error)
             } else if *retry && !error.user_message.is_empty() {
                 error.user_message.clone()
-            } else if *retry && !error.message.is_empty() {
-                error.message.clone()
             } else {
                 error_row_text(language, error)
             };

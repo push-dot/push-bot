@@ -2084,7 +2084,7 @@ test "a delete failure after leaving the list shows its error on return"
   tap "tab-code"
   clock data
   clock settle
-  expect text "code-sessions-action-error" == "down"
+  expect text "code-sessions-action-error" == "세션을 지우지 못했어요. 잠시 뒤에 다시 해 주세요."
   expect tree has "code-session-row-s1"
 
 test "a second delete while one runs sends no request"
@@ -2135,8 +2135,82 @@ test "a Code session delete that is already gone succeeds, and a server error ke
   tap "code-session-delete-confirm"
   clock data
   clock settle
-  expect text "code-sessions-action-error" == "down"
+  expect text "code-sessions-action-error" == "세션을 지우지 못했어요. 잠시 뒤에 다시 해 주세요."
   expect tree has "code-session-row-s2"
+
+test "the delete error stands above the new session button at 320 by 568"
+  size 320x568
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "completed"}]}
+  answer source codeDelete with {"ok": false, "error": "", "busy": false}
+  tap "tab-code"
+  clock data
+  tap "code-session-delete-action-s1"
+  clock settle
+  tap "code-session-delete-confirm"
+  clock data
+  clock settle
+  expect text "code-sessions-action-error" == "세션을 지우지 못했어요. 잠시 뒤에 다시 해 주세요."
+  expect layout "code-sessions-action-error" top >= 0
+  expect layout "code-sessions-action-error" bottom <= layout "new-code-session" top
+  expect layout "new-code-session" bottom <= 568
+
+test "the delete error stands above the new session button at 320 by 568 in English at the largest text"
+  size 320x568
+  locale "en-US"
+  prefer root-font-size "53"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "Work", "status": "completed"}]}
+  answer source codeDelete with {"ok": false, "error": "", "busy": false}
+  tap "tab-code"
+  clock data
+  tap "code-session-delete-action-s1"
+  clock settle
+  tap "code-session-delete-confirm"
+  clock data
+  clock settle
+  expect text "code-sessions-action-error" == "Couldn't delete the session. Please try again later."
+  expect layout "code-sessions-action-error" top >= 0
+  expect layout "code-sessions-action-error" bottom <= layout "new-code-session" top
+  expect layout "new-code-session" bottom <= 568
+
+test "the delete error stands above the new session button at 440 by 956"
+  size 440x956
+  locale "en-US"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "Work", "status": "completed"}]}
+  answer source codeDelete with {"ok": false, "error": "", "busy": false}
+  tap "tab-code"
+  clock data
+  tap "code-session-delete-action-s1"
+  clock settle
+  tap "code-session-delete-confirm"
+  clock data
+  clock settle
+  expect text "code-sessions-action-error" == "Couldn't delete the session. Please try again later."
+  expect layout "code-sessions-action-error" top >= 0
+  expect layout "code-sessions-action-error" bottom <= layout "new-code-session" top
+  expect layout "new-code-session" bottom <= 956
+
+test "the delete error stands above the new session button at 440 by 956 at the largest text"
+  size 440x956
+  locale "ko-KR"
+  prefer root-font-size "53"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "completed"}]}
+  answer source codeDelete with {"ok": false, "error": "", "busy": false}
+  tap "tab-code"
+  clock data
+  tap "code-session-delete-action-s1"
+  clock settle
+  tap "code-session-delete-confirm"
+  clock data
+  clock settle
+  expect text "code-sessions-action-error" == "세션을 지우지 못했어요. 잠시 뒤에 다시 해 주세요."
+  expect layout "code-sessions-action-error" top >= 0
+  expect layout "code-sessions-action-error" bottom <= layout "new-code-session" top
+  expect layout "new-code-session" bottom <= 956
 
 test "the Code session menu and delete sheet fit 320 by 568 at the largest text"
   size 320x568
@@ -2284,7 +2358,7 @@ test "closing the delete sheet before a failure shows the error and keeps the ro
   back
   clock data
   clock settle
-  expect text "code-sessions-action-error" == "down"
+  expect text "code-sessions-action-error" == "세션을 지우지 못했어요. 잠시 뒤에 다시 해 주세요."
   expect tree has "code-session-row-s1"
 
 test "the session list is covered from the new session button to the screen bottom"

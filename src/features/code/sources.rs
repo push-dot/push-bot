@@ -19,7 +19,7 @@ use crate::features::code::constants::{
 };
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::contract::read::{transfer_notice, TransferNotice};
-use crate::shared::api::errors::ApiFailure;
+use crate::shared::api::errors::{failure_text, ApiFailure};
 use crate::shared::utils::catalog::catalog_text;
 pub use session::Desk;
 use session::{list_view_counted, ActionDecision, DeleteSession, PublishAction, Send, Stop, Thread};
@@ -59,14 +59,6 @@ fn one(got: Vec<Fetched>) -> Fetched {
 
 fn flow(flow: impl crate::app::flow::Flow + 'static) -> Option<Result<Start, DataError>> {
     Some(Ok(Start::Flow(Box::new(flow))))
-}
-
-fn failure_text(language: &str, failure: &ApiFailure, fallback_key: &str) -> String {
-    if failure.message.is_empty() {
-        catalog_text(language, fallback_key, &[])
-    } else {
-        failure.message.clone()
-    }
 }
 
 fn plugin_shape(plugin: crate::features::code::api::PluginWire) -> shapes::CodePlugin {
