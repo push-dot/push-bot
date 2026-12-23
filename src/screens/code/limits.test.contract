@@ -146,3 +146,22 @@ test "a live run on purchased credits shows text 8 once"
   tap "composer-send"
   clock data
   expect text "code-purchased" == "구매한 크레딧으로 이어서 쓰고 있어요."
+test "English blocked and purchased credit texts"
+  locale "en-US"
+  answer source codeLimits with {"limits": [], "blocked": {"limit": "FIVE_HOURS", "reason": "USED", "opensAt": "2026-01-01T11:20:00Z", "keySource": "CREDITS", "text": "You've reached your 5-hour limit. You can use Code again at 8:20 PM."}, "purchasedCredits": 6000, "retryMs": 0}
+  answer source codeThread with {"loaded": true, "id": "new", "title": "New session", "status": "idle", "deleted": false, "error": "", "errorCode": "", "errorAttachment": "", "errorLimit": "", "errorReason": "", "errorOpensAt": "", "errorKeySource": "", "running": false, "note": "", "purchasedCredits": true, "lines": [], "live": "", "liveBlocks": [], "liveParagraphs": [], "seq": 0, "sent": 0, "version": 1, "link": "", "delayMs": 0, "planGate": false, "modelRejected": false, "model": "", "publish": {"id": "", "status": "", "repo": "", "branch": "", "baseBranch": "", "commitSha": "", "title": "", "summary": "", "summaryLines": [], "files": [], "totals": {"files": 0, "added": 0, "removed": 0}, "diff": "", "diffTruncated": false, "pullRequest": {"number": 0, "url": ""}, "publishedAs": "", "error": {"code": "", "message": ""}, "createdAt": "", "publishedAt": ""}, "hasPublish": false, "publishError": "", "actions": [], "userInk": "", "botInk": "", "chipInk": ""}
+  tap "tab-code"
+  clock data
+  tap "new-code-session"
+  clock settle
+  expect text "code-limit-blocked-text" == "You've reached your 5-hour limit. You can use Code again at 8:20 PM."
+  expect text "code-purchased" == "Using your purchased credits."
+
+test "English refusal lines"
+  locale "en-US"
+  answer source codeThread with {"loaded": true, "id": "new", "title": "New session", "status": "failed", "deleted": false, "error": "Send this again when your other Code run finishes.", "errorCode": "CODE_LIMIT_REACHED", "errorAttachment": "", "errorLimit": "WEEK", "errorReason": "RUNNING", "errorOpensAt": "", "errorKeySource": "CREDITS", "running": false, "note": "", "purchasedCredits": false, "lines": [], "live": "", "liveBlocks": [], "liveParagraphs": [], "seq": 0, "sent": 0, "version": 1, "link": "", "delayMs": 0, "planGate": false, "modelRejected": false, "model": "", "publish": {"id": "", "status": "", "repo": "", "branch": "", "baseBranch": "", "commitSha": "", "title": "", "summary": "", "summaryLines": [], "files": [], "totals": {"files": 0, "added": 0, "removed": 0}, "diff": "", "diffTruncated": false, "pullRequest": {"number": 0, "url": ""}, "publishedAs": "", "error": {"code": "", "message": ""}, "createdAt": "", "publishedAt": ""}, "hasPublish": false, "publishError": "", "actions": [], "userInk": "", "botInk": "", "chipInk": ""}
+  tap "tab-code"
+  clock data
+  tap "new-code-session"
+  clock settle
+  expect text "code-session-error" == "Send this again when your other Code run finishes."
