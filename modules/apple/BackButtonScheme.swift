@@ -10,6 +10,7 @@ final class BackButtonScheme {
     private let context: ExactModuleContext
     private var navigations = NSHashTable<UINavigationController>.weakObjects()
     private weak var hostWindow: UIWindow?
+    private weak var registeredWindow: UIWindow?
     private var traitToken: (any UITraitChangeRegistration)?
     private var generation = 0
 
@@ -47,12 +48,13 @@ final class BackButtonScheme {
 
     private func attachWindow() {
         let found = hostWindow ?? (context.sessionView as? UIView)?.window
-        guard let found, found !== hostWindow || traitToken == nil else { return }
+        guard let found, found !== registeredWindow || traitToken == nil else { return }
         if let traitToken {
-            hostWindow?.unregisterForTraitChanges(traitToken)
+            registeredWindow?.unregisterForTraitChanges(traitToken)
             self.traitToken = nil
         }
         hostWindow = found
+        registeredWindow = found
         traitToken = found.registerForTraitChanges([UITraitUserInterfaceStyle.self]) { [weak self] (window: UIWindow, previous: UITraitCollection) in
             guard let self, previous.userInterfaceStyle != window.traitCollection.userInterfaceStyle else { return }
             self.generation += 1
@@ -83,6 +85,7 @@ final class BackButtonScheme {
         let apply = {
             UIView.performWithoutAnimation {
                 item.setHidesBackButton(true, animated: false)
+                navigation.navigationBar.layoutIfNeeded()
                 item.setHidesBackButton(false, animated: false)
                 navigation.navigationBar.layoutIfNeeded()
             }
@@ -97,11 +100,12 @@ final class BackButtonScheme {
     func destroy() {
         generation += 1
         if let traitToken {
-            hostWindow?.unregisterForTraitChanges(traitToken)
+            registeredWindow?.unregisterForTraitChanges(traitToken)
             self.traitToken = nil
         }
         navigations.removeAllObjects()
         hostWindow = nil
+        registeredWindow = nil
     }
 }
 #endif
