@@ -43,6 +43,7 @@ fn the_build_names_one_origin_and_the_grants_fetch_only_from_it() {
             "secret.keep invite",
             "secret.keep push-token",
             "secret.keep notice",
+            "secret.keep transfer-notice",
             "fs.read app:/data/list-cache",
             "fs.write app:/data/list-cache",
             "fs.read app:/data/diagnostics",
@@ -186,6 +187,7 @@ fn a_403_required_from_an_api_call_updates_the_legal_gate_source() {
         shapes::ContractValue::to_value(&shapes::LegalGate {
             consent_required: true,
             terms_required: false,
+            transfer_update_required: false,
             revision: 1.0,
         })
     );

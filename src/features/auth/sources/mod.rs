@@ -110,6 +110,7 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
                 shapes::LegalGate {
                     consent_required: gate.consent,
                     terms_required: gate.terms,
+                    transfer_update_required: gate.transfer_update,
                     revision: gate.revision as f64,
                 }
                 .to_value(),

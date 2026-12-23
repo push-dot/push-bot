@@ -376,7 +376,25 @@ test "a new Code session waits for the AI transfer notice and creates once after
   clock settle
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST times == 1
 
-test "a Code create refused for consent opens the AI transfer sheet"
+test "a Code create refused for consent opens the AI transfer sheet in English"
+  locale "en-US"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeConsents with {"off": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST with 403 {"error": {"code": "CONSENT_REQUIRED", "message": "consent"}}
+  tap "tab-code"
+  clock data
+  tap "new-code-session"
+  clock settle
+  type "composer" "Hello"
+  tap "composer-send"
+  clock data
+  clock +600
+  clock settle
+  expect tree has "consent-sheet"
+  expect tree has "consent-ai-transfer"
+
+test "a Code create refused for consent opens the AI transfer sheet in Korean"
+  locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source codeConsents with {"off": false}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST with 403 {"error": {"code": "CONSENT_REQUIRED", "message": "consent"}}
@@ -391,6 +409,70 @@ test "a Code create refused for consent opens the AI transfer sheet"
   clock settle
   expect tree has "consent-sheet"
   expect tree has "consent-ai-transfer"
+
+test "a Code create refused for the transfer update opens the notice, keeps the draft, and sends only after a tap"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeConsents with {"off": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST with 403 {"error": {"code": "AI_TRANSFER_UPDATE_REQUIRED", "message": "update", "details": {"version": "2.0"}}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method PUT with 200 {"data": {}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/settings" method PATCH with 200 {"data": {}}
+  tap "tab-code"
+  clock data
+  tap "new-code-session"
+  clock settle
+  type "composer" "안녕"
+  tap "composer-send"
+  clock data
+  clock +600
+  clock settle
+  expect tree has "consent-sheet"
+  expect text "consent-updated" == "정보를 받는 회사와 하는 일이 바뀌어서 다시 알려 드려요."
+  expect text "composer" == "안녕"
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST times == 1
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST with 201 {"data": {"id": "s1", "title": "안녕", "status": "running"}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/active?after=0" method GET with 200
+    event {"type": "done", "seq": 1, "at": "2026-12-13T00:00:01Z"}
+  tap "consent-agree"
+  clock data
+  clock settle
+  expect tree missing "consent-sheet"
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST times == 1
+  expect text "composer" == "안녕"
+  tap "composer-send"
+  clock data
+  clock settle
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST times == 2
+
+test "a saved Code session refused for the transfer update opens the notice in English and keeps the draft"
+  locale "en-US"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/publish" method GET with 404 {"error": {"code": "NO_PUBLISH", "message": "none"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions" method GET with 200 {"data": []}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 403 {"error": {"code": "AI_TRANSFER_UPDATE_REQUIRED", "message": "update", "details": {"version": "2.0"}}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method PUT with 200 {"data": {}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/settings" method PATCH with 200 {"data": {}}
+  tap "tab-code"
+  clock data
+  tap "code-session-row-s1"
+  clock data
+  type "composer" "Hello"
+  tap "composer-send"
+  clock data
+  clock +600
+  clock settle
+  expect tree has "consent-sheet"
+  expect text "consent-updated" == "We've updated the list of companies that receive your information and what they do, so we're showing this again."
+  expect text "composer" == "Hello"
+  expect tree has "code-line-local-1"
+  tap "consent-agree"
+  clock data
+  clock settle
+  expect tree missing "consent-sheet"
+  expect tree missing "code-line-local-2"
+  expect text "composer" == "Hello"
 
 test "a new session streams tokens into the live reply"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}

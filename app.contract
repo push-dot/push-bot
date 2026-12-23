@@ -57,6 +57,7 @@ shape SiteActions
 shape LegalGate
   consentRequired: bool
   termsRequired: bool
+  transferUpdateRequired: bool
   revision: number
 
 shape AppDelivery
@@ -319,7 +320,7 @@ component PushBot
   state gateFailed = false
   mutation gateAgreed as shape Done then afterGateAgree
   mutation gateDeclined as shape Done then afterGateDecline
-  derive showConsentGate = access.kind == "admitted" and gate.consentRequired and not gate.termsRequired and not gateDismissed and not (top(nav).name == "chat" or top(nav).name == "chatConsent" or top(nav).name == "newBot" or top(nav).name == "newBotConsent")
+  derive showConsentGate = access.kind == "admitted" and (gate.consentRequired or gate.transferUpdateRequired) and not gate.termsRequired and not gateDismissed and not (top(nav).name == "chat" or top(nav).name == "chatConsent" or top(nav).name == "newBot" or top(nav).name == "newBotConsent")
   task resetGateDismiss when gate.revision > 0 key=gate.revision
     after(1, resetGate)
   action resetGate
@@ -707,7 +708,7 @@ component PushBot
           SignedOutScreen(step="terms", sessionEndReason=none, sessionChanged=sessionChanged, gate=true, termsVersion=access.termsVersion, language=deviceTime.resolvedLocale)
       if showConsentGate and not updateRequired
         column position="absolute" inset=0 z-index=50 display="flex" flex-direction="column" background-color="push.bg"
-          ConsentView(failed=gateFailed, busy=pending(gateAgreed), updated=false, agree=agreeGate, decline=declineGate, readMore=openGateTerms)
+          ConsentView(failed=gateFailed, busy=pending(gateAgreed), updated=gate.transferUpdateRequired, agree=agreeGate, decline=declineGate, readMore=openGateTerms)
       A2uiTestHarness()
       if crashToast != ""
         Toast(message=crashToast, dismiss=clearCrashToast, seq=crashToastSeq)
