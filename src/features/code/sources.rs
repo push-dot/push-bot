@@ -25,7 +25,7 @@ pub use session::Desk;
 use session::{list_view_counted, ActionDecision, DeleteSession, PublishAction, Retry, Send, Stop, Thread};
 pub use upload::Upload;
 
-pub const SOURCES: [&str; 22] = [
+pub const SOURCES: [&str; 23] = [
     "codePlugins",
     "codePluginInstall",
     "codePluginEnable",

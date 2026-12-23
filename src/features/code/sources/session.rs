@@ -257,6 +257,11 @@ fn clear_consent_send(slot: &mut Slot) {
     slot.view.running = false;
     slot.view.loaded = true;
     slot.view.link.clear();
+    slot.resume = false;
+    slot.reload = false;
+    slot.gone_once = false;
+    slot.retries = 0;
+    slot.reconnect_since = None;
     slot.view.bump();
 }
 

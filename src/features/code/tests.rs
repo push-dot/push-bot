@@ -510,6 +510,50 @@ fn session_route(request: &exact_runner::Request) -> Option<Outcome> {
 }
 
 #[test]
+fn a_refused_code_send_does_not_resume_and_clears_its_link() {
+    let mut world = World::new(&signed_in(), |request: &exact_runner::Request| {
+        let path = request.url.replace(BASE, "");
+        match path.as_str() {
+            "/code/sessions/s1" => Some(reply(200, session_body("idle"))),
+            "/code/sessions/s1/publish" => Some(reply(404, json!({ "error": { "code": "NO_PUBLISH", "message": "none" } }))),
+            "/code/sessions/s1/actions" => Some(reply(200, json!({ "data": [] }))),
+            _ => None,
+        }
+    });
+    let thread = spawn_code(&mut world, "codeThread", &[Value::str("s1")]);
+    world.settle();
+    code_view(&mut world, thread);
+    let send = spawn_code(&mut world, "codeSend", &[Value::str("s1"), Value::str("안녕"), Value::str("")]);
+    world.settle();
+    code_view(&mut world, send);
+    let id = spawn_code(&mut world, "codeThread", &[Value::str("s1")]);
+    world.settle();
+    assert!(world.streaming(id), "{:?}", world.paths());
+    world.deliver(
+        id,
+        Outcome::Response(Response {
+            status: 403,
+            headers: vec![],
+            body: json!({ "error": { "code": "CONSENT_REQUIRED", "message": "consent" } })
+                .to_string()
+                .into_bytes(),
+        }),
+    );
+    world.settle();
+    let view = code_view(&mut world, id);
+    assert_eq!(view.link, "");
+    assert!(!view.running);
+    assert_eq!(view.error_code, "");
+    assert_eq!(view.error, "");
+    assert!(view.lines.is_empty());
+    assert_eq!(
+        world.paths().iter().filter(|path| *path == "GET /code/sessions/s1").count(),
+        1,
+        "a refused send is not retried"
+    );
+}
+
+#[test]
 fn a_code_run_retries_after_1_2_4_then_8_seconds_for_five_minutes() {
     let mut world = World::new(&signed_in(), session_route);
     let first = spawn_code(&mut world, "codeThread", &[Value::str("s1")]);
