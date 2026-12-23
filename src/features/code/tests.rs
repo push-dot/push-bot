@@ -127,6 +127,11 @@ fn start_flow(world: &mut World, source: &str, args: &[Value]) -> Box<dyn Flow> 
     }
 }
 
+fn spawn_code(world: &mut World, source: &str, args: &[Value]) -> u64 {
+    let flow = start_flow(world, source, args);
+    world.spawn_boxed(flow)
+}
+
 #[test]
 fn publish_pending_fetches_the_full_publish_after_the_stream() {
     let mut world = World::new(&signed_in(), |request: &exact_runner::Request| {
@@ -468,4 +473,236 @@ fn deleting_a_code_session_clears_its_saved_draft() {
         other => panic!("unexpected draft answer: {other:?}"),
     };
     assert_eq!(text, "");
+}
+
+fn session_body(status: &str) -> serde_json::Value {
+    json!({ "data": { "id": "s1", "title": "작업", "status": status, "messages": [], "events": [] } })
+}
+
+fn code_view(world: &mut World, id: u64) -> shapes::CodeSessionView {
+    let value = super::shape(world.done.remove(&id).expect("a code answer")).unwrap();
+    shapes::CodeSessionView::from_value(&value).unwrap()
+}
+
+fn stream_failure() -> Outcome {
+    Outcome::Failed {
+        kind: exact_runner::FailureKind::Network,
+        message: "offline".into(),
+    }
+}
+
+fn stream_status(status: u16) -> Outcome {
+    Outcome::Response(Response {
+        status,
+        headers: vec![],
+        body: vec![],
+    })
+}
+
+fn session_route(request: &exact_runner::Request) -> Option<Outcome> {
+    let path = request.url.replace(BASE, "");
+    match path.as_str() {
+        "/code/sessions/s1" => Some(reply(200, session_body("running"))),
+        "/code/sessions/s1/publish" => Some(reply(404, json!({ "error": { "code": "NO_PUBLISH", "message": "none" } }))),
+        "/code/sessions/s1/actions" => Some(reply(200, json!({ "data": [] }))),
+        _ => None,
+    }
+}
+
+#[test]
+fn a_code_run_retries_after_1_2_4_then_8_seconds_for_five_minutes() {
+    let mut world = World::new(&signed_in(), session_route);
+    let first = spawn_code(&mut world, "codeThread", &[Value::str("s1")]);
+    world.settle();
+    assert!(world.streaming(first), "{:?}", world.paths());
+    world.deliver(first, stream_failure());
+    world.settle();
+    let view = code_view(&mut world, first);
+    assert_eq!((view.link.as_str(), view.delay_ms), ("resume", 1_000.0));
+    assert!(view.running);
+    assert_eq!(view.error, "");
+
+    let second = spawn_code(&mut world, "codeThread", &[Value::str("s1")]);
+    world.settle();
+    world.deliver(second, stream_failure());
+    world.settle();
+    let view = code_view(&mut world, second);
+    assert_eq!((view.link.as_str(), view.delay_ms), ("resume", 2_000.0));
+
+    let third = spawn_code(&mut world, "codeThread", &[Value::str("s1")]);
+    world.settle();
+    world.deliver(third, stream_failure());
+    world.settle();
+    let view = code_view(&mut world, third);
+    assert_eq!((view.link.as_str(), view.delay_ms), ("resume", 4_000.0));
+
+    let fourth = spawn_code(&mut world, "codeThread", &[Value::str("s1")]);
+    world.settle();
+    world.deliver(fourth, stream_failure());
+    world.settle();
+    let view = code_view(&mut world, fourth);
+    assert_eq!((view.link.as_str(), view.delay_ms), ("resume", 8_000.0));
+
+    world.advance(60_000.0);
+    let fifth = spawn_code(&mut world, "codeThread", &[Value::str("s1")]);
+    world.settle();
+    world.deliver(fifth, stream_failure());
+    world.settle();
+    let view = code_view(&mut world, fifth);
+    assert_eq!((view.link.as_str(), view.delay_ms), ("resume", 8_000.0));
+    assert_eq!(view.error, "", "a minute away is not an error");
+
+    world.advance(240_000.0);
+    let sixth = spawn_code(&mut world, "codeThread", &[Value::str("s1")]);
+    world.settle();
+    world.deliver(sixth, stream_failure());
+    world.settle();
+    let view = code_view(&mut world, sixth);
+    assert_eq!(view.link, "");
+    assert!(!view.running);
+    assert_eq!(view.error_code, "STREAM_LOST");
+    assert_eq!(view.error, "연결이 끊겼어요.");
+    assert_eq!(
+        world
+            .paths()
+            .iter()
+            .filter(|path| *path == "GET /code/sessions/s1/stream/active?after=0")
+            .count(),
+        6
+    );
+}
+
+#[test]
+fn a_code_run_that_ends_while_the_app_is_away_loads_once_and_shows_no_error() {
+    let status = std::rc::Rc::new(std::cell::RefCell::new("running"));
+    let seen = status.clone();
+    let mut world = World::new(&signed_in(), move |request: &exact_runner::Request| {
+        let path = request.url.replace(BASE, "");
+        match path.as_str() {
+            "/code/sessions/s1" => Some(reply(200, session_body(*seen.borrow()))),
+            "/code/sessions/s1/publish" => Some(reply(404, json!({ "error": { "code": "NO_PUBLISH", "message": "none" } }))),
+            "/code/sessions/s1/actions" => Some(reply(200, json!({ "data": [] }))),
+            _ => None,
+        }
+    });
+    let first = spawn_code(&mut world, "codeThread", &[Value::str("s1")]);
+    world.settle();
+    world.deliver(first, stream_failure());
+    world.settle();
+    assert_eq!(code_view(&mut world, first).link, "resume");
+    *status.borrow_mut() = "idle";
+    let second = spawn_code(&mut world, "codeThread", &[Value::str("s1")]);
+    world.settle();
+    world.deliver(
+        second,
+        Outcome::Response(Response {
+            status: 409,
+            headers: vec![],
+            body: json!({ "error": { "code": "NO_ACTIVE_STREAM", "message": "gone" } }).to_string().into_bytes(),
+        }),
+    );
+    world.settle();
+    let view = code_view(&mut world, second);
+    assert!(!view.running);
+    assert_eq!(view.link, "");
+    assert_eq!(view.error, "");
+    assert_eq!(
+        world.paths().iter().filter(|path| *path == "GET /code/sessions/s1").count(),
+        2,
+        "the session is loaded once when the stream is gone"
+    );
+}
+
+#[test]
+fn a_gone_code_stream_loads_the_session_once_then_retries_with_delays() {
+    let mut world = World::new(&signed_in(), session_route);
+    let first = spawn_code(&mut world, "codeThread", &[Value::str("s1")]);
+    world.settle();
+    world.deliver(first, stream_status(404));
+    world.settle();
+    let view = code_view(&mut world, first);
+    assert_eq!((view.link.as_str(), view.delay_ms), ("resume", 1_000.0));
+    assert_eq!(world.paths().iter().filter(|path| *path == "GET /code/sessions/s1").count(), 2);
+
+    let second = spawn_code(&mut world, "codeThread", &[Value::str("s1")]);
+    world.settle();
+    world.deliver(second, stream_status(404));
+    world.settle();
+    let view = code_view(&mut world, second);
+    assert_eq!((view.link.as_str(), view.delay_ms), ("resume", 2_000.0));
+    assert_eq!(world.paths().iter().filter(|path| *path == "GET /code/sessions/s1").count(), 2);
+
+    let third = spawn_code(&mut world, "codeThread", &[Value::str("s1")]);
+    world.settle();
+    world.deliver(third, stream_status(204));
+    world.settle();
+    let view = code_view(&mut world, third);
+    assert_eq!((view.link.as_str(), view.delay_ms), ("resume", 4_000.0));
+    assert_eq!(world.paths().iter().filter(|path| *path == "GET /code/sessions/s1").count(), 2);
+}
+
+#[test]
+fn an_approval_card_stays_and_an_approval_is_not_sent_twice_by_itself() {
+    let posts = std::rc::Rc::new(std::cell::Cell::new(0));
+    let online = std::rc::Rc::new(std::cell::Cell::new(false));
+    let seen_posts = posts.clone();
+    let seen_online = online.clone();
+    let mut world = World::new(&signed_in(), move |request: &exact_runner::Request| {
+        let path = request.url.replace(BASE, "");
+        if path == "/code/sessions/s1/actions/a1/approve" && request.method == "POST" {
+            seen_posts.set(seen_posts.get() + 1);
+            if !seen_online.get() {
+                return Some(crate::shared::testing::offline("offline"));
+            }
+            return Some(reply(
+                200,
+                json!({ "data": { "id": "a1", "type": "merge", "status": "DONE", "actedAs": "user" } }),
+            ));
+        }
+        match path.as_str() {
+            "/code/sessions/s1" => Some(reply(200, session_body("running"))),
+            "/code/sessions/s1/publish" => Some(reply(404, json!({ "error": { "code": "NO_PUBLISH", "message": "none" } }))),
+            "/code/sessions/s1/actions" => Some(reply(200, json!({ "data": [{ "id": "a1", "type": "merge", "status": "PENDING" }] }))),
+            _ => None,
+        }
+    });
+    let first = spawn_code(&mut world, "codeThread", &[Value::str("s1")]);
+    world.settle();
+    world.deliver(
+        first,
+        Outcome::Message(Message {
+            data: json!({ "type": "action_pending", "actionId": "a1", "actionType": "merge", "seq": 1 }).to_string(),
+            ..Message::default()
+        }),
+    );
+    world.deliver(first, stream_failure());
+    world.settle();
+    let view = code_view(&mut world, first);
+    assert_eq!(view.link, "resume");
+    assert_eq!(view.actions.len(), 1);
+    assert_eq!(view.actions[0].id, "a1");
+
+    let approve = spawn_code(&mut world, "codeActionApprove", &[Value::str("s1"), Value::str("a1")]);
+    world.settle();
+    let view = code_view(&mut world, approve);
+    assert_eq!(posts.get(), 1);
+    assert_eq!(view.actions[0].status, "PENDING");
+    assert!(!view.actions[0].client_error.is_empty());
+    world.advance(5_000.0);
+    assert_eq!(posts.get(), 1, "a failed approval is not sent again by itself");
+
+    let resumed = spawn_code(&mut world, "codeThread", &[Value::str("s1")]);
+    world.settle();
+    world.deliver(resumed, stream_failure());
+    world.settle();
+    let view = code_view(&mut world, resumed);
+    assert_eq!(view.actions.len(), 1, "the card is still there after the resume");
+    assert_eq!(view.actions[0].id, "a1");
+
+    online.set(true);
+    let again = spawn_code(&mut world, "codeActionApprove", &[Value::str("s1"), Value::str("a1")]);
+    world.settle();
+    let view = code_view(&mut world, again);
+    assert_eq!(posts.get(), 2, "the card can be tapped again");
+    assert_eq!(view.actions[0].status, "DONE");
 }

@@ -22,7 +22,7 @@ use crate::shared::api::contract::read::{transfer_notice, TransferNotice};
 use crate::shared::api::errors::{failure_text, ApiFailure};
 use crate::shared::utils::catalog::catalog_text;
 pub use session::Desk;
-use session::{list_view_counted, ActionDecision, DeleteSession, PublishAction, Send, Stop, Thread};
+use session::{list_view_counted, ActionDecision, DeleteSession, PublishAction, Retry, Send, Stop, Thread};
 pub use upload::Upload;
 
 pub const SOURCES: [&str; 22] = [
@@ -43,6 +43,7 @@ pub const SOURCES: [&str; 22] = [
     "codeDiscard",
     "codeActionApprove",
     "codeActionDiscard",
+    "codeRetrySession",
     "codeUpload",
     "codeDraft",
     "codeSaveDraft",
@@ -353,6 +354,7 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
         "codeDiscard" => owned(PublishAction::discard(&id)),
         "codeActionApprove" => owned(ActionDecision::approve(&id, &text_at(1))),
         "codeActionDiscard" => owned(ActionDecision::discard(&id, &text_at(1))),
+        "codeRetrySession" => owned(Retry::new(&id)),
         "codeUpload" => {
             let boundary = format!("----pushbot{}", app.auth.key(store));
             owned(Upload::new(

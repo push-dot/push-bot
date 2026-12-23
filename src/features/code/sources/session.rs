@@ -20,12 +20,13 @@ use crate::features::code::constants::{
     ATTACHMENTS_REJECTED, ATTACHMENTS_TOO_BIG, ATTACHMENT_IN_USE_MESSAGE, BRANCH_PROTECTED, CHECKS_FAILING, DELETE_FAILED, GITHUB_CALL_FAILED,
     GITHUB_NOT_CONNECTED, GITHUB_PERMISSION_REQUIRED, GITHUB_PUSH_FAILED, GITHUB_REPO_NOT_ALLOWED, MODEL_NOT_ALLOWED_MESSAGE, NETWORK_BLOCKED_LINE, NO_PUBLISH,
     PR_NOT_FROM_SESSION, PR_NOT_MERGEABLE, PUBLISH_DISCARD_FAILED, PUBLISH_GITHUB_NOT_CONNECTED, PUBLISH_NETWORK, PUBLISH_NOT_PENDING, PUBLISH_PUSH_FAILED,
-    RESUME_DELAYS_MS, SEND_FAILED, SESSIONS_FAILED, STREAM_LOST,
+    SEND_FAILED, SESSIONS_FAILED, STREAM_LOST, STREAM_LOST_CODE,
 };
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::{failure_text, malformed_failure, ApiFailure};
 use crate::shared::infra::language::app_text;
 use crate::shared::utils::catalog::catalog_text;
+use crate::shared::utils::resume::next_resume_ms;
 use crate::shared::utils::text::split_paragraphs;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -207,6 +208,9 @@ struct Slot {
     cancel: bool,
     terminal: bool,
     retries: usize,
+    reconnect_since: Option<f64>,
+    gone_once: bool,
+    reload: bool,
     publish_dirty: bool,
     actions_dirty: bool,
 }
@@ -227,6 +231,9 @@ impl Slot {
             cancel: false,
             terminal: false,
             retries: 0,
+            reconnect_since: None,
+            gone_once: false,
+            reload: false,
             publish_dirty: false,
             actions_dirty: false,
         }
@@ -753,6 +760,7 @@ enum Step {
 pub struct Thread {
     route: String,
     at: Step,
+    following: bool,
 }
 
 impl Thread {
@@ -760,6 +768,7 @@ impl Thread {
         Thread {
             route: route.into(),
             at: Step::Start,
+            following: false,
         }
     }
 
@@ -794,9 +803,11 @@ impl Thread {
     }
 
     fn follow(&mut self, app: &mut App, token: Option<&str>) -> Next {
+        self.following = true;
         let slot = app.code().slot(&self.route);
         let id = slot.view.id.clone();
         slot.resume = false;
+        slot.reload = false;
         slot.view.link.clear();
         slot.view.running = true;
         if id.is_empty() {
@@ -809,11 +820,15 @@ impl Thread {
     }
 
     fn begin_send(&mut self, app: &mut App, store: &Store, token: Option<&str>, text: String) -> Next {
+        self.following = false;
         let default_title = app_text(app, "code.session.new", &[]);
         let slot = app.code().slot(&self.route);
         slot.terminal = false;
         slot.cancel = false;
         slot.retries = 0;
+        slot.reconnect_since = None;
+        slot.gone_once = false;
+        slot.reload = false;
         slot.view.error.clear();
         slot.view.error_code.clear();
         slot.view.model_rejected = false;
@@ -835,7 +850,7 @@ impl Thread {
         self.open_stream(message_stream(app, &id, &body, token))
     }
 
-    fn lost(&mut self, app: &mut App) -> Next {
+    fn retry(&mut self, app: &mut App, now: f64, reload: bool) -> Next {
         let route = self.route.clone();
         let stop = {
             let slot = app.code().slot(&route);
@@ -843,26 +858,44 @@ impl Thread {
         };
         if stop {
             let slot = app.code().slot(&route);
+            slot.resume = false;
+            slot.reload = false;
             slot.view.running = false;
             slot.view.link.clear();
             return self.done(app);
         }
         let slot = app.code().slot(&route);
-        slot.retries += 1;
-        let delay = RESUME_DELAYS_MS.get(slot.retries - 1).copied();
-        if let Some(delay) = delay {
-            slot.resume = true;
-            slot.view.running = true;
-            slot.view.link = "resume".into();
-            slot.view.delay_ms = delay;
+        let since = slot.reconnect_since.unwrap_or(now);
+        let Some(delay) = next_resume_ms(slot.retries, (now - since).max(0.0)) else {
+            slot.resume = false;
+            slot.reload = false;
+            slot.retries = 0;
+            slot.reconnect_since = None;
+            slot.gone_once = false;
+            slot.view.running = false;
+            slot.view.link.clear();
+            slot.view.error_code = STREAM_LOST_CODE.into();
+            slot.view.error = catalog_text(&slot.view.language, STREAM_LOST, &[]);
             slot.view.bump();
             return answer(&slot.view.clone());
-        }
-        slot.view.running = false;
-        slot.view.link.clear();
-        slot.view.error = catalog_text(&slot.view.language, STREAM_LOST, &[]);
+        };
+        slot.retries += 1;
+        slot.reconnect_since = Some(since);
+        slot.resume = true;
+        slot.reload = reload;
+        slot.view.running = true;
+        slot.view.link = "resume".into();
+        slot.view.delay_ms = delay;
         slot.view.bump();
         answer(&slot.view.clone())
+    }
+
+    fn lost(&mut self, app: &mut App, now: f64) -> Next {
+        self.retry(app, now, false)
+    }
+
+    fn retry_load(&mut self, app: &mut App, now: f64) -> Next {
+        self.retry(app, now, true)
     }
 
     fn fail_send(&mut self, app: &mut App, code: &str, message: String, user_message: Option<String>) -> Next {
@@ -880,11 +913,22 @@ impl Thread {
         self.done(app)
     }
 
-    fn finish_open(&mut self, app: &mut App) -> Next {
-        if app.code().slot(&self.route).view.running {
+    fn finish_open(&mut self, app: &mut App, now: f64) -> Next {
+        let (running, gone_once) = {
+            let slot = app.code().slot(&self.route);
+            (slot.view.running, slot.gone_once)
+        };
+        if running {
+            if gone_once {
+                return self.lost(app, now);
+            }
             return self.token(Then::Follow);
         }
         let slot = app.code().slot(&self.route);
+        slot.gone_once = false;
+        slot.reload = false;
+        slot.reconnect_since = None;
+        slot.retries = 0;
         fold_live(&mut slot.view);
         slot.view.live.clear();
         slot.view.running = false;
@@ -900,7 +944,7 @@ impl Thread {
 }
 
 impl crate::app::flow::Flow for Thread {
-    fn step(&mut self, app: &mut App, store: &mut Store, _now: f64, got: Got) -> Next {
+    fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Next {
         let route = self.route.clone();
         match (std::mem::replace(&mut self.at, Step::Start), got) {
             (Step::Start, _) => {
@@ -909,6 +953,12 @@ impl crate::app::flow::Flow for Thread {
                     return self.token(Then::Send(text));
                 }
                 if slot.resume && !slot.view.id.is_empty() {
+                    if slot.reload {
+                        slot.resume = false;
+                        slot.reload = false;
+                        let id = slot.view.id.clone();
+                        return self.load(&id);
+                    }
                     return self.token(Then::Follow);
                 }
                 if route == "new" && slot.view.id.is_empty() {
@@ -1014,23 +1064,37 @@ impl crate::app::flow::Flow for Thread {
                     self.done(app)
                 }
                 Err(failure) => {
-                    let slot = app.code().slot(&route);
-                    slot.view.loaded = true;
-                    if failure.status == 404 {
-                        slot.view.deleted = true;
-                        slot.view.error.clear();
-                        slot.view.error_code.clear();
-                        slot.view.plan_gate = false;
-                        slot.view.running = false;
-                        slot.view.link.clear();
-                        slot.view.note.clear();
-                    } else {
-                        slot.view.plan_gate = failure.code == "CODE_PLAN_REQUIRED";
-                        slot.view.error = if slot.view.plan_gate {
-                            String::new()
+                    let retry = {
+                        let slot = app.code().slot(&route);
+                        slot.view.loaded = true;
+                        if failure.status == 404 {
+                            slot.resume = false;
+                            slot.reload = false;
+                            slot.gone_once = false;
+                            slot.reconnect_since = None;
+                            slot.retries = 0;
+                            slot.view.deleted = true;
+                            slot.view.error.clear();
+                            slot.view.error_code.clear();
+                            slot.view.plan_gate = false;
+                            slot.view.running = false;
+                            slot.view.link.clear();
+                            slot.view.note.clear();
+                            false
+                        } else if slot.gone_once {
+                            true
                         } else {
-                            failure_text(&slot.view.language, &failure, SESSIONS_FAILED)
-                        };
+                            slot.view.plan_gate = failure.code == "CODE_PLAN_REQUIRED";
+                            slot.view.error = if slot.view.plan_gate {
+                                String::new()
+                            } else {
+                                failure_text(&slot.view.language, &failure, SESSIONS_FAILED)
+                            };
+                            false
+                        }
+                    };
+                    if retry {
+                        return self.retry_load(app, now);
                     }
                     self.done(app)
                 }
@@ -1048,7 +1112,7 @@ impl crate::app::flow::Flow for Thread {
                             self.at = Step::Actions(AfterActions::Open);
                             return get_actions_need(&id);
                         }
-                        self.finish_open(app)
+                        self.finish_open(app, now)
                     }
                     AfterPublish::Stream => {
                         let (id, dirty) = {
@@ -1075,7 +1139,7 @@ impl crate::app::flow::Flow for Thread {
                     slot.view.bump();
                 }
                 match after {
-                    AfterActions::Open => self.finish_open(app),
+                    AfterActions::Open => self.finish_open(app, now),
                     AfterActions::Stream => {
                         let slot = app.code().slot(&route);
                         slot.view.running = false;
@@ -1101,6 +1165,10 @@ impl crate::app::flow::Flow for Thread {
                         slot.actions_dirty = true;
                     }
                     accept(slot);
+                    slot.retries = 0;
+                    slot.reconnect_since = None;
+                    slot.gone_once = false;
+                    slot.reload = false;
                     let language = slot.view.language.clone();
                     slot.terminal = apply_frame(&language, &mut slot.view, frame);
                 }
@@ -1154,13 +1222,20 @@ impl crate::app::flow::Flow for Thread {
                     slot.view.bump();
                     return self.done(app);
                 }
-                if ended_no_active_stream(&outcome) {
-                    let id = slot.view.id.clone();
-                    if !id.is_empty() {
-                        return self.load(&id);
+                if self.following && stream_gone(&outcome) {
+                    if !slot.gone_once {
+                        slot.gone_once = true;
+                        slot.reconnect_since = Some(now);
+                        slot.retries = 0;
+                        slot.resume = false;
+                        let id = slot.view.id.clone();
+                        if !id.is_empty() {
+                            return self.load(&id);
+                        }
                     }
+                    return self.lost(app, now);
                 }
-                self.lost(app)
+                self.lost(app, now)
             }
             _ => self.done(app),
         }
@@ -1177,12 +1252,52 @@ fn ended_no_active_stream(outcome: &exact_runner::Outcome) -> bool {
     }
 }
 
+fn stream_gone(outcome: &exact_runner::Outcome) -> bool {
+    ended_no_active_stream(outcome)
+        || matches!(outcome, exact_runner::Outcome::Response(response) if response.status == 204 || response.status == 404)
+        || matches!(
+            outcome,
+            exact_runner::Outcome::Failed {
+                kind: exact_runner::FailureKind::NotFound,
+                ..
+            }
+        )
+}
+
 fn fill_session(view: &mut View, session: &SessionWire) {
     view.id = session.id.clone();
     view.title = session.title.clone();
     view.status = session.outcome.clone().unwrap_or_else(|| session.status.clone());
     view.model = session.model.clone().unwrap_or_default();
     view.from_bot_plan = session.is_bot_plan();
+}
+
+pub struct Retry {
+    route: String,
+}
+
+impl Retry {
+    pub fn new(route: &str) -> Retry {
+        Retry { route: route.into() }
+    }
+}
+
+impl crate::app::flow::Flow for Retry {
+    fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, _got: Got) -> Next {
+        let slot = app.code().slot(&self.route);
+        slot.resume = true;
+        slot.reload = true;
+        slot.gone_once = true;
+        slot.retries = 0;
+        slot.reconnect_since = None;
+        slot.view.error.clear();
+        slot.view.error_code.clear();
+        slot.view.link = "resume".into();
+        slot.view.delay_ms = 0.0;
+        slot.view.running = true;
+        slot.view.bump();
+        answer(&slot.view.clone())
+    }
 }
 
 pub struct Send {
@@ -1236,6 +1351,10 @@ impl crate::app::flow::Flow for Send {
         slot.resume = false;
         slot.cancel = false;
         slot.terminal = false;
+        slot.retries = 0;
+        slot.reconnect_since = None;
+        slot.gone_once = false;
+        slot.reload = false;
         slot.publish_dirty = false;
         slot.actions_dirty = false;
         slot.view.publish_error.clear();

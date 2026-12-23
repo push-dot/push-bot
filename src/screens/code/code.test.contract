@@ -1214,6 +1214,23 @@ test "an action_pending stream event loads pending action cards"
   expect text "action-target-act-comment-1" == "이슈 #13"
   expect text "action-body-act-comment-1" == "재현 절차를 댓글로 남길게요."
 
+test "an approval is sent once while it is in flight"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions" method GET with 200 {"data": [{"id": "act-merge-1", "type": "merge", "status": "PENDING", "repo": "cyjoon/push-bot", "target": {"kind": "pull_request", "number": 241, "url": "https://github.com/push-dot/push-bot/pull/241"}, "title": "feat(code): add publish approval card", "body": "", "merge": {"pr": {"number": 241, "url": "https://github.com/push-dot/push-bot/pull/241"}, "method": "squash", "mergeable": "clean", "checks": {"state": "success", "passed": 3, "failed": 0, "pending": 0}}, "result": null, "actedAs": null, "error": null, "createdAt": "2026-12-16T00:00:00Z", "decidedAt": null}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions/act-merge-1/approve" method POST with 200 {"data": {"id": "act-merge-1", "type": "merge", "status": "DONE", "repo": "cyjoon/push-bot", "target": {"kind": "pull_request", "number": 241, "url": "https://github.com/push-dot/push-bot/pull/241"}, "title": "feat(code): add publish approval card", "body": "", "merge": {"pr": {"number": 241, "url": "https://github.com/push-dot/push-bot/pull/241"}, "method": "squash", "mergeable": "clean", "checks": {"state": "success", "passed": 3, "failed": 0, "pending": 0}}, "result": {"url": "https://github.com/push-dot/push-bot/pull/241", "number": 241, "sha": "abc123", "commentId": null}, "actedAs": "user", "error": null, "createdAt": "2026-12-16T00:00:00Z", "decidedAt": "2026-12-16T00:01:00Z"}} after 100
+  at "/code/s1"
+  clock data
+  clock settle
+  tap "action-approve-act-merge-1"
+  expect disabled "action-approve-act-merge-1"
+  clock +100
+  clock data
+  clock settle
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions/act-merge-1/approve" method POST times == 1
+  expect tree missing "action-approve-act-merge-1"
+
 test "approving a merge shows the PR result and actedAs"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}

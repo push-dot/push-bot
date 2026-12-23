@@ -178,7 +178,8 @@ component CodeSession
   mutation discarded as shape CodeSessionView
   mutation actionApproved as shape CodeSessionView
   mutation actionDiscarded as shape CodeSessionView
-  derive view = newer(newer(newer(newer(newer(newer(thread, sent), stopped), approved), discarded), actionApproved), actionDiscarded)
+  mutation retriedSession as shape CodeSessionView
+  derive view = newer(newer(newer(newer(newer(newer(newer(thread, sent), stopped), approved), discarded), actionApproved), actionDiscarded), retriedSession)
   derive deleteRunning = view.loaded ? view.running : (runningKnown ? runningHint : true)
   derive currentDraft = draftSession == sessionId ? draft : ""
   derive canSend = currentDraft.trim() != "" and view.loaded and not view.running and not pending(sent) and not pending(uploaded) and queue.length == 0
@@ -375,6 +376,9 @@ component CodeSession
       send discarded = codeDiscard(sessionId)
   action openDiff
     openPublish()
+  action retrySession
+    if not pending(retriedSession)
+      send retriedSession = codeRetrySession(sessionId)
   action approveAction(actionId: string)
     if not pending(actionApproved)
       send actionApproved = codeActionApprove(sessionId, actionId)
@@ -489,7 +493,11 @@ component CodeSession
               if shownDeleteError != ""
                 text shownDeleteError class=c1 color="push.red" role="alert" testId="code-session-error"
               else if codeErrorText(view.errorCode, view.error) != ""
-                text codeErrorText(view.errorCode, view.error) class=c1 color="push.red" role="alert" testId="code-session-error"
+                column gap=8 align-items="flex-start"
+                  text codeErrorText(view.errorCode, view.error) class=c1 color="push.red" role="alert" testId="code-session-error"
+                  if view.errorCode == "STREAM_LOST"
+                    button press=retrySession min-height=32 padding="0 10px" border-radius=16 background-color="push.bg" testId="code-session-retry"
+                      text t("common.retry") class=c1 font-weight=600 color="push.t1"
         column padding="8px 12px 12px" flex-shrink=0
           CodeComposer(draft=currentDraft, running=view.running, canSend=canSend, model=model, mentionOpen=mentionAt.open, mentionEmpty=files.empty, mentionGroups=files.groups, attached=attached, errorAttachment=view.errorAttachment, errorText=view.error, edit=edit, send=send, stop=stop, startMention=startMention, openModel=openModel, pickFile=pickFile, attach=attach, unstage=unstage)
       if sessionId != "new"
