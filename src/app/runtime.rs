@@ -313,8 +313,12 @@ impl Runtime {
     }
 
     pub fn forgotten(&mut self, in_flight: &[InFlight<'_>], kept: impl Fn(&Target) -> bool) {
+        self.forgotten_where(in_flight, |target, _| kept(target));
+    }
+
+    pub fn forgotten_where(&mut self, in_flight: &[InFlight<'_>], keep: impl Fn(&Target, &str) -> bool) {
         let asked = |r: &Running, f: &InFlight<'_>| f.target == r.target && (f.fetch.is_some_and(|x| r.task.owns(x)) || f.continuation == Some(r.task.id()));
-        let live = |r: &Running| kept(&r.target) || in_flight.iter().any(|f| asked(r, f));
+        let live = |r: &Running| keep(&r.target, &r.source) || in_flight.iter().any(|f| asked(r, f));
         let gone: Vec<u64> = self.running.iter().filter(|r| !live(r)).map(|r| r.task.id()).collect();
         self.cancel_where(|r| gone.contains(&r.task.id()));
     }

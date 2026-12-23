@@ -461,7 +461,9 @@ impl DataSource for PushBot {
     }
 
     fn forgotten(&mut self, _store: &Store, in_flight: &[InFlight<'_>]) {
-        self.0.forgotten(in_flight, |t| matches!(t, Target::Sent(UNTARGETED, _)));
+        self.0.forgotten_where(in_flight, |target, source| {
+            matches!(target, Target::Sent(UNTARGETED, _)) || source == "codeDelete"
+        });
     }
 }
 

@@ -8,7 +8,7 @@ use MentionAt, MentionView from "../../chat/index.contract"
 use CodePublish, PublishCard from "./publish.contract"
 use CodeAction, ActionCard from "./actions.contract"
 use EmptyState from "../../../shared/components/empty_state.contract"
-use CodeDeleteSheet, CodeDeleteResult from "./delete_sheet.contract"
+use CodeDeleteSheet from "./delete_sheet.contract"
 
 shape CodeAttachment
   id: string
@@ -110,6 +110,11 @@ component CodeSession
     pickedFiles: Picked[]
     pickedSeq: number
     clearPicked: action
+    deleteId: string
+    deleting: bool
+    deleteError: string
+    deleteRound: number
+    remove: action
   state draft = ""
   state draftRestored = false
   state draftSession = ""
@@ -129,10 +134,9 @@ component CodeSession
   state consentFailed = false
   state consentDismissed = false
   state consentGranted = false
-  state deleteError = ""
-  state deleteTries = 0
-  state deleteWaiting = false
-  state deleteActive = false
+  state shownDeleteError = ""
+  state deleteAskedId = ""
+  state seenDeleteRound = -1
   resource thread = codeThread(sessionId, step) as shape CodeSessionView else empty()
   resource savedDraft = codeDraft(sessionId) as shape CodeDraft else empty()
   resource aiConsent = codeConsents(active) when active as shape CodeConsent else empty()
@@ -168,7 +172,6 @@ component CodeSession
   mutation discarded as shape CodeSessionView
   mutation actionApproved as shape CodeSessionView
   mutation actionDiscarded as shape CodeSessionView
-  mutation deleted as shape CodeDeleteResult then afterDeleted
   derive view = newer(newer(newer(newer(newer(newer(thread, sent), stopped), approved), discarded), actionApproved), actionDiscarded)
   derive currentDraft = draftSession == sessionId ? draft : ""
   derive canSend = currentDraft.trim() != "" and view.loaded and not view.running and not pending(sent) and not pending(uploaded) and queue.length == 0
@@ -369,55 +372,32 @@ component CodeSession
   action discardAction(actionId: string)
     if not pending(actionDiscarded)
       send actionDiscarded = codeActionDiscard(sessionId, actionId)
-  action askDelete
-    if sessionId != "new" and not pending(deleted) and not deleteWaiting
-      deleteError = ""
-      deleteTries = 0
-      deleteWaiting = false
-      deleteActive = false
-      showModal(`code-session-delete-${sessionId}-${scope}`)
-  action cancelDelete
-    if not pending(deleted) and not deleteWaiting
-      deleteActive = false
-      deleteWaiting = false
-    close(`code-session-delete-${sessionId}-${scope}`)
-  action confirmDelete
-    if sessionId != "new" and not pending(deleted)
-      deleteActive = true
-      deleteTries = 0
-      deleteWaiting = false
-      send deleted = codeDelete(sessionId, view.running, not view.running)
-  action runDeleteRetry
-    deleteWaiting = false
-    if deleteActive and sessionId != "new"
-      send deleted = codeDelete(sessionId, false, false)
-  task retryDelete when deleteWaiting key=deleteTries
-    after(1000, runDeleteRetry)
-  action afterDeleted
-    if not deleteActive
-      close(`code-session-delete-${sessionId}-${scope}`)
-    else
-      match deleted
-        case some(r)
-          if r.ok
-            deleteActive = false
-            deleteWaiting = false
-            swap(path("code"))
-          else if r.busy and deleteTries < 10
-            deleteTries = deleteTries + 1
-            deleteWaiting = true
-          else
-            deleteActive = false
-            deleteWaiting = false
-            deleteError = r.error != "" ? r.error : t("code.delete.failed")
-            step = step + 1
-            close(`code-session-delete-${sessionId}-${scope}`)
-        case none
-          deleteActive = false
-          deleteWaiting = false
-          deleteError = t("code.delete.failed")
+  task deleteResult when deleteRound != seenDeleteRound key=deleteRound
+    after(1, applyDeleteResult)
+  action applyDeleteResult
+    seenDeleteRound = deleteRound
+    if deleteAskedId != ""
+      if deleteAskedId == sessionId
+        if deleteError == ""
+          swap(path("code"))
+        else
+          shownDeleteError = deleteError
           step = step + 1
           close(`code-session-delete-${sessionId}-${scope}`)
+      deleteAskedId = ""
+    else if deleteId == sessionId and deleteError != ""
+      shownDeleteError = deleteError
+      step = step + 1
+  action askDelete
+    if sessionId != "new"
+      shownDeleteError = ""
+      showModal(`code-session-delete-${sessionId}-${scope}`)
+  action cancelDelete
+    close(`code-session-delete-${sessionId}-${scope}`)
+  action confirmDelete
+    if sessionId != "new" and not deleting
+      deleteAskedId = sessionId
+      remove(sessionId, view.running, not view.running)
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" position="relative" background-color="push.bg" color="push.t1" testId=`code-session-${sessionId}`
       if view.deleted
@@ -480,8 +460,8 @@ component CodeSession
               column id="code-transcript-end"
               if view.note != ""
                 text view.note class=c1 color="push.t3" testId="code-status"
-              if deleteError != ""
-                text deleteError class=c1 color="push.red" role="alert" testId="code-session-error"
+              if shownDeleteError != ""
+                text shownDeleteError class=c1 color="push.red" role="alert" testId="code-session-error"
               else if codeErrorText(view.errorCode, view.error) != ""
                 text codeErrorText(view.errorCode, view.error) class=c1 color="push.red" role="alert" testId="code-session-error"
         column padding="8px 12px 12px" flex-shrink=0
@@ -490,7 +470,7 @@ component CodeSession
         column id=`code-session-menu-${scope}` popover="auto" role="menu" background-color="push.sheet" border-radius=16 padding=8 testId="code-session-menu"
           button press=askDelete popovertarget=`code-session-menu-${scope}` popovertargetaction="hide" destructive=true testId="code-session-menu-delete" padding="12px 16px"
             text t("common.delete") class=b1 color="push.red"
-        CodeDeleteSheet(dialogId=`code-session-delete-${sessionId}-${scope}`, titleId="code-session-delete-title", testId="code-session-delete", running=view.running, busy=(pending(deleted) or deleteWaiting), confirm=confirmDelete, cancel=cancelDelete, dismiss=cancelDelete)
+        CodeDeleteSheet(dialogId=`code-session-delete-${sessionId}-${scope}`, titleId="code-session-delete-title", testId="code-session-delete", running=view.running, busy=deleting, confirm=confirmDelete, cancel=cancelDelete, dismiss=cancelDelete)
       dialog id=`publish-discard-${sessionId}` role="alertdialog" aria-label=t("code.publish.discardTitle")
         text t("code.publish.discardBody") class=c1 color="push.t2"
         button press=discard destructive=true commandfor=`publish-discard-${sessionId}` command="close" testId="publish-discard-confirm"

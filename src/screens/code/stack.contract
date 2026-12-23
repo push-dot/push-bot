@@ -25,6 +25,11 @@ component CodeScreens
     openPlanScreen: action
     swap: action
     back: action
+    deleteId: string
+    deleting: bool
+    deleteError: string
+    deleteRound: number
+    remove: action
   action openModel
     follow(path("codeModel", sessionId))
   action openPublish
@@ -36,7 +41,7 @@ component CodeScreens
   view
     column flex=1 min-height=0 display="flex" flex-direction="column"
       if route == "session"
-        CodeSession(scope=scope, sessionId=sessionId, active=active, askPush=askPush, swap=swap, open=follow, openPlan=openPlanScreen, openModel=openModel, openPublish=openPublish, openAttach=openAttach, plan=plan, pickedModel=model, sessionModel=sessionModel, pickModel=pickModel, rememberModel=rememberModel, pickedFiles=pickedFiles, pickedSeq=pickedSeq, clearPicked=clearPicked)
+        CodeSession(scope=scope, sessionId=sessionId, active=active, askPush=askPush, swap=swap, open=follow, openPlan=openPlanScreen, openModel=openModel, openPublish=openPublish, openAttach=openAttach, plan=plan, pickedModel=model, sessionModel=sessionModel, pickModel=pickModel, rememberModel=rememberModel, pickedFiles=pickedFiles, pickedSeq=pickedSeq, clearPicked=clearPicked, deleteId=deleteId, deleting=deleting, deleteError=deleteError, deleteRound=deleteRound, remove=remove)
       else if route == "codePlugins"
         CodePlugins(scope=scope)
       else if route == "codeModel"
@@ -46,4 +51,4 @@ component CodeScreens
       else if route == "codeAttach"
         CodeAttachPicker(sessionId=sessionId, pick=pickFiles, back=back)
       else
-        CodeHome(scope=scope, plan=plan, open=open)
+        CodeHome(scope=scope, plan=plan, open=open, deleteId=deleteId, deleting=deleting, deleteError=deleteError, deleteRound=deleteRound, remove=remove)

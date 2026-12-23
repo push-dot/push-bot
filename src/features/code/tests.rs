@@ -294,6 +294,157 @@ fn run_draft(world: &mut World, source: &str, args: &[Value]) -> Reply {
 }
 
 #[test]
+fn a_busy_code_session_is_deleted_after_the_wait() {
+    let deletes = std::rc::Rc::new(std::cell::Cell::new(0));
+    let seen = deletes.clone();
+    let mut world = World::new(&signed_in(), move |request: &exact_runner::Request| {
+        let path = request.url.replace(BASE, "");
+        if path == "/code/sessions/s1" && request.method == "DELETE" {
+            seen.set(seen.get() + 1);
+            if seen.get() <= 2 {
+                return Some(reply(409, json!({ "error": { "code": "SESSION_BUSY", "message": "busy" } })));
+            }
+            return Some(reply(204, json!({})));
+        }
+        None
+    });
+    let delete = start_flow(&mut world, "codeDelete", &[Value::str("s1"), Value::Bool(false), Value::Bool(false)]);
+    let id = world.spawn_boxed(delete);
+    world.settle();
+    world.advance(1000.0);
+    world.advance(1000.0);
+    let value = super::shape(world.done.remove(&id).unwrap()).unwrap();
+    let result = shapes::CodeDeleteResult::from_value(&value).unwrap();
+    assert!(result.ok, "{result:?}");
+    assert_eq!(deletes.get(), 3);
+}
+
+#[test]
+fn a_running_code_session_is_cancelled_then_deleted_after_the_wait() {
+    let cancels = std::rc::Rc::new(std::cell::Cell::new(0));
+    let deletes = std::rc::Rc::new(std::cell::Cell::new(0));
+    let seen_cancels = cancels.clone();
+    let seen_deletes = deletes.clone();
+    let mut world = World::new(&signed_in(), move |request: &exact_runner::Request| {
+        let path = request.url.replace(BASE, "");
+        if path == "/code/sessions/s1/stream/cancel" && request.method == "POST" {
+            seen_cancels.set(seen_cancels.get() + 1);
+            return Some(reply(200, json!({ "data": {} })));
+        }
+        if path == "/code/sessions/s1" && request.method == "DELETE" {
+            seen_deletes.set(seen_deletes.get() + 1);
+            if seen_deletes.get() == 1 {
+                return Some(reply(409, json!({ "error": { "code": "SESSION_BUSY", "message": "busy" } })));
+            }
+            return Some(reply(204, json!({})));
+        }
+        None
+    });
+    let delete = start_flow(&mut world, "codeDelete", &[Value::str("s1"), Value::Bool(true), Value::Bool(false)]);
+    let id = world.spawn_boxed(delete);
+    world.settle();
+    assert_eq!(cancels.get(), 1);
+    assert_eq!(deletes.get(), 1);
+    world.advance(1000.0);
+    let value = super::shape(world.done.remove(&id).unwrap()).unwrap();
+    let result = shapes::CodeDeleteResult::from_value(&value).unwrap();
+    assert!(result.ok, "{result:?}");
+    assert_eq!(deletes.get(), 2);
+}
+
+#[test]
+fn a_failed_cancel_is_sent_again_before_the_next_delete() {
+    let cancels = std::rc::Rc::new(std::cell::Cell::new(0));
+    let deletes = std::rc::Rc::new(std::cell::Cell::new(0));
+    let seen_cancels = cancels.clone();
+    let seen_deletes = deletes.clone();
+    let mut world = World::new(&signed_in(), move |request: &exact_runner::Request| {
+        let path = request.url.replace(BASE, "");
+        if path == "/code/sessions/s1/stream/cancel" && request.method == "POST" {
+            seen_cancels.set(seen_cancels.get() + 1);
+            if seen_cancels.get() == 1 {
+                return Some(reply(500, json!({ "error": { "code": "INTERNAL", "message": "down" } })));
+            }
+            return Some(reply(200, json!({ "data": {} })));
+        }
+        if path == "/code/sessions/s1" && request.method == "DELETE" {
+            seen_deletes.set(seen_deletes.get() + 1);
+            if seen_deletes.get() == 1 {
+                return Some(reply(409, json!({ "error": { "code": "SESSION_BUSY", "message": "busy" } })));
+            }
+            return Some(reply(204, json!({})));
+        }
+        None
+    });
+    let delete = start_flow(&mut world, "codeDelete", &[Value::str("s1"), Value::Bool(true), Value::Bool(false)]);
+    let id = world.spawn_boxed(delete);
+    world.settle();
+    let value = super::shape(world.done.remove(&id).unwrap()).unwrap();
+    let result = shapes::CodeDeleteResult::from_value(&value).unwrap();
+    assert!(result.ok, "{result:?}");
+    assert_eq!(cancels.get(), 2);
+    assert_eq!(deletes.get(), 2);
+}
+
+#[test]
+fn a_finished_code_session_cancels_once_then_waits_out_a_busy_answer() {
+    let cancels = std::rc::Rc::new(std::cell::Cell::new(0));
+    let deletes = std::rc::Rc::new(std::cell::Cell::new(0));
+    let seen_cancels = cancels.clone();
+    let seen_deletes = deletes.clone();
+    let mut world = World::new(&signed_in(), move |request: &exact_runner::Request| {
+        let path = request.url.replace(BASE, "");
+        if path == "/code/sessions/s1/stream/cancel" && request.method == "POST" {
+            seen_cancels.set(seen_cancels.get() + 1);
+            return Some(reply(200, json!({ "data": {} })));
+        }
+        if path == "/code/sessions/s1" && request.method == "DELETE" {
+            seen_deletes.set(seen_deletes.get() + 1);
+            if seen_deletes.get() <= 2 {
+                return Some(reply(409, json!({ "error": { "code": "SESSION_BUSY", "message": "busy" } })));
+            }
+            return Some(reply(204, json!({})));
+        }
+        None
+    });
+    let delete = start_flow(&mut world, "codeDelete", &[Value::str("s1"), Value::Bool(false), Value::Bool(true)]);
+    let id = world.spawn_boxed(delete);
+    world.settle();
+    assert_eq!(cancels.get(), 1);
+    assert_eq!(deletes.get(), 2);
+    world.advance(1000.0);
+    let value = super::shape(world.done.remove(&id).unwrap()).unwrap();
+    let result = shapes::CodeDeleteResult::from_value(&value).unwrap();
+    assert!(result.ok, "{result:?}");
+    assert_eq!(deletes.get(), 3);
+}
+
+#[test]
+fn a_code_session_that_stays_busy_stops_after_thirty_retries() {
+    let deletes = std::rc::Rc::new(std::cell::Cell::new(0));
+    let seen = deletes.clone();
+    let mut world = World::new(&signed_in(), move |request: &exact_runner::Request| {
+        let path = request.url.replace(BASE, "");
+        if path == "/code/sessions/s1" && request.method == "DELETE" {
+            seen.set(seen.get() + 1);
+            return Some(reply(409, json!({ "error": { "code": "SESSION_BUSY", "message": "busy" } })));
+        }
+        None
+    });
+    let delete = start_flow(&mut world, "codeDelete", &[Value::str("s1"), Value::Bool(false), Value::Bool(false)]);
+    let id = world.spawn_boxed(delete);
+    world.settle();
+    for _ in 0..30 {
+        world.advance(1000.0);
+    }
+    let value = super::shape(world.done.remove(&id).unwrap()).unwrap();
+    let result = shapes::CodeDeleteResult::from_value(&value).unwrap();
+    assert!(!result.ok, "{result:?}");
+    assert!(result.busy, "{result:?}");
+    assert_eq!(deletes.get(), 31);
+}
+
+#[test]
 fn deleting_a_code_session_clears_its_saved_draft() {
     let mut world = World::new(&signed_in(), |request: &exact_runner::Request| {
         let path = request.url.replace(BASE, "");

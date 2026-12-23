@@ -1287,6 +1287,7 @@ enum DeleteStep {
     Start,
     Cancel,
     Delete,
+    Wait,
     Clear,
     Done,
 }
@@ -1295,6 +1296,8 @@ pub struct DeleteSession {
     id: String,
     stop_first: bool,
     cancel_on_busy: bool,
+    cancel_ok: bool,
+    tries: u32,
     at: DeleteStep,
     clear: Option<SaveDraft>,
 }
@@ -1305,6 +1308,8 @@ impl DeleteSession {
             id: id.into(),
             stop_first,
             cancel_on_busy,
+            cancel_ok: true,
+            tries: 0,
             at: DeleteStep::Start,
             clear: None,
         }
@@ -1356,6 +1361,7 @@ impl crate::app::flow::Flow for DeleteSession {
                 delete_need(&self.id)
             }
             DeleteStep::Cancel => {
+                self.cancel_ok = data_of(got).is_ok();
                 self.at = DeleteStep::Delete;
                 delete_need(&self.id)
             }
@@ -1370,8 +1376,25 @@ impl crate::app::flow::Flow for DeleteSession {
                     Some(failure) if failure.status == 409 && failure.code == "SESSION_BUSY" => {
                         if self.cancel_on_busy {
                             self.cancel_on_busy = false;
+                            self.tries += 1;
                             self.at = DeleteStep::Cancel;
                             post_cancel(&self.id)
+                        } else if !self.cancel_ok && self.tries < 30 {
+                            self.tries += 1;
+                            self.at = DeleteStep::Cancel;
+                            post_cancel(&self.id)
+                        } else if self.tries < 30 {
+                            self.tries += 1;
+                            #[cfg(not(target_arch = "wasm32"))]
+                            {
+                                self.at = DeleteStep::Wait;
+                                Next::Need(Need::After(1000.0))
+                            }
+                            #[cfg(target_arch = "wasm32")]
+                            {
+                                self.at = DeleteStep::Done;
+                                self.answer(false, String::new(), true)
+                            }
                         } else {
                             self.at = DeleteStep::Done;
                             self.answer(false, String::new(), true)
@@ -1379,6 +1402,10 @@ impl crate::app::flow::Flow for DeleteSession {
                     }
                     Some(failure) => self.fail(app, &failure),
                 }
+            }
+            DeleteStep::Wait => {
+                self.at = DeleteStep::Delete;
+                delete_need(&self.id)
             }
             DeleteStep::Clear => {
                 let next = self.clear.as_mut().expect("clear flow").step(app, store, now, got);

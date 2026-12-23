@@ -1917,12 +1917,11 @@ test "a new Code session has no header menu"
   expect tree missing "code-session-more"
   expect tree missing "code-session-menu"
 
-test "a Code session delete that is busy twice then succeeds"
+test "a Code session delete that finishes after a busy answer removes the row"
   locale "en-US"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "Work", "status": "completed"}]}
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method DELETE with 409 {"error": {"code": "SESSION_BUSY", "message": "busy"}}
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/cancel" method POST with 200 {"data": {}}
+  answer source codeDelete with {"ok": true, "error": "", "busy": false}
   tap "tab-code"
   clock data
   tap "code-session-row-s1" contextmenu
@@ -1933,21 +1932,16 @@ test "a Code session delete that is busy twice then succeeds"
   expect text "code-session-delete-body" == "The conversation and attached files are deleted. This can't be undone. Your code on GitHub stays as it is."
   tap "code-session-delete-confirm"
   clock data
-  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/cancel" method POST times == 1
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method DELETE with 204
+  expect sent codeDelete times == 1
   answer source codeSessions with {"loaded": true, "error": "", "items": []}
-  clock +1000
-  clock data
   clock settle
-  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method DELETE times == 3
   expect tree missing "code-session-row-s1"
 
 test "a Code session delete that stays busy shows the error and keeps the row"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "completed"}]}
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method DELETE with 409 {"error": {"code": "SESSION_BUSY", "message": "busy"}}
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/cancel" method POST with 200 {"data": {}}
+  answer source codeDelete with {"ok": false, "error": "", "busy": true}
   tap "tab-code"
   clock data
   tap "code-session-row-s1" contextmenu
@@ -1956,30 +1950,78 @@ test "a Code session delete that stays busy shows the error and keeps the row"
   clock settle
   tap "code-session-delete-confirm"
   clock data
-  clock +1000
-  clock data
-  clock +1000
-  clock data
-  clock +1000
-  clock data
-  clock +1000
-  clock data
-  clock +1000
-  clock data
-  clock +1000
-  clock data
-  clock +1000
-  clock data
-  clock +1000
-  clock data
-  clock +1000
-  clock data
-  clock +1000
-  clock data
   clock settle
-  expect sent codeDelete times == 11
+  expect sent codeDelete times == 1
   expect tree has "code-sessions-action-error"
   expect tree has "code-session-row-s1"
+
+test "a list delete that ends in another session does not navigate and is gone on return"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "지울 작업", "status": "completed"}, {"id": "s2", "title": "다른 작업", "status": "completed"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method DELETE with 204 after 500
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s2" method GET with 200 {"data": {"id": "s2", "title": "다른 작업", "status": "idle", "messages": [], "events": []}}
+  tap "tab-code"
+  clock data
+  tap "code-session-row-s1" contextmenu
+  clock settle
+  tap "code-row-menu-delete"
+  clock settle
+  tap "code-session-delete-confirm"
+  back
+  clock +300
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s2", "title": "다른 작업", "status": "completed"}]}
+  tap "code-session-row-s2"
+  clock data
+  clock settle
+  expect tree has "code-session-s2"
+  tap "code-session-back"
+  clock data
+  clock settle
+  expect tree missing "code-session-row-s1"
+  expect tree has "code-session-row-s2"
+
+test "a delete failure after leaving the list shows its error on return"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "completed"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method DELETE with 500 {"error": {"code": "INTERNAL", "message": "down"}} after 500
+  tap "tab-code"
+  clock data
+  tap "code-session-row-s1" contextmenu
+  clock settle
+  tap "code-row-menu-delete"
+  clock settle
+  tap "code-session-delete-confirm"
+  back
+  clock +300
+  tap "tab-my"
+  clock data
+  tap "tab-code"
+  clock data
+  clock settle
+  expect text "code-sessions-action-error" == "down"
+  expect tree has "code-session-row-s1"
+
+test "a second delete while one runs sends no request"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "첫 작업", "status": "completed"}, {"id": "s2", "title": "둘째 작업", "status": "completed"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method DELETE with 204 after 1000
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s2" method DELETE with 204
+  tap "tab-code"
+  clock data
+  tap "code-session-row-s1" contextmenu
+  clock settle
+  tap "code-row-menu-delete"
+  clock settle
+  tap "code-session-delete-confirm"
+  back
+  clock +300
+  tap "code-session-delete-action-s2"
+  expect disabled "code-session-delete-confirm"
+  clock data
+  expect sent codeDelete times == 1
 
 test "a Code session delete that is already gone succeeds, and a server error keeps the row"
   locale "ko-KR"
@@ -2056,6 +2098,49 @@ test "going back from a Code session sends no delete"
   expect sent codeDelete times == 0
   expect tree has "code-session-row-s1"
 
+
+test "a list delete confirmed and dismissed at once still deletes the row"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "completed"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method DELETE with 204 after 500
+  tap "tab-code"
+  clock data
+  tap "code-session-row-s1" contextmenu
+  clock settle
+  tap "code-row-menu-delete"
+  clock settle
+  answer source codeSessions with {"loaded": true, "error": "", "items": []}
+  tap "code-session-delete-confirm"
+  back
+  clock data
+  clock settle
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method DELETE times == 1
+  expect tree missing "code-session-row-s1"
+
+test "a session delete confirmed and dismissed at once still stops and deletes"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "running"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "running", "messages": [], "events": []}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/cancel" method POST with 200 {"data": {}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method DELETE with 204 after 500
+  tap "tab-code"
+  clock data
+  tap "code-session-row-s1"
+  clock data
+  tap "code-session-more"
+  clock settle
+  tap "code-session-menu-delete"
+  clock settle
+  answer source codeSessions with {"loaded": true, "error": "", "items": []}
+  tap "code-session-delete-confirm"
+  back
+  clock data
+  clock settle
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/cancel" method POST times == 1
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method DELETE times == 1
+  expect tree has "code-empty"
 
 test "closing the delete sheet while the request runs still deletes the row"
   locale "ko-KR"

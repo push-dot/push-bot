@@ -21,6 +21,7 @@ use Toast from "./src/shared/components/toast.contract"
 use TitleHeader, ModalTitleHeader from "./src/screens/shared/header.contract"
 use MyHeader from "./src/screens/my/header.contract"
 use CodeHeader, CodeSessionHeader from "./src/screens/code/header.contract"
+use CodeDeleteResult from "./src/features/code/index.contract"
 use b1, b2, c1, h1, h3, tab, button from "./src/theme/tokens.contract"
 use subscribePush, pushPermissionState, PushSubscription, PushPermissionStatus from "@exact/push"
 
@@ -174,6 +175,27 @@ component PushBot
   state codeSessionModels: CodeModelChoice[] = []
   state codePicked: CodePick[] = []
   state codePickSeq = 0
+  state codeDeleteId = ""
+  state codeDeleteError = ""
+  state codeDeleteRound = 0
+  mutation codeDeleted as shape CodeDeleteResult then afterCodeDelete
+  action deleteCodeSession(id: string, stopFirst: bool, cancelOnBusy: bool)
+    if not pending(codeDeleted) and id != ""
+      codeDeleteId = id
+      codeDeleteError = ""
+      send codeDeleted = codeDelete(id, stopFirst, cancelOnBusy)
+  action afterCodeDelete
+    match codeDeleted
+      case some(r)
+        if r.ok
+          codeDeleteId = ""
+          codeDeleteError = ""
+        else
+          codeDeleteError = r.error != "" ? r.error : t("code.delete.failed")
+        codeDeleteRound = codeDeleteRound + 1
+      case none
+        codeDeleteError = t("code.delete.failed")
+        codeDeleteRound = codeDeleteRound + 1
   action setCodeModel(sessionId: string, name: string)
     codePicks = codePicks.filter(c => c.sessionId != sessionId).concat([CodeModelChoice(sessionId=sessionId, model=name)])
   action setCodeSessionModel(sessionId: string, name: string)
@@ -649,7 +671,7 @@ component PushBot
                     else if ownsBots(e.name)
                       BotsScreens(route=e.name, scope=`${e.id}`, botId=e.params.botId, postingId=e.params.postingId, color=e.params.color, sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openApplications=openApplications, recordOutcome=recordOutcome, noteStarted=noteStarted, openBot=openBot, openBotClosingSheet=openBotClosingSheet, toPlan=toPlan, pushState=pushPermission.state, askPush=askPush, organizing=organizingNewBot, setOrganizing=setOrganizingNewBot, onSearch=setSearching)
                     else if ownsCode(e.name)
-                      CodeScreens(route=e.name, scope=`${e.id}`, active=(top(nav).name == e.name), sessionId=e.params.sessionId, askPush=askPush, plan=codePlan.plan, model=chosenModel(codePicks, e.params.sessionId), sessionModel=chosenModel(codeSessionModels, e.params.sessionId), pickedFiles=chosenPick(codePicked, e.params.sessionId).files, pickedSeq=chosenPick(codePicked, e.params.sessionId).seq, pickFiles=setCodePicked, clearPicked=clearCodePicked, pickModel=setCodeModel, rememberModel=setCodeSessionModel, open=openCode, follow=follow, openPlanScreen=openPlanScreen, swap=swap, back=back)
+                      CodeScreens(route=e.name, scope=`${e.id}`, active=(top(nav).name == e.name), sessionId=e.params.sessionId, askPush=askPush, plan=codePlan.plan, model=chosenModel(codePicks, e.params.sessionId), sessionModel=chosenModel(codeSessionModels, e.params.sessionId), pickedFiles=chosenPick(codePicked, e.params.sessionId).files, pickedSeq=chosenPick(codePicked, e.params.sessionId).seq, pickFiles=setCodePicked, clearPicked=clearCodePicked, pickModel=setCodeModel, rememberModel=setCodeSessionModel, open=openCode, follow=follow, openPlanScreen=openPlanScreen, swap=swap, back=back, deleteId=codeDeleteId, deleting=pending(codeDeleted), deleteError=codeDeleteError, deleteRound=codeDeleteRound, remove=deleteCodeSession)
                     else if ownsMaterials(e.name)
                       MaterialsScreens(route=e.name, scope=`${e.id}`, kind=e.params.kind, id=e.params.id, versionId=e.params.versionId, jobId=searchParam(e, "jobId"), sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openInTab=openInTab, onSearch=setSearching, share=shareDoc, shareError=docShareError)
                     else if ownsMy(e.name)
