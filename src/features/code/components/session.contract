@@ -115,6 +115,9 @@ component CodeSession
     deleteError: string
     deleteRound: number
     remove: action
+    reloadCodeSessions: action
+    runningHint: bool
+    runningKnown: bool
   state draft = ""
   state draftRestored = false
   state draftSession = ""
@@ -173,6 +176,7 @@ component CodeSession
   mutation actionApproved as shape CodeSessionView
   mutation actionDiscarded as shape CodeSessionView
   derive view = newer(newer(newer(newer(newer(newer(thread, sent), stopped), approved), discarded), actionApproved), actionDiscarded)
+  derive deleteRunning = view.loaded ? view.running : (runningKnown ? runningHint : true)
   derive currentDraft = draftSession == sessionId ? draft : ""
   derive canSend = currentDraft.trim() != "" and view.loaded and not view.running and not pending(sent) and not pending(uploaded) and queue.length == 0
   derive model = currentModel(plan, pickedModel, sessionModel)
@@ -389,7 +393,10 @@ component CodeSession
       shownDeleteError = deleteError
       step = step + 1
   action askDelete
-    if sessionId != "new"
+    if view.deleted
+      reloadCodeSessions()
+      swap(path("code"))
+    else if sessionId != "new"
       shownDeleteError = ""
       showModal(`code-session-delete-${sessionId}-${scope}`)
   action cancelDelete
@@ -397,7 +404,7 @@ component CodeSession
   action confirmDelete
     if sessionId != "new" and not deleting
       deleteAskedId = sessionId
-      remove(sessionId, view.running, not view.running)
+      remove(sessionId, deleteRunning, not deleteRunning)
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" position="relative" background-color="push.bg" color="push.t1" testId=`code-session-${sessionId}`
       if view.deleted
@@ -470,7 +477,7 @@ component CodeSession
         column id=`code-session-menu-${scope}` popover="auto" role="menu" background-color="push.sheet" border-radius=16 padding=8 testId="code-session-menu"
           button press=askDelete popovertarget=`code-session-menu-${scope}` popovertargetaction="hide" destructive=true testId="code-session-menu-delete" padding="12px 16px"
             text t("common.delete") class=b1 color="push.red"
-        CodeDeleteSheet(dialogId=`code-session-delete-${sessionId}-${scope}`, titleId="code-session-delete-title", testId="code-session-delete", running=view.running, busy=deleting, confirm=confirmDelete, cancel=cancelDelete, dismiss=cancelDelete)
+        CodeDeleteSheet(dialogId=`code-session-delete-${sessionId}-${scope}`, titleId="code-session-delete-title", testId="code-session-delete", running=deleteRunning, busy=deleting, confirm=confirmDelete, cancel=cancelDelete, dismiss=cancelDelete)
       dialog id=`publish-discard-${sessionId}` role="alertdialog" aria-label=t("code.publish.discardTitle")
         text t("code.publish.discardBody") class=c1 color="push.t2"
         button press=discard destructive=true commandfor=`publish-discard-${sessionId}` command="close" testId="publish-discard-confirm"

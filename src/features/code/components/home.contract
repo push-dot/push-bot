@@ -29,7 +29,8 @@ component CodeHome
     deleteError: string
     deleteRound: number
     remove: action
-  resource sessions = codeSessions() when plan != "FREE" as shape CodeSessions else empty()
+    codeListReload: number
+  resource sessions = codeSessions(codeListReload) when plan != "FREE" as shape CodeSessions else empty()
   state aimed = ""
   state deleteRunning = false
   state deleteTarget = ""
@@ -49,6 +50,8 @@ component CodeHome
       shownDeleteError = deleteError
   action reload
     refresh sessions
+  action openSession(id: string, running: bool)
+    open(path("session", id) + "?running=" + (running ? "1" : "0"))
   action aim(id: string, running: bool)
     aimed = id
     deleteRunning = running
@@ -81,7 +84,7 @@ component CodeHome
             column display="flex" flex-direction="column" padding="8px 16px" padding-bottom=150
               for s in sessions.items key=s.id
                 row width="100%" position="relative" display="flex" flex-direction="column"
-                  button press=open(path("session", s.id)) pointerdown=aim(s.id, s.status == "running") contextmenu=aim(s.id, s.status == "running") contextPopover=`code-row-menu-${scope}` menuOrder="fixed" -exact-lift-background="transparent" -exact-press-scale=0.97 aria-actions=`code-session-delete-${s.id}` appearance="none" width="100%" min-height=64 display="flex" flex-direction="column" align-items="flex-start" justify-content="center" gap=2 padding="12px 0" border-bottom-width=1 border-bottom-style="solid" border-bottom-color="push.line" opacity=(deleting and deleteId == s.id ? 0.6 : 1) testId=`code-session-row-${s.id}`
+                  button press=openSession(s.id, s.status == "running") pointerdown=aim(s.id, s.status == "running") contextmenu=aim(s.id, s.status == "running") contextPopover=`code-row-menu-${scope}` menuOrder="fixed" -exact-lift-background="transparent" -exact-press-scale=0.97 aria-actions=`code-session-delete-${s.id}` appearance="none" width="100%" min-height=64 display="flex" flex-direction="column" align-items="flex-start" justify-content="center" gap=2 padding="12px 0" border-bottom-width=1 border-bottom-style="solid" border-bottom-color="push.line" opacity=(deleting and deleteId == s.id ? 0.6 : 1) testId=`code-session-row-${s.id}`
                     text (s.title != "" ? s.title : "Code") class=b1 font-weight=700 testId=`code-session-row-${s.id}-title`
                     text sessionStatus(s.status) class=c1 color="push.t3" testId=`code-session-row-${s.id}-status`
                   button id=`code-session-delete-${s.id}` press=askDelete(s.id, s.status == "running") aria-label=t("common.delete") tabindex=-1 width=1 height=1 opacity=0 position="absolute" right=0 bottom=0 testId=`code-session-delete-action-${s.id}`
