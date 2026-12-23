@@ -2144,6 +2144,7 @@ test "a delete that ends over the model picker does not replace the page"
   clock +300
   tap "code-session-delete-confirm"
   back
+  clock +300
   tap "composer"
   tap "composer-model"
   clock +500
