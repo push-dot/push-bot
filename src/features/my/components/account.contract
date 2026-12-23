@@ -27,7 +27,7 @@ component AiTransferRow
           if sub != ""
             text sub color="push.t3" class=c1 testId=`${testId}-sub`
           if learn != ""
-            button press=openNotice testId=`${testId}-learn` align-self="flex-start" padding=0
+            button press=openNotice testId=`${testId}-learn` align-self="flex-start" padding=0 min-width=0 min-height=44 text-align="left"
               text learn color="push.acText" class=c1
         if busy
           progress aria-label=busyLabel testId=`${testId}-busy`

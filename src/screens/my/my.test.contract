@@ -2493,3 +2493,83 @@ test "a failed notice document retries inside the sheet"
   tap "my-notice-close"
   clock settle
   expect closed "my-notice-dialog"
+
+test "the notice links line up with their rows (320 ko)"
+  size 320x568
+  locale "ko-KR"
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false}
+  at "/my/account"
+  clock data
+  clock +1
+  clock data
+  expect layout "account-ai-transfer-learn" left == layout "account-ai-transfer-sub" left within 0.5
+  expect layout "account-marketing-learn" left == layout "account-marketing-sub" left within 0.5
+  expect layout "account-ai-transfer-learn" height >= 44
+  expect layout "account-marketing-learn" height >= 44
+
+test "the notice links line up with their rows (320 en)"
+  size 320x568
+  locale "en-US"
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false}
+  at "/my/account"
+  clock data
+  clock +1
+  clock data
+  expect layout "account-ai-transfer-learn" left == layout "account-ai-transfer-sub" left within 0.5
+  expect layout "account-marketing-learn" left == layout "account-marketing-sub" left within 0.5
+  expect layout "account-ai-transfer-learn" height >= 44
+  expect layout "account-marketing-learn" height >= 44
+
+test "the notice links line up with their rows (440 ko largest)"
+  size 440x956
+  prefer root-font-size "53"
+  locale "ko-KR"
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false}
+  at "/my/account"
+  clock data
+  clock +1
+  clock data
+  expect layout "account-ai-transfer-learn" left == layout "account-ai-transfer-sub" left within 0.5
+  expect layout "account-marketing-learn" left == layout "account-marketing-sub" left within 0.5
+  expect layout "account-ai-transfer-learn" height >= 44
+  expect layout "account-marketing-learn" height >= 44
+
+test "the notice links line up with their rows (440 en largest)"
+  size 440x956
+  prefer root-font-size "53"
+  locale "en-US"
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false}
+  at "/my/account"
+  clock data
+  clock +1
+  clock data
+  expect layout "account-ai-transfer-learn" left == layout "account-ai-transfer-sub" left within 0.5
+  expect layout "account-marketing-learn" left == layout "account-marketing-sub" left within 0.5
+  expect layout "account-ai-transfer-learn" height >= 44
+  expect layout "account-marketing-learn" height >= 44
+
+test "the notice links line up with their rows (320 ko normal)"
+  size 320x568
+  locale "ko-KR"
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false}
+  at "/my/account"
+  clock data
+  clock +1
+  clock data
+  expect layout "account-ai-transfer-learn" left == layout "account-ai-transfer-sub" left within 0.5
+  expect layout "account-marketing-learn" left == layout "account-marketing-sub" left within 0.5
+  expect layout "account-ai-transfer-learn" height >= 44
+  expect layout "account-marketing-learn" height >= 44
+
+test "the notice links line up with their rows (320 en normal)"
+  size 320x568
+  locale "en-US"
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false}
+  at "/my/account"
+  clock data
+  clock +1
+  clock data
+  expect layout "account-ai-transfer-learn" left == layout "account-ai-transfer-sub" left within 0.5
+  expect layout "account-marketing-learn" left == layout "account-marketing-sub" left within 0.5
+  expect layout "account-ai-transfer-learn" height >= 44
+  expect layout "account-marketing-learn" height >= 44
