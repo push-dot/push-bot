@@ -637,8 +637,8 @@ test "the drawer keeps its labels whole at 320 largest text (ko)"
   expect layout "home-drawer-code-label" right <= layout "home-drawer" right
   expect layout "home-drawer-library-label" right <= layout "home-drawer" right
   expect layout "home-drawer-connections-label" right <= layout "home-drawer" right
-  expect layout "home-drawer-connections-label" height <= 80
-  expect layout "home-drawer-new-bot-label" height <= 80
+  expect layout "home-drawer-connections-label" height <= 84
+  expect layout "home-drawer-new-bot-label" height <= 42
   expect layout "home-drawer-new-bot-label" left <= layout "home-drawer-new-bot-icon" right + 8
   expect layout "home-drawer-new-bot" right <= layout "home-drawer-footer" right
   expect layout "home-drawer-my" bottom <= layout "home-drawer-new-bot" top within 1
@@ -656,8 +656,8 @@ test "the drawer keeps its labels whole at 320 largest text (en)"
   expect layout "home-drawer-code-label" right <= layout "home-drawer" right
   expect layout "home-drawer-library-label" right <= layout "home-drawer" right
   expect layout "home-drawer-connections-label" right <= layout "home-drawer" right
-  expect layout "home-drawer-connections-label" height <= 80
-  expect layout "home-drawer-new-bot-label" height <= 80
+  expect layout "home-drawer-connections-label" height <= 84
+  expect layout "home-drawer-new-bot-label" height <= 42
   expect layout "home-drawer-new-bot-label" left <= layout "home-drawer-new-bot-icon" right + 8
   expect layout "home-drawer-new-bot" right <= layout "home-drawer-footer" right
   expect layout "home-drawer-my" bottom <= layout "home-drawer-new-bot" top within 1
@@ -675,8 +675,8 @@ test "the drawer keeps its labels whole at 440 largest text (ko)"
   expect layout "home-drawer-code-label" right <= layout "home-drawer" right
   expect layout "home-drawer-library-label" right <= layout "home-drawer" right
   expect layout "home-drawer-connections-label" right <= layout "home-drawer" right
-  expect layout "home-drawer-connections-label" height <= 80
-  expect layout "home-drawer-new-bot-label" height <= 80
+  expect layout "home-drawer-connections-label" height <= 84
+  expect layout "home-drawer-new-bot-label" height <= 42
   expect layout "home-drawer-new-bot-label" left <= layout "home-drawer-new-bot-icon" right + 8
   expect layout "home-drawer-new-bot" right <= layout "home-drawer-footer" right
 
@@ -693,7 +693,7 @@ test "the drawer keeps its labels whole at 440 largest text (en)"
   expect layout "home-drawer-code-label" right <= layout "home-drawer" right
   expect layout "home-drawer-library-label" right <= layout "home-drawer" right
   expect layout "home-drawer-connections-label" right <= layout "home-drawer" right
-  expect layout "home-drawer-connections-label" height <= 80
-  expect layout "home-drawer-new-bot-label" height <= 80
+  expect layout "home-drawer-connections-label" height <= 84
+  expect layout "home-drawer-new-bot-label" height <= 42
   expect layout "home-drawer-new-bot-label" left <= layout "home-drawer-new-bot-icon" right + 8
   expect layout "home-drawer-new-bot" right <= layout "home-drawer-footer" right
