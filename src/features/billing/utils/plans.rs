@@ -104,11 +104,7 @@ fn plan_features_in(language: &str, key: PlanKey) -> (Vec<String>, String, f64) 
         ),
         PlanKey::Free => (&["billing.features.basic"], ""),
     };
-    let note_after = if credit.is_empty() {
-        -1.0
-    } else {
-        keys.iter().position(|k| *k == credit).map(|i| i as f64).unwrap_or(-1.0)
-    };
+    let note_after = if credit.is_empty() { -1.0 } else { keys.len() as f64 - 1.0 };
     let note = if credit.is_empty() {
         String::new()
     } else {
@@ -455,19 +451,22 @@ mod tests {
     }
 
     #[test]
-    fn paid_cards_carry_the_model_note_under_the_credit_multiple_in_both_languages() {
+    fn paid_cards_carry_the_model_note_after_the_last_feature_in_both_languages() {
         let ko = plan_view(&billing(None, None, None));
         assert_eq!(ko.cards[0].model_note, "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요");
         assert_eq!(ko.cards[0].model_note_after, 1.0);
         assert_eq!(ko.cards[1].model_note, "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요");
-        assert_eq!(ko.cards[1].model_note_after, 1.0);
+        assert_eq!(ko.cards[1].model_note_after, 2.0);
         assert_eq!(ko.cards[2].model_note, "");
         assert_eq!(ko.cards[2].model_note_after, -1.0);
 
         let en = plan_view_in("en", &billing(None, None, None));
         assert_eq!(en.cards[0].model_note, "A stronger AI model uses more credits per chat");
+        assert_eq!(en.cards[0].model_note_after, 1.0);
         assert_eq!(en.cards[1].model_note, "A stronger AI model uses more credits per chat");
+        assert_eq!(en.cards[1].model_note_after, 2.0);
         assert_eq!(en.cards[2].model_note, "");
+        assert_eq!(en.cards[2].model_note_after, -1.0);
     }
 
     #[test]

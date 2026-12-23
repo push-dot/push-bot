@@ -493,7 +493,7 @@ component MyPlan
             MyRefundNotice(testId="plan-refund")
             if plans.subscriptionTerms.length > 0
               MyPurchaseTerms(terms=plans.subscriptionTerms, testId="plan-subscription-terms")
-            column padding="0 20px" gap=8 display="flex" flex-direction="column"
+            column padding="12px 20px 0 20px" gap=8 display="flex" flex-direction="column"
               MyCheckout(scope=scope, itemId=cardAt(plans, 0).itemId, plan=plans.plan, open=plans.open, disabled=(not cardAt(plans, 0).buyable), priceCase=ultraCase, label=cardAt(plans, 0).key, testId=`plan-${cardAt(plans, 0).key}`, done=reload, notify=notify, retryProducts=retryMissing)
                 MyPlanCardView(p=cardAt(plans, 0), priceText=planPriceText(cardAt(plans, 0).priceText, items, cardAt(plans, 0).itemId, ultraCase))
               MyCheckout(scope=scope, itemId=cardAt(plans, 1).itemId, plan=plans.plan, open=plans.open, disabled=(not cardAt(plans, 1).buyable), priceCase=proCase, label=cardAt(plans, 1).key, testId=`plan-${cardAt(plans, 1).key}`, done=reload, notify=notify, retryProducts=retryMissing)

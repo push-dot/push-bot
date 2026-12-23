@@ -594,3 +594,10 @@ test "paid plan cards carry the model note and FREE does not"
   expect text "plan-model-note-ULTRA" == "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요"
   expect text "plan-model-note-PRO" == "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요"
   expect tree missing "plan-model-note-FREE"
+
+test "the plan cards start 12px below the subscription terms"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
+  at "/my/plan"
+  clock data
+  expect layout "plan-ULTRA" top == layout "plan-subscription-terms" bottom + 12 within 0.5
