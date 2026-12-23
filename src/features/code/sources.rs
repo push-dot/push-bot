@@ -11,13 +11,13 @@ use crate::app::App;
 use crate::features::auth::failed as data_failed;
 use crate::features::chat::{inline_lines, line_shape};
 use crate::features::code::api::{
-    files as read_files, get_code_limits, get_consents, get_files, get_plugins, get_publish, get_sessions, plugin as read_plugin, plugins as read_plugins,
-    post_plugin_action, publish as read_publish, ActionWire, AttachmentWire, PublishWire,
+    code_limits, files as read_files, get_code_limits, get_consents, get_files, get_plugins, get_publish, get_sessions, plugin as read_plugin,
+    plugins as read_plugins, post_plugin_action, publish as read_publish, ActionWire, AttachmentWire, PublishWire,
 };
 use crate::features::code::constants::{
     FILES_EMPTY, FILES_GITHUB_EMPTY, NO_PUBLISH, PLUGINS_FAILED, PLUGIN_ACTION_FAILED, PLUGIN_MISSING, PUBLISH_LOAD_FAILED,
 };
-use crate::features::code::limits::code_limits_value;
+use crate::features::code::utils::{block_shape, retry_ms, row_shape};
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::contract::read::{transfer_notice, TransferNotice};
 use crate::shared::api::errors::{failure_text, ApiFailure};
@@ -317,6 +317,19 @@ fn attachment_files(ids: &[String], names: Vec<String>, kinds: Vec<String>, size
             original_removed_reason: None,
         })
         .collect()
+}
+
+fn code_limits_value(language: &str, zone: crate::shared::utils::time::Zone, now: f64, got: Fetched) -> Result<Value, ApiFailure> {
+    let body = got?.unwrap_or_default();
+    let wire = code_limits(&body);
+    let blocked = wire.blocked.as_ref().map(|blocked| block_shape(language, now, zone, blocked));
+    Ok(shapes::CodeLimits {
+        limits: wire.limits.iter().map(|row| row_shape(language, now, zone, row)).collect(),
+        blocked,
+        purchased_credits: wire.purchased_micro_credits,
+        retry_ms: retry_ms(&wire.blocked, now, zone),
+    }
+    .to_value())
 }
 
 pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> Option<Result<Start, DataError>> {

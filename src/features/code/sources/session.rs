@@ -22,7 +22,7 @@ use crate::features::code::constants::{
     PR_NOT_FROM_SESSION, PR_NOT_MERGEABLE, PUBLISH_DISCARD_FAILED, PUBLISH_GITHUB_NOT_CONNECTED, PUBLISH_NETWORK, PUBLISH_NOT_PENDING, PUBLISH_PUSH_FAILED,
     SEND_FAILED, SESSIONS_FAILED, STREAM_LOST, STREAM_LOST_CODE,
 };
-use crate::features::code::limits::refusal_text;
+use crate::features::code::utils::refusal_text;
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::{failure_text, malformed_failure, ApiFailure};
 use crate::shared::infra::language::app_text;

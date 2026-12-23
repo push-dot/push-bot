@@ -1,7 +1,5 @@
-use crate::app::steps::Fetched;
 use crate::features::code::api::{code_limits, CodeLimitBlockWire, CodeLimitWire, CodeLimitsWire, LIMIT_FIVE_HOURS, LIMIT_WEEK};
 use crate::shapes::{self, ContractValue};
-use crate::shared::api::errors::ApiFailure;
 use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::time::{Local, Zone};
 
@@ -98,7 +96,7 @@ pub fn refusal_text(language: &str, reason: &str, limit: &str, opens_at: Option<
     }
 }
 
-fn retry_ms(blocked: &Option<CodeLimitBlockWire>, now: f64, zone: Zone) -> f64 {
+pub fn retry_ms(blocked: &Option<CodeLimitBlockWire>, now: f64, zone: Zone) -> f64 {
     let Some(blocked) = blocked else {
         return 0.0;
     };
@@ -116,7 +114,7 @@ fn retry_ms(blocked: &Option<CodeLimitBlockWire>, now: f64, zone: Zone) -> f64 {
     }
 }
 
-fn row_shape(language: &str, now: f64, zone: Zone, row: &CodeLimitWire) -> shapes::CodeLimitRow {
+pub fn row_shape(language: &str, now: f64, zone: Zone, row: &CodeLimitWire) -> shapes::CodeLimitRow {
     let percent = row.used_percent;
     shapes::CodeLimitRow {
         limit: row.limit.clone(),
@@ -128,7 +126,7 @@ fn row_shape(language: &str, now: f64, zone: Zone, row: &CodeLimitWire) -> shape
     }
 }
 
-fn block_shape(language: &str, now: f64, zone: Zone, blocked: &CodeLimitBlockWire) -> shapes::CodeLimitBlock {
+pub fn block_shape(language: &str, now: f64, zone: Zone, blocked: &CodeLimitBlockWire) -> shapes::CodeLimitBlock {
     shapes::CodeLimitBlock {
         limit: blocked.limit.clone(),
         reason: blocked.reason.clone(),
@@ -136,19 +134,6 @@ fn block_shape(language: &str, now: f64, zone: Zone, blocked: &CodeLimitBlockWir
         key_source: blocked.key_source.clone(),
         text: refusal_text(language, &blocked.reason, &blocked.limit, blocked.opens_at.as_deref(), now, zone),
     }
-}
-
-pub fn code_limits_value(language: &str, zone: Zone, now: f64, got: Fetched) -> Result<exact_runner::Value, ApiFailure> {
-    let body = got?.unwrap_or_default();
-    let wire: CodeLimitsWire = code_limits(&body);
-    let blocked = wire.blocked.as_ref().map(|blocked| block_shape(language, now, zone, blocked));
-    Ok(shapes::CodeLimits {
-        limits: wire.limits.iter().map(|row| row_shape(language, now, zone, row)).collect(),
-        blocked,
-        purchased_credits: wire.purchased_micro_credits,
-        retry_ms: retry_ms(&wire.blocked, now, zone),
-    }
-    .to_value())
 }
 
 #[cfg(test)]
