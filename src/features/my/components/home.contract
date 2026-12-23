@@ -30,18 +30,16 @@ component MyHome
     siteActions: bool
     scope: string
   view
-    if active
-      MyHomeLive(theme=theme, siteActions=siteActions, scope=scope)
-    else
-      column flex=1 min-height=0
+    MyHomeLive(active=active, theme=theme, siteActions=siteActions, scope=scope)
 
 component MyHomeLive
   props
+    active: bool
     theme: string
     siteActions: bool
     scope: string
-  resource home = meHome() as shape MyHomeData else empty()
-  resource settings = meSettings() as shape MySettings else empty()
+  resource home = meHome() when active as shape MyHomeData else empty()
+  resource settings = meSettings() when active as shape MySettings else empty()
   mutation saved as shape Reply refreshes home
   mutation remembered as shape Reply queue refreshes settings then afterRemembered
   mutation stagedShot as shape SavedFile then afterStagedShot

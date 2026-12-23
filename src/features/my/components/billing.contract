@@ -12,6 +12,7 @@ shape MyBotUsage
   percent: string
 
 shape MyBilling
+  loaded: bool
   plan: string
   hasUsage: bool
   percent: number
@@ -62,6 +63,7 @@ shape MyPlanCard
   modelNoteAfter: number
 
 shape MyPlans
+  loaded: bool
   header: string
   plan: string
   open: bool
@@ -329,12 +331,12 @@ component MyUsage
         notify(t("usage.csvFailed"))
   view
     MyPage(toast=toast, dismiss=hideToast)
-      if failed(billing)
+      if not billing.loaded and failed(billing)
         column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
           text t("common.loadFailed") color="push.t2" class=b1 testId="usage-failed"
           button press=reload testId="usage-retry"
             text t("common.retry")
-      else if not current(billing)
+      else if not billing.loaded and not current(billing)
         column align-items="center" padding="40px 24px" display="flex" flex-direction="column" testId="usage-loading"
           progress aria-label=t("billing.usage.loading")
       else
@@ -480,12 +482,12 @@ component MyPlan
         Toast(message=toast, dismiss=hideToast, seq=0)
       scroll flex=1 min-height=0 class=headerEdge
         column padding="0 0 24px 0" display="flex" flex-direction="column"
-          if failed(plans)
+          if not plans.loaded and failed(plans)
             column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
               text t("common.loadFailed") color="push.t2" class=b1 testId="plan-failed"
               button press=reload testId="plan-retry"
                 text t("common.retry")
-          else if not current(plans)
+          else if not plans.loaded and not current(plans)
             column align-items="center" padding="40px 24px" display="flex" flex-direction="column" testId="plan-loading"
               progress aria-label=t("billing.plan.loading")
           else if plans.plan != ""

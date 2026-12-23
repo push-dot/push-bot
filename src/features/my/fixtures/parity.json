@@ -622,6 +622,7 @@
     ],
     "answers": [
       {
+        "loaded": true,
         "plan": "PRO",
         "hasUsage": true,
         "percent": 42,
@@ -651,6 +652,7 @@
         }
       },
       {
+        "loaded": true,
         "header": "Push 업그레이드하기",
         "plan": "PRO",
         "open": true,

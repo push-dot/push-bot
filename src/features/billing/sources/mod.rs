@@ -71,6 +71,7 @@ fn billing_value(app: &App, store: &Store, got: Fetched) -> Result<Value, ApiFai
     let percent = usage_percent(b.billing.spent_micro_credits, b.billing.monthly_micro_credits);
     let plan = b.billing.plan.map_or("", |p| p.as_str());
     Ok(shapes::MyBilling {
+        loaded: true,
         plan: plan.into(),
         has_usage: percent >= 0.0,
         percent: percent.max(0.0),
@@ -99,6 +100,7 @@ fn billing_value(app: &App, store: &Store, got: Fetched) -> Result<Value, ApiFai
 fn plans_value(language: &str, got: Fetched) -> Result<Value, ApiFailure> {
     let view = plan_view_in(language, &billing(&got?.unwrap_or_default()));
     Ok(shapes::MyPlans {
+        loaded: true,
         header: view.header,
         plan: view.plan.as_str().into(),
         open: view.open,
