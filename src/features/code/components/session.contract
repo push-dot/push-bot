@@ -279,7 +279,7 @@ component CodeSession
   action afterUpload
     match uploaded
       case some(u)
-        attached = attached.map(a => a.path == u.path ? Staged(path=a.path, name=a.name, mime=a.mime, size=a.size, status=(u.ok ? "done" : "error"), id=u.id, kind=u.kind, error=u.errorTitle) : a)
+        attached = attached.map(a => a.path == u.path ? Staged(path=a.path, name=a.name, mime=a.mime, size=a.size, status=(u.ok ? "done" : "error"), id=u.id, kind=u.kind, error=(u.errorTitle != "" and u.errorBody != "" ? `${u.errorTitle} ${u.errorBody}` : u.errorTitle != "" ? u.errorTitle : u.errorBody)) : a)
       case none
         attached = attached
   action unstage(path: string)

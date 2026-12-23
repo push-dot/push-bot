@@ -2714,3 +2714,21 @@ test "account: the AI transfer agreement keeps both buttons whole at 320"
   expect layout "consent-agree" width == layout "consent-decline" width
   expect layout "consent-agree-label" width <= layout "consent-agree" width
   expect layout "consent-decline-label" width <= layout "consent-decline" width
+
+test "home: the memory switch is the accent colour when on"
+  size 440x956
+  prefer color-scheme light
+  locale "ko-KR"
+  answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[],"marketing":false,"conversationMemory":true,"memoryCoversSaved":true,"memoryConsentVersion":"2.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[],"themeOptions":[],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":[]}
+  tap "tab-my"
+  clock data
+  expect sample "my-memory" at 5 10 == "#5B4CF0" within 2
+
+test "home: the memory switch keeps its off look"
+  size 440x956
+  prefer color-scheme light
+  locale "ko-KR"
+  answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[],"marketing":false,"conversationMemory":false,"memoryCoversSaved":true,"memoryConsentVersion":"2.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[],"themeOptions":[],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":[]}
+  tap "tab-my"
+  clock data
+  expect sample "my-memory" at 5 10 == "#FFFFFF" within 2

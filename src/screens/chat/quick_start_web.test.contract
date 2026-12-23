@@ -90,3 +90,15 @@ test "qs-go on the link sheet posts messages stream on the real web build"
   clock data
   clock settle
   expect text "user-local-1" == "https://toss.im/jobs/1 공⁠고⁠에 맞⁠춰 기⁠본 프⁠로⁠필⁠을 고⁠쳐 주⁠세⁠요"
+
+test "the quick sheet option switch uses the accent colour when on"
+  size 440x956
+  prefer color-scheme light
+  at "/bots/b1/quick/match"
+  clock data
+  clock settle
+  expect tree has "qs-option"
+  expect sample "qs-option" at 5 15 == "#5B4CF0" within 2
+  tap "qs-option"
+  clock settle
+  expect sample "qs-option" at 5 15 == "#FFFFFF" within 2

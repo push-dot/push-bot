@@ -31,7 +31,7 @@ component AiTransferRow
               text learn color="push.acText" class=c1
         if busy
           progress aria-label=busyLabel testId=`${testId}-busy`
-        input type="checkbox" switch checked=on disabled=busy change=toggle aria-label=label testId=testId
+        input type="checkbox" switch checked=on disabled=busy change=toggle aria-label=label accent-color="push.ac" testId=testId
 
 component MyAccountScreen
   props

@@ -2571,3 +2571,23 @@ test "the Code AI transfer sheet keeps both buttons whole at 320"
   expect layout "consent-agree" width == layout "consent-decline" width
   expect layout "consent-agree-label" width <= layout "consent-agree" width
   expect layout "consent-decline-label" width <= layout "consent-decline" width
+
+test "an unreadable upload wraps its second sentence at 320 with the largest text"
+  size 320x568
+  prefer root-font-size "53"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeConsents with {"off": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/attachments" method POST with 422 {"error": {"code": "UNREADABLE_SOURCE", "message": "no text", "details": {"field": "file", "textQuality": "UNREADABLE"}}}
+  at "/code/new"
+  clock data
+  tap "composer-attach"
+  clock settle
+  tap "code-attach-file"
+  pick "code-attach-file-input" "fixtures/hello.txt"
+  clock settle
+  clock data
+  expect text "code-staged-error-hello.txt" == "hello.txt: 글자를 읽을 수 없는 파일이에요 글자를 선택할 수 있는 PDF나 텍스트 파일로 올려 주세요."
+  expect tree has "code-staged-hello.txt"
+  expect tree has "code-unstage-hello.txt"
+  expect layout "code-staged-error-hello.txt" height >= 80

@@ -213,7 +213,7 @@ component MyCareerForm
           input value=it.start input=editStart(i) aria-label=t("profile.career.start") placeholder=t("profile.career.startPlaceholder") testId=`career-start-${i}`
           row display="flex" align-items="center" gap=12
             text t("profile.career.current") flex=1 class=b1
-            input type="checkbox" switch checked=it.current change=editCurrent(i) aria-label=t("profile.career.current") testId=`career-current-${i}`
+            input type="checkbox" switch checked=it.current change=editCurrent(i) aria-label=t("profile.career.current") accent-color="push.ac" testId=`career-current-${i}`
           if not it.current
             input value=it.end input=editEnd(i) aria-label=t("profile.career.end") placeholder=t("profile.career.endPlaceholder") testId=`career-end-${i}`
           input value=it.description input=editDescription(i) aria-label=t("profile.career.description") maxlength=500 placeholder=t("profile.career.description") testId=`career-description-${i}`

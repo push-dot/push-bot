@@ -204,7 +204,7 @@ component QuickStartSheet
                   text t("chat.quick.add") class=b2 font-weight=700
             row align-items="center" gap=12 padding="12px 16px" class=radiusCard background-color="push.bg2"
               text t("chat.quick.fitOnly") class=b2 flex=1
-              button press=flipOption role="switch" aria-checked=option aria-label=t("chat.quick.fitOnlyAria") testId="qs-option" width=51 height=31 box-sizing="border-box" border-radius=16 background-color=(option ? "push.green" : "push.fill2") display="flex" flex-direction="row" align-items="center" justify-content=(option ? "flex-end" : "flex-start") padding=2
+              button press=flipOption role="switch" aria-checked=option aria-label=t("chat.quick.fitOnlyAria") testId="qs-option" width=51 height=31 box-sizing="border-box" border-radius=16 background-color=(option ? "push.ac" : "push.fill2") display="flex" flex-direction="row" align-items="center" justify-content=(option ? "flex-end" : "flex-start") padding=2
                 column width=27 height=27 border-radius=14 background-color="push.onFill"
           if q.layout == "calendar"
             column padding="4px 16px" class=radiusCard background-color="push.bg2" testId="qs-week"

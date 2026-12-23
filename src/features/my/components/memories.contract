@@ -247,7 +247,11 @@ component MyMemoriesScreen
         if topicError != ""
           text topicError color="push.red" class=c1 padding="8px 24px 0 24px" role="alert" testId="memory-topics-error"
       if current(memories)
-        MyNote(text=t("memories.conversationIntro"), testId="conversation-memory-intro")
+        if memories.loaded and memories.items.length == 0
+          column width="100%" align-items="center" display="flex" flex-direction="column"
+            MyNote(text=t("memories.conversationIntro"), testId="conversation-memory-intro")
+        else
+          MyNote(text=t("memories.conversationIntro"), testId="conversation-memory-intro")
         column padding="8px 20px 0 20px" display="flex" flex-direction="column"
           MyButton(label=t("memories.clearConversation"), kind="quiet", disabled=pending(forgot), press=askForget, testId="conversation-memory-clear")
       dialog id=`clear-memories-${scope}` role="alertdialog" aria-label=t("memories.clearTitle")
