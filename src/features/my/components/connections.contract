@@ -376,7 +376,7 @@ component MyConnectionsScreen
               if googleShown
                 column display="flex" flex-direction="column"
                   row display="flex" align-items="center" gap=12 min-height=56 padding="8px 0" box-sizing="border-box" flex-wrap="wrap"
-                    column flex=1 min-width=0 display="flex" flex-direction="column" gap=2
+                    column flex=1 min-width="min-content" display="flex" flex-direction="column" gap=2
                       text t("connections.consent.calendar.service") class=b1 line-height="1.375rem" color="push.t1" text-align="left" testId="connection-google-name"
                       if not google.gmailDisabled and not googleFailed
                         text t("connections.google") color="push.t3" class=c1 testId="connection-google-description"
@@ -438,7 +438,7 @@ component MyConnectionsScreen
                   column height=1 background-color="push.line"
                 column display="flex" flex-direction="column"
                   row display="flex" align-items="center" gap=12 min-height=56 padding="8px 0" box-sizing="border-box" flex-wrap="wrap"
-                    column flex=1 min-width=0 display="flex" flex-direction="column" gap=2
+                    column flex=1 min-width="min-content" display="flex" flex-direction="column" gap=2
                       text t("connections.drive") class=b1 line-height="1.375rem" color="push.t1" text-align="left" testId="connection-drive-name"
                     if driveFailed
                       row display="flex" align-items="center" gap=8 flex-wrap="wrap" justify-content="flex-end"
@@ -473,36 +473,36 @@ component MyConnectionsScreen
                         text t("common.notConnected") color="push.t2" class=b2 text-align="right" testId="connection-drive-status"
                         button press=connectDrive disabled=pending(driveLinked) testId="connection-drive-connect" padding="8px 12px" background-color="push.fill" border-radius=16 flex-shrink=0
                           text t("common.connect") class=c1 font-weight=700 color="push.t1"
-                    if not driveFailed and driveConsentOld
-                      text t("connections.consentRequired") color="push.t3" class=c1 padding="0 0 12px 0" testId="connection-drive-consent"
-                    else if driveConsentKnown and drive.connected
-                      text t("connections.consentNeeded") color="push.t3" class=c1 padding="0 0 12px 0" testId="connection-drive-consent-needed"
+                  if not driveFailed and driveConsentOld
+                    text t("connections.consentRequired") color="push.t3" class=c1 padding="0 0 12px 0" testId="connection-drive-consent"
+                  else if driveConsentKnown and drive.connected
+                    text t("connections.consentNeeded") color="push.t3" class=c1 padding="0 0 12px 0" testId="connection-drive-consent-needed"
               if githubShown
                 if googleShown or driveShown
                   column height=1 background-color="push.line"
                 column display="flex" flex-direction="column"
-                  row display="flex" align-items="center" gap=12 min-height=56 padding="8px 0" box-sizing="border-box"
-                    text "GitHub" flex=1 class=b1 line-height="1.375rem" color="push.t1" text-align="left"
+                  row display="flex" align-items="center" gap=12 min-height=56 padding="8px 0" box-sizing="border-box" flex-wrap="wrap"
+                    text "GitHub" flex=1 min-width="min-content" class=b1 line-height="1.375rem" color="push.t1" text-align="left" testId="connection-github-name"
                     if githubFailed
                       row display="flex" align-items="center" gap=8 flex-wrap="wrap" justify-content="flex-end"
                         text t("common.loadFailed") color="push.t2" class=b2 text-align="right" testId="connection-github-error"
                         button press=retryGithub testId="connection-github-retry" padding="8px 12px" background-color="push.fill" border-radius=16 flex-shrink=0
                           text t("common.retry") class=c1 font-weight=700 color="push.t1"
                     else if github.connected
-                      text (github.accountLogin != "" ? t("common.connectedWith", login=github.accountLogin) : t("common.connected")) color="push.t2" class=b2 text-align="right" testId="connection-github-status"
+                      row display="flex" align-items="center" gap=8 flex-wrap="wrap" justify-content="flex-end"
+                        text (github.accountLogin != "" ? t("common.connectedWith", login=github.accountLogin) : t("common.connected")) color="push.t2" class=b2 text-align="right" testId="connection-github-status"
                     else
-                      text t("common.notConnected") color="push.t2" class=b2 text-align="right" testId="connection-github-status"
-                      button press=connectGithub disabled=pending(githubLinked) testId="connection-github-connect" padding="8px 12px" background-color="push.fill" border-radius=16
-                        text t("common.connect") class=c1 font-weight=700 color="push.t1"
+                      row display="flex" align-items="center" gap=8 flex-wrap="wrap" justify-content="flex-end"
+                        text t("common.notConnected") color="push.t2" class=b2 text-align="right" testId="connection-github-status"
+                        button press=connectGithub disabled=pending(githubLinked) testId="connection-github-connect" padding="8px 12px" background-color="push.fill" border-radius=16 flex-shrink=0
+                          text t("common.connect") class=c1 font-weight=700 color="push.t1"
               if notionShown
                 if googleShown or driveShown or githubShown
                   column height=1 background-color="push.line"
                 column display="flex" flex-direction="column"
                   row display="flex" align-items="center" gap=12 min-height=56 padding="8px 0" box-sizing="border-box" flex-wrap="wrap"
-                    column flex=1 min-width=0 display="flex" flex-direction="column" gap=2
-                      text "Notion" class=b1 line-height="1.375rem" color="push.t1" text-align="left"
-                      if notion.connected and not notionFailed
-                        text t("connections.notionPicked", count=notion.pageIds.length) color="push.t3" class=c1 testId="connection-notion-picked"
+                    column flex=1 min-width="min-content" display="flex" flex-direction="column" gap=2
+                      text "Notion" class=b1 line-height="1.375rem" color="push.t1" text-align="left" testId="connection-notion-name"
                     if notionFailed
                       row display="flex" align-items="center" gap=8 flex-wrap="wrap" justify-content="flex-end"
                         text t("common.loadFailed") color="push.t2" class=b2 text-align="right" testId="connection-notion-error"
@@ -536,10 +536,12 @@ component MyConnectionsScreen
                         text t("common.notConnected") color="push.t2" class=b2 text-align="right" testId="connection-notion-status"
                         button press=connectNotion disabled=pending(notionLinked) testId="connection-notion-connect" padding="8px 12px" background-color="push.fill" border-radius=16 flex-shrink=0
                           text t("common.connect") class=c1 font-weight=700 color="push.t1"
-                    if not notionFailed and notionConsentOld
-                      text t("connections.consentRequired") color="push.t3" class=c1 padding="0 0 12px 0" testId="connection-notion-consent"
-                    else if notionConsentKnown and notion.connected
-                      text t("connections.consentNeeded") color="push.t3" class=c1 padding="0 0 12px 0" testId="connection-notion-consent-needed"
+                  if notion.connected and not notionFailed
+                    text t("connections.notionPicked", count=notion.pageIds.length) color="push.t3" class=c1 testId="connection-notion-picked"
+                  if not notionFailed and notionConsentOld
+                    text t("connections.consentRequired") color="push.t3" class=c1 padding="0 0 12px 0" testId="connection-notion-consent"
+                  else if notionConsentKnown and notion.connected
+                    text t("connections.consentNeeded") color="push.t3" class=c1 padding="0 0 12px 0" testId="connection-notion-consent-needed"
       dialog id=`google-disconnect-${scope}` role="alertdialog" aria-label=t("connections.googleDisconnectTitle")
         text t("connections.googleDisconnectBody") testId="google-disconnect-body"
         button press=disconnectGoogle destructive=true commandfor=`google-disconnect-${scope}` command="close" testId="google-disconnect-confirm"

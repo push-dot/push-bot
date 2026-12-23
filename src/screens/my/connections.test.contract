@@ -686,3 +686,110 @@ test "Drive row labels are English on an English device"
   expect text "connection-drive-status" == "Connected"
   expect text "connection-drive-files" == "View files"
   expect text "connection-drive-disconnect" == "Disconnect"
+
+test "Notion and Drive consent rows keep their name, buttons, page count and status in order"
+  size 390x844
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": false, "connected": false, "scopes": [], "gmailStatus": "DISABLED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer source notionIntegration with {"enabled": true, "connected": true, "needsReauth": false, "pageIds": ["p1"], "consentRequired": true, "consentVersion": "1.0", "consentCurrent": true}
+  answer source driveIntegration with {"enabled": true, "connected": true, "needsReauth": false, "files": [], "consentRequired": true, "consentVersion": "1.0", "consentCurrent": true}
+  at "/my/connections"
+  clock data
+  expect layout "connection-notion-name" height <= 24
+  expect layout "connection-notion-name" left == layout "connection-notion-picked" left
+  expect layout "connection-notion-picked" top >= layout "connection-notion-name" bottom within 0.5
+  expect layout "connection-notion-picked" left == layout "connection-notion-consent-needed" left
+  expect layout "connection-notion-consent-needed" top >= layout "connection-notion-picked" bottom within 0.5
+  expect layout "connection-notion-consent-review" top <= layout "connection-notion-name" bottom
+  expect layout "connection-notion-disconnect" right <= layout "root" right
+  expect layout "connection-drive-name" height <= 24
+  expect layout "connection-drive-name" left == layout "connection-drive-consent-needed" left
+  expect layout "connection-drive-consent-needed" top >= layout "connection-drive-name" bottom within 0.5
+  expect layout "connection-drive-consent-review" top <= layout "connection-drive-name" bottom
+  expect layout "connection-drive-disconnect" right <= layout "root" right
+
+test "Notion and Drive consent rows keep their frames at the largest text size"
+  size 320x568
+  prefer root-font-size "53"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": false, "connected": false, "scopes": [], "gmailStatus": "DISABLED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer source notionIntegration with {"enabled": true, "connected": true, "needsReauth": false, "pageIds": ["p1"], "consentRequired": true, "consentVersion": "1.0", "consentCurrent": true}
+  answer source driveIntegration with {"enabled": true, "connected": true, "needsReauth": false, "files": [], "consentRequired": true, "consentVersion": "1.0", "consentCurrent": true}
+  at "/my/connections"
+  clock data
+  expect layout "connection-notion-name" height <= 80
+  expect layout "connection-notion-name" width == layout "connection-notion-picked" width within 0.5
+  expect layout "connection-notion-name" left == layout "connection-notion-picked" left
+  expect layout "connection-notion-picked" top >= layout "connection-notion-name" bottom within 0.5
+  expect layout "connection-notion-picked" left == layout "connection-notion-consent-needed" left
+  expect layout "connection-notion-consent-needed" top >= layout "connection-notion-picked" bottom within 0.5
+  expect layout "connection-notion-consent-review" top >= layout "connection-notion-name" bottom within 0.5
+  expect layout "connection-notion-disconnect" right <= layout "root" right
+  expect layout "connection-drive-name" width == layout "connection-drive-consent-needed" width within 0.5
+  expect layout "connection-drive-name" left == layout "connection-drive-consent-needed" left
+  expect layout "connection-drive-consent-needed" top >= layout "connection-drive-name" bottom within 0.5
+  expect layout "connection-drive-consent-review" top >= layout "connection-drive-name" bottom within 0.5
+  expect layout "connection-drive-disconnect" right <= layout "root" right
+
+test "Notion and Drive consent rows keep their order in English"
+  size 390x844
+  locale "en-US"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": false, "connected": false, "scopes": [], "gmailStatus": "DISABLED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer source notionIntegration with {"enabled": true, "connected": true, "needsReauth": false, "pageIds": ["p1"], "consentRequired": true, "consentVersion": "1.0", "consentCurrent": true}
+  answer source driveIntegration with {"enabled": true, "connected": true, "needsReauth": false, "files": [], "consentRequired": true, "consentVersion": "1.0", "consentCurrent": true}
+  at "/my/connections"
+  clock data
+  expect layout "connection-notion-name" height <= 24
+  expect layout "connection-notion-name" left == layout "connection-notion-picked" left
+  expect layout "connection-notion-picked" top >= layout "connection-notion-name" bottom within 0.5
+  expect layout "connection-notion-picked" left == layout "connection-notion-consent-needed" left
+  expect layout "connection-notion-consent-needed" top >= layout "connection-notion-picked" bottom within 0.5
+  expect layout "connection-notion-consent-review" top <= layout "connection-notion-name" bottom
+  expect layout "connection-notion-disconnect" right <= layout "root" right
+  expect layout "connection-drive-name" height <= 24
+  expect layout "connection-drive-name" left == layout "connection-drive-consent-needed" left
+  expect layout "connection-drive-consent-needed" top >= layout "connection-drive-name" bottom within 0.5
+  expect layout "connection-drive-consent-review" top <= layout "connection-drive-name" bottom
+  expect layout "connection-drive-disconnect" right <= layout "root" right
+
+test "Notion and Drive consent rows keep their order in English at the largest text size"
+  size 320x568
+  prefer root-font-size "53"
+  locale "en-US"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": false, "connected": false, "scopes": [], "gmailStatus": "DISABLED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer source notionIntegration with {"enabled": true, "connected": true, "needsReauth": false, "pageIds": ["p1"], "consentRequired": true, "consentVersion": "1.0", "consentCurrent": true}
+  answer source driveIntegration with {"enabled": true, "connected": true, "needsReauth": false, "files": [], "consentRequired": true, "consentVersion": "1.0", "consentCurrent": true}
+  at "/my/connections"
+  clock data
+  expect layout "connection-notion-name" height <= 80
+  expect layout "connection-notion-name" width == layout "connection-notion-picked" width within 0.5
+  expect layout "connection-notion-name" left == layout "connection-notion-picked" left
+  expect layout "connection-notion-picked" top >= layout "connection-notion-name" bottom within 0.5
+  expect layout "connection-notion-picked" left == layout "connection-notion-consent-needed" left
+  expect layout "connection-notion-consent-needed" top >= layout "connection-notion-picked" bottom within 0.5
+  expect layout "connection-notion-consent-review" top >= layout "connection-notion-name" bottom within 0.5
+  expect layout "connection-notion-disconnect" right <= layout "root" right
+  expect layout "connection-drive-name" width == layout "connection-drive-consent-needed" width within 0.5
+  expect layout "connection-drive-name" left == layout "connection-drive-consent-needed" left
+  expect layout "connection-drive-consent-needed" top >= layout "connection-drive-name" bottom within 0.5
+  expect layout "connection-drive-consent-review" top >= layout "connection-drive-name" bottom within 0.5
+  expect layout "connection-drive-disconnect" right <= layout "root" right
+
+test "Google and GitHub rows keep their names and buttons inside a narrow largest-text screen"
+  size 320x568
+  prefer root-font-size "53"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "scopes": [], "gmailStatus": "CONNECTED", "calendarStatus": "CONNECTED", "needsReauth": false, "lastSyncedAt": null, "consentRequired": true, "consentVersion": "1.0", "consentCurrent": true}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  at "/my/connections"
+  clock data
+  expect layout "connection-google-name" width == layout "connection-google-consent-needed" width within 0.5
+  expect layout "connection-google-consent-review" top >= layout "connection-google-name" bottom within 0.5
+  expect layout "connection-google-disconnect" right <= layout "root" right
+  expect layout "connection-github-name" height <= 80
+  expect layout "connection-github-connect" right <= layout "root" right
+  expect layout "connection-github-connect" top >= layout "connection-github-name" bottom within 0.5
