@@ -97,6 +97,7 @@ component CodeSession
     active: bool
     askPush: action
     swap: action
+    backToList: action
     open: action
     openPlan: action
     openModel: action
@@ -115,6 +116,7 @@ component CodeSession
     deleteError: string
     deleteRound: number
     remove: action
+    clearDeleteError: action
     reloadCodeSessions: action
     runningHint: bool
     runningKnown: bool
@@ -139,7 +141,7 @@ component CodeSession
   state consentGranted = false
   state shownDeleteError = ""
   state deleteAskedId = ""
-  state seenDeleteRound = -1
+  state seenDeleteRound = 0
   resource thread = codeThread(sessionId, step) as shape CodeSessionView else empty()
   resource savedDraft = codeDraft(sessionId) as shape CodeDraft else empty()
   resource aiConsent = codeConsents(active) when active as shape CodeConsent else empty()
@@ -376,26 +378,40 @@ component CodeSession
   action discardAction(actionId: string)
     if not pending(actionDiscarded)
       send actionDiscarded = codeActionDiscard(sessionId, actionId)
-  task deleteResult when deleteRound != seenDeleteRound key=deleteRound
+  task deleteResult when deleteRound != seenDeleteRound key=`${deleteRound}:${active}`
     after(1, applyDeleteResult)
   action applyDeleteResult
-    seenDeleteRound = deleteRound
-    if deleteAskedId != ""
+    if active
+      seenDeleteRound = deleteRound
+      if deleteAskedId != ""
+        if deleteAskedId == sessionId
+          if deleteError == ""
+            backToList()
+          else
+            shownDeleteError = deleteError
+            clearDeleteError()
+            step = step + 1
+            close(`code-session-delete-${sessionId}-${scope}`)
+        deleteAskedId = ""
+      else if deleteId == sessionId and deleteError != ""
+        shownDeleteError = deleteError
+        clearDeleteError()
+        step = step + 1
+    else if deleteError == ""
+      seenDeleteRound = deleteRound
       if deleteAskedId == sessionId
-        if deleteError == ""
-          swap(path("code"))
-        else
-          shownDeleteError = deleteError
-          step = step + 1
-          close(`code-session-delete-${sessionId}-${scope}`)
+        step = step + 1
       deleteAskedId = ""
-    else if deleteId == sessionId and deleteError != ""
-      shownDeleteError = deleteError
+    else if deleteAskedId == sessionId
       step = step + 1
+  task clearShownDeleteError when not active and shownDeleteError != ""
+    after(1, dropShownDeleteError)
+  action dropShownDeleteError
+    shownDeleteError = ""
   action askDelete
     if view.deleted
       reloadCodeSessions()
-      swap(path("code"))
+      backToList()
     else if sessionId != "new"
       shownDeleteError = ""
       showModal(`code-session-delete-${sessionId}-${scope}`)

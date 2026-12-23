@@ -2121,6 +2121,47 @@ test "a delete failure after leaving the list shows its error on return"
   clock settle
   expect text "code-sessions-action-error" == "세션을 지우지 못했어요. 잠시 뒤에 다시 해 주세요."
   expect tree has "code-session-row-s1"
+  tap "tab-my"
+  clock +300
+  tap "tab-code"
+  clock data
+  clock settle
+  expect tree missing "code-sessions-action-error"
+
+test "a delete that ends over the model picker does not replace the page"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "completed"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "completed", "messages": [], "events": []}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method DELETE with 204 after 500
+  tap "tab-code"
+  clock data
+  tap "code-session-row-s1"
+  clock data
+  tap "code-session-more"
+  clock +300
+  tap "code-session-menu-delete"
+  clock +300
+  tap "code-session-delete-confirm"
+  back
+  tap "composer"
+  tap "composer-model"
+  clock +500
+  clock data
+  clock settle
+  expect tree has "model-sheet"
+  expect tree has "code-session-s1"
+
+test "opening the Code tab reads the session list once"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  pass source codeSessions
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method GET with 200 {"data": [{"id": "s1", "title": "작업", "status": "completed"}]}
+  tap "tab-code"
+  clock data
+  clock settle
+  expect tree has "code-session-row-s1"
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method GET times == 1
 
 test "a second delete while one runs sends no request"
   locale "ko-KR"
@@ -2177,10 +2218,11 @@ test "the delete error stands above the new session button at 320 by 568"
   size 320x568
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "completed"}]}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "completed"}, {"id": "s2", "title": "작업", "status": "completed"}, {"id": "s3", "title": "작업", "status": "completed"}, {"id": "s4", "title": "작업", "status": "completed"}, {"id": "s5", "title": "작업", "status": "completed"}, {"id": "s6", "title": "작업", "status": "completed"}, {"id": "s7", "title": "작업", "status": "completed"}, {"id": "s8", "title": "작업", "status": "completed"}, {"id": "s9", "title": "작업", "status": "completed"}, {"id": "s10", "title": "작업", "status": "completed"}, {"id": "s11", "title": "작업", "status": "completed"}, {"id": "s12", "title": "작업", "status": "completed"}]}
   answer source codeDelete with {"ok": false, "error": "", "busy": false}
   tap "tab-code"
   clock data
+  clock +300
   tap "code-session-delete-action-s1"
   clock settle
   tap "code-session-delete-confirm"
@@ -2196,10 +2238,11 @@ test "the delete error stands above the new session button at 320 by 568 in Engl
   locale "en-US"
   prefer root-font-size "53"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "Work", "status": "completed"}]}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "Work", "status": "completed"}, {"id": "s2", "title": "Work", "status": "completed"}, {"id": "s3", "title": "Work", "status": "completed"}, {"id": "s4", "title": "Work", "status": "completed"}, {"id": "s5", "title": "Work", "status": "completed"}, {"id": "s6", "title": "Work", "status": "completed"}, {"id": "s7", "title": "Work", "status": "completed"}, {"id": "s8", "title": "Work", "status": "completed"}, {"id": "s9", "title": "Work", "status": "completed"}, {"id": "s10", "title": "Work", "status": "completed"}, {"id": "s11", "title": "Work", "status": "completed"}, {"id": "s12", "title": "Work", "status": "completed"}]}
   answer source codeDelete with {"ok": false, "error": "", "busy": false}
   tap "tab-code"
   clock data
+  clock +300
   tap "code-session-delete-action-s1"
   clock settle
   tap "code-session-delete-confirm"
