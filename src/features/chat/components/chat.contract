@@ -1,4 +1,4 @@
-use ChatView, OlderView, MarkedView, ConsentState, CreditBanner, ChatHeader, Staged, Done, ReportReply, MentionView, Mentioned, PostingLink, Converted, ReviewLine, ChatFileLine, ChangeView, MentionAt, ChatRow from "./shapes.contract"
+use ChatView, OlderView, MarkedView, ConsentState, CreditBanner, ChatHeader, ChatPlaceholder, Staged, Done, ReportReply, MentionView, Mentioned, PostingLink, Converted, ReviewLine, ChatFileLine, ChangeView, MentionAt, ChatRow from "./shapes.contract"
 use h3, b1, b2, c1, c2, radiusSm, radiusLg from "../../../theme/tokens.contract"
 use BlinkingMascot from "../../../shared/components/mascot.contract"
 use Toast from "../../../shared/components/toast.contract"
@@ -212,6 +212,8 @@ component ChatScreen
   derive clearance = finding ? "calc(var(--chat-window-top) + 68px)" : "calc(var(--chat-top) + 8px)"
   derive transcriptPad = motion.keyboardHeight > 0 ? 8 : 16
   resource head = chatBot(botId) as shape ChatHeader else empty()
+  resource placeholder = chatPlaceholder(botId) as shape ChatPlaceholder else empty()
+  derive placeholderText = head.placeholder != "" ? head.placeholder : (placeholder.text != "" ? placeholder.text : t("chat.composer.message"))
   derive company = head.kind == "company"
   derive userBubble = company ? head.body : "push.bubbleFill"
   derive userInk = inkOr(head.bubbleInk)
@@ -886,7 +888,7 @@ component ChatScreen
                         text m.title class=b2 font-weight=600 line-height="1.3125rem" white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
                         text m.sub class=c2 font-weight=(m.id == mention.firstId ? 700 : 400) line-height="1.3125rem" color="push.t3" white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
           ComposerPill(box=box)
-            textarea id="composer" order=(box ? 0 : 1) value=draft input=edit resize=grow disabled=limitOut rows=1 field-sizing="content" max-height=120 placeholder=head.placeholder aria-label=t("chat.composer.message") border="none" outline="none" background-color="transparent" flex-grow=(box ? 0 : 1) flex-basis=(box ? "100%" : "auto") min-width=0 padding=(box ? "8px 8px 0" : "9px 4px") font-size="min(1.0625rem, 20px)" line-height="min(1.5rem, 28px)" letter-spacing=-0.34 color="push.t1" testId="composer"
+            textarea id="composer" order=(box ? 0 : 1) value=draft input=edit resize=grow disabled=limitOut rows=1 field-sizing="content" max-height=120 placeholder=placeholderText aria-label=t("chat.composer.message") border="none" outline="none" background-color="transparent" flex-grow=(box ? 0 : 1) flex-basis=(box ? "100%" : "auto") min-width=0 padding=(box ? "8px 8px 0" : "9px 4px") font-size="min(1.0625rem, 20px)" line-height="min(1.5rem, 28px)" letter-spacing=-0.34 color="push.t1" testId="composer"
             ComposerGroup(order=(box ? 1 : 0))
               button press=attach aria-label=t("chat.composer.attach") testId="composer-attach" width=44 height=44 display="flex" align-items="center" justify-content="center"
                 column width=36 height=36 border-radius=18 align-items="center" justify-content="center" backgroundMaterial="glass"

@@ -30,8 +30,9 @@ use crate::shared::infra::secret::{dismiss_transfer_notice, transfer_notice_dism
 use crate::shared::utils::links::posting_links;
 use crate::shared::utils::names::display_name;
 
-pub const SOURCES: [&str; 59] = [
+pub const SOURCES: [&str; 60] = [
     "chatLocal",
+    "chatPlaceholder",
     "chatVaultRequest",
     "chatVaultFetchRequest",
     "chatVaultSubmit",
@@ -358,21 +359,19 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
             view.last_byte_at = s.state.liveness.last_byte_at;
             now_value(view)
         }
+        "chatPlaceholder" => {
+            let name = app.chat().bot_name(&bot).unwrap_or("").to_string();
+            let text = if name.is_empty() {
+                String::new()
+            } else {
+                app_text(app, "chat.header.placeholder", &[("name", &spoken_name(&name))])
+            };
+            now_value(shapes::ChatPlaceholder { text })
+        }
         "chatBot" => flow(Steps::new(vec![get_bot(&bot)], move |app, _, _, mut got| {
             let bot_id = bot.clone();
-            let detail = match got.remove(0) {
-                Ok(detail) => detail.unwrap_or_default(),
-                Err(failure) if failure.kind == ErrorKind::Unauthorized => return Err(failure),
-                Err(_) => Json::Null,
-            };
-            let Some(bot) = crate::shared::api::contract::read::bot_detail(&detail) else {
-                let name = app.chat().bot_name(&bot_id).unwrap_or("Push Bot").to_string();
-                let placeholder = app_text(app, "chat.header.placeholder", &[("name", &spoken_name(&name))]);
-                return answer(shapes::ChatHeader {
-                    placeholder,
-                    ..Default::default()
-                });
-            };
+            let detail = got.remove(0)?.unwrap_or_default();
+            let bot = crate::shared::api::contract::read::bot_detail(&detail).ok_or_else(|| crate::shared::api::errors::malformed_failure(200))?;
             app.chat().remember_bot(&bot_id, &bot.bot.display_name);
             let h = header_of(app_language(app), &bot);
             answer(shapes::ChatHeader {

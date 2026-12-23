@@ -372,11 +372,7 @@ fn reads_address_push_be_as_the_typescript_client_does() {
 }
 
 #[test]
-fn a_failed_bot_read_still_gives_the_composer_a_placeholder() {
-    let (mut w, _) = world(|_, _| down());
-    let header: shapes::ChatHeader = ask(&mut w, "chatBot", &[s("b 1")]);
-    assert_eq!(header.placeholder, "Push Bot에게 물어보기");
-
+fn a_failed_bot_read_keeps_the_remembered_name_for_the_placeholder() {
     let fail = Rc::new(std::cell::Cell::new(false));
     let read = fail.clone();
     let (mut w, _) = world(move |_, path| match path {
@@ -387,8 +383,14 @@ fn a_failed_bot_read_still_gives_the_composer_a_placeholder() {
     let first: shapes::ChatHeader = ask(&mut w, "chatBot", &[s("b 1")]);
     assert_eq!(first.placeholder, "모아페이 Bot에게 물어보기");
     fail.set(true);
-    let fallback: shapes::ChatHeader = ask(&mut w, "chatBot", &[s("b 1")]);
-    assert_eq!(fallback.placeholder, "모아페이 Bot에게 물어보기");
+    assert!(fails(&mut w, "chatBot", &[s("b 1")]));
+    assert_eq!(w.app.chat().bot_name("b 1"), Some("모아페이"));
+    let placeholder: shapes::ChatPlaceholder = ask(&mut w, "chatPlaceholder", &[s("b 1")]);
+    assert_eq!(placeholder.text, "모아페이 Bot에게 물어보기");
+
+    let (mut w, _) = world(|_, _| down());
+    let unknown: shapes::ChatPlaceholder = ask(&mut w, "chatPlaceholder", &[s("b 1")]);
+    assert_eq!(unknown.text, "");
 }
 
 #[test]

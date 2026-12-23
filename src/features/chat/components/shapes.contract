@@ -171,6 +171,9 @@ shape ChatHeader
   deleteTitle: string
   greeting: string
 
+shape ChatPlaceholder
+  text: string
+
 shape Match
   messageId: string
   turnId: string

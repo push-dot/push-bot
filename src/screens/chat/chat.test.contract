@@ -17,21 +17,82 @@ test "a chat opens at its address inside the Bot tab with the greeting and the g
   expect tree has "composer-send"
   expect tree missing "composer-stop"
 
-test "the composer placeholder is there when the bot read fails"
+test "the composer placeholder is neutral when the bot was never seen and the read fails"
   locale "ko-KR"
   fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1"
   at "/bots/b1"
   clock data
-  expect state chatHead.placeholder == "Push Bot에게 물어보기"
+  expect state chatHead.placeholder == ""
+  expect state chatPlaceholderText == "메시지"
 
 test "the composer placeholder uses the bot's name when the read arrives"
   locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1" with 200 {"data": {"id": "b1", "kind": "company", "displayName": "모아페이", "companyName": "", "color": "teal", "postingId": null, "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": null, "unread": false, "activity": null, "outcome": null, "posting": null, "fit": null}} after 500
   at "/bots/b1"
   clock data
+  expect state chatHead.placeholder == ""
+  expect state chatPlaceholderText == "메시지"
   clock +500
   clock data
   expect state chatHead.placeholder == "모아페이 Bot에게 물어보기"
+  expect state chatPlaceholderText == "모아페이 Bot에게 물어보기"
+
+test "the composer placeholder is there at once when the bot list was seen"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" with 200 {"data": [{"id": "b1", "kind": "company", "displayName": "모아페이", "companyName": "", "color": "teal", "postingId": null, "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": null, "unread": false, "activity": null, "outcome": null}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1" with 200 {"data": {"id": "b1", "kind": "company", "displayName": "모아페이", "companyName": "", "color": "teal", "postingId": null, "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": null, "unread": false, "activity": null, "outcome": null, "posting": null, "fit": null}} after 500
+  at "/"
+  clock data
+  tap "bot-row-b1"
+  clock data
+  expect state chatPlaceholderText == "모아페이 Bot에게 물어보기"
+  clock +500
+  clock settle
+  clock data
+  expect state chatPlaceholderText == "모아페이 Bot에게 물어보기"
+
+test "a failed bot read after a good one keeps the header, placeholder and colour"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1" with 200 {"data": {"id": "b1", "kind": "company", "displayName": "모아페이", "companyName": "", "color": "teal", "postingId": null, "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": null, "unread": false, "activity": null, "outcome": null, "posting": null, "fit": null}}
+  at "/bots/b1"
+  clock data
+  expect state chatHead.kind == "company"
+  expect state chatHead.body != ""
+  expect state chatHead.placeholder == "모아페이 Bot에게 물어보기"
+  expect tree has "composer-attach"
+  fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1"
+  tap "chat-more"
+  clock settle
+  tap "menu-materials"
+  clock data
+  back
+  clock data
+  clock settle
+  expect state chatHead.kind == "company"
+  expect state chatHead.body != ""
+  expect state chatHead.placeholder == "모아페이 Bot에게 물어보기"
+  expect state chatPlaceholderText == "모아페이 Bot에게 물어보기"
+  expect tree has "composer-attach"
+
+test "a failed bot read after a good one keeps the push kind"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1" with 200 {"data": {"id": "b1", "kind": "push", "displayName": "Push Bot", "companyName": "", "color": null, "postingId": null, "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": null, "unread": false, "activity": null, "outcome": null, "posting": null, "fit": null}}
+  at "/bots/b1"
+  clock data
+  expect state chatHead.kind == "push"
+  expect state chatHead.placeholder == "Push Bot에게 물어보기"
+  fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1"
+  tap "chat-more"
+  clock settle
+  tap "menu-materials"
+  clock data
+  back
+  clock data
+  clock settle
+  expect state chatHead.kind == "push"
+  expect state chatHead.placeholder == "Push Bot에게 물어보기"
+  expect state chatPlaceholderText == "Push Bot에게 물어보기"
+  expect tree has "composer-attach"
 
 test "the chat stays blank while its transcript loads, as fo-mobile does"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1" with 200 {"data": {"id": "b1", "kind": "push", "displayName": "Push Bot", "companyName": "", "color": null, "postingId": null, "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": null, "unread": false, "activity": null, "outcome": null, "posting": null, "fit": null}} after 500
