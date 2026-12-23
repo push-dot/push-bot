@@ -978,7 +978,6 @@ fn consents(now: f64) -> Value {
                 "marketing": false,
                 "marketingAt": null
             },
-            "referenceData": true,
             "conversationMemory": { "enabled": true }
         }
     })

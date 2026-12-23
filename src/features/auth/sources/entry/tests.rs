@@ -14,7 +14,7 @@ fn terms() -> Value {
 }
 
 fn consent(terms: Value) -> Outcome {
-    reply(200, json!({ "data": { "referenceData": false, "updatedAt": null, "terms": terms } }))
+    reply(200, json!({ "data": { "updatedAt": null, "terms": terms } }))
 }
 
 fn access(status: &str) -> Outcome {
@@ -766,21 +766,6 @@ fn a_refused_terms_version_is_read_again_once_then_shows_the_normal_error() {
             retry: false,
         }
     );
-}
-
-#[test]
-fn granting_reference_saves_the_consent_then_lets_the_bot_read_files() {
-    let mut world = World::new(
-        &signed_in(),
-        router(vec![
-            ("PUT /me/consents", reply(200, json!({ "data": { "referenceData": true } }))),
-            ("PATCH /me/settings", reply(200, json!({ "data": {} }))),
-        ]),
-    );
-    assert_eq!(world.run(GrantReference::default()), Reply::Granted(Ok(Some(json!({ "referenceData": true })))));
-    assert_eq!(world.paths(), ["PUT /me/consents", "PATCH /me/settings"]);
-    assert_eq!(world.calls[0].body, json!({ "aiTransfer": true, "aiTransferVersion": "2.0" }));
-    assert_eq!(world.calls[1].body, json!({ "allowAiReadMyFiles": true }));
 }
 
 #[test]

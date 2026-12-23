@@ -6,11 +6,11 @@ answer source getDetails with [{"itemId": "push.bot.ultra.monthly", "title": "UL
 answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1" with 200 {"data": {"id": "b1", "kind": "push", "displayName": "Push Bot", "companyName": "", "color": null, "postingId": null, "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": null, "unread": false, "activity": null, "outcome": null, "posting": null, "fit": null}}
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [], "page": {"nextCursor": null, "hasMore": false}, "live": null}
-answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method PUT with 200 {"data": {"referenceData": false, "aiTransfer": {"version": "1.0", "at": "2026-12-21T00:00:00Z"}}}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method PUT with 200 {"data": {"aiTransfer": {"version": "1.0", "at": "2026-12-21T00:00:00Z"}}}
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/settings" method PATCH with 200 {"data": {}}
 
-test "the AI transfer sheet has no reference data choice"
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" with 200 {"data": {"referenceData": false}}
+test "the AI transfer sheet agrees with version 2.0"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" with 200 {"data": {"aiTransfer": null}}
   at "/bots/b1"
   clock data
   clock +1
@@ -23,18 +23,15 @@ test "the AI transfer sheet has no reference data choice"
   expect tree has "consent-retention"
   expect tree has "consent-refuse"
   expect tree has "consent-contact"
-  expect tree missing "consent-reference-toggle"
-  expect tree missing "consent-reference"
   clock settle
   tap "consent-agree"
   clock data
   clock +1
-  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method PUT body.aiTransfer == true
-  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method PUT body.aiTransferVersion == "2.0"
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method PUT body == {"aiTransfer": true, "aiTransferVersion": "2.0"}
   expect tree missing "consent-sheet"
 
-test "reference data off does not block a Bot after the AI transfer is confirmed"
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" with 200 {"data": {"referenceData": false, "aiTransfer": {"version": "1.0", "at": "2026-12-21T00:00:00Z"}}}
+test "a confirmed AI transfer lets the Bot answer without the sheet"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" with 200 {"data": {"aiTransfer": {"version": "1.0", "at": "2026-12-21T00:00:00Z"}}}
   answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
     event {"type": "token", "text": "도와드릴게요", "seq": 1, "at": "2026-12-03T00:00:01Z", "turn": "j1"}
     event {"type": "done", "operation": null, "seq": 2, "at": "2026-12-03T00:00:02Z", "turn": "j1"}

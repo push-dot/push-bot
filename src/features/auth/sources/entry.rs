@@ -415,25 +415,6 @@ impl Flow for AgreeGate {
 }
 
 #[derive(Debug, Default)]
-pub struct GrantReference(Option<Result<Option<Value>, ApiFailure>>);
-
-impl Flow for GrantReference {
-    fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
-        match (&self.0, got) {
-            (None, Got::Start) => put_consents(true),
-            (None, got) => match data_of(got) {
-                Ok(consent) => {
-                    self.0 = Some(Ok(consent));
-                    allow_read_files()
-                }
-                Err(failure) => Next::Done(Reply::Granted(Err(failure))),
-            },
-            (Some(consent), got) => Next::Done(Reply::Granted(data_of(got).and(consent.clone()))),
-        }
-    }
-}
-
-#[derive(Debug, Default)]
 enum Clearing {
     #[default]
     Root,

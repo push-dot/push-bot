@@ -82,7 +82,6 @@ pub const RUST_SOURCES: &[&str] = &[
     "meInvites",
     "meCreateInvite",
     "meSettings",
-    "meSetReference",
     "meSetConversationMemory",
     "meAiTransfer",
     "meSetAiTransfer",

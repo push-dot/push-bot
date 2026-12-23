@@ -224,7 +224,7 @@ pub fn transfer_notice(consents: &Json) -> TransferNotice {
     }
     let off = match transfer {
         Some(transfer) => transfer.get("at").and_then(Json::as_str).is_none_or(|at| at.is_empty()),
-        None => consents.get("referenceData") == Some(&Json::Bool(false)),
+        None => true,
     };
     if off {
         TransferNotice::Required
@@ -241,7 +241,7 @@ mod tests {
     #[test]
     fn the_notice_follows_validity_and_the_saved_version() {
         let cases = [
-            (json!({}), TransferNotice::None),
+            (json!({}), TransferNotice::Required),
             (json!({ "aiTransfer": { "aiTransferValid": false } }), TransferNotice::Required),
             (json!({ "aiTransfer": { "aiTransferValid": false, "version": "1.0" } }), TransferNotice::Updated),
             (json!({ "aiTransfer": { "aiTransferValid": true, "version": "2.0" } }), TransferNotice::None),
@@ -250,8 +250,7 @@ mod tests {
                 TransferNotice::None,
             ),
             (json!({ "aiTransfer": { "version": null, "at": null } }), TransferNotice::Required),
-            (json!({ "referenceData": false }), TransferNotice::Required),
-            (json!({ "referenceData": true }), TransferNotice::None),
+            (json!({ "referenceData": true }), TransferNotice::Required),
         ];
         for (consents, expected) in cases {
             assert_eq!(transfer_notice(&consents), expected, "{consents}");

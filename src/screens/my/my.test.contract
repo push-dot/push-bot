@@ -14,8 +14,7 @@ answer source meClearMemories with {"ok": true, "error": ""}
 answer source meClearConversationMemories with {"ok": true, "error": ""}
 answer source meInvites with {"loaded": true, "admitted": true, "left": 2, "leftText": "남은 초대 2개", "links": []}
 answer source meCreateInvite with {"ok": true, "error": "", "url": "pushbot://invite/ABCD2345"}
-answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [{"key": "notifyAiDone", "label": "Bot 작업 완료", "sub": "앱을 닫아도 끝나면 알려드려요", "on": true}, {"key": "notifyOffer", "label": "제안 받음", "sub": "", "on": false}], "marketing": false, "reference": true, "conversationMemory": false, "memoryCoversSaved": false, "memoryConsentVersion": "", "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [{"key": "ko", "label": "한국어"}, {"key": "en", "label": "English"}], "themeOptions": [{"key": "light", "label": "라이트"}, {"key": "dark", "label": "다크"}, {"key": "system", "label": "시스템"}], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": ["상호 데브씨와이준", "대표자 채영준"]}
-answer source meSetReference with {"ok": true, "error": ""}
+answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [{"key": "notifyAiDone", "label": "Bot 작업 완료", "sub": "앱을 닫아도 끝나면 알려드려요", "on": true}, {"key": "notifyOffer", "label": "제안 받음", "sub": "", "on": false}], "marketing": false, "conversationMemory": false, "memoryCoversSaved": false, "memoryConsentVersion": "", "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [{"key": "ko", "label": "한국어"}, {"key": "en", "label": "English"}], "themeOptions": [{"key": "light", "label": "라이트"}, {"key": "dark", "label": "다크"}, {"key": "system", "label": "시스템"}], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": ["상호 데브씨와이준", "대표자 채영준"]}
 answer source meSetConversationMemory with {"ok": true, "error": ""}
 answer source meSetMarketing with {"ok": true, "error": "", "message": "2026년 11월 9일, Push 혜택·이벤트 알림을 받기로 했어요"}
 answer source meSetProductUpdates with {"ok": true, "error": "", "message": "2026년 12월 21일, 광고성 정보 수신에 동의했어요"}
@@ -741,21 +740,9 @@ test "account: a refused marketing switch says so in a toast"
   type "account-marketing" "true"
   clock data
   expect text "toast" == "알림 설정을 바꾸지 못했어요"
-test "account: a refused reference switch says so in a toast"
-  locale "ko-KR"
-  answer source meSetReference with {"ok": false, "error": "동의를 바꾸지 못했어요"}
-  tap "tab-my"
-  clock data
-  tap "my-account"
-  clock settle
-  clock data
-  expect text "account-reference-sub" == "내 서류의 문장을 가려서 다른 이용자 Bot의 참고 예시로 써요. AI 모델 학습에는 쓰지 않아요."
-  type "account-reference" "false"
-  clock data
-  expect text "toast" == "동의를 바꾸지 못했어요"
 test "home: turning memory off asks first and sends only the flag"
   locale "ko-KR"
-  answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"reference":true,"conversationMemory":true,"memoryCoversSaved":true,"memoryConsentVersion":"2.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
+  answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"conversationMemory":true,"memoryCoversSaved":true,"memoryConsentVersion":"2.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
   tap "tab-my"
   clock data
   expect text "my-memory-sub" == "Bot이 대화한 내용을 기억하고 다음 답변에 써요."
@@ -765,7 +752,7 @@ test "home: turning memory off asks first and sends only the flag"
   expect text "memory-off-title" == "메모리를 끌까요?"
   expect text "memory-off-body" == "지난 대화를 찾아보던 대화 기억은 바로 지워지고 되돌릴 수 없어요. Bot이 저장한 기억은 지울 때까지 남지만 답변에 쓰지 않아요. 대화는 그대로 있어요."
   expect sent meSetConversationMemory times == 0
-  answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"reference":true,"conversationMemory":false,"memoryCoversSaved":true,"memoryConsentVersion":"2.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
+  answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"conversationMemory":false,"memoryCoversSaved":true,"memoryConsentVersion":"2.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
   tap "memory-off-confirm"
   clock data
   clock settle
@@ -774,7 +761,7 @@ test "home: turning memory off asks first and sends only the flag"
   expect text "my-memory-sub" == "새로 기억하지 않아요. 저장된 기억은 직접 지울 때까지 남아 있어요."
 test "home: turning memory on shows the full text and sends its version"
   locale "ko-KR"
-  answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"reference":true,"conversationMemory":false,"memoryCoversSaved":true,"memoryConsentVersion":"2.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
+  answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"conversationMemory":false,"memoryCoversSaved":true,"memoryConsentVersion":"2.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
   tap "tab-my"
   clock data
   expect text "my-memory-sub" == "새로 기억하지 않아요. 저장된 기억은 직접 지울 때까지 남아 있어요."
@@ -787,7 +774,7 @@ test "home: turning memory on shows the full text and sends its version"
   expect text "memory-on-body-3" == "보관 기간: 대화 기억은 저장한 날부터 365일이에요. 메모리를 끄거나 그 대화를 지우면 바로 지워요. Bot이 기억한 내용은 직접 지울 때까지 남아요."
   expect text "memory-on-body-4" == "켜지 않아도 Bot을 그대로 쓸 수 있어요."
   expect sent meSetConversationMemory times == 0
-  answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"reference":true,"conversationMemory":true,"memoryCoversSaved":true,"memoryConsentVersion":"2.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
+  answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"conversationMemory":true,"memoryCoversSaved":true,"memoryConsentVersion":"2.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
   tap "memory-on-confirm"
   clock data
   clock settle
@@ -796,7 +783,7 @@ test "home: turning memory on shows the full text and sends its version"
   expect text "my-memory-sub" == "Bot이 대화한 내용을 기억하고 다음 답변에 써요."
 test "home: without saved memories the shorter text is shown and 1.1 is sent"
   locale "ko-KR"
-  answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"reference":true,"conversationMemory":false,"memoryCoversSaved":false,"memoryConsentVersion":"1.1","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
+  answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"conversationMemory":false,"memoryCoversSaved":false,"memoryConsentVersion":"1.1","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
   tap "tab-my"
   clock data
   expect text "my-memory-sub" == "Push가 채팅에서 메모리를 만들도록 허용해요"
@@ -804,7 +791,7 @@ test "home: without saved memories the shorter text is shown and 1.1 is sent"
   clock settle
   expect text "memory-on-body-2" == "저장하는 정보: 대화 내용과 검색에 쓰는 숫자 값"
   expect text "memory-on-body-3" == "보관 기간: 대화 기억은 저장한 날부터 365일이에요. 메모리를 끄거나 그 대화를 지우면 바로 지워요."
-  answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"reference":true,"conversationMemory":true,"memoryCoversSaved":false,"memoryConsentVersion":"1.1","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
+  answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"conversationMemory":true,"memoryCoversSaved":false,"memoryConsentVersion":"1.1","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
   tap "memory-on-confirm"
   clock data
   clock settle
@@ -813,13 +800,13 @@ test "home: without saved memories the shorter text is shown and 1.1 is sent"
   expect text "my-memory-sub" == "Push가 채팅에서 메모리를 만들도록 허용해요"
 test "home: a missing consent version sends no version"
   locale "ko-KR"
-  answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"reference":true,"conversationMemory":false,"memoryCoversSaved":false,"memoryConsentVersion":"","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
+  answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"conversationMemory":false,"memoryCoversSaved":false,"memoryConsentVersion":"","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
   tap "tab-my"
   clock data
   type "my-memory" "true"
   clock settle
   expect text "memory-on-body-2" == "저장하는 정보: 대화 내용과 검색에 쓰는 숫자 값"
-  answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"reference":true,"conversationMemory":true,"memoryCoversSaved":false,"memoryConsentVersion":"","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
+  answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"conversationMemory":true,"memoryCoversSaved":false,"memoryConsentVersion":"","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
   tap "memory-on-confirm"
   clock data
   clock settle
@@ -827,7 +814,7 @@ test "home: a missing consent version sends no version"
   expect sent meSetConversationMemory.1 == ""
 test "home: the memory confirmations are in English"
   locale "en-US"
-  answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"reference":true,"conversationMemory":false,"memoryCoversSaved":true,"memoryConsentVersion":"2.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
+  answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"conversationMemory":false,"memoryCoversSaved":true,"memoryConsentVersion":"2.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
   tap "tab-my"
   clock data
   type "my-memory" "true"
@@ -841,7 +828,7 @@ test "home: the memory confirmations are in English"
   tap "memory-on-cancel"
   clock settle
   expect closed "memory-on-dialog"
-  answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"reference":true,"conversationMemory":true,"memoryCoversSaved":true,"memoryConsentVersion":"2.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
+  answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"conversationMemory":true,"memoryCoversSaved":true,"memoryConsentVersion":"2.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
   type "my-memory" "false"
   clock settle
   expect text "memory-off-title" == "Turn off memory?"
@@ -893,7 +880,7 @@ test "home: the memory on confirmation fits a narrow screen at the largest text 
   expect layout "memory-on-cancel" bottom <= layout "root" bottom
 test "home: cancel and back from the memory confirmations send nothing"
   locale "ko-KR"
-  answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"reference":true,"conversationMemory":true,"memoryCoversSaved":true,"memoryConsentVersion":"2.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
+  answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"conversationMemory":true,"memoryCoversSaved":true,"memoryConsentVersion":"2.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
   tap "tab-my"
   clock data
   type "my-memory" "false"
@@ -908,7 +895,7 @@ test "home: cancel and back from the memory confirmations send nothing"
   clock settle
   expect closed "memory-off-dialog"
   expect sent meSetConversationMemory times == 0
-  answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"reference":true,"conversationMemory":false,"memoryCoversSaved":true,"memoryConsentVersion":"2.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
+  answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"conversationMemory":false,"memoryCoversSaved":true,"memoryConsentVersion":"2.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
   type "my-memory" "true"
   clock settle
   tap "memory-on-cancel"
@@ -924,7 +911,7 @@ test "home: cancel and back from the memory confirmations send nothing"
 test "home: a failed memory switch keeps the old state and shows the error"
   locale "ko-KR"
   answer source meSetConversationMemory with {"ok": false, "error": "동의를 바꾸지 못했어요"}
-  answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"reference":true,"conversationMemory":false,"memoryCoversSaved":false,"memoryConsentVersion":"1.1","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
+  answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"conversationMemory":false,"memoryCoversSaved":false,"memoryConsentVersion":"1.1","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
   tap "tab-my"
   clock data
   type "my-memory" "true"
@@ -937,7 +924,7 @@ test "home: a failed memory switch keeps the old state and shows the error"
   expect sent meSetConversationMemory.1 == "1.1"
 test "home: a version the app did not show does not switch memory on"
   locale "ko-KR"
-  answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"reference":true,"conversationMemory":false,"memoryCoversSaved":true,"memoryConsentVersion":"3.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
+  answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"conversationMemory":false,"memoryCoversSaved":true,"memoryConsentVersion":"3.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
   tap "tab-my"
   clock data
   type "my-memory" "true"
@@ -949,7 +936,7 @@ test "home: a version the app did not show does not switch memory on"
   expect text "my-memory-sub" == "새로 기억하지 않아요. 저장된 기억은 직접 지울 때까지 남아 있어요."
 test "home: a consent version for another text does not switch memory on"
   locale "ko-KR"
-  answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"reference":true,"conversationMemory":false,"memoryCoversSaved":true,"memoryConsentVersion":"1.1","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
+  answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"conversationMemory":false,"memoryCoversSaved":true,"memoryConsentVersion":"1.1","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
   tap "tab-my"
   clock data
   type "my-memory" "true"
@@ -960,7 +947,7 @@ test "home: a consent version for another text does not switch memory on"
   expect text "toast" == "동의를 바꾸지 못했어요"
 test "home: the saved memories row opens with the switch off"
   locale "ko-KR"
-  answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"reference":true,"conversationMemory":false,"memoryCoversSaved":true,"memoryConsentVersion":"2.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
+  answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"conversationMemory":false,"memoryCoversSaved":true,"memoryConsentVersion":"2.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
   tap "tab-my"
   clock data
   expect tree has "my-memory-saved"
@@ -970,7 +957,7 @@ test "home: the saved memories row opens with the switch off"
   expect tree has "memory-topics-title"
 test "home: the saved memories row opens with the switch on"
   locale "ko-KR"
-  answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"reference":true,"conversationMemory":true,"memoryCoversSaved":true,"memoryConsentVersion":"2.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
+  answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"conversationMemory":true,"memoryCoversSaved":true,"memoryConsentVersion":"2.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
   tap "tab-my"
   clock data
   expect tree has "my-memory-saved"
@@ -1013,7 +1000,7 @@ test "notifications: 알림 허용 and turning Bot 알림 on ask while undecided
   expect text "notify-product-sub" == "새로운 기능이 생기면 먼저 알림을 받아요"
 test "notifications: 알림 허용 is always there, and a denied Bot switch asks for nothing"
   locale "ko-KR"
-  answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [{"key": "notifyAiDone", "label": "Bot 작업 완료", "sub": "", "on": false}], "marketing": false, "reference": true, "conversationMemory": false, "memoryCoversSaved": false, "memoryConsentVersion": "", "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": []}
+  answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [{"key": "notifyAiDone", "label": "Bot 작업 완료", "sub": "", "on": false}], "marketing": false, "conversationMemory": false, "memoryCoversSaved": false, "memoryConsentVersion": "", "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": []}
   answer source pushPermissionState with {"available": true, "state": "denied"}
   tap "tab-my"
   clock data
@@ -1032,7 +1019,7 @@ test "notifications: 알림 허용 is always there, and a denied Bot switch asks
   expect sent meSetNotify times == 0
   expect tree has "notify-open-settings"
 test "notifications: product updates reads the server marketing consent"
-  answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [{"key": "notifyAiDone", "label": "Bot 작업 완료", "sub": "", "on": false}], "marketing": true, "reference": true, "conversationMemory": false, "memoryCoversSaved": false, "memoryConsentVersion": "", "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": []}
+  answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [{"key": "notifyAiDone", "label": "Bot 작업 완료", "sub": "", "on": false}], "marketing": true, "conversationMemory": false, "memoryCoversSaved": false, "memoryConsentVersion": "", "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": []}
   tap "tab-my"
   clock data
   tap "my-notifications"
@@ -1041,7 +1028,7 @@ test "notifications: product updates reads the server marketing consent"
   expect text "notify-product" == "true"
 test "notifications: turning product updates off writes marketing false once"
   pass source meSetProductUpdates
-  answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [{"key": "notifyAiDone", "label": "Bot 작업 완료", "sub": "", "on": false}], "marketing": true, "reference": true, "conversationMemory": false, "memoryCoversSaved": false, "memoryConsentVersion": "", "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": []}
+  answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [{"key": "notifyAiDone", "label": "Bot 작업 완료", "sub": "", "on": false}], "marketing": true, "conversationMemory": false, "memoryCoversSaved": false, "memoryConsentVersion": "", "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": []}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method PUT with 200 {"data": {"marketing": false, "marketingAt": null}}
   tap "tab-my"
   clock data
@@ -1054,7 +1041,7 @@ test "notifications: turning product updates off writes marketing false once"
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method PUT body.marketing == false
 test "notifications: a refused product update puts the switch back and says why"
   pass source meSetProductUpdates
-  answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [{"key": "notifyAiDone", "label": "Bot 작업 완료", "sub": "", "on": false}], "marketing": true, "reference": true, "conversationMemory": false, "memoryCoversSaved": false, "memoryConsentVersion": "", "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": []}
+  answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [{"key": "notifyAiDone", "label": "Bot 작업 완료", "sub": "", "on": false}], "marketing": true, "conversationMemory": false, "memoryCoversSaved": false, "memoryConsentVersion": "", "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": []}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method PUT with 500 {"error": {"code": "X", "message": "X"}}
   tap "tab-my"
   clock data
@@ -1153,10 +1140,8 @@ test "the account card names the person and opens the account detail"
   expect tree missing "account-country"
   expect state birthDate == ""
   expect state country == ""
-  tap "account-reference-learn"
-  clock settle
-  clock data
-  expect text "title-my-legal" == "개인정보 처리방침"
+  expect tree missing "account-reference"
+  expect tree missing "account-reference-sub"
 test "home: without a name the account card is left out"
   locale "ko-KR"
   answer source meHome with {"name": "", "initial": "", "role": "백엔드 개발자", "tenure": "3년차", "plan": "PRO", "usage": "크레딧 42% 사용", "toneKey": "as_is", "accessKey": "AUTO", "toneOptions": [{"key": "as_is", "label": "그대로"}], "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": ""}
@@ -1413,7 +1398,7 @@ test "notifications: the diagnostic line is hidden in an App Store install"
 
 test "support: the mail carries app info and a screenshot is shared only after it is picked"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-  answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [], "marketing": false, "reference": true, "conversationMemory": false, "memoryCoversSaved": false, "memoryConsentVersion": "", "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech?body=hello", "supportBody": "앱 버전: 1.2.3\n빌드: 45\n화면: 마이\nOS 버전: ios 26.0", "business": []}
+  answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [], "marketing": false, "conversationMemory": false, "memoryCoversSaved": false, "memoryConsentVersion": "", "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech?body=hello", "supportBody": "앱 버전: 1.2.3\n빌드: 45\n화면: 마이\nOS 버전: ios 26.0", "business": []}
   answer source feedbackScreenshotClear with {"ok": true}
   answer source feedbackScreenshot with {"ok": true, "path": "app:/cache/share/feedback/photo.png", "name": "photo.png", "errorTitle": "", "errorBody": ""}
   at "/my"
@@ -1707,7 +1692,7 @@ test "topic notes: a failed list retries on its own"
 
 test "topic notes: they work with the memory switch off and in English"
   locale "en-US"
-  answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [], "marketing": false, "reference": true, "conversationMemory": false, "memoryCoversSaved": false, "memoryConsentVersion": "", "readFiles": true, "localeKey": "en", "localeLabel": "English", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": []}
+  answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [], "marketing": false, "conversationMemory": false, "memoryCoversSaved": false, "memoryConsentVersion": "", "readFiles": true, "localeKey": "en", "localeLabel": "English", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": []}
   answer source meMemoryTopics with {"loaded": true, "items": [{"id": "t1", "title": "Next job", "body": "Seoul or Pangyo", "botId": null, "createdAt": "2026-12-03T00:00:00Z", "updatedAt": "2026-12-03T00:00:00Z"}]}
   tap "tab-my"
   clock data
@@ -1733,6 +1718,7 @@ test "account: the AI transfer row shows the agreed date and a read-only notice"
   clock data
   expect text "account-ai-transfer-sub" == "2026년 12월 21일에 동의했어요"
   expect text "account-ai-transfer-learn" == "안내 보기"
+  expect tree missing "account-reference"
   tap "account-ai-transfer-learn"
   clock settle
   expect tree has "ai-transfer-notice"
@@ -1752,6 +1738,7 @@ test "account: the AI transfer row and read-only notice are in English"
   clock data
   expect text "account-ai-transfer-sub" == "Agreed on 12/21/2026"
   expect text "account-ai-transfer-learn" == "View notice"
+  expect tree missing "account-reference"
   tap "account-ai-transfer-learn"
   clock settle
   expect tree has "ai-transfer-notice"

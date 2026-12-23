@@ -15,7 +15,6 @@ shape MySettings
   profilePublic: bool
   notifications: MyNotify[]
   marketing: bool
-  reference: bool
   conversationMemory: bool
   memoryCoversSaved: bool
   memoryConsentVersion: string

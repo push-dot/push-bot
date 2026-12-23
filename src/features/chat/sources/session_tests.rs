@@ -1034,7 +1034,7 @@ fn refusal(code: &str, details: Json, status: u16) -> Outcome {
 
 fn granting(r: &Request) -> Outcome {
     match (r.method.as_str(), r.url.replace(BASE, "").as_str()) {
-        ("PUT", "/me/consents") => reply(200, json!({ "data": { "referenceData": true } })),
+        ("PUT", "/me/consents") => reply(200, json!({ "data": {} })),
         ("PATCH", "/me/settings") => reply(200, json!({ "data": {} })),
         _ => empty(),
     }
@@ -1186,7 +1186,7 @@ fn a_consent_that_cannot_be_saved_keeps_the_message_held_for_another_try() {
 fn a_busy_queue_says_how_long_to_wait_and_the_consent_read_says_whether_it_is_off() {
     let mut w = world(|r| {
         if r.url.ends_with("/me/consents") {
-            reply(200, json!({ "data": { "referenceData": false } }))
+            reply(200, json!({ "data": {} }))
         } else {
             empty()
         }

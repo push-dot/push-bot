@@ -45,7 +45,6 @@ component MyAccountScreen
   resource profile = meProfile() as shape MyProfile else empty()
   resource contact = mePhone() as shape MyPhone else empty()
   resource github = githubIntegration() as shape GitHubStatus else empty()
-  mutation referenced as shape Reply queue refreshes settings then afterReferenced
   mutation marketed as shape MarketingReply queue refreshes settings then afterMarketed
   resource aiTransfer = meAiTransfer(active) when active as shape AiTransferState else empty()
   mutation aiOff as shape AiTransferReply then afterAiOff
@@ -67,15 +66,6 @@ component MyAccountScreen
     refresh contact
     refresh github
     refresh aiTransfer
-  action toggleReference(on: bool)
-    send referenced = meSetReference(on)
-  action afterReferenced
-    match referenced
-      case some(r)
-        if not r.ok
-          toast = r.error
-      case none
-        toast = toast
   action toggleMarketing(on: bool)
     send marketed = meSetMarketing(on)
   action afterMarketed
@@ -187,7 +177,6 @@ component MyAccountScreen
                   text t("common.disconnect") class=c1 font-weight=700 color="push.t1"
               else
                 text t("common.notConnected") color="push.t2" class=b2 testId="account-github-status"
-          MySwitch(label=t("my.account.reference"), sub=t("my.account.referenceSub"), learn=t("common.learnMore"), href=path("terms", "privacyPolicy"), on=settings.reference, first=false, testId="account-reference", toggle=toggleReference)
           MySwitch(label=t("my.account.marketing"), sub=t("my.account.marketingSub"), learn=t("common.learnMore"), href=path("terms", "marketingConsent"), on=settings.marketing, first=false, testId="account-marketing", toggle=toggleMarketing)
           AiTransferRow(label=t("my.account.aiTransfer"), sub=aiSub, learn=t("my.account.aiTransferLink"), busyLabel=t("my.account.aiTransferBusy"), on=(current(aiTransfer) and aiTransfer.on), busy=aiBusy, testId="account-ai-transfer", toggle=toggleAiTransfer, openNotice=openAiNotice)
           if aiError != ""

@@ -55,7 +55,7 @@ use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::text::initial_of;
 use crate::shared::utils::time::Zone;
 
-pub const SOURCES: [&str; 54] = [
+pub const SOURCES: [&str; 53] = [
     "meHome",
     "meSetTalk",
     "meMemories",
@@ -72,7 +72,6 @@ pub const SOURCES: [&str; 54] = [
     "meInvites",
     "meCreateInvite",
     "meSettings",
-    "meSetReference",
     "meSetConversationMemory",
     "meAiTransfer",
     "meSetAiTransfer",
@@ -682,7 +681,6 @@ fn settings_value(app: &mut App, got: Vec<Fetched>, diagnostics: &str) -> Result
             })
             .collect(),
         marketing: consent_marketing(consent.as_ref()),
-        reference: consent.as_ref().is_some_and(|c| on(c, "referenceData")),
         conversation_memory: memory.is_some_and(|m| on(m, "enabled")),
         memory_covers_saved: memory.and_then(|m| m.get("coversSavedMemories")).and_then(Json::as_bool).unwrap_or_default(),
         memory_consent_version: memory.map(|m| json_text(m, "consentVersion")).unwrap_or_default(),
@@ -1285,11 +1283,6 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
             .to_value())
         })),
         "meSettings" => flow(Settings::new()),
-        "meSetReference" => flow(write(
-            app.language.clone(),
-            put_consents(json!({ "referenceData": flag(args, 0) })),
-            Some(app_text(app, "my.failed.reference", &[])),
-        )),
         "meSetConversationMemory" => {
             let on = flag(args, 0);
             let version = text(args, 1);

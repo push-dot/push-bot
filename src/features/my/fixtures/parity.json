@@ -1323,7 +1323,6 @@
         "status": 200,
         "body": {
           "data": {
-            "referenceData": true,
             "updatedAt": null,
             "terms": {
               "version": "1.0",
@@ -1374,7 +1373,6 @@
         "status": 200,
         "body": {
           "data": {
-            "referenceData": true,
             "updatedAt": null,
             "terms": {
               "version": "1.0",
@@ -1393,7 +1391,6 @@
         "status": 200,
         "body": {
           "data": {
-            "referenceData": true,
             "updatedAt": null,
             "terms": {
               "version": "1.0",
@@ -1425,10 +1422,6 @@
         "args": []
       },
       {
-        "source": "meSetReference",
-        "args": [false]
-      },
-      {
         "source": "meSetMarketing",
         "args": [true]
       },
@@ -1453,14 +1446,6 @@
         "path": "/me/consents",
         "authorization": "Bearer t",
         "body": null
-      },
-      {
-        "method": "PUT",
-        "path": "/me/consents",
-        "authorization": "Bearer t",
-        "body": {
-          "referenceData": false
-        }
       },
       {
         "method": "PUT",
@@ -1526,7 +1511,6 @@
           }
         ],
         "marketing": false,
-        "reference": true,
         "conversationMemory": false,
         "memoryCoversSaved": false,
         "memoryConsentVersion": "",
@@ -1600,10 +1584,6 @@
       },
       {
         "ok": true,
-        "error": ""
-      },
-      {
-        "ok": true,
         "error": "",
         "message": "2026년 11월 9일, Push 혜택·이벤트 알림을 받기로 했어요"
       },
@@ -1651,7 +1631,6 @@
         "status": 200,
         "body": {
           "data": {
-            "referenceData": true,
             "updatedAt": null,
             "terms": {
               "version": "1.0",
@@ -1707,7 +1686,6 @@
         "status": 200,
         "body": {
           "data": {
-            "referenceData": true,
             "updatedAt": null,
             "terms": {
               "version": "1.0",
@@ -1813,7 +1791,6 @@
           }
         ],
         "marketing": false,
-        "reference": true,
         "conversationMemory": true,
         "memoryCoversSaved": false,
         "memoryConsentVersion": "",
