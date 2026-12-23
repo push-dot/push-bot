@@ -1,5 +1,6 @@
 use h1, h2, h3, b1, b2, c1, c2, headerEdge, radiusCard, button from "../../../theme/tokens.contract"
 use MyPage, MyGroup, MyTitle, MyNote from "./parts.contract"
+use NoticeSheet from "./legal.contract"
 use Reply from "./shapes.contract"
 use Chevron from "../../../shared/components/chevron.contract"
 use purchase, restorePurchases, purchasesStatus, getDetails, PurchaseDetails, PurchasesStatus, ItemDetails from "@exact/purchases"
@@ -449,10 +450,16 @@ component MyPlan
     scope: string
     back: action
   state toast = ""
+  state notice = ""
   action notify(message: string)
     toast = message
   action hideToast
     toast = ""
+  action openNotice(kind: string)
+    notice = kind
+    showModal(`plan-notice-${scope}`)
+  action closeNotice
+    close(`plan-notice-${scope}`)
   resource items = getDetails(itemIds=["push.bot.ultra.monthly", "push.bot.pro.monthly", "push.bot.credits.topup"]) as shape ItemDetails[] else empty()
   resource plans = mePlans() as shape MyPlans else empty()
   resource store = purchasesStatus() as shape PurchasesStatus else empty()
@@ -464,6 +471,10 @@ component MyPlan
   derive proCase = priceCase(items, "push.bot.pro.monthly", currentItems, failedItems, hasAnswer, web)
   derive topupCase = priceCase(items, "push.bot.credits.topup", currentItems, failedItems, hasAnswer, web)
   derive pricesFailed = not web and failedItems
+  derive anyBuyable = cardAt(plans, 0).buyable or cardAt(plans, 1).buyable or cardAt(plans, 2).buyable
+  derive noticeTitle = notice == "subscription" ? t("billing.info.subscription") : notice == "credits" ? t("billing.info.credits") : notice == "termsOfService" ? t("billing.terms") : notice == "paidTerms" ? t("my.paidTerms") : notice == "privacyPolicy" ? t("my.privacy") : ""
+  derive noticeLines = notice == "subscription" ? plans.subscriptionTerms : notice == "credits" ? plans.credits.terms.concat([t("billing.refundNotice")]) : []
+  derive noticeDoc = notice == "termsOfService" or notice == "paidTerms" or notice == "privacyPolicy" ? notice : ""
   task answered when currentItems key=currentItems
     change(markPriceAnswer)
   action markPriceAnswer
@@ -492,10 +503,7 @@ component MyPlan
               progress aria-label=t("billing.plan.loading")
           else if plans.plan != ""
             text plans.header class=h2 text-align="center" white-space="pre-line" padding="10px 24px 16px 24px" testId="plan-header"
-            MyRefundNotice(testId="plan-refund")
-            if plans.subscriptionTerms.length > 0
-              MyPurchaseTerms(terms=plans.subscriptionTerms, testId="plan-subscription-terms")
-            column padding="12px 20px 0 20px" gap=8 display="flex" flex-direction="column"
+            column padding="0 20px" gap=8 display="flex" flex-direction="column"
               MyCheckout(scope=scope, itemId=cardAt(plans, 0).itemId, plan=plans.plan, open=plans.open, disabled=(not cardAt(plans, 0).buyable), priceCase=ultraCase, label=cardAt(plans, 0).key, testId=`plan-${cardAt(plans, 0).key}`, done=reload, notify=notify, retryProducts=retryMissing)
                 MyPlanCardView(p=cardAt(plans, 0), priceText=planPriceText(cardAt(plans, 0).priceText, items, cardAt(plans, 0).itemId, ultraCase))
               MyCheckout(scope=scope, itemId=cardAt(plans, 1).itemId, plan=plans.plan, open=plans.open, disabled=(not cardAt(plans, 1).buyable), priceCase=proCase, label=cardAt(plans, 1).key, testId=`plan-${cardAt(plans, 1).key}`, done=reload, notify=notify, retryProducts=retryMissing)
@@ -507,7 +515,8 @@ component MyPlan
                 text t("billing.priceFailed") color="push.t2" class=c1 testId="plan-price-failed"
                 button press=retryPrices min-height=44 padding="8px 20px" border-radius=22 background-color="push.fill" display="flex" align-items="center" justify-content="center" testId="plan-price-retry"
                   text t("common.retry") class=c1 font-size="0.875rem" line-height="1.5rem" font-weight=700 color="push.t1"
-            MyPurchaseTerms(terms=plans.credits.terms, testId="plan-credit-terms")
+            if plans.credits.buyable
+              text t("billing.renewLine.credits") class=c1 color="push.t2" font-size="min(0.8125rem, 22px)" line-height="min(1.125rem, 30px)" text-align="center" padding="12px 20px 0 20px" testId="plan-credits-line"
             column margin="12px 20px 0 20px" display="flex" flex-direction="column"
               MyCheckout(scope=scope, itemId="push.bot.credits.topup", plan=plans.plan, open=plans.open, disabled=(not plans.credits.buyable), priceCase=topupCase, label=t("billing.buyCredits"), testId="plan-credits", done=reload, notify=notify, retryProducts=retryMissing)
                 row min-height=56 padding="0 16px" gap=12 align-items="center" background-color="push.bg2" class=radiusCard display="flex"
@@ -521,17 +530,32 @@ component MyPlan
                 if plans.manageUrl != ""
                   link href=plans.manageUrl testId="plan-manage"
                     text t("billing.manageSubscription") color="push.acText" class=b2 font-weight=700
-            MyLegalLinks(testId="plan-legal")
+            row flex-wrap="wrap" column-gap=16 row-gap=0 padding="12px 24px 0 24px" display="flex"
+              button press=openNotice("subscription") appearance="none" min-height=44 padding=0 background-color="transparent" display="flex" align-items="center" testId="plan-info-subscription"
+                text t("billing.info.subscription") class=c1 color="push.t2" text-decoration-line="underline"
+              button press=openNotice("credits") appearance="none" min-height=44 padding=0 background-color="transparent" display="flex" align-items="center" testId="plan-info-credits"
+                text t("billing.info.credits") class=c1 color="push.t2" text-decoration-line="underline"
+              button press=openNotice("termsOfService") appearance="none" min-height=44 padding=0 background-color="transparent" display="flex" align-items="center" testId="plan-info-terms"
+                text t("billing.terms") class=c1 color="push.t2" text-decoration-line="underline"
+              button press=openNotice("paidTerms") appearance="none" min-height=44 padding=0 background-color="transparent" display="flex" align-items="center" testId="plan-info-paid"
+                text t("my.paidTerms") class=c1 color="push.t2" text-decoration-line="underline"
+              button press=openNotice("privacyPolicy") appearance="none" min-height=44 padding=0 background-color="transparent" display="flex" align-items="center" testId="plan-info-privacy"
+                text t("my.privacy") class=c1 color="push.t2" text-decoration-line="underline"
             column margin="12px 20px 0 20px" display="flex" flex-direction="column"
               MyCheckout(scope=scope, itemId="", plan=plans.plan, open=true, disabled=false, priceCase="store", label=t("billing.restore"), testId="plan-restore", done=reload, notify=notify, retryProducts=retryMissing)
                 row min-height=44 padding="0 16px" align-items="center" justify-content="center" display="flex"
                   text t("billing.restore") class=b2 color="push.t2"
       if plans.footer == "upgrade"
         column padding="14px 16px 6px 16px" display="flex" flex-direction="column"
+          text t("billing.renewLine.subscription") class=c1 color="push.t2" font-size="min(0.8125rem, 22px)" line-height="min(1.125rem, 30px)" text-align="center" padding="0 0 8px 0" testId="plan-renew-line"
           MyCheckout(scope=scope, itemId="push.bot.ultra.monthly", plan=plans.plan, open=plans.open, disabled=(not cardAt(plans, 0).buyable), priceCase=ultraCase, label=t("billing.upgradeUltra"), testId="plan-upgrade", done=reload, notify=notify, retryProducts=retryMissing)
             row min-height=52 padding="0 16px" align-items="center" justify-content="center" background-color="push.ac" class=radiusCard display="flex"
               text t("billing.upgradeUltra") class=button color="push.onFill"
+      else if anyBuyable
+        column padding="14px 16px 6px 16px" display="flex" flex-direction="column"
+          text t("billing.renewLine.subscription") class=c1 color="push.t2" font-size="min(0.8125rem, 22px)" line-height="min(1.125rem, 30px)" text-align="center" testId="plan-renew-line"
       else if plans.footer == "ultraActive"
         column padding="14px 16px 6px 16px" display="flex" flex-direction="column"
           row min-height=52 padding="0 16px" align-items="center" justify-content="center" background-color="push.ac" class=radiusCard display="flex" opacity=0.4 aria-disabled=true testId="plan-ultra-active"
             text t("billing.ultraActive") class=button color="push.onFill"
+      NoticeSheet(dialogId=`plan-notice-${scope}`, testId="plan-info", title=noticeTitle, lines=noticeLines, docKind=noticeDoc, close=closeNotice)

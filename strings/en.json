@@ -691,7 +691,7 @@
   "billing.terms.subscription.1": "PRO and ULTRA are 1-month subscriptions. Unless you cancel, the same amount is charged automatically every month.",
   "billing.terms.subscription.2": "You can cancel in iPhone Settings › Apple ID › Subscriptions. After you cancel, you can keep using the plan until the end of the period you paid for.",
   "billing.terms.subscription.3": "You can withdraw from the purchase within 7 days of the payment date. Usage you have already consumed is digital content and cannot be withdrawn.",
-  "billing.terms.subscription.4": "Please request refunds from the App Store.",
+  "billing.terms.subscription.4": "Request a refund from the App Store or at support@push.devcyjoon.tech.",
   "billing.terms.subscription.5": "If a minor makes a payment without the consent of their legal representative, the minor or the legal representative can cancel the payment.",
   "billing.terms.subscription.6": "Credits go down based on how much work the Bot does. Each plan uses different AI models, so the number of chats you can have with the same credits may vary.",
   "billing.terms.credit.1": "Credits are a one-time purchase. They do not expire and stay in your account after your plan ends.",
@@ -1463,5 +1463,9 @@
   "shared.evidence.files": "{count} files changed",
   "shared.evidence.noFiles": "No files changed",
   "my.date.ymd": "{month}/{day}/{year}",
-  "my.reply.later": "Please try again later."
+  "my.reply.later": "Please try again later.",
+  "billing.info.subscription": "Subscription info",
+  "billing.info.credits": "Credit info",
+  "billing.renewLine.subscription": "Renews automatically every month. Cancel anytime. Usage you've already consumed can't be refunded.",
+  "billing.renewLine.credits": "One-time payment. Credits you've already used can't be refunded."
 }
