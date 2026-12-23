@@ -185,6 +185,14 @@ pub fn delete_memories() -> Fetch {
     Fetch::new(Method::Delete, "me/memories")
 }
 
+pub fn get_memory_topics() -> Fetch {
+    Fetch::new(Method::Get, "me/memory-topics")
+}
+
+pub fn delete_memory_topic(id: &str) -> Fetch {
+    Fetch::new(Method::Delete, format!("me/memory-topics/{}", encode_uri_component(id)))
+}
+
 pub fn delete_conversation_memories() -> Fetch {
     Fetch::new(Method::Delete, "me/conversation-memories")
 }

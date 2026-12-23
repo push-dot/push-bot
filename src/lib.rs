@@ -69,6 +69,8 @@ pub const RUST_SOURCES: &[&str] = &[
     "meHome",
     "meSetTalk",
     "meMemories",
+    "meMemoryTopics",
+    "meRemoveMemoryTopic",
     "meEditMemory",
     "meRemoveMemory",
     "meClearMemories",

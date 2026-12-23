@@ -13,11 +13,11 @@ pub use notion::{NotionConnect, CALLBACK as NOTION_CALLBACK};
 pub use overlay::overlay;
 
 use super::api::{
-    careers, delete_conversation_memories, delete_google, delete_me, delete_memories, delete_memory, delete_notion, delete_notion_page, get_bot_access,
-    get_consents, get_contact, get_google_integration, get_invites, get_me, get_memories, get_notion_integration, get_notion_search, get_phone, get_profile,
-    get_settings, google_integration, has_avatar, on, patch_memory, patch_profile, patch_settings, post_invite, post_notion_import, post_phone_send,
-    post_phone_verify, profile_applications, profile_documents, profile_list_gather, put_consents, put_terms_consent, read_all, skills_counted, sync_google,
-    tenure, usage_csv_next, usage_csv_written, usage_summary, usage_summary_next, usage_summary_response, user_id,
+    careers, delete_conversation_memories, delete_google, delete_me, delete_memories, delete_memory, delete_memory_topic, delete_notion, delete_notion_page,
+    get_bot_access, get_consents, get_contact, get_google_integration, get_invites, get_me, get_memories, get_memory_topics, get_notion_integration,
+    get_notion_search, get_phone, get_profile, get_settings, google_integration, has_avatar, on, patch_memory, patch_profile, patch_settings, post_invite,
+    post_notion_import, post_phone_send, post_phone_verify, profile_applications, profile_documents, profile_list_gather, put_consents, put_terms_consent,
+    read_all, skills_counted, sync_google, tenure, usage_csv_next, usage_csv_written, usage_summary, usage_summary_next, usage_summary_response, user_id,
 };
 use crate::app::diagnostics::{note_dropped, DropLog, StepKind, Tracked, ValuePark};
 use crate::app::flow::{data_of, Flow, Got, Need, Next, Reply};
@@ -51,10 +51,12 @@ use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::text::initial_of;
 use crate::shared::utils::time::Zone;
 
-pub const SOURCES: [&str; 44] = [
+pub const SOURCES: [&str; 46] = [
     "meHome",
     "meSetTalk",
     "meMemories",
+    "meMemoryTopics",
+    "meRemoveMemoryTopic",
     "meEditMemory",
     "meRemoveMemory",
     "meClearMemories",
@@ -1071,6 +1073,34 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
             }
             .to_value())
         })),
+        "meMemoryTopics" => flow(Steps::new(vec![get_memory_topics()], |_, _, _, mut got| {
+            let rows = got.remove(0)?;
+            Ok(shapes::MyMemoryTopics {
+                loaded: true,
+                items: list(rows.as_ref(), |m| {
+                    Some(shapes::MyMemoryTopic {
+                        id: json_text(m, "id"),
+                        title: json_text(m, "title"),
+                        body: json_text(m, "body"),
+                        bot_id: opt_text(m, "botId"),
+                        created_at: json_text(m, "createdAt"),
+                        updated_at: json_text(m, "updatedAt"),
+                    })
+                }),
+            }
+            .to_value())
+        })),
+        "meRemoveMemoryTopic" => {
+            let language = app.language.clone();
+            let id = text(args, 0);
+            flow(Steps::new(vec![delete_memory_topic(&id)], move |_, _, _, got| {
+                Ok(match &got[0] {
+                    Ok(_) => ok(),
+                    Err(failure) if failure.status == 404 && failure.code == "NOT_FOUND" => ok(),
+                    Err(_) => refused(failed_text_in(&language, "my.failed.memoryRemove")),
+                })
+            }))
+        }
         "meEditMemory" => {
             let id = text(args, 0);
             let draft = text(args, 1);
