@@ -11,3 +11,8 @@ shape Uploaded
   name: string
   errorTitle: string
   errorBody: string
+
+shape ScanProgress
+  running: bool
+  page: number
+  total: number

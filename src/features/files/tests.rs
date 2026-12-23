@@ -1,7 +1,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use exact_runner::Request;
+use exact_runner::{Outcome, Request};
 use serde_json::{json, Value as Json};
 use unicode_normalization::UnicodeNormalization;
 
@@ -249,4 +249,36 @@ fn a_preview_keeps_its_own_file_so_a_share_never_removes_it_and_dropping_it_clea
     let dropped: shapes::SavedFile = ask(&mut w, "dropPreview", &[]);
     assert!(dropped.ok);
     assert_eq!(w.app.library().files.preview, None);
+}
+
+#[test]
+fn scan_progress_reads_the_native_state_and_watches_its_topic() {
+    let (mut w, _) = world(|_| reply(200, json!({})));
+    w.native = Box::new(|r| {
+        let call: Json = serde_json::from_slice(&r.body).unwrap_or_default();
+        assert_eq!(call["op"], "scanState");
+        Some(Outcome::Response(exact_runner::Response {
+            status: 200,
+            headers: vec![],
+            body: json!({"ok": true, "done": false, "running": true, "page": 3, "total": 12})
+                .to_string()
+                .into_bytes(),
+        }))
+    });
+    let progress: shapes::ScanProgress = ask(&mut w, "scanProgress", &[]);
+    assert_eq!((progress.running, progress.page, progress.total), (true, 3.0, 12.0));
+    assert!(w.store.take_topics().contains(&super::sources::SCAN_TOPIC.to_string()));
+}
+
+#[test]
+fn a_native_without_scan_state_is_not_running() {
+    let (mut w, _) = world(|_| reply(200, json!({})));
+    w.native = Box::new(|_| {
+        Some(Outcome::Failed {
+            kind: exact_runner::FailureKind::Unsupported,
+            message: "no native module".into(),
+        })
+    });
+    let progress: shapes::ScanProgress = ask(&mut w, "scanProgress", &[]);
+    assert_eq!((progress.running, progress.page, progress.total), (false, 0.0, 0.0));
 }

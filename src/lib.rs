@@ -158,6 +158,7 @@ pub const RUST_SOURCES: &[&str] = &[
     "previewFile",
     "dropPreview",
     "uploadFile",
+    "scanProgress",
     "a2uiView",
     "a2uiPreviewFrame",
     "a2uiPreviewAnswered",

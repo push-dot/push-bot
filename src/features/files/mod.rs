@@ -7,6 +7,6 @@ mod types;
 mod utils;
 
 pub use api::upload_need;
-pub use sources::{flow, Save, Shared, Upload, SOURCES};
+pub use sources::{flow, Progress, Save, Shared, Upload, SCAN_TOPIC, SOURCES};
 pub use types::*;
 pub use utils::*;

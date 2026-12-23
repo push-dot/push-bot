@@ -1,4 +1,4 @@
-use exact_runner::{Store, Value};
+use exact_runner::{Outcome, Request, Store, Value};
 use serde_json::json;
 
 use super::api::{document, download, upload_need};
@@ -14,6 +14,8 @@ use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::ApiFailure;
 use crate::shared::infra::language::app_language;
 use crate::shared::utils::text::encode_uri_component;
+
+pub const SCAN_TOPIC: &str = "scan.progress";
 
 #[derive(Debug, Default)]
 pub struct Shared {
@@ -305,11 +307,37 @@ impl Flow for Upload {
     }
 }
 
+pub struct Progress;
+
+impl Flow for Progress {
+    fn step(&mut self, _app: &mut App, store: &mut Store, _now: f64, got: Got) -> Next {
+        match got {
+            Got::Start => {
+                store.observe_topic(SCAN_TOPIC);
+                Next::Need(Need::Native(Request::native(br#"{"op":"scanState"}"#.to_vec())))
+            }
+            Got::Native(Outcome::Response(response)) if response.status == 200 => {
+                let value: serde_json::Value = serde_json::from_slice(&response.body).unwrap_or_default();
+                answer(shapes::ScanProgress {
+                    running: value.get("running").and_then(serde_json::Value::as_bool).unwrap_or_default(),
+                    page: value.get("page").and_then(serde_json::Value::as_f64).unwrap_or_default(),
+                    total: value.get("total").and_then(serde_json::Value::as_f64).unwrap_or_default(),
+                })
+            }
+            _ => answer(shapes::ScanProgress {
+                running: false,
+                page: 0.0,
+                total: 0.0,
+            }),
+        }
+    }
+}
+
 fn text(args: &[Value], i: usize) -> String {
     args.get(i).and_then(Value::as_str).unwrap_or_default().to_string()
 }
 
-pub const SOURCES: [&str; 4] = ["saveFile", "previewFile", "dropPreview", "uploadFile"];
+pub const SOURCES: [&str; 5] = ["saveFile", "previewFile", "dropPreview", "uploadFile", "scanProgress"];
 
 pub fn flow(source: &str, args: &[Value]) -> Option<Box<dyn Flow>> {
     Some(match source {
@@ -321,6 +349,7 @@ pub fn flow(source: &str, args: &[Value]) -> Option<Box<dyn Flow>> {
         )),
         "previewFile" => Box::new(Save::new(&text(args, 0), &text(args, 1), &text(args, 2), false).for_preview()),
         "dropPreview" => Box::new(DropPreview { started: false }),
+        "scanProgress" => Box::new(Progress),
         "uploadFile" => Box::new(Upload::new(
             &text(args, 0),
             Picked {

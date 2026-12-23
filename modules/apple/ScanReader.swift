@@ -53,7 +53,7 @@ enum ScanReaderCore {
         var pages: [PageInfo] = []
         for index in 0..<document.pageCount {
             guard let page = document.page(at: index) else { throw ScanFailure.broken }
-            let text = page.string ?? ""
+            let text = pageText(page)
             pages.append(
                 PageInfo(
                     index: index,
@@ -78,7 +78,7 @@ enum ScanReaderCore {
             try autoreleasepool {
                 if shouldCancel() { throw ScanFailure.cancelled }
                 guard let page = document.page(at: index) else { throw ScanFailure.broken }
-                let text = page.string ?? ""
+                let text = pageText(page)
                 pages.append(
                     ScannedPage(
                         index: index,
@@ -230,6 +230,23 @@ enum ScanReaderCore {
         context.scaleBy(x: scale, y: scale)
         page.draw(with: box, to: context)
         return context.makeImage()
+    }
+
+    private static func pageText(_ page: PDFPage) -> String {
+        var parts: [String] = []
+        let text = page.string ?? ""
+        if !text.isEmpty {
+            parts.append(text)
+        }
+        for annotation in page.annotations where annotation.type != "Link" {
+            if let contents = annotation.contents, !contents.isEmpty {
+                parts.append(contents)
+            }
+            if let value = annotation.widgetStringValue, !value.isEmpty {
+                parts.append(value)
+            }
+        }
+        return parts.joined(separator: "\n")
     }
 
     private static func pageHasPicture(_ page: PDFPage) -> Bool {
