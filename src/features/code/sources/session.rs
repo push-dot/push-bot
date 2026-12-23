@@ -233,6 +233,34 @@ impl Slot {
     }
 }
 
+fn consent_refusal(code: &str) -> bool {
+    matches!(code, "CONSENT_REQUIRED" | "AI_TRANSFER_UPDATE_REQUIRED")
+}
+
+fn clear_consent_send(slot: &mut Slot) {
+    if slot.view.lines.last().is_some_and(|line| line.id.starts_with("local-")) {
+        slot.view.lines.pop();
+    }
+    slot.pending = None;
+    slot.pending_model.clear();
+    slot.pending_attachments.clear();
+    slot.view.error.clear();
+    slot.view.error_code.clear();
+    slot.view.error_attachment.clear();
+    slot.view.running = false;
+    slot.view.loaded = true;
+    slot.view.link.clear();
+    slot.view.bump();
+}
+
+pub fn decline_consent(app: &mut App, route: &str) -> Value {
+    let slot = app.code().slot(route);
+    slot.cancel = true;
+    slot.resume = false;
+    clear_consent_send(slot);
+    slot.view.value()
+}
+
 #[derive(Debug, Default)]
 pub struct Desk {
     sign_in: u64,
@@ -847,6 +875,10 @@ impl Thread {
 
     fn fail_send(&mut self, app: &mut App, code: &str, message: String, user_message: Option<String>) -> Next {
         let slot = app.code().slot(&self.route);
+        if consent_refusal(code) {
+            clear_consent_send(slot);
+            return self.done(app);
+        }
         slot.view.error_code = code.into();
         slot.view.error = if code == NEEDS_PERSON { user_message.unwrap_or_default() } else { message };
         slot.view.running = false;

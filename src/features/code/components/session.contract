@@ -178,7 +178,8 @@ component CodeSession
   mutation discarded as shape CodeSessionView
   mutation actionApproved as shape CodeSessionView
   mutation actionDiscarded as shape CodeSessionView
-  derive view = newer(newer(newer(newer(newer(newer(thread, sent), stopped), approved), discarded), actionApproved), actionDiscarded)
+  mutation consentDeclined as shape CodeSessionView
+  derive view = newer(newer(newer(newer(newer(newer(newer(thread, sent), stopped), approved), discarded), actionApproved), actionDiscarded), consentDeclined)
   derive deleteRunning = view.loaded ? view.running : (runningKnown ? runningHint : true)
   derive currentDraft = draftSession == sessionId ? draft : ""
   derive canSend = currentDraft.trim() != "" and view.loaded and not view.running and not pending(sent) and not pending(uploaded) and queue.length == 0
@@ -342,6 +343,7 @@ component CodeSession
     consentOpen = false
     close(`code-consent-${sessionId}-${scope}`)
     consentDismissed = true
+    send consentDeclined = codeConsentDeclined(sessionId)
   action readConsent
     reopenConsent = true
     consentOpen = false

@@ -25,7 +25,7 @@ pub use session::Desk;
 use session::{list_view_counted, ActionDecision, DeleteSession, PublishAction, Send, Stop, Thread};
 pub use upload::Upload;
 
-pub const SOURCES: [&str; 22] = [
+pub const SOURCES: [&str; 23] = [
     "codePlugins",
     "codePluginInstall",
     "codePluginEnable",
@@ -33,6 +33,7 @@ pub const SOURCES: [&str; 22] = [
     "codePluginUninstall",
     "codeSessions",
     "codeConsents",
+    "codeConsentDeclined",
     "codeModels",
     "codeThread",
     "codeSend",
@@ -334,6 +335,7 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
             let off = transfer_notice(&consents) == TransferNotice::Required;
             Ok(shapes::CodeConsent { off }.to_value())
         })),
+        "codeConsentDeclined" => Some(Ok(Start::Now(session::decline_consent(app, &id)))),
         "codeModels" => Some(Ok(Start::Now(crate::features::code::models::shapes().to_value()))),
         "codeThread" => owned(Thread::new(&id)),
         "codeSend" => {
