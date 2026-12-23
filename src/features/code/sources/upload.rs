@@ -1,4 +1,4 @@
-use exact_runner::Store;
+use exact_runner::{Outcome, Request, Store};
 use serde_json::json;
 
 use crate::app::flow::{data_of, Flow, Got, Need, Next, Reply};
@@ -11,12 +11,23 @@ use crate::features::code::constants::{
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::ApiFailure;
 use crate::shared::infra::language::app_text;
+use crate::shared::utils::resident_number::{mask_resident_numbers, pieces_with_numbers, TextPiece};
+
+const MIN_READABLE_CHARS: f64 = 20.0;
+const MAX_VISION_PAGES: usize = 20;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Step {
     Start,
+    PdfInfo,
+    PdfScan,
     Reading,
+    ReadingText,
+    PhotoRead,
+    PhotoCover,
+    ReadingCover,
     Posting,
+    Cleanup,
 }
 
 pub struct Upload {
@@ -25,7 +36,11 @@ pub struct Upload {
     mime: String,
     size: f64,
     boundary: String,
+    id: String,
     at: Step,
+    covered_mime: String,
+    covered_path: String,
+    final_reply: Option<shapes::CodeUpload>,
 }
 
 impl Upload {
@@ -36,12 +51,16 @@ impl Upload {
             mime: mime.into(),
             size,
             boundary,
+            id: String::new(),
             at: Step::Start,
+            covered_mime: String::new(),
+            covered_path: String::new(),
+            final_reply: None,
         }
     }
 
-    fn reply(&self, ok: bool, id: String, name: String, kind: String, size: f64, title: String, body: String) -> Next {
-        Next::Done(Reply::Answer(Ok(shapes::CodeUpload {
+    fn shape_value(&self, ok: bool, id: String, name: String, kind: String, size: f64, title: String, body: String) -> shapes::CodeUpload {
+        shapes::CodeUpload {
             ok,
             path: self.path.clone(),
             id,
@@ -51,15 +70,31 @@ impl Upload {
             error_title: title,
             error_body: body,
         }
-        .to_value())))
     }
 
-    fn fail(&self, title: &str, body: &str) -> Next {
-        self.reply(false, String::new(), self.name.clone(), String::new(), self.size, title.into(), body.into())
+    fn reply_value(&self, ok: bool, id: String, name: String, kind: String, size: f64, title: String, body: String) -> Reply {
+        Reply::Answer(Ok(self.shape_value(ok, id, name, kind, size, title, body).to_value()))
+    }
+
+    fn reply(&self, ok: bool, id: String, name: String, kind: String, size: f64, title: String, body: String) -> Next {
+        Next::Done(self.reply_value(ok, id, name, kind, size, title, body))
+    }
+
+    fn cleanup_with(&mut self, reply: Reply, done: shapes::CodeUpload) -> Next {
+        if self.covered_path.is_empty() {
+            return Next::Done(reply);
+        }
+        self.final_reply = Some(done);
+        self.at = Step::Cleanup;
+        Next::Need(Self::native_op(json!({ "op": "deleteTemp", "path": self.covered_path })))
+    }
+
+    fn fail(&self, title: String, body: String) -> Next {
+        self.reply(false, String::new(), self.name.clone(), String::new(), self.size, title, body)
     }
 
     fn fail_key(&self, app: &App, title_key: &str, body_key: &str) -> Next {
-        self.fail(&app_text(app, title_key, &[]), &app_text(app, body_key, &[]))
+        self.fail(app_text(app, title_key, &[]), app_text(app, body_key, &[]))
     }
 
     fn failure(&self, app: &App, failure: &ApiFailure) -> Next {
@@ -70,21 +105,237 @@ impl Upload {
             413 => (UPLOAD_TOO_BIG_TITLE, UPLOAD_TOO_BIG_BODY),
             422 if failure.code == UNREADABLE_SOURCE => (UPLOAD_UNREADABLE_TITLE, UPLOAD_UNREADABLE_BODY),
             400 => (UPLOAD_EMPTY_TITLE, UPLOAD_EMPTY_BODY),
+            422 if failure.code == "UNREADABLE_SOURCE" => ("files.unreadable.title", "files.unreadable.body"),
             _ => (UPLOAD_FAILED_TITLE, UPLOAD_FAILED_BODY),
         };
         self.fail_key(app, title, body)
     }
+
+    fn native_op(body: serde_json::Value) -> Need {
+        Need::Native(Request::native(body.to_string().into_bytes()))
+    }
+
+    fn native_json(got: Got) -> Option<serde_json::Value> {
+        match got {
+            Got::Native(Outcome::Response(response)) if response.status == 200 => {
+                let value: serde_json::Value = serde_json::from_slice(&response.body).ok()?;
+                value.get("ok").and_then(serde_json::Value::as_bool)?;
+                Some(value)
+            }
+            _ => None,
+        }
+    }
+
+    fn extension(&self) -> String {
+        self.name.rsplit('.').next().unwrap_or_default().to_ascii_lowercase()
+    }
+
+    fn is_pdf(&self) -> bool {
+        self.mime == "application/pdf" || self.extension() == "pdf"
+    }
+
+    fn is_word(&self) -> bool {
+        matches!(self.extension().as_str(), "doc" | "docx")
+            || self.mime == "application/msword"
+            || self.mime == "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    }
+
+    fn is_text(&self) -> bool {
+        self.mime.starts_with("text/") || matches!(self.extension().as_str(), "txt" | "md")
+    }
+
+    fn is_image(&self) -> bool {
+        self.mime.starts_with("image/") || matches!(self.extension().as_str(), "png" | "jpg" | "jpeg" | "gif" | "webp")
+    }
+
+    fn text_name(&self) -> String {
+        match self.name.rfind('.') {
+            Some(dot) if dot > 0 && self.name.len() - dot <= 5 => format!("{}.txt", &self.name[..dot]),
+            _ => format!("{}.txt", self.name),
+        }
+    }
+
+    fn page_limit(&self, app: &App, count: usize) -> Next {
+        let count = count.to_string();
+        self.fail(
+            app_text(app, "files.rejected.title", &[]),
+            app_text(app, "files.scan.pageLimit", &[("count", &count)]),
+        )
+    }
+
+    fn unreadable(&self, app: &App) -> Next {
+        self.fail_key(app, "files.unreadable.title", "files.unreadable.body")
+    }
 }
 
 impl Flow for Upload {
-    fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
+    fn step(&mut self, app: &mut App, _store: &mut Store, now: f64, got: Got) -> Next {
         match (std::mem::replace(&mut self.at, Step::Start), got) {
             (Step::Start, _) => {
                 if self.size > MAX_ATTACHMENT_BYTES {
                     return self.fail_key(app, UPLOAD_TOO_BIG_TITLE, UPLOAD_TOO_BIG_BODY);
                 }
+                self.id = app.library().files.next_id(now);
+                if self.is_word() {
+                    return self.fail_key(app, UPLOAD_UNSUPPORTED_TITLE, "code.upload.wordBody");
+                }
+                if self.is_pdf() {
+                    self.at = Step::PdfInfo;
+                    return Next::Need(Self::native_op(json!({
+                        "op": "pdfText",
+                        "path": self.path,
+                        "id": self.id,
+                        "texts": true,
+                    })));
+                }
+                if self.is_text() {
+                    self.at = Step::ReadingText;
+                    return Next::Need(Need::Storage("fs.readFile", json!({ "path": self.path })));
+                }
+                if self.is_image() {
+                    self.at = Step::PhotoRead;
+                    return Next::Need(Self::native_op(json!({
+                        "op": "coverPhoto",
+                        "path": self.path,
+                        "id": self.id,
+                    })));
+                }
                 self.at = Step::Reading;
                 Next::Need(Need::Storage("fs.readFile", json!({ "path": self.path })))
+            }
+            (Step::PdfInfo, got) => {
+                let Some(value) = Self::native_json(got) else {
+                    return self.unreadable(app);
+                };
+                if value.get("ok").and_then(serde_json::Value::as_bool) != Some(true) {
+                    return match value.get("error").and_then(serde_json::Value::as_str) {
+                        Some("pageLimit") => {
+                            let count = value.get("candidates").and_then(serde_json::Value::as_u64).unwrap_or(21) as usize;
+                            self.page_limit(app, count)
+                        }
+                        Some("cancelled") => self.fail(String::new(), String::new()),
+                        _ => self.unreadable(app),
+                    };
+                }
+                let Some(pages) = value.get("pages").and_then(serde_json::Value::as_array) else {
+                    return self.unreadable(app);
+                };
+                let vision = pages
+                    .iter()
+                    .filter(|page| {
+                        page.get("chars").and_then(serde_json::Value::as_f64).unwrap_or_default() < MIN_READABLE_CHARS
+                            || page.get("picture").and_then(serde_json::Value::as_bool).unwrap_or_default()
+                    })
+                    .count();
+                if vision > MAX_VISION_PAGES {
+                    return self.page_limit(app, vision);
+                }
+                if vision == 0 {
+                    self.at = Step::Reading;
+                    return Next::Need(Need::Storage("fs.readFile", json!({ "path": self.path })));
+                }
+                self.at = Step::PdfScan;
+                Next::Need(Self::native_op(json!({
+                    "op": "readScan",
+                    "path": self.path,
+                    "id": self.id,
+                    "code": true,
+                    "texts": true,
+                })))
+            }
+            (Step::PdfScan, got) => {
+                let Some(value) = Self::native_json(got) else {
+                    return self.unreadable(app);
+                };
+                if value.get("ok").and_then(serde_json::Value::as_bool) != Some(true) {
+                    return match value.get("error").and_then(serde_json::Value::as_str) {
+                        Some("pageLimit") => {
+                            let count = value.get("candidates").and_then(serde_json::Value::as_u64).unwrap_or(21) as usize;
+                            self.page_limit(app, count)
+                        }
+                        Some("cancelled") => self.fail(String::new(), String::new()),
+                        _ => self.unreadable(app),
+                    };
+                }
+                let Some(pages) = value.get("pages").and_then(serde_json::Value::as_array) else {
+                    return self.unreadable(app);
+                };
+                let text = pages
+                    .iter()
+                    .map(|page| page.get("text").and_then(serde_json::Value::as_str).unwrap_or_default())
+                    .collect::<Vec<_>>()
+                    .join(
+                        "
+
+",
+                    );
+                let scan = value.get("scan").and_then(serde_json::Value::as_bool).unwrap_or_default();
+                let masked = mask_resident_numbers(&text, now);
+                if scan || masked.found {
+                    let name = self.text_name();
+                    self.at = Step::Posting;
+                    return Next::Need(upload_need(&self.boundary, &name, "text/plain", masked.text.as_bytes()));
+                }
+                self.at = Step::Reading;
+                Next::Need(Need::Storage("fs.readFile", json!({ "path": self.path })))
+            }
+            (Step::PhotoRead, got) => {
+                let Some(value) = Self::native_json(got) else {
+                    return self.unreadable(app);
+                };
+                if value.get("ok").and_then(serde_json::Value::as_bool) != Some(true) {
+                    return self.unreadable(app);
+                }
+                let Some(pieces) = value.get("pieces").and_then(serde_json::Value::as_array) else {
+                    return self.unreadable(app);
+                };
+                let pieces = pieces
+                    .iter()
+                    .filter_map(|piece| {
+                        let index = piece.get("index").and_then(serde_json::Value::as_u64)? as usize;
+                        let text = piece.get("text").and_then(serde_json::Value::as_str)?.to_string();
+                        let bounds = piece.get("box").and_then(serde_json::Value::as_array)?;
+                        let mut values = bounds.iter().filter_map(serde_json::Value::as_f64);
+                        Some(TextPiece {
+                            index,
+                            text,
+                            x: values.next()?,
+                            y: values.next()?,
+                            width: values.next()?,
+                            height: values.next()?,
+                        })
+                    })
+                    .collect::<Vec<_>>();
+                let indexes = pieces_with_numbers(&pieces, now);
+                if indexes.is_empty() {
+                    self.at = Step::Reading;
+                    return Next::Need(Need::Storage("fs.readFile", json!({ "path": self.path })));
+                }
+                self.at = Step::PhotoCover;
+                Next::Need(Self::native_op(json!({
+                    "op": "coverPhoto",
+                    "path": self.path,
+                    "id": self.id,
+                    "cover": indexes,
+                })))
+            }
+            (Step::PhotoCover, got) => {
+                let Some(value) = Self::native_json(got) else {
+                    return self.unreadable(app);
+                };
+                if value.get("ok").and_then(serde_json::Value::as_bool) != Some(true) {
+                    return self.unreadable(app);
+                }
+                let (Some(path), Some(kind)) = (
+                    value.get("path").and_then(serde_json::Value::as_str),
+                    value.get("type").and_then(serde_json::Value::as_str),
+                ) else {
+                    return self.unreadable(app);
+                };
+                self.covered_path = path.to_string();
+                self.covered_mime = if kind == "jpeg" { "image/jpeg".into() } else { "image/png".into() };
+                self.at = Step::ReadingCover;
+                Next::Need(Need::Storage("fs.readFile", json!({ "path": self.covered_path })))
             }
             (Step::Reading, Got::Storage(Ok(value))) => {
                 let bytes = value
@@ -101,7 +352,42 @@ impl Flow for Upload {
                 self.at = Step::Posting;
                 Next::Need(upload_need(&self.boundary, &self.name, &self.mime, &bytes))
             }
-            (Step::Reading, Got::Storage(Err(_))) => self.fail_key(app, UPLOAD_FAILED_TITLE, UPLOAD_FAILED_BODY),
+            (Step::ReadingText, Got::Storage(Ok(value))) => {
+                let bytes = value
+                    .get("base64")
+                    .and_then(serde_json::Value::as_str)
+                    .and_then(exact_runner::agent::unbase64)
+                    .unwrap_or_default();
+                if bytes.is_empty() {
+                    return self.fail_key(app, UPLOAD_EMPTY_TITLE, UPLOAD_EMPTY_BODY);
+                }
+                if bytes.len() as f64 > MAX_ATTACHMENT_BYTES {
+                    return self.fail_key(app, UPLOAD_TOO_BIG_TITLE, UPLOAD_TOO_BIG_BODY);
+                }
+                let text = String::from_utf8_lossy(&bytes);
+                let masked = mask_resident_numbers(&text, now);
+                self.at = Step::Posting;
+                if masked.found {
+                    Next::Need(upload_need(&self.boundary, &self.name, &self.mime, masked.text.as_bytes()))
+                } else {
+                    Next::Need(upload_need(&self.boundary, &self.name, &self.mime, &bytes))
+                }
+            }
+            (Step::ReadingCover, Got::Storage(Ok(value))) => {
+                let bytes = value
+                    .get("base64")
+                    .and_then(serde_json::Value::as_str)
+                    .and_then(exact_runner::agent::unbase64)
+                    .unwrap_or_default();
+                if bytes.is_empty() {
+                    return self.fail_key(app, UPLOAD_FAILED_TITLE, UPLOAD_FAILED_BODY);
+                }
+                self.at = Step::Posting;
+                Next::Need(upload_need(&self.boundary, &self.name, &self.covered_mime, &bytes))
+            }
+            (Step::Reading, Got::Storage(Err(_))) | (Step::ReadingText, Got::Storage(Err(_))) | (Step::ReadingCover, Got::Storage(Err(_))) => {
+                self.fail_key(app, UPLOAD_FAILED_TITLE, UPLOAD_FAILED_BODY)
+            }
             (Step::Posting, Got::Api(result)) => match data_of(Got::Api(result)) {
                 Ok(Some(body)) => {
                     let id = body.get("id").and_then(serde_json::Value::as_str).unwrap_or_default().to_string();
@@ -111,11 +397,50 @@ impl Flow for Upload {
                     let name = body.get("name").and_then(serde_json::Value::as_str).unwrap_or(self.name.as_str()).to_string();
                     let kind = body.get("kind").and_then(serde_json::Value::as_str).unwrap_or_default().to_string();
                     let size = body.get("sizeBytes").and_then(serde_json::Value::as_f64).unwrap_or(self.size);
-                    self.reply(true, id, name, kind, size, String::new(), String::new())
+                    let done = self.shape_value(true, id, name, kind, size, String::new(), String::new());
+                    let reply = Reply::Answer(Ok(done.clone().to_value()));
+                    self.cleanup_with(reply, done)
                 }
-                Ok(None) => self.fail_key(app, UPLOAD_FAILED_TITLE, UPLOAD_FAILED_BODY),
-                Err(failure) => self.failure(app, &failure),
+                Ok(None) => {
+                    let done = self.shape_value(
+                        false,
+                        String::new(),
+                        self.name.clone(),
+                        String::new(),
+                        self.size,
+                        app_text(app, UPLOAD_FAILED_TITLE, &[]),
+                        app_text(app, UPLOAD_FAILED_BODY, &[]),
+                    );
+                    let reply = Reply::Answer(Ok(done.clone().to_value()));
+                    self.cleanup_with(reply, done)
+                }
+                Err(failure) => {
+                    let reason = failure.details.as_ref().and_then(|d| d.get("reason")).and_then(serde_json::Value::as_str);
+                    let (title, body) = match failure.status {
+                        415 => (UPLOAD_UNSUPPORTED_TITLE, UPLOAD_UNSUPPORTED_BODY),
+                        413 if reason == Some("UPLOAD_QUOTA") => (UPLOAD_QUOTA_TITLE, UPLOAD_QUOTA_BODY),
+                        413 => (UPLOAD_TOO_BIG_TITLE, UPLOAD_TOO_BIG_BODY),
+                        400 => (UPLOAD_EMPTY_TITLE, UPLOAD_EMPTY_BODY),
+                        422 if failure.code == "UNREADABLE_SOURCE" => ("files.unreadable.title", "files.unreadable.body"),
+                        _ => (UPLOAD_FAILED_TITLE, UPLOAD_FAILED_BODY),
+                    };
+                    let done = self.shape_value(
+                        false,
+                        String::new(),
+                        self.name.clone(),
+                        String::new(),
+                        self.size,
+                        app_text(app, title, &[]),
+                        app_text(app, body, &[]),
+                    );
+                    let reply = Reply::Answer(Ok(done.clone().to_value()));
+                    self.cleanup_with(reply, done)
+                }
             },
+            (Step::Cleanup, _) => {
+                let fallback = self.shape_value(false, String::new(), self.name.clone(), String::new(), self.size, String::new(), String::new());
+                Next::Done(Reply::Answer(Ok(self.final_reply.take().unwrap_or(fallback).to_value())))
+            }
             _ => self.fail_key(app, UPLOAD_FAILED_TITLE, UPLOAD_FAILED_BODY),
         }
     }
@@ -253,5 +578,307 @@ mod tests {
         assert_eq!(title(&failure(413, Some("UPLOAD_QUOTA"))), "파일을 더 올릴 수 없어요");
         assert_eq!(title(&failure(400, None)), "파일을 올리지 못했어요");
         assert_eq!(title(&failure(500, None)), "파일을 올리지 못했어요");
+    }
+}
+
+#[cfg(test)]
+mod scan_tests {
+    use super::*;
+    use crate::shared::testing::{reply, store};
+
+    fn app() -> App {
+        App::new(
+            "https://api.test/api/v1",
+            |_| "key".to_string(),
+            crate::shared::infra::expo::Expo {
+                project_id: "p".into(),
+                development: true,
+            },
+        )
+    }
+
+    fn native(value: serde_json::Value) -> Got {
+        Got::Native(Outcome::Response(exact_runner::Response {
+            status: 200,
+            headers: vec![],
+            body: value.to_string().into_bytes(),
+        }))
+    }
+
+    fn storage(bytes: &[u8]) -> Got {
+        Got::Storage(Ok(json!({ "base64": exact_runner::agent::base64(bytes) })))
+    }
+
+    fn api_bytes(next: Next) -> (String, Vec<u8>) {
+        match next {
+            Next::Need(need) => (
+                crate::features::code::api::path_of(&need).unwrap_or_default().to_string(),
+                crate::features::code::api::body_of(&need).unwrap_or_default().to_vec(),
+            ),
+            _ => panic!("expected an API request"),
+        }
+    }
+
+    fn body_text(bytes: &[u8]) -> String {
+        String::from_utf8_lossy(bytes).to_string()
+    }
+
+    #[test]
+    fn a_word_file_is_refused_before_any_request() {
+        let mut app = app();
+        let mut store = store(&[]);
+        let mut upload = Upload::new(
+            "app:/tmp/picked/1.docx",
+            "a.docx",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            3.0,
+            "B".into(),
+        );
+        match upload.step(&mut app, &mut store, 0.0, Got::Start) {
+            Next::Done(Reply::Answer(Ok(value))) => {
+                let shape = shapes::CodeUpload::from_value(&value).unwrap();
+                assert!(!shape.ok);
+                assert_eq!(shape.error_body, "Code에서는 Word 파일을 읽을 수 없어요. PDF, 사진, 텍스트 파일로 올려 주세요.");
+            }
+            _ => panic!("expected a refusal"),
+        }
+    }
+
+    #[test]
+    fn a_text_file_with_a_number_uploads_the_masked_text_under_the_same_name() {
+        let mut app = app();
+        let mut store = store(&[]);
+        let mut upload = Upload::new("app:/tmp/picked/1.txt", "a.txt", "text/plain", 30.0, "B".into());
+        let _ = upload.step(&mut app, &mut store, 1_797_916_800_000.0, Got::Start);
+        let original = "주민번호 900101-1234567".as_bytes();
+        let next = upload.step(&mut app, &mut store, 1_797_916_800_000.0, storage(original));
+        let (path, body) = api_bytes(next);
+        let text = body_text(&body);
+        assert_eq!(path, "code/attachments");
+        assert!(text.contains("a.txt"));
+        assert!(text.contains("주민번호 900101-1******"));
+        assert!(!text.contains("1234567"));
+    }
+
+    #[test]
+    fn a_readable_pdf_without_a_number_uploads_the_pdf() {
+        let mut app = app();
+        let mut store = store(&[]);
+        let mut upload = Upload::new("app:/tmp/picked/1.pdf", "a.pdf", "application/pdf", 3.0, "B".into());
+        let _ = upload.step(&mut app, &mut store, 0.0, Got::Start);
+        let next = upload.step(
+            &mut app,
+            &mut store,
+            0.0,
+            native(json!({
+                "ok": true,
+                "pageCount": 1,
+                "pages": [{"index": 0, "chars": 100, "picture": false, "text": "회의록"}],
+            })),
+        );
+        assert!(matches!(next, Next::Need(Need::Storage("fs.readFile", _))));
+        let pdf = b"%PDF-1.4 made up";
+        let next = upload.step(&mut app, &mut store, 0.0, storage(pdf));
+        let (_, body) = api_bytes(next);
+        assert!(body.windows(pdf.len()).any(|window| window == pdf));
+    }
+
+    #[test]
+    fn a_readable_pdf_with_a_picture_number_uploads_text_and_never_the_pdf() {
+        let mut app = app();
+        let mut store = store(&[]);
+        let mut upload = Upload::new("app:/tmp/picked/1.pdf", "a.pdf", "application/pdf", 3.0, "B".into());
+        let _ = upload.step(&mut app, &mut store, 1_797_916_800_000.0, Got::Start);
+        let next = upload.step(
+            &mut app,
+            &mut store,
+            1_797_916_800_000.0,
+            native(json!({
+                "ok": true,
+                "pageCount": 1,
+                "pages": [{"index": 0, "chars": 100, "picture": true, "text": "회의록"}],
+            })),
+        );
+        assert!(matches!(next, Next::Need(Need::Native(_))));
+        let next = upload.step(
+            &mut app,
+            &mut store,
+            1_797_916_800_000.0,
+            native(json!({
+                "ok": true,
+                "scan": false,
+                "pageCount": 1,
+                "pages": [{"index": 0, "chars": 100, "picture": true, "scanned": false, "blank": false, "text": "주민번호 900101-1234567"}],
+            })),
+        );
+        let (_, body) = api_bytes(next);
+        let text = body_text(&body);
+        assert!(text.contains("a.txt"));
+        assert!(text.contains("주민번호 900101-1******"));
+        assert!(!text.contains("%PDF"));
+        assert!(!text.contains("1234567"));
+    }
+
+    #[test]
+    fn a_readable_pdf_with_a_picture_without_a_number_stays_a_pdf() {
+        let mut app = app();
+        let mut store = store(&[]);
+        let mut upload = Upload::new("app:/tmp/picked/1.pdf", "a.pdf", "application/pdf", 3.0, "B".into());
+        let _ = upload.step(&mut app, &mut store, 0.0, Got::Start);
+        let _ = upload.step(
+            &mut app,
+            &mut store,
+            0.0,
+            native(json!({
+                "ok": true,
+                "pageCount": 1,
+                "pages": [{"index": 0, "chars": 100, "picture": true, "text": "회의록"}],
+            })),
+        );
+        let next = upload.step(
+            &mut app,
+            &mut store,
+            0.0,
+            native(json!({
+                "ok": true,
+                "scan": false,
+                "pageCount": 1,
+                "pages": [{"index": 0, "chars": 100, "picture": true, "scanned": false, "blank": false, "text": "회의록"}],
+            })),
+        );
+        assert!(matches!(next, Next::Need(Need::Storage("fs.readFile", _))));
+    }
+
+    #[test]
+    fn a_scan_without_a_number_still_uploads_text() {
+        let mut app = app();
+        let mut store = store(&[]);
+        let mut upload = Upload::new("app:/tmp/picked/1.pdf", "a.pdf", "application/pdf", 3.0, "B".into());
+        let _ = upload.step(&mut app, &mut store, 0.0, Got::Start);
+        let _ = upload.step(
+            &mut app,
+            &mut store,
+            0.0,
+            native(json!({
+                "ok": true,
+                "pageCount": 1,
+                "pages": [{"index": 0, "chars": 0, "picture": true, "text": ""}],
+            })),
+        );
+        let next = upload.step(
+            &mut app,
+            &mut store,
+            0.0,
+            native(json!({
+                "ok": true,
+                "scan": true,
+                "pageCount": 1,
+                "pages": [{"index": 0, "chars": 0, "picture": true, "scanned": true, "blank": false, "text": "회의록"}],
+            })),
+        );
+        let (_, body) = api_bytes(next);
+        let text = body_text(&body);
+        assert!(text.contains("a.txt"));
+        assert!(!text.contains("%PDF"));
+    }
+
+    #[test]
+    fn a_blank_page_between_text_pages_is_not_a_scan() {
+        let mut app = app();
+        let mut store = store(&[]);
+        let mut upload = Upload::new("app:/tmp/picked/1.pdf", "a.pdf", "application/pdf", 3.0, "B".into());
+        let _ = upload.step(&mut app, &mut store, 0.0, Got::Start);
+        let _ = upload.step(
+            &mut app,
+            &mut store,
+            0.0,
+            native(json!({
+                "ok": true,
+                "pageCount": 3,
+                "pages": [
+                    {"index": 0, "chars": 100, "picture": false, "text": "가"},
+                    {"index": 1, "chars": 0, "picture": false, "text": ""},
+                    {"index": 2, "chars": 100, "picture": false, "text": "나"}
+                ],
+            })),
+        );
+        let next = upload.step(
+            &mut app,
+            &mut store,
+            0.0,
+            native(json!({
+                "ok": true,
+                "scan": false,
+                "pageCount": 3,
+                "pages": [
+                    {"index": 0, "chars": 100, "picture": false, "scanned": false, "blank": false, "text": "가"},
+                    {"index": 1, "chars": 0, "picture": false, "scanned": false, "blank": true, "text": ""},
+                    {"index": 2, "chars": 100, "picture": false, "scanned": false, "blank": false, "text": "나"}
+                ],
+            })),
+        );
+        assert!(matches!(next, Next::Need(Need::Storage("fs.readFile", _))));
+    }
+
+    #[test]
+    fn a_photo_with_a_number_uploads_only_the_covered_pixels() {
+        let mut app = app();
+        let mut store = store(&[]);
+        let mut upload = Upload::new("app:/tmp/picked/1.png", "a.png", "image/png", 3.0, "B".into());
+        let _ = upload.step(&mut app, &mut store, 1_797_916_800_000.0, Got::Start);
+        let next = upload.step(
+            &mut app,
+            &mut store,
+            1_797_916_800_000.0,
+            native(json!({
+                "ok": true,
+                "pieces": [
+                    {"index": 0, "text": "주민등록번호 900101-1234567", "box": [0.1, 0.6, 0.4, 0.1]}
+                ],
+                "width": 100,
+                "height": 100,
+            })),
+        );
+        let Next::Need(Need::Native(request)) = next else {
+            panic!("expected coverPhoto")
+        };
+        let call: serde_json::Value = serde_json::from_slice(&request.body).unwrap();
+        assert_eq!(call["op"], "coverPhoto");
+        assert_eq!(call["cover"], json!([0]));
+        let next = upload.step(
+            &mut app,
+            &mut store,
+            1_797_916_800_000.0,
+            native(json!({"ok": true, "path": "app:/tmp/picked/cover-1.png", "type": "png", "width": 100, "height": 100})),
+        );
+        assert!(matches!(next, Next::Need(Need::Storage("fs.readFile", _))));
+        let covered = b"COVERED PIXELS";
+        let next = upload.step(&mut app, &mut store, 1_797_916_800_000.0, storage(covered));
+        let (_, body) = api_bytes(next);
+        assert!(body.windows(covered.len()).any(|window| window == covered));
+    }
+
+    #[test]
+    fn a_photo_without_a_number_uploads_the_original() {
+        let mut app = app();
+        let mut store = store(&[]);
+        let mut upload = Upload::new("app:/tmp/picked/1.png", "a.png", "image/png", 3.0, "B".into());
+        let _ = upload.step(&mut app, &mut store, 0.0, Got::Start);
+        let next = upload.step(
+            &mut app,
+            &mut store,
+            0.0,
+            native(json!({
+                "ok": true,
+                "pieces": [{"index": 0, "text": "회의록", "box": [0.1, 0.6, 0.4, 0.1]}],
+                "width": 100,
+                "height": 100,
+            })),
+        );
+        assert!(matches!(next, Next::Need(Need::Storage("fs.readFile", _))));
+        let original = b"ORIGINAL PIXELS";
+        let next = upload.step(&mut app, &mut store, 0.0, storage(original));
+        let (_, body) = api_bytes(next);
+        assert!(body.windows(original.len()).any(|window| window == original));
     }
 }

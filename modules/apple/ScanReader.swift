@@ -69,6 +69,7 @@ enum ScanReaderCore {
 
     static func readPDF(
         url: URL,
+        extraPictures: Bool,
         onPages: (Int, Int) -> Void,
         onProgress: (Int, Int) -> Void,
         shouldCancel: () -> Bool
@@ -92,17 +93,19 @@ enum ScanReaderCore {
                 )
             }
         }
-        let candidates = pages.filter { $0.chars < minReadableChars }
-        onPages(document.pageCount, candidates.count)
-        if candidates.count > maxVisionPages {
-            throw ScanFailure.pageLimit(pageCount: document.pageCount, candidates: candidates.count)
+        let vision = pages.indices.filter {
+            pages[$0].chars < minReadableChars || (extraPictures && pages[$0].picture)
+        }
+        onPages(document.pageCount, vision.count)
+        if vision.count > maxVisionPages {
+            throw ScanFailure.pageLimit(pageCount: document.pageCount, candidates: vision.count)
         }
         var scan = false
         var visionIndex = 0
-        for index in pages.indices where pages[index].chars < minReadableChars {
+        for index in vision {
             if shouldCancel() { throw ScanFailure.cancelled }
             visionIndex += 1
-            onProgress(visionIndex, candidates.count)
+            onProgress(visionIndex, vision.count)
             try autoreleasepool {
                 guard let page = document.page(at: pages[index].index), let image = render(page) else {
                     throw ScanFailure.read
@@ -120,17 +123,26 @@ enum ScanReaderCore {
                     }
                 }
                 let found = best.contains { !isWhitespaceOnly($0.text) }
-                let blank = !found && !pages[index].picture
-                pages[index].blank = blank
-                pages[index].scanned = !blank
                 let pdfText = pages[index].text
-                if found {
-                    pages[index].text = readableCount(pdfText) == 0 ? bestText : pdfText + "\n" + bestText
-                } else {
-                    pages[index].text = pdfText
-                }
-                if pages[index].scanned {
-                    scan = true
+                if pages[index].chars < minReadableChars {
+                    let blank = !found && !pages[index].picture
+                    pages[index].blank = blank
+                    pages[index].scanned = !blank
+                    if found {
+                        pages[index].text = readableCount(pdfText) == 0 ? bestText : pdfText + "\n" + bestText
+                    } else {
+                        pages[index].text = pdfText
+                    }
+                    if pages[index].scanned {
+                        scan = true
+                    }
+                } else if found {
+                    let extra = bestText
+                        .split(separator: "\n")
+                        .map(String.init)
+                        .filter { !pdfText.contains($0) }
+                        .joined(separator: "\n")
+                    pages[index].text = extra.isEmpty ? pdfText : pdfText + "\n" + extra
                 }
             }
         }
@@ -638,6 +650,7 @@ final class ScanReader {
             do {
                 let scanned = try ScanReaderCore.readPDF(
                     url: url,
+                    extraPictures: (request["code"] as? Bool) == true,
                     onPages: { pageCount, candidates in
                         self.state.sync {
                             guard self.jobs[key]?.id == id else { return }
@@ -895,7 +908,7 @@ final class ScanReader {
 
     private func deleteTemp(_ request: [String: Any], _ reply: ExactReply) {
         guard let path = request["path"] as? String,
-              (path.hasPrefix("app:/tmp/upload-") || path.hasPrefix("app:/tmp/cover-")),
+              (path.hasPrefix("app:/tmp/upload-") || path.hasPrefix("app:/tmp/cover-") || path.hasPrefix("app:/tmp/picked/cover-")),
               let url = context.file(path)
         else {
             reply.fail("path")
@@ -1086,10 +1099,13 @@ final class ScanReader {
             return
         }
         let type = ScanReaderCore.outputType(source.type)
-        let outputPath = "app:/tmp/cover-\(UUID().uuidString).\(type.ext)"
-        guard let outputURL = context.file(outputPath),
-              let destination = CGImageDestinationCreateWithURL(outputURL as CFURL, type.uti as CFString, 1, nil)
-        else {
+        let outputPath = "app:/tmp/picked/cover-\(UUID().uuidString).\(type.ext)"
+        guard let outputURL = context.file(outputPath) else {
+            send(reply, ["ok": false, "error": "read"])
+            return
+        }
+        try? FileManager.default.createDirectory(at: outputURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        guard let destination = CGImageDestinationCreateWithURL(outputURL as CFURL, type.uti as CFString, 1, nil) else {
             send(reply, ["ok": false, "error": "read"])
             return
         }

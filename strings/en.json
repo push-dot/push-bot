@@ -1393,6 +1393,7 @@
   "code.attachments.tooBig": "You can send up to 25MB at a time. Shrink the files and try again.",
   "code.attachments.inUse": "This file was already used in another message. Upload it again.",
   "code.upload.unsupportedTitle": "This file can't be uploaded",
+  "code.upload.wordBody": "Code can't read Word files. Upload a PDF, a photo, or a text file.",
   "code.upload.unsupportedBody": "You can upload PNG, JPG, GIF, WEBP, PDF, and text files.",
   "code.upload.tooBigTitle": "You can upload up to 10MB",
   "code.upload.tooBigBody": "Shrink the file and try again.",
