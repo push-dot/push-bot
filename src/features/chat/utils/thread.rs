@@ -34,7 +34,7 @@ pub fn awaiting_text(language: &str, awaiting: Awaiting) -> String {
     }
 }
 
-fn unread_file(_language: &str, attachment: &Attachment) -> UnreadFile {
+fn unread_file(attachment: &Attachment) -> UnreadFile {
     let reason = match attachment.unread_reason.as_deref() {
         None => "",
         Some("CONSENT_REQUIRED") => "CONSENT_REQUIRED",
@@ -606,13 +606,16 @@ fn row_of(language: &str, item: &ChatItem, ctx: &CardContext) -> Option<ChatRow>
         }
     }
     Some(match item {
-        ChatItem::User { id, text, chips, attachments } => ChatRow {
-            text: text.clone(),
-            marked: plain_line(text),
-            label: chips.iter().flatten().map(|c| display_name(c)).collect::<Vec<_>>().join(", "),
-            files: attachments.iter().map(|a| unread_file(language, a)).collect(),
-            ..ChatRow::new(id, RowKind::User)
-        },
+        ChatItem::User { id, text, chips, attachments } => {
+            let unread = attachments.iter().any(|a| a.unread_reason.is_some());
+            ChatRow {
+                text: text.clone(),
+                marked: plain_line(text),
+                label: chips.iter().flatten().map(|c| display_name(c)).collect::<Vec<_>>().join(", "),
+                files: if unread { attachments.iter().map(unread_file).collect() } else { vec![] },
+                ..ChatRow::new(id, RowKind::User)
+            }
+        }
         ChatItem::AgentText {
             id,
             text,

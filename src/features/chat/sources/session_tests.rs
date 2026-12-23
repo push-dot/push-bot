@@ -2395,3 +2395,92 @@ fn a_turn_without_a_file_does_not_read_the_transcript_again() {
     push(&mut w, id, status(204));
     assert_eq!(w.paths().iter().filter(|p| p.contains("/transcript")).count(), 1, "only the first read");
 }
+
+#[test]
+fn an_older_unread_turn_does_not_mark_a_newer_bubble_with_the_same_text() {
+    let mut w = world(|_| empty());
+    thread(&mut w, "b1", 0.0);
+    let s = w.app.chat().sessions.of("b1");
+    for id in ["local-1", "local-2"] {
+        s.state.items.push(crate::features::chat::ChatItem::User {
+            id: id.into(),
+            text: "같은 말".into(),
+            chips: None,
+            attachments: vec![],
+        });
+    }
+    let page = crate::features::chat::api::transcript(&json!({
+        "data": [
+            { "id": "t2", "status": "DONE", "createdAt": AT, "user": { "messageId": "m2", "text": "같은 말", "attachments": [] }, "answer": null, "events": [], "assistant": null },
+            { "id": "t1", "status": "DONE", "createdAt": AT, "user": { "messageId": "m1", "text": "같은 말", "attachments": [{ "kind": "file", "id": "f1", "title": "이력서.pdf", "unreadReason": "CONSENT_REQUIRED" }] }, "answer": null, "events": [], "assistant": null }
+        ],
+        "page": { "nextCursor": null, "hasMore": false },
+        "live": null
+    }))
+    .expect("a transcript");
+    s.apply_unread(&page.turns);
+    let reason = |item: &crate::features::chat::ChatItem| match item {
+        crate::features::chat::ChatItem::User { attachments, .. } => attachments.first().and_then(|a| a.unread_reason.clone()),
+        _ => None,
+    };
+    assert_eq!(reason(&s.state.items[0]).as_deref(), Some("CONSENT_REQUIRED"), "the older bubble");
+    assert_eq!(reason(&s.state.items[1]), None, "the newer bubble");
+}
+
+#[test]
+fn a_resumed_file_turn_reads_the_transcript_once() {
+    let reads = Rc::new(RefCell::new(0));
+    let seen = reads.clone();
+    let mut w = world(move |r| {
+        if r.url.contains("/transcript") {
+            *seen.borrow_mut() += 1;
+            if *seen.borrow() == 1 {
+                page(vec![], None, Json::Null)
+            } else {
+                page(vec![unread_turn()], None, Json::Null)
+            }
+        } else {
+            empty()
+        }
+    });
+    thread(&mut w, "b1", 0.0);
+    {
+        let s = w.app.chat().sessions.of("b1");
+        s.state.link = crate::features::chat::Link::Resume {
+            turn: Some("t1".into()),
+            seq: 1.0,
+            retries: 0,
+            delay_ms: 0.0,
+            refresh: false,
+        };
+        s.unread_file_turn = true;
+    }
+    let id = thread(&mut w, "b1", 1.0);
+    assert_eq!(streams(&w).len(), 1);
+    push(&mut w, id, status(204));
+    assert_eq!(*reads.borrow(), 2, "one read when the resumed stream ends");
+    assert!(!w.app.chat().sessions.of("b1").unread_file_turn);
+}
+
+#[test]
+fn a_file_send_refused_before_acceptance_reads_nothing_more() {
+    let mut w = world(|r| {
+        if r.url.contains("/sources") {
+            reply(201, json!({ "data": { "id": "s9" } }))
+        } else {
+            empty()
+        }
+    });
+    thread(&mut w, "b1", 0.0);
+    stage_file(&mut w, "b1");
+    send(&mut w, "b1", "봐 줘");
+    let id = thread(&mut w, "b1", 1.0);
+    assert_eq!(streams(&w).len(), 1);
+    push(
+        &mut w,
+        id,
+        reply(403, json!({ "error": { "code": "CONSENT_REQUIRED", "message": "consent", "details": {} } })),
+    );
+    assert_eq!(w.paths().iter().filter(|p| p.contains("/transcript")).count(), 1, "only the first read");
+    assert!(!w.app.chat().sessions.of("b1").unread_file_turn);
+}

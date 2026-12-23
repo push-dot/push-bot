@@ -486,10 +486,6 @@ impl ChatFlow for Thread {
                     Got::Ended(outcome) => {
                         let (status, error_kind) = outcome_diag(&outcome);
                         let fresh_key = idempotency_conflict(&outcome);
-                        let read_unread = sent
-                            && body
-                                .as_ref()
-                                .is_some_and(|b| b.file.is_some() || b.attachments.iter().any(|(kind, _)| kind == "file"));
                         if current {
                             let s = app.chat().sessions.of(&bot);
                             if sent && resent && local.as_ref().is_some_and(|id| !s.accepted.contains(id)) {
@@ -520,6 +516,8 @@ impl ChatFlow for Thread {
                                     }
                                 }
                             }
+                            let read_unread = s.unread_file_turn;
+                            s.unread_file_turn = false;
                             flush_sends(app, &bot);
                             if read_unread {
                                 self.at = Step::AfterFile;

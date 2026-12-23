@@ -87,6 +87,7 @@ pub struct Session {
     pub retry_key: Option<String>,
     pub failed_sends: Vec<FailedSend>,
     pub sending: Option<Outgoing>,
+    pub unread_file_turn: bool,
     pub sending_id: String,
     pub sending_key: String,
     pub sending_started: bool,
@@ -130,6 +131,7 @@ impl Session {
             retry_key: None,
             failed_sends: vec![],
             sending: None,
+            unread_file_turn: false,
             sending_id: String::new(),
             sending_key: String::new(),
             sending_started: false,
@@ -337,6 +339,9 @@ impl Session {
         self.accepted.insert(local.into());
         self.failed_sends.retain(|failed| failed.id != local);
         if self.sending_id == local {
+            if let Some(body) = &self.sending {
+                self.unread_file_turn = body.file.is_some() || body.attachments.iter().any(|(kind, _)| kind == "file");
+            }
             self.sending = None;
             self.sending_accept_at = 0.0;
             self.sending_retry = false;
@@ -358,6 +363,7 @@ impl Session {
         let Some(body) = self.sending.take() else {
             return;
         };
+        self.unread_file_turn = false;
         let id = self.sending_id.clone();
         if !self.failed_sends.iter().any(|failed| failed.id == id) {
             self.failed_sends.push(FailedSend {
@@ -512,25 +518,32 @@ impl Session {
 
     pub fn apply_unread(&mut self, turns: &[Turn]) {
         let mut applied = false;
+        let mut used = vec![false; self.state.items.len()];
         for turn in turns {
             let Some(user) = turn.user.as_ref() else {
                 continue;
             };
-            if !user.attachments.iter().any(|a| a.unread_reason.is_some()) {
-                continue;
-            }
-            let at = self
+            let by_id = self
                 .state
                 .items
                 .iter()
-                .rposition(|item| matches!(item, ChatItem::User { id, .. } if id == &user.message_id))
-                .or_else(|| {
-                    self.state
-                        .items
-                        .iter()
-                        .rposition(|item| matches!(item, ChatItem::User { text, .. } if text == &user.text))
-                });
-            if let Some(ChatItem::User { attachments, .. }) = at.and_then(|at| self.state.items.get_mut(at)) {
+                .enumerate()
+                .rposition(|(at, item)| !used[at] && matches!(item, ChatItem::User { id, .. } if id == &user.message_id));
+            let at = by_id.or_else(|| {
+                self.state
+                    .items
+                    .iter()
+                    .enumerate()
+                    .rposition(|(at, item)| !used[at] && matches!(item, ChatItem::User { id, text, .. } if id.starts_with("local-") && text == &user.text))
+            });
+            let Some(at) = at else {
+                continue;
+            };
+            used[at] = true;
+            if !user.attachments.iter().any(|a| a.unread_reason.is_some()) {
+                continue;
+            }
+            if let ChatItem::User { attachments, .. } = &mut self.state.items[at] {
                 *attachments = user.attachments.clone();
                 applied = true;
             }

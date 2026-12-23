@@ -167,6 +167,33 @@ component BotBlockView
             column flex=1 min-width=0
               RichText(line=l, size="b1", weight=400, color=color, linkColor=linkColor, xl=xl, opacity=1)
 
+component UserBubbleBody
+  props
+    row: ChatRow
+    xl: bool
+    ink: string
+    chipInk: string
+    openNotice: action
+  view
+    column
+      column testId=`user-text-${row.id}`
+        RichText(line=row.marked, size="user", weight=400, color=ink, linkColor=ink, xl=xl, opacity=1)
+      if row.files.length > 0
+        for f, i in row.files key=f.id
+          column margin-top=8 padding="8px 10px" border-radius=12 background-color="push.bubbleChipFill" testId=`user-file-${row.id}-${i}`
+            row align-items="center" gap=6
+              image "symbol:document" color=chipInk font-size=16 aria-hidden=true
+              text keepWords(f.title) class=c1 font-weight=600 line-height="1.4375rem" color=chipInk flex-shrink=1 min-width=0 aria-label=keepWords(f.title) testId=`user-file-title-${row.id}-${i}`
+            if f.reason != ""
+              text unreadText(f.reason) class=c1 line-height="1.25rem" color=chipInk margin-top=6 aria-label=unreadText(f.reason) testId=`user-file-reason-${row.id}-${i}`
+              if f.notice
+                button press=openNotice(f.updated) min-height=32 margin-top=8 padding="0 12px" border-radius=16 background-color="push.t1" testId=`user-file-notice-${row.id}-${i}`
+                  text t("chat.unread.notice") class=c1 font-weight=600 color="push.bg"
+      else if row.label != ""
+        row align-items="center" gap=6 margin-top=8 padding="8px 10px" border-radius=12 background-color="push.bubbleChipFill" testId=`user-chip-${row.id}`
+          image "symbol:document" color=chipInk font-size=16 aria-hidden=true
+          text keepWords(row.label) class=c1 font-weight=600 line-height="1.4375rem" color=chipInk flex-shrink=1 min-width=0
+
 component UserBubble
   props
     row: ChatRow
@@ -178,25 +205,12 @@ component UserBubble
     openNotice: action
   view
     row justify-content="flex-end" testId=`row-${row.id}`
-      column max-width="calc(82% + 30px)" padding="11px 15px" box-sizing="border-box" class=radiusLg background-color=bubble animation=bubbleMotion(live) transform-origin="right bottom" aria-label=(row.label == "" ? row.text : `${row.text} ${row.label}`) testId=`user-${row.id}`
-        column
-          column testId=`user-text-${row.id}`
-            RichText(line=row.marked, size="user", weight=400, color=ink, linkColor=ink, xl=xl, opacity=1)
-          if row.files.length > 0
-            for f, i in row.files key=f.id
-              column margin-top=8 padding="8px 10px" border-radius=12 background-color="push.bubbleChipFill" testId=`user-file-${row.id}-${i}`
-                row align-items="center" gap=6
-                  image "symbol:document" color=chipInk font-size=16 aria-hidden=true
-                  text keepWords(f.title) class=c1 font-weight=600 line-height="1.4375rem" color=chipInk flex-shrink=1 min-width=0 testId=`user-file-title-${row.id}-${i}`
-                if f.reason != ""
-                  text unreadText(f.reason) class=c1 line-height="1.25rem" color=chipInk margin-top=6 testId=`user-file-reason-${row.id}-${i}`
-                  if f.notice
-                    button press=openNotice(f.updated) min-height=32 margin-top=8 padding="0 12px" border-radius=16 background-color="push.t1" testId=`user-file-notice-${row.id}-${i}`
-                      text t("chat.unread.notice") class=c1 font-weight=600 color="push.bg"
-          else if row.label != ""
-            row align-items="center" gap=6 margin-top=8 padding="8px 10px" border-radius=12 background-color="push.bubbleChipFill" testId=`user-chip-${row.id}`
-              image "symbol:document" color=chipInk font-size=16 aria-hidden=true
-              text keepWords(row.label) class=c1 font-weight=600 line-height="1.4375rem" color=chipInk flex-shrink=1 min-width=0
+      if row.files.length > 0
+        column max-width="calc(82% + 30px)" padding="11px 15px" box-sizing="border-box" class=radiusLg background-color=bubble animation=bubbleMotion(live) transform-origin="right bottom" testId=`user-${row.id}`
+          UserBubbleBody(row=row, xl=xl, ink=ink, chipInk=chipInk, openNotice=openNotice)
+      else
+        column max-width="calc(82% + 30px)" padding="11px 15px" box-sizing="border-box" class=radiusLg background-color=bubble animation=bubbleMotion(live) transform-origin="right bottom" aria-label=(row.label == "" ? row.text : `${row.text} ${row.label}`) testId=`user-${row.id}`
+          UserBubbleBody(row=row, xl=xl, ink=ink, chipInk=chipInk, openNotice=openNotice)
 
 component SendingUserBubble
   props
