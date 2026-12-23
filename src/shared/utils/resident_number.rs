@@ -243,24 +243,46 @@ fn has_digit(piece: &TextPiece) -> bool {
     piece.text.chars().any(|ch| ch.is_ascii_digit())
 }
 
+fn is_separator(piece: &TextPiece) -> bool {
+    let text = piece.text.trim();
+    !text.is_empty()
+        && text
+            .chars()
+            .all(|ch| matches!(ch, '-' | '.' | '\u{2010}' | '\u{2011}' | '\u{2013}' | ' ' | '\t' | '\u{00A0}'))
+}
+
 pub fn pieces_with_numbers(pieces: &[TextPiece], now_ms: f64) -> Vec<usize> {
-    let mut found = Vec::new();
+    let mut lines: Vec<Vec<&TextPiece>> = Vec::new();
     for piece in pieces {
-        if mask_resident_numbers(&piece.text, now_ms).found && !found.contains(&piece.index) {
-            found.push(piece.index);
+        if let Some(line) = lines.iter_mut().find(|line| line.iter().any(|other| same_line(other, piece))) {
+            line.push(piece);
+        } else {
+            lines.push(vec![piece]);
         }
     }
-    for pair in pieces.windows(2) {
-        if !same_line(&pair[0], &pair[1]) {
-            continue;
-        }
-        let joined = format!("{} {}", pair[0].text.trim_end(), pair[1].text.trim_start());
-        if !mask_resident_numbers(&joined, now_ms).found {
-            continue;
-        }
-        for piece in pair {
-            if has_digit(piece) && !found.contains(&piece.index) {
-                found.push(piece.index);
+    lines.sort_by(|a, b| b[0].y.partial_cmp(&a[0].y).unwrap_or(std::cmp::Ordering::Equal));
+    let mut found = Vec::new();
+    for line in &mut lines {
+        line.sort_by(|a, b| a.x.partial_cmp(&b.x).unwrap_or(std::cmp::Ordering::Equal));
+        for start in 0..line.len() {
+            for len in 1..=3 {
+                let Some(window) = line.get(start..start + len) else {
+                    continue;
+                };
+                let joined = window
+                    .iter()
+                    .map(|piece| piece.text.trim())
+                    .filter(|text| !text.is_empty())
+                    .collect::<Vec<_>>()
+                    .join(" ");
+                if !mask_resident_numbers(&joined, now_ms).found {
+                    continue;
+                }
+                for piece in window {
+                    if (has_digit(piece) || is_separator(piece)) && !found.contains(&piece.index) {
+                        found.push(piece.index);
+                    }
+                }
             }
         }
     }
@@ -341,6 +363,34 @@ mod tests {
             assert_eq!(masked.text, expected, "{input}");
             assert!(masked.found, "{input}");
         }
+    }
+
+    fn piece(index: usize, text: &str, x: f64, y: f64) -> TextPiece {
+        TextPiece {
+            index,
+            text: text.into(),
+            x,
+            y,
+            width: 0.15,
+            height: 0.1,
+        }
+    }
+
+    #[test]
+    fn pieces_with_numbers_reads_lines_from_top_to_bottom_and_left_to_right() {
+        let now = now_ms();
+        let shuffled = [piece(2, "1234567", 0.4, 0.0), piece(0, "주민등록번호", 0.0, 0.0), piece(1, "900101-", 0.2, 0.0)];
+        assert_eq!(pieces_with_numbers(&shuffled, now), vec![1, 2]);
+        let three = [piece(0, "900101", 0.0, 0.0), piece(1, "-", 0.2, 0.0), piece(2, "1234567", 0.4, 0.0)];
+        assert_eq!(pieces_with_numbers(&three, now), vec![0, 1, 2]);
+        let columns = [
+            piece(0, "주민등록번호", 0.0, 0.0),
+            piece(1, "900101-1234567", 0.6, 0.0),
+            piece(2, "다른 줄", 0.0, 0.3),
+        ];
+        assert_eq!(pieces_with_numbers(&columns, now), vec![1]);
+        let split_columns = [piece(0, "900101-", 0.0, 0.0), piece(1, "1234567", 0.6, 0.0)];
+        assert_eq!(pieces_with_numbers(&split_columns, now), vec![0, 1]);
     }
 
     #[test]

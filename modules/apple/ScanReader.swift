@@ -1,4 +1,5 @@
 import CoreGraphics
+import CoreImage
 import Foundation
 import ImageIO
 import PDFKit
@@ -151,12 +152,85 @@ enum ScanReaderCore {
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: max(width, height, 1),
+            kCGImageSourceThumbnailMaxPixelSize: min(max(width, height, 1), 4096),
         ]
         guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else {
             return nil
         }
-        return (image, type)
+        return (opaque(image), type)
+    }
+
+    private static func opaque(_ image: CGImage) -> CGImage {
+        switch image.alphaInfo {
+        case .none, .noneSkipLast, .noneSkipFirst:
+            return image
+        default:
+            break
+        }
+        let width = image.width
+        let height = image.height
+        guard let context = CGContext(
+            data: nil,
+            width: width,
+            height: height,
+            bitsPerComponent: 8,
+            bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+        ) else {
+            return image
+        }
+        context.setFillColor(CGColor(gray: 1, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        return context.makeImage() ?? image
+    }
+
+    static func rotated(_ image: CGImage, quarterTurns: Int) -> CGImage? {
+        let turns = ((quarterTurns % 4) + 4) % 4
+        if turns == 0 {
+            return image
+        }
+        let orientation: CGImagePropertyOrientation
+        switch turns {
+        case 1:
+            orientation = .right
+        case 2:
+            orientation = .down
+        default:
+            orientation = .left
+        }
+        let rotated = CIImage(cgImage: image).oriented(orientation)
+        let context = CIContext(options: [.useSoftwareRenderer: false])
+        return context.createCGImage(rotated, from: rotated.extent)
+    }
+
+    static func boxFromRotated(_ box: CGRect, quarterTurns: Int) -> CGRect {
+        switch ((quarterTurns % 4) + 4) % 4 {
+        case 1:
+            return CGRect(
+                x: 1 - box.minY - box.height,
+                y: box.minX,
+                width: box.height,
+                height: box.width
+            )
+        case 2:
+            return CGRect(
+                x: 1 - box.minX - box.width,
+                y: 1 - box.minY - box.height,
+                width: box.width,
+                height: box.height
+            )
+        case 3:
+            return CGRect(
+                x: box.minY,
+                y: 1 - box.minX - box.width,
+                width: box.height,
+                height: box.width
+            )
+        default:
+            return box
+        }
     }
 
     static func outputType(_ sourceType: String) -> (uti: String, ext: String) {
@@ -384,7 +458,6 @@ private final class PictureProbe {
 final class ScanReader {
     private struct PhotoPiece {
         let index: Int
-        let text: String
         let box: CGRect
     }
 
@@ -409,7 +482,8 @@ final class ScanReader {
     private var cancelledIds = Set<String>()
     private var temporaryFiles: [String: Set<String>] = [:]
     private var didCleanupOld = false
-    private var photoPieces: [String: [PhotoPiece]] = [:]
+    private var photoPieces: [PhotoPiece] = []
+    private var photoPath: String?
 
     init(context: ExactModuleContext) {
         self.context = context
@@ -458,6 +532,7 @@ final class ScanReader {
                     self.deleteFiles(paths)
                 }
                 self.photoPieces.removeAll()
+                self.photoPath = nil
                 reply.send(["ok": true])
             }
         default:
@@ -864,28 +939,50 @@ final class ScanReader {
             reply.fail("path")
             return
         }
+        let uploadId = request["id"] as? String ?? ""
         if let indexes = request["cover"] as? [Int] {
             work.async {
-                self.writeCoveredPhoto(path: path, url: url, indexes: indexes, reply: reply)
+                self.writeCoveredPhoto(path: path, uploadId: uploadId, url: url, indexes: indexes, reply: reply)
             }
             return
         }
         work.async {
             guard let source = ScanReaderCore.orientedImage(url: url) else {
+                self.clearPhoto()
                 self.send(reply, ["ok": false, "error": "read"])
                 return
             }
             do {
-                let pieces = try ScanReaderCore.recognizePieces(image: source.image, orientation: .up)
+                var pieces = try ScanReaderCore.recognizePieces(image: source.image, orientation: .up)
+                var text = ScanReaderCore.orderedText(pieces)
+                if ScanReaderCore.readableCount(text) < minReadableChars {
+                    for turns in [1, 2, 3] {
+                        guard let rotated = ScanReaderCore.rotated(source.image, quarterTurns: turns) else {
+                            continue
+                        }
+                        let candidate = try ScanReaderCore.recognizePieces(image: rotated, orientation: .up)
+                        let candidateText = ScanReaderCore.orderedText(candidate)
+                        if ScanReaderCore.readableCount(candidateText) > ScanReaderCore.readableCount(text) {
+                            pieces = candidate.map { piece in
+                                RecognizedPiece(
+                                    text: piece.text,
+                                    box: ScanReaderCore.boxFromRotated(piece.box, quarterTurns: turns)
+                                )
+                            }
+                            text = candidateText
+                        }
+                    }
+                }
                 let indexed = pieces.enumerated().map { offset, piece in
-                    PhotoPiece(index: offset, text: piece.text, box: piece.box)
+                    PhotoPiece(index: offset, box: piece.box)
                 }
                 self.state.sync {
-                    self.photoPieces[path] = indexed
+                    self.photoPath = path
+                    self.photoPieces = indexed
                 }
-                let payload = indexed.map { piece in
+                let payload = pieces.enumerated().map { offset, piece in
                     [
-                        "index": piece.index,
+                        "index": offset,
                         "text": piece.text,
                         "box": [piece.box.minX, piece.box.minY, piece.box.width, piece.box.height],
                     ] as [String: Any]
@@ -897,13 +994,33 @@ final class ScanReader {
                     "height": source.image.height,
                 ])
             } catch {
+                self.clearPhoto()
                 self.send(reply, ["ok": false, "error": "read"])
             }
         }
     }
 
-    private func writeCoveredPhoto(path: String, url: URL, indexes: [Int], reply: ExactReply) {
-        let selected = state.sync { (photoPieces[path] ?? []).filter { indexes.contains($0.index) } }
+    private func clearPhoto() {
+        state.sync {
+            photoPieces = []
+            photoPath = nil
+        }
+    }
+
+    private func writeCoveredPhoto(path: String, uploadId: String, url: URL, indexes: [Int], reply: ExactReply) {
+        let stored = state.sync { (photoPath, photoPieces) }
+        let selected = stored.1.filter { indexes.contains($0.index) }
+        guard stored.0 == path,
+              !indexes.isEmpty,
+              Set(indexes).count == indexes.count,
+              selected.count == indexes.count,
+              indexes.allSatisfy({ index in stored.1.contains { $0.index == index } })
+        else {
+            clearPhoto()
+            send(reply, ["ok": false, "error": "read"])
+            return
+        }
+        clearPhoto()
         guard let source = ScanReaderCore.orientedImage(url: url) else {
             send(reply, ["ok": false, "error": "read"])
             return
@@ -922,6 +1039,8 @@ final class ScanReader {
             send(reply, ["ok": false, "error": "read"])
             return
         }
+        bitmap.setFillColor(CGColor(gray: 1, alpha: 1))
+        bitmap.fill(CGRect(x: 0, y: 0, width: width, height: height))
         bitmap.draw(source.image, in: CGRect(x: 0, y: 0, width: width, height: height))
         bitmap.setFillColor(CGColor(gray: 0, alpha: 1))
         for piece in selected {
@@ -952,11 +1071,12 @@ final class ScanReader {
         }
         CGImageDestinationAddImage(destination, output, nil)
         guard CGImageDestinationFinalize(destination) else {
+            try? FileManager.default.removeItem(at: outputURL)
             send(reply, ["ok": false, "error": "read"])
             return
         }
-        state.sync {
-            self.photoPieces[path] = nil
+        _ = self.state.sync {
+            self.temporaryFiles[uploadId, default: []].insert(outputPath)
         }
         send(reply, [
             "ok": true,
