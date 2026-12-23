@@ -1,6 +1,7 @@
 use exact_runner::{DataError, Store, Value};
 use serde_json::Value as Json;
 
+use super::attach::Attach;
 use super::owned::{owned, ChatFlow};
 use super::{FileLine, FilePreview};
 use crate::app::flow::Reply;
@@ -588,6 +589,7 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
                         id,
                         title: title.clone(),
                         file: None,
+                        scan: None,
                     },
                 );
             }
@@ -602,28 +604,7 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
                 mime_type: text(args, 3),
                 size: args.get(4).and_then(Value::as_number).unwrap_or_default(),
             };
-            let refusal = refusal_of(app_language(app), &picked, UploadPurpose::Chat);
-            let reply = shapes::Uploaded {
-                ok: refusal.is_none(),
-                id: String::new(),
-                name: picked.name.clone(),
-                error_title: refusal.as_ref().map(|r| r.title.clone()).unwrap_or_default(),
-                error_body: refusal.as_ref().map(|r| r.body.clone()).unwrap_or_default(),
-                notice: String::new(),
-            };
-            if refusal.is_none() {
-                let title = picked.name.clone();
-                app.library().stage.stage(
-                    &bot,
-                    Staged {
-                        kind: "picked".into(),
-                        id: "file".into(),
-                        title,
-                        file: Some(picked),
-                    },
-                );
-            }
-            now_value(reply)
+            flow(Attach::new(bot.clone(), picked))
         }
         "chatPostingLink" => {
             let links = posting_links(&bot);

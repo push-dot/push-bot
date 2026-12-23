@@ -21,6 +21,7 @@ pub struct Outgoing {
     pub attachments: Vec<(String, String)>,
     pub intent: Option<String>,
     pub file: Option<Picked>,
+    pub scan: Option<crate::features::files::ScannedUpload>,
     pub chips: Option<Vec<String>>,
     pub key: String,
     pub tapped_at: f64,

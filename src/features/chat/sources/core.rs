@@ -74,6 +74,7 @@ pub fn outgoing(app: &mut App, bot: &str, text: &str, quick: Option<(String, Str
     let drop = staged.len().saturating_sub(keep);
     staged.drain(..drop);
     let file = staged.iter().find_map(|a| a.file.clone());
+    let scan = staged.iter().find(|a| a.file.is_some()).and_then(|a| a.scan.clone());
     let mut attachments = refs_of(&staged);
     attachments.extend(asked);
     Outgoing {
@@ -81,6 +82,7 @@ pub fn outgoing(app: &mut App, bot: &str, text: &str, quick: Option<(String, Str
         attachments,
         intent: quick.map(|(intent, _)| intent),
         file,
+        scan,
         chips: (!staged.is_empty()).then(|| staged.iter().map(|a| a.title.clone()).collect()),
         key: String::new(),
         tapped_at: 0.0,

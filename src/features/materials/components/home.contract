@@ -3,15 +3,13 @@ use CareerEvidenceList from "./career_list.contract"
 use MaterialsList, MaterialsView from "./materials_list.contract"
 use SearchDock from "../../../shared/components/search_dock.contract"
 use Uploaded, ScanProgress from "../../files/index.contract"
+use Done from "../../chat/index.contract"
 
 shape Reply
   ok: bool
   error: string
 
 shape MoreDone
-  ok: bool
-
-shape CancelDone
   ok: bool
 
 shape Media
@@ -52,7 +50,7 @@ component MaterialsHome
   mutation removed as shape Reply then afterRemove
   mutation restored as shape Reply then afterRestore
   mutation uploaded as shape Uploaded then afterUpload
-  mutation cancelled as shape CancelDone
+  mutation cancelled as shape Done
   state uploading = ""
   state waiting: Picked[] = []
   state alertTitle = ""

@@ -150,6 +150,7 @@ pub fn stage(bot_id: &str, kind: &str, id: &str, title: &str) -> Steps {
             id: id.into(),
             title: title.into(),
             file: None,
+            scan: None,
         },
     );
     Steps::new(vec![], move |app, _, _, _| {

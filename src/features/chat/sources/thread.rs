@@ -16,7 +16,7 @@ use crate::features::chat::{
     mark_row, parse_data, rows_of, CardContext, ChatAction, ChatItem, CloseReason, Link, Run, ServerError, UPLOAD_FAILED, UPLOAD_QUOTA, UPLOAD_REJECTED,
     UPLOAD_TOO_LARGE,
 };
-use crate::features::files::{upload_failure_kind, UploadFailure};
+use crate::features::files::{device_upload_need, upload_failure_kind, ScannedUpload, UploadFailure};
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::{failure_text, ApiFailure, ErrorKind};
 use crate::shared::infra::language::app_language;
@@ -49,6 +49,7 @@ fn view_of(app: &mut App, bot: &str, now: f64, stop_error: &str) -> Reply {
         )
     };
     view.diagnostics_pending = app.startup.send_dirty;
+    view.notice = app.chat().notice.clone();
     view.last_event_at = last_event_at;
     view.last_byte_at = last_byte_at;
     answer(view)
@@ -168,7 +169,15 @@ enum Step {
         stream: u64,
         send: u64,
         local: String,
+        scan: Option<ScannedUpload>,
     },
+    UploadingCleanup {
+        body: Outgoing,
+        stream: u64,
+        send: u64,
+        local: String,
+    },
+    FailedCleanup,
 }
 
 pub struct Thread {
@@ -293,10 +302,22 @@ impl Thread {
             let stream = s.stream;
             let local = s.pending_local.clone();
             body.chips = None;
+            let scan = body.scan.take();
+            app.chat().notice.clear();
             return match body.file.take() {
                 Some(file) => {
-                    self.at = Step::Uploading { body, stream, send, local };
-                    Next::Need(crate::features::files::upload_need(&file))
+                    let upload_scan = scan.clone();
+                    self.at = Step::Uploading {
+                        body,
+                        stream,
+                        send,
+                        local,
+                        scan,
+                    };
+                    match upload_scan {
+                        Some(scan) => Next::Need(device_upload_need(&scan.content_type, &scan.body_path)),
+                        None => Next::Need(crate::features::files::upload_need(&file)),
+                    }
                 }
                 None => self.token(false, Then::Send { body, stream, send, local }),
             };
@@ -678,10 +699,28 @@ impl ChatFlow for Thread {
                     }
                 }
             }
-            (Step::Uploading { mut body, stream, send, local }, got) => match data_of(got) {
+            (
+                Step::Uploading {
+                    mut body,
+                    stream,
+                    send,
+                    local,
+                    scan,
+                },
+                got,
+            ) => match data_of(got) {
                 Ok(made) => {
+                    if made.as_ref().and_then(|m| m.get("originalRemovedReason")).and_then(Json::as_str) == Some("RESIDENT_NUMBER") {
+                        app.chat().notice = catalog_text(app_language(app), "files.scan.masked", &[]);
+                    }
                     let id = made.as_ref().and_then(|m| m.get("id")).and_then(Json::as_str).unwrap_or_default().to_string();
                     body.attachments.push(("file".into(), id));
+                    if let Some(scan) = scan {
+                        self.at = Step::UploadingCleanup { body, stream, send, local };
+                        return Next::Need(Need::Native(Request::native(
+                            json!({ "op": "deleteTemp", "path": scan.body_path }).to_string().into_bytes(),
+                        )));
+                    }
                     let s = app.chat().sessions.of(&bot);
                     if s.sending_id == local {
                         s.sending_accept_at = now + crate::features::chat::constants::SEND_ACCEPT_MS;
@@ -713,9 +752,17 @@ impl ChatFlow for Thread {
                     s.fail_with(error);
                     s.fail_sending(now, None, Some("upload".into()), false);
                     flush_sends(app, &bot);
+                    if let Some(scan) = scan {
+                        self.at = Step::FailedCleanup;
+                        return Next::Need(Need::Native(Request::native(
+                            json!({ "op": "deleteTemp", "path": scan.body_path }).to_string().into_bytes(),
+                        )));
+                    }
                     self.done(app, now)
                 }
             },
+            (Step::UploadingCleanup { body, stream, send, local }, _) => self.token(false, Then::Send { body, stream, send, local }),
+            (Step::FailedCleanup, _) => self.done(app, now),
             (_, _) => self.done(app, now),
         }
     }

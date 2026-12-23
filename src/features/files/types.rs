@@ -6,6 +6,12 @@ pub struct Picked {
     pub size: f64,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ScannedUpload {
+    pub body_path: String,
+    pub content_type: String,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum UploadPurpose {
     Chat,

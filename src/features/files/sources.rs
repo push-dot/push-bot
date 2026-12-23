@@ -454,7 +454,11 @@ impl Upload {
 
 fn native_json(got: Got) -> Option<serde_json::Value> {
     match got {
-        Got::Native(Outcome::Response(response)) if response.status == 200 => serde_json::from_slice(&response.body).ok(),
+        Got::Native(Outcome::Response(response)) if response.status == 200 => {
+            let value: serde_json::Value = serde_json::from_slice(&response.body).ok()?;
+            value.get("ok").and_then(serde_json::Value::as_bool)?;
+            Some(value)
+        }
         _ => None,
     }
 }

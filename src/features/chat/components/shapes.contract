@@ -150,6 +150,7 @@ shape ChatView
   lastByteAt: number
   byteSeq: number
   eventSeq: number
+  notice: string
 
 shape OlderView
   rows: ChatRow[]

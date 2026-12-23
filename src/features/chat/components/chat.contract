@@ -272,6 +272,8 @@ component ChatScreen
   state reportMessageId = ""
   state reportToast = ""
   state reportToastSeq = 0
+  state noticeSeen = ""
+  derive uploadNotice = chat.notice != noticeSeen ? chat.notice : ""
   mutation quickSheetSent as shape ChatView then afterQuickSheetSend
   mutation vaulted as shape VaultReply then afterVault
   mutation vaultChecked as shape LocalAuthentication then afterVaultCheck
@@ -710,6 +712,8 @@ component ChatScreen
         reportToast = t("chat.report.failed")
   action hideReportToast
     reportToast = ""
+  action hideUploadNotice
+    noticeSeen = chat.notice
   action quick(key: string, instant: bool)
     if instant
       if not pending(quickSent)
@@ -971,3 +975,5 @@ component ChatScreen
               text t("chat.report.other") class=b1 color="push.t1"
       if reportToast != ""
         Toast(message=reportToast, dismiss=hideReportToast, seq=reportToastSeq)
+      if uploadNotice != ""
+        Toast(message=uploadNotice, dismiss=hideUploadNotice, seq=0)

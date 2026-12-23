@@ -153,6 +153,7 @@ pub fn stage(w: &mut World, bot: &str, kind: &str, id: &str, title: &str) {
             id: id.into(),
             title: title.into(),
             file: None,
+            scan: None,
         },
     );
 }
@@ -175,6 +176,7 @@ pub fn stage_file(w: &mut World, bot: &str) {
             id: "file".into(),
             title: file.name.clone(),
             file: Some(file),
+            scan: None,
         },
     );
 }
@@ -2900,10 +2902,6 @@ fn a_retry_after_five_minutes_loads_the_finished_chat_without_sending() {
     let mut w = world(move |_| {
         if *seen.borrow() == "finished" {
             page(vec![turn("job-1", "계속", "끝났어요", 2.0)], None, Json::Null)
-        } else {
-            empty()
-        }
-    });
     thread(&mut w, "b1", 0.0);
     send(&mut w, "b1", "계속");
     let id = thread(&mut w, "b1", 1.0);
@@ -3000,4 +2998,67 @@ fn a_stream_gone_after_a_reload_uses_the_delays_instead_of_loading_again() {
     let v = push(&mut w, fourth, status(404));
     assert_eq!(v.link, "closed");
     assert!(v.rows.iter().any(|r| r.retry && r.error_code == "STREAM_LOST"));
+fn a_scanned_file_uploads_multipart_and_shows_the_server_notice() {
+    let seen = Rc::new(RefCell::new(Vec::new()));
+    let route_seen = seen.clone();
+    let mut w = world(move |r| {
+        route_seen.borrow_mut().push(r.clone());
+        if r.url.ends_with("/sources") {
+            reply(
+                201,
+                json!({"data": {"id": "s1", "fileName": "scan.txt", "originalRemovedReason": "RESIDENT_NUMBER"}}),
+            )
+        } else {
+            empty()
+        }
+    });
+    w.now = 1_797_916_800_000.0;
+    w.native = Box::new(|r| {
+        let call: Json = serde_json::from_slice(&r.body).unwrap_or_default();
+        let body = match call["op"].as_str().unwrap_or_default() {
+            "pdfText" => json!({
+                "ok": true,
+                "pageCount": 1,
+                "pages": [{"index": 0, "chars": 0, "picture": true}],
+            }),
+            "readScan" => json!({
+                "ok": true,
+                "scan": true,
+                "pageCount": 1,
+                "pages": [{"index": 0, "chars": 0, "picture": true, "scanned": true, "blank": false, "text": "회의록"}],
+            }),
+            "writeUpload" => json!({
+                "ok": true,
+                "path": "app:/tmp/upload-chat.multipart",
+                "contentType": "multipart/form-data; boundary=B",
+            }),
+            "deleteTemp" => json!({"ok": true}),
+            other => panic!("unexpected native op {other}"),
+        };
+        Some(Outcome::Response(exact_runner::Response {
+            status: 200,
+            headers: vec![],
+            body: body.to_string().into_bytes(),
+        }))
+    });
+    let attached: shapes::Uploaded = ask(
+        &mut w,
+        "chatAttach",
+        &[s("b1"), s("app:/tmp/picked/1.pdf"), s("이력서.pdf"), s("application/pdf"), n(3.0)],
+    );
+    assert!(attached.ok);
+    let staged = w.app.library().stage.peek("b1").to_vec();
+    assert_eq!(staged.len(), 1, "staged count");
+    assert!(staged[0].file.is_some(), "staged file");
+    assert!(staged[0].scan.is_some(), "staged scan");
+    let _ = send(&mut w, "b1", "검토해 줘");
+    let _ = thread(&mut w, "b1", 1.0);
+    assert_eq!(w.app.chat().notice, "주민등록번호를 가리고 글자만 저장했어요.");
+    let requests = seen.borrow();
+    let upload = requests.iter().find(|r| r.url.ends_with("/sources")).expect("an upload request");
+    assert_eq!(upload.body_from.as_deref(), Some("app:/tmp/upload-chat.multipart"));
+    assert_eq!(
+        upload.headers.iter().find(|(name, _)| name == "Content-Type").map(|(_, value)| value.as_str()),
+        Some("multipart/form-data; boundary=B")
+    );
 }

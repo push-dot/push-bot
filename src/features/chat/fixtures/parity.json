@@ -1978,7 +1978,8 @@
         "lastEventAt": 0,
         "lastByteAt": 0,
         "byteSeq": 0,
-        "eventSeq": 0
+        "eventSeq": 0,
+        "notice": ""
       },
       {
         "rows": [
@@ -2061,7 +2062,8 @@
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 0,
-        "eventSeq": 0
+        "eventSeq": 0,
+        "notice": ""
       },
       {
         "pending": true
@@ -2210,7 +2212,8 @@
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 1,
-        "eventSeq": 1
+        "eventSeq": 1,
+        "notice": ""
       },
       {
         "rows": [
@@ -2403,7 +2406,8 @@
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 2,
-        "eventSeq": 2
+        "eventSeq": 2,
+        "notice": ""
       },
       {
         "rows": [
@@ -2596,7 +2600,8 @@
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 3,
-        "eventSeq": 3
+        "eventSeq": 3,
+        "notice": ""
       },
       {
         "rows": [
@@ -2852,7 +2857,8 @@
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 4,
-        "eventSeq": 4
+        "eventSeq": 4,
+        "notice": ""
       },
       {
         "rows": [
@@ -3108,7 +3114,8 @@
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 4,
-        "eventSeq": 4
+        "eventSeq": 4,
+        "notice": ""
       },
       {
         "pending": true
@@ -3367,7 +3374,8 @@
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 6,
-        "eventSeq": 5
+        "eventSeq": 5,
+        "notice": ""
       }
     ],
     "secretsAfter": {
@@ -3508,7 +3516,8 @@
         "lastEventAt": 0,
         "lastByteAt": 0,
         "byteSeq": 0,
-        "eventSeq": 0
+        "eventSeq": 0,
+        "notice": ""
       },
       {
         "rows": [
@@ -3591,7 +3600,8 @@
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 0,
-        "eventSeq": 0
+        "eventSeq": 0,
+        "notice": ""
       },
       {
         "pending": true
@@ -3677,7 +3687,8 @@
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 0,
-        "eventSeq": 0
+        "eventSeq": 0,
+        "notice": ""
       },
       {
         "pending": true
@@ -3826,7 +3837,8 @@
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 1,
-        "eventSeq": 1
+        "eventSeq": 1,
+        "notice": ""
       }
     ],
     "secretsAfter": {
@@ -3986,7 +3998,8 @@
         "lastEventAt": 0,
         "lastByteAt": 0,
         "byteSeq": 0,
-        "eventSeq": 0
+        "eventSeq": 0,
+        "notice": ""
       },
       {
         "rows": [
@@ -4069,7 +4082,8 @@
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 0,
-        "eventSeq": 0
+        "eventSeq": 0,
+        "notice": ""
       },
       {
         "pending": true
@@ -4218,7 +4232,8 @@
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 1,
-        "eventSeq": 1
+        "eventSeq": 1,
+        "notice": ""
       },
       {
         "rows": [
@@ -4364,7 +4379,8 @@
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 1,
-        "eventSeq": 1
+        "eventSeq": 1,
+        "notice": ""
       },
       {
         "pending": true
@@ -4513,7 +4529,8 @@
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 2,
-        "eventSeq": 1
+        "eventSeq": 1,
+        "notice": ""
       },
       {
         "rows": [],
@@ -4546,7 +4563,8 @@
         "lastEventAt": 0,
         "lastByteAt": 0,
         "byteSeq": 0,
-        "eventSeq": 0
+        "eventSeq": 0,
+        "notice": ""
       }
     ],
     "secretsAfter": {
@@ -4707,7 +4725,8 @@
         "lastEventAt": 0,
         "lastByteAt": 0,
         "byteSeq": 0,
-        "eventSeq": 0
+        "eventSeq": 0,
+        "notice": ""
       },
       {
         "rows": [
@@ -4790,7 +4809,8 @@
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 0,
-        "eventSeq": 0
+        "eventSeq": 0,
+        "notice": ""
       },
       {
         "pending": true
@@ -4876,7 +4896,8 @@
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 0,
-        "eventSeq": 0
+        "eventSeq": 0,
+        "notice": ""
       },
       {
         "ok": true
@@ -5028,7 +5049,8 @@
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 1,
-        "eventSeq": 1
+        "eventSeq": 1,
+        "notice": ""
       }
     ],
     "secretsAfter": {
@@ -5174,7 +5196,8 @@
         "lastEventAt": 0,
         "lastByteAt": 0,
         "byteSeq": 0,
-        "eventSeq": 0
+        "eventSeq": 0,
+        "notice": ""
       },
       {
         "rows": [
@@ -5257,7 +5280,8 @@
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 0,
-        "eventSeq": 0
+        "eventSeq": 0,
+        "notice": ""
       },
       {
         "pending": true
@@ -5293,7 +5317,8 @@
         "lastEventAt": 0,
         "lastByteAt": 0,
         "byteSeq": 0,
-        "eventSeq": 0
+        "eventSeq": 0,
+        "notice": ""
       },
       {
         "rows": [
@@ -5376,7 +5401,8 @@
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 0,
-        "eventSeq": 0
+        "eventSeq": 0,
+        "notice": ""
       },
       {
         "pending": true
@@ -5462,7 +5488,8 @@
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 0,
-        "eventSeq": 0
+        "eventSeq": 0,
+        "notice": ""
       },
       {
         "rows": [
@@ -5608,7 +5635,8 @@
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 1,
-        "eventSeq": 1
+        "eventSeq": 1,
+        "notice": ""
       }
     ],
     "secretsAfter": {
@@ -5736,7 +5764,8 @@
         "lastEventAt": 0,
         "lastByteAt": 0,
         "byteSeq": 0,
-        "eventSeq": 0
+        "eventSeq": 0,
+        "notice": ""
       },
       {
         "rows": [
@@ -5819,7 +5848,8 @@
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 0,
-        "eventSeq": 0
+        "eventSeq": 0,
+        "notice": ""
       },
       {
         "pending": true
@@ -5968,7 +5998,8 @@
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 1,
-        "eventSeq": 1
+        "eventSeq": 1,
+        "notice": ""
       },
       {
         "rows": [
@@ -6163,7 +6194,8 @@
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 1,
-        "eventSeq": 1
+        "eventSeq": 1,
+        "notice": ""
       },
       {
         "rows": [
@@ -6358,7 +6390,8 @@
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 2,
-        "eventSeq": 1
+        "eventSeq": 1,
+        "notice": ""
       }
     ],
     "secretsAfter": {
@@ -6461,7 +6494,8 @@
         "lastEventAt": 0,
         "lastByteAt": 0,
         "byteSeq": 0,
-        "eventSeq": 0
+        "eventSeq": 0,
+        "notice": ""
       },
       {
         "ok": true,
@@ -6552,7 +6586,8 @@
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 0,
-        "eventSeq": 0
+        "eventSeq": 0,
+        "notice": ""
       },
       {
         "rows": [
@@ -6684,7 +6719,8 @@
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 0,
-        "eventSeq": 0
+        "eventSeq": 0,
+        "notice": ""
       }
     ],
     "secretsAfter": {

@@ -1,6 +1,6 @@
 use h3, b2, c1, c2, b1 from "../../../theme/tokens.contract"
-use ChangeSheetView, Mentioned from "./shapes.contract"
-use Uploaded from "../../files/index.contract"
+use ChangeSheetView, Mentioned, Done from "./shapes.contract"
+use Uploaded, ScanProgress from "../../files/index.contract"
 use SheetBody from "../../../shared/components/sheet_body.contract"
 
 component ChangeSheet
@@ -15,6 +15,9 @@ component ChangeSheet
   resource c = chatChange(botId, step) as shape ChangeSheetView else empty()
   mutation added as shape Mentioned then afterAdd
   mutation attached as shape Uploaded then afterAttach
+  mutation cancelledScan as shape Done
+  state attaching = false
+  resource scan = scanProgress() when attaching as shape ScanProgress else empty()
   derive canInsert = text.trim() != "" and not pending(added)
   action row(id: string, label: string)
     if step == "menu" and id == "file"
@@ -35,20 +38,24 @@ component ChangeSheet
   action picked(files: Picked[])
     match files.at(0)
       case some(f)
+        attaching = true
         send attached = chatAttach(botId, f.path, f.name, f.type, f.size)
       case none
         text = text
   action afterAttach
+    attaching = false
     match attached
       case some(u)
         if u.ok
           back()
-        else
+        else if u.errorTitle != "" or u.errorBody != ""
           alertTitle = u.errorTitle
           alertBody = u.errorBody
           showModal(`change-alert-${botId}`)
       case none
         text = text
+  action cancelAttach
+    send cancelledScan = cancelScan(scan.id)
   view
     SheetBody(title=c.title, description="", titleId="change-title", testId="change-sheet", gap=12, page=true, scrollBody=false, scrollTitle=true, closeId="change-close", close=back, actionLabel=(step == "link" ? t("chat.change.insert") : ""), action=insert, actionId="change-insert", actionDisabled=(not canInsert), secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="mono")
       if step == "link"
@@ -76,6 +83,14 @@ component ChangeSheet
             button press=seeAll aria-label=t("chat.seeAll") testId="change-all" display="flex" flex-direction="row" align-items="center" gap=12 min-height=50 padding="0 4px" text-align="left"
               text t("chat.seeAll") class=h3 font-weight=400 flex=1
               text "›" class=b2 color="push.t3" aria-hidden=true
+      if scan.running
+        row padding="8px 20px" align-items="center" gap=8 testId="change-scan-progress"
+          if scan.total > 0
+            text t("files.scan.progress", page=scan.page, total=scan.total) class=c1 flex=1 testId="change-scan-progress-text"
+          else
+            text t("materials.uploading") class=c1 flex=1
+          button press=cancelAttach testId="change-scan-cancel"
+            text t("common.cancel") class=c1
       input type="file" id="change-input" change=picked display="none" aria-label=t("chat.pick.fileAria") testId="change-input"
       dialog id=`change-alert-${botId}` role="alertdialog" aria-label=alertTitle
         text alertBody testId="change-alert-body"

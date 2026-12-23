@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use crate::features::files::Picked;
+use crate::features::files::{Picked, ScannedUpload};
 use crate::features::materials::constants::MAX_ATTACHMENTS;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -9,6 +9,7 @@ pub struct Staged {
     pub id: String,
     pub title: String,
     pub file: Option<Picked>,
+    pub scan: Option<ScannedUpload>,
 }
 
 #[derive(Debug, Default)]
@@ -57,6 +58,7 @@ mod tests {
             id: id.into(),
             title: title.into(),
             file: None,
+            scan: None,
         }
     }
 
