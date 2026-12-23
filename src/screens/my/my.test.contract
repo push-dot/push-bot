@@ -644,27 +644,29 @@ test "profile: a refused career save keeps the form and says why"
   expect tree has "career-error"
   expect tree has "career-company-0"
 
-test "legal pages are one document each, with the business lines under the policy and the terms"
+test "legal sheets show one document each, with the business lines under the policy and the terms"
   locale "ko-KR"
   tap "tab-my"
   clock data
   tap "my-privacy"
   clock settle
-  clock data
-  expect text "title-my-legal" == "개인정보 처리방침"
+  expect text "my-notice-title" == "개인정보 처리방침"
   expect text "terms-effective" == "시행일 2027년 1월 20일 · 버전 1.3"
   expect tree missing "terms-agree"
   expect text "terms-block-0" == "Push 서⁠비⁠스⁠의 운⁠영⁠자⁠(⁠이⁠하 \"⁠운⁠영⁠자⁠\")⁠는 「⁠개⁠인⁠정⁠보 보⁠호⁠법⁠」 제⁠30⁠조⁠에 따⁠라⁠, 이⁠용⁠자⁠의 개⁠인⁠정⁠보⁠를 어⁠떻⁠게 처⁠리⁠하⁠고 보⁠호⁠하⁠는⁠지⁠와 이⁠용⁠자⁠가 권⁠리⁠를 어⁠떻⁠게 행⁠사⁠하⁠는⁠지 알⁠리⁠려⁠고 이 처⁠리⁠방⁠침⁠을 공⁠개⁠합⁠니⁠다⁠. 이 처⁠리⁠방⁠침⁠에⁠서 쓰⁠는 \"⁠이⁠용⁠자⁠\", \"⁠서⁠비⁠스⁠\", \"Bot\" 같⁠은 말⁠의 뜻⁠은 서⁠비⁠스 이⁠용⁠약⁠관⁠과 같⁠습⁠니⁠다⁠."
   expect text "legal-business" == "사업자 정보상호 데브씨와이준대표자 채영준사업자등록번호 488-29-02010통신판매업 신고번호 제2026-서울강서-3512호주소 서울특별시 강서구 초록마을로 9-8 401호대표전화 010-5913-6475이메일 support@push.devcyjoon.tech호스팅서비스 제공자 Cloudflare, Inc., HOSTINGER PTE LTD"
-  back
+  tap "my-notice-close"
   clock settle
+  expect closed "my-notice-dialog"
   tap "my-terms"
   clock settle
-  clock data
-  expect text "title-my-legal" == "서비스 이용약관"
+  expect text "my-notice-title" == "서비스 이용약관"
   expect text "terms-effective" == "시행일 2027년 1월 20일 · 버전 1.3"
   expect text "terms-article-0" == "제1조 (목적)"
   expect tree has "legal-business"
+  tap "my-notice-close"
+  clock settle
+  expect closed "my-notice-dialog"
 test "home: a failed read says so and retries"
   fail source meHome
   tap "tab-my"
@@ -1209,15 +1211,19 @@ test "home: 프로필 공개 writes profilePublic and a refused write says why"
   expect sent meSetNotify.0 == "profilePublic"
   expect sent meSetNotify.1 == false
   expect text "my-write-error" == "잠시 뒤에 다시 시도해 주세요."
-test "개인정보 처리방침 draws the same centred header as the other 마이 routes"
+test "개인정보 처리방침 opens in a sheet without leaving 마이"
   locale "ko-KR"
   tap "tab-my"
   clock data
   tap "my-privacy"
   clock settle
   clock data
-  expect text "title-my-legal" == "개인정보 처리방침"
+  expect text "my-notice-title" == "개인정보 처리방침"
+  expect tree missing "title-my-legal"
   expect tree missing "terms-close"
+  tap "my-notice-close"
+  clock settle
+  expect closed "my-notice-dialog"
 test "home: a refused 프로필 공개 keeps its message when the next write is accepted"
   answer source meSetNotify with {"ok": false, "error": "잠시 뒤에 다시 시도해 주세요."}
   tap "tab-my"
@@ -2353,3 +2359,29 @@ test "the AI transfer agreement keeps its buttons in view at the largest text si
   expect layout "consent-decline" right <= layout "root" right
   expect layout "consent-agree-label" width <= layout "consent-agree" width
   expect layout "consent-decline-label" width <= layout "consent-decline" width
+
+test "account: the marketing notice opens in a sheet without changing the switch"
+  locale "ko-KR"
+  answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [], "marketing": false, "conversationMemory": false, "memoryCoversSaved": false, "memoryConsentVersion": "", "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": []}
+  at "/my/account"
+  clock data
+  tap "account-marketing-learn"
+  clock settle
+  expect text "account-notice-title" == "혜택·이벤트 알림 수신 동의"
+  expect tree has "terms-effective"
+  tap "account-notice-close"
+  clock settle
+  expect closed "account-notice-dialog"
+  expect sent meSetMarketing times == 0
+
+test "the paid terms row opens its sheet"
+  locale "ko-KR"
+  tap "tab-my"
+  clock data
+  tap "my-paid"
+  clock settle
+  expect text "my-notice-title" == "유료 서비스 이용약관"
+  expect tree has "terms-effective"
+  tap "my-notice-close"
+  clock settle
+  expect closed "my-notice-dialog"

@@ -5,6 +5,7 @@ use MyProfile from "./profile.contract"
 use GitHubStatus, GitHubReply from "../../github/index.contract"
 use ConsentView, TransferNoticeBody from "../../bots/index.contract"
 use SheetBody from "../../../shared/components/sheet_body.contract"
+use NoticeSheet from "./legal.contract"
 
 component AiTransferRow
   props
@@ -52,6 +53,7 @@ component MyAccountScreen
   state aiCheck = false
   state aiAgreeFailed = false
   state reopenSheet = ""
+  state notice = ""
   derive aiBusy = pending(aiOff) or (current(aiTransfer) and aiTransfer.pending)
   derive hasData = settings.loaded and profile.loaded
   derive aiSub = not current(aiTransfer) or not aiTransfer.loaded ? "" : aiTransfer.on ? (aiTransfer.date != "" ? t("my.account.aiTransferDate", date=aiTransfer.date) : "") : t("my.account.aiTransferOff")
@@ -85,6 +87,12 @@ component MyAccountScreen
         toast = toast
   action hideToast
     toast = ""
+  action openMarketingNotice
+    notice = "marketingConsent"
+    showModal(`account-notice-${scope}`)
+  action closeNotice
+    close(`account-notice-${scope}`)
+  derive noticeTitle = t("my.marketingTerms")
   action toggleAiTransfer(on: bool)
     if not aiBusy
       if on
@@ -192,7 +200,7 @@ component MyAccountScreen
                   text t("common.disconnect") class=c1 font-weight=700 color="push.t1"
               else
                 text t("common.notConnected") color="push.t2" class=b2 testId="account-github-status"
-          MySwitch(label=t("my.account.marketing"), sub=t("my.account.marketingSub"), learn=t("common.learnMore"), href=path("terms", "marketingConsent"), on=settings.marketing, first=false, testId="account-marketing", toggle=toggleMarketing)
+          MySwitch(label=t("my.account.marketing"), sub=t("my.account.marketingSub"), learn=t("common.learnMore"), href="", on=settings.marketing, first=false, testId="account-marketing", toggle=toggleMarketing, learnAction=openMarketingNotice)
           AiTransferRow(label=t("my.account.aiTransfer"), sub=aiSub, learn=t("my.account.aiTransferLink"), busyLabel=t("my.account.aiTransferBusy"), on=(current(aiTransfer) and aiTransfer.on), busy=aiBusy, testId="account-ai-transfer", toggle=toggleAiTransfer, openNotice=openAiNotice)
           if aiError != ""
             text aiError color="push.red" class=c1 padding="0 0 8px 0" testId="account-ai-transfer-error"
@@ -224,3 +232,4 @@ component MyAccountScreen
           TransferNoticeBody(updated=false, readMore=readAiNotice, prefix="")
       dialog id=`ai-transfer-agree-${scope}` testId="ai-transfer-agree-dialog" width="100%" box-sizing="border-box" cancel=closeAiAgree max-height="100vh"
         ConsentView(failed=aiAgreeFailed, busy=pending(aiAgreed), updated=(current(aiTransfer) and aiTransfer.on and not aiTransfer.valid), agree=agreeAiTransfer, decline=closeAiAgree, readMore=readAiAgree, prefix="")
+      NoticeSheet(dialogId=`account-notice-${scope}`, testId="account-notice", title=noticeTitle, lines=[], docKind=notice, close=closeNotice)

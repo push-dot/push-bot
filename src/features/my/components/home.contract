@@ -1,5 +1,5 @@
 use b1, c1, c2, headerEdge, radiusCard from "../../../theme/tokens.contract"
-use MyGroup, MyTitle, MyRow, MyPick, MySwitch from "./parts.contract"
+use MyGroup, MyTitle, MyRow, MyRowButton, MyPick, MySwitch from "./parts.contract"
 use Chevron from "../../../shared/components/chevron.contract"
 use Toast from "../../../shared/components/toast.contract"
 use ScreenError from "../../../shared/components/screen_error.contract"
@@ -7,6 +7,7 @@ use SheetBody from "../../../shared/components/sheet_body.contract"
 use MyOption, Reply, MySettings from "./shapes.contract"
 use SavedFile from "../../files/index.contract"
 use Done from "../../auth/index.contract"
+use NoticeSheet from "./legal.contract"
 
 shape MyHomeData
   name: string
@@ -53,6 +54,7 @@ component MyHomeLive
   mutation stagedShot as shape SavedFile then afterStagedShot
   mutation clearedShot as shape Done
   state toast = ""
+  state notice = ""
   state shotError = ""
   state memorySending = false
   derive saveError = match saved { case some(r) => r.error, case none => "" }
@@ -107,6 +109,13 @@ component MyHomeLive
         toast = toast
   action hideToast
     toast = ""
+  action openNotice(kind: string)
+    notice = kind
+    showModal(`my-notice-${scope}`)
+  action closeNotice
+    close(`my-notice-${scope}`)
+  derive noticeTitle = notice == "termsOfService" ? t("my.terms") : notice == "paidTerms" ? t("my.paidTerms") : notice == "privacyPolicy" ? t("my.privacy") : ""
+  derive noticeDoc = notice
   action pickScreenshot
     showPicker("my-support-screenshot-input")
   action pickedScreenshot(files: Picked[])
@@ -164,7 +173,7 @@ component MyHomeLive
               if siteActions
                 MyRow(label=t("my.vault"), value="", href=path("vault"), first=false, bold=false, testId="my-vault")
               MyRow(label=t("my.connections"), value="", href=path("connections"), first=false, bold=false, testId="my-connections")
-              MySwitch(label=t("my.memory"), sub=memorySub, learn="", href="", on=settings.conversationMemory, first=false, testId="my-memory", toggle=toggleMemory)
+              MySwitch(label=t("my.memory"), sub=memorySub, learn="", href="", on=settings.conversationMemory, first=false, testId="my-memory", toggle=toggleMemory, learnAction=hideToast)
               MyRow(label=t("my.memory.saved"), value="", href=path("memory"), first=false, bold=false, testId="my-memory-saved")
             if saveError != ""
               text saveError color="push.red" class=c1 padding="8px 24px 0 24px" testId="my-save-error"
@@ -180,9 +189,10 @@ component MyHomeLive
             MyTitle(label=t("my.section.support"))
             MyGroup()
               MyRow(label=t("my.support"), value="", href=settings.supportUrl, first=true, bold=false, testId="my-support")
-              MyRow(label=t("my.privacy"), value="", href=path("terms", "privacyPolicy"), first=false, bold=false, testId="my-privacy")
-              MyRow(label=t("my.paidTerms"), value="", href="https://push.devcyjoon.tech/paid-terms", first=false, bold=false, testId="my-paid")
-              MyRow(label=t("my.terms"), value="", href=path("terms", "termsOfService"), first=false, bold=false, testId="my-terms")
+              MyRowButton(label=t("my.privacy"), first=false, testId="my-privacy", press=openNotice("privacyPolicy"))
+              MyRowButton(label=t("my.paidTerms"), first=false, testId="my-paid", press=openNotice("paidTerms"))
+              MyRowButton(label=t("my.terms"), first=false, testId="my-terms", press=openNotice("termsOfService"))
+              MyRow(label=t("my.licenses"), value="", href=path("terms", "openSourceLicenses"), first=false, bold=false, testId="my-licenses")
               MyRow(label=t("my.licenses"), value="", href=path("terms", "openSourceLicenses"), first=false, bold=false, testId="my-licenses")
             column margin="12px 20px 0" padding="0 16px" background-color="push.bg2" class=radiusCard display="flex" flex-direction="column"
               button press=pickScreenshot testId="my-support-screenshot" display="flex" flex-direction="row" align-items="center" gap=12 min-height=56
@@ -206,3 +216,4 @@ component MyHomeLive
             text (settings.memoryCoversSaved ? t("my.memory.onBody3") : t("my.memory.onBody3Short")) font-size="0.9375rem" line-height="1.375rem" color="push.t2" testId="memory-on-body-3"
             text t("my.memory.onBody4") font-size="0.9375rem" line-height="1.375rem" color="push.t2" testId="memory-on-body-4"
             column height=1 testId="memory-on-end"
+      NoticeSheet(dialogId=`my-notice-${scope}`, testId="my-notice", title=noticeTitle, lines=[], docKind=noticeDoc, close=closeNotice)
