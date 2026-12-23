@@ -1768,10 +1768,10 @@ test "account: the AI transfer row shows the agreed date and a read-only notice"
   clock settle
   expect open "ai-transfer-notice-dialog"
   expect tree has "consent-ai-transfer"
-  expect tree missing "ai-transfer-agree-dialog"
+  expect closed "ai-transfer-agree-dialog"
   tap "ai-transfer-notice-close"
   clock settle
-  expect tree missing "ai-transfer-notice-dialog"
+  expect closed "ai-transfer-notice-dialog"
 
 test "account: the AI transfer row and read-only notice are in English"
   locale "en-US"
@@ -1788,7 +1788,7 @@ test "account: the AI transfer row and read-only notice are in English"
   clock settle
   expect open "ai-transfer-notice-dialog"
   expect tree has "consent-ai-transfer"
-  expect tree missing "ai-transfer-agree-dialog"
+  expect closed "ai-transfer-agree-dialog"
 
 test "account: a transfer that was never agreed is off with no date"
   locale "ko-KR"
@@ -2052,7 +2052,7 @@ test "account: cancel and back keep the AI transfer switch on until the server s
   clock data
   type "account-ai-transfer" "true"
   clock settle
-  expect tree missing "ai-transfer-agree-dialog"
+  expect closed "ai-transfer-agree-dialog"
   expect text "account-ai-transfer-sub" == "2026년 12월 21일에 동의했어요"
   type "account-ai-transfer" "false"
   clock settle
@@ -2060,7 +2060,7 @@ test "account: cancel and back keep the AI transfer switch on until the server s
   clock settle
   type "account-ai-transfer" "true"
   clock settle
-  expect tree missing "ai-transfer-agree-dialog"
+  expect closed "ai-transfer-agree-dialog"
   answer source meAiTransfer with {"loaded": true, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false}
   clock data
   expect text "account-ai-transfer-sub" == "동의하지 않았어요"
@@ -2210,7 +2210,7 @@ test "account: the read-only AI transfer notice is a dialog sheet with its close
   expect layout "ai-transfer-notice-close" bottom <= layout "ai-transfer-notice" bottom
   tap "ai-transfer-notice-close"
   clock settle
-  expect tree missing "ai-transfer-notice-dialog"
+  expect closed "ai-transfer-notice-dialog"
   expect tree has "account-name"
 
 test "account: the AI transfer agreement is a dialog sheet"
@@ -2232,7 +2232,7 @@ test "account: the AI transfer agreement is a dialog sheet"
   tap "consent-agree"
   clock data
   expect sent meAgreeAiTransfer times == 1
-  expect tree missing "ai-transfer-agree-dialog"
+  expect closed "ai-transfer-agree-dialog"
 
 test "account: the notice returns after reading the privacy page"
   locale "ko-KR"

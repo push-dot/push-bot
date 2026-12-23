@@ -50,8 +50,6 @@ component MyAccountScreen
   mutation aiOff as shape AiTransferReply then afterAiOff
   mutation aiAgreed as shape Reply then afterAiAgreed
   state aiCheck = false
-  state aiNotice = false
-  state aiAgree = false
   state aiAgreeFailed = false
   state reopenSheet = ""
   derive aiBusy = pending(aiOff) or (current(aiTransfer) and aiTransfer.pending)
@@ -67,11 +65,9 @@ component MyAccountScreen
   action reopenSheetAction
     if reopenSheet == "notice"
       reopenSheet = ""
-      aiNotice = true
       showModal(`ai-transfer-notice-${scope}`)
     else if reopenSheet == "agree"
       reopenSheet = ""
-      aiAgree = true
       showModal(`ai-transfer-agree-${scope}`)
   action reload
     refresh settings
@@ -93,7 +89,6 @@ component MyAccountScreen
     if not aiBusy
       if on
         aiAgreeFailed = false
-        aiAgree = true
         showModal(`ai-transfer-agree-${scope}`)
       else
         showModal(`ai-transfer-off-${scope}`)
@@ -121,7 +116,6 @@ component MyAccountScreen
     match aiAgreed
       case some(r)
         if r.ok
-          aiAgree = false
           close(`ai-transfer-agree-${scope}`)
           refresh aiTransfer
         else
@@ -129,27 +123,21 @@ component MyAccountScreen
       case none
         aiAgreeFailed = false
   action closeAiAgree
-    aiAgree = false
     close(`ai-transfer-agree-${scope}`)
   action openAiNotice
     if aiTransfer.on and not aiTransfer.valid
       aiAgreeFailed = false
-      aiAgree = true
       showModal(`ai-transfer-agree-${scope}`)
     else
-      aiNotice = true
       showModal(`ai-transfer-notice-${scope}`)
   action closeAiNotice
-    aiNotice = false
     close(`ai-transfer-notice-${scope}`)
   action readAiNotice
     reopenSheet = "notice"
-    aiNotice = false
     close(`ai-transfer-notice-${scope}`)
     open(path("terms", "privacyConsent"))
   action readAiAgree
     reopenSheet = "agree"
-    aiAgree = false
     close(`ai-transfer-agree-${scope}`)
     open(path("terms", "privacyConsent"))
   action askGithubDisconnect
@@ -231,10 +219,8 @@ component MyAccountScreen
           text t("my.account.logout")
         button commandfor=`logout-${scope}` command="close" testId="logout-cancel"
           text t("common.cancel")
-      if aiNotice
-        dialog id=`ai-transfer-notice-${scope}` testId="ai-transfer-notice-dialog" width="100%" box-sizing="border-box" cancel=closeAiNotice max-height="100vh"
-          SheetBody(title=t("bot.consent.title"), description="", titleId="ai-transfer-notice-title", testId="ai-transfer-notice", gap=14, page=false, scrollBody=true, scrollTitle=true, closeId="", close=closeAiNotice, actionLabel="", action=closeAiNotice, actionId="", actionDisabled=false, secondaryLabel=t("common.close"), secondary=closeAiNotice, secondaryId="ai-transfer-notice-close", secondaryDisabled=false, slimAction=false, actionTone="brand")
-            TransferNoticeBody(updated=false, readMore=readAiNotice)
-      if aiAgree
-        dialog id=`ai-transfer-agree-${scope}` testId="ai-transfer-agree-dialog" width="100%" box-sizing="border-box" cancel=closeAiAgree max-height="100vh"
-          ConsentView(failed=aiAgreeFailed, busy=pending(aiAgreed), updated=(current(aiTransfer) and aiTransfer.on and not aiTransfer.valid), agree=agreeAiTransfer, decline=closeAiAgree, readMore=readAiAgree)
+      dialog id=`ai-transfer-notice-${scope}` testId="ai-transfer-notice-dialog" width="100%" box-sizing="border-box" cancel=closeAiNotice max-height="100vh"
+        SheetBody(title=t("bot.consent.title"), description="", titleId="ai-transfer-notice-title", testId="ai-transfer-notice", gap=14, page=false, scrollBody=true, scrollTitle=true, closeId="", close=closeAiNotice, actionLabel="", action=closeAiNotice, actionId="", actionDisabled=false, secondaryLabel=t("common.close"), secondary=closeAiNotice, secondaryId="ai-transfer-notice-close", secondaryDisabled=false, slimAction=false, actionTone="brand")
+          TransferNoticeBody(updated=false, readMore=readAiNotice, prefix="")
+      dialog id=`ai-transfer-agree-${scope}` testId="ai-transfer-agree-dialog" width="100%" box-sizing="border-box" cancel=closeAiAgree max-height="100vh"
+        ConsentView(failed=aiAgreeFailed, busy=pending(aiAgreed), updated=(current(aiTransfer) and aiTransfer.on and not aiTransfer.valid), agree=agreeAiTransfer, decline=closeAiAgree, readMore=readAiAgree, prefix="")

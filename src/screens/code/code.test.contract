@@ -370,7 +370,7 @@ test "a new Code session waits for the AI transfer notice and creates once after
   tap "consent-agree"
   clock data
   clock settle
-  expect tree missing "code-consent-dialog"
+  expect closed "code-consent-dialog"
   type "composer" "안녕"
   tap "composer-send"
   clock data
@@ -392,7 +392,7 @@ test "a Code create refused for consent opens the AI transfer sheet in English"
   clock +600
   clock settle
   expect tree has "consent-gate"
-  expect tree has "consent-ai-transfer"
+  expect tree has "gate-consent-ai-transfer"
 
 test "a Code create refused for consent opens the AI transfer sheet in Korean"
   locale "ko-KR"
@@ -409,7 +409,7 @@ test "a Code create refused for consent opens the AI transfer sheet in Korean"
   clock +600
   clock settle
   expect tree has "consent-gate"
-  expect tree has "consent-ai-transfer"
+  expect tree has "gate-consent-ai-transfer"
 
 test "a Code create refused for the transfer update opens the notice, keeps the draft, and sends only after a tap"
   locale "ko-KR"
@@ -428,13 +428,13 @@ test "a Code create refused for the transfer update opens the notice, keeps the 
   clock +600
   clock settle
   expect tree has "consent-gate"
-  expect text "consent-updated" == "정보를 받는 회사와 하는 일이 바뀌어서 다시 알려 드려요."
+  expect text "gate-consent-updated" == "정보를 받는 회사와 하는 일이 바뀌어서 다시 알려 드려요."
   expect text "composer" == "안녕"
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST times == 1
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST with 201 {"data": {"id": "s1", "title": "안녕", "status": "running"}}
   answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/active?after=0" method GET with 200
     event {"type": "done", "seq": 1, "at": "2026-12-13T00:00:01Z"}
-  tap "consent-agree"
+  tap "gate-consent-agree"
   clock data
   clock settle
   expect tree missing "consent-gate"
@@ -465,10 +465,10 @@ test "a saved Code session refused for the transfer update opens the notice in E
   clock +600
   clock settle
   expect tree has "consent-gate"
-  expect text "consent-updated" == "We've updated the list of companies that receive your information and what they do, so we're showing this again."
+  expect text "gate-consent-updated" == "We've updated the list of companies that receive your information and what they do, so we're showing this again."
   expect text "composer" == "Hello"
   expect tree has "code-line-local-1"
-  tap "consent-agree"
+  tap "gate-consent-agree"
   clock data
   clock settle
   expect tree missing "consent-gate"
@@ -1821,7 +1821,7 @@ test "declining the Code consent keeps the notice closed"
   tap "consent-decline"
   clock data
   clock +1000
-  expect tree missing "code-consent-dialog"
+  expect closed "code-consent-dialog"
 test "a deleted Code session opened by an old link says it was deleted"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -2160,4 +2160,4 @@ test "the Code consent sheet is a dialog and returns after the privacy page"
   tap "consent-decline"
   clock data
   clock +1000
-  expect tree missing "code-consent-dialog"
+  expect closed "code-consent-dialog"

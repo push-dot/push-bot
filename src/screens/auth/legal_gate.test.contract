@@ -12,17 +12,17 @@ test "a 403 CONSENT_REQUIRED from any API opens the AI transfer sheet and agreei
   clock data
   clock +600
   clock settle
-  expect tree has "consent-sheet"
-  expect tree has "consent-ai-transfer"
+  expect tree has "gate-consent-sheet"
+  expect tree has "gate-consent-ai-transfer"
   expect tree missing "consent-reference-toggle"
   clock settle
-  tap "consent-agree"
+  tap "gate-consent-agree"
   clock data
   clock +100
   clock settle
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method PUT body.aiTransfer == true
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method PUT body.aiTransferVersion == "2.0"
-  expect tree missing "consent-sheet"
+  expect tree missing "gate-consent-sheet"
 
 test "a 403 TERMS_REQUIRED opens the terms screen and agreeing returns to the same screen"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/profile" with 403 {"error": {"code": "TERMS_REQUIRED", "message": "terms"}}
