@@ -52,7 +52,7 @@ component MyScreens
       else if route == "plan"
         MyPlan(scope=scope, back=back)
       else if route == "usage"
-        MyUsage(scope=scope, back=back)
+        MyUsage(scope=scope, back=back, active=active)
       else if route == "memory"
         MyMemoriesScreen(scope=scope, back=back)
       else if route == "account"

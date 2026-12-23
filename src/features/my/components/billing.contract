@@ -7,6 +7,7 @@ use Chevron from "../../../shared/components/chevron.contract"
 use purchase, restorePurchases, purchasesStatus, getDetails, PurchaseDetails, PurchasesStatus, ItemDetails from "@exact/purchases"
 use Toast from "../../../shared/components/toast.contract"
 use SavedFile from "../../files/index.contract"
+use CodeLimitRow, CodeLimits from "../../code/components/limits.contract"
 
 shape MyBotUsage
   name: string
@@ -51,6 +52,7 @@ shape MyUsageSummary
 shape UsageTime
   utcOffset: number
   timeZone: string
+  epochAtZero: number
 
 shape MyPlanCard
   key: string
@@ -232,6 +234,8 @@ component MyCheckout
 
 fn itemOf(items: ItemDetails[], id: string): option<ItemDetails> = first(items.filter(i => i.itemId == id))
 
+fn limitLine(row: CodeLimitRow): string = row.resetText == "" ? row.label : `${row.label} · ${row.resetText}`
+
 fn priceOf(items: ItemDetails[], id: string): string = match itemOf(items, id) { case some(i) => i.displayPrice, case none => "" }
 
 fn titleOf(items: ItemDetails[], id: string): string = match itemOf(items, id) { case some(i) => i.title, case none => "" }
@@ -248,6 +252,7 @@ component MyUsage
   props
     scope: string
     back: action
+    active: bool
   state toast = ""
   state period = "month"
   state notice = ""
@@ -267,6 +272,7 @@ component MyUsage
   resource billing = meBilling() as shape MyBilling else empty()
   resource store = purchasesStatus() as shape PurchasesStatus else empty()
   resource usage = meUsage(period, time.timeZone) as shape MyUsageSummary else empty()
+  resource limits = codeLimits(time.epochAtZero) as shape CodeLimits else empty()
   state hasAnswer = false
   derive web = store.store == "none"
   derive currentItems = current(items)
@@ -291,6 +297,10 @@ component MyUsage
     refresh billing
   action reloadUsage
     refresh usage
+  action reloadLimits
+    refresh limits
+  task activeLimits when active key=active
+    after(1, reloadLimits)
   action retryPrices
     hasAnswer = false
     refresh items
@@ -342,6 +352,13 @@ component MyUsage
           column align-items="center" gap=8 padding="60px 24px" display="flex" flex-direction="column" testId="usage-empty"
             text t("billing.usage.empty") class=b1 color="push.t2" text-align="center"
             text t("billing.usage.emptyBody") class=b2 color="push.t3" text-align="center"
+        if current(limits) and not failed(limits) and limits.limits.length > 0
+          column margin="16px 20px 0 20px" padding="18px 16px" gap=12 background-color="push.bg2" class=radiusCard display="flex" flex-direction="column" testId="usage-limits"
+            for row, i in limits.limits key=row.limit
+              column gap=6 display="flex" flex-direction="column"
+                text limitLine(row) class=c1 color="push.t2" testId=`usage-limit-${i}`
+                column height=6 border-radius=3 background-color="push.fill2" overflow="hidden" role="progressbar" aria-valuenow=row.percent aria-valuemin=0 aria-valuemax=100 aria-label=row.label testId=`usage-limit-track-${i}`
+                  column height=6 border-radius=3 background-color="push.ac" width=`${row.percent}%`
         MyTitle(label=t("usage.byPeriod"))
         row gap=8 padding="0 20px 8px 20px" display="flex"
           button press=pickDay padding="8px 16px" border-radius=999 background-color=(period == "day" ? "push.acSoft" : "push.fill") testId="usage-period-day"

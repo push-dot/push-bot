@@ -1,0 +1,68 @@
+fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
+time-zone "Asia/Seoul"
+epoch "2026-01-01T00:00:00Z"
+answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "PRO", "usage": "크레딧 42% 사용", "toneKey": "as_is", "toneOptions": [{"key": "as_is", "label": "그대로"}], "accessKey": "AUTO", "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": ""}
+answer source meBilling with {"plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "1월 5일에 다시 채워져요.", "topupText": "", "open": true, "bots": [], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
+answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [{"key": "notifyAiDone", "label": "Bot 작업 완료", "sub": "앱을 닫아도 끝나면 알려드려요", "on": true}, {"key": "notifyOffer", "label": "제안 받음", "sub": "", "on": false}], "marketing": false, "conversationMemory": false, "memoryCoversSaved": false, "memoryConsentVersion": "", "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [{"key": "ko", "label": "한국어"}, {"key": "en", "label": "English"}], "themeOptions": [{"key": "light", "label": "라이트"}, {"key": "dark", "label": "다크"}, {"key": "system", "label": "시스템"}], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": ["상호 데브씨와이준", "대표자 채영준"]}
+answer source meUsage with {"hasUsage": false, "buckets": [], "models": []}
+answer source getDetails with []
+
+test "PRO shows a row for each Code limit with its bar"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"limits": [{"limit": "FIVE_HOURS", "usedPercent": 40, "endsAt": "2026-01-01T02:00:00Z"}, {"limit": "WEEK", "usedPercent": 100, "endsAt": "2026-01-03T00:00:00Z"}], "purchasedMicroCredits": 0, "blocked": null}}
+  tap "tab-my"
+  clock data
+  tap "my-usage"
+  clock settle
+  clock data
+  expect text "usage-limit-0" == "5시간 한도 40% 사용 · 2시간 뒤 다시 채워져요"
+  expect text "usage-limit-1" == "주간 한도 100% 사용 · 2일 뒤 다시 채워져요"
+  expect tree has "usage-limit-track-0"
+  expect tree has "usage-limit-track-1"
+
+test "ULTRA shows one weekly row"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"limits": [{"limit": "WEEK", "usedPercent": 0, "endsAt": null}], "purchasedMicroCredits": 0, "blocked": null}}
+  tap "tab-my"
+  clock data
+  tap "my-usage"
+  clock settle
+  clock data
+  expect text "usage-limit-0" == "주간 한도 0% 사용 · Code를 쓰면 기간이 시작돼요"
+  expect tree missing "usage-limit-1"
+
+test "FREE shows no Code limit rows and the rest of usage stays"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"limits": [], "purchasedMicroCredits": 0, "blocked": null}}
+  tap "tab-my"
+  clock data
+  tap "my-usage"
+  clock settle
+  clock data
+  expect tree missing "usage-limits"
+  expect text "usage-percent" == "42%"
+  expect tree has "usage-period-month"
+
+test "a failed Code limit read hides only its rows"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 503 {"error": {"code": "UNAVAILABLE", "message": "down"}}
+  tap "tab-my"
+  clock data
+  tap "my-usage"
+  clock settle
+  clock data
+  expect tree missing "usage-limits"
+  expect text "usage-percent" == "42%"
+  expect tree has "usage-period-month"
+
+test "English rows use the approved texts"
+  locale "en-US"
+  answer source codeLimits with {"limits": [{"limit": "FIVE_HOURS", "percent": 40, "label": "5-hour limit: 40% used", "resetText": "Resets in 2 hr", "started": true, "endsAt": "2026-01-01T02:00:00Z"}, {"limit": "WEEK", "percent": 100, "label": "Weekly limit: 100% used", "resetText": "Resets in 2 days", "started": true, "endsAt": "2026-01-03T00:00:00Z"}], "blocked": null, "purchasedCredits": 0, "retryMs": 0}
+  tap "tab-my"
+  clock data
+  tap "my-usage"
+  clock settle
+  clock data
+  expect text "usage-limit-0" == "5-hour limit: 40% used · Resets in 2 hr"
+  expect text "usage-limit-1" == "Weekly limit: 100% used · Resets in 2 days"

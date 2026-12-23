@@ -8,7 +8,8 @@ use MentionAt, MentionView from "../../chat/index.contract"
 use CodePublish, PublishCard from "./publish.contract"
 use CodeAction, ActionCard from "./actions.contract"
 use EmptyState from "../../../shared/components/empty_state.contract"
-use CodeDeleteSheet from "./delete_sheet.contract"
+use CodeDeleteSheet, CodeDeleteResult from "./delete_sheet.contract"
+use CodeLimits from "./limits.contract"
 
 shape SessionPage
   visibilityState: string
@@ -45,6 +46,9 @@ shape CodeConsent
 
 shape CodeDraft
   text: string
+
+shape CodeClock
+  epochAtZero: number
 
 shape CodeSessionView
   loaded: bool
@@ -153,6 +157,8 @@ component CodeSession
   resource thread = codeThread(sessionId, step) as shape CodeSessionView else empty()
   resource models = codeModels() as shape CodeModel[] else empty()
   resource page = exactPage() as shape SessionPage else empty()
+  resource clock = exactTime() as shape CodeClock else empty()
+  resource limits = codeLimits(clock.epochAtZero) as shape CodeLimits else empty()
   resource savedDraft = codeDraft(sessionId) as shape CodeDraft else empty()
   resource aiConsent = codeConsents(active) when active as shape CodeConsent else empty()
   derive consentNeeded = not consentGranted and current(aiConsent) and aiConsent.off

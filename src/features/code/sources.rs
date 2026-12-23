@@ -338,10 +338,13 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
             Ok(shapes::CodeConsent { off }.to_value())
         })),
         "codeModels" => Some(Ok(Start::Now(crate::features::code::utils::shapes().to_value()))),
-        "codeLimits" => flow(Steps::new(vec![get_code_limits()], |app, store, now, mut got| {
-            let zone = app.time_zone(store);
-            code_limits_value(&app.language, zone, now, got.remove(0))
-        })),
+        "codeLimits" => {
+            let at = args.first().and_then(Value::as_number).unwrap_or_default();
+            flow(Steps::new(vec![get_code_limits()], move |app, store, now, mut got| {
+                let zone = app.time_zone(store);
+                code_limits_value(&app.language, zone, now.max(at), got.remove(0))
+            }))
+        }
         "codeThread" => owned(Thread::new(&id)),
         "codeSend" => {
             let ids = text_list(args, 3);
