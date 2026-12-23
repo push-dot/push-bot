@@ -249,7 +249,7 @@ component MyMemoriesScreen
       if current(memories)
         if memories.loaded and memories.items.length == 0
           column width="100%" align-items="center" display="flex" flex-direction="column"
-            MyNote(text=t("memories.conversationIntro"), testId="conversation-memory-intro")
+            text t("memories.conversationIntro") color="push.t3" padding="8px 24px 0 24px" class=c2 line-height="1.0625rem" text-align="center" testId="conversation-memory-intro"
         else
           MyNote(text=t("memories.conversationIntro"), testId="conversation-memory-intro")
         column padding="8px 20px 0 20px" display="flex" flex-direction="column"

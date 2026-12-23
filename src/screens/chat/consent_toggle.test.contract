@@ -84,6 +84,9 @@ test "the chat AI transfer sheet keeps both buttons whole at phone size with the
   expect layout "consent-agree" width == layout "consent-decline" width
   expect layout "consent-agree-label" width <= layout "consent-agree" width
   expect layout "consent-decline-label" width <= layout "consent-decline" width
+  expect layout "consent-contact" left >= layout "consent-sheet" left
+  expect layout "consent-contact" right <= layout "consent-sheet" right
+  expect layout "consent-contact" height >= 24
 
 test "the chat AI transfer sheet keeps both buttons whole at 320 with the largest text"
   size 320x568
@@ -103,6 +106,9 @@ test "the chat AI transfer sheet keeps both buttons whole at 320 with the larges
   expect layout "consent-agree" width == layout "consent-decline" width
   expect layout "consent-agree-label" width <= layout "consent-agree" width
   expect layout "consent-decline-label" width <= layout "consent-decline" width
+  expect layout "consent-contact" left >= layout "consent-sheet" left
+  expect layout "consent-contact" right <= layout "consent-sheet" right
+  expect layout "consent-contact" height >= 24
 
 test "the chat AI transfer sheet keeps both buttons whole at 320"
   size 320x568

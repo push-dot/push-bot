@@ -1,23 +1,19 @@
 use b1, c1, headerEdge from "../../../theme/tokens.contract"
 use SheetBody from "../../../shared/components/sheet_body.contract"
 
-fn deepSeekId(): string = "deepseek/deepseek-v4.1-flash-1017"
-fn haikuId(): string = "anthropic/claude-haiku-5-5"
-fn sonnetId(): string = "anthropic/claude-sonnet-5-5"
-fn opusId(): string = "anthropic/claude-opus-5-5"
-fn lunaId(): string = "openai/gpt-6-luna"
-fn terraId(): string = "openai/gpt-6.1-terra"
+shape CodeModel
+  name: string
+  id: string
+  ultra: bool
 
-fn proModels(): string[] = ["DeepSeek", "Haiku", "Sonnet", "Luna"]
-fn ultraModels(): string[] = proModels().concat(["Opus", "Terra"])
-
-fn modelsFor(plan: string): string[] = plan == "ULTRA" ? ultraModels() : proModels()
+fn modelsFor(models: CodeModel[], plan: string): CodeModel[] = models.filter(m => plan == "ULTRA" or not m.ultra)
 fn defaultModel(plan: string): string = plan == "ULTRA" ? "Opus" : "Sonnet"
-fn modelId(name: string): string = name == "DeepSeek" ? deepSeekId() : name == "Haiku" ? haikuId() : name == "Sonnet" ? sonnetId() : name == "Opus" ? opusId() : name == "Luna" ? lunaId() : name == "Terra" ? terraId() : ""
-fn allows(plan: string, name: string): bool = modelsFor(plan).includes(name)
-fn selectable(plan: string, name: string): bool = allows(plan, name)
-fn modelName(id: string): string = id == deepSeekId() ? "DeepSeek" : id == haikuId() ? "Haiku" : id == sonnetId() ? "Sonnet" : id == opusId() ? "Opus" : id == lunaId() ? "Luna" : id == terraId() ? "Terra" : ""
-fn currentModel(plan: string, picked: string, sessionModel: string): string = selectable(plan, picked) ? picked : (selectable(plan, modelName(sessionModel)) ? modelName(sessionModel) : defaultModel(plan))
+fn modelNamed(models: CodeModel[], name: string): CodeModel = match first(models.filter(m => m.name == name)) { case some(m) => m, case none => CodeModel(name="", id="", ultra=false) }
+fn modelId(models: CodeModel[], name: string): string = modelNamed(models, name).id
+fn allows(models: CodeModel[], plan: string, name: string): bool = modelsFor(models, plan).filter(m => m.name == name).length > 0
+fn selectable(models: CodeModel[], plan: string, name: string): bool = allows(models, plan, name)
+fn modelName(models: CodeModel[], id: string): string = match first(models.filter(m => m.id == id)) { case some(m) => m.name, case none => "" }
+fn currentModel(plan: string, picked: string, sessionModel: string, models: CodeModel[]): string = selectable(models, plan, picked) ? picked : (selectable(models, plan, modelName(models, sessionModel)) ? modelName(models, sessionModel) : defaultModel(plan))
 
 component CodeModelPicker
   props
@@ -26,16 +22,17 @@ component CodeModelPicker
     sessionModel: string
     pick: action
     back: action
-  derive current = currentModel(plan, picked, sessionModel)
+  resource models = codeModels() as shape CodeModel[] else empty()
+  derive current = currentModel(plan, picked, sessionModel, models)
   action choose(name: string)
-    if selectable(plan, name)
+    if selectable(models, plan, name)
       pick(name)
       back()
   view
     SheetBody(title="", description="", titleId="", testId="model-sheet", gap=8, page=false, scrollBody=true, scrollTitle=true, closeId="code-model-close", close=back, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="mono")
       column gap=4
-        for name in modelsFor(plan) key=name
-          button press=choose(name) appearance="none" testId=`model-option-${name}` display="flex" flex-direction="row" align-items="center" justify-content="flex-start" gap=12 min-height=52 padding="0 12px" border-radius=16 background-color=(name == current ? "push.fill" : "transparent")
-            text name class=b1 font-weight=(name == current ? 700 : 400) color="push.t1" flex=1 text-align="left"
-            if name == current
-              image "symbol:checkmark" color="push.t1" font-size=16 aria-hidden=true testId=`model-check-${name}`
+        for m in modelsFor(models, plan) key=m.name
+          button press=choose(m.name) appearance="none" testId=`model-option-${m.name}` display="flex" flex-direction="row" align-items="center" justify-content="flex-start" gap=12 min-height=52 padding="0 12px" border-radius=16 background-color=(m.name == current ? "push.fill" : "transparent")
+            text m.name class=b1 font-weight=(m.name == current ? 700 : 400) color="push.t1" flex=1 text-align="left"
+            if m.name == current
+              image "symbol:checkmark" color="push.t1" font-size=16 aria-hidden=true testId=`model-check-${m.name}`

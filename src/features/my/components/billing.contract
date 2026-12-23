@@ -1,4 +1,5 @@
 use h1, h2, h3, b1, b2, c1, c2, headerEdge, radiusCard, button from "../../../theme/tokens.contract"
+use keepWords from "../../../shared/components/text.contract"
 use MyPage, MyGroup, MyTitle, MyNote from "./parts.contract"
 use NoticeSheet from "./legal.contract"
 use Reply from "./shapes.contract"
@@ -366,9 +367,9 @@ component MyUsage
               column display="flex" flex-direction="column"
                 if i > 0
                   column height=1 background-color="push.line"
-                row display="flex" align-items="center" gap=12 min-height=48 testId=`usage-bucket-${i}`
-                  text b.label flex=1 class=b1
-                  text b.totalText color="push.t2" class=b2 font-variant-numeric="tabular-nums"
+                row display="flex" align-items="center" gap=12 min-height=56 padding="8px 0" box-sizing="border-box" testId=`usage-bucket-${i}`
+                  text b.label flex=1 min-width=0 class=b1 testId=`usage-bucket-${i}-label`
+                  text b.totalText color="push.t2" class=b2 font-variant-numeric="tabular-nums" white-space="nowrap" testId=`usage-bucket-${i}-total`
           if usage.models.length > 0
             MyTitle(label=t("usage.byModel"))
             MyGroup()
@@ -376,11 +377,11 @@ component MyUsage
                 column display="flex" flex-direction="column"
                   if i > 0
                     column height=1 background-color="push.line"
-                  row display="flex" align-items="center" gap=12 min-height=56 testId=`usage-model-${i}`
-                    column flex=1 gap=2 display="flex" flex-direction="column"
-                      text m.model class=b1
-                      text t("usage.tokens", input=m.inputTokens, output=m.outputTokens) color="push.t3" class=c1
-                    text m.creditsText color="push.t2" class=b2 font-variant-numeric="tabular-nums"
+                  row display="flex" align-items="center" gap=12 min-height=56 padding="16px 0" box-sizing="border-box" testId=`usage-model-${i}`
+                    column flex=1 min-width=0 gap=2 display="flex" flex-direction="column"
+                      text m.model class=b1 testId=`usage-model-${i}-name`
+                      text t("usage.tokens", input=m.inputTokens, output=m.outputTokens) color="push.t3" class=c1 testId=`usage-model-${i}-tokens`
+                    text m.creditsText color="push.t2" class=b2 font-variant-numeric="tabular-nums" white-space="nowrap" testId=`usage-model-${i}-credits`
         column padding="16px 20px 0 20px" display="flex" flex-direction="column"
           button press=exportCsv disabled=pending(csvFile) min-height=48 padding="8px 16px" background-color="push.fill" class=radiusCard display="flex" align-items="center" justify-content="center" testId="usage-csv"
             text t("usage.csv") class=button color="push.t1"
@@ -389,7 +390,7 @@ component MyUsage
         if billing.topupText != ""
           MyNote(text=billing.topupText, testId="usage-topup")
         if billing.credits.buyable
-          text t("billing.renewLine.credits") class=c1 color="push.t2" font-size="min(0.8125rem, 22px)" line-height="min(1.125rem, 30px)" text-align="center" padding="12px 20px 0 20px" testId="usage-credits-line"
+          text keepWords(t("billing.renewLine.credits")) class=c1 color="push.t2" font-size="min(0.8125rem, 22px)" line-height="min(1.125rem, 30px)" text-align="center" padding="12px 20px 0 20px" testId="usage-credits-line"
         column padding="16px 20px 0 20px" display="flex" flex-direction="column"
           MyCheckout(scope=scope, itemId="push.bot.credits.topup", plan=billing.plan, open=billing.open, disabled=(not billing.credits.buyable), priceCase=topupCase, label=t("billing.buyCredits"), testId="usage-credits", done=reload, notify=notify, retryProducts=retryMissing)
             column min-height=52 padding="8px 16px" gap=2 align-items="center" justify-content="center" background-color="push.fill" class=radiusCard display="flex" flex-direction="column" box-sizing="border-box"
@@ -505,12 +506,12 @@ component MyPlan
                 button press=retryPrices min-height=44 padding="8px 20px" border-radius=22 background-color="push.fill" display="flex" align-items="center" justify-content="center" testId="plan-price-retry"
                   text t("common.retry") class=c1 font-size="0.875rem" line-height="1.5rem" font-weight=700 color="push.t1"
             if plans.credits.buyable
-              text t("billing.renewLine.credits") class=c1 color="push.t2" font-size="min(0.8125rem, 22px)" line-height="min(1.125rem, 30px)" text-align="center" padding="12px 20px 0 20px" testId="plan-credits-line"
+              text keepWords(t("billing.renewLine.credits")) class=c1 color="push.t2" font-size="min(0.8125rem, 22px)" line-height="min(1.125rem, 30px)" text-align="center" padding="12px 20px 0 20px" testId="plan-credits-line"
             column margin="12px 20px 0 20px" display="flex" flex-direction="column"
               MyCheckout(scope=scope, itemId="push.bot.credits.topup", plan=plans.plan, open=plans.open, disabled=(not plans.credits.buyable), priceCase=topupCase, label=t("billing.buyCredits"), testId="plan-credits", done=reload, notify=notify, retryProducts=retryMissing)
-                row min-height=56 padding="0 16px" gap=12 align-items="center" background-color="push.bg2" class=radiusCard display="flex"
-                  text t("billing.buyCredits") flex=1 class=b2 font-weight=700 color="push.t1"
-                  text creditsPriceText(plans.credits.priceText, items, "push.bot.credits.topup", topupCase) class=c1 color="push.t2" testId="plan-credits-price"
+                row min-height=56 flex-wrap="wrap" row-gap=4 padding="8px 16px" box-sizing="border-box" gap=12 align-items="center" background-color="push.bg2" class=radiusCard display="flex"
+                  text keepWords(t("billing.buyCredits")) flex=1 min-width=120 class=b2 font-weight=700 color="push.t1" aria-label=t("billing.buyCredits") testId="plan-credits-label"
+                  text creditsPriceText(plans.credits.priceText, items, "push.bot.credits.topup", topupCase) class=c1 color="push.t2" min-width=0 testId="plan-credits-price"
                   Chevron(size=18, color="push.t3")
             if plans.noticeTitle != ""
               column margin="24px 20px 0 20px" gap=4 display="flex" flex-direction="column" testId="plan-notice"
@@ -536,10 +537,10 @@ component MyPlan
                   text t("billing.restore") class=b2 color="push.t2"
       if plans.footer == "upgrade"
         column padding="14px 16px 6px 16px" display="flex" flex-direction="column"
-          text t("billing.renewLine.subscription") class=c1 color="push.t2" font-size="min(0.8125rem, 22px)" line-height="min(1.125rem, 30px)" text-align="center" padding="0 0 8px 0" testId="plan-renew-line"
+          text keepWords(t("billing.renewLine.subscription")) class=c1 color="push.t2" font-size="min(0.8125rem, 22px)" line-height="min(1.125rem, 30px)" text-align="center" padding="0 0 8px 0" testId="plan-renew-line"
           MyCheckout(scope=scope, itemId="push.bot.ultra.monthly", plan=plans.plan, open=plans.open, disabled=(not cardAt(plans, 0).buyable), priceCase=ultraCase, label=t("billing.upgradeUltra"), testId="plan-upgrade", done=reload, notify=notify, retryProducts=retryMissing)
-            row min-height=52 padding="0 16px" align-items="center" justify-content="center" background-color="push.ac" class=radiusCard display="flex"
-              text t("billing.upgradeUltra") class=button color="push.onFill"
+            row min-height=52 padding="8px 16px" box-sizing="border-box" align-items="center" justify-content="center" background-color="push.ac" class=radiusCard display="flex"
+              text keepWords(t("billing.upgradeUltra")) class=button color="push.onFill" flex=1 min-width=0 text-align="center" aria-label=t("billing.upgradeUltra") testId="plan-upgrade-label"
       else if anyBuyable
         column padding="14px 16px 6px 16px" display="flex" flex-direction="column"
           text t("billing.renewLine.subscription") class=c1 color="push.t2" font-size="min(0.8125rem, 22px)" line-height="min(1.125rem, 30px)" text-align="center" testId="plan-renew-line"

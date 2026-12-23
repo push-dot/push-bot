@@ -246,7 +246,7 @@ test "a FREE plan with a stale Push app store row still offers the plans"
   at "/my/plan"
   clock data
   expect tree missing "plan-notice"
-  expect text "plan-upgrade" == "ULTRA로 업그레이드"
+  expect text "plan-upgrade" == "ULTRA⁠로 업⁠그⁠레⁠이⁠드"
   expect enabled "plan-PRO"
 
 test "an App Store buy names the signed-in account, so its transaction settles for no one else"
@@ -909,3 +909,45 @@ test "the terms sheet keeps its close button inside the dialog at phone size"
   expect layout "plan-info" bottom <= layout "plan-info-dialog" bottom
   expect layout "plan-info-close" bottom <= layout "plan-info-dialog" bottom
   expect layout "plan-info-close" top >= layout "plan-info-dialog" top
+
+test "plan: the credit row and upgrade label stay inside at 320 with the largest text"
+  size 320x568
+  prefer root-font-size "53"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
+  at "/my/plan"
+  clock data
+  expect layout "plan-credits-label" left >= layout "plan-credits" left
+  expect layout "plan-credits-label" right <= layout "plan-credits" right
+  expect layout "plan-credits-price" left >= layout "plan-credits" left
+  expect layout "plan-credits-price" right <= layout "plan-credits" right
+  expect layout "plan-credits-price" top >= layout "plan-credits-label" bottom
+  expect layout "plan-upgrade-label" left >= layout "plan-upgrade" left
+  expect layout "plan-upgrade-label" right <= layout "plan-upgrade" right
+
+test "plan: the credit row and upgrade label stay inside at 440 with the largest text"
+  size 440x956
+  prefer root-font-size "53"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
+  at "/my/plan"
+  clock data
+  expect layout "plan-credits-label" left >= layout "plan-credits" left
+  expect layout "plan-credits-label" right <= layout "plan-credits" right
+  expect layout "plan-credits-price" left >= layout "plan-credits" left
+  expect layout "plan-credits-price" right <= layout "plan-credits" right
+  expect layout "plan-upgrade-label" left >= layout "plan-upgrade" left
+  expect layout "plan-upgrade-label" right <= layout "plan-upgrade" right
+
+test "plan: the credit row stays inside at 440"
+  size 440x956
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
+  at "/my/plan"
+  clock data
+  expect layout "plan-credits-label" left >= layout "plan-credits" left
+  expect layout "plan-credits-label" right <= layout "plan-credits" right
+  expect layout "plan-credits-price" left >= layout "plan-credits" left
+  expect layout "plan-credits-price" right <= layout "plan-credits" right
+  expect layout "plan-upgrade-label" left >= layout "plan-upgrade" left
+  expect layout "plan-upgrade-label" right <= layout "plan-upgrade" right

@@ -231,6 +231,7 @@ pub const RUST_SOURCES: &[&str] = &[
     "codePluginUninstall",
     "codeSessions",
     "codeConsents",
+    "codeModels",
     "codeThread",
     "codeSend",
     "codeStop",

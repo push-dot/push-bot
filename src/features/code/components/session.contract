@@ -3,7 +3,7 @@ use Block, BotBlockView from "../../chat/index.contract"
 use ConsentView from "../../bots/index.contract"
 use Done from "../../auth/index.contract"
 use CodeComposer, Staged from "./composer.contract"
-use currentModel, modelId from "./model_picker.contract"
+use currentModel, modelId, CodeModel from "./model_picker.contract"
 use MentionAt, MentionView from "../../chat/index.contract"
 use CodePublish, PublishCard from "./publish.contract"
 use CodeAction, ActionCard from "./actions.contract"
@@ -143,6 +143,7 @@ component CodeSession
   state deleteAskedId = ""
   state seenDeleteRound = 0
   resource thread = codeThread(sessionId, step) as shape CodeSessionView else empty()
+  resource models = codeModels() as shape CodeModel[] else empty()
   resource savedDraft = codeDraft(sessionId) as shape CodeDraft else empty()
   resource aiConsent = codeConsents(active) when active as shape CodeConsent else empty()
   derive consentNeeded = not consentGranted and current(aiConsent) and aiConsent.off
@@ -181,7 +182,7 @@ component CodeSession
   derive deleteRunning = view.loaded ? view.running : (runningKnown ? runningHint : true)
   derive currentDraft = draftSession == sessionId ? draft : ""
   derive canSend = currentDraft.trim() != "" and view.loaded and not view.running and not pending(sent) and not pending(uploaded) and queue.length == 0
-  derive model = currentModel(plan, pickedModel, sessionModel)
+  derive model = currentModel(plan, pickedModel, sessionModel, models)
   resource mentionAt = chatMentionAt(currentDraft) as shape MentionAt else empty()
   resource files = codeFiles(sessionId, mentionAt.query) when mentionAt.open as shape MentionView else empty()
   task modelRejected when view.modelRejected key=view.modelRejected
@@ -318,7 +319,7 @@ component CodeSession
     sentDraft = currentDraft
     sentFiles = doneFiles
     sentIds = doneIds
-    send sent = codeSend(sessionId, currentDraft.trim(), modelId(model), doneIds, doneFiles.map(a => a.name), doneFiles.map(a => a.kind), doneFiles.map(a => a.size))
+    send sent = codeSend(sessionId, currentDraft.trim(), modelId(models, model), doneIds, doneFiles.map(a => a.name), doneFiles.map(a => a.kind), doneFiles.map(a => a.size))
   action agreeConsent()
     consentFailed = false
     send granted = agreeConsents()

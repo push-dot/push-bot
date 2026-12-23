@@ -241,7 +241,7 @@ test "the plan page marks the current plan and offers ULTRA"
   clock data
   expect text "title-my-plan" == "플랜"
   expect text "plan-badge-PRO" == "지금 쓰는 중"
-  expect text "plan-upgrade" == "ULTRA로 업그레이드"
+  expect text "plan-upgrade" == "ULTRA⁠로 업⁠그⁠레⁠이⁠드"
   expect disabled "plan-PRO"
 
 test "a memory is opened, fixed and saved; clearing all asks first"
@@ -1690,6 +1690,7 @@ test "memory empty states are centred at the largest text"
   expect layout "memory-topics-empty" left == layout "memory-topics-section" left
   expect layout "memory-topics-empty" right == layout "memory-topics-section" right
   expect layout "conversation-memory-intro" centerX == layout "root" centerX
+  expect layout "conversation-memory-intro" height >= 56
 
 test "topic notes: a double tap on delete sends one request"
   locale "ko-KR"
@@ -2732,3 +2733,115 @@ test "home: the memory switch keeps its off look"
   tap "tab-my"
   clock data
   expect sample "my-memory" at 5 10 == "#FFFFFF" within 2
+
+test "usage: period and model rows keep their text inside at 320 with the largest text"
+  size 320x568
+  prefer root-font-size "53"
+  locale "ko-KR"
+  answer source meUsage with {"hasUsage": true, "buckets": [{"label": "2026.12", "totalText": "2 크레딧"}], "models": [{"model": "DeepSeek", "creditsText": "1 크레딧", "inputTokens": "1,000", "outputTokens": "2,000"}]}
+  tap "tab-my"
+  clock data
+  tap "my-usage"
+  clock settle
+  clock data
+  expect layout "usage-bucket-0" height >= 56
+  expect layout "usage-bucket-0-label" left >= layout "usage-bucket-0" left
+  expect layout "usage-bucket-0-total" right <= layout "usage-bucket-0" right
+  expect layout "usage-model-0" height >= 56
+  expect layout "usage-model-0-name" left >= layout "usage-model-0" left
+  expect layout "usage-model-0-credits" right <= layout "usage-model-0" right
+  expect layout "usage-model-0-credits" width <= layout "usage-model-0" width
+
+test "usage: period and model rows keep their text inside at 440 with the largest text"
+  size 440x956
+  prefer root-font-size "53"
+  locale "ko-KR"
+  answer source meUsage with {"hasUsage": true, "buckets": [{"label": "2026.12", "totalText": "2 크레딧"}], "models": [{"model": "DeepSeek", "creditsText": "1 크레딧", "inputTokens": "1,000", "outputTokens": "2,000"}]}
+  tap "tab-my"
+  clock data
+  tap "my-usage"
+  clock settle
+  clock data
+  expect layout "usage-bucket-0" height >= 56
+  expect layout "usage-bucket-0-label" left >= layout "usage-bucket-0" left
+  expect layout "usage-bucket-0-total" right <= layout "usage-bucket-0" right
+  expect layout "usage-model-0" height >= 56
+  expect layout "usage-model-0-name" left >= layout "usage-model-0" left
+  expect layout "usage-model-0-credits" right <= layout "usage-model-0" right
+  expect layout "usage-model-0-credits" width <= layout "usage-model-0" width
+
+test "usage: period rows stay 56 and model rows keep their spacing at 320"
+  size 320x568
+  locale "ko-KR"
+  answer source meUsage with {"hasUsage": true, "buckets": [{"label": "2026.12", "totalText": "2 크레딧"}], "models": [{"model": "DeepSeek", "creditsText": "1 크레딧", "inputTokens": "1,000", "outputTokens": "2,000"}]}
+  tap "tab-my"
+  clock data
+  tap "my-usage"
+  clock settle
+  clock data
+  expect layout "usage-bucket-0" height == 56 within 0.5
+  expect layout "usage-model-0" height >= 56
+  expect layout "usage-model-0-name" top == layout "usage-model-0" top + 16
+  expect layout "usage-model-0-tokens" bottom == layout "usage-model-0" bottom - 16
+
+test "usage: period rows stay 56 and model rows keep their spacing at 440"
+  size 440x956
+  locale "ko-KR"
+  answer source meUsage with {"hasUsage": true, "buckets": [{"label": "2026.12", "totalText": "2 크레딧"}], "models": [{"model": "DeepSeek", "creditsText": "1 크레딧", "inputTokens": "1,000", "outputTokens": "2,000"}]}
+  tap "tab-my"
+  clock data
+  tap "my-usage"
+  clock settle
+  clock data
+  expect layout "usage-bucket-0" height == 56 within 0.5
+  expect layout "usage-model-0" height >= 56
+  expect layout "usage-model-0-name" top == layout "usage-model-0" top + 16
+  expect layout "usage-model-0-tokens" bottom == layout "usage-model-0" bottom - 16
+
+test "my: the profile picture is a circle with even space at 320 with the largest text"
+  size 320x568
+  prefer root-font-size "53"
+  locale "ko-KR"
+  tap "tab-my"
+  clock data
+  expect layout "my-avatar" width == layout "my-avatar" height
+  expect layout "my-avatar" width <= 72
+  expect layout "my-avatar" centerY == layout "my-account" centerY
+
+test "my: the profile picture is a circle with even space at 440"
+  size 440x956
+  locale "ko-KR"
+  tap "tab-my"
+  clock data
+  expect layout "my-avatar" width == layout "my-avatar" height
+  expect layout "my-avatar" width == 44 within 0.5
+  expect layout "my-avatar" centerY == layout "my-account" centerY
+
+test "my: the transfer notice wraps long addresses at 320 with the largest text"
+  size 320x568
+  prefer root-font-size "53"
+  locale "ko-KR"
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false}
+  tap "tab-my"
+  clock data
+  tap "my-account"
+  clock settle
+  clock data
+  tap "account-ai-transfer-learn"
+  clock settle
+  expect open "ai-transfer-notice-dialog"
+  expect layout "consent-contact" left >= layout "ai-transfer-notice" left
+  expect layout "consent-contact" right <= layout "ai-transfer-notice" right
+  expect layout "consent-contact" height >= 24
+
+
+test "usage: family names show as given"
+  locale "ko-KR"
+  answer source meUsage with {"hasUsage": true, "buckets": [{"label": "2026.12", "totalText": "1 크레딧"}], "models": [{"model": "DeepSeek", "creditsText": "1 크레딧", "inputTokens": "4", "outputTokens": "6"}, {"model": "gpt-5", "creditsText": "1크레딧 미만", "inputTokens": "5", "outputTokens": "6"}]}
+  tap "tab-my"
+  clock data
+  tap "my-usage"
+  clock settle
+  clock data
+  expect text "usage-model-0" == "DeepSeek입력 4 · 출력 61 크레딧"
+  expect text "usage-model-1" == "gpt-5입력 5 · 출력 61크레딧 미만"
