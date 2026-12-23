@@ -50,4 +50,7 @@ pub const UPLOAD_QUOTA_BODY: &str = "code.upload.quotaBody";
 pub const UPLOAD_EMPTY_TITLE: &str = "code.upload.emptyTitle";
 pub const UPLOAD_EMPTY_BODY: &str = "code.upload.emptyBody";
 pub const UPLOAD_FAILED_TITLE: &str = "code.upload.emptyTitle";
+pub const UNREADABLE_SOURCE: &str = "UNREADABLE_SOURCE";
+pub const UPLOAD_UNREADABLE_TITLE: &str = "files.unreadable.title";
+pub const UPLOAD_UNREADABLE_BODY: &str = "code.upload.unreadableBody";
 pub const UPLOAD_FAILED_BODY: &str = "code.upload.failedBody";

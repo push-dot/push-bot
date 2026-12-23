@@ -7,7 +7,9 @@ use serde_json::Value as Json;
 use super::answer::{credit_refusal, usage_exhausted, CreditRefusal};
 use super::bot_text::{keep_block_words, plain_line, plain_of, split_bot_text, Block, Line};
 use crate::features::a2ui::{surface_view, CardInput, ModelEdit, SurfaceView, ViewInput};
-use crate::features::chat::constants::{MS_PER_SECOND, NEEDS_PERSON, STREAM_LOST, UPLOAD_FAILED, UPLOAD_QUOTA, UPLOAD_REJECTED, UPLOAD_TOO_LARGE};
+use crate::features::chat::constants::{
+    MS_PER_SECOND, NEEDS_PERSON, STREAM_LOST, UNREADABLE_SOURCE, UPLOAD_FAILED, UPLOAD_QUOTA, UPLOAD_REJECTED, UPLOAD_TOO_LARGE,
+};
 use crate::features::chat::types::{
     Attachment, Awaiting, ChatItem, ChatState, EvidenceAnswer, EvidenceDraftCard, HandoverView, Link, Run, RunNotice, ServerError, ToolActionCard,
     ToolActionRowView, ToolActionView, ToolAnswer, ToolItem, ToolRowView, ToolState, VaultCard,
@@ -63,6 +65,7 @@ fn error_text_of(language: &str, code: &str) -> Option<String> {
         "SAMPLE_POSTING" => catalog_text(language, "chat.error.samplePosting", &[]),
         READ_OFF_CODE => catalog_text(language, "chat.error.readOff", &[]),
         UPLOAD_FAILED => catalog_text(language, "chat.error.uploadFailed", &[]),
+        UNREADABLE_SOURCE => catalog_text(language, "chat.unread.unreadableSource", &[]),
         UPLOAD_REJECTED => catalog_text(language, "chat.error.uploadRejected", &[]),
         UPLOAD_TOO_LARGE => catalog_text(language, "chat.error.uploadTooLarge", &[]),
         UPLOAD_QUOTA => catalog_text(language, "chat.error.uploadQuota", &[]),

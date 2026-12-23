@@ -45,7 +45,7 @@ test "an unread file says no text was found"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "이력서 봐 줘", "attachments": [{"kind": "file", "id": "f1", "title": "이력서.pdf", "unreadReason": "UNREADABLE_SOURCE"}]}, "answer": null, "events": [], "assistant": {"messageId": "a1", "text": "네", "sources": []}}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
   at "/bots/b1"
   clock data
-  expect text "user-file-reason-m1-0" == "이 파일에서 글자를 찾지 못했어요. 글자가 들어 있는 파일로 다시 올려 주세요."
+  expect text "user-file-reason-m1-0" == "글자를 읽을 수 없는 파일이에요. 글자를 선택할 수 있는 PDF나 Word 파일로 올려 주세요."
   expect tree missing "user-file-notice-m1-0"
 
 test "an unknown unread reason uses the try-again line"

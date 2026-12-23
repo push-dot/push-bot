@@ -1899,6 +1899,40 @@ test "chat errors and the chat menu use the English catalog on an English device
   expect text "menu-clear" == "Clear conversation"
   expect text "menu-find" == "Find in chat"
 
+test "an unreadable file in the change sheet shows what to upload and a second pick works"
+  locale "ko-KR"
+  answer source chatAttach with {"ok": false, "id": "", "name": "resume.pdf", "errorTitle": "글자를 읽을 수 없는 파일이에요", "errorBody": "글자를 선택할 수 있는 PDF나 Word 파일로 올려 주세요."}
+  at "/bots/b1/change/menu"
+  clock data
+  expect tree has "change-file"
+  clock +400
+  tap "change-file"
+  pick "change-input" "fixtures/resume.pdf"
+  clock data
+  expect text "change-alert-body" == "글자를 선택할 수 있는 PDF나 Word 파일로 올려 주세요."
+  expect tree missing "chat-staged"
+  back
+  clock settle
+  answer source chatAttach with {"ok": true, "id": "s9", "name": "resume.pdf", "errorTitle": "", "errorBody": ""}
+  tap "change-file"
+  pick "change-input" "fixtures/resume.pdf"
+  clock data
+  clock settle
+  expect tree missing "change-sheet"
+
+test "an unreadable file in the change sheet shows what to upload in English"
+  locale "en-US"
+  answer source chatAttach with {"ok": false, "id": "", "name": "resume.pdf", "errorTitle": "We can't read the text in this file", "errorBody": "Upload a PDF or Word file with text you can select."}
+  at "/bots/b1/change/menu"
+  clock data
+  expect tree has "change-file"
+  clock +400
+  tap "change-file"
+  pick "change-input" "fixtures/resume.pdf"
+  clock data
+  expect text "change-alert-body" == "Upload a PDF or Word file with text you can select."
+  expect tree missing "chat-staged"
+
 test "the change sheet shows the upload notice next to the file row before the picker"
   size 320x568
   locale "ko-KR"

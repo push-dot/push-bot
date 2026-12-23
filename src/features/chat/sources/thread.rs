@@ -11,7 +11,7 @@ use crate::features::chat::api::{
     allow_read_files, bot_path, code_sessions_need, delete_transcript, envelope, post_approval, post_cancel, post_operation_input, put_consents, reply_error,
     stream_request, transcript_need, with_status,
 };
-use crate::features::chat::constants::{NEEDS_PERSON, STREAM_SILENT_MS, WANT_PAGES};
+use crate::features::chat::constants::{NEEDS_PERSON, STREAM_SILENT_MS, UNREADABLE_SOURCE, WANT_PAGES};
 use crate::features::chat::{
     mark_row, parse_data, rows_of, CardContext, ChatAction, ChatItem, CloseReason, Link, Run, ServerError, UPLOAD_FAILED, UPLOAD_QUOTA, UPLOAD_REJECTED,
     UPLOAD_TOO_LARGE,
@@ -125,6 +125,7 @@ fn upload_code(f: &ApiFailure) -> &'static str {
         UploadFailure::TooBig => UPLOAD_TOO_LARGE,
         UploadFailure::Quota | UploadFailure::StorageQuota => UPLOAD_QUOTA,
         UploadFailure::Rejected => UPLOAD_REJECTED,
+        UploadFailure::Unreadable => UNREADABLE_SOURCE,
         UploadFailure::Failed => UPLOAD_FAILED,
     }
 }
@@ -642,6 +643,7 @@ impl ChatFlow for Thread {
                     self.token(false, Then::Send { body, stream, send, local })
                 }
                 Err(f) => {
+                    let unreadable = upload_failure_kind(&f) == UploadFailure::Unreadable;
                     let error = ServerError {
                         code: upload_code(&f).into(),
                         message: f.message.clone(),
@@ -649,6 +651,11 @@ impl ChatFlow for Thread {
                         details: f.details.as_ref().map(|d| Json::Object(d.clone())),
                     };
                     let s = app.chat().sessions.of(&bot);
+                    if unreadable {
+                        if let Some(sending) = s.sending.as_mut() {
+                            sending.chips = None;
+                        }
+                    }
                     s.fail_with(error);
                     s.fail_sending(now, None, Some("upload".into()), false);
                     flush_sends(app, &bot);

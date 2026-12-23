@@ -5,8 +5,8 @@ use crate::app::flow::{data_of, Flow, Got, Need, Next, Reply};
 use crate::app::App;
 use crate::features::code::api::{upload_need, MAX_ATTACHMENT_BYTES};
 use crate::features::code::constants::{
-    UPLOAD_EMPTY_BODY, UPLOAD_EMPTY_TITLE, UPLOAD_FAILED_BODY, UPLOAD_FAILED_TITLE, UPLOAD_QUOTA_BODY, UPLOAD_QUOTA_TITLE, UPLOAD_TOO_BIG_BODY,
-    UPLOAD_TOO_BIG_TITLE, UPLOAD_UNSUPPORTED_BODY, UPLOAD_UNSUPPORTED_TITLE,
+    UNREADABLE_SOURCE, UPLOAD_EMPTY_BODY, UPLOAD_EMPTY_TITLE, UPLOAD_FAILED_BODY, UPLOAD_FAILED_TITLE, UPLOAD_QUOTA_BODY, UPLOAD_QUOTA_TITLE,
+    UPLOAD_TOO_BIG_BODY, UPLOAD_TOO_BIG_TITLE, UPLOAD_UNREADABLE_BODY, UPLOAD_UNREADABLE_TITLE, UPLOAD_UNSUPPORTED_BODY, UPLOAD_UNSUPPORTED_TITLE,
 };
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::ApiFailure;
@@ -68,6 +68,7 @@ impl Upload {
             415 => (UPLOAD_UNSUPPORTED_TITLE, UPLOAD_UNSUPPORTED_BODY),
             413 if reason == Some("UPLOAD_QUOTA") => (UPLOAD_QUOTA_TITLE, UPLOAD_QUOTA_BODY),
             413 => (UPLOAD_TOO_BIG_TITLE, UPLOAD_TOO_BIG_BODY),
+            422 if failure.code == UNREADABLE_SOURCE => (UPLOAD_UNREADABLE_TITLE, UPLOAD_UNREADABLE_BODY),
             400 => (UPLOAD_EMPTY_TITLE, UPLOAD_EMPTY_BODY),
             _ => (UPLOAD_FAILED_TITLE, UPLOAD_FAILED_BODY),
         };
@@ -206,6 +207,28 @@ mod tests {
                 );
             }
             _ => panic!("expected an upload reply"),
+        }
+    }
+
+    #[test]
+    fn an_unreadable_source_uses_the_code_text() {
+        let failure = ApiFailure {
+            kind: crate::shared::api::errors::ErrorKind::Invalid,
+            status: 422,
+            code: "UNREADABLE_SOURCE".into(),
+            message: "no text".into(),
+            user_message: None,
+            details: json!({ "field": "file", "textQuality": "UNREADABLE" }).as_object().cloned(),
+        };
+        let upload = Upload::new("app:/tmp/picked/1.pdf", "a.pdf", "application/pdf", 2.0, "B".into());
+        match upload.failure(&app(), &failure) {
+            Next::Done(Reply::Answer(Ok(value))) => {
+                let shape = shapes::CodeUpload::from_value(&value).unwrap();
+                assert!(!shape.ok);
+                assert_eq!(shape.error_title, "글자를 읽을 수 없는 파일이에요");
+                assert_eq!(shape.error_body, "글자를 선택할 수 있는 PDF나 텍스트 파일로 올려 주세요.");
+            }
+            _ => panic!("expected a failure"),
         }
     }
 

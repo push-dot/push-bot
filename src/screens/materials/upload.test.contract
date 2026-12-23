@@ -78,6 +78,49 @@ test "서류 올리기 refuses a file that is not PDF or Word, and a refused upl
   pick "material-input" "../chat/fixtures/resume.pdf"
   clock data
 
+test "서류 올리기 says what to upload when the file has no readable text"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
+  answer source uploadFile with {"ok": false, "id": "", "name": "이력서.pdf", "errorTitle": "글자를 읽을 수 없는 파일이에요", "errorBody": "글자를 선택할 수 있는 PDF나 Word 파일로 올려 주세요."}
+  tap "tab-materials"
+  clock +10
+  clock data
+  clock settle
+  tap "materials-empty-action"
+  clock settle
+  tap "import-file"
+  pick "material-input" "../chat/fixtures/resume.pdf"
+  clock data
+  expect text "upload-alert-body" == "글자를 선택할 수 있는 PDF나 Word 파일로 올려 주세요."
+  expect tree missing "open-file-s9"
+  tap "upload-alert-ok"
+  clock settle
+  answer source uploadFile with {"ok": true, "id": "s9", "name": "이력서.pdf", "errorTitle": "", "errorBody": ""}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "file", "id": "s9", "title": "이력서.pdf", "mimeType": "application/pdf", "size": 45, "pageCount": 1, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-12-03T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
+  tap "materials-empty-action"
+  clock settle
+  tap "import-file"
+  pick "material-input" "../chat/fixtures/resume.pdf"
+  clock data
+  clock settle
+  expect tree has "open-file-s9"
+  expect tree missing "upload-toast"
+
+test "an unreadable upload says what to upload in English"
+  locale "en-US"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
+  answer source uploadFile with {"ok": false, "id": "", "name": "resume.pdf", "errorTitle": "We can't read the text in this file", "errorBody": "Upload a PDF or Word file with text you can select."}
+  tap "tab-materials"
+  clock +10
+  clock data
+  clock settle
+  tap "materials-empty-action"
+  clock settle
+  tap "import-file"
+  pick "material-input" "../chat/fixtures/resume.pdf"
+  clock data
+  expect text "upload-alert-body" == "Upload a PDF or Word file with text you can select."
+
 test "서류 올리기 storage quota alert shows only the size detail"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
   answer source uploadFile with {"ok": false, "id": "", "name": "이력서.pdf", "errorTitle": "저장 공간이 가득 찼어요", "errorBody": "1.0GB 중 1.0GB를 쓰고 있어요. 파일을 지우고 다시 올려 주세요."}

@@ -1,6 +1,6 @@
 use crate::features::files::constants::{
     CHAT_EXTENSIONS, FALLBACK_NAME, GB, MATERIAL_EXTENSIONS, MAX_EXTENSION_UNITS, MAX_NAME_BYTES, MB, MIME_BY_EXT, OCTET_STREAM, PDF_SOURCE_EXTENSIONS,
-    STORAGE_QUOTA_EXCEEDED, UPLOAD_QUOTA,
+    STORAGE_QUOTA_EXCEEDED, UNREADABLE_SOURCE, UPLOAD_QUOTA,
 };
 pub use crate::features::files::constants::{DOCUMENT_NOT_FINALIZED, MAX_DOCUMENT_UPLOAD_BYTES, MAX_UPLOAD_NAME_UNITS, SOURCE_UPLOAD_KIND};
 use crate::features::files::types::*;
@@ -50,6 +50,7 @@ pub fn upload_failure_kind(f: &ApiFailure) -> UploadFailure {
         413 if f.code == STORAGE_QUOTA_EXCEEDED => UploadFailure::StorageQuota,
         413 if reason == Some(UPLOAD_QUOTA) => UploadFailure::Quota,
         413 => UploadFailure::TooBig,
+        422 if f.code == UNREADABLE_SOURCE => UploadFailure::Unreadable,
         400 | 415 | 422 => UploadFailure::Rejected,
         _ => UploadFailure::Failed,
     }
@@ -75,6 +76,10 @@ pub fn storage_quota_text(language: &str, details: Option<&Json>) -> Option<Stri
 pub fn upload_failure_of(language: &str, f: &ApiFailure, purpose: UploadPurpose) -> Notice {
     match upload_failure_kind(f) {
         UploadFailure::Rejected => rejected(language, purpose),
+        UploadFailure::Unreadable => notice(
+            &catalog_text(language, "files.unreadable.title", &[]),
+            &catalog_text(language, "files.unreadable.body", &[]),
+        ),
         UploadFailure::TooBig => notice(
             &too_big_title(language, MAX_DOCUMENT_UPLOAD_BYTES),
             &catalog_text(language, "files.tooBig.body", &[]),
@@ -217,6 +222,19 @@ mod tests {
 
     fn named(name: &str) -> Picked {
         picked(name, 10.0, "")
+    }
+
+    #[test]
+    fn an_unreadable_source_is_its_own_kind_and_a_plain_422_stays_rejected() {
+        let unreadable = failure(422, "UNREADABLE_SOURCE", Some(json!({ "field": "file", "textQuality": "UNREADABLE" })));
+        assert_eq!(upload_failure_kind(&unreadable), UploadFailure::Unreadable);
+        assert_eq!(upload_failure_kind(&failure(422, "VALIDATION", None)), UploadFailure::Rejected);
+        let ko = upload_failure_of("ko", &unreadable, Chat);
+        assert_eq!(ko.title, "글자를 읽을 수 없는 파일이에요");
+        assert_eq!(ko.body, "글자를 선택할 수 있는 PDF나 Word 파일로 올려 주세요.");
+        let en = upload_failure_of("en", &unreadable, Material);
+        assert_eq!(en.title, "We can't read the text in this file");
+        assert_eq!(en.body, "Upload a PDF or Word file with text you can select.");
     }
 
     #[test]

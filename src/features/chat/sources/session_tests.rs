@@ -2455,6 +2455,29 @@ fn a_failed_upload_keeps_the_turns_known_when_the_message_was_sent() {
 }
 
 #[test]
+fn an_unreadable_upload_leaves_no_chip_on_the_failed_row() {
+    let mut w = world(|r| {
+        if r.url.contains("/sources") {
+            return reply(
+                422,
+                json!({ "error": { "code": "UNREADABLE_SOURCE", "message": "no text", "details": { "field": "file", "textQuality": "UNREADABLE" } } }),
+            );
+        }
+        empty()
+    });
+    thread(&mut w, "b1", 0.0);
+    stage_file(&mut w, "b1");
+    send(&mut w, "b1", "봐 줘");
+    let id = thread(&mut w, "b1", 1.0);
+    let v = answered(&w, id);
+    let failed = w.app.chat().sessions.of("b1").failed_sends.last().cloned().expect("the upload failed");
+    assert!(failed.body.chips.is_none(), "the failed upload keeps no file chip");
+    assert!(v.rows.iter().any(|r| r.kind == "failed" && r.text == "봐 줘"));
+    assert!(!v.rows.iter().any(|r| r.id == "local-1" && !r.label.is_empty()));
+    assert!(v.rows.iter().any(|r| r.kind == "notice" && r.text.contains("글자를 읽을 수 없는 파일")));
+}
+
+#[test]
 fn a_cancelled_send_keeps_its_known_turns_and_posts_when_the_chat_opens_again() {
     let mut w = world(|_| empty());
     thread(&mut w, "b1", 0.0);

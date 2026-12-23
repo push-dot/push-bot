@@ -1562,6 +1562,29 @@ test "an unsupported upload shows its error on the chip"
   expect text "code-staged-error-hello.txt" == "hello.txt: 올릴 수 없는 파일이에요"
   expect tree has "code-staged-hello.txt"
 
+test "an unreadable upload shows its error on the chip and a second pick works"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/attachments" method POST with 422 {"error": {"code": "UNREADABLE_SOURCE", "message": "no text", "details": {"field": "file", "textQuality": "UNREADABLE"}}}
+  at "/code/new"
+  clock data
+  tap "composer-attach"
+  clock settle
+  tap "code-attach-file"
+  pick "code-attach-file-input" "fixtures/hello.txt"
+  clock settle
+  clock data
+  expect text "code-staged-error-hello.txt" == "hello.txt: 글자를 읽을 수 없는 파일이에요"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/attachments" method POST with 201 {"data": {"id": "att-1", "name": "hello.txt", "mediaType": "text/plain", "kind": "text", "sizeBytes": 17, "createdAt": "2026-12-16T00:00:00Z"}}
+  tap "composer-attach"
+  clock settle
+  tap "code-attach-file"
+  pick "code-attach-file-input" "fixtures/hello.txt"
+  clock settle
+  clock data
+  expect sent codeUpload times == 2
+  expect text "code-staged-hello.txt" == "hello.txt"
+
 test "a too-large upload shows its error on the chip"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/attachments" method POST with 413 {"error": {"code": "PAYLOAD_TOO_LARGE", "message": "big"}}

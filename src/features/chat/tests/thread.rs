@@ -157,6 +157,18 @@ fn a_stored_file_without_an_unread_reason_still_gives_its_message_a_chip_label()
 }
 
 #[test]
+fn an_unreadable_upload_uses_the_chat_sentence() {
+    assert_eq!(
+        error_text("ko", "UNREADABLE_SOURCE", None),
+        "글자를 읽을 수 없는 파일이에요. 글자를 선택할 수 있는 PDF나 Word 파일로 올려 주세요."
+    );
+    assert_eq!(
+        error_text("en", "UNREADABLE_SOURCE", None),
+        "We can't read the text in this file. Upload a PDF or Word file with text you can select."
+    );
+}
+
+#[test]
 fn names_show_as_fo_mobile_display_name_a_file_card_without_its_extension_a_sent_message_with_its_chips() {
     let sent = reduce(
         &empty_chat(),

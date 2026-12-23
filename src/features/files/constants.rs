@@ -7,6 +7,7 @@ pub const GB: f64 = 1024.0 * MB;
 pub const MAX_DOCUMENT_UPLOAD_BYTES: f64 = 20.0 * MB;
 pub const SOURCE_UPLOAD_KIND: &str = "RESUME";
 pub const UPLOAD_QUOTA: &str = "UPLOAD_QUOTA";
+pub const UNREADABLE_SOURCE: &str = "UNREADABLE_SOURCE";
 pub const STORAGE_QUOTA_EXCEEDED: &str = "STORAGE_QUOTA_EXCEEDED";
 pub const DOCUMENT_NOT_FINALIZED: &str = "DOCUMENT_NOT_FINALIZED";
 pub const OCTET_STREAM: &str = "application/octet-stream";
