@@ -765,6 +765,8 @@ fn an_approval_card_stays_and_an_approval_is_not_sent_twice_by_itself() {
     let view = code_view(&mut world, again);
     assert_eq!(posts.get(), 2, "the card can be tapped again");
     assert_eq!(view.actions[0].status, "DONE");
+}
+
 #[test]
 fn code_limits_read_pro_rows_and_null_ends() {
     let wire = super::api::code_limits(&json!({

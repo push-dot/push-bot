@@ -2902,6 +2902,10 @@ fn a_retry_after_five_minutes_loads_the_finished_chat_without_sending() {
     let mut w = world(move |_| {
         if *seen.borrow() == "finished" {
             page(vec![turn("job-1", "계속", "끝났어요", 2.0)], None, Json::Null)
+        } else {
+            empty()
+        }
+    });
     thread(&mut w, "b1", 0.0);
     send(&mut w, "b1", "계속");
     let id = thread(&mut w, "b1", 1.0);
@@ -2998,6 +3002,9 @@ fn a_stream_gone_after_a_reload_uses_the_delays_instead_of_loading_again() {
     let v = push(&mut w, fourth, status(404));
     assert_eq!(v.link, "closed");
     assert!(v.rows.iter().any(|r| r.retry && r.error_code == "STREAM_LOST"));
+}
+
+#[test]
 fn a_scanned_file_uploads_multipart_and_shows_the_server_notice() {
     let seen = Rc::new(RefCell::new(Vec::new()));
     let route_seen = seen.clone();

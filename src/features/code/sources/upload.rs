@@ -421,7 +421,7 @@ impl Flow for Upload {
                         413 if reason == Some("UPLOAD_QUOTA") => (UPLOAD_QUOTA_TITLE, UPLOAD_QUOTA_BODY),
                         413 => (UPLOAD_TOO_BIG_TITLE, UPLOAD_TOO_BIG_BODY),
                         400 => (UPLOAD_EMPTY_TITLE, UPLOAD_EMPTY_BODY),
-                        422 if failure.code == "UNREADABLE_SOURCE" => ("files.unreadable.title", "files.unreadable.body"),
+                        422 if failure.code == "UNREADABLE_SOURCE" => (UPLOAD_UNREADABLE_TITLE, UPLOAD_UNREADABLE_BODY),
                         _ => (UPLOAD_FAILED_TITLE, UPLOAD_FAILED_BODY),
                     };
                     let done = self.shape_value(

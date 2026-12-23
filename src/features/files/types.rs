@@ -25,7 +25,6 @@ pub enum UploadFailure {
     Quota,
     StorageQuota,
     Rejected,
-    Unreadable,
     Failed,
 }
 

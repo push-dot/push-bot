@@ -8,7 +8,7 @@ use MentionAt, MentionView from "../../chat/index.contract"
 use CodePublish, PublishCard from "./publish.contract"
 use CodeAction, ActionCard from "./actions.contract"
 use EmptyState from "../../../shared/components/empty_state.contract"
-use CodeDeleteSheet, CodeDeleteResult from "./delete_sheet.contract"
+use CodeDeleteSheet from "./delete_sheet.contract"
 use CodeLimits from "../../../shared/components/code_limits.contract"
 
 shape SessionPage
@@ -154,10 +154,6 @@ component CodeSession
   state shownDeleteError = ""
   state deleteAskedId = ""
   state seenDeleteRound = 0
-  state deleteError = ""
-  state deleteTries = 0
-  state deleteWaiting = false
-  state deleteActive = false
   state limitsRound = 0
   state wasRunning = false
   resource clock = exactTime() as shape CodeClock else empty()
@@ -219,8 +215,7 @@ component CodeSession
   mutation actionApproved as shape CodeSessionView
   mutation actionDiscarded as shape CodeSessionView
   mutation retriedSession as shape CodeSessionView
-  mutation deleted as shape CodeDeleteResult then afterDeleted
-  derive view = newer(newer(newer(newer(newer(newer(newer(newer(thread, sent), stopped), approved), discarded), actionApproved), actionDiscarded), retriedSession), deleted)
+  derive view = newer(newer(newer(newer(newer(newer(newer(thread, sent), stopped), approved), discarded), actionApproved), actionDiscarded), retriedSession)
   derive deleteRunning = view.loaded ? view.running : (runningKnown ? runningHint : true)
   derive blockedReason = match limits.blocked { case some(b) => b.reason, case none => "" }
   derive blockedText = match limits.blocked { case some(b) => b.text, case none => "" }
