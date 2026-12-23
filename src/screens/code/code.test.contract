@@ -467,7 +467,7 @@ test "a saved Code session refused for the transfer update opens the notice in E
   expect tree has "consent-gate"
   expect text "gate-consent-updated" == "We've updated the list of companies that receive your information and what they do, so we're showing this again."
   expect text "composer" == "Hello"
-  expect tree has "code-line-local-1"
+  expect tree missing "code-line-local-1"
   tap "gate-consent-agree"
   clock data
   clock settle

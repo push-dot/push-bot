@@ -238,7 +238,7 @@ fn consent_refusal(code: &str) -> bool {
 }
 
 fn clear_consent_send(slot: &mut Slot) {
-    if slot.view.lines.last().is_some_and(|line| line.id.starts_with("local-")) {
+    if !slot.accepted && slot.view.lines.last().is_some_and(|line| line.id.starts_with("local-")) {
         slot.view.lines.pop();
     }
     slot.pending = None;
@@ -251,14 +251,6 @@ fn clear_consent_send(slot: &mut Slot) {
     slot.view.loaded = true;
     slot.view.link.clear();
     slot.view.bump();
-}
-
-pub fn decline_consent(app: &mut App, route: &str) -> Value {
-    let slot = app.code().slot(route);
-    slot.cancel = true;
-    slot.resume = false;
-    clear_consent_send(slot);
-    slot.view.value()
 }
 
 #[derive(Debug, Default)]
@@ -1141,6 +1133,10 @@ impl crate::app::flow::Flow for Thread {
                     return self.done(app);
                 }
                 if let Some(failure) = outcome_failure(&outcome) {
+                    if consent_refusal(&failure.code) && !slot.accepted {
+                        let message = failure_text(&slot.view.language, &failure, SEND_FAILED);
+                        return self.fail_send(app, &failure.code, message, failure.user_message.clone());
+                    }
                     if is_attachment_failure(&failure) || failure.status == 413 {
                         let (message, id) = send_failure(&slot.view.language, &failure);
                         slot.view.error_attachment = id;
