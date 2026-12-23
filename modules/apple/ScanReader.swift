@@ -140,6 +140,36 @@ enum ScanReaderCore {
         )
     }
 
+    static func orientedImage(url: URL) -> (image: CGImage, type: String)? {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else {
+            return nil
+        }
+        let type = (CGImageSourceGetType(source) as String?) ?? ""
+        let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
+        let width = (properties?[kCGImagePropertyPixelWidth] as? Int) ?? 0
+        let height = (properties?[kCGImagePropertyPixelHeight] as? Int) ?? 0
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: max(width, height, 1),
+        ]
+        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else {
+            return nil
+        }
+        return (image, type)
+    }
+
+    static func outputType(_ sourceType: String) -> (uti: String, ext: String) {
+        switch sourceType {
+        case "public.png":
+            return ("public.png", "png")
+        case "public.jpeg":
+            return ("public.jpeg", "jpg")
+        default:
+            return ("public.png", "png")
+        }
+    }
+
     static func recognizePieces(image: CGImage, orientation: CGImagePropertyOrientation) throws -> [RecognizedPiece] {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
@@ -352,6 +382,12 @@ private final class PictureProbe {
 }
 
 final class ScanReader {
+    private struct PhotoPiece {
+        let index: Int
+        let text: String
+        let box: CGRect
+    }
+
     private struct Job {
         let id: Int
         var page = 0
@@ -369,6 +405,7 @@ final class ScanReader {
     private let state = DispatchQueue(label: "app.push.bot.scan.state")
     private var job: Job?
     private var generation = 0
+    private var photoPieces: [String: [PhotoPiece]] = [:]
 
     init(context: ExactModuleContext) {
         self.context = context
@@ -565,7 +602,111 @@ final class ScanReader {
     }
 
     private func coverPhoto(_ request: [String: Any], _ reply: ExactReply) {
-        reply.fail("coverPhoto is not ready")
+        guard let path = request["path"] as? String, let url = context.file(path) else {
+            reply.fail("path")
+            return
+        }
+        if let indexes = request["cover"] as? [Int] {
+            work.async {
+                self.writeCoveredPhoto(path: path, url: url, indexes: indexes, reply: reply)
+            }
+            return
+        }
+        work.async {
+            guard let source = ScanReaderCore.orientedImage(url: url) else {
+                self.send(reply, ["ok": false, "error": "read"])
+                return
+            }
+            do {
+                let pieces = try ScanReaderCore.recognizePieces(image: source.image, orientation: .up)
+                let indexed = pieces.enumerated().map { offset, piece in
+                    PhotoPiece(index: offset, text: piece.text, box: piece.box)
+                }
+                self.state.sync {
+                    self.photoPieces[path] = indexed
+                }
+                let payload = indexed.map { piece in
+                    [
+                        "index": piece.index,
+                        "text": piece.text,
+                        "box": [piece.box.minX, piece.box.minY, piece.box.width, piece.box.height],
+                    ] as [String: Any]
+                }
+                self.send(reply, [
+                    "ok": true,
+                    "pieces": payload,
+                    "width": source.image.width,
+                    "height": source.image.height,
+                ])
+            } catch {
+                self.send(reply, ["ok": false, "error": "read"])
+            }
+        }
+    }
+
+    private func writeCoveredPhoto(path: String, url: URL, indexes: [Int], reply: ExactReply) {
+        let selected = state.sync { (photoPieces[path] ?? []).filter { indexes.contains($0.index) } }
+        guard let source = ScanReaderCore.orientedImage(url: url) else {
+            send(reply, ["ok": false, "error": "read"])
+            return
+        }
+        let width = source.image.width
+        let height = source.image.height
+        guard let bitmap = CGContext(
+            data: nil,
+            width: width,
+            height: height,
+            bitsPerComponent: 8,
+            bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+        ) else {
+            send(reply, ["ok": false, "error": "read"])
+            return
+        }
+        bitmap.draw(source.image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        bitmap.setFillColor(CGColor(gray: 0, alpha: 1))
+        for piece in selected {
+            let box = piece.box
+            let boxWidth = box.width * CGFloat(width)
+            let boxHeight = box.height * CGFloat(height)
+            let drawWidth = boxWidth * 1.15
+            let drawHeight = boxHeight * 1.15
+            let rect = CGRect(
+                x: box.minX * CGFloat(width) - (drawWidth - boxWidth) / 2,
+                y: box.minY * CGFloat(height) - (drawHeight - boxHeight) / 2,
+                width: drawWidth,
+                height: drawHeight
+            )
+            bitmap.fill(rect)
+        }
+        guard let output = bitmap.makeImage() else {
+            send(reply, ["ok": false, "error": "read"])
+            return
+        }
+        let type = ScanReaderCore.outputType(source.type)
+        let outputPath = "app:/tmp/cover-\(UUID().uuidString).\(type.ext)"
+        guard let outputURL = context.file(outputPath),
+              let destination = CGImageDestinationCreateWithURL(outputURL as CFURL, type.uti as CFString, 1, nil)
+        else {
+            send(reply, ["ok": false, "error": "read"])
+            return
+        }
+        CGImageDestinationAddImage(destination, output, nil)
+        guard CGImageDestinationFinalize(destination) else {
+            send(reply, ["ok": false, "error": "read"])
+            return
+        }
+        state.sync {
+            self.photoPieces[path] = nil
+        }
+        send(reply, [
+            "ok": true,
+            "path": outputPath,
+            "type": type.ext == "jpg" ? "jpeg" : "png",
+            "width": width,
+            "height": height,
+        ])
     }
 
     private func fileURL(_ request: [String: Any], _ reply: ExactReply) -> URL? {

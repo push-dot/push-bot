@@ -223,6 +223,51 @@ fn is_timestamp(matched: &str, now_ms: f64) -> bool {
     matched.parse::<f64>().is_ok_and(|value| (value - now_ms).abs() < 400.0 * DAY_MS)
 }
 
+#[derive(Debug, Clone, PartialEq)]
+pub struct TextPiece {
+    pub index: usize,
+    pub text: String,
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+}
+
+fn same_line(a: &TextPiece, b: &TextPiece) -> bool {
+    let middle = a.y + a.height / 2.0;
+    let other = b.y + b.height / 2.0;
+    (middle - other).abs() <= 0.5 * a.height.max(b.height)
+}
+
+fn has_digit(piece: &TextPiece) -> bool {
+    piece.text.chars().any(|ch| ch.is_ascii_digit())
+}
+
+pub fn pieces_with_numbers(pieces: &[TextPiece], now_ms: f64) -> Vec<usize> {
+    let mut found = Vec::new();
+    for piece in pieces {
+        if mask_resident_numbers(&piece.text, now_ms).found && !found.contains(&piece.index) {
+            found.push(piece.index);
+        }
+    }
+    for pair in pieces.windows(2) {
+        if !same_line(&pair[0], &pair[1]) {
+            continue;
+        }
+        let joined = format!("{} {}", pair[0].text.trim_end(), pair[1].text.trim_start());
+        if !mask_resident_numbers(&joined, now_ms).found {
+            continue;
+        }
+        for piece in pair {
+            if has_digit(piece) && !found.contains(&piece.index) {
+                found.push(piece.index);
+            }
+        }
+    }
+    found.sort_unstable();
+    found
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -296,5 +341,73 @@ mod tests {
             assert_eq!(masked.text, expected, "{input}");
             assert!(masked.found, "{input}");
         }
+    }
+
+    #[test]
+    fn pieces_with_numbers_marks_a_number_split_across_two_pieces_on_one_line() {
+        let now = now_ms();
+        let pieces = [
+            TextPiece {
+                index: 0,
+                text: "주민등록번호".into(),
+                x: 0.0,
+                y: 0.0,
+                width: 0.2,
+                height: 0.1,
+            },
+            TextPiece {
+                index: 1,
+                text: "900101-".into(),
+                x: 0.2,
+                y: 0.0,
+                width: 0.2,
+                height: 0.1,
+            },
+            TextPiece {
+                index: 2,
+                text: "1234567".into(),
+                x: 0.4,
+                y: 0.0,
+                width: 0.2,
+                height: 0.1,
+            },
+            TextPiece {
+                index: 3,
+                text: "다음 줄 900101-1234567".into(),
+                x: 0.0,
+                y: 0.2,
+                width: 0.4,
+                height: 0.1,
+            },
+        ];
+        assert_eq!(pieces_with_numbers(&pieces, now), vec![1, 2, 3]);
+        let single = [TextPiece {
+            index: 0,
+            text: "주민번호 900101-1234567".into(),
+            x: 0.0,
+            y: 0.0,
+            width: 0.4,
+            height: 0.1,
+        }];
+        assert_eq!(pieces_with_numbers(&single, now), vec![0]);
+        let order = [
+            TextPiece {
+                index: 0,
+                text: "주문번호".into(),
+                x: 0.0,
+                y: 0.0,
+                width: 0.2,
+                height: 0.1,
+            },
+            TextPiece {
+                index: 1,
+                text: "2401011234567".into(),
+                x: 0.2,
+                y: 0.0,
+                width: 0.2,
+                height: 0.1,
+            },
+        ];
+        assert!(pieces_with_numbers(&order, now).is_empty());
     }
 }
