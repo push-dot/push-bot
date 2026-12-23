@@ -5,7 +5,7 @@ component CodeHeader
     open: action
   view
     header display="flex" align-items="center" gap=8
-      text "Code" role="status" class=h1 color="push.t1" font-size="1.0625rem" font-weight=600 testId="title-code"
+      text "Code" role="status" class=h1 color="push.t1" font-size="min(1.0625rem, 24px)" line-height="min(2.25rem, 36px)" font-weight=600 testId="title-code"
       text "" role="heading" aria-level=2 flex=1 testId="title-code-heading"
       button buttonStyle="glass" press=open(path("codePlugins")) aria-label=t("code.connect") font-size="min(0.9375rem, 15px)" font-weight=700 testId="connect-code"
         text t("code.connect")
