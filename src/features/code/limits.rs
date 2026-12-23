@@ -204,6 +204,23 @@ mod tests {
     }
 
     #[test]
+    fn a_used_block_is_read_again_at_opens_at_or_after_30_seconds_when_past() {
+        let now = at(20, 0);
+        let block = |reason: &str, opens_at: &str| {
+            Some(CodeLimitBlockWire {
+                limit: LIMIT_FIVE_HOURS.into(),
+                reason: reason.into(),
+                opens_at: Some(opens_at.into()),
+                key_source: "CREDITS".into(),
+            })
+        };
+        assert_eq!(retry_ms(&block("USED", "2026-12-23T11:20:00Z"), now, KOREA), 20.0 * 60_000.0);
+        assert_eq!(retry_ms(&block("USED", "2026-12-23T10:00:00Z"), now, KOREA), 30_000.0);
+        assert_eq!(retry_ms(&block("RUNNING", "2026-12-23T11:20:00Z"), now, KOREA), 0.0);
+        assert_eq!(retry_ms(&None, now, KOREA), 0.0);
+    }
+
+    #[test]
     fn a_row_says_when_it_resets_or_that_the_period_has_not_started() {
         let now = at(20, 0);
         assert_eq!(limit_reset_text("ko", now, Some("2026-12-23T11:20:00Z"), KOREA), "20분 뒤 다시 채워져요");

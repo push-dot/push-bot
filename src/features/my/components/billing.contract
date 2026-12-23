@@ -7,7 +7,7 @@ use Chevron from "../../../shared/components/chevron.contract"
 use purchase, restorePurchases, purchasesStatus, getDetails, PurchaseDetails, PurchasesStatus, ItemDetails from "@exact/purchases"
 use Toast from "../../../shared/components/toast.contract"
 use SavedFile from "../../files/index.contract"
-use CodeLimitRow, CodeLimits from "../../code/components/limits.contract"
+use CodeLimitRow, CodeLimits from "../../../shared/components/code_limits.contract"
 
 shape MyBotUsage
   name: string

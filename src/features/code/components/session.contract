@@ -9,7 +9,7 @@ use CodePublish, PublishCard from "./publish.contract"
 use CodeAction, ActionCard from "./actions.contract"
 use EmptyState from "../../../shared/components/empty_state.contract"
 use CodeDeleteSheet, CodeDeleteResult from "./delete_sheet.contract"
-use CodeLimits from "./limits.contract"
+use CodeLimits from "../../../shared/components/code_limits.contract"
 
 shape SessionPage
   visibilityState: string
@@ -154,10 +154,18 @@ component CodeSession
   state shownDeleteError = ""
   state deleteAskedId = ""
   state seenDeleteRound = 0
-  resource thread = codeThread(sessionId, step) as shape CodeSessionView else empty()
+  state deleteError = ""
+  state deleteTries = 0
+  state deleteWaiting = false
+  state deleteActive = false
+  state limitsRound = 0
+  state wasRunning = false
+  resource clock = exactTime() as shape CodeClock else empty()
+  resource thread = codeThread(sessionId, step, clock.epochAtZero) as shape CodeSessionView else empty()
   resource models = codeModels() as shape CodeModel[] else empty()
   resource page = exactPage() as shape SessionPage else empty()
   resource clock = exactTime() as shape CodeClock else empty()
+  resource thread = codeThread(sessionId, step, clock.epochAtZero) as shape CodeSessionView else empty()
   resource limits = codeLimits(clock.epochAtZero) as shape CodeLimits else empty()
   resource savedDraft = codeDraft(sessionId) as shape CodeDraft else empty()
   resource aiConsent = codeConsents(active) when active as shape CodeConsent else empty()
@@ -173,9 +181,28 @@ component CodeSession
     after(1, openConsent)
   task syncConsent when active and current(aiConsent) and not aiConsent.off key=`${active}:${aiConsent.off}`
     after(1, syncConsentFlags)
+  task activeLimits when active key=active
+    after(1, reloadLimits)
+  task runLimits when view.loaded key=view.running
+    after(1, runChanged)
+  task refusedLimits when view.errorCode == "CODE_LIMIT_REACHED" key=view.version
+    after(1, reloadLimits)
+  task retryLimits when limitBlocked and limits.retryMs > 0 key=limitsRetryKey
+    after(limits.retryMs, retryLimitsNow)
   action syncConsentFlags
     consentGranted = false
     consentDismissed = false
+  action reloadLimits
+    refresh limits
+  action retryLimitsNow
+    limitsRound = limitsRound + 1
+    refresh limits
+  action runChanged
+    if view.running
+      wasRunning = true
+    else if wasRunning
+      wasRunning = false
+      refresh limits
   action openConsent
     consentOpen = true
     showModal(`code-consent-${sessionId}-${scope}`)
@@ -194,8 +221,14 @@ component CodeSession
   mutation actionApproved as shape CodeSessionView
   mutation actionDiscarded as shape CodeSessionView
   mutation retriedSession as shape CodeSessionView
-  derive view = newer(newer(newer(newer(newer(newer(newer(thread, sent), stopped), approved), discarded), actionApproved), actionDiscarded), retriedSession)
+  mutation deleted as shape CodeDeleteResult then afterDeleted
+  derive view = newer(newer(newer(newer(newer(newer(newer(newer(thread, sent), stopped), approved), discarded), actionApproved), actionDiscarded), retriedSession), deleted)
   derive deleteRunning = view.loaded ? view.running : (runningKnown ? runningHint : true)
+  derive blockedReason = match limits.blocked { case some(b) => b.reason, case none => "" }
+  derive blockedText = match limits.blocked { case some(b) => b.text, case none => "" }
+  derive blockedOpensAt = match limits.blocked { case some(b) => b.opensAt, case none => "" }
+  derive limitBlocked = current(limits) and not failed(limits) and blockedReason == "USED" and not view.running
+  derive limitsRetryKey = `${limitsRound}|${blockedReason}|${limits.retryMs}|${blockedOpensAt}`
   derive currentDraft = draftSession == sessionId ? draft : ""
   derive canSend = currentDraft.trim() != "" and view.loaded and not view.running and not pending(sent) and not pending(uploaded) and queue.length == 0
   derive model = currentModel(plan, pickedModel, sessionModel, models)
@@ -516,8 +549,12 @@ component CodeSession
               column id="code-transcript-end"
               if view.note != ""
                 text view.note class=c1 color="push.t3" testId="code-status"
+              if view.purchasedCredits
+                text t("code.limit.purchased") class=c1 color="push.t3" testId="code-purchased"
               if shownDeleteError != ""
                 text shownDeleteError class=c1 color="push.red" role="alert" testId="code-session-error"
+              if deleteError != ""
+                text deleteError class=c1 color="push.red" role="alert" testId="code-session-error"
               else if codeErrorText(view.errorCode, view.error) != ""
                 column gap=8 align-items="flex-start"
                   text codeErrorText(view.errorCode, view.error) class=c1 color="push.red" role="alert" testId="code-session-error"
@@ -525,7 +562,11 @@ component CodeSession
                     button press=retrySession min-height=32 padding="0 10px" border-radius=16 background-color="push.bg" testId="code-session-retry"
                       text t("common.retry") class=c1 font-weight=600 color="push.t1"
         column padding="8px 12px 12px" flex-shrink=0
-          CodeComposer(draft=currentDraft, running=view.running, canSend=canSend, model=model, mentionOpen=mentionAt.open, mentionEmpty=files.empty, mentionGroups=files.groups, attached=attached, errorAttachment=view.errorAttachment, errorText=view.error, edit=edit, send=send, stop=stop, startMention=startMention, openModel=openModel, pickFile=pickFile, attach=attach, unstage=unstage)
+          if limitBlocked
+            column padding="14px 16px" background-color="push.fill" class=radiusLg testId="code-limit-blocked"
+              text blockedText class=b2 color="push.t2" testId="code-limit-blocked-text"
+          else
+            CodeComposer(draft=currentDraft, running=view.running, canSend=canSend, model=model, mentionOpen=mentionAt.open, mentionEmpty=files.empty, mentionGroups=files.groups, attached=attached, errorAttachment=view.errorAttachment, errorText=view.error, edit=edit, send=send, stop=stop, startMention=startMention, openModel=openModel, pickFile=pickFile, attach=attach, unstage=unstage)
       if sessionId != "new"
         column id=`code-session-menu-${scope}` popover="auto" role="menu" background-color="push.sheet" border-radius=16 padding=8 testId="code-session-menu"
           button press=askDelete popovertarget=`code-session-menu-${scope}` popovertargetaction="hide" destructive=true testId="code-session-menu-delete" padding="12px 16px"

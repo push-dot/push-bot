@@ -345,7 +345,10 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
                 code_limits_value(&app.language, zone, now.max(at), got.remove(0))
             }))
         }
-        "codeThread" => owned(Thread::new(&id)),
+        "codeThread" => {
+            let epoch = args.get(2).and_then(Value::as_number).unwrap_or_default();
+            owned(Thread::new(&id).with_epoch(epoch))
+        }
         "codeSend" => {
             let ids = text_list(args, 3);
             let files = attachment_files(&ids, text_list(args, 4), text_list(args, 5), number_list(args, 6));

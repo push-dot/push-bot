@@ -856,6 +856,7 @@ pub struct Thread {
     route: String,
     at: Step,
     following: bool,
+    epoch: f64,
 }
 
 impl Thread {
@@ -864,7 +865,13 @@ impl Thread {
             route: route.into(),
             at: Step::Start,
             following: false,
+            epoch: 0.0,
         }
+    }
+
+    pub fn with_epoch(mut self, epoch: f64) -> Thread {
+        self.epoch = if epoch.is_finite() && epoch > 0.0 { epoch } else { 0.0 };
+        self
     }
 
     fn done(&self, app: &mut App) -> Next {
@@ -1049,6 +1056,7 @@ impl Thread {
 
 impl crate::app::flow::Flow for Thread {
     fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Next {
+        let now = now.max(self.epoch);
         let route = self.route.clone();
         match (std::mem::replace(&mut self.at, Step::Start), got) {
             (Step::Start, _) => {
