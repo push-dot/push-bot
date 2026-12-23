@@ -2067,3 +2067,23 @@ test "account: cancel and back keep the AI transfer switch on until the server s
   type "account-ai-transfer" "true"
   clock settle
   expect tree has "consent-sheet"
+
+test "account: the AI transfer notice starts at the date's left edge"
+  locale "ko-KR"
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false}
+  tap "tab-my"
+  clock data
+  tap "my-account"
+  clock settle
+  clock data
+  expect layout "account-ai-transfer-learn" left == layout "account-ai-transfer-sub" left within 0.5
+
+test "account: the AI transfer notice starts at the date's left edge in English"
+  locale "en-US"
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "12/21/2026", "valid": true, "pending": false}
+  tap "tab-my"
+  clock data
+  tap "my-account"
+  clock settle
+  clock data
+  expect layout "account-ai-transfer-learn" left == layout "account-ai-transfer-sub" left within 0.5
