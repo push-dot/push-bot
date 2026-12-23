@@ -178,6 +178,7 @@ pub const RUST_SOURCES: &[&str] = &[
     "dismissTransferNotice",
     "chatRetryAnswer",
     "chatReconnectTick",
+    "chatReread",
     "chatWriteDiagnostics",
     "chatAnswer",
     "chatHandover",

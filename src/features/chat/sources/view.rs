@@ -181,6 +181,17 @@ pub fn row(r: ChatRow) -> shapes::ChatRow {
         evidence: r.evidence.map(evidence),
         undo: r.undo,
         label: r.label,
+        files: r
+            .files
+            .into_iter()
+            .map(|f| shapes::UnreadFile {
+                id: f.id,
+                title: f.title,
+                reason: f.reason,
+                notice: f.notice,
+                updated: f.updated,
+            })
+            .collect(),
         session_id: r.session_id,
         code_status: r.code_status,
         repo_label: r.repo_label,

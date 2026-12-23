@@ -204,6 +204,7 @@ pub struct Attachment {
     pub kind: String,
     pub id: String,
     pub title: String,
+    pub unread_reason: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]

@@ -261,6 +261,7 @@ fn done_adds_the_worked_line_with_elapsed_seconds_and_attaches_sources() {
         kind: "posting".into(),
         id: "p1".into(),
         title: "백엔드 개발자".into(),
+        unread_reason: None,
     }];
     let s = run(
         &[

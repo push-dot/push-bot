@@ -95,6 +95,7 @@ fn stored_frames_replay_into_the_same_rows_the_stream_drew_with_the_reply_source
                         kind: "file".into(),
                         id: "f1".into(),
                         title: "이력서.pdf".into(),
+                        unread_reason: None,
                     }],
                 }),
             ),
@@ -658,6 +659,7 @@ fn a_turn_failure_counts_only_after_the_last_message() {
         id: "u".into(),
         text: text.into(),
         chips: None,
+        attachments: vec![],
     };
     assert!(!turn_failed(&[error, user("다시")]));
     let tool = ChatItem::Tool(ToolItem {

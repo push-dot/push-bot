@@ -21,11 +21,12 @@ fn is_live(turn: &Turn, live: Option<&Live>) -> bool {
 
 fn replay(s: ChatState, turn: &Turn, live: Option<&Live>) -> ChatState {
     let mut with_user = s;
-    if let Some(user) = turn.user.as_ref().filter(|u| !u.text.is_empty()) {
+    if let Some(user) = turn.user.as_ref().filter(|u| !u.text.is_empty() || !u.attachments.is_empty()) {
         with_user.items.push(ChatItem::User {
             id: user.message_id.clone(),
             text: user.text.clone(),
             chips: None,
+            attachments: user.attachments.clone(),
         });
     }
     let events: Vec<&Json> = match live.filter(|_| is_live(turn, live)) {

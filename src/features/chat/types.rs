@@ -428,6 +428,7 @@ pub enum ChatItem {
         id: String,
         text: String,
         chips: Option<Vec<String>>,
+        attachments: Vec<crate::shared::api::contract::Attachment>,
     },
     AgentText {
         id: String,

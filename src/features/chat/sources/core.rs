@@ -143,6 +143,12 @@ pub fn start(_app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -
                 }
             })
         }
+        "chatReread" => now_flow(bot, move |app, bot, _at| {
+            let s = app.chat().sessions.of(bot);
+            s.state.liveness.reread_ms = 1.0;
+            s.state.liveness.reread_key += 1.0;
+            s.version += 1.0;
+        }),
         "chatWriteDiagnostics" => now_flow(bot, move |_app, _bot, _at| {}),
         "chatAnswer" => {
             let pick = Pick {

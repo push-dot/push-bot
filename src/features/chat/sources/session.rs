@@ -510,6 +510,36 @@ impl Session {
         self.version += 1.0;
     }
 
+    pub fn apply_unread(&mut self, turns: &[Turn]) {
+        let mut applied = false;
+        for turn in turns {
+            let Some(user) = turn.user.as_ref() else {
+                continue;
+            };
+            if !user.attachments.iter().any(|a| a.unread_reason.is_some()) {
+                continue;
+            }
+            let at = self
+                .state
+                .items
+                .iter()
+                .rposition(|item| matches!(item, ChatItem::User { id, .. } if id == &user.message_id))
+                .or_else(|| {
+                    self.state
+                        .items
+                        .iter()
+                        .rposition(|item| matches!(item, ChatItem::User { text, .. } if text == &user.text))
+                });
+            if let Some(ChatItem::User { attachments, .. }) = at.and_then(|at| self.state.items.get_mut(at)) {
+                *attachments = user.attachments.clone();
+                applied = true;
+            }
+        }
+        if applied {
+            self.version += 1.0;
+        }
+    }
+
     pub fn opened(&mut self, turns: Vec<Turn>, next_cursor: Option<String>, live: Option<&crate::shared::api::contract::Live>, now: f64) {
         self.seen = live.map_or(self.seen, |l| l.last_seq);
         let previous = self.state.liveness.clone();
@@ -793,6 +823,7 @@ fn local_item(id: &str, body: &Outgoing) -> ChatItem {
         id: id.into(),
         text: body.text.clone(),
         chips: body.chips.clone().filter(|chips| !chips.is_empty()),
+        attachments: vec![],
     }
 }
 

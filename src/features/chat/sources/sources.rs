@@ -30,7 +30,7 @@ use crate::shared::infra::secret::{dismiss_transfer_notice, transfer_notice_dism
 use crate::shared::utils::links::posting_links;
 use crate::shared::utils::names::display_name;
 
-pub const SOURCES: [&str; 57] = [
+pub const SOURCES: [&str; 58] = [
     "chatVaultRequest",
     "chatVaultFetchRequest",
     "chatVaultSubmit",
@@ -48,6 +48,7 @@ pub const SOURCES: [&str; 57] = [
     "dismissTransferNotice",
     "chatRetryAnswer",
     "chatReconnectTick",
+    "chatReread",
     "chatWriteDiagnostics",
     "chatAnswer",
     "chatHandover",

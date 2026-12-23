@@ -136,6 +136,7 @@ fn attachment(v: &Json) -> Option<crate::shared::api::contract::Attachment> {
         kind: text(v, "kind"),
         id: text(v, "id"),
         title: text(v, "title"),
+        unread_reason: opt_text(v, "unreadReason"),
     })
 }
 

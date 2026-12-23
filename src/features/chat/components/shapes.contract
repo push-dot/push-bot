@@ -82,6 +82,13 @@ shape ToolRow
   summary: string
   line: string
 
+shape UnreadFile
+  id: string
+  title: string
+  reason: string
+  notice: bool
+  updated: bool
+
 shape ChatRow
   id: string
   messageId: string
@@ -105,6 +112,7 @@ shape ChatRow
   evidence: option<EvidenceDraftView>
   undo: string
   label: string
+  files: UnreadFile[]
   sessionId: string
   codeStatus: string
   repoLabel: string

@@ -714,6 +714,7 @@ pub fn reduce_with(s: &ChatState, action: &ChatAction, replay: bool) -> ChatStat
                 id: id.clone(),
                 text: text.clone(),
                 chips: chips.clone().filter(|c| !c.is_empty()),
+                attachments: vec![],
             });
             ChatState {
                 items,
@@ -780,12 +781,16 @@ pub fn reduce_with(s: &ChatState, action: &ChatAction, replay: bool) -> ChatStat
             let Some(at) = items.iter().position(|item| matches!(item, ChatItem::User { id, .. } if id == local)) else {
                 return s.clone();
             };
-            let ChatItem::User { chips, .. } = &items[at] else { unreachable!() };
+            let ChatItem::User { chips, attachments, .. } = &items[at] else {
+                unreachable!()
+            };
             let chips = chips.clone();
+            let attachments = attachments.clone();
             items[at] = ChatItem::User {
                 id: id.clone(),
                 text: text.clone(),
                 chips,
+                attachments,
             };
             let run = match &s.run {
                 Run::Running {

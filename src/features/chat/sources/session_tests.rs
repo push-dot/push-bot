@@ -2338,3 +2338,60 @@ fn a_message_that_failed_before_posting_stays_failed_with_an_old_turn_of_the_sam
         w.paths()
     );
 }
+
+fn unread_turn() -> Json {
+    json!({
+        "id": "t1", "status": "DONE", "createdAt": AT,
+        "user": { "messageId": "m1", "text": "봐 줘", "attachments": [
+            { "kind": "file", "id": "s9", "title": "이력서.pdf", "unreadReason": "CONSENT_REQUIRED" }
+        ] },
+        "answer": null,
+        "events": [{ "type": "token", "text": "읽을 수 없어요", "seq": 1, "at": AT }],
+        "assistant": { "messageId": "a1", "text": "읽을 수 없어요", "sources": [] }
+    })
+}
+
+#[test]
+fn a_turn_with_a_file_reads_the_transcript_once_after_it_ends() {
+    let reads = Rc::new(RefCell::new(0));
+    let seen = reads.clone();
+    let mut w = world(move |r| {
+        if r.url.contains("/sources") {
+            reply(201, json!({ "data": { "id": "s9" } }))
+        } else if r.url.contains("/transcript") {
+            *seen.borrow_mut() += 1;
+            if *seen.borrow() == 1 {
+                page(vec![], None, Json::Null)
+            } else {
+                page(vec![unread_turn()], None, Json::Null)
+            }
+        } else {
+            empty()
+        }
+    });
+    thread(&mut w, "b1", 0.0);
+    stage_file(&mut w, "b1");
+    send(&mut w, "b1", "봐 줘");
+    let id = thread(&mut w, "b1", 1.0);
+    assert_eq!(streams(&w).len(), 1);
+    push(&mut w, id, frame(json!({ "type": "token", "text": "읽을 수 없어요" }), 1.0, "j1"));
+    push(&mut w, id, frame(json!({ "type": "done", "operation": null }), 2.0, "j1"));
+    let v = push(&mut w, id, status(204));
+    assert_eq!(*reads.borrow(), 2, "one read after the file turn");
+    let row = v.rows.iter().find(|r| r.kind == "user").expect("the user's row");
+    assert_eq!(row.files.len(), 1);
+    assert_eq!(row.files[0].reason, "CONSENT_REQUIRED");
+    assert!(row.files[0].notice);
+}
+
+#[test]
+fn a_turn_without_a_file_does_not_read_the_transcript_again() {
+    let mut w = world(|_| empty());
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "안녕");
+    let id = thread(&mut w, "b1", 1.0);
+    push(&mut w, id, frame(json!({ "type": "token", "text": "네" }), 1.0, "j1"));
+    push(&mut w, id, frame(json!({ "type": "done", "operation": null }), 2.0, "j1"));
+    push(&mut w, id, status(204));
+    assert_eq!(w.paths().iter().filter(|p| p.contains("/transcript")).count(), 1, "only the first read");
+}

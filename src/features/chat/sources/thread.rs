@@ -155,6 +155,7 @@ enum Step {
         body: Outgoing,
         status: u16,
     },
+    AfterFile,
     Answering {
         pick: Pick,
         mine: u64,
@@ -485,6 +486,10 @@ impl ChatFlow for Thread {
                     Got::Ended(outcome) => {
                         let (status, error_kind) = outcome_diag(&outcome);
                         let fresh_key = idempotency_conflict(&outcome);
+                        let read_unread = sent
+                            && body
+                                .as_ref()
+                                .is_some_and(|b| b.file.is_some() || b.attachments.iter().any(|(kind, _)| kind == "file"));
                         if current {
                             let s = app.chat().sessions.of(&bot);
                             if sent && resent && local.as_ref().is_some_and(|id| !s.accepted.contains(id)) {
@@ -516,6 +521,10 @@ impl ChatFlow for Thread {
                                 }
                             }
                             flush_sends(app, &bot);
+                            if read_unread {
+                                self.at = Step::AfterFile;
+                                return Next::Need(transcript_need(&self.bot, None));
+                            }
                             return self.finish(app, now);
                         }
                         if sent {
@@ -564,6 +573,16 @@ impl ChatFlow for Thread {
                         self.finish(app, now)
                     }
                 }
+            }
+            (Step::AfterFile, Got::Api(result)) => {
+                if let Ok(page) = result
+                    .and_then(|r| envelope(&r))
+                    .and_then(|v| transcript(&v).ok_or_else(|| crate::shared::api::errors::malformed_failure(200)))
+                {
+                    app.chat().sessions.of(&bot).apply_unread(&page.turns);
+                }
+                flush_sends(app, &bot);
+                self.finish(app, now)
             }
             (Step::Answering { pick, mine }, Got::Api(result)) => {
                 if app.chat().sessions.of(&bot).stream != mine {
