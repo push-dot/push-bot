@@ -10,6 +10,9 @@ use CodeAction, ActionCard from "./actions.contract"
 use EmptyState from "../../../shared/components/empty_state.contract"
 use CodeDeleteSheet from "./delete_sheet.contract"
 
+shape SessionPage
+  visibilityState: string
+
 shape CodeAttachment
   id: string
   name: string
@@ -144,6 +147,7 @@ component CodeSession
   state seenDeleteRound = 0
   resource thread = codeThread(sessionId, step) as shape CodeSessionView else empty()
   resource models = codeModels() as shape CodeModel[] else empty()
+  resource page = exactPage() as shape SessionPage else empty()
   resource savedDraft = codeDraft(sessionId) as shape CodeDraft else empty()
   resource aiConsent = codeConsents(active) when active as shape CodeConsent else empty()
   derive consentNeeded = not consentGranted and current(aiConsent) and aiConsent.off
@@ -191,7 +195,7 @@ component CodeSession
   task sessionModel when view.model != "" key=view.model
     after(1, rememberSessionModel)
   task resumeNow when view.link == "resume" and view.delayMs <= 0 key=view.version
-    after(1, resume)
+    after(1, resumeGuarded)
   task resumeLater when view.link == "resume" and view.delayMs > 0 key=view.version
     every(100, waitTick)
   task followCreated when sessionId == "new" and view.id != "" and view.id != "new" and not view.running key=view.id
@@ -215,6 +219,17 @@ component CodeSession
       firedFor = view.version
     waitStart = start
     waitedFor = view.version
+  action resumeGuarded
+    if view.link == "resume" and firedFor != view.version
+      firedFor = view.version
+      resume()
+  task foreground when page.visibilityState == "visible" key=page.visibilityState
+    after(1, foregrounded)
+  action foregrounded
+    if view.link == "resume"
+      resumeGuarded()
+    else if view.errorCode == "STREAM_LOST" and not view.running
+      retrySession()
   action resume
     if sessionId == "new" and view.id != ""
       reloadCodeSessions()

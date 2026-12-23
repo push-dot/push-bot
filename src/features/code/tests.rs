@@ -614,6 +614,22 @@ fn a_code_run_retries_after_1_2_4_then_8_seconds_for_five_minutes() {
             .count(),
         6
     );
+
+    let retry = spawn_code(&mut world, "codeRetrySession", &[Value::str("s1")]);
+    world.settle();
+    let view = code_view(&mut world, retry);
+    assert_eq!((view.link.as_str(), view.delay_ms), ("resume", 0.0));
+    assert_eq!(view.error, "");
+    let retry_thread = spawn_code(&mut world, "codeThread", &[Value::str("s1")]);
+    world.settle();
+    let view = code_view(&mut world, retry_thread);
+    assert_eq!((view.link.as_str(), view.delay_ms), ("resume", 1_000.0));
+    assert_eq!(
+        world.paths().iter().filter(|path| *path == "GET /code/sessions/s1").count(),
+        2,
+        "retry loads the session once"
+    );
+    assert_eq!(world.paths().iter().filter(|path| path.starts_with("POST ")).count(), 0, "retry sends nothing");
 }
 
 #[test]
