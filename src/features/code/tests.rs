@@ -5,7 +5,7 @@ use super::api::{
     action, action_approve_path, action_discard_path, action_path, actions, approve_path, discard_path, message, messages, pending_action, plugin_action_path,
     plugins, publish, publish_path,
 };
-use crate::app::flow::Flow;
+use crate::app::flow::{Flow, Reply};
 use crate::app::runtime::Start;
 use crate::app::world::{signed_in, World, BASE};
 use crate::shapes::{self, ContractValue};
@@ -284,4 +284,37 @@ fn an_action_pending_event_reads_its_summary() {
     assert_eq!(parsed.target.number, 13.0);
     assert_eq!(parsed.title, "");
     assert!(pending_action(&json!({ "actionType": "comment" })).is_none());
+}
+
+fn run_draft(world: &mut World, source: &str, args: &[Value]) -> Reply {
+    let flow = crate::app::drafts::start(source, args).expect("a draft source");
+    let id = world.spawn_boxed(flow);
+    world.settle();
+    world.done.remove(&id).expect("the draft flow finished")
+}
+
+#[test]
+fn deleting_a_code_session_clears_its_saved_draft() {
+    let mut world = World::new(&signed_in(), |request: &exact_runner::Request| {
+        let path = request.url.replace(BASE, "");
+        if path == "/code/sessions/s1" && request.method == "DELETE" {
+            return Some(reply(204, json!({})));
+        }
+        None
+    });
+    assert!(matches!(
+        run_draft(&mut world, "codeSaveDraft", &[Value::str("s1"), Value::str("긴 지시")]),
+        Reply::Answer(Ok(_))
+    ));
+    let delete = start_flow(&mut world, "codeDelete", &[Value::str("s1"), Value::Bool(false), Value::Bool(true)]);
+    let id = world.spawn_boxed(delete);
+    world.settle();
+    let value = super::shape(world.done.remove(&id).unwrap()).unwrap();
+    let result = shapes::CodeDeleteResult::from_value(&value).unwrap();
+    assert!(result.ok, "{result:?}");
+    let text = match run_draft(&mut world, "codeDraft", &[Value::str("s1")]) {
+        Reply::Answer(Ok(value)) => shapes::CodeDraft::from_value(&value).unwrap().text,
+        other => panic!("unexpected draft answer: {other:?}"),
+    };
+    assert_eq!(text, "");
 }

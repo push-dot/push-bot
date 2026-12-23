@@ -1,0 +1,24 @@
+use SheetBody from "../../../shared/components/sheet_body.contract"
+
+shape CodeDeleteResult
+  ok: bool
+  error: string
+  busy: bool
+
+component CodeDeleteSheet
+  props
+    dialogId: string
+    titleId: string
+    testId: string
+    running: bool
+    busy: bool
+    confirm: action
+    cancel: action
+    dismiss: action
+  view
+    dialog id=dialogId aria-label=t("code.delete.title") testId=`${testId}-dialog` width="100%" box-sizing="border-box" cancel=dismiss
+      SheetBody(title=t("code.delete.title"), description="", titleId=titleId, testId=testId, gap=12, page=false, closeId="", close=cancel, actionLabel=t("common.delete"), action=confirm, actionId=`${testId}-confirm`, actionDisabled=busy, secondaryLabel=t("common.cancel"), secondary=cancel, secondaryId=`${testId}-cancel`, secondaryDisabled=busy, slimAction=false, actionTone="brand")
+        column gap=8
+          text t("code.delete.body") font-size="0.9375rem" line-height="1.375rem" color="push.t3" testId=`${testId}-body`
+          if running
+            text t("code.delete.running") font-size="0.9375rem" line-height="1.375rem" color="push.t3" testId=`${testId}-running`

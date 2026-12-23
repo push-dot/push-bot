@@ -3,22 +3,24 @@ use std::collections::HashMap;
 use exact_runner::{Store, Value};
 use serde_json::{json, Value as Json};
 
-use crate::app::flow::{data_of, Got, Need, Next, Reply};
+use crate::app::drafts::SaveDraft;
+use crate::app::flow::{data_of, Flow, Got, Need, Next, Reply};
 use crate::app::App;
 use crate::features::chat::{block_shape, keep_block_words, split_bot_text, split_user_text, Block, BlockKind, NEEDS_PERSON};
 use crate::features::code::api::{
-    action as read_action, action_approve_need, action_discard_need, actions as read_actions, active_stream, approve_need, discard_need, events as read_events,
-    get_actions_need, get_one, get_publish_need, message_stream, messages as read_messages, outcome_failure, pending_action, post_cancel, post_create,
-    publish as read_publish, publish_files, publish_totals, seq_text, session as read_session, sessions_counted as read_sessions_counted, ActionErrorWire,
-    ActionWire, AttachmentWire, EventWire, MessageWire, PublishErrorWire, PublishFileWire, PublishTotalsWire, PublishWire, SessionWire,
+    action as read_action, action_approve_need, action_discard_need, actions as read_actions, active_stream, approve_need, delete_need, discard_need,
+    events as read_events, get_actions_need, get_one, get_publish_need, message_stream, messages as read_messages, outcome_failure, pending_action,
+    post_cancel, post_create, publish as read_publish, publish_files, publish_totals, seq_text, session as read_session,
+    sessions_counted as read_sessions_counted, ActionErrorWire, ActionWire, AttachmentWire, EventWire, MessageWire, PublishErrorWire, PublishFileWire,
+    PublishTotalsWire, PublishWire, SessionWire,
 };
 use crate::features::code::constants::{
     ACTION_BRANCH_PROTECTED, ACTION_CHECKS_FAILING, ACTION_DISCARD_FAILED, ACTION_FAILED, ACTION_GITHUB_CALL_FAILED, ACTION_GITHUB_NOT_CONNECTED,
     ACTION_GITHUB_PERMISSION_REQUIRED, ACTION_GITHUB_REPO_NOT_ALLOWED, ACTION_NETWORK, ACTION_NOT_PENDING, ACTION_PR_NOT_FROM_SESSION, ACTION_PR_NOT_MERGEABLE,
-    ATTACHMENTS_REJECTED, ATTACHMENTS_TOO_BIG, ATTACHMENT_IN_USE_MESSAGE, BRANCH_PROTECTED, CHECKS_FAILING, GITHUB_CALL_FAILED, GITHUB_NOT_CONNECTED,
-    GITHUB_PERMISSION_REQUIRED, GITHUB_PUSH_FAILED, GITHUB_REPO_NOT_ALLOWED, MODEL_NOT_ALLOWED_MESSAGE, NETWORK_BLOCKED_LINE, NO_PUBLISH, PR_NOT_FROM_SESSION,
-    PR_NOT_MERGEABLE, PUBLISH_DISCARD_FAILED, PUBLISH_GITHUB_NOT_CONNECTED, PUBLISH_NETWORK, PUBLISH_NOT_PENDING, PUBLISH_PUSH_FAILED, RESUME_DELAYS_MS,
-    SEND_FAILED, SESSIONS_FAILED, STREAM_LOST,
+    ATTACHMENTS_REJECTED, ATTACHMENTS_TOO_BIG, ATTACHMENT_IN_USE_MESSAGE, BRANCH_PROTECTED, CHECKS_FAILING, DELETE_FAILED, GITHUB_CALL_FAILED,
+    GITHUB_NOT_CONNECTED, GITHUB_PERMISSION_REQUIRED, GITHUB_PUSH_FAILED, GITHUB_REPO_NOT_ALLOWED, MODEL_NOT_ALLOWED_MESSAGE, NETWORK_BLOCKED_LINE, NO_PUBLISH,
+    PR_NOT_FROM_SESSION, PR_NOT_MERGEABLE, PUBLISH_DISCARD_FAILED, PUBLISH_GITHUB_NOT_CONNECTED, PUBLISH_NETWORK, PUBLISH_NOT_PENDING, PUBLISH_PUSH_FAILED,
+    RESUME_DELAYS_MS, SEND_FAILED, SESSIONS_FAILED, STREAM_LOST,
 };
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::{malformed_failure, ApiFailure};
@@ -72,6 +74,7 @@ struct View {
     id: String,
     title: String,
     status: String,
+    deleted: bool,
     error: String,
     error_code: String,
     error_attachment: String,
@@ -110,6 +113,7 @@ impl View {
                 String::new()
             },
             status: "idle".into(),
+            deleted: false,
             error: String::new(),
             error_code: String::new(),
             error_attachment: String::new(),
@@ -143,6 +147,7 @@ impl View {
             id: self.id.clone(),
             title: self.title.clone(),
             status: self.status.clone(),
+            deleted: self.deleted,
             error: self.error.clone(),
             error_code: self.error_code.clone(),
             error_attachment: self.error_attachment.clone(),
@@ -259,6 +264,14 @@ impl Desk {
             return;
         };
         self.slots.insert(to.to_string(), slot);
+    }
+
+    pub fn forget_session(&mut self, id: &str) {
+        if id.is_empty() {
+            return;
+        }
+        self.slots.remove(id);
+        self.slots.retain(|_, slot| slot.view.id != id);
     }
 }
 
@@ -953,6 +966,7 @@ impl crate::app::flow::Flow for Thread {
                         let language = slot.view.language.clone();
                         apply_saved(&language, &mut slot.view, messages, events);
                         slot.view.loaded = true;
+                        slot.view.deleted = false;
                         slot.view.error.clear();
                         slot.view.error_code.clear();
                         slot.view.status == "running"
@@ -986,12 +1000,22 @@ impl crate::app::flow::Flow for Thread {
                 Err(failure) => {
                     let slot = app.code().slot(&route);
                     slot.view.loaded = true;
-                    slot.view.plan_gate = failure.code == "CODE_PLAN_REQUIRED";
-                    slot.view.error = if slot.view.plan_gate {
-                        String::new()
+                    if failure.status == 404 {
+                        slot.view.deleted = true;
+                        slot.view.error.clear();
+                        slot.view.error_code.clear();
+                        slot.view.plan_gate = false;
+                        slot.view.running = false;
+                        slot.view.link.clear();
+                        slot.view.note.clear();
                     } else {
-                        failure_text(&slot.view.language, &failure, SESSIONS_FAILED)
-                    };
+                        slot.view.plan_gate = failure.code == "CODE_PLAN_REQUIRED";
+                        slot.view.error = if slot.view.plan_gate {
+                            String::new()
+                        } else {
+                            failure_text(&slot.view.language, &failure, SESSIONS_FAILED)
+                        };
+                    }
                     self.done(app)
                 }
             },
@@ -1254,6 +1278,113 @@ impl crate::app::flow::Flow for Stop {
                 let view = app.code().slot(&route).view.clone();
                 answer(&view)
             }
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum DeleteStep {
+    Start,
+    Cancel,
+    Delete,
+    Clear,
+    Done,
+}
+
+pub struct DeleteSession {
+    id: String,
+    stop_first: bool,
+    cancel_on_busy: bool,
+    at: DeleteStep,
+    clear: Option<SaveDraft>,
+}
+
+impl DeleteSession {
+    pub fn new(id: &str, stop_first: bool, cancel_on_busy: bool) -> DeleteSession {
+        DeleteSession {
+            id: id.into(),
+            stop_first,
+            cancel_on_busy,
+            at: DeleteStep::Start,
+            clear: None,
+        }
+    }
+
+    fn answer(&self, ok: bool, error: String, busy: bool) -> Next {
+        Next::Done(Reply::Answer(Ok(shapes::CodeDeleteResult { ok, error, busy }.to_value())))
+    }
+
+    fn fail(&mut self, app: &mut App, failure: &ApiFailure) -> Next {
+        self.at = DeleteStep::Done;
+        let error = failure_text(&app.language, failure, DELETE_FAILED);
+        self.answer(false, error, false)
+    }
+
+    fn after_clear(&mut self, next: Next) -> Next {
+        match next {
+            Next::Done(_) | Next::Halt(_) => {
+                self.at = DeleteStep::Done;
+                self.answer(true, String::new(), false)
+            }
+            other => other,
+        }
+    }
+
+    fn succeed(&mut self, app: &mut App, store: &mut Store, now: f64) -> Next {
+        app.code().forget_session(&self.id);
+        let mut clear = SaveDraft::new(&self.id, "");
+        let next = clear.step(app, store, now, Got::Start);
+        self.clear = Some(clear);
+        self.at = DeleteStep::Clear;
+        self.after_clear(next)
+    }
+}
+
+impl crate::app::flow::Flow for DeleteSession {
+    fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Next {
+        match self.at {
+            DeleteStep::Start => {
+                if self.id.is_empty() {
+                    self.at = DeleteStep::Done;
+                    return self.answer(false, catalog_text(&app.language, DELETE_FAILED, &[]), false);
+                }
+                if self.stop_first {
+                    self.at = DeleteStep::Cancel;
+                    return post_cancel(&self.id);
+                }
+                self.at = DeleteStep::Delete;
+                delete_need(&self.id)
+            }
+            DeleteStep::Cancel => {
+                self.at = DeleteStep::Delete;
+                delete_need(&self.id)
+            }
+            DeleteStep::Delete => {
+                let failure = match data_of(got) {
+                    Ok(_) => None,
+                    Err(failure) => Some(failure),
+                };
+                match failure {
+                    None => self.succeed(app, store, now),
+                    Some(failure) if failure.status == 404 => self.succeed(app, store, now),
+                    Some(failure) if failure.status == 409 && failure.code == "SESSION_BUSY" => {
+                        if self.cancel_on_busy {
+                            self.cancel_on_busy = false;
+                            self.at = DeleteStep::Cancel;
+                            post_cancel(&self.id)
+                        } else {
+                            self.at = DeleteStep::Done;
+                            self.answer(false, String::new(), true)
+                        }
+                    }
+                    Some(failure) => self.fail(app, &failure),
+                }
+            }
+            DeleteStep::Clear => {
+                let next = self.clear.as_mut().expect("clear flow").step(app, store, now, got);
+                self.after_clear(next)
+            }
+            DeleteStep::Done => self.answer(false, String::new(), false),
         }
     }
 }
@@ -1597,6 +1728,16 @@ mod tests {
             .flat_map(|b| b.lines.iter())
             .map(|l| l.parts.iter().map(|p| p.text.as_str()).collect())
             .collect()
+    }
+
+    #[test]
+    fn forgetting_a_session_drops_its_slot() {
+        let mut desk = Desk::default();
+        desk.slot("s1").view.id = "s1".into();
+        desk.slot("s2").view.id = "s2".into();
+        desk.forget_session("s1");
+        assert!(!desk.slots.contains_key("s1"));
+        assert!(desk.slots.contains_key("s2"));
     }
 
     #[test]

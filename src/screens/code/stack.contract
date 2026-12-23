@@ -36,7 +36,7 @@ component CodeScreens
   view
     column flex=1 min-height=0 display="flex" flex-direction="column"
       if route == "session"
-        CodeSession(sessionId=sessionId, active=active, askPush=askPush, swap=swap, open=follow, openPlan=openPlanScreen, openModel=openModel, openPublish=openPublish, openAttach=openAttach, plan=plan, pickedModel=model, sessionModel=sessionModel, pickModel=pickModel, rememberModel=rememberModel, pickedFiles=pickedFiles, pickedSeq=pickedSeq, clearPicked=clearPicked)
+        CodeSession(scope=scope, sessionId=sessionId, active=active, askPush=askPush, swap=swap, open=follow, openPlan=openPlanScreen, openModel=openModel, openPublish=openPublish, openAttach=openAttach, plan=plan, pickedModel=model, sessionModel=sessionModel, pickModel=pickModel, rememberModel=rememberModel, pickedFiles=pickedFiles, pickedSeq=pickedSeq, clearPicked=clearPicked)
       else if route == "codePlugins"
         CodePlugins(scope=scope)
       else if route == "codeModel"
@@ -46,4 +46,4 @@ component CodeScreens
       else if route == "codeAttach"
         CodeAttachPicker(sessionId=sessionId, pick=pickFiles, back=back)
       else
-        CodeHome(plan=plan, open=open)
+        CodeHome(scope=scope, plan=plan, open=open)

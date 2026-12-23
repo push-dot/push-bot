@@ -597,7 +597,7 @@ component PushBot
                     else if e.name == "codeAttach"
                       ModalTitleHeader(title=t("code.attach.title"), titleId="code-attach-title", closeId="code-attach-close", back=back)
                     else if e.name == "session"
-                      CodeSessionHeader(title=(e.params.sessionId == "new" ? t("code.session.new") : "Code"), back=back)
+                      CodeSessionHeader(title=(e.params.sessionId == "new" ? t("code.session.new") : "Code"), sessionId=e.params.sessionId, menuId=`code-session-menu-${e.id}`, back=back)
                     else if e.name == "applications"
                       TitleHeader(title=t("applications.title"), testId="title-applications")
                     else if e.name == "my"

@@ -4,6 +4,7 @@ use ProGate from "../../billing/index.contract"
 use searchDock, searchDockBottom from "../../../shared/components/search_dock.contract"
 use searchFieldBox from "../../../shared/components/search_field.contract"
 use EmptyState from "../../../shared/components/empty_state.contract"
+use CodeDeleteSheet, CodeDeleteResult from "./delete_sheet.contract"
 
 shape CodeSessionRow
   id: string
@@ -20,11 +21,74 @@ fn sessionStatus(status: string): string = status == "succeeded" ? t("code.sessi
 
 component CodeHome
   props
+    scope: string
     plan: string
     open: action
   resource sessions = codeSessions() when plan != "FREE" as shape CodeSessions else empty()
+  mutation deleted as shape CodeDeleteResult then afterDeleted
+  state aimed = ""
+  state deleteRunning = false
+  state deleteId = ""
+  state deleteError = ""
+  state deleteTries = 0
+  state deleteWaiting = false
+  state deleteActive = false
   action reload
     refresh sessions
+  action aim(id: string, running: bool)
+    aimed = id
+    deleteRunning = running
+  action askDelete(id: string, running: bool)
+    if not pending(deleted) and not deleteWaiting and id != ""
+      deleteId = id
+      deleteRunning = running
+      deleteError = ""
+      deleteTries = 0
+      deleteWaiting = false
+      deleteActive = false
+      showModal(`code-session-delete-${scope}`)
+  action cancelDelete
+    if not pending(deleted) and not deleteWaiting
+      deleteActive = false
+      deleteWaiting = false
+    close(`code-session-delete-${scope}`)
+  action confirmDelete
+    if deleteId != "" and not pending(deleted)
+      deleteActive = true
+      deleteTries = 0
+      deleteWaiting = false
+      send deleted = codeDelete(deleteId, deleteRunning, not deleteRunning)
+  action runDeleteRetry
+    deleteWaiting = false
+    if deleteActive and deleteId != ""
+      send deleted = codeDelete(deleteId, false, false)
+  task retryDelete when deleteWaiting key=deleteTries
+    after(1000, runDeleteRetry)
+  action afterDeleted
+    if not deleteActive
+      close(`code-session-delete-${scope}`)
+    else
+      match deleted
+        case some(r)
+          if r.ok
+            deleteActive = false
+            deleteWaiting = false
+            deleteId = ""
+            close(`code-session-delete-${scope}`)
+            refresh sessions
+          else if r.busy and deleteTries < 10
+            deleteTries = deleteTries + 1
+            deleteWaiting = true
+          else
+            deleteActive = false
+            deleteWaiting = false
+            deleteError = r.error != "" ? r.error : t("code.delete.failed")
+            close(`code-session-delete-${scope}`)
+        case none
+          deleteActive = false
+          deleteWaiting = false
+          deleteError = t("code.delete.failed")
+          close(`code-session-delete-${scope}`)
   view
     column flex=1 min-height=0 display="flex" flex-direction="column"
       if plan == "FREE"
@@ -40,9 +104,18 @@ component CodeHome
         scroll flex=1 min-height=0 -exact-scroll-edge-effect-style="top right left hard, bottom soft" testId="code-sessions"
           column display="flex" flex-direction="column" padding="8px 16px" padding-bottom=150
             for s in sessions.items key=s.id
-              button press=open(path("session", s.id)) appearance="none" width="100%" min-height=64 display="flex" flex-direction="column" align-items="flex-start" justify-content="center" gap=2 padding="12px 0" border-bottom-width=1 border-bottom-style="solid" border-bottom-color="push.line" -exact-press-scale=0.97 testId=`code-session-row-${s.id}`
-                text (s.title != "" ? s.title : "Code") class=b1 font-weight=700 testId=`code-session-row-${s.id}-title`
-                text sessionStatus(s.status) class=c1 color="push.t3" testId=`code-session-row-${s.id}-status`
+              row width="100%" position="relative" display="flex" flex-direction="column"
+                button press=open(path("session", s.id)) pointerdown=aim(s.id, s.status == "running") contextmenu=aim(s.id, s.status == "running") contextPopover=`code-row-menu-${scope}` menuOrder="fixed" -exact-lift-background="transparent" -exact-press-scale=0.97 aria-actions=`code-session-delete-${s.id}` appearance="none" width="100%" min-height=64 display="flex" flex-direction="column" align-items="flex-start" justify-content="center" gap=2 padding="12px 0" border-bottom-width=1 border-bottom-style="solid" border-bottom-color="push.line" testId=`code-session-row-${s.id}`
+                  text (s.title != "" ? s.title : "Code") class=b1 font-weight=700 testId=`code-session-row-${s.id}-title`
+                  text sessionStatus(s.status) class=c1 color="push.t3" testId=`code-session-row-${s.id}-status`
+                button id=`code-session-delete-${s.id}` press=askDelete(s.id, s.status == "running") aria-label=t("common.delete") tabindex=-1 width=1 height=1 opacity=0 position="absolute" right=0 bottom=0 testId=`code-session-delete-action-${s.id}`
+      if deleteError != ""
+        text deleteError class=c1 color="push.red" role="alert" padding="8px 16px 0" testId="code-sessions-action-error"
+      column id=`code-row-menu-${scope}` popover="auto" role="menu" width="300px" position-area="bottom" gap=4 padding=8 background-color="push.bg" border-radius=28 testId="code-row-menu"
+        button press=askDelete(aimed, deleteRunning) popovertarget=`code-row-menu-${scope}` popovertargetaction="hide" destructive=true testId="code-row-menu-delete"
+          image "symbol:sf/trash" aria-hidden=true
+          text t("common.delete")
+      CodeDeleteSheet(dialogId=`code-session-delete-${scope}`, titleId="code-session-delete-title", testId="code-session-delete", running=deleteRunning, busy=(pending(deleted) or deleteWaiting), confirm=confirmDelete, cancel=cancelDelete, dismiss=cancelDelete)
       row class=searchDock bottom=searchDockBottom(0)
         button class=searchFieldBox width="100%" press=open(newSessionPath(plan)) appearance="none" display="flex" align-items="center" justify-content="center" background-color="push.ac" testId="new-code-session" aria-label=t("code.session.new")
           text t("code.session.new") color="push.onFill" font-size="1.0625rem" line-height="1.5rem" font-weight=700

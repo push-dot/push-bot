@@ -237,6 +237,7 @@ pub const RUST_SOURCES: &[&str] = &[
     "codeDraft",
     "codeSaveDraft",
     "codeClearDraft",
+    "codeDelete",
     "githubIntegration",
     "githubInstall",
     "githubAuthorize",

@@ -22,10 +22,10 @@ use crate::shared::api::contract::read::{transfer_notice, TransferNotice};
 use crate::shared::api::errors::ApiFailure;
 use crate::shared::utils::catalog::catalog_text;
 pub use session::Desk;
-use session::{list_view_counted, ActionDecision, PublishAction, Send, Stop, Thread};
+use session::{list_view_counted, ActionDecision, DeleteSession, PublishAction, Send, Stop, Thread};
 pub use upload::Upload;
 
-pub const SOURCES: [&str; 20] = [
+pub const SOURCES: [&str; 21] = [
     "codePlugins",
     "codePluginInstall",
     "codePluginEnable",
@@ -46,6 +46,7 @@ pub const SOURCES: [&str; 20] = [
     "codeDraft",
     "codeSaveDraft",
     "codeClearDraft",
+    "codeDelete",
 ];
 
 fn text(args: &[Value]) -> String {
@@ -347,6 +348,11 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
             owned(Send::new(&id, &text_at(1), &text_at(2), ids, files))
         }
         "codeStop" => owned(Stop::new(&id)),
+        "codeDelete" => owned(DeleteSession::new(
+            &id,
+            args.get(1).and_then(Value::as_bool).unwrap_or_default(),
+            args.get(2).and_then(Value::as_bool).unwrap_or_default(),
+        )),
         "codeFiles" => flow(code_files(&app.language, &id, &text_at(1))),
         "codePublish" => flow(publish_sheet(&app.language, &id)),
         "codeApprove" => owned(PublishAction::approve(&id)),

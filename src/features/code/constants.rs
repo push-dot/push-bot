@@ -2,6 +2,7 @@ pub const PLUGINS_FAILED: &str = "code.plugins.failed";
 pub const PLUGIN_ACTION_FAILED: &str = "code.plugins.actionFailed";
 pub const PLUGIN_MISSING: &str = "code.plugins.missing";
 pub const SESSIONS_FAILED: &str = "code.sessions.failed";
+pub const DELETE_FAILED: &str = "code.delete.failed";
 pub const SEND_FAILED: &str = "code.send.failed";
 pub const STREAM_LOST: &str = "code.stream.lost";
 pub const NETWORK_BLOCKED_LINE: &str = "code.network.blocked";
