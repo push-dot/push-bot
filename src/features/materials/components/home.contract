@@ -134,7 +134,7 @@ component MaterialsHome
         epoch = epoch + 1
   action cancelUpload
     uploading = ""
-    send cancelled = cancelScan()
+    send cancelled = cancelScan(scan.id)
   task upNext when waiting.length > 0 and not pending(uploaded) key=waiting.length
     after(1, startWaiting)
   action startWaiting

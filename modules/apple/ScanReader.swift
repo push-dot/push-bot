@@ -390,6 +390,7 @@ final class ScanReader {
 
     private struct Job {
         let id: Int
+        var uploadId: String
         var page = 0
         var total = 0
         var pageCount = 0
@@ -405,6 +406,9 @@ final class ScanReader {
     private let state = DispatchQueue(label: "app.push.bot.scan.state")
     private var job: Job?
     private var generation = 0
+    private var cancelledIds = Set<String>()
+    private var temporaryFiles: [String: Set<String>] = [:]
+    private var didCleanupOld = false
     private var photoPieces: [String: [PhotoPiece]] = [:]
 
     init(context: ExactModuleContext) {
@@ -412,6 +416,7 @@ final class ScanReader {
     }
 
     func later(_ request: [String: Any], reply: ExactReply) {
+        cleanupOldTemporaryFilesOnce()
         guard let op = request["op"] as? String else {
             reply.fail("missing op")
             return
@@ -430,11 +435,29 @@ final class ScanReader {
         case "deleteTemp":
             deleteTemp(request, reply)
         case "cancelScan":
+            let uploadId = request["id"] as? String ?? ""
             state.async {
-                if self.job?.done == false {
-                    self.job?.cancelled = true
-                    self.removeTemporaryFiles()
+                if uploadId.isEmpty {
+                    if let current = self.job, !current.done {
+                        self.job?.cancelled = true
+                        self.job?.done = true
+                        self.job?.running = false
+                        let paths = self.takeFiles(for: current.uploadId)
+                        self.deleteFiles(paths)
+                        self.context.changed(scanTopic)
+                    }
+                } else {
+                    self.cancelledIds.insert(uploadId)
+                    if self.job?.uploadId == uploadId {
+                        self.job?.cancelled = true
+                        self.job?.done = true
+                        self.job?.running = false
+                        self.context.changed(scanTopic)
+                    }
+                    let paths = self.takeFiles(for: uploadId)
+                    self.deleteFiles(paths)
                 }
+                self.photoPieces.removeAll()
                 reply.send(["ok": true])
             }
         default:
@@ -444,21 +467,61 @@ final class ScanReader {
 
     private func pdfText(_ request: [String: Any], _ reply: ExactReply) {
         guard let url = fileURL(request, reply) else { return }
+        let uploadId = request["id"] as? String ?? ""
+        let includeTexts = (request["texts"] as? Bool) == true
+        if !uploadId.isEmpty && state.sync(execute: { cancelledIds.contains(uploadId) }) {
+            send(reply, ["ok": false, "error": "cancelled"])
+            return
+        }
+        let generationId = state.sync { () -> Int in
+            generation += 1
+            job = Job(id: generation, uploadId: uploadId)
+            return generation
+        }
         work.async {
             do {
                 let info = try ScanReaderCore.pageInfo(url: url)
-                let pages = info.pages.map { page in
-                    [
+                let candidates = info.pages.filter { $0.chars < minReadableChars }.count
+                let pages = info.pages.map { page -> [String: Any] in
+                    var item: [String: Any] = [
                         "index": page.index,
                         "chars": page.chars,
                         "picture": page.picture,
-                        "text": page.text,
                     ]
+                    if includeTexts {
+                        item["text"] = page.text
+                    }
+                    return item
                 }
+                self.state.sync {
+                    guard self.job?.id == generationId else { return }
+                    self.job?.pageCount = info.pageCount
+                    self.job?.candidates = candidates
+                    self.job?.total = candidates
+                    if candidates == 0 || candidates > maxVisionPages {
+                        self.job?.done = true
+                        self.job?.running = false
+                    }
+                }
+                self.context.changed(scanTopic)
                 self.send(reply, ["ok": true, "pageCount": info.pageCount, "pages": pages])
             } catch let failure as ScanFailure {
+                self.state.sync {
+                    guard self.job?.id == generationId else { return }
+                    self.job?.done = true
+                    self.job?.running = false
+                    self.job?.error = "read"
+                }
+                self.context.changed(scanTopic)
                 self.send(reply, self.failure(failure))
             } catch {
+                self.state.sync {
+                    guard self.job?.id == generationId else { return }
+                    self.job?.done = true
+                    self.job?.running = false
+                    self.job?.error = "read"
+                }
+                self.context.changed(scanTopic)
                 self.send(reply, ["ok": false, "error": "read"])
             }
         }
@@ -466,9 +529,14 @@ final class ScanReader {
 
     private func readScan(_ request: [String: Any], _ reply: ExactReply) {
         guard let url = fileURL(request, reply) else { return }
+        let uploadId = request["id"] as? String ?? ""
+        if !uploadId.isEmpty && state.sync(execute: { cancelledIds.contains(uploadId) }) {
+            send(reply, ["ok": false, "error": "cancelled"])
+            return
+        }
         let id = state.sync { () -> Int in
             generation += 1
-            job = Job(id: generation)
+            job = Job(id: generation, uploadId: uploadId)
             return generation
         }
         work.async {
@@ -482,6 +550,8 @@ final class ScanReader {
                             self.job?.total = candidates
                             self.job?.pageCount = pageCount
                             self.job?.candidates = candidates
+                            self.job?.running = true
+                            self.job?.done = false
                         }
                         self.context.changed(scanTopic)
                     },
@@ -494,7 +564,11 @@ final class ScanReader {
                         self.context.changed(scanTopic)
                     },
                     shouldCancel: {
-                        self.state.sync { self.job?.id != id || (self.job?.cancelled ?? true) }
+                        self.state.sync {
+                            self.job?.id != id
+                                || (self.job?.cancelled ?? true)
+                                || self.cancelledIds.contains(uploadId)
+                        }
                     }
                 )
                 let includeTexts = scanned.scan || (request["texts"] as? Bool) == true
@@ -521,8 +595,15 @@ final class ScanReader {
                     answer = result
                     self.state.sync {
                         guard self.job?.id == id else { return }
-                        self.job?.running = false
-                        self.job?.done = true
+                        self.job?.pageCount = scanned.pageCount
+                        self.job?.candidates = scanned.pages.filter { $0.chars < minReadableChars }.count
+                        if scanned.scan {
+                            self.job?.running = true
+                            self.job?.done = false
+                        } else {
+                            self.job?.running = false
+                            self.job?.done = true
+                        }
                     }
                 } else {
                     answer = ["ok": false, "error": "tooLarge"]
@@ -575,9 +656,21 @@ final class ScanReader {
             send(reply, ["ok": false, "error": "noScan"])
             return
         }
+        let cancelled = job.cancelled || cancelledIds.contains(job.uploadId)
+        if cancelled {
+            send(reply, [
+                "ok": false,
+                "id": job.uploadId,
+                "done": true,
+                "running": false,
+                "error": "cancelled",
+            ])
+            return
+        }
         if !job.done {
             send(reply, [
                 "ok": true,
+                "id": job.uploadId,
                 "done": false,
                 "running": job.running,
                 "page": job.page,
@@ -588,6 +681,7 @@ final class ScanReader {
         if let error = job.error {
             var answer: [String: Any] = [
                 "ok": false,
+                "id": job.uploadId,
                 "done": true,
                 "running": false,
                 "error": error,
@@ -601,6 +695,7 @@ final class ScanReader {
         }
         send(reply, [
             "ok": true,
+            "id": job.uploadId,
             "done": true,
             "running": false,
             "page": job.page,
@@ -616,33 +711,45 @@ final class ScanReader {
             reply.fail("upload")
             return
         }
+        let uploadId = request["id"] as? String ?? ""
         let textSource = request["textSource"] as? String ?? "DEVICE"
         let found = request["residentNumberFound"] as? String ?? "false"
         let pageCount = request["pageCount"] as? Int ?? 1
         let filePath = request["filePath"] as? String
+        if !uploadId.isEmpty && state.sync(execute: { cancelledIds.contains(uploadId) }) {
+            send(reply, ["ok": false, "error": "cancelled"])
+            return
+        }
+        state.sync {
+            guard self.job?.uploadId == uploadId else { return }
+            self.job?.done = true
+            self.job?.running = false
+        }
+        context.changed(scanTopic)
         work.async {
             let boundary = "----PushBotBoundary\(UUID().uuidString)"
             let path = "app:/tmp/upload-\(UUID().uuidString).multipart"
             guard let url = self.context.file(path) else {
-                self.send(reply, ["ok": false, "error": "read"])
+                self.send(reply, ["ok": false, "error": "write"])
                 return
             }
             FileManager.default.createFile(atPath: url.path, contents: nil)
             guard let handle = FileHandle(forWritingAtPath: url.path) else {
-                self.send(reply, ["ok": false, "error": "read"])
+                self.send(reply, ["ok": false, "error": "write"])
                 return
             }
+            var reader: FileHandle?
             do {
-                let write = { (text: String) in handle.write(Data(text.utf8)) }
-                let field = { (name: String, value: String) in
-                    write("--\(boundary)\r\nContent-Disposition: form-data; name=\"\(name)\"\r\n\r\n\(value)\r\n")
+                let write = { (text: String) throws in try handle.write(contentsOf: Data(text.utf8)) }
+                let field = { (name: String, value: String) throws in
+                    try write("--\(boundary)\r\nContent-Disposition: form-data; name=\"\(name)\"\r\n\r\n\(value)\r\n")
                 }
-                field("kind", kind)
-                field("fileName", fileName)
-                field("text", text)
-                field("textSource", textSource)
-                field("residentNumberFound", found)
-                field("pageCount", String(pageCount))
+                try field("kind", kind)
+                try field("fileName", fileName)
+                try field("text", text)
+                try field("textSource", textSource)
+                try field("residentNumberFound", found)
+                try field("pageCount", String(pageCount))
                 if let filePath {
                     guard let fileURL = self.context.file(filePath) else {
                         throw ScanFailure.read
@@ -651,29 +758,40 @@ final class ScanReader {
                         .replacingOccurrences(of: "\"", with: "")
                         .replacingOccurrences(of: "\r", with: "")
                         .replacingOccurrences(of: "\n", with: "")
-                    write("--\(boundary)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"\(safeName)\"\r\nContent-Type: application/pdf\r\n\r\n")
-                    let reader = try FileHandle(forReadingFrom: fileURL)
+                    try write("--\(boundary)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"\(safeName)\"\r\nContent-Type: application/pdf\r\n\r\n")
+                    let input = try FileHandle(forReadingFrom: fileURL)
+                    reader = input
                     while true {
-                        let chunk = try reader.read(upToCount: 64 * 1024) ?? Data()
+                        let chunk = try input.read(upToCount: 64 * 1024) ?? Data()
                         if chunk.isEmpty {
                             break
                         }
-                        handle.write(chunk)
+                        try handle.write(contentsOf: chunk)
                     }
-                    try? reader.close()
-                    write("\r\n")
+                    try? input.close()
+                    reader = nil
+                    try write("\r\n")
                 }
-                write("--\(boundary)--\r\n")
-                handle.closeFile()
+                try write("--\(boundary)--\r\n")
+                try handle.close()
+                if !uploadId.isEmpty && self.state.sync(execute: { self.cancelledIds.contains(uploadId) }) {
+                    try? FileManager.default.removeItem(at: url)
+                    self.send(reply, ["ok": false, "error": "cancelled"])
+                    return
+                }
+                _ = self.state.sync {
+                    self.temporaryFiles[uploadId, default: []].insert(path)
+                }
                 self.send(reply, [
                     "ok": true,
                     "path": path,
                     "contentType": "multipart/form-data; boundary=\(boundary)",
                 ])
             } catch {
-                handle.closeFile()
+                try? reader?.close()
+                try? handle.close()
                 try? FileManager.default.removeItem(at: url)
-                self.send(reply, ["ok": false, "error": "read"])
+                self.send(reply, ["ok": false, "error": "write"])
             }
         }
     }
@@ -686,24 +804,57 @@ final class ScanReader {
             reply.fail("path")
             return
         }
+        state.sync {
+            for key in self.temporaryFiles.keys {
+                self.temporaryFiles[key]?.remove(path)
+            }
+        }
         work.async {
             try? FileManager.default.removeItem(at: url)
             self.send(reply, ["ok": true])
         }
     }
 
-    private func removeTemporaryFiles() {
+    private func takeFiles(for uploadId: String) -> Set<String> {
+        temporaryFiles.removeValue(forKey: uploadId) ?? []
+    }
+
+    private func deleteFiles(_ paths: Set<String>) {
         work.async {
-            guard let directory = self.context.file("app:/tmp"),
-                  let files = try? FileManager.default.contentsOfDirectory(
-                      at: directory,
-                      includingPropertiesForKeys: nil
-                  )
-            else {
+            for path in paths {
+                if let url = self.context.file(path) {
+                    try? FileManager.default.removeItem(at: url)
+                }
+            }
+        }
+    }
+
+    private func cleanupOldTemporaryFilesOnce() {
+        state.async {
+            if self.didCleanupOld {
                 return
             }
-            for url in files where url.lastPathComponent.hasPrefix("upload-") || url.lastPathComponent.hasPrefix("cover-") {
-                try? FileManager.default.removeItem(at: url)
+            self.didCleanupOld = true
+            self.work.async {
+                guard let directory = self.context.file("app:/tmp"),
+                      let files = try? FileManager.default.contentsOfDirectory(
+                          at: directory,
+                          includingPropertiesForKeys: [.contentModificationDateKey]
+                      )
+                else {
+                    return
+                }
+                let cutoff = Date().addingTimeInterval(-86_400)
+                for url in files {
+                    let name = url.lastPathComponent
+                    guard name.hasPrefix("upload-") || name.hasPrefix("cover-") else {
+                        continue
+                    }
+                    let values = try? url.resourceValues(forKeys: [.contentModificationDateKey])
+                    if let modified = values?.contentModificationDate, modified < cutoff {
+                        try? FileManager.default.removeItem(at: url)
+                    }
+                }
             }
         }
     }

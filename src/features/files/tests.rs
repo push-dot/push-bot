@@ -287,13 +287,13 @@ fn scan_progress_reads_the_native_state_and_watches_its_topic() {
         Some(Outcome::Response(exact_runner::Response {
             status: 200,
             headers: vec![],
-            body: json!({"ok": true, "done": false, "running": true, "page": 3, "total": 12})
+            body: json!({"ok": true, "id": "u1", "done": false, "running": true, "page": 3, "total": 12})
                 .to_string()
                 .into_bytes(),
         }))
     });
     let progress: shapes::ScanProgress = ask(&mut w, "scanProgress", &[]);
-    assert_eq!((progress.running, progress.page, progress.total), (true, 3.0, 12.0));
+    assert_eq!((progress.id.as_str(), progress.running, progress.page, progress.total), ("u1", true, 3.0, 12.0));
     assert!(w.store.take_topics().contains(&super::sources::SCAN_TOPIC.to_string()));
 }
 
@@ -459,7 +459,7 @@ fn a_number_the_server_finds_decides_the_notice_even_when_the_phone_found_none()
 }
 
 #[test]
-fn a_native_read_failure_uploads_nothing_and_says_the_file_cannot_be_read() {
+fn no_native_reader_uploads_as_today() {
     let (mut w, seen) = world(|_| reply(201, json!({ "data": { "id": "s1" } })));
     w.native = Box::new(|_| {
         Some(Outcome::Failed {
@@ -468,15 +468,8 @@ fn a_native_read_failure_uploads_nothing_and_says_the_file_cannot_be_read() {
         })
     });
     let up = upload_unmocked(&mut w, "material", "scan.pdf", "application/pdf", 3.0);
-    assert_eq!(
-        (up.ok, up.error_title.as_str(), up.error_body.as_str()),
-        (
-            false,
-            "파일을 열지 못했어요",
-            "글자를 읽을 수 없는 파일이에요. 글자를 선택할 수 있는 PDF나 Word 파일로 올려 주세요."
-        )
-    );
-    assert!(seen.borrow().is_empty());
+    assert!(up.ok);
+    assert_eq!(seen.borrow().len(), 1);
 }
 
 #[test]
@@ -485,8 +478,159 @@ fn cancel_scan_calls_the_native_cancel() {
     w.native = Box::new(|r| {
         let call: Json = serde_json::from_slice(&r.body).unwrap_or_default();
         assert_eq!(call["op"], "cancelScan");
+        assert_eq!(call["id"], "u1");
         Some(native_reply(json!({"ok": true})))
     });
-    let done: shapes::Done = ask(&mut w, "cancelScan", &[]);
+    let done: shapes::Done = ask(&mut w, "cancelScan", &[s("u1")]);
     assert!(done.ok);
+}
+
+#[test]
+fn a_readable_pdf_with_many_pages_uploads_as_today_without_page_texts() {
+    let (mut w, seen) = world(|_| reply(201, json!({ "data": { "id": "s1" } })));
+    w.native = Box::new(|r| {
+        let call: Json = serde_json::from_slice(&r.body).unwrap_or_default();
+        assert_eq!(call["op"], "pdfText");
+        assert!(call.get("texts").is_none());
+        let pages: Vec<Json> = (0..100).map(|index| json!({"index": index, "chars": 100, "picture": false})).collect();
+        Some(native_reply(json!({"ok": true, "pageCount": 100, "pages": pages})))
+    });
+    let up = upload_unmocked(&mut w, "material", "many.pdf", "application/pdf", 3.0);
+    assert!(up.ok);
+    let sent = seen.borrow();
+    assert_eq!(sent.len(), 1);
+    assert_eq!(sent[0].body_from.as_deref(), Some("app:/tmp/picked/1.pdf"));
+}
+
+#[test]
+fn a_cancel_before_the_first_page_starts_no_upload() {
+    let (mut w, seen) = world(|_| reply(201, json!({ "data": { "id": "s1" } })));
+    w.native = Box::new(|_| Some(native_reply(json!({"ok": false, "error": "cancelled"}))));
+    let up = upload_unmocked(&mut w, "material", "scan.pdf", "application/pdf", 3.0);
+    assert_eq!((up.ok, up.error_title.as_str(), up.error_body.as_str()), (false, "", ""));
+    assert!(seen.borrow().is_empty());
+}
+
+#[test]
+fn a_cancel_while_reading_starts_no_upload() {
+    let (mut w, seen) = world(|_| reply(201, json!({ "data": { "id": "s1" } })));
+    w.native = Box::new(|r| {
+        let call: Json = serde_json::from_slice(&r.body).unwrap_or_default();
+        match call["op"].as_str().unwrap_or_default() {
+            "pdfText" => Some(native_reply(json!({
+                "ok": true,
+                "pageCount": 1,
+                "pages": [{"index": 0, "chars": 0, "picture": true}],
+            }))),
+            "readScan" => Some(native_reply(json!({"ok": false, "error": "cancelled"}))),
+            other => panic!("unexpected native op {other}"),
+        }
+    });
+    let up = upload_unmocked(&mut w, "material", "scan.pdf", "application/pdf", 3.0);
+    assert_eq!((up.ok, up.error_title.as_str(), up.error_body.as_str()), (false, "", ""));
+    assert!(seen.borrow().is_empty());
+}
+
+#[test]
+fn a_cancel_after_the_last_page_starts_no_upload() {
+    let (mut w, seen) = world(|_| reply(201, json!({ "data": { "id": "s1" } })));
+    w.native = Box::new(|r| {
+        let call: Json = serde_json::from_slice(&r.body).unwrap_or_default();
+        match call["op"].as_str().unwrap_or_default() {
+            "pdfText" => Some(native_reply(json!({
+                "ok": true,
+                "pageCount": 1,
+                "pages": [{"index": 0, "chars": 0, "picture": true}],
+            }))),
+            "readScan" => Some(native_reply(json!({
+                "ok": true,
+                "scan": true,
+                "pageCount": 1,
+                "pages": [{"index": 0, "chars": 0, "picture": true, "scanned": true, "blank": false, "text": "회의록"}],
+            }))),
+            "writeUpload" => Some(native_reply(json!({"ok": false, "error": "cancelled"}))),
+            other => panic!("unexpected native op {other}"),
+        }
+    });
+    let up = upload_unmocked(&mut w, "material", "scan.pdf", "application/pdf", 3.0);
+    assert_eq!((up.ok, up.error_title.as_str(), up.error_body.as_str()), (false, "", ""));
+    assert!(seen.borrow().is_empty());
+}
+
+#[test]
+fn a_reader_error_uses_the_unreadable_texts() {
+    let (mut w, seen) = world(|_| reply(201, json!({ "data": { "id": "s1" } })));
+    w.native = Box::new(|_| Some(native_reply(json!({"ok": false, "error": "read"}))));
+    let up = upload_unmocked(&mut w, "material", "scan.pdf", "application/pdf", 3.0);
+    assert_eq!(
+        (up.ok, up.error_title.as_str(), up.error_body.as_str()),
+        (false, "글자를 읽을 수 없는 파일이에요", "글자를 선택할 수 있는 PDF나 Word 파일로 올려 주세요.")
+    );
+    assert!(seen.borrow().is_empty());
+}
+
+#[test]
+fn text_over_one_hundred_thousand_code_points_is_refused_without_cutting() {
+    let (mut w, seen) = world(|_| reply(201, json!({ "data": { "id": "s1" } })));
+    let long = "가".repeat(100_001);
+    w.native = Box::new(move |r| {
+        let call: Json = serde_json::from_slice(&r.body).unwrap_or_default();
+        match call["op"].as_str().unwrap_or_default() {
+            "pdfText" => Some(native_reply(json!({
+                "ok": true,
+                "pageCount": 1,
+                "pages": [{"index": 0, "chars": 0, "picture": true}],
+            }))),
+            "readScan" => Some(native_reply(json!({
+                "ok": true,
+                "scan": true,
+                "pageCount": 1,
+                "pages": [{"index": 0, "chars": 0, "picture": true, "scanned": true, "blank": false, "text": long}],
+            }))),
+            other => panic!("unexpected native op {other}"),
+        }
+    });
+    let up = upload_unmocked(&mut w, "material", "scan.pdf", "application/pdf", 3.0);
+    assert_eq!(
+        (up.ok, up.error_title.as_str(), up.error_body.as_str()),
+        (false, "올릴 수 없는 파일이에요", "글자가 너무 많은 파일이에요. 파일을 나눠서 올려 주세요.")
+    );
+    assert!(seen.borrow().is_empty());
+}
+
+#[test]
+fn a_write_failure_is_the_general_upload_failure() {
+    let (mut w, seen) = world(|_| reply(201, json!({ "data": { "id": "s1" } })));
+    w.native = Box::new(|r| {
+        let call: Json = serde_json::from_slice(&r.body).unwrap_or_default();
+        match call["op"].as_str().unwrap_or_default() {
+            "pdfText" => Some(native_reply(json!({
+                "ok": true,
+                "pageCount": 1,
+                "pages": [{"index": 0, "chars": 0, "picture": true}],
+            }))),
+            "readScan" => Some(native_reply(json!({
+                "ok": true,
+                "scan": true,
+                "pageCount": 1,
+                "pages": [{"index": 0, "chars": 0, "picture": true, "scanned": true, "blank": false, "text": "회의록"}],
+            }))),
+            "writeUpload" => Some(native_reply(json!({"ok": false, "error": "write"}))),
+            other => panic!("unexpected native op {other}"),
+        }
+    });
+    let up = upload_unmocked(&mut w, "material", "scan.pdf", "application/pdf", 3.0);
+    assert_eq!(
+        (up.ok, up.error_title.as_str(), up.error_body.as_str()),
+        (false, "파일을 올리지 못했어요", "네트워크를 확인하고 다시 올려 주세요.")
+    );
+    assert!(seen.borrow().is_empty());
+}
+
+#[test]
+fn a_normal_upload_uses_the_answer_notice_too() {
+    let (mut w, _) = world(|_| reply(201, json!({"data": {"id": "s1", "fileName": "x", "originalRemovedReason": "RESIDENT_NUMBER"}})));
+    let up = upload(&mut w, "material", "a.pdf", "application/pdf", 3.0);
+    assert_eq!(up.notice, "주민등록번호를 가리고 글자만 저장했어요.");
+    assert_eq!(up.name, "a.pdf");
 }

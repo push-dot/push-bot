@@ -10,6 +10,7 @@ pub const UPLOAD_QUOTA: &str = "UPLOAD_QUOTA";
 pub const UNREADABLE_SOURCE: &str = "UNREADABLE_SOURCE";
 pub const STORAGE_QUOTA_EXCEEDED: &str = "STORAGE_QUOTA_EXCEEDED";
 pub const DOCUMENT_NOT_FINALIZED: &str = "DOCUMENT_NOT_FINALIZED";
+pub const UNREADABLE_SOURCE: &str = "UNREADABLE_SOURCE";
 pub const OCTET_STREAM: &str = "application/octet-stream";
 pub const FALLBACK_NAME: &str = "file";
 pub const MAX_NAME_BYTES: usize = 200;

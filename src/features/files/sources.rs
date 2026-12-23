@@ -19,6 +19,9 @@ use crate::shared::utils::resident_number::mask_resident_numbers;
 use crate::shared::utils::text::encode_uri_component;
 
 pub const SCAN_TOPIC: &str = "scan.progress";
+const MIN_READABLE_CHARS: f64 = 20.0;
+const MAX_SCAN_PAGES: usize = 20;
+const MAX_DEVICE_TEXT_CHARS: usize = 100_000;
 
 #[derive(Debug, Default)]
 pub struct Shared {
@@ -287,6 +290,7 @@ struct DoneUpload {
 pub struct Upload {
     purpose: UploadPurpose,
     picked: Picked,
+    id: String,
     step: UploadStep,
     body_path: Option<String>,
     text: String,
@@ -301,6 +305,7 @@ impl Upload {
         Upload {
             purpose: if purpose == "chat" { UploadPurpose::Chat } else { UploadPurpose::Material },
             picked,
+            id: String::new(),
             step: UploadStep::Start,
             body_path: None,
             text: String::new(),
@@ -352,14 +357,38 @@ impl Upload {
             ok: false,
             id: String::new(),
             name: self.picked.name.clone(),
-            title: catalog_text(language, "files.open.failed", &[]),
-            body: catalog_text(language, "files.scan.unreadable", &[]),
+            title: catalog_text(language, "files.unreadable.title", &[]),
+            body: catalog_text(language, "files.unreadable.body", &[]),
             notice: String::new(),
         }
     }
 
     fn unreadable(&self, app: &App) -> Next {
         Next::Done(self.made(self.unreadable_done(app)))
+    }
+
+    fn too_long(&self, app: &App) -> Next {
+        let language = app_language(app);
+        Next::Done(self.made(DoneUpload {
+            ok: false,
+            id: String::new(),
+            name: self.picked.name.clone(),
+            title: catalog_text(language, "files.rejected.title", &[]),
+            body: catalog_text(language, "files.scan.tooLong", &[]),
+            notice: String::new(),
+        }))
+    }
+
+    fn write_failed(&self, app: &App) -> Next {
+        let language = app_language(app);
+        Next::Done(self.made(DoneUpload {
+            ok: false,
+            id: String::new(),
+            name: self.picked.name.clone(),
+            title: catalog_text(language, "files.failed.title", &[]),
+            body: catalog_text(language, "files.failed.body", &[]),
+            notice: String::new(),
+        }))
     }
 
     fn page_limit_done(&self, app: &App, count: usize) -> DoneUpload {
@@ -394,14 +423,17 @@ impl Upload {
         Next::Done(self.made(self.cancelled_done()))
     }
 
-    fn uploaded_from(&self, language: &str, made: Option<&serde_json::Value>) -> DoneUpload {
+    fn uploaded_from(&self, language: &str, made: Option<&serde_json::Value>, response_name: bool) -> DoneUpload {
         let id = created_id(made);
-        let name = made
-            .and_then(|value| value.get("fileName"))
-            .and_then(serde_json::Value::as_str)
-            .filter(|name| !name.is_empty())
-            .map(str::to_string)
-            .unwrap_or_else(|| self.picked.name.clone());
+        let name = if response_name {
+            made.and_then(|value| value.get("fileName"))
+                .and_then(serde_json::Value::as_str)
+                .filter(|name| !name.is_empty())
+                .map(str::to_string)
+                .unwrap_or_else(|| self.picked.name.clone())
+        } else {
+            self.picked.name.clone()
+        };
         let removed = made.and_then(|value| value.get("originalRemovedReason")).and_then(serde_json::Value::as_str);
         let notice = if removed == Some("RESIDENT_NUMBER") {
             catalog_text(language, "files.scan.masked", &[])
@@ -430,12 +462,12 @@ fn native_op(body: serde_json::Value) -> Need {
     Need::Native(Request::native(body.to_string().into_bytes()))
 }
 
-fn native_pdf_text(path: &str) -> Need {
-    native_op(json!({ "op": "pdfText", "path": path }))
+fn native_pdf_text(path: &str, id: &str) -> Need {
+    native_op(json!({ "op": "pdfText", "path": path, "id": id }))
 }
 
-fn native_read_scan(path: &str) -> Need {
-    native_op(json!({ "op": "readScan", "path": path }))
+fn native_read_scan(path: &str, id: &str) -> Need {
+    native_op(json!({ "op": "readScan", "path": path, "id": id }))
 }
 
 fn native_delete_temp(path: &str) -> Need {
@@ -450,31 +482,38 @@ impl Flow for Upload {
     fn step(&mut self, app: &mut App, _store: &mut Store, now: f64, got: Got) -> Next {
         match self.step {
             UploadStep::Start => {
+                if self.id.is_empty() {
+                    self.id = app.library().files.next_id(now);
+                }
                 if let Some(refusal) = refusal_of(app_language(app), &self.picked, self.purpose) {
                     return self.reply(false, "", refusal.title, refusal.body, String::new());
                 }
                 if self.purpose == UploadPurpose::Material && is_pdf(&self.picked) {
                     self.step = UploadStep::Info;
-                    return Next::Need(native_pdf_text(&self.picked.path));
+                    return Next::Need(native_pdf_text(&self.picked.path, &self.id));
                 }
                 self.step = UploadStep::Send;
                 Next::Need(upload_need(&self.picked))
             }
             UploadStep::Info => {
                 let Some(value) = native_json(got) else {
-                    return self.unreadable(app);
+                    self.step = UploadStep::Send;
+                    return Next::Need(upload_need(&self.picked));
                 };
                 if value.get("ok").and_then(serde_json::Value::as_bool) != Some(true) {
-                    return self.unreadable(app);
+                    return match value.get("error").and_then(serde_json::Value::as_str) {
+                        Some("cancelled") => self.cancelled(),
+                        _ => self.unreadable(app),
+                    };
                 }
                 let Some(pages) = value.get("pages").and_then(serde_json::Value::as_array) else {
                     return self.unreadable(app);
                 };
                 let candidates = pages
                     .iter()
-                    .filter(|page| page.get("chars").and_then(serde_json::Value::as_f64).unwrap_or_default() < 20.0)
+                    .filter(|page| page.get("chars").and_then(serde_json::Value::as_f64).unwrap_or_default() < MIN_READABLE_CHARS)
                     .count();
-                if candidates > 20 {
+                if candidates > MAX_SCAN_PAGES {
                     return self.page_limit(app, candidates);
                 }
                 if candidates == 0 {
@@ -483,11 +522,12 @@ impl Flow for Upload {
                 }
                 self.page_count = candidates;
                 self.step = UploadStep::Scan;
-                Next::Need(native_read_scan(&self.picked.path))
+                Next::Need(native_read_scan(&self.picked.path, &self.id))
             }
             UploadStep::Scan => {
                 let Some(value) = native_json(got) else {
-                    return self.unreadable(app);
+                    self.step = UploadStep::Send;
+                    return Next::Need(upload_need(&self.picked));
                 };
                 if value.get("ok").and_then(serde_json::Value::as_bool) != Some(true) {
                     return match value.get("error").and_then(serde_json::Value::as_str) {
@@ -511,15 +551,15 @@ impl Flow for Upload {
                     .map(|page| page.get("text").and_then(serde_json::Value::as_str).unwrap_or_default())
                     .collect::<Vec<_>>()
                     .join("\n\n");
-                if text.chars().count() > 100_000 {
-                    return self.unreadable(app);
+                if text.chars().count() > MAX_DEVICE_TEXT_CHARS {
+                    return self.too_long(app);
                 }
                 let masked = mask_resident_numbers(&text, now);
                 self.found = masked.found;
                 self.text = masked.text;
                 self.page_count = pages
                     .iter()
-                    .filter(|page| page.get("chars").and_then(serde_json::Value::as_f64).unwrap_or_default() < 20.0)
+                    .filter(|page| page.get("chars").and_then(serde_json::Value::as_f64).unwrap_or_default() < MIN_READABLE_CHARS)
                     .count()
                     .max(1);
                 self.step = UploadStep::Write;
@@ -532,6 +572,7 @@ impl Flow for Upload {
                     "textSource": "DEVICE",
                     "residentNumberFound": if self.found { "true" } else { "false" },
                     "pageCount": self.page_count,
+                    "id": self.id,
                 });
                 if !self.found {
                     body["filePath"] = json!(self.picked.path);
@@ -540,10 +581,14 @@ impl Flow for Upload {
             }
             UploadStep::Write => {
                 let Some(value) = native_json(got) else {
-                    return self.unreadable(app);
+                    return self.write_failed(app);
                 };
                 if value.get("ok").and_then(serde_json::Value::as_bool) != Some(true) {
-                    return self.unreadable(app);
+                    return match value.get("error").and_then(serde_json::Value::as_str) {
+                        Some("cancelled") => self.cancelled(),
+                        Some("write") => self.write_failed(app),
+                        _ => self.unreadable(app),
+                    };
                 }
                 let (Some(path), Some(content_type)) = (
                     value.get("path").and_then(serde_json::Value::as_str),
@@ -559,15 +604,7 @@ impl Flow for Upload {
             UploadStep::Send => {
                 let language = app_language(app);
                 let done = match data_of(got) {
-                    Ok(made) if self.device_upload => self.uploaded_from(language, made.as_ref()),
-                    Ok(made) => DoneUpload {
-                        ok: true,
-                        id: created_id(made.as_ref()),
-                        name: self.picked.name.clone(),
-                        title: String::new(),
-                        body: String::new(),
-                        notice: String::new(),
-                    },
+                    Ok(made) => self.uploaded_from(language, made.as_ref(), self.device_upload),
                     Err(f) => self.failed_done(language, &f),
                 };
                 if let Some(path) = self.body_path.take() {
@@ -605,12 +642,14 @@ impl Flow for Progress {
             Got::Native(Outcome::Response(response)) if response.status == 200 => {
                 let value: serde_json::Value = serde_json::from_slice(&response.body).unwrap_or_default();
                 answer(shapes::ScanProgress {
+                    id: value.get("id").and_then(serde_json::Value::as_str).unwrap_or_default().to_string(),
                     running: value.get("running").and_then(serde_json::Value::as_bool).unwrap_or_default(),
                     page: value.get("page").and_then(serde_json::Value::as_f64).unwrap_or_default(),
                     total: value.get("total").and_then(serde_json::Value::as_f64).unwrap_or_default(),
                 })
             }
             _ => answer(shapes::ScanProgress {
+                id: String::new(),
                 running: false,
                 page: 0.0,
                 total: 0.0,
@@ -619,12 +658,16 @@ impl Flow for Progress {
     }
 }
 
-pub struct CancelScan;
+pub struct CancelScan {
+    id: String,
+}
 
 impl Flow for CancelScan {
     fn step(&mut self, _app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
         match got {
-            Got::Start => Next::Need(Need::Native(Request::native(br#"{"op":"cancelScan"}"#.to_vec()))),
+            Got::Start => Next::Need(Need::Native(Request::native(
+                json!({ "op": "cancelScan", "id": self.id }).to_string().into_bytes(),
+            ))),
             _ => answer(shapes::Done { ok: true }),
         }
     }
@@ -647,7 +690,7 @@ pub fn flow(source: &str, args: &[Value]) -> Option<Box<dyn Flow>> {
         "previewFile" => Box::new(Save::new(&text(args, 0), &text(args, 1), &text(args, 2), false).for_preview()),
         "dropPreview" => Box::new(DropPreview { started: false }),
         "scanProgress" => Box::new(Progress),
-        "cancelScan" => Box::new(CancelScan),
+        "cancelScan" => Box::new(CancelScan { id: text(args, 0) }),
         "uploadFile" => Box::new(Upload::new(
             &text(args, 0),
             Picked {

@@ -225,8 +225,8 @@ mod tests {
     }
 
     #[test]
-    fn an_unreadable_source_is_its_own_kind_and_a_plain_422_stays_rejected() {
-        let unreadable = failure(422, "UNREADABLE_SOURCE", Some(json!({ "field": "file", "textQuality": "UNREADABLE" })));
+    fn an_unreadable_source_uses_its_own_texts() {
+        let unreadable = failure(422, UNREADABLE_SOURCE, Some(json!({ "field": "file", "textQuality": "UNREADABLE" })));
         assert_eq!(upload_failure_kind(&unreadable), UploadFailure::Unreadable);
         assert_eq!(upload_failure_kind(&failure(422, "VALIDATION", None)), UploadFailure::Rejected);
         let ko = upload_failure_of("ko", &unreadable, Chat);

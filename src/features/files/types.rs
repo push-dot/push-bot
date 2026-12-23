@@ -14,6 +14,7 @@ pub enum UploadPurpose {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum UploadFailure {
+    Unreadable,
     TooBig,
     Quota,
     StorageQuota,
