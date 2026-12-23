@@ -655,6 +655,14 @@ impl ChatFlow for Thread {
                         if let Some(sending) = s.sending.as_mut() {
                             sending.chips = None;
                         }
+                        let local = s.sending_id.clone();
+                        for item in s.state.items.iter_mut() {
+                            if let ChatItem::User { id, chips, .. } = item {
+                                if *id == local {
+                                    *chips = None;
+                                }
+                            }
+                        }
                     }
                     s.fail_with(error);
                     s.fail_sending(now, None, Some("upload".into()), false);
