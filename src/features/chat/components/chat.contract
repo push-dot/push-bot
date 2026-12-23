@@ -822,24 +822,11 @@ component ChatScreen
               text head.greeting class=b1 color=botInk white-space="pre-wrap" testId="chat-greeting"
       else
         column flex=1 min-height=0 position="relative" display="flex" flex-direction="column"
-          if loadFailed
-            column align-items="center" padding-top=clearance padding-right=40 padding-bottom=12 padding-left=40 role="alert"
-              column align-items="center" gap=8 testId="chat-error"
-                text t("chat.loadFailed") class=b1 font-size="min(1.0625rem, 17px)" line-height="min(1.5rem, 24px)" color="push.t2" text-align="center"
-                button press=resume buttonStyle="bordered" testId="chat-retry" min-height=44
-                  text t("common.retry") font-size="min(1.0625rem, 17px)" font-weight=700
-          if loadFailed
-            list id="transcript" appearance="none" virtualized=true scrollFollowEnd=false flex=1 min-height=0 keyboardDismissMode="interactive" press=dismissKeyboard reachstart=loadOlder scroll=moved padding-top=12 padding-right=20 padding-bottom=transcriptPad scroll-padding-bottom=transcriptPad padding-left=20 testId="transcript"
-              for r in rows key=r.id
-                column margin-bottom=14 testId=`row-wrap-${r.id}`
-                  ChatRowView(r=r, xl=xl, answered=answerCard, toolAnswer=answerTool, handover=finishHandover, handoverBusy=pending(handoverSent), evidenceAnswer=answerEvidence, edit=editCard, local=onCardEffect, save=shareArtifact, saving=pending(saved), changeState=changeStateOf(changes, r.undo), undoBusy=pending(undone), undo=undoChange, attach=attach, open=open, openCode=openCodeCard, openVault=openVault, vaultCancel=vaultCancel, vaultApprove=vaultApprove, vaultDeny=vaultDeny, vaultBusy=(pending(vaulted) or pending(vaultChecked)), retry=retrySend, retryAnswer=retryAnswer, retryBusy=(pending(retriedAnswer) or pending(retried)), aimReport=aimReport, live=(r.live and not played.includes(r.id) and not motion.prefersReducedMotion), userBubble=userBubble, userInk=userInk, botInk=botInk, chipInk=chipInk, openNotice=openUnreadNotice)
-              column id="transcript-end" height=0
-          else
-            list id="transcript" appearance="none" virtualized=true scroll-start="end" scrollFollowEnd=true flex=1 min-height=0 keyboardDismissMode="interactive" press=dismissKeyboard reachstart=loadOlder scroll=moved padding-top=clearance padding-right=20 padding-bottom=transcriptPad scroll-padding-bottom=transcriptPad padding-left=20 testId="transcript"
-              for r in rows key=r.id
-                column margin-bottom=14 testId=`row-wrap-${r.id}`
-                  ChatRowView(r=r, xl=xl, answered=answerCard, toolAnswer=answerTool, handover=finishHandover, handoverBusy=pending(handoverSent), evidenceAnswer=answerEvidence, edit=editCard, local=onCardEffect, save=shareArtifact, saving=pending(saved), changeState=changeStateOf(changes, r.undo), undoBusy=pending(undone), undo=undoChange, attach=attach, open=open, openCode=openCodeCard, openVault=openVault, vaultCancel=vaultCancel, vaultApprove=vaultApprove, vaultDeny=vaultDeny, vaultBusy=(pending(vaulted) or pending(vaultChecked)), retry=retrySend, retryAnswer=retryAnswer, retryBusy=(pending(retriedAnswer) or pending(retried)), aimReport=aimReport, live=(r.live and not played.includes(r.id) and not motion.prefersReducedMotion), userBubble=userBubble, userInk=userInk, botInk=botInk, chipInk=chipInk, openNotice=openUnreadNotice)
-              column id="transcript-end" height=0
+          list id="transcript" appearance="none" virtualized=true scroll-start="end" scrollFollowEnd=true flex=1 min-height=0 keyboardDismissMode="interactive" press=dismissKeyboard reachstart=loadOlder scroll=moved padding-top=clearance padding-right=20 padding-bottom=transcriptPad scroll-padding-bottom=transcriptPad padding-left=20 testId="transcript"
+            for r in rows key=r.id
+              column margin-bottom=14 testId=`row-wrap-${r.id}`
+                ChatRowView(r=r, xl=xl, answered=answerCard, toolAnswer=answerTool, handover=finishHandover, handoverBusy=pending(handoverSent), evidenceAnswer=answerEvidence, edit=editCard, local=onCardEffect, save=shareArtifact, saving=pending(saved), changeState=changeStateOf(changes, r.undo), undoBusy=pending(undone), undo=undoChange, attach=attach, open=open, openCode=openCodeCard, openVault=openVault, vaultCancel=vaultCancel, vaultApprove=vaultApprove, vaultDeny=vaultDeny, vaultBusy=(pending(vaulted) or pending(vaultChecked)), retry=retrySend, retryAnswer=retryAnswer, retryBusy=(pending(retriedAnswer) or pending(retried)), aimReport=aimReport, live=(r.live and not played.includes(r.id) and not motion.prefersReducedMotion), userBubble=userBubble, userInk=userInk, botInk=botInk, chipInk=chipInk, openNotice=openUnreadNotice)
+            column id="transcript-end" height=0
           if unseen > 0
             row position="absolute" left=0 right=0 bottom=12 justify-content="center" pointer-events="none" z-index=4 animation=(motion.prefersReducedMotion ? "none" : "pillIn 200ms cubic-bezier(0.23, 1, 0.32, 1) both") -exact-exit-animation=(motion.prefersReducedMotion ? "none" : "pillOut 140ms cubic-bezier(0.23, 1, 0.32, 1) both")
               row pointer-events="auto" display="flex" backgroundMaterial="glass" border-radius=999
@@ -855,6 +842,11 @@ component ChatScreen
             text statusText class=b2 font-weight=600 color=(stopping ? "push.t3" : view.mascot == "help" ? "push.orange" : "push.t2") white-space="nowrap" overflow="hidden" text-overflow="ellipsis" flex-shrink=1 testId=(showUi ? "chat-status-text" : "chat-status-text-driver")
             if view.elapsed >= 0 and not stopping
               StatusTail(base=view.elapsed)
+      if loadFailed and rows.length > 0
+        row role="alert" margin="0 16px 7px" align-items="center" gap=10 padding="10px 10px 10px 14px" border-radius=18 background-color="push.bg2" testId="chat-error"
+          text t("chat.loadFailed") class=c1 font-size="min(0.875rem, 17px)" line-height="min(1.25rem, 24px)" color="push.t1" flex=1 min-width=0 white-space="pre-wrap"
+          button press=resume buttonStyle="bordered" testId="chat-retry" min-height=44 flex-shrink=0
+            text t("common.retry") font-size="min(1.0625rem, 17px)" font-weight=700
       if view.reconnectingBanner
         row role="status" aria-live="polite" margin="0 16px 7px" align-items="center" gap=10 padding="10px 10px 10px 14px" border-radius=18 background-color="push.bg2" testId="reconnect-banner"
           text t("chat.reconnecting") class=c1 font-size="0.875rem" line-height="1.25rem" color="push.t1" flex=1 min-width=0

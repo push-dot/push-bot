@@ -506,6 +506,7 @@ pub struct ToolItem {
     pub error: Option<String>,
     pub label: Option<String>,
     pub status: String,
+    pub status_explicit: bool,
     pub summary: String,
     pub started_at: Option<String>,
     pub ended_at: Option<String>,

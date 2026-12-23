@@ -18,7 +18,7 @@ use crate::features::chat::{
     pick_sections, picked_of, quick_start_of, quick_starts_for, start_of, with_material, MentionGroup, MentionKind, MentionSources, QsInput, QsItem, QsSources,
     ReportReason, HUB_DOC_ID, NEEDS,
 };
-use crate::features::chat::{credit_banner, header_of, refusal_cleared, review_view, ReviewKind, ReviewLine, ReviewSign};
+use crate::features::chat::{credit_banner, header_of, refusal_cleared, review_view, spoken_name, ReviewKind, ReviewLine, ReviewSign};
 use crate::features::files::{refusal_of, Picked, UploadPurpose};
 use crate::features::materials::Staged;
 use crate::shapes::{self, ContractValue};
@@ -358,9 +358,22 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
             view.last_byte_at = s.state.liveness.last_byte_at;
             now_value(view)
         }
-        "chatBot" => flow(Steps::new(vec![get_bot(&bot)], |app, _, _, mut got| {
-            let detail = got.remove(0)?.unwrap_or_default();
-            let bot = crate::shared::api::contract::read::bot_detail(&detail).ok_or_else(|| crate::shared::api::errors::malformed_failure(200))?;
+        "chatBot" => flow(Steps::new(vec![get_bot(&bot)], move |app, _, _, mut got| {
+            let bot_id = bot.clone();
+            let detail = match got.remove(0) {
+                Ok(detail) => detail.unwrap_or_default(),
+                Err(failure) if failure.kind == ErrorKind::Unauthorized => return Err(failure),
+                Err(_) => Json::Null,
+            };
+            let Some(bot) = crate::shared::api::contract::read::bot_detail(&detail) else {
+                let name = app.chat().bot_name(&bot_id).unwrap_or("Push Bot").to_string();
+                let placeholder = app_text(app, "chat.header.placeholder", &[("name", &spoken_name(&name))]);
+                return answer(shapes::ChatHeader {
+                    placeholder,
+                    ..Default::default()
+                });
+            };
+            app.chat().remember_bot(&bot_id, &bot.bot.display_name);
             let h = header_of(app_language(app), &bot);
             answer(shapes::ChatHeader {
                 name: h.name,

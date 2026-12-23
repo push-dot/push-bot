@@ -875,6 +875,7 @@ fn tool_elapsed_reads_millisecond_iso_timestamps_and_the_old_second_precision() 
         error: None,
         label: Some("공고 읽기".into()),
         status: "done".into(),
+        status_explicit: true,
         summary: "공고 읽음".into(),
         started_at: Some(started.into()),
         ended_at: Some(ended.into()),

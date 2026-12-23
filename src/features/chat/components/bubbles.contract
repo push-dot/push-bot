@@ -312,7 +312,7 @@ component ToolActivityBubble
       column max-width="88%" padding="11px 15px" box-sizing="border-box" class=radiusLg background-color="push.fill" color=ink animation=bubbleMotion(live) transform-origin="right bottom" testId=`tool-${row.id}`
         if tool.status == "완료"
           text tool.line class=c1 color=ink opacity=0.6 testId=`tool-line-${row.id}`
-        else if tool.status == "실패"
+        else if tool.status == "실패" or tool.status == t("chat.tool.cancelled")
           row align-items="center" gap=6
             text tool.status class=c1 color=ink opacity=0.6 testId=`tool-status-${row.id}`
             text tool.line class=c1 color=ink opacity=0.6 testId=`tool-line-${row.id}`
@@ -377,11 +377,11 @@ component CodeSessionCard
     row width="100%" justify-content="center" animation=rowMotion(live) testId=`code-session-card-${row.sessionId}-wrap`
       button press=open(row.sessionId) appearance="none" display="flex" align-items="center" justify-content="center" gap=8 min-height=44 max-width="80%" padding="0 14px" border-radius=999 backgroundMaterial="glass" testId=`code-session-card-${row.sessionId}` aria-label=codeCardLabel(row)
         image "assets/icons/tabs/code-fill.png" width=20 height=20 object-fit="contain" aria-hidden=true testId="code-session-card-icon"
-        text keepWords(codeCardTitle(row.text)) class=b2 font-weight=600 line-clamp=1 text-align="left" testId=`code-session-card-${row.sessionId}-title`
+        text keepWords(codeCardTitle(row.text)) class=b2 font-weight=600 line-clamp=1 text-align="left" flex-shrink=1 min-width=0 testId=`code-session-card-${row.sessionId}-title`
         if codeStatusLine(row.codeStatus, row.label) != ""
-          text codeStatusLine(row.codeStatus, row.label) class=c1 testId=`code-session-card-${row.sessionId}-status`
+          text codeStatusLine(row.codeStatus, row.label) class=c1 flex-shrink=0 white-space="nowrap" testId=`code-session-card-${row.sessionId}-status`
         else if row.label != ""
-          text row.label class=c1 testId=`code-session-card-${row.sessionId}-hint`
+          text row.label class=c1 flex-shrink=0 white-space="nowrap" testId=`code-session-card-${row.sessionId}-hint`
 
 component FileCard
   props

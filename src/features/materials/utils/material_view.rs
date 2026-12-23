@@ -181,6 +181,13 @@ pub fn file_size(bytes: f64) -> String {
     }
 }
 
+fn file_type_label(language: &str, mime_type: &str) -> Option<String> {
+    match mime_type {
+        "text/plain" => Some(catalog_text(language, "materials.fileType.text", &[])),
+        _ => None,
+    }
+}
+
 fn deadline_label(language: &str, deadline: Option<Local>, now: &Local) -> String {
     let Some(deadline) = deadline else {
         return catalog_text(language, "bot.posting.always", &[]);
@@ -502,6 +509,7 @@ pub fn detail_facts(language: &str, d: &MaterialDetail, now: &Local) -> Vec<Fact
     match &d.material {
         Material::File {
             page_count,
+            mime_type,
             size,
             origin,
             created_by,
@@ -511,6 +519,7 @@ pub fn detail_facts(language: &str, d: &MaterialDetail, now: &Local) -> Vec<Fact
             (
                 catalog_text(language, "materials.fact.kind", &[]),
                 Some(joined(&[
+                    file_type_label(language, mime_type),
                     page_count.map(|n| {
                         let n = n.to_string();
                         catalog_text(language, "materials.pageCount", &[("n", &n)])

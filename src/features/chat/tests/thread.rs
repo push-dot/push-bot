@@ -4,10 +4,10 @@ use serde_json::{json, Value as Json};
 
 use crate::features::a2ui::{surface_view, CardInput, EditKind, ModelEdit, PressKind, ViewInput};
 use crate::features::chat::{
-    code_session_status_label, credit_refusal, elapsed_text, empty_chat, error_text, event_of, header_of, reduce, restore_turns, restore_turns_with,
-    run_outcome, thread_of, tool_status_label, turn_failed, ChatAction, ChatItem, ChatState, CreditRefusal, Edits, EvidenceAnswer, EvidenceDraftCard, Mascot,
-    RowKind, Run, RunOutcome, ServerError, SourceLink, ToolActionArgs, ToolActionCard, ToolActionOption, ToolActionRow, ToolAnswer, ToolItem, ToolState,
-    VaultCard,
+    code_session_status_label, credit_refusal, elapsed_text, empty_chat, error_text, event_of, header_of, reduce, reduce_with, restore_turns,
+    restore_turns_with, run_outcome, thread_of, tool_status_label, turn_failed, ChatAction, ChatItem, ChatState, CreditRefusal, Edits, EvidenceAnswer,
+    EvidenceDraftCard, Mascot, RowKind, Run, RunOutcome, ServerError, SourceLink, ToolActionArgs, ToolActionCard, ToolActionOption, ToolActionRow, ToolAnswer,
+    ToolItem, ToolState, VaultCard,
 };
 use crate::features::files::{upload_failure_of, UploadPurpose};
 use crate::shared::api::contract::{Attachment, Turn, TurnAssistant, TurnUser};
@@ -712,6 +712,7 @@ fn a_turn_failure_counts_only_after_the_last_message() {
         error: Some("안 돼요".into()),
         label: None,
         status: "failed".into(),
+        status_explicit: true,
         summary: "r".into(),
         started_at: None,
         ended_at: None,
@@ -831,6 +832,97 @@ fn approval_event(id: &str) -> Json {
         "seq": 1,
         "at": AT,
     })
+}
+
+fn tool_event(seq: f64, status: Option<&str>) -> Json {
+    let mut event = json!({
+        "type": "tool",
+        "name": "update_application_stage",
+        "state": "err",
+        "summary": "사이트에 보내지 못했어요",
+        "label": "사이트에 보내는 중",
+        "seq": seq,
+        "at": AT,
+    });
+    if let Some(status) = status {
+        event["status"] = json!(status);
+    }
+    event
+}
+
+fn approval_after_tool(seq: f64) -> Json {
+    let mut event = approval_event("card-1");
+    event["seq"] = json!(seq);
+    event
+}
+
+#[test]
+fn a_rejected_approval_marks_only_its_unmarked_failed_tool_step_cancelled() {
+    let mut answered = turn("t1", ("u1", "지원해 줘"), vec![tool_event(1.0, None), approval_after_tool(2.0)], None);
+    answered.answer = Some(json!({ "id": "card-1", "status": "REJECTED" }));
+    let v = view(&restore_turns(&[answered], None));
+    let row = v.rows.iter().find(|r| r.kind == RowKind::Tool).unwrap();
+    assert_eq!(row.tool.as_ref().unwrap().status, "취소");
+
+    let mut explicit = turn("t1", ("u1", "지원해 줘"), vec![tool_event(1.0, Some("failed")), approval_after_tool(2.0)], None);
+    explicit.answer = Some(json!({ "id": "card-1", "status": "REJECTED" }));
+    let v = view(&restore_turns(&[explicit], None));
+    let row = v.rows.iter().find(|r| r.kind == RowKind::Tool).unwrap();
+    assert_eq!(row.tool.as_ref().unwrap().status, "실패");
+}
+
+#[test]
+fn rejecting_a_tool_card_cancels_its_failed_step_before_and_after_the_answer() {
+    let state = restore_turns(
+        &[turn("t1", ("u1", "지원해 줘"), vec![tool_event(1.0, None), approval_after_tool(2.0)], None)],
+        None,
+    );
+    let answered = reduce(
+        &state,
+        &ChatAction::Answer {
+            surface_id: "card-1".into(),
+            picked: vec!["reject".into()],
+            at: 0.0,
+        },
+    );
+    let tool = answered
+        .items
+        .iter()
+        .find_map(|item| match item {
+            ChatItem::Tool(tool) => Some(tool),
+            _ => None,
+        })
+        .unwrap();
+    assert_eq!(tool.status, "cancelled");
+
+    let approval_only = restore_turns(&[turn("t1", ("u1", "지원해 줘"), vec![approval_after_tool(1.0)], None)], None);
+    let answered = reduce(
+        &approval_only,
+        &ChatAction::AnswerStatus {
+            id: "card-1".into(),
+            status: "REJECTED".into(),
+        },
+    );
+    let opened = reduce_with(
+        &answered,
+        &ChatAction::Follow {
+            turn: Some("t1".into()),
+            after: None,
+            at: 0.0,
+            send: false,
+        },
+        true,
+    );
+    let with_tool = reduce_with(&opened, &ChatAction::Frame(event_of(&tool_event(2.0, None)).unwrap()), true);
+    let tool = with_tool
+        .items
+        .iter()
+        .find_map(|item| match item {
+            ChatItem::Tool(tool) => Some(tool),
+            _ => None,
+        })
+        .unwrap();
+    assert_eq!(tool.status, "cancelled");
 }
 
 #[test]
@@ -1019,6 +1111,8 @@ fn run_outcomes_unify_the_four_endings_and_their_legacy_statuses() {
     assert_eq!(tool_status_label("ko", "done"), "완료");
     assert_eq!(tool_status_label("ko", "waiting"), "대기");
     assert_eq!(tool_status_label("ko", "failed"), "실패");
+    assert_eq!(tool_status_label("ko", "cancelled"), "취소");
+    assert_eq!(tool_status_label("en", "cancelled"), "Canceled");
 }
 
 #[test]

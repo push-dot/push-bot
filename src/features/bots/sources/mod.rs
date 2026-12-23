@@ -311,6 +311,9 @@ fn bots_data(app: &mut App, now: &Local, got: Fetched, asked: u64) -> Result<Val
     if dropped > 0 {
         note_dropped(app, "chat", dropped);
     }
+    for bot in &all {
+        app.chat().remember_bot(&bot.id, &bot.name);
+    }
     let language = app_language(app).to_string();
     let view = home_view(&language, &all, now);
     let limit = envelope.get("limit").and_then(read::bot_limit).map(|l| limit_copy(&language, &l));

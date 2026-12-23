@@ -372,6 +372,26 @@ fn reads_address_push_be_as_the_typescript_client_does() {
 }
 
 #[test]
+fn a_failed_bot_read_still_gives_the_composer_a_placeholder() {
+    let (mut w, _) = world(|_, _| down());
+    let header: shapes::ChatHeader = ask(&mut w, "chatBot", &[s("b 1")]);
+    assert_eq!(header.placeholder, "Push Bot에게 물어보기");
+
+    let fail = Rc::new(std::cell::Cell::new(false));
+    let read = fail.clone();
+    let (mut w, _) = world(move |_, path| match path {
+        "/bots/b%201" if !read.get() => data(json!({ "id": "b 1", "kind": "company", "displayName": "모아페이", "color": "teal" })),
+        "/bots/b%201" => down(),
+        _ => data(json!({})),
+    });
+    let first: shapes::ChatHeader = ask(&mut w, "chatBot", &[s("b 1")]);
+    assert_eq!(first.placeholder, "모아페이 Bot에게 물어보기");
+    fail.set(true);
+    let fallback: shapes::ChatHeader = ask(&mut w, "chatBot", &[s("b 1")]);
+    assert_eq!(fallback.placeholder, "모아페이 Bot에게 물어보기");
+}
+
+#[test]
 fn a_credits_refusal_stays_until_the_plan_read_after_it_shows_more_room() {
     let plan = Rc::new(RefCell::new(json!({ "plan": "FREE", "monthlyMicroCredits": 6000, "spentMicroCredits": 6000 })));
     let read = plan.clone();

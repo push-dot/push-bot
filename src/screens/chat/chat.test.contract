@@ -17,6 +17,22 @@ test "a chat opens at its address inside the Bot tab with the greeting and the g
   expect tree has "composer-send"
   expect tree missing "composer-stop"
 
+test "the composer placeholder is there when the bot read fails"
+  locale "ko-KR"
+  fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1"
+  at "/bots/b1"
+  clock data
+  expect state chatHead.placeholder == "Push Bot에게 물어보기"
+
+test "the composer placeholder uses the bot's name when the read arrives"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1" with 200 {"data": {"id": "b1", "kind": "company", "displayName": "모아페이", "companyName": "", "color": "teal", "postingId": null, "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": null, "unread": false, "activity": null, "outcome": null, "posting": null, "fit": null}} after 500
+  at "/bots/b1"
+  clock data
+  clock +500
+  clock data
+  expect state chatHead.placeholder == "모아페이 Bot에게 물어보기"
+
 test "the chat stays blank while its transcript loads, as fo-mobile does"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1" with 200 {"data": {"id": "b1", "kind": "push", "displayName": "Push Bot", "companyName": "", "color": null, "postingId": null, "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": null, "unread": false, "activity": null, "outcome": null, "posting": null, "fit": null}} after 500
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [], "page": {"nextCursor": null, "hasMore": false}, "live": null} after 500
@@ -439,7 +455,7 @@ test "a first load that fails says so, and the retry reads the transcript again"
   expect tree missing "chat-error"
   expect tree has "chat-greeting"
 
-test "a failed message stays under the load error when a reopened chat is offline"
+test "a failed message stays above the load error when a reopened chat is offline"
   locale "ko-KR"
   at "/bots/b1"
   clock data
@@ -457,11 +473,13 @@ test "a failed message stays under the load error when a reopened chat is offlin
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 500 {"error": {"code": "INTERNAL", "message": "down"}}
   tap "bot-hero"
   clock data
+  clock settle
   expect tree has "chat-error"
   expect tree has "user-failed-local-1"
-  expect layout "chat-error" top >= layout "chat-more" bottom
+  expect layout "chat-error" top >= layout "transcript" bottom
+  expect layout "chat-error" bottom <= layout "composer" top
   expect layout "chat-retry" bottom <= 956
-  expect layout "user-failed-local-1" top >= layout "chat-error" bottom
+  expect layout "user-failed-local-1" bottom <= layout "chat-error" top
 
 test "the offline load error and failed row fit 320 by 568"
   size 320x568
@@ -482,11 +500,16 @@ test "the offline load error and failed row fit 320 by 568"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 500 {"error": {"code": "INTERNAL", "message": "down"}}
   tap "bot-hero"
   clock data
+  clock settle
   expect tree has "chat-error"
   expect tree has "user-failed-local-1"
-  expect layout "chat-error" top >= layout "chat-more" bottom
+  expect layout "chat-error" top >= layout "transcript" bottom
+  expect layout "chat-error" bottom <= layout "composer" top
+  expect layout "chat-retry" top >= 0
   expect layout "chat-retry" bottom <= 568
-  expect layout "user-failed-local-1" top >= layout "chat-error" bottom
+  expect layout "chat-retry" left >= 0
+  expect layout "chat-retry" right <= 320
+  expect layout "user-failed-local-1" bottom <= layout "chat-error" top
 
 test "the offline load error and failed row fit 320 by 568 at the largest text"
   size 320x568
@@ -509,10 +532,12 @@ test "the offline load error and failed row fit 320 by 568 at the largest text"
   tap "bot-hero"
   clock data
   expect tree has "chat-error"
-  expect tree has "user-failed-local-1"
-  expect layout "chat-error" top >= layout "chat-more" bottom
+  expect layout "chat-error" top >= layout "transcript" bottom
+  expect layout "chat-error" bottom <= layout "composer" top
+  expect layout "chat-retry" top >= 0
   expect layout "chat-retry" bottom <= 568
-  expect layout "user-failed-local-1" top >= layout "chat-error" bottom
+  expect layout "chat-retry" left >= 0
+  expect layout "chat-retry" right <= 320
 
 test "the offline load error and failed row fit 440 by 956 at the largest text"
   size 440x956
@@ -534,11 +559,14 @@ test "the offline load error and failed row fit 440 by 956 at the largest text"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 500 {"error": {"code": "INTERNAL", "message": "down"}}
   tap "bot-hero"
   clock data
+  clock settle
   expect tree has "chat-error"
   expect tree has "user-failed-local-1"
-  expect layout "chat-error" top >= layout "chat-more" bottom
+  expect layout "chat-error" top >= layout "transcript" bottom
+  expect layout "chat-error" bottom <= layout "composer" top
+  expect layout "chat-retry" top >= 0
   expect layout "chat-retry" bottom <= 956
-  expect layout "user-failed-local-1" top >= layout "chat-error" bottom
+  expect layout "user-failed-local-1" bottom <= layout "chat-error" top
 
 test "a company Bot's menu deletes the Bot after asking, and leaves the chat"
   locale "ko-KR"
@@ -1505,6 +1533,18 @@ test "a code card shows the session's current status and a long title wraps by w
   expect text "code-session-card-cs-long-hint" == "완료"
   expect tree has "code-session-card-cs-long-title"
 
+test "a running code session card keeps 진행 중 on one line and shrinks its title"
+  size 320x568
+  locale "ko-KR"
+  prefer root-font-size "53"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "코드", "attachments": []}, "answer": null, "events": [{"type": "codeSession", "sessionId": "cs-running", "title": "미리캔버스 프론트엔드 지원 포트폴리오 사이트", "status": "active", "createdAt": "2026-12-03T00:00:01Z", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": null}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
+  at "/bots/b1"
+  clock data
+  expect text "code-session-card-cs-running-hint" == "진행 중"
+  expect layout "code-session-card-cs-running-hint" height <= 80
+  expect layout "code-session-card-cs-running-title" right <= layout "code-session-card-cs-running-hint" left
+  expect layout "code-session-card-cs-running-hint" right <= layout "code-session-card-cs-running" right
+
 test "a FREE user who taps a code card is sent to the plan screen"
   answer source meBilling with {"loaded": true, "plan": "FREE", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "FREE · 이번 달", "refill": "12월 5일에 다시 채워져요.", "topupText": "", "open": true, "bots": [], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "코드", "attachments": []}, "answer": null, "events": [{"type": "codeSession", "sessionId": "cs-free", "title": "작업", "status": "ready", "createdAt": "2026-12-03T00:00:01Z", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": null}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
@@ -1873,6 +1913,28 @@ test "a failed tool activity row keeps the failure mark beside its summary"
   clock data
   expect text "tool-status-tool-j1:1" == "실패"
   expect text "tool-line-tool-j1:1" == "저장한 공고를 보지 못했어요 · 1.2초"
+
+test "a cancelled tool step says 취소 and a real failure stays 실패"
+  locale "ko-KR"
+  at "/bots/b1"
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    event {"type": "tool", "name": "update_application_stage", "state": "err", "summary": "사이트에 보내지 못했어요", "label": "사이트에 보내는 중", "status": "cancelled", "startedAt": "2026-12-21T01:02:03.456Z", "endedAt": "2026-12-21T01:02:04.656Z", "seq": 1, "at": "2026-12-21T01:02:04.656Z", "turn": "j1"}
+    event {"type": "tool", "name": "read_saved", "state": "err", "summary": "저장한 공고를 보지 못했어요", "label": "저장한 공고를 보는 중", "status": "failed", "startedAt": "2026-12-21T01:02:03.456Z", "endedAt": "2026-12-21T01:02:04.656Z", "seq": 2, "at": "2026-12-21T01:02:04.656Z", "turn": "j1"}
+    event {"type": "approval", "id": "card-1", "kind": "TOOL_ACTION", "title": "사이트에서 제출해요", "summary": "지원서를 보내기 전에 한 번 더 확인해 주세요.", "toolName": "update_application_stage", "args": {"i": 0, "label": "", "url": "", "fields": []}, "options": [{"id": "approve", "label": "실행"}, {"id": "reject", "label": "닫기"}], "rows": [], "seq": 3, "at": "2026-12-21T01:02:04.700Z", "turn": "j1"}
+    event {"type": "done", "operation": null, "seq": 4, "at": "2026-12-21T01:02:04.800Z", "turn": "j1"}
+  type "composer" "지원해 줘"
+  tap "composer-send"
+  clock data
+  expect text "tool-status-tool-j1:1" == "취소"
+  expect text "tool-status-tool-j1:2" == "실패"
+
+test "a stored tool step whose approval was rejected says 취소 without a status"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "지원해 줘", "attachments": []}, "answer": {"id": "card-1", "status": "REJECTED"}, "events": [{"type": "tool", "name": "update_application_stage", "state": "err", "summary": "사이트에 보내지 못했어요", "label": "사이트에 보내는 중", "seq": 1, "at": "2026-12-03T00:00:01Z"}, {"type": "approval", "id": "card-1", "kind": "TOOL_ACTION", "title": "사이트에서 제출해요", "summary": "지원서를 보내기 전에 한 번 더 확인해 주세요.", "toolName": "update_application_stage", "args": {"i": 0, "label": "", "url": "", "fields": []}, "options": [{"id": "approve", "label": "실행"}, {"id": "reject", "label": "닫기"}], "rows": [], "seq": 2, "at": "2026-12-03T00:00:02Z"}], "assistant": null}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
+  at "/bots/b1"
+  clock data
+  expect text "tool-status-tool-t1:1" == "취소"
 
 test "a browser handover card sends done once and completes"
   locale "ko"

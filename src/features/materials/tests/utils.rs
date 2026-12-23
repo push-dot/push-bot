@@ -438,6 +438,27 @@ fn file_sizes_round_as_fo_mobile_does() {
 }
 
 #[test]
+fn a_text_file_names_its_type_beside_its_size() {
+    let text = |language: &str| {
+        let m = Material::File {
+            id: "f".into(),
+            title: "a.txt".into(),
+            mime_type: "text/plain".into(),
+            size: 1000.0,
+            page_count: None,
+            origin: Origin::Upload,
+            created_by: None,
+            updated_at: String::new(),
+            original_removed_reason: None,
+        };
+        detail_facts(language, &detail(m), &now())[0].value.clone()
+    };
+    assert_eq!(text("ko"), "텍스트 · 1KB");
+    assert_eq!(text("en"), "Text · 1KB");
+    assert_eq!(detail_facts("ko", &detail(file()), &now())[0].value, "2쪽 · 312KB");
+}
+
+#[test]
 fn later_pages_append_their_items_and_take_the_last_cursor() {
     let mut second = page(vec![vec![doc()]]);
     second.sections[0].next_cursor = Some("next".into());

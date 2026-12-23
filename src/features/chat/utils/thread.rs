@@ -132,7 +132,7 @@ pub fn tool_status_label(language: &str, status: &str) -> String {
     match run_outcome(status) {
         Some(RunOutcome::Succeeded) => catalog_text(language, "code.session.status.completed", &[]),
         Some(RunOutcome::Interrupted) => catalog_text(language, "chat.toolStatus.waiting", &[]),
-        Some(RunOutcome::Cancelled) => catalog_text(language, "code.session.status.cancelled", &[]),
+        Some(RunOutcome::Cancelled) => catalog_text(language, "chat.tool.cancelled", &[]),
         Some(RunOutcome::Failed) => catalog_text(language, "code.session.status.failed", &[]),
         None => match status {
             "running" => catalog_text(language, "code.session.status.running", &[]),

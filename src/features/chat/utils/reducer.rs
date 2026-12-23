@@ -206,6 +206,20 @@ fn tool(s: &ChatState, ev: &StreamEvent, t: &ToolFrame) -> ChatState {
         previous.and_then(|p| p.started_at.clone()).or_else(|| t.started_at.clone())
     };
     let error = if t.state == ToolState::Err { result_text(t, "error") } else { None };
+    let explicit = t.status.as_deref().is_some_and(|s| !s.is_empty());
+    let rejected = s
+        .items
+        .iter()
+        .any(|item| matches!(item, ChatItem::ToolAction { card, answer: Some(ToolAnswer::Rejected) } if card.tool == t.name));
+    let (status, status_explicit) = if explicit {
+        (tool_status(t), true)
+    } else if let Some(previous) = previous.filter(|p| p.status_explicit) {
+        (previous.status.clone(), true)
+    } else if t.state == ToolState::Err && rejected {
+        ("cancelled".into(), false)
+    } else {
+        (tool_status(t), false)
+    };
     let item = ChatItem::Tool(ToolItem {
         id: open.map_or_else(|| format!("tool-{}", stamp_id(ev)), |i| s.items[i].id().to_string()),
         name: t.name.clone(),
@@ -217,7 +231,8 @@ fn tool(s: &ChatState, ev: &StreamEvent, t: &ToolFrame) -> ChatState {
         warning: non_empty(&t.warning),
         error: non_empty(&error),
         label: non_empty(&t.label).or_else(|| previous.and_then(|p| p.label.clone())),
-        status: tool_status(t),
+        status,
+        status_explicit,
         summary: t.summary.clone(),
         started_at,
         ended_at: t.ended_at.clone(),
@@ -673,10 +688,44 @@ fn expire_vault(items: &[ChatItem], request_id: Option<&str>) -> Vec<ChatItem> {
         .collect()
 }
 
+pub(crate) fn cancel_tools_for_card(items: &[ChatItem], card_id: &str) -> Vec<ChatItem> {
+    let Some(card_at) = items
+        .iter()
+        .position(|item| matches!(item, ChatItem::ToolAction { card, .. } if card.id == card_id))
+    else {
+        return items.to_vec();
+    };
+    let ChatItem::ToolAction { card, .. } = &items[card_at] else {
+        return items.to_vec();
+    };
+    let target = items[..card_at]
+        .iter()
+        .rposition(|item| matches!(item, ChatItem::Tool(tool) if tool.name == card.tool && tool.state == ToolState::Err && !tool.status_explicit));
+    let Some(target) = target else {
+        return items.to_vec();
+    };
+    items
+        .iter()
+        .enumerate()
+        .map(|(index, item)| match item {
+            ChatItem::Tool(tool) if index == target => ChatItem::Tool(ToolItem {
+                status: "cancelled".into(),
+                ..tool.clone()
+            }),
+            other => other.clone(),
+        })
+        .collect()
+}
+
 fn answer_items(items: &[ChatItem], id: &str, picked: &[String]) -> Vec<ChatItem> {
     let closed = patch_model(items, id, &[("open", json!(false)), ("picked", json!(picked))]);
     let answer = picked.first().and_then(|option| ToolAnswer::of_option(option));
     let items = set_tool_answer(&closed, id, answer);
+    let items = if answer == Some(ToolAnswer::Rejected) {
+        cancel_tools_for_card(&items, id)
+    } else {
+        items
+    };
     if picked.is_empty() {
         expire_vault(&items, Some(id))
     } else {
@@ -686,7 +735,14 @@ fn answer_items(items: &[ChatItem], id: &str, picked: &[String]) -> Vec<ChatItem
 
 fn status_answer(items: &[ChatItem], id: &str, status: &str) -> Vec<ChatItem> {
     match ToolAnswer::of_status(status) {
-        Some(answer) => set_tool_answer(items, id, Some(answer)),
+        Some(answer) => {
+            let items = set_tool_answer(items, id, Some(answer));
+            if answer == ToolAnswer::Rejected {
+                cancel_tools_for_card(&items, id)
+            } else {
+                items
+            }
+        }
         None => items.to_vec(),
     }
 }

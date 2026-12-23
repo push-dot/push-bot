@@ -6,7 +6,7 @@ use super::resume::IDLE;
 use super::sse::event_of;
 use crate::features::a2ui::{is_open_card, surface_of, CardInput};
 use crate::features::chat::constants::{REREAD_DELAYS_MS, REREAD_MAX_MS};
-use crate::features::chat::types::{ChatAction, ChatItem, ChatState, Frame, Link, Liveness, Run, StreamEvent};
+use crate::features::chat::types::{ChatAction, ChatItem, ChatState, Frame, Link, Liveness, Run, StreamEvent, ToolItem, ToolState};
 use crate::shared::api::contract::{Live, Turn};
 
 fn as_frame(turn: &Turn, event: &Json) -> Option<StreamEvent> {
@@ -74,6 +74,7 @@ fn replay(s: ChatState, turn: &Turn, live: Option<&Live>) -> ChatState {
             message_id: Some(assistant.message_id.clone()),
         });
     }
+    mark_rejected_tools(turn, &mut played.items);
     let Some(assistant) = turn.assistant.as_ref() else { return played };
     if is_live(turn, live) || !matches!(played.link, Link::Open { .. }) {
         return played;
@@ -105,6 +106,34 @@ fn answer_status<'a>(turn: &'a Turn, card_id: &str) -> Option<&'a str> {
         return None;
     }
     answer.get("status")?.as_str()
+}
+
+fn mark_rejected_tools(turn: &Turn, items: &mut [ChatItem]) {
+    let cards: Vec<(usize, String, String)> = items
+        .iter()
+        .enumerate()
+        .filter_map(|(at, item)| match item {
+            ChatItem::ToolAction { card, .. } => Some((at, card.id.clone(), card.tool.clone())),
+            _ => None,
+        })
+        .collect();
+    for (at, id, tool) in cards {
+        let rejected = answer_status(turn, &id).is_some_and(|status| status.eq_ignore_ascii_case("REJECTED"));
+        if !rejected {
+            continue;
+        }
+        let target = items[..at].iter().rposition(
+            |item| matches!(item, ChatItem::Tool(tool_item) if tool_item.name == tool && tool_item.state == ToolState::Err && !tool_item.status_explicit),
+        );
+        if let Some(target) = target {
+            if let ChatItem::Tool(tool_item) = &items[target] {
+                items[target] = ChatItem::Tool(ToolItem {
+                    status: "cancelled".into(),
+                    ..tool_item.clone()
+                });
+            }
+        }
+    }
 }
 
 fn is_open(turn: &Turn, item: &ChatItem) -> bool {
