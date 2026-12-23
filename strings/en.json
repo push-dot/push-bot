@@ -1485,6 +1485,7 @@
   "code.limit.minutes": "{n} min",
   "code.limit.hours": "{n} hr",
   "code.limit.days": "{n} days",
+  "code.limit.day": "{n} day",
   "code.limit.whenToday": "at {time}",
   "code.limit.whenDay": "on {month} {day} at {time}",
   "code.limit.clock": "{hour}:{minute} {half}",

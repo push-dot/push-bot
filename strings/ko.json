@@ -1486,6 +1486,7 @@
   "code.limit.minutes": "{n}분",
   "code.limit.hours": "{n}시간",
   "code.limit.days": "{n}일",
+  "code.limit.day": "{n}일",
   "code.limit.whenToday": "{time}",
   "code.limit.whenDay": "{month}월 {day}일 {time}",
   "code.limit.clock": "{half} {hour}:{minute}",

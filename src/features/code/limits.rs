@@ -5,12 +5,13 @@ use crate::shared::api::errors::ApiFailure;
 use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::time::{Local, Zone};
 
-pub fn limit_label(language: &str, limit: &str) -> String {
-    match limit {
-        LIMIT_FIVE_HOURS => catalog_text(language, "code.limit.fiveHours", &[]),
-        LIMIT_WEEK => catalog_text(language, "code.limit.week", &[]),
-        _ => String::new(),
-    }
+pub fn limit_label(language: &str, limit: &str, percent: f64) -> String {
+    let key = match limit {
+        LIMIT_FIVE_HOURS => "code.limit.fiveHours",
+        LIMIT_WEEK => "code.limit.week",
+        _ => return String::new(),
+    };
+    catalog_text(language, key, &[("percent", &format!("{percent}"))])
 }
 
 pub fn duration_text(language: &str, from_ms: f64, to_ms: f64) -> String {
@@ -23,7 +24,8 @@ pub fn duration_text(language: &str, from_ms: f64, to_ms: f64) -> String {
         return catalog_text(language, "code.limit.hours", &[("n", &hours.to_string())]);
     }
     let days = (hours as f64 / 24.0).ceil() as i64;
-    catalog_text(language, "code.limit.days", &[("n", &days.to_string())])
+    let key = if days == 1 { "code.limit.day" } else { "code.limit.days" };
+    catalog_text(language, key, &[("n", &days.to_string())])
 }
 
 fn month_name(language: &str, month: u32) -> String {
@@ -119,8 +121,7 @@ fn row_shape(language: &str, now: f64, zone: Zone, row: &CodeLimitWire) -> shape
     shapes::CodeLimitRow {
         limit: row.limit.clone(),
         percent,
-        percent_text: format!("{percent}%"),
-        label: limit_label(language, &row.limit),
+        label: limit_label(language, &row.limit, percent),
         reset_text: limit_reset_text(language, now, row.ends_at.as_deref(), zone),
         started: row.ends_at.is_some(),
         ends_at: row.ends_at.clone().unwrap_or_default(),
@@ -169,7 +170,7 @@ mod tests {
             (59.0 * 60_000.0, "59분", "59 min"),
             (60.0 * 60_000.0, "1시간", "1 hr"),
             (23.0 * 3_600_000.0, "23시간", "23 hr"),
-            (24.0 * 3_600_000.0, "1일", "1 days"),
+            (24.0 * 3_600_000.0, "1일", "1 day"),
             (3.0 * 24.0 * 3_600_000.0, "3일", "3 days"),
         ];
         for (ms, ko, en) in cases {
@@ -213,9 +214,9 @@ mod tests {
 
     #[test]
     fn a_limit_row_uses_the_approved_texts() {
-        assert_eq!(limit_label("ko", LIMIT_FIVE_HOURS), "5시간 한도 {percent}% 사용");
-        assert_eq!(limit_label("en", LIMIT_WEEK), "Weekly limit: {percent}% used");
-        assert_eq!(limit_label("ko", "MONTH"), "");
+        assert_eq!(limit_label("ko", LIMIT_FIVE_HOURS, 40.0), "5시간 한도 40% 사용");
+        assert_eq!(limit_label("en", LIMIT_WEEK, 40.0), "Weekly limit: 40% used");
+        assert_eq!(limit_label("ko", "MONTH", 40.0), "");
     }
 
     #[test]

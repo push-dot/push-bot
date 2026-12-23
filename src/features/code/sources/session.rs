@@ -626,7 +626,18 @@ fn apply_saved(language: &str, now: f64, zone: Zone, view: &mut View, messages: 
         .collect();
     view.live.clear();
     view.seq = 0.0;
+    let mut next_run = false;
     for event in events {
+        if next_run {
+            view.error.clear();
+            view.error_code.clear();
+            view.error_limit.clear();
+            view.error_reason.clear();
+            view.error_opens_at.clear();
+            view.error_key_source.clear();
+            view.purchased_credits = false;
+            next_run = false;
+        }
         view.seq = view.seq.max(event.seq);
         if event.kind == "status" && event.phase == "network_blocked" {
             push_network_blocked(language, &mut view.lines, event.seq);
@@ -645,6 +656,9 @@ fn apply_saved(language: &str, now: f64, zone: Zone, view: &mut View, messages: 
             view.error_opens_at = event.error_opens_at.clone().unwrap_or_default();
             view.error_key_source = event.error_key_source.clone();
             view.error = refusal_text(language, &event.error_reason, &event.error_limit, event.error_opens_at.as_deref(), now, zone);
+        }
+        if event.kind == "done" || event.kind == "error" || event.kind == "cancelled" {
+            next_run = true;
         }
     }
     if view.lines.last().is_some_and(|line| line.role == "assistant" && line.body == view.live) {
@@ -2474,5 +2488,50 @@ mod tests {
         assert_eq!(view.error_limit, "WEEK");
         assert_eq!(view.error, "주간 한도를 다 썼어요. 12월 30일 오후 3:20에 다시 쓸 수 있어요.");
         assert!(!view.error.contains("server says no"));
+    }
+
+    fn stored(events: serde_json::Value) -> Vec<EventWire> {
+        read_events(&json!({ "events": events }))
+    }
+
+    #[test]
+    fn a_limit_refusal_before_a_later_run_does_not_stay_on_the_session() {
+        let events = stored(json!([
+            {"seq": 1, "kind": "error", "payload": {"type": "error", "code": "CODE_LIMIT_REACHED", "message": "no", "details": {"limit": "FIVE_HOURS", "reason": "USED", "opensAt": "2026-12-23T11:20:00Z", "keySource": "CREDITS"}}},
+            {"seq": 2, "kind": "status", "payload": {"type": "status", "phase": "running"}},
+            {"seq": 3, "kind": "done", "payload": {"type": "done"}}
+        ]));
+        let mut view = View::fresh_in("ko", "s1");
+        apply_saved("ko", limit_now(), crate::shared::utils::time::KOREA, &mut view, vec![], events);
+        assert_eq!(view.error_code, "");
+        assert_eq!(view.error, "");
+        assert_eq!(view.error_limit, "");
+        assert!(!view.purchased_credits);
+    }
+
+    #[test]
+    fn purchased_credits_of_an_old_run_do_not_mark_a_later_run() {
+        let events = stored(json!([
+            {"seq": 1, "kind": "status", "payload": {"type": "status", "phase": "running", "purchasedCredits": true}},
+            {"seq": 2, "kind": "done", "payload": {"type": "done", "purchasedCredits": true}},
+            {"seq": 3, "kind": "status", "payload": {"type": "status", "phase": "running"}},
+            {"seq": 4, "kind": "done", "payload": {"type": "done"}}
+        ]));
+        let mut view = View::fresh_in("ko", "s1");
+        apply_saved("ko", limit_now(), crate::shared::utils::time::KOREA, &mut view, vec![], events);
+        assert!(!view.purchased_credits);
+    }
+
+    #[test]
+    fn a_refusal_in_the_last_run_still_shows_its_error() {
+        let events = stored(json!([
+            {"seq": 1, "kind": "status", "payload": {"type": "status", "phase": "running"}},
+            {"seq": 2, "kind": "done", "payload": {"type": "done"}},
+            {"seq": 3, "kind": "error", "payload": {"type": "error", "code": "CODE_LIMIT_REACHED", "message": "no", "details": {"limit": "WEEK", "reason": "USED", "opensAt": "2026-12-30T06:20:00Z", "keySource": "CREDITS"}}}
+        ]));
+        let mut view = View::fresh_in("ko", "s1");
+        apply_saved("ko", limit_now(), crate::shared::utils::time::KOREA, &mut view, vec![], events);
+        assert_eq!(view.error_code, "CODE_LIMIT_REACHED");
+        assert_eq!(view.error, "주간 한도를 다 썼어요. 12월 30일 오후 3:20에 다시 쓸 수 있어요.");
     }
 }

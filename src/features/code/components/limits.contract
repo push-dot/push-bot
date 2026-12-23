@@ -1,7 +1,6 @@
 shape CodeLimitRow
   limit: string
   percent: number
-  percentText: string
   label: string
   resetText: string
   started: bool
