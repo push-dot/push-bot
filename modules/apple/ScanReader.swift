@@ -1,5 +1,4 @@
 import CoreGraphics
-import CoreServices
 import Foundation
 import ImageIO
 import PDFKit
@@ -25,7 +24,6 @@ struct ScannedDocument {
     let pageCount: Int
     let pages: [ScannedPage]
     let scan: Bool
-    let text: String
 }
 
 struct PageInfo {
@@ -77,19 +75,21 @@ enum ScanReaderCore {
         let document = try open(url)
         var pages: [ScannedPage] = []
         for index in 0..<document.pageCount {
-            if shouldCancel() { throw ScanFailure.cancelled }
-            guard let page = document.page(at: index) else { throw ScanFailure.broken }
-            let text = page.string ?? ""
-            pages.append(
-                ScannedPage(
-                    index: index,
-                    chars: readableCount(text),
-                    picture: pageHasPicture(page),
-                    text: text,
-                    scanned: false,
-                    blank: false
+            try autoreleasepool {
+                if shouldCancel() { throw ScanFailure.cancelled }
+                guard let page = document.page(at: index) else { throw ScanFailure.broken }
+                let text = page.string ?? ""
+                pages.append(
+                    ScannedPage(
+                        index: index,
+                        chars: readableCount(text),
+                        picture: pageHasPicture(page),
+                        text: text,
+                        scanned: false,
+                        blank: false
+                    )
                 )
-            )
+            }
         }
         let candidates = pages.filter { $0.chars < minReadableChars }
         onPages(document.pageCount, candidates.count)
@@ -97,18 +97,20 @@ enum ScanReaderCore {
             throw ScanFailure.pageLimit(pageCount: document.pageCount, candidates: candidates.count)
         }
         var scan = false
+        var visionIndex = 0
         for index in pages.indices where pages[index].chars < minReadableChars {
             if shouldCancel() { throw ScanFailure.cancelled }
-            onProgress(pages[index].index + 1, document.pageCount)
+            visionIndex += 1
+            onProgress(visionIndex, candidates.count)
             try autoreleasepool {
                 guard let page = document.page(at: pages[index].index), let image = render(page) else {
                     throw ScanFailure.read
                 }
-                var best = recognizePieces(image: image, orientation: .up)
+                var best = try recognizePieces(image: image, orientation: .up)
                 var bestText = orderedText(best)
                 if readableCount(bestText) < minReadableChars {
                     for orientation in [CGImagePropertyOrientation.right, .left, .down] {
-                        let pieces = recognizePieces(image: image, orientation: orientation)
+                        let pieces = try recognizePieces(image: image, orientation: orientation)
                         let text = orderedText(pieces)
                         if readableCount(text) > readableCount(bestText) {
                             best = pieces
@@ -120,7 +122,12 @@ enum ScanReaderCore {
                 let blank = !found && !pages[index].picture
                 pages[index].blank = blank
                 pages[index].scanned = !blank
-                pages[index].text = found ? bestText : ""
+                let pdfText = pages[index].text
+                if found {
+                    pages[index].text = readableCount(pdfText) == 0 ? bestText : pdfText + "\n" + bestText
+                } else {
+                    pages[index].text = pdfText
+                }
                 if pages[index].scanned {
                     scan = true
                 }
@@ -129,12 +136,11 @@ enum ScanReaderCore {
         return ScannedDocument(
             pageCount: document.pageCount,
             pages: pages,
-            scan: scan,
-            text: pages.map(\.text).joined(separator: "\n")
+            scan: scan
         )
     }
 
-    static func recognizePieces(image: CGImage, orientation: CGImagePropertyOrientation) -> [RecognizedPiece] {
+    static func recognizePieces(image: CGImage, orientation: CGImagePropertyOrientation) throws -> [RecognizedPiece] {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.recognitionLanguages = ["ko-KR", "en-US"]
@@ -143,7 +149,7 @@ enum ScanReaderCore {
         do {
             try handler.perform([request])
         } catch {
-            return []
+            throw ScanFailure.read
         }
         return (request.results ?? []).compactMap { observation in
             guard let candidate = observation.topCandidates(1).first else { return nil }
@@ -186,21 +192,22 @@ enum ScanReaderCore {
 
     private static func open(_ url: URL) throws -> PDFDocument {
         guard let document = PDFDocument(url: url) else { throw ScanFailure.broken }
-        if document.isEncrypted { throw ScanFailure.encrypted }
+        if document.isLocked { throw ScanFailure.encrypted }
         if document.pageCount == 0 { throw ScanFailure.broken }
         return document
     }
 
-    private static func render(_ page: PDFPage) -> CGImage? {
-        guard let cgPage = page.pageRef else { return nil }
-        var box = cgPage.getBoxRect(.cropBox)
-        if box.isEmpty {
-            box = cgPage.getBoxRect(.mediaBox)
+    static func render(_ page: PDFPage) -> CGImage? {
+        var box: PDFDisplayBox = .cropBox
+        var bounds = page.bounds(for: box)
+        if bounds.isEmpty {
+            box = .mediaBox
+            bounds = page.bounds(for: box)
         }
-        if box.isEmpty { return nil }
+        if bounds.isEmpty { return nil }
         let rotation = ((page.rotation % 360) + 360) % 360
         let rotated = rotation == 90 || rotation == 270
-        let size = rotated ? CGSize(width: box.height, height: box.width) : box.size
+        let size = rotated ? CGSize(width: bounds.height, height: bounds.width) : bounds.size
         var scale = renderDPI / 72
         if max(size.width, size.height) * scale > maxLongSide {
             scale = maxLongSide / max(size.width, size.height)
@@ -220,19 +227,15 @@ enum ScanReaderCore {
         }
         context.setFillColor(CGColor(gray: 1, alpha: 1))
         context.fill(CGRect(x: 0, y: 0, width: width, height: height))
-        let destination = CGRect(x: 0, y: 0, width: CGFloat(width), height: CGFloat(height))
-        let transform = cgPage.getDrawingTransform(
-            .cropBox,
-            rect: destination,
-            rotate: Int32(rotation),
-            preserveAspectRatio: true
-        )
-        context.concatenate(transform)
-        context.drawPDFPage(cgPage)
+        context.scaleBy(x: scale, y: scale)
+        page.draw(with: box, to: context)
         return context.makeImage()
     }
 
     private static func pageHasPicture(_ page: PDFPage) -> Bool {
+        if page.annotations.contains(where: { $0.type != "Link" }) {
+            return true
+        }
         guard let cgPage = page.pageRef, let pageDictionary = cgPage.dictionary else {
             return true
         }
@@ -242,7 +245,7 @@ enum ScanReaderCore {
         }
         let content = CGPDFContentStreamCreateWithPage(cgPage)
         let probe = PictureProbe()
-        probe.scan(content, depth: 0)
+        probe.scan(content)
         CGPDFContentStreamRelease(content)
         return probe.picture
     }
@@ -251,6 +254,13 @@ enum ScanReaderCore {
 private final class PictureProbe {
     var picture = false
     private var table: CGPDFOperatorTableRef?
+    private var depth = 0
+
+    deinit {
+        if let table {
+            CGPDFOperatorTableRelease(table)
+        }
+    }
 
     init() {
         table = CGPDFOperatorTableCreate()
@@ -300,16 +310,22 @@ private final class PictureProbe {
                     return
                 }
                 let child = CGPDFContentStreamCreateWithStream(stream, resources, content)
-                probe.scan(child, depth: 1)
+                probe.scan(child)
                 CGPDFContentStreamRelease(child)
             }
         }
     }
 
-    func scan(_ content: CGPDFContentStreamRef, depth: Int) {
-        if picture || depth > 8 {
+    func scan(_ content: CGPDFContentStreamRef) {
+        if picture {
             return
         }
+        if depth > 8 {
+            picture = true
+            return
+        }
+        depth += 1
+        defer { depth -= 1 }
         let scanner = CGPDFScannerCreate(content, table, Unmanaged.passUnretained(self).toOpaque())
         defer { CGPDFScannerRelease(scanner) }
         if !CGPDFScannerScan(scanner) {
@@ -328,7 +344,6 @@ final class ScanReader {
         var running = true
         var done = false
         var cancelled = false
-        var result: [String: Any]?
         var error: String?
     }
 
@@ -403,7 +418,7 @@ final class ScanReader {
                     onPages: { pageCount, candidates in
                         self.state.sync {
                             guard self.job?.id == id else { return }
-                            self.job?.total = pageCount
+                            self.job?.total = candidates
                             self.job?.pageCount = pageCount
                             self.job?.candidates = candidates
                         }
@@ -421,32 +436,32 @@ final class ScanReader {
                         self.state.sync { self.job?.id != id || (self.job?.cancelled ?? true) }
                     }
                 )
-                let pages = scanned.pages.map { page in
-                    [
-                        "index": page.index,
-                        "chars": page.chars,
-                        "picture": page.picture,
-                        "scanned": page.scanned,
-                        "blank": page.blank,
-                        "text": page.text,
-                    ]
-                }
-                let result: [String: Any] = [
+                let includeTexts = scanned.scan || (request["texts"] as? Bool) == true
+                var result: [String: Any] = [
                     "ok": true,
                     "done": true,
                     "running": false,
                     "scan": scanned.scan,
                     "pageCount": scanned.pageCount,
-                    "pages": pages,
-                    "text": scanned.text,
                 ]
+                if includeTexts {
+                    result["pages"] = scanned.pages.map { page in
+                        [
+                            "index": page.index,
+                            "chars": page.chars,
+                            "picture": page.picture,
+                            "scanned": page.scanned,
+                            "blank": page.blank,
+                            "text": page.text,
+                        ]
+                    }
+                }
                 if self.fits(result) {
                     answer = result
                     self.state.sync {
                         guard self.job?.id == id else { return }
                         self.job?.running = false
                         self.job?.done = true
-                        self.job?.result = result
                     }
                 } else {
                     answer = ["ok": false, "error": "tooLarge"]
@@ -523,11 +538,13 @@ final class ScanReader {
             send(reply, answer)
             return
         }
-        if let result = job.result {
-            send(reply, result)
-            return
-        }
-        send(reply, ["ok": false, "done": true, "running": false, "error": "read"])
+        send(reply, [
+            "ok": true,
+            "done": true,
+            "running": false,
+            "page": job.page,
+            "total": job.total,
+        ])
     }
 
     private func coverPhoto(_ request: [String: Any], _ reply: ExactReply) {
