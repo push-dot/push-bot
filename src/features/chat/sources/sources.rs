@@ -609,6 +609,7 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
                 name: picked.name.clone(),
                 error_title: refusal.as_ref().map(|r| r.title.clone()).unwrap_or_default(),
                 error_body: refusal.as_ref().map(|r| r.body.clone()).unwrap_or_default(),
+                notice: String::new(),
             };
             if refusal.is_none() {
                 let title = picked.name.clone();

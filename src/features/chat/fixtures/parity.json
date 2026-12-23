@@ -902,14 +902,16 @@
         "id": "",
         "name": "이력서.pdf",
         "errorTitle": "",
-        "errorBody": ""
+        "errorBody": "",
+        "notice": ""
       },
       {
         "ok": false,
         "id": "",
         "name": "a.exe",
         "errorTitle": "올릴 수 없는 파일이에요",
-        "errorBody": "PDF, Word, 텍스트 파일만 올릴 수 있어요."
+        "errorBody": "PDF, Word, 텍스트 파일만 올릴 수 있어요.",
+        "notice": ""
       },
       {
         "draft": "이거 봐줘 @토스 백엔드 "
@@ -6466,7 +6468,8 @@
         "id": "",
         "name": "이력서.pdf",
         "errorTitle": "",
-        "errorBody": ""
+        "errorBody": "",
+        "notice": ""
       },
       {
         "rows": [

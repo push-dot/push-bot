@@ -1,2 +1,2 @@
-use SavedFile, Uploaded from "./components/shapes.contract"
+use SavedFile, Uploaded, ScanProgress from "./components/shapes.contract"
 

@@ -1,9 +1,10 @@
 use exact_runner::{Outcome, Request, Store, Value};
 use serde_json::json;
+use unicode_normalization::UnicodeNormalization;
 
-use super::api::{document, download, upload_need};
-use super::constants::{PDF_FORMAT, PHOTO_ON};
-use super::utils::api_path_of;
+use super::api::{device_upload_need, document, download, upload_need};
+use super::constants::{PDF_FORMAT, PHOTO_ON, SOURCE_UPLOAD_KIND};
+use super::utils::{api_path_of, mime_of, upload_name};
 
 use crate::app::flow::{data_of, Flow, Got, Need, Next, Reply};
 use crate::app::App;
@@ -13,6 +14,8 @@ use crate::features::files::{file_name_of, pdf_name, refusal_of, share_error_of,
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::ApiFailure;
 use crate::shared::infra::language::app_language;
+use crate::shared::utils::catalog::catalog_text;
+use crate::shared::utils::resident_number::mask_resident_numbers;
 use crate::shared::utils::text::encode_uri_component;
 
 pub const SCAN_TOPIC: &str = "scan.progress";
@@ -260,9 +263,37 @@ impl Flow for DropPreview {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum UploadStep {
+    Start,
+    Info,
+    Scan,
+    Write,
+    Send,
+    Clean,
+    Done,
+}
+
+#[derive(Debug, Clone)]
+struct DoneUpload {
+    ok: bool,
+    id: String,
+    name: String,
+    title: String,
+    body: String,
+    notice: String,
+}
+
 pub struct Upload {
     purpose: UploadPurpose,
     picked: Picked,
+    step: UploadStep,
+    body_path: Option<String>,
+    text: String,
+    found: bool,
+    page_count: usize,
+    device_upload: bool,
+    final_reply: Option<DoneUpload>,
 }
 
 impl Upload {
@@ -270,39 +301,294 @@ impl Upload {
         Upload {
             purpose: if purpose == "chat" { UploadPurpose::Chat } else { UploadPurpose::Material },
             picked,
+            step: UploadStep::Start,
+            body_path: None,
+            text: String::new(),
+            found: false,
+            page_count: 1,
+            device_upload: false,
+            final_reply: None,
         }
     }
 
-    fn reply(&self, ok: bool, id: &str, title: String, body: String) -> Next {
-        answer(shapes::Uploaded {
+    fn made(&self, done: DoneUpload) -> Reply {
+        Reply::Answer(Ok(shapes::Uploaded {
+            ok: done.ok,
+            id: done.id,
+            name: done.name,
+            error_title: done.title,
+            error_body: done.body,
+            notice: done.notice,
+        }
+        .to_value()))
+    }
+
+    fn reply(&self, ok: bool, id: &str, title: String, body: String, notice: String) -> Next {
+        Next::Done(self.made(DoneUpload {
             ok,
             id: id.into(),
             name: self.picked.name.clone(),
-            error_title: title,
-            error_body: body,
-        })
+            title,
+            body,
+            notice,
+        }))
     }
 
-    fn failed(&self, language: &str, f: &ApiFailure) -> Next {
+    fn failed_done(&self, language: &str, f: &ApiFailure) -> DoneUpload {
         let notice = upload_failure_of(language, f, self.purpose);
-        self.reply(false, "", notice.title, notice.body)
+        DoneUpload {
+            ok: false,
+            id: String::new(),
+            name: self.picked.name.clone(),
+            title: notice.title,
+            body: notice.body,
+            notice: String::new(),
+        }
+    }
+
+    fn unreadable_done(&self, app: &App) -> DoneUpload {
+        let language = app_language(app);
+        DoneUpload {
+            ok: false,
+            id: String::new(),
+            name: self.picked.name.clone(),
+            title: catalog_text(language, "files.open.failed", &[]),
+            body: catalog_text(language, "files.scan.unreadable", &[]),
+            notice: String::new(),
+        }
+    }
+
+    fn unreadable(&self, app: &App) -> Next {
+        Next::Done(self.made(self.unreadable_done(app)))
+    }
+
+    fn page_limit_done(&self, app: &App, count: usize) -> DoneUpload {
+        let language = app_language(app);
+        let count = count.to_string();
+        DoneUpload {
+            ok: false,
+            id: String::new(),
+            name: self.picked.name.clone(),
+            title: catalog_text(language, "files.rejected.title", &[]),
+            body: catalog_text(language, "files.scan.pageLimit", &[("count", &count)]),
+            notice: String::new(),
+        }
+    }
+
+    fn page_limit(&self, app: &App, count: usize) -> Next {
+        Next::Done(self.made(self.page_limit_done(app, count)))
+    }
+
+    fn cancelled_done(&self) -> DoneUpload {
+        DoneUpload {
+            ok: false,
+            id: String::new(),
+            name: self.picked.name.clone(),
+            title: String::new(),
+            body: String::new(),
+            notice: String::new(),
+        }
+    }
+
+    fn cancelled(&self) -> Next {
+        Next::Done(self.made(self.cancelled_done()))
+    }
+
+    fn uploaded_from(&self, language: &str, made: Option<&serde_json::Value>) -> DoneUpload {
+        let id = created_id(made);
+        let name = made
+            .and_then(|value| value.get("fileName"))
+            .and_then(serde_json::Value::as_str)
+            .filter(|name| !name.is_empty())
+            .map(str::to_string)
+            .unwrap_or_else(|| self.picked.name.clone());
+        let removed = made.and_then(|value| value.get("originalRemovedReason")).and_then(serde_json::Value::as_str);
+        let notice = if removed == Some("RESIDENT_NUMBER") {
+            catalog_text(language, "files.scan.masked", &[])
+        } else {
+            String::new()
+        };
+        DoneUpload {
+            ok: true,
+            id,
+            name,
+            title: String::new(),
+            body: String::new(),
+            notice,
+        }
     }
 }
 
+fn native_json(got: Got) -> Option<serde_json::Value> {
+    match got {
+        Got::Native(Outcome::Response(response)) if response.status == 200 => serde_json::from_slice(&response.body).ok(),
+        _ => None,
+    }
+}
+
+fn native_op(body: serde_json::Value) -> Need {
+    Need::Native(Request::native(body.to_string().into_bytes()))
+}
+
+fn native_pdf_text(path: &str) -> Need {
+    native_op(json!({ "op": "pdfText", "path": path }))
+}
+
+fn native_read_scan(path: &str) -> Need {
+    native_op(json!({ "op": "readScan", "path": path }))
+}
+
+fn native_delete_temp(path: &str) -> Need {
+    native_op(json!({ "op": "deleteTemp", "path": path }))
+}
+
+fn is_pdf(picked: &Picked) -> bool {
+    mime_of(picked) == "application/pdf"
+}
+
 impl Flow for Upload {
-    fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
-        if got == Got::Start {
-            if let Some(refusal) = refusal_of(app_language(app), &self.picked, self.purpose) {
-                return self.reply(false, "", refusal.title, refusal.body);
+    fn step(&mut self, app: &mut App, _store: &mut Store, now: f64, got: Got) -> Next {
+        match self.step {
+            UploadStep::Start => {
+                if let Some(refusal) = refusal_of(app_language(app), &self.picked, self.purpose) {
+                    return self.reply(false, "", refusal.title, refusal.body, String::new());
+                }
+                if self.purpose == UploadPurpose::Material && is_pdf(&self.picked) {
+                    self.step = UploadStep::Info;
+                    return Next::Need(native_pdf_text(&self.picked.path));
+                }
+                self.step = UploadStep::Send;
+                Next::Need(upload_need(&self.picked))
             }
-            return Next::Need(upload_need(&self.picked));
-        }
-        match data_of(got) {
-            Ok(made) => {
-                let id = created_id(made.as_ref());
-                self.reply(true, &id, String::new(), String::new())
+            UploadStep::Info => {
+                let Some(value) = native_json(got) else {
+                    return self.unreadable(app);
+                };
+                if value.get("ok").and_then(serde_json::Value::as_bool) != Some(true) {
+                    return self.unreadable(app);
+                }
+                let Some(pages) = value.get("pages").and_then(serde_json::Value::as_array) else {
+                    return self.unreadable(app);
+                };
+                let candidates = pages
+                    .iter()
+                    .filter(|page| page.get("chars").and_then(serde_json::Value::as_f64).unwrap_or_default() < 20.0)
+                    .count();
+                if candidates > 20 {
+                    return self.page_limit(app, candidates);
+                }
+                if candidates == 0 {
+                    self.step = UploadStep::Send;
+                    return Next::Need(upload_need(&self.picked));
+                }
+                self.page_count = candidates;
+                self.step = UploadStep::Scan;
+                Next::Need(native_read_scan(&self.picked.path))
             }
-            Err(f) => self.failed(app_language(app), &f),
+            UploadStep::Scan => {
+                let Some(value) = native_json(got) else {
+                    return self.unreadable(app);
+                };
+                if value.get("ok").and_then(serde_json::Value::as_bool) != Some(true) {
+                    return match value.get("error").and_then(serde_json::Value::as_str) {
+                        Some("pageLimit") => {
+                            let count = value.get("candidates").and_then(serde_json::Value::as_u64).unwrap_or(21) as usize;
+                            self.page_limit(app, count)
+                        }
+                        Some("cancelled") => self.cancelled(),
+                        _ => self.unreadable(app),
+                    };
+                }
+                if value.get("scan").and_then(serde_json::Value::as_bool) != Some(true) {
+                    self.step = UploadStep::Send;
+                    return Next::Need(upload_need(&self.picked));
+                }
+                let Some(pages) = value.get("pages").and_then(serde_json::Value::as_array) else {
+                    return self.unreadable(app);
+                };
+                let text = pages
+                    .iter()
+                    .map(|page| page.get("text").and_then(serde_json::Value::as_str).unwrap_or_default())
+                    .collect::<Vec<_>>()
+                    .join("\n\n");
+                if text.chars().count() > 100_000 {
+                    return self.unreadable(app);
+                }
+                let masked = mask_resident_numbers(&text, now);
+                self.found = masked.found;
+                self.text = masked.text;
+                self.page_count = pages
+                    .iter()
+                    .filter(|page| page.get("chars").and_then(serde_json::Value::as_f64).unwrap_or_default() < 20.0)
+                    .count()
+                    .max(1);
+                self.step = UploadStep::Write;
+                let name = upload_name(&self.picked.name.nfc().collect::<String>());
+                let mut body = json!({
+                    "op": "writeUpload",
+                    "kind": SOURCE_UPLOAD_KIND,
+                    "fileName": name,
+                    "text": self.text,
+                    "textSource": "DEVICE",
+                    "residentNumberFound": if self.found { "true" } else { "false" },
+                    "pageCount": self.page_count,
+                });
+                if !self.found {
+                    body["filePath"] = json!(self.picked.path);
+                }
+                Next::Need(native_op(body))
+            }
+            UploadStep::Write => {
+                let Some(value) = native_json(got) else {
+                    return self.unreadable(app);
+                };
+                if value.get("ok").and_then(serde_json::Value::as_bool) != Some(true) {
+                    return self.unreadable(app);
+                }
+                let (Some(path), Some(content_type)) = (
+                    value.get("path").and_then(serde_json::Value::as_str),
+                    value.get("contentType").and_then(serde_json::Value::as_str),
+                ) else {
+                    return self.unreadable(app);
+                };
+                self.body_path = Some(path.to_string());
+                self.device_upload = true;
+                self.step = UploadStep::Send;
+                Next::Need(device_upload_need(content_type, path))
+            }
+            UploadStep::Send => {
+                let language = app_language(app);
+                let done = match data_of(got) {
+                    Ok(made) if self.device_upload => self.uploaded_from(language, made.as_ref()),
+                    Ok(made) => DoneUpload {
+                        ok: true,
+                        id: created_id(made.as_ref()),
+                        name: self.picked.name.clone(),
+                        title: String::new(),
+                        body: String::new(),
+                        notice: String::new(),
+                    },
+                    Err(f) => self.failed_done(language, &f),
+                };
+                if let Some(path) = self.body_path.take() {
+                    self.final_reply = Some(done);
+                    self.step = UploadStep::Clean;
+                    return Next::Need(native_delete_temp(&path));
+                }
+                self.step = UploadStep::Done;
+                Next::Done(self.made(done))
+            }
+            UploadStep::Clean => {
+                self.step = UploadStep::Done;
+                let fallback = self.cancelled_done();
+                let done = self.final_reply.take().unwrap_or(fallback);
+                Next::Done(self.made(done))
+            }
+            UploadStep::Done => {
+                let fallback = self.cancelled_done();
+                let done = self.final_reply.take().unwrap_or(fallback);
+                Next::Done(self.made(done))
+            }
         }
     }
 }
@@ -333,11 +619,22 @@ impl Flow for Progress {
     }
 }
 
+pub struct CancelScan;
+
+impl Flow for CancelScan {
+    fn step(&mut self, _app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
+        match got {
+            Got::Start => Next::Need(Need::Native(Request::native(br#"{"op":"cancelScan"}"#.to_vec()))),
+            _ => answer(shapes::Done { ok: true }),
+        }
+    }
+}
+
 fn text(args: &[Value], i: usize) -> String {
     args.get(i).and_then(Value::as_str).unwrap_or_default().to_string()
 }
 
-pub const SOURCES: [&str; 5] = ["saveFile", "previewFile", "dropPreview", "uploadFile", "scanProgress"];
+pub const SOURCES: [&str; 6] = ["saveFile", "previewFile", "dropPreview", "uploadFile", "scanProgress", "cancelScan"];
 
 pub fn flow(source: &str, args: &[Value]) -> Option<Box<dyn Flow>> {
     Some(match source {
@@ -350,6 +647,7 @@ pub fn flow(source: &str, args: &[Value]) -> Option<Box<dyn Flow>> {
         "previewFile" => Box::new(Save::new(&text(args, 0), &text(args, 1), &text(args, 2), false).for_preview()),
         "dropPreview" => Box::new(DropPreview { started: false }),
         "scanProgress" => Box::new(Progress),
+        "cancelScan" => Box::new(CancelScan),
         "uploadFile" => Box::new(Upload::new(
             &text(args, 0),
             Picked {

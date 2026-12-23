@@ -425,9 +425,16 @@ final class ScanReader {
             state.async { self.answerState(reply) }
         case "coverPhoto":
             coverPhoto(request, reply)
+        case "writeUpload":
+            writeUpload(request, reply)
+        case "deleteTemp":
+            deleteTemp(request, reply)
         case "cancelScan":
             state.async {
-                self.job?.cancelled = true
+                if self.job?.done == false {
+                    self.job?.cancelled = true
+                    self.removeTemporaryFiles()
+                }
                 reply.send(["ok": true])
             }
         default:
@@ -599,6 +606,106 @@ final class ScanReader {
             "page": job.page,
             "total": job.total,
         ])
+    }
+
+    private func writeUpload(_ request: [String: Any], _ reply: ExactReply) {
+        guard let kind = request["kind"] as? String,
+              let fileName = request["fileName"] as? String,
+              let text = request["text"] as? String
+        else {
+            reply.fail("upload")
+            return
+        }
+        let textSource = request["textSource"] as? String ?? "DEVICE"
+        let found = request["residentNumberFound"] as? String ?? "false"
+        let pageCount = request["pageCount"] as? Int ?? 1
+        let filePath = request["filePath"] as? String
+        work.async {
+            let boundary = "----PushBotBoundary\(UUID().uuidString)"
+            let path = "app:/tmp/upload-\(UUID().uuidString).multipart"
+            guard let url = self.context.file(path) else {
+                self.send(reply, ["ok": false, "error": "read"])
+                return
+            }
+            FileManager.default.createFile(atPath: url.path, contents: nil)
+            guard let handle = FileHandle(forWritingAtPath: url.path) else {
+                self.send(reply, ["ok": false, "error": "read"])
+                return
+            }
+            do {
+                let write = { (text: String) in handle.write(Data(text.utf8)) }
+                let field = { (name: String, value: String) in
+                    write("--\(boundary)\r\nContent-Disposition: form-data; name=\"\(name)\"\r\n\r\n\(value)\r\n")
+                }
+                field("kind", kind)
+                field("fileName", fileName)
+                field("text", text)
+                field("textSource", textSource)
+                field("residentNumberFound", found)
+                field("pageCount", String(pageCount))
+                if let filePath {
+                    guard let fileURL = self.context.file(filePath) else {
+                        throw ScanFailure.read
+                    }
+                    let safeName = fileName
+                        .replacingOccurrences(of: "\"", with: "")
+                        .replacingOccurrences(of: "\r", with: "")
+                        .replacingOccurrences(of: "\n", with: "")
+                    write("--\(boundary)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"\(safeName)\"\r\nContent-Type: application/pdf\r\n\r\n")
+                    let reader = try FileHandle(forReadingFrom: fileURL)
+                    while true {
+                        let chunk = try reader.read(upToCount: 64 * 1024) ?? Data()
+                        if chunk.isEmpty {
+                            break
+                        }
+                        handle.write(chunk)
+                    }
+                    try? reader.close()
+                    write("\r\n")
+                }
+                write("--\(boundary)--\r\n")
+                handle.closeFile()
+                self.send(reply, [
+                    "ok": true,
+                    "path": path,
+                    "contentType": "multipart/form-data; boundary=\(boundary)",
+                ])
+            } catch {
+                handle.closeFile()
+                try? FileManager.default.removeItem(at: url)
+                self.send(reply, ["ok": false, "error": "read"])
+            }
+        }
+    }
+
+    private func deleteTemp(_ request: [String: Any], _ reply: ExactReply) {
+        guard let path = request["path"] as? String,
+              (path.hasPrefix("app:/tmp/upload-") || path.hasPrefix("app:/tmp/cover-")),
+              let url = context.file(path)
+        else {
+            reply.fail("path")
+            return
+        }
+        work.async {
+            try? FileManager.default.removeItem(at: url)
+            self.send(reply, ["ok": true])
+        }
+    }
+
+    private func removeTemporaryFiles() {
+        work.async {
+            guard let directory = self.context.file("app:/tmp"),
+                  let files = try? FileManager.default.contentsOfDirectory(
+                      at: directory,
+                      includingPropertiesForKeys: nil
+                  )
+            else {
+                return
+            }
+            for url in files where url.lastPathComponent.hasPrefix("upload-") || url.lastPathComponent.hasPrefix("cover-") {
+                try? FileManager.default.removeItem(at: url)
+            }
+        }
     }
 
     private func coverPhoto(_ request: [String: Any], _ reply: ExactReply) {
