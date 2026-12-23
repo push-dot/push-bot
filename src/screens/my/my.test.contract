@@ -2087,3 +2087,85 @@ test "account: the AI transfer notice starts at the date's left edge in English"
   clock settle
   clock data
   expect layout "account-ai-transfer-learn" left == layout "account-ai-transfer-sub" left within 0.5
+
+test "home: a failed memory switch keeps the rows when the reads fail too"
+  locale "ko-KR"
+  answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"conversationMemory":true,"memoryCoversSaved":true,"memoryConsentVersion":"2.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
+  tap "tab-my"
+  clock data
+  expect text "my-memory-sub" == "Bot이 대화한 내용을 기억하고 다음 답변에 써요."
+  fail source meHome
+  fail source meSettings
+  answer source meSetConversationMemory with {"ok": false, "error": "동의를 바꾸지 못했어요"}
+  type "my-memory" "false"
+  clock settle
+  tap "memory-off-confirm"
+  clock data
+  clock settle
+  expect text "toast" == "동의를 바꾸지 못했어요"
+  expect tree has "my-account"
+  expect tree has "my-memory"
+  expect text "my-memory-sub" == "Bot이 대화한 내용을 기억하고 다음 답변에 써요."
+  expect tree missing "home-error"
+
+test "home: rows come back after failed reads when the reads recover"
+  locale "ko-KR"
+  answer source meInvites with {"loaded": true, "admitted": true, "left": 2, "leftText": "남은 초대 2개", "links": [{"code": "ABCD2345", "url": "pushbot://invite/ABCD2345", "used": false}]}
+  tap "tab-my"
+  clock data
+  expect tree has "my-account"
+  fail source meHome
+  fail source meSettings
+  tap "tab-code"
+  clock data
+  tap "tab-my"
+  clock data
+  expect tree has "home-error"
+  answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "PRO", "usage": "크레딧 42% 사용", "toneKey": "friendly", "accessKey": "AUTO", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": "2개"}
+  answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"conversationMemory":true,"memoryCoversSaved":true,"memoryConsentVersion":"2.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
+  tap "tab-code"
+  clock data
+  tap "tab-my"
+  clock data
+  expect tree has "my-account"
+  expect tree missing "home-error"
+  tap "my-invite-button"
+  clock settle
+  clock data
+  expect tree has "invite-sheet"
+  back
+  clock settle
+  clock data
+  expect tree has "my-account"
+  expect tree missing "home-error"
+
+test "home: the first failed read shows the error inside the scroll and retries"
+  locale "ko-KR"
+  fail source meHome
+  tap "tab-my"
+  clock data
+  expect tree has "home-failed"
+  expect layout "home-error" top >= layout "my-home-scroll" top
+  expect layout "home-error" bottom <= layout "my-home-scroll" bottom
+  expect layout "home-error" height >= 1
+  tap "home-retry"
+  clock data
+  expect tree has "home-failed"
+  answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "PRO", "usage": "크레딧 42% 사용", "toneKey": "friendly", "accessKey": "AUTO", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": "2개"}
+  answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"conversationMemory":true,"memoryCoversSaved":true,"memoryConsentVersion":"2.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
+  clock data
+  expect tree has "my-account"
+  expect tree missing "home-error"
+
+test "account: a failed refresh keeps the rows already shown"
+  locale "ko-KR"
+  at "/my/account"
+  clock data
+  expect tree has "account-name"
+  fail source meSettings
+  answer source meSetMarketing with {"ok": true, "error": "", "message": ""}
+  type "account-marketing" "true"
+  clock data
+  clock settle
+  expect tree has "account-name"
+  expect tree missing "account-failed"

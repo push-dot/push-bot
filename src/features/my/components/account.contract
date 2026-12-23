@@ -54,6 +54,7 @@ component MyAccountScreen
   state aiAgree = false
   state aiAgreeFailed = false
   derive aiBusy = pending(aiOff) or (current(aiTransfer) and aiTransfer.pending)
+  derive hasData = settings.loaded and profile.loaded
   derive aiSub = not current(aiTransfer) or not aiTransfer.loaded ? "" : aiTransfer.on ? (aiTransfer.date != "" ? t("my.account.aiTransferDate", date=aiTransfer.date) : "") : t("my.account.aiTransferOff")
   derive aiError = aiCheck and current(aiTransfer) and not pending(aiTransfer) and (not aiTransfer.loaded or aiTransfer.on) ? t("my.failed.aiTransfer") : ""
   mutation leaving as shape Reply then afterLogout
@@ -147,12 +148,12 @@ component MyAccountScreen
     sessionChanged()
   view
     MyPage(toast=toast, dismiss=hideToast)
-      if failed(settings) or failed(profile)
+      if not hasData and (failed(settings) or failed(profile))
         column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
           text t("common.loadFailed") color="push.t2" class=b1 testId="account-failed"
           button press=reload testId="account-retry"
             text t("common.retry")
-      else if not current(settings) or not current(profile)
+      else if not hasData and (not current(settings) or not current(profile))
         column align-items="center" padding="40px 24px" display="flex" flex-direction="column" testId="account-loading"
           progress aria-label=t("my.account.loading")
       else

@@ -66,6 +66,8 @@ component MyMemoriesScreen
   derive conflicting = match conflict { case some(_) => true, case none => false }
   derive conflictText = match conflict { case some(c) => c.text, case none => "" }
   derive canClear = memories.loaded and (memories.items.length > 0 or (current(memoryTopics) and memoryTopics.items.length > 0))
+  derive hasData = memories.loaded
+  derive topicsHasData = memoryTopics.loaded
   action reload
     refresh memories
   action reloadTopics
@@ -161,12 +163,12 @@ component MyMemoriesScreen
     toast = ""
   view
     MyPage(toast=toast, dismiss=hideToast)
-      if failed(memories)
+      if not hasData and failed(memories)
         column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
           text t("memories.loadFailed") color="push.t2" class=b1 testId="memories-failed"
           button press=reload testId="memories-retry"
             text t("common.retry")
-      else if not current(memories)
+      else if not hasData and not current(memories)
         column align-items="center" padding="40px 24px" display="flex" flex-direction="column" testId="memories-loading"
           progress aria-label=t("memories.loading")
       else if memories.loaded and memories.items.length == 0
@@ -217,12 +219,12 @@ component MyMemoriesScreen
           MyButton(label=t("memories.clearAll"), kind="quiet", disabled=(pending(cleared) or saving), press=askClear, testId="memories-clear")
       column margin-top=12 display="flex" flex-direction="column"
         text t("memories.topics.title") color="push.t3" font-weight=700 padding="22px 24px 8px 24px" class=c1 testId="memory-topics-title"
-        if failed(memoryTopics)
+        if not topicsHasData and failed(memoryTopics)
           column align-items="center" gap=12 padding="24px" display="flex" flex-direction="column"
             text t("memories.loadFailed") color="push.t2" class=b1 testId="memory-topics-failed"
             button press=reloadTopics testId="memory-topics-retry"
               text t("common.retry")
-        else if not current(memoryTopics)
+        else if not topicsHasData and not current(memoryTopics)
           column align-items="center" padding="24px" display="flex" flex-direction="column" testId="memory-topics-loading"
             progress aria-label=t("memories.loading")
         else if memoryTopics.items.length == 0

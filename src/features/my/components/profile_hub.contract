@@ -22,6 +22,7 @@ component MyProfileHub
   resource settings = meSettings() as shape MySettings else empty()
   resource profiles = meProfiles() as shape MyProfileList else empty()
   mutation changed as shape Reply queue refreshes settings then afterChanged
+  derive hasData = settings.loaded
   task showRefresh when active key=active
     after(1, reload)
   action reload
@@ -38,12 +39,12 @@ component MyProfileHub
     send changed = meSetNotify("profilePublic", on)
   view
     MyPage(toast="", dismiss=reload)
-      if failed(settings)
+      if not hasData and failed(settings)
         column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
           text t("common.loadFailed") color="push.t2" class=b1 testId="profile-hub-failed"
           button press=reload testId="profile-hub-retry"
             text t("common.retry")
-      else if not current(settings)
+      else if not hasData and not current(settings)
         column align-items="center" padding="40px 24px" display="flex" flex-direction="column" testId="profile-hub-loading"
           progress aria-label=t("profile.loading")
       else

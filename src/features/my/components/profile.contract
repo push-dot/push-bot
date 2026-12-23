@@ -39,6 +39,7 @@ component MyProfileScreen
     back: action
   resource profile = meProfile() as shape MyProfile else empty()
   mutation exported as shape SavedFile then afterExport
+  derive hasData = profile.loaded
   action reload
     refresh profile
   action exportPdf
@@ -53,12 +54,12 @@ component MyProfileScreen
         refresh profile
   view
     MyPage(toast="", dismiss=back)
-      if failed(profile)
+      if not hasData and failed(profile)
         column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
           text t("common.loadFailed") color="push.t2" class=b1 testId="profile-failed"
           button press=reload testId="profile-retry"
             text t("common.retry")
-      else if not current(profile)
+      else if not hasData and not current(profile)
         column align-items="center" padding="40px 24px" display="flex" flex-direction="column" testId="profile-loading"
           progress aria-label=t("profile.loading")
       else
@@ -238,16 +239,17 @@ component MyProfileEdit
     back: action
     section: string
   resource profile = meProfile() as shape MyProfile else empty()
+  derive hasData = profile.loaded
   action reload
     refresh profile
   view
     MyPage(toast="", dismiss=back)
-      if failed(profile)
+      if not hasData and failed(profile)
         column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
           text t("common.loadFailed") color="push.t2" class=b1 testId="profile-edit-failed"
           button press=reload testId="profile-edit-retry"
             text t("common.retry")
-      else if not current(profile)
+      else if not hasData and not current(profile)
         column align-items="center" padding="40px 24px" display="flex" flex-direction="column" testId="profile-edit-loading"
           progress aria-label=t("profile.loading")
       else if profile.loaded and section == "career"
