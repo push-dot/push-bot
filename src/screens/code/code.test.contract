@@ -28,6 +28,7 @@ test "a PRO person sees a pure empty Code tab with its add button"
   expect layout "new-code-session" bottom == layout "home-search-field" bottom
   expect tree has "code-empty"
   expect tree missing "code-pro-gate"
+  expect tree missing "code-list-cover"
 
 test "an ULTRA person also sees the empty Code tab"
   answer source meBilling with {"plan": "ULTRA", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "ULTRA · 이번 달", "refill": "12월 5일에 다시 채워져요.", "topupText": "", "open": true, "bots": [], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
@@ -2110,3 +2111,24 @@ test "closing the delete sheet before a failure shows the error and keeps the ro
   clock settle
   expect text "code-sessions-action-error" == "down"
   expect tree has "code-session-row-s1"
+
+test "the session list is covered from the new session button to the screen bottom"
+  size 390x844
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업 1", "status": "idle"}, {"id": "s2", "title": "작업 2", "status": "idle"}, {"id": "s3", "title": "작업 3", "status": "idle"}, {"id": "s4", "title": "작업 4", "status": "idle"}, {"id": "s5", "title": "작업 5", "status": "idle"}, {"id": "s6", "title": "작업 6", "status": "idle"}, {"id": "s7", "title": "작업 7", "status": "idle"}, {"id": "s8", "title": "작업 8", "status": "idle"}, {"id": "s9", "title": "작업 9", "status": "idle"}, {"id": "s10", "title": "작업 10", "status": "idle"}, {"id": "s11", "title": "작업 11", "status": "idle"}, {"id": "s12", "title": "작업 12", "status": "idle"}, {"id": "s13", "title": "작업 13", "status": "idle"}, {"id": "s14", "title": "작업 14", "status": "idle"}, {"id": "s15", "title": "작업 15", "status": "idle"}, {"id": "s16", "title": "작업 16", "status": "idle"}, {"id": "s17", "title": "작업 17", "status": "idle"}, {"id": "s18", "title": "작업 18", "status": "idle"}, {"id": "s19", "title": "작업 19", "status": "idle"}, {"id": "s20", "title": "작업 20", "status": "idle"}]}
+  tap "tab-code"
+  clock data
+  expect tree has "code-list-cover"
+  expect layout "code-list-cover" left == layout "root" left
+  expect layout "code-list-cover" right == layout "root" right
+  expect layout "code-list-cover" bottom == layout "tabs" top
+  expect layout "code-list-cover" top == layout "new-code-session" bottom - 22 within 0.5
+  tap "code-session-row-s1" contextmenu
+  clock settle
+  expect tree has "code-row-menu-delete"
+  type "code-row-menu" key "Escape"
+  clock settle
+  tap "new-code-session"
+  clock settle
+  expect tree has "title-code-session"
