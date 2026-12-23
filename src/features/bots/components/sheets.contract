@@ -35,7 +35,7 @@ component BotColorSheet
   action hideToast
     toast = ""
   view
-    SheetBody(title="", description="", titleId="", testId="color-sheet", gap=16, page=false, closeId="color-close", close=back, actionLabel=t("bot.apply"), action=apply, actionId="color-apply", actionDisabled=pending(patched), secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
+    SheetBody(title="", description="", titleId="", testId="color-sheet", gap=16, page=false, scrollBody=false, scrollTitle=true, closeId="color-close", close=back, actionLabel=t("bot.apply"), action=apply, actionId="color-apply", actionDisabled=pending(patched), secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
       row justify-content="center" align-items="center" min-height=52
         text t("bot.color.title") role="heading" aria-level=2 class=h3 text-align="center" testId="color-title"
       if p.failed
@@ -93,26 +93,25 @@ component BotAllowedSheet
   action reload
     refresh p
   view
-    SheetBody(title="", description="", titleId="", testId="allowed-sheet", gap=8, page=false, closeId="allowed-close", close=back, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
+    SheetBody(title="", description="", titleId="", testId="allowed-sheet", gap=8, page=false, scrollBody=true, scrollTitle=true, closeId="allowed-close", close=back, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
       text (p.loaded ? t("bot.allowed.count", n=p.sites.length) : t("bot.allowed.title")) role="heading" aria-level=2 class=h3 padding-top=4 testId="allowed-title"
       text keepWords(t("bot.allowed.body")) class=b2 color="push.t2"
-      scroll max-height="60vh" min-height=0 testId="allowed-body"
-        if p.failed
-          column align-items="flex-start" gap=8 padding="12px 0" role="alert" testId="allowed-error"
-            text t("bot.infoLoadFailed") class=h3
-            text keepWords(t("bot.networkError")) class=b2 color="push.t3"
-            button appearance="none" color="push.t1" press=reload min-height=40 padding="0 14px" border-radius=20 background-color="push.fill" display="flex" align-items="center" justify-content="center" testId="allowed-retry"
-              text t("common.retry") class=c1 font-size="0.875rem" font-weight=700 letter-spacing=-0.32
-        else if not p.loaded
-          column align-items="center" padding="24px 0" testId="allowed-loading"
-            progress aria-label=t("bot.loading")
-        column margin-top=8
-          for s in p.sites key=s.id
-            row min-height=64 align-items="center" gap=12 border-top-width=1 border-top-style="solid" border-top-color="push.line" testId=`site-${s.id}`
-              column flex=1 min-width=0 gap=2
-                text s.host class=b1 font-weight=600 white-space="nowrap" text-overflow="ellipsis"
-                text s.line class=c1 color="push.t3"
-              button appearance="none" color="push.t1" text-align="left" press=revoke(s.host) aria-label=t("bot.allowed.revokeAria", host=s.host) testId=`revoke-${s.id}` min-height=44 padding="0 14px" border-radius=22 background-color="push.fill" display="flex" align-items="center" justify-content="center"
-                text t("bot.allowed.revoke") class=c1 font-size="0.875rem" font-weight=700 letter-spacing=-0.32
+      if p.failed
+        column align-items="flex-start" gap=8 padding="12px 0" role="alert" testId="allowed-error"
+          text t("bot.infoLoadFailed") class=h3
+          text keepWords(t("bot.networkError")) class=b2 color="push.t3"
+          button appearance="none" color="push.t1" press=reload min-height=40 padding="0 14px" border-radius=20 background-color="push.fill" display="flex" align-items="center" justify-content="center" testId="allowed-retry"
+            text t("common.retry") class=c1 font-size="0.875rem" font-weight=700 letter-spacing=-0.32
+      else if not p.loaded
+        column align-items="center" padding="24px 0" testId="allowed-loading"
+          progress aria-label=t("bot.loading")
+      column margin-top=8
+        for s in p.sites key=s.id
+          row min-height=64 align-items="center" gap=12 border-top-width=1 border-top-style="solid" border-top-color="push.line" testId=`site-${s.id}`
+            column flex=1 min-width=0 gap=2
+              text s.host class=b1 font-weight=600 white-space="nowrap" text-overflow="ellipsis"
+              text s.line class=c1 color="push.t3"
+            button appearance="none" color="push.t1" text-align="left" press=revoke(s.host) aria-label=t("bot.allowed.revokeAria", host=s.host) testId=`revoke-${s.id}` min-height=44 padding="0 14px" border-radius=22 background-color="push.fill" display="flex" align-items="center" justify-content="center"
+              text t("bot.allowed.revoke") class=c1 font-size="0.875rem" font-weight=700 letter-spacing=-0.32
       if toast != ""
         Toast(message=toast, dismiss=hideToast, seq=0)

@@ -293,7 +293,7 @@ component ChatHome
                   image "symbol:close" font-size=14 color="push.t3"
             if data.hasPush
               column width="100%" box-sizing="border-box" padding="0 20px"
-                button press=openChat(data.push.id) pointerdown=aim(data.push.id) contextmenu=aim(data.push.id) contextPopover="bot-menu" menuOrder="fixed" -exact-lift-background="transparent" -exact-press-scale=0.97 aria-label=data.push.a11y appearance="none" color="push.t1" width="100%" box-sizing="border-box" display="flex" flex-direction="column" align-items="center" padding="2px 12px 14px" testId="bot-hero"
+                button press=openChat(data.push.id) pointerdown=aim(data.push.id) contextmenu=aim(data.push.id) contextPopover="bot-menu" menuOrder="fixed" -exact-lift-background="transparent" -exact-press-scale=0.97 aria-label=data.push.a11y appearance="none" color="push.t1" width="100%" box-sizing="border-box" display="flex" flex-direction="column" align-items="center" margin-top=(agendaVisible ? 12.72 : 0) padding="2px 12px 14px" testId="bot-hero"
                   Mascot(size=96, state=data.push.mascot, body=data.push.body, foldDark=data.push.foldDark, foldLight=data.push.foldLight, unread=false, move=move, delay=0, eyes="auto")
                   row align-items="center" gap=6 margin-top=10
                     text "Push Bot" font-size="1.0625rem" line-height="1.5rem" font-weight=700 testId="bot-hero-name"

@@ -46,6 +46,7 @@ pub struct MaterialRow {
     pub sub: String,
     pub ask_title: String,
     pub done: String,
+    pub notice: String,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -81,6 +82,7 @@ pub struct MaterialDetailView {
     pub open_app_url: String,
     pub facts: Vec<Fact>,
     pub is_copy: bool,
+    pub notice: String,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -176,6 +178,13 @@ pub fn file_size(bytes: f64) -> String {
         format!("{}MB", to_fixed(bytes / 1_000_000.0, 1))
     } else {
         format!("{}KB", js_round(bytes / 1000.0).max(1.0))
+    }
+}
+
+fn file_type_label(language: &str, mime_type: &str) -> Option<String> {
+    match mime_type {
+        "text/plain" => Some(catalog_text(language, "materials.fileType.text", &[])),
+        _ => None,
     }
 }
 
@@ -325,6 +334,16 @@ fn grouped(items: &[Material]) -> Vec<(&Material, RowType)> {
     rows
 }
 
+fn original_removed_notice(language: &str, m: &Material) -> String {
+    match m {
+        Material::File {
+            original_removed_reason: Some(reason),
+            ..
+        } if reason == "RESIDENT_NUMBER" => catalog_text(language, "upload.originalRemoved", &[]),
+        _ => String::new(),
+    }
+}
+
 fn material_row(language: &str, m: &Material, row_type: RowType, now: &Local) -> MaterialRow {
     let copy = delete_copy(language, m.kind(), &detail_title(m));
     MaterialRow {
@@ -338,6 +357,7 @@ fn material_row(language: &str, m: &Material, row_type: RowType, now: &Local) ->
         sub: sub_of(language, m, now),
         ask_title: copy.title,
         done: copy.done,
+        notice: original_removed_notice(language, m),
     }
 }
 
@@ -371,6 +391,7 @@ pub fn materials_view(language: &str, page: &MaterialsPage, tab: MaterialTab, q:
                 sub: String::new(),
                 ask_title: String::new(),
                 done: String::new(),
+                notice: String::new(),
             };
             let items = grouped(&s.items).into_iter().map(|(m, row_type)| material_row(language, m, row_type, now));
             std::iter::once(head).chain(items).collect::<Vec<_>>()
@@ -488,6 +509,7 @@ pub fn detail_facts(language: &str, d: &MaterialDetail, now: &Local) -> Vec<Fact
     match &d.material {
         Material::File {
             page_count,
+            mime_type,
             size,
             origin,
             created_by,
@@ -497,6 +519,7 @@ pub fn detail_facts(language: &str, d: &MaterialDetail, now: &Local) -> Vec<Fact
             (
                 catalog_text(language, "materials.fact.kind", &[]),
                 Some(joined(&[
+                    file_type_label(language, mime_type),
                     page_count.map(|n| {
                         let n = n.to_string();
                         catalog_text(language, "materials.pageCount", &[("n", &n)])
@@ -602,6 +625,7 @@ pub fn detail_view(
             open_app_url: String::new(),
             facts: vec![],
             is_copy: false,
+            notice: String::new(),
         };
     };
     let m = &d.material;
@@ -620,6 +644,7 @@ pub fn detail_view(
         open_app_url: if outside { open_app_url.into() } else { String::new() },
         facts: detail_facts(language, d, now),
         is_copy: is_copy(m),
+        notice: original_removed_notice(language, m),
     }
 }
 

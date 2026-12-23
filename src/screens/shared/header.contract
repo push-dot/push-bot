@@ -6,7 +6,7 @@ component TitleHeader
     testId: string
   view
     header display="flex" align-items="center" gap=8
-      text title role="heading" aria-level=2 class=h3 color="push.t1" flex=1 testId=testId
+      text title role="heading" aria-level=2 class=h3 color="push.t1" flex=1 font-size="min(1.0625rem, 24px)" line-height="min(1.5rem, 30px)" testId=testId
 
 component ModalTitleHeader
   props
@@ -18,7 +18,7 @@ component ModalTitleHeader
     header display="flex" align-items="center" gap=8
       button id="close" buttonStyle="glass" press=back aria-label=t("common.close") testId=closeId
         image "symbol:close"
-      text title role="heading" aria-level=2 class=h3 flex=1 text-align="center" testId=titleId
+      text title role="heading" aria-level=2 class=h3 flex=1 min-width=0 text-align="center" font-size="min(1.0625rem, 24px)" line-height="min(1.5rem, 30px)" white-space="nowrap" overflow="hidden" text-overflow="ellipsis" testId=titleId
 
 component TabTitleHeader
   props

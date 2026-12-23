@@ -540,6 +540,7 @@ fn body(method: &str, path: &str, query: &[(String, String)], now: f64) -> Value
     }
     match (method, path) {
         ("GET", "me/consents") | ("PUT", "me/consents") | ("PUT", "me/consents/terms") => consents(now),
+        ("GET", "legal") => legal(),
         ("GET", "me/bot-access") => admitted(),
         ("POST", "me/bot-access") | ("POST", "me/bot-access/redeem") => admitted(),
         ("GET", "me/bot-access/invites") => json!({ "data": [{ "code": "mock-invite", "url": "push://invite/mock-invite", "usedAt": null }] }),
@@ -942,19 +943,41 @@ fn admitted() -> Value {
     json!({ "data": { "status": "ADMITTED", "phoneVerified": true, "invitesLeft": 2 } })
 }
 
+fn legal() -> Value {
+    let document = |path: &str| {
+        json!({
+            "version": LEGAL_VERSION,
+            "effectiveOn": "2027-01-20",
+            "url": format!("https://push.devcyjoon.tech/{path}/{LEGAL_VERSION}"),
+        })
+    };
+    json!({ "data": {
+        "version": LEGAL_VERSION,
+        "effectiveOn": "2027-01-20",
+        "documents": {
+            "termsOfService": document("terms"),
+            "privacyPolicy": document("privacy"),
+            "privacyConsent": document("privacy-consent"),
+            "marketingConsent": document("marketing-consent"),
+            "paidTerms": document("paid-terms"),
+        },
+        "previous": null,
+    } })
+}
+
 fn consents(now: f64) -> Value {
     let at = iso_string(now - 30.0 * DAY);
     json!({
         "data": {
             "terms": {
                 "version": LEGAL_VERSION,
+                "termsValid": true,
                 "age14At": at,
                 "serviceTermsAt": at,
                 "privacyAt": at,
                 "marketing": false,
                 "marketingAt": null
             },
-            "referenceData": true,
             "conversationMemory": { "enabled": true }
         }
     })

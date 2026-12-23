@@ -19,6 +19,8 @@ fn botParts(row: ChatRow): Block[][] = row.paragraphs.length > 0 ? row.paragraph
 
 fn drawn(r: ChatRow): string = r.marked.parts.map(p => p.text).join("")
 
+fn unreadText(code: string): string = code == "CONSENT_REQUIRED" ? t("chat.unread.consentRequired") : code == "AI_TRANSFER_UPDATE_REQUIRED" ? t("chat.unread.updateRequired") : code == "UNREADABLE_SOURCE" ? t("chat.unread.unreadableSource") : t("chat.unread.tryAgain")
+
 fn markFill(mark: number): string = mark == 2 ? "push.t1" : mark == 1 ? "push.fill2" : "transparent"
 
 fn richSize(size: string, xl: bool): string = size == "user" ? (xl ? "1.3125rem" : "1rem") : size == "b1" ? (xl ? "1.3125rem" : "1rem") : size == "b2" ? "0.9375rem" : size == "h3" ? "1.0625rem" : size == "cell" ? "0.875rem" : size == "c1" ? "0.8125rem" : "1rem"
@@ -152,9 +154,9 @@ component BotBlockView
       column gap=2 margin-top=2
         // exact-accept lower-key-position
         for l, i in block.lines key=i
-          row align-items="flex-start"
-            text `${i + 1}.` class=b1 color=color width=24 flex-shrink=0
-            column flex=1 min-width=0
+          row align-items="flex-start" gap=4
+            text `${(block.level > 0 ? block.level : 1) + i}.` class=b1 color=color min-width=24 flex-shrink=0 white-space="nowrap" padding-right=6 box-sizing="border-box" testId=`ordered-${block.level}-${i}`
+            column flex=1 min-width=0 testId=`ordered-text-${block.level}-${i}`
               RichText(line=l, size="b1", weight=400, color=color, linkColor=linkColor, xl=xl, opacity=1)
     else
       column gap=2
@@ -165,6 +167,34 @@ component BotBlockView
             column flex=1 min-width=0
               RichText(line=l, size="b1", weight=400, color=color, linkColor=linkColor, xl=xl, opacity=1)
 
+component UserBubbleBody
+  props
+    row: ChatRow
+    xl: bool
+    ink: string
+    chipInk: string
+    openNotice: action
+  view
+    column
+      column testId=`user-text-${row.id}`
+        RichText(line=row.marked, size="user", weight=400, color=ink, linkColor=ink, xl=xl, opacity=1)
+      if row.files.length > 0
+        for f, i in row.files key=f.id
+          column margin-top=8 padding="8px 10px" border-radius=12 background-color="push.bubbleChipFill" testId=`user-file-${row.id}-${i}`
+            row align-items="center" gap=6
+              image "symbol:document" color=chipInk font-size=16 aria-hidden=true
+              text keepWords(f.title) class=c1 font-weight=600 line-height="1.4375rem" color=chipInk flex-shrink=1 min-width=0 aria-label=keepWords(f.title) testId=`user-file-title-${row.id}-${i}`
+            if f.reason != ""
+              text unreadText(f.reason) class=c1 line-height="1.25rem" color=chipInk margin-top=6 aria-label=unreadText(f.reason) testId=`user-file-reason-${row.id}-${i}`
+              if f.notice
+                button press=openNotice(f.updated) min-height=32 margin-top=8 padding="0 12px" border-radius=16 background-color="push.t1" testId=`user-file-notice-${row.id}-${i}`
+                  text t("chat.unread.notice") class=c1 font-weight=600 color="push.bg"
+      else if row.label != ""
+        column margin-top=8 padding="8px 10px" border-radius=12 background-color="push.bubbleChipFill" testId=`user-chip-${row.id}`
+          row align-items="center" gap=6
+            image "symbol:document" color=chipInk font-size=16 aria-hidden=true
+            text keepWords(row.label) class=c1 font-weight=600 line-height="1.4375rem" color=chipInk flex-shrink=1 min-width=0
+
 component UserBubble
   props
     row: ChatRow
@@ -173,16 +203,30 @@ component UserBubble
     bubble: string
     ink: string
     chipInk: string
+    openNotice: action
   view
     row justify-content="flex-end" testId=`row-${row.id}`
-      column max-width="calc(82% + 30px)" padding="11px 15px" box-sizing="border-box" class=radiusLg background-color=bubble animation=bubbleMotion(live) transform-origin="right bottom" aria-label=(row.label == "" ? row.text : `${row.text} ${row.label}`) testId=`user-${row.id}`
-        column
-          column testId=`user-text-${row.id}`
-            RichText(line=row.marked, size="user", weight=400, color=ink, linkColor=ink, xl=xl, opacity=1)
-          if row.label != ""
-            row align-items="center" gap=6 margin-top=8 padding="8px 10px" border-radius=12 background-color="push.bubbleChipFill" testId=`user-chip-${row.id}`
-              image "symbol:document" color=chipInk font-size=16 aria-hidden=true
-              text keepWords(row.label) class=c1 font-weight=600 line-height="1.4375rem" color=chipInk flex-shrink=1 min-width=0
+      if row.files.length > 0
+        column max-width="calc(82% + 30px)" padding="11px 15px" box-sizing="border-box" class=radiusLg background-color=bubble animation=bubbleMotion(live) transform-origin="right bottom" testId=`user-${row.id}`
+          UserBubbleBody(row=row, xl=xl, ink=ink, chipInk=chipInk, openNotice=openNotice)
+      else
+        column max-width="calc(82% + 30px)" padding="11px 15px" box-sizing="border-box" class=radiusLg background-color=bubble animation=bubbleMotion(live) transform-origin="right bottom" aria-label=(row.label == "" ? row.text : `${row.text} ${row.label}`) testId=`user-${row.id}`
+          UserBubbleBody(row=row, xl=xl, ink=ink, chipInk=chipInk, openNotice=openNotice)
+
+component SendingUserBubble
+  props
+    row: ChatRow
+    live: bool
+    xl: bool
+    bubble: string
+    ink: string
+    chipInk: string
+    openNotice: action
+  view
+    column align-items="flex-end"
+      column opacity=0.55
+        UserBubble(row=row, live=live, xl=xl, bubble=bubble, ink=ink, chipInk=chipInk, openNotice=openNotice)
+      text t("chat.bubble.sending") class=c1 color="push.t3" margin-top=6 testId=`user-sending-${row.id}`
 
 component FailedUserBubble
   props
@@ -193,13 +237,14 @@ component FailedUserBubble
     ink: string
     chipInk: string
     retry: action
+    openNotice: action
   view
     column align-items="flex-end"
-      UserBubble(row=row, live=live, xl=xl, bubble=bubble, ink=ink, chipInk=chipInk)
+      UserBubble(row=row, live=live, xl=xl, bubble=bubble, ink=ink, chipInk=chipInk, openNotice=openNotice)
       row align-items="center" gap=8 margin-top=6
         text t("chat.bubble.sendFailed") class=c1 color="push.t2" testId=`user-failed-${row.id}`
         if row.retryable
-          button press=retry min-height=32 padding="0 10px" border-radius=16 background-color="push.fill" testId=`user-retry-${row.id}`
+          button press=retry(row.id) min-height=32 padding="0 10px" border-radius=16 background-color="push.fill" testId=`user-retry-${row.id}`
             text t("chat.bubble.resend") class=c1 font-weight=600 color="push.t1"
 
 component BotBubble
@@ -237,10 +282,20 @@ component NoticeBubble
     live: bool
     xl: bool
     ink: string
+    retry: action
+    retryBusy: bool
   view
     row justify-content="flex-start" testId=`row-${row.id}`
       column max-width="88%" padding="11px 15px" box-sizing="border-box" class=radiusLg background-color="push.fill" color=ink animation=bubbleMotion(live) transform-origin="right bottom" testId=`notice-${row.id}`
-        if row.errorCode == "NEEDS_PERSON" and row.text == ""
+        if row.retry
+          column testId="answer-error"
+            if row.errorCode == "NEEDS_PERSON" and row.text == ""
+              text t("error.needsPerson") class=b1 color=ink testId=`notice-text-${row.id}`
+            else
+              RichText(line=row.marked, size="b1", weight=400, color=ink, linkColor=ink, xl=xl, opacity=1)
+          button press=retry(row.retryTurn) disabled=retryBusy min-height=32 padding="0 10px" border-radius=16 background-color="push.bg" margin-top=8 testId="answer-retry"
+            text t("chat.bubble.resend") class=c1 font-weight=600 color="push.t1"
+        else if row.errorCode == "NEEDS_PERSON" and row.text == ""
           text t("error.needsPerson") class=b1 color=ink testId=`notice-text-${row.id}`
         else
           RichText(line=row.marked, size="b1", weight=400, color=ink, linkColor=ink, xl=xl, opacity=1)
@@ -257,7 +312,7 @@ component ToolActivityBubble
       column max-width="88%" padding="11px 15px" box-sizing="border-box" class=radiusLg background-color="push.fill" color=ink animation=bubbleMotion(live) transform-origin="right bottom" testId=`tool-${row.id}`
         if tool.status == "완료"
           text tool.line class=c1 color=ink opacity=0.6 testId=`tool-line-${row.id}`
-        else if tool.status == "실패"
+        else if tool.status == "실패" or tool.status == t("chat.tool.cancelled")
           row align-items="center" gap=6
             text tool.status class=c1 color=ink opacity=0.6 testId=`tool-status-${row.id}`
             text tool.line class=c1 color=ink opacity=0.6 testId=`tool-line-${row.id}`
@@ -322,11 +377,11 @@ component CodeSessionCard
     row width="100%" justify-content="center" animation=rowMotion(live) testId=`code-session-card-${row.sessionId}-wrap`
       button press=open(row.sessionId) appearance="none" display="flex" align-items="center" justify-content="center" gap=8 min-height=44 max-width="80%" padding="0 14px" border-radius=999 backgroundMaterial="glass" testId=`code-session-card-${row.sessionId}` aria-label=codeCardLabel(row)
         image "assets/icons/tabs/code-fill.png" width=20 height=20 object-fit="contain" aria-hidden=true testId="code-session-card-icon"
-        text keepWords(codeCardTitle(row.text)) class=b2 font-weight=600 line-clamp=1 text-align="left" testId=`code-session-card-${row.sessionId}-title`
+        text keepWords(codeCardTitle(row.text)) class=b2 font-weight=600 line-clamp=1 text-align="left" flex-shrink=1 min-width=0 testId=`code-session-card-${row.sessionId}-title`
         if codeStatusLine(row.codeStatus, row.label) != ""
-          text codeStatusLine(row.codeStatus, row.label) class=c1 testId=`code-session-card-${row.sessionId}-status`
+          text codeStatusLine(row.codeStatus, row.label) class=c1 flex-shrink=0 white-space="nowrap" testId=`code-session-card-${row.sessionId}-status`
         else if row.label != ""
-          text row.label class=c1 testId=`code-session-card-${row.sessionId}-hint`
+          text row.label class=c1 flex-shrink=0 white-space="nowrap" testId=`code-session-card-${row.sessionId}-hint`
 
 component FileCard
   props

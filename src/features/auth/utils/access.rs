@@ -40,12 +40,13 @@ pub enum Step {
     None,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Access {
     pub kind: AccessKind,
     pub step: Step,
     pub invite_failed: bool,
     pub session_end: Option<SessionEnd>,
+    pub terms_version: String,
 }
 
 impl AccessKind {
@@ -75,6 +76,7 @@ pub const fn needs_phone() -> Access {
         step: Step::Phone,
         invite_failed: false,
         session_end: None,
+        terms_version: String::new(),
     }
 }
 
@@ -84,6 +86,7 @@ pub const fn session_ended(end: Option<SessionEnd>) -> Access {
         step: Step::None,
         invite_failed: false,
         session_end: end,
+        terms_version: String::new(),
     }
 }
 
@@ -97,6 +100,7 @@ pub const fn needs_consent() -> Access {
         step: Step::Terms,
         invite_failed: false,
         session_end: None,
+        terms_version: String::new(),
     }
 }
 
@@ -106,6 +110,7 @@ pub const fn needs_contact() -> Access {
         step: Step::Contact,
         invite_failed: false,
         session_end: None,
+        terms_version: String::new(),
     }
 }
 
@@ -119,6 +124,7 @@ pub fn access_of(status: BotAccessStatus, invite_failed: bool) -> Access {
         step: Step::None,
         invite_failed,
         session_end: None,
+        terms_version: String::new(),
     }
 }
 

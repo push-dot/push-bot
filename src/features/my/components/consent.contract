@@ -1,0 +1,117 @@
+use b1, b2, c1, h2, radiusCard from "../../../theme/tokens.contract"
+use ConnectionConsentReply from "./shapes.contract"
+
+shape ConsentCopy
+  title: string
+  get: string
+  use: string
+  ai: string
+  retention: string
+  refuse: string
+  note: string
+
+fn isConnectionService(service: string): bool = ["calendar", "notion", "drive"].includes(service)
+
+fn consentServiceName(service: string): string = service == "calendar" ? t("connections.consent.calendar.service") : service == "notion" ? t("connections.consent.notion.service") : t("connections.consent.drive.service")
+
+fn consentCopy(service: string): ConsentCopy = service == "calendar" ? ConsentCopy(
+  title=t("connections.consent.calendar.title"),
+  get=t("connections.consent.calendar.get"),
+  use=t("connections.consent.calendar.use"),
+  ai=t("connections.consent.calendar.ai"),
+  retention=t("connections.consent.calendar.retention"),
+  refuse=t("connections.consent.calendar.refuse"),
+  note=""
+) : service == "notion" ? ConsentCopy(
+  title=t("connections.consent.notion.title"),
+  get=t("connections.consent.notion.get"),
+  use=t("connections.consent.notion.use"),
+  ai=t("connections.consent.notion.ai"),
+  retention=t("connections.consent.notion.retention"),
+  refuse=t("connections.consent.notion.refuse"),
+  note=t("connections.consent.notion.note")
+) : ConsentCopy(
+  title=t("connections.consent.drive.title"),
+  get=t("connections.consent.drive.get"),
+  use=t("connections.consent.drive.use"),
+  ai=t("connections.consent.drive.ai"),
+  retention=t("connections.consent.drive.retention"),
+  refuse=t("connections.consent.drive.refuse"),
+  note=t("connections.consent.drive.note")
+)
+
+component ConnectionConsentScreen
+  props
+    service: string
+    origin: string
+    originPresent: bool
+    connectionsPresent: bool
+    back: action
+    open: action
+    swap: action
+    grantConsent: action
+  state errorText = ""
+  state versionBlocked = false
+  mutation agreed as shape ConnectionConsentReply then afterAgreed
+  task consentFailed when failed(agreed)
+    after(1, showConsentFailed)
+  derive copy = consentCopy(service)
+  action showConsentFailed
+    errorText = t("connections.consent.failed")
+  action agree
+    if not pending(agreed) and not versionBlocked
+      errorText = ""
+      send agreed = connectionConsent(service)
+  action afterAgreed
+    match agreed
+      case some(r)
+        if r.ok
+          if originPresent
+            grantConsent(service, origin)
+            back()
+          else
+            grantConsent("", "connections")
+            if connectionsPresent
+              open(path("connections"))
+            else
+              swap(path("connections"))
+        else if r.versionBlocked
+          versionBlocked = true
+          errorText = t("connections.consentRequired")
+        else
+          errorText = r.error != "" ? r.error : t("connections.consent.failed")
+      case none
+        errorText = t("connections.consent.failed")
+  action openPrivacy
+    open(path("terms", "privacyPolicy"))
+  view
+    column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1"
+      scroll flex=1 min-height=0
+        column padding="8px 24px 24px" gap=20 display="flex" flex-direction="column"
+          text copy.title role="heading" aria-level=1 class=h2 testId="consent-title"
+          column gap=6 display="flex" flex-direction="column"
+            text t("connections.consent.heading.get") role="heading" aria-level=2 class=b1 font-weight=700 testId="consent-heading-get"
+            text copy.get class=b2 color="push.t2" line-height="1.5rem" testId="consent-body-get"
+          column gap=6 display="flex" flex-direction="column"
+            text t("connections.consent.heading.use") role="heading" aria-level=2 class=b1 font-weight=700 testId="consent-heading-use"
+            text copy.use class=b2 color="push.t2" line-height="1.5rem" testId="consent-body-use"
+          column gap=6 display="flex" flex-direction="column"
+            text t("connections.consent.heading.ai") role="heading" aria-level=2 class=b1 font-weight=700 testId="consent-heading-ai"
+            text copy.ai class=b2 color="push.t2" line-height="1.5rem" testId="consent-body-ai"
+          column gap=6 display="flex" flex-direction="column"
+            text t("connections.consent.heading.retention") role="heading" aria-level=2 class=b1 font-weight=700 testId="consent-heading-retention"
+            text copy.retention class=b2 color="push.t2" line-height="1.5rem" testId="consent-body-retention"
+          column gap=6 display="flex" flex-direction="column"
+            text t("connections.consent.heading.refuse") role="heading" aria-level=2 class=b1 font-weight=700 testId="consent-heading-refuse"
+            text copy.refuse class=b2 color="push.t2" line-height="1.5rem" testId="consent-body-refuse"
+          if copy.note != ""
+            text copy.note class=b2 color="push.t2" line-height="1.5rem" testId="consent-note"
+          button press=openPrivacy testId="consent-privacy" min-height=44 padding="8px 0" align-self="flex-start"
+            text t("connections.consent.privacy") class=b2 color="push.acText"
+      column padding="12px 20px 20px" gap=8 display="flex" flex-direction="column" background-color="push.bg"
+        if errorText != ""
+          text errorText class=c1 color="push.red" testId="consent-error"
+        button press=agree disabled=pending(agreed) or versionBlocked testId="consent-agree" display="flex" align-items="center" justify-content="center" min-height=52 class=radiusCard background-color="push.ac" opacity=(pending(agreed) or versionBlocked ? 0.4 : 1)
+          text t("connections.consent.agree") class=b1 font-weight=700 color="push.onFill"
+        button press=back testId="consent-not-now" display="flex" align-items="center" justify-content="center" min-height=48 class=radiusCard background-color="push.fill"
+          text t("connections.consent.notNow") class=b1 font-weight=700 color="push.t1"

@@ -6,6 +6,7 @@ use crate::shared::utils::evidence::evidence_summary_lines;
 fn row_kind(kind: RowKind) -> &'static str {
     match kind {
         RowKind::User => "user",
+        RowKind::Sending => "sending",
         RowKind::Failed => "failed",
         RowKind::Bot => "bot",
         RowKind::Notice => "notice",
@@ -147,6 +148,8 @@ pub fn row(r: ChatRow) -> shapes::ChatRow {
         text: r.text,
         error_code: r.error_code,
         retryable: r.retryable,
+        retry: r.retry,
+        retry_turn: r.retry_turn,
         blocks: std::sync::Arc::unwrap_or_clone(r.blocks).into_iter().map(block).collect(),
         paragraphs: std::sync::Arc::unwrap_or_clone(r.paragraphs)
             .into_iter()
@@ -178,6 +181,17 @@ pub fn row(r: ChatRow) -> shapes::ChatRow {
         evidence: r.evidence.map(evidence),
         undo: r.undo,
         label: r.label,
+        files: r
+            .files
+            .into_iter()
+            .map(|f| shapes::UnreadFile {
+                id: f.id,
+                title: f.title,
+                reason: f.reason,
+                notice: f.notice,
+                updated: f.updated,
+            })
+            .collect(),
         session_id: r.session_id,
         code_status: r.code_status,
         repo_label: r.repo_label,
@@ -202,6 +216,11 @@ pub struct Extra {
     pub flushable: bool,
     pub stop_error: String,
     pub consent: bool,
+    pub unaccepted: bool,
+    pub accept_in_ms: f64,
+    pub retrying: bool,
+    pub reread_ms: f64,
+    pub reread_key: f64,
 }
 
 pub fn chat_view(t: &ThreadView, extra: Extra) -> shapes::ChatView {
@@ -225,7 +244,18 @@ pub fn chat_view(t: &ThreadView, extra: Extra) -> shapes::ChatView {
         consent: extra.consent,
         awaiting: t.awaiting,
         credits_out: t.credits_out,
+        credits_held: t.credits_held,
         failed: t.failed,
+        unaccepted: extra.unaccepted,
+        accept_in_ms: extra.accept_in_ms,
+        retrying: extra.retrying,
+        reread_ms: extra.reread_ms,
+        reread_key: extra.reread_key,
+        diagnostics_pending: false,
+        last_event_at: 0.0,
+        last_byte_at: 0.0,
+        byte_seq: 0.0,
+        event_seq: 0.0,
     }
 }
 

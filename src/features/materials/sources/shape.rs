@@ -53,6 +53,7 @@ fn row(r: &MaterialRow) -> shapes::MaterialRow {
         sub: r.sub.clone(),
         ask_title: r.ask_title.clone(),
         done: r.done.clone(),
+        notice: r.notice.clone(),
     }
 }
 
@@ -96,5 +97,6 @@ pub fn detail(v: &MaterialDetailView) -> shapes::MaterialDetailView {
             })
             .collect(),
         is_copy: v.is_copy,
+        notice: v.notice.clone(),
     }
 }

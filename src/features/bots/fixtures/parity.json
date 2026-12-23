@@ -1394,9 +1394,8 @@
         "path": "/me/consents",
         "authorization": "Bearer t",
         "body": {
-          "referenceData": false,
           "aiTransfer": true,
-          "aiTransferVersion": "1.0"
+          "aiTransferVersion": "2.0"
         }
       },
       {
@@ -1481,9 +1480,8 @@
         "path": "/me/consents",
         "authorization": "Bearer t",
         "body": {
-          "referenceData": false,
           "aiTransfer": true,
-          "aiTransferVersion": "1.0"
+          "aiTransferVersion": "2.0"
         }
       }
     ],
@@ -1714,9 +1712,8 @@
         "path": "/me/consents",
         "authorization": "Bearer t",
         "body": {
-          "referenceData": false,
           "aiTransfer": true,
-          "aiTransferVersion": "1.0"
+          "aiTransferVersion": "2.0"
         }
       },
       {

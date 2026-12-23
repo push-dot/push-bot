@@ -20,6 +20,7 @@ use crate::features::materials::{
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::{ApiFailure, ErrorKind};
 use crate::shared::infra::language::{app_language, app_text};
+use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::links::posting_links;
 use crate::shared::utils::number::js_number;
 use crate::shared::utils::time::{clock_text, month_day, Zone};
@@ -291,29 +292,39 @@ impl Flow for Name {
     }
 }
 
-fn original(state: &str, mime_type: &str, size: f64) -> Result<exact_runner::Value, ApiFailure> {
+fn original(state: &str, mime_type: &str, size: f64, notice: String) -> Result<exact_runner::Value, ApiFailure> {
     Ok(shapes::DocPreview {
         state: state.into(),
         mime_type: mime_type.into(),
         size_label: if size > 0.0 { file_size(size) } else { String::new() },
+        notice,
     }
     .to_value())
 }
 
 pub fn paper(kind: &str, id: &str) -> Steps {
     if kind != "file" {
-        return Steps::new(vec![], |_, _, _, _| original("none", "", 0.0));
+        return Steps::new(vec![], |_, _, _, _| original("none", "", 0.0, String::new()));
     }
-    Steps::new(vec![get_source_head(id), get_file_material(id)], |_, _, _, got| {
+    Steps::new(vec![get_source_head(id), get_file_material(id)], |app, _, _, got| {
         let mut got = got.into_iter();
         let head = got.next().unwrap_or(Ok(None));
         let facts = got.next().and_then(Result::ok).flatten().unwrap_or_default();
-        let state = match head {
-            Ok(head) if head.as_ref().and_then(|h| opt_text(h, "textQuality")) == Some("UNREADABLE") => "unreadable",
+        let state = match &head {
+            Ok(Some(h)) if opt_text(h, "textQuality") == Some("UNREADABLE") => "unreadable",
             Ok(_) => "ready",
             Err(_) => "failed",
         };
-        original(state, &text(&facts, "mimeType"), facts.get("size").and_then(Value::as_f64).unwrap_or_default())
+        let notice = match &head {
+            Ok(Some(h)) if opt_text(h, "originalRemovedReason") == Some("RESIDENT_NUMBER") => catalog_text(app_language(app), "upload.originalRemoved", &[]),
+            _ => String::new(),
+        };
+        original(
+            state,
+            &text(&facts, "mimeType"),
+            facts.get("size").and_then(Value::as_f64).unwrap_or_default(),
+            notice,
+        )
     })
     .parallel()
 }

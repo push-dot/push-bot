@@ -43,6 +43,7 @@ fn file() -> Material {
         origin: Origin::Ai,
         created_by: Some(moapay()),
         updated_at: iso(11, 2),
+        original_removed_reason: None,
     }
 }
 
@@ -428,11 +429,33 @@ fn file_sizes_round_as_fo_mobile_does() {
             origin: Origin::Upload,
             created_by: None,
             updated_at: String::new(),
+            original_removed_reason: None,
         };
         detail_facts("ko", &detail(m), &now())[0].value.clone()
     };
     assert_eq!(sized(1_250_000.0), "1.3MB");
     assert_eq!(sized(400.0), "1KB");
+}
+
+#[test]
+fn a_text_file_names_its_type_beside_its_size() {
+    let text = |language: &str| {
+        let m = Material::File {
+            id: "f".into(),
+            title: "a.txt".into(),
+            mime_type: "text/plain".into(),
+            size: 1000.0,
+            page_count: None,
+            origin: Origin::Upload,
+            created_by: None,
+            updated_at: String::new(),
+            original_removed_reason: None,
+        };
+        detail_facts(language, &detail(m), &now())[0].value.clone()
+    };
+    assert_eq!(text("ko"), "텍스트 · 1KB");
+    assert_eq!(text("en"), "Text · 1KB");
+    assert_eq!(detail_facts("ko", &detail(file()), &now())[0].value, "2쪽 · 312KB");
 }
 
 #[test]
@@ -450,4 +473,23 @@ fn english_material_labels_come_from_the_catalog() {
     assert_eq!(section_label("en", MaterialSection::Doc), "Documents");
     assert_eq!(add_label("en", AddAction::Upload), "Upload document");
     assert_eq!(delete_copy("en", MaterialKind::File, "이력서").title, "Delete '이력서'?");
+}
+
+#[test]
+fn a_removed_original_marks_its_row_in_both_languages_and_nothing_else() {
+    let mut removed = file();
+    if let Material::File { original_removed_reason, .. } = &mut removed {
+        *original_removed_reason = Some("RESIDENT_NUMBER".into());
+    }
+    let page_of = |items| page(vec![items, vec![], vec![]]);
+    let ko = materials_view("ko", &page_of(vec![removed.clone()]), ALL, "", &now());
+    let row = ko.rows.iter().find(|r| r.id == "f1").expect("the file row");
+    assert_eq!(row.notice, "주민등록번호가 있어서 원본 파일을 지웠어요. 번호를 가린 파일을 다시 올려 주세요.");
+    let en = materials_view("en", &page_of(vec![removed]), ALL, "", &now());
+    assert_eq!(
+        en.rows.iter().find(|r| r.id == "f1").expect("the file row").notice,
+        "We deleted the original because it contains a resident registration number. Please upload a file with the number hidden."
+    );
+    let plain = materials_view("ko", &page_of(vec![file()]), ALL, "", &now());
+    assert_eq!(plain.rows.iter().find(|r| r.id == "f1").expect("the file row").notice, "");
 }

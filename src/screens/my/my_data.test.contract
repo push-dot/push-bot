@@ -1,7 +1,7 @@
 fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
 answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [], "careerDrafts": []}
 answer source meProfiles with {"items": [{"id": "base", "name": "김푸시", "initial": "김", "role": "백엔드 개발자", "detail": "3년차", "kind": "base"}]}
-answer source meSettings with {"loaded": true, "name": "", "initial": "", "profilePublic": true, "notifications": [], "marketing": false, "reference": true, "conversationMemory": false, "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": []}
+answer source meSettings with {"loaded": true, "name": "", "initial": "", "profilePublic": true, "notifications": [], "marketing": false, "conversationMemory": false, "memoryCoversSaved": false, "memoryConsentVersion": "", "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": []}
 answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/profile" method GET with 200 {"data": {"userId": "u1", "displayName": "김푸시", "avatarUrl": null, "headline": "백엔드 개발자", "tenureYears": 3, "intro": "", "careers": [{"company": "푸시", "role": "개발자", "startedOn": "2020-03-01", "endedOn": null, "description": ""}], "skills": ["Go"]}} after 300
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/settings" method GET with 200 {"data": {"notifyDeadline": false, "notifyOffer": false, "notifyComment": false, "notifyAiDone": false, "defaultTone": "as_is", "aiAccessMode": "AUTO"}}
@@ -17,7 +17,7 @@ test "the 나 tab says it is loading until the profile arrives"
   expect tree missing "home-loading"
   expect text "my-plan" == "구독관리"
   expect text "my-account-name" == "김푸시"
-  expect text "my-usage" == "사용량 0%"
+  expect text "my-usage" == "크레딧 0% 사용"
 
 test "a failed billing read leaves the plan row out instead of showing FREE to a paying person"
   locale "ko-KR"

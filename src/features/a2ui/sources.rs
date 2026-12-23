@@ -100,6 +100,8 @@ fn choice(c: &ChoiceView) -> shapes::A2uiChoice {
         form: c.form.clone(),
         open: c.open,
         live: c.live,
+        answered: c.answered.clone(),
+        picked_label: c.picked_label.clone(),
         questions: c
             .questions
             .iter()

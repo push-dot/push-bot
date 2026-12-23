@@ -1,21 +1,26 @@
+use exact_data::crypto::random_uuid;
 use exact_runner::{DataError, Store, Value};
 use serde_json::{json, Value as Json};
 
+mod consent;
+mod drive;
 mod feedback;
 mod google;
 mod notion;
 mod overlay;
 
+pub use drive::{DriveConnect, CALLBACK as DRIVE_CALLBACK};
 pub use google::GoogleReconnect;
-pub use notion::NotionConnect;
+pub use notion::{NotionConnect, CALLBACK as NOTION_CALLBACK};
 pub use overlay::overlay;
 
 use super::api::{
-    careers, delete_conversation_memories, delete_google, delete_me, delete_memories, delete_memory, delete_notion, get_bot_access, get_consents, get_contact,
-    get_google_integration, get_invites, get_me, get_memories, get_notion_integration, get_phone, get_profile, get_settings, google_integration, has_avatar,
-    on, patch_memory, patch_profile, patch_settings, post_invite, post_notion_import, post_phone_send, post_phone_verify, profile_applications,
-    profile_documents, profile_list_gather, put_consents, put_terms_consent, read_all, skills_counted, sync_google, tenure, usage_csv_next, usage_csv_written,
-    usage_summary, usage_summary_next, usage_summary_response, user_id,
+    careers, delete_conversation_memories, delete_drive, delete_drive_file, delete_google, delete_me, delete_memories, delete_memory, delete_memory_topic,
+    delete_notion, delete_notion_page, get_bot_access, get_consents, get_contact, get_drive_integration, get_google_integration, get_invites, get_me,
+    get_memories, get_memory_topics, get_notion_integration, get_notion_search, get_phone, get_profile, get_settings, google_integration, has_avatar, on,
+    patch_memory, patch_profile, patch_settings, post_drive_import, post_invite, post_notion_import, post_phone_send, post_phone_verify, profile_applications,
+    profile_documents, profile_list_gather, put_ai_transfer_agree, put_ai_transfer_off, put_consents, put_terms_consent, read_all, skills_counted, sync_google,
+    tenure, usage_csv_next, usage_csv_written, usage_summary, usage_summary_next, usage_summary_response, user_id,
 };
 use crate::app::diagnostics::{note_dropped, DropLog, StepKind, Tracked, ValuePark};
 use crate::app::flow::{data_of, Flow, Got, Need, Next, Reply};
@@ -30,10 +35,11 @@ use crate::features::auth::{AccountDeleted, SignOut};
 use crate::features::billing::{billing as billing_of, get_billing};
 use crate::features::materials::avatar_src;
 use crate::features::my::{
-    aggregate_models, ago_text, ago_text_in, career_period_in, careers_from_drafts, count_text_in, credits_text_in, current_role, google_connection_state,
-    google_synced_text_in, has_usage, invites_left_text_in, parse_tenure, reduce_in, reply_for_in, skills_fit, skills_from_text, tenure_text, tenure_text_in,
-    to_career_draft, to_e164, usage_bucket_label, usage_line_text_in, usage_percent, usage_range, usage_tokens_text, CareerDraft, GoogleLinkState,
-    MemoryEditEvent, MemoryEditState, ServerMemory, Tenure, UsagePeriod, ACCESS_MODES, DEFAULT_ACCESS_MODE, INVITE_LIMIT, TONES,
+    aggregate_models, ago_text, ago_text_in, career_period_in, careers_from_drafts, consent_version_is_current, count_text_in, credits_text_in, current_role,
+    google_connection_state, google_synced_text_in, has_usage, invites_left_text_in, parse_tenure, reduce_in, reply_for_in, skills_fit, skills_from_text,
+    tenure_text, tenure_text_in, to_career_draft, to_e164, usage_bucket_label, usage_line_text_in, usage_percent, usage_range, usage_tokens_text, CareerDraft,
+    GoogleLinkState, MemoryEditEvent, MemoryEditState, ServerMemory, Tenure, UsagePeriod, ACCESS_MODES, AI_TRANSFER_OFF_TIMEOUT_MS, DEFAULT_ACCESS_MODE,
+    INVITE_LIMIT, TONES,
 };
 use crate::features::my::{
     business_lines, failed_text_in, marketing_opt_in_notice_in, marketing_result_in, paid_lines, phone_text, support_body_in, support_mail_in, SupportContext,
@@ -49,10 +55,12 @@ use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::text::initial_of;
 use crate::shared::utils::time::Zone;
 
-pub const SOURCES: [&str; 36] = [
+pub const SOURCES: [&str; 53] = [
     "meHome",
     "meSetTalk",
     "meMemories",
+    "meMemoryTopics",
+    "meRemoveMemoryTopic",
     "meEditMemory",
     "meRemoveMemory",
     "meClearMemories",
@@ -64,8 +72,10 @@ pub const SOURCES: [&str; 36] = [
     "meInvites",
     "meCreateInvite",
     "meSettings",
-    "meSetReference",
     "meSetConversationMemory",
+    "meAiTransfer",
+    "meSetAiTransfer",
+    "meAgreeAiTransfer",
     "meSetMarketing",
     "meSetProductUpdates",
     "meSetNotify",
@@ -78,10 +88,23 @@ pub const SOURCES: [&str; 36] = [
     "meGoogleReconnect",
     "meGoogleSync",
     "meGoogleDisconnect",
+    "connectionConsent",
+    "connectionConsentGrant",
+    "setConnectionConsentGrant",
+    "consumeConnectionConsent",
+    "clearConnectionConsent",
     "notionIntegration",
     "notionConnect",
     "notionDisconnect",
-    "notionImport",
+    "notionSearch",
+    "notionSavePages",
+    "notionImportPage",
+    "notionDeletePage",
+    "driveIntegration",
+    "driveConnect",
+    "driveImport",
+    "driveRemoveFile",
+    "driveDisconnect",
     "feedbackScreenshot",
     "feedbackScreenshotClear",
     "meUsage",
@@ -642,6 +665,7 @@ fn settings_value(app: &mut App, got: Vec<Fetched>, diagnostics: &str) -> Result
         .unwrap_or(LANGS[0]);
     let tone_label = app_text(app, &tone_option_key(tone), &[]);
     let screen = app_text(app, "tab.my", &[]);
+    let memory = consent.as_ref().and_then(|c| c.get("conversationMemory"));
     Ok(shapes::MySettings {
         loaded: true,
         initial: String::new(),
@@ -657,8 +681,9 @@ fn settings_value(app: &mut App, got: Vec<Fetched>, diagnostics: &str) -> Result
             })
             .collect(),
         marketing: consent_marketing(consent.as_ref()),
-        reference: consent.as_ref().is_some_and(|c| on(c, "referenceData")),
-        conversation_memory: consent.as_ref().and_then(|c| c.get("conversationMemory")).is_some_and(|m| on(m, "enabled")),
+        conversation_memory: memory.is_some_and(|m| on(m, "enabled")),
+        memory_covers_saved: memory.and_then(|m| m.get("coversSavedMemories")).and_then(Json::as_bool).unwrap_or_default(),
+        memory_consent_version: memory.map(|m| json_text(m, "consentVersion")).unwrap_or_default(),
         read_files: on(&s, READ_FILES_KEY),
         locale_key: locale.into(),
         locale_label: app_text(app, &language_option_key(locale), &[]),
@@ -690,6 +715,57 @@ fn settings_value(app: &mut App, got: Vec<Fetched>, diagnostics: &str) -> Result
             support_body_in(&app.language, &context)
         },
         business: business_lines(operator()),
+    }
+    .to_value())
+}
+
+fn ai_transfer_date(language: &str, zone: crate::shared::utils::time::Zone, at: &str) -> String {
+    if at.is_empty() {
+        return String::new();
+    }
+    let Some(day) = zone.parse(at) else {
+        return String::new();
+    };
+    catalog_text(
+        language,
+        "my.date.ymd",
+        &[
+            ("year", &day.year.to_string()),
+            ("month", &day.month.to_string()),
+            ("day", &day.day.to_string()),
+        ],
+    )
+}
+
+fn ai_transfer_state(app: &mut App, store: &Store, now: f64, mut got: Vec<Fetched>) -> Result<Value, ApiFailure> {
+    let pending = app.ai_transfer_off_at > 0.0 && now < app.ai_transfer_off_at + AI_TRANSFER_OFF_TIMEOUT_MS;
+    let consents = match got.pop() {
+        Some(Ok(Some(value))) if value.is_object() => Some(value),
+        _ => None,
+    };
+    let Some(consents) = consents else {
+        return Ok(shapes::AiTransferState {
+            loaded: false,
+            pending,
+            ..Default::default()
+        }
+        .to_value());
+    };
+    let transfer = consents.get("aiTransfer");
+    let version = transfer.and_then(|t| t.get("version")).and_then(Json::as_str).unwrap_or_default().to_string();
+    let at = transfer.and_then(|t| t.get("at")).and_then(Json::as_str).unwrap_or_default().to_string();
+    let valid = transfer.and_then(|t| t.get("aiTransferValid")).and_then(Json::as_bool).unwrap_or_default();
+    let on = !version.is_empty();
+    let zone = app.time_zone(store);
+    let date = if on { ai_transfer_date(&app.language, zone, &at) } else { String::new() };
+    Ok(shapes::AiTransferState {
+        loaded: true,
+        on,
+        version,
+        at,
+        date,
+        valid,
+        pending,
     }
     .to_value())
 }
@@ -894,30 +970,43 @@ fn google_integration_value(app: &App, got: Fetched, now: f64, zone: Zone) -> Va
         Ok(Some(body)) => {
             let wire = google_integration(&body);
             let state = google_connection_state(&wire);
+            let consent_current = wire.consent_required && consent_version_is_current(&wire.consent_version);
             shapes::GoogleConnection {
                 enabled: wire.enabled,
+                connected: wire.connected,
                 state: state.as_str().into(),
                 status: state.text_in(&app.language),
                 synced: google_synced_text_in(&app.language, wire.last_synced_at.as_deref(), now, zone),
                 gmail_disabled: wire.gmail_status == "DISABLED",
                 error: String::new(),
+                consent_required: wire.consent_required,
+                consent_version: wire.consent_version,
+                consent_current,
             }
         }
         Ok(None) => shapes::GoogleConnection {
             enabled: false,
+            connected: false,
             state: GoogleLinkState::Disconnected.as_str().into(),
             status: app_text(app, "common.notConnected", &[]),
             synced: String::new(),
             gmail_disabled: false,
             error: String::new(),
+            consent_required: false,
+            consent_version: String::new(),
+            consent_current: false,
         },
         Err(_) => shapes::GoogleConnection {
             enabled: false,
+            connected: false,
             state: GoogleLinkState::Disconnected.as_str().into(),
             status: app_text(app, "common.notConnected", &[]),
             synced: String::new(),
             gmail_disabled: false,
             error: app_text(app, GOOGLE_STATUS_FAILED, &[]),
+            consent_required: false,
+            consent_version: String::new(),
+            consent_current: false,
         },
     };
     value.to_value()
@@ -1019,7 +1108,7 @@ impl Flow for UsageCsvFlow {
     }
 }
 
-pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -> Option<Result<Start, DataError>> {
+pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> Option<Result<Start, DataError>> {
     if let Some(flow) = feedback::start(source, args) {
         return Some(Ok(Start::Flow(flow)));
     }
@@ -1048,6 +1137,34 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
             }
             .to_value())
         })),
+        "meMemoryTopics" => flow(Steps::new(vec![get_memory_topics()], |_, _, _, mut got| {
+            let rows = got.remove(0)?;
+            Ok(shapes::MyMemoryTopics {
+                loaded: true,
+                items: list(rows.as_ref(), |m| {
+                    Some(shapes::MyMemoryTopic {
+                        id: json_text(m, "id"),
+                        title: json_text(m, "title"),
+                        body: json_text(m, "body"),
+                        bot_id: opt_text(m, "botId"),
+                        created_at: json_text(m, "createdAt"),
+                        updated_at: json_text(m, "updatedAt"),
+                    })
+                }),
+            }
+            .to_value())
+        })),
+        "meRemoveMemoryTopic" => {
+            let language = app.language.clone();
+            let id = text(args, 0);
+            flow(Steps::new(vec![delete_memory_topic(&id)], move |_, _, _, got| {
+                Ok(match &got[0] {
+                    Ok(_) => ok(),
+                    Err(failure) if failure.status == 404 && failure.code == "NOT_FOUND" => ok(),
+                    Err(_) => refused(failed_text_in(&language, "my.failed.memoryRemove")),
+                })
+            }))
+        }
         "meEditMemory" => {
             let id = text(args, 0);
             let draft = text(args, 1);
@@ -1166,16 +1283,51 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
             .to_value())
         })),
         "meSettings" => flow(Settings::new()),
-        "meSetReference" => flow(write(
-            app.language.clone(),
-            put_consents(json!({ "referenceData": flag(args, 0) })),
-            Some(app_text(app, "my.failed.reference", &[])),
-        )),
-        "meSetConversationMemory" => flow(write(
-            app.language.clone(),
-            put_consents(json!({ "conversationMemory": flag(args, 0) })),
-            Some(app_text(app, "my.failed.reference", &[])),
-        )),
+        "meSetConversationMemory" => {
+            let on = flag(args, 0);
+            let version = text(args, 1);
+            let mut body = json!({ "conversationMemory": on });
+            if on && !version.is_empty() {
+                body["conversationMemoryVersion"] = json!(version);
+            }
+            flow(write(app.language.clone(), put_consents(body), Some(app_text(app, "my.failed.memory", &[]))))
+        }
+        "meAiTransfer" => flow(Steps::new(vec![get_consents()], |app, store, now, got| ai_transfer_state(app, store, now, got))),
+        "meSetAiTransfer" => {
+            let now = crate::app::runtime::now(store);
+            if app.ai_transfer_off_at > 0.0 && now < app.ai_transfer_off_at + AI_TRANSFER_OFF_TIMEOUT_MS {
+                return now_value(
+                    shapes::AiTransferReply {
+                        ok: false,
+                        error: String::new(),
+                        pending: true,
+                    }
+                    .to_value(),
+                );
+            }
+            app.ai_transfer_off_at = now;
+            flow(Steps::new(vec![put_ai_transfer_off()], |app, _, _, got| {
+                app.ai_transfer_off_at = 0.0;
+                let ok = matches!(&got[0], Ok(_));
+                Ok(shapes::AiTransferReply {
+                    ok,
+                    error: if ok { String::new() } else { app_text(app, "my.failed.aiTransfer", &[]) },
+                    pending: false,
+                }
+                .to_value())
+            }))
+        }
+        "meAgreeAiTransfer" => flow(Steps::new(vec![put_ai_transfer_agree()], |app, _, _, got| {
+            let ok = matches!(&got[0], Ok(_));
+            if ok {
+                app.gate.clear_consent();
+            }
+            Ok(shapes::ReplyShapes {
+                ok,
+                error: if ok { String::new() } else { app_text(app, "my.failed.aiTransfer", &[]) },
+            }
+            .to_value())
+        })),
         "meSetMarketing" => {
             let on = flag(args, 0);
             flow(Steps::new(vec![put_terms_consent(json!({ "marketing": on }))], move |app, store, now, got| {
@@ -1264,15 +1416,107 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
         "meGoogleDisconnect" => flow(Steps::new(vec![delete_google()], |app, _, _, mut got| {
             Ok(google::disconnect_value(&app.language, got.remove(0)))
         })),
+        "connectionConsent" => flow(consent::ConnectionConsent::new(text(args, 0))),
+        "connectionConsentGrant" => now_value(consent::grant_value(app)),
+        "setConnectionConsentGrant" => now_value(consent::set_grant(app, &text(args, 0), &text(args, 1))),
+        "consumeConnectionConsent" => now_value(consent::use_grant(app, &text(args, 0), &text(args, 1))),
+        "clearConnectionConsent" => now_value(consent::clear_grant(app)),
         "notionIntegration" => flow(Steps::new(vec![get_notion_integration()], |_, _, _, mut got| {
-            Ok(notion::integration_value(got.remove(0)))
+            notion::integration_value(got.remove(0))
         })),
         "notionConnect" => flow(NotionConnect::new()),
         "notionDisconnect" => flow(Steps::new(vec![delete_notion()], |app, _, _, mut got| {
             Ok(notion::disconnect_value(&app.language, got.remove(0)))
         })),
-        "notionImport" => flow(Steps::new(vec![post_notion_import(&text(args, 0))], |app, _, _, mut got| {
-            Ok(notion::import_value(&app.language, got.remove(0)))
+        "notionSearch" => {
+            let query: String = text(args, 0).chars().take(200).collect();
+            let cursor = text(args, 1);
+            let append = flag(args, 2);
+            app.notion_search_seq = app.notion_search_seq.wrapping_add(1);
+            let seq = app.notion_search_seq;
+            flow(Steps::new(vec![get_notion_search(&query, &cursor)], move |app, store, now, mut got| {
+                let zone = app.time_zone(store);
+                let stale = seq < app.notion_search_seq;
+                Ok(notion::search_value(app, zone, now, seq, append, stale, got.remove(0)))
+            }))
+        }
+        "notionSavePages" => {
+            let pages = args.first().and_then(Vec::<String>::from_value).unwrap_or_default();
+            let removed = args.get(1).and_then(Vec::<String>::from_value).unwrap_or_default();
+            flow(notion::NotionSavePages::new(pages, removed))
+        }
+        "notionImportPage" => {
+            let page_id = text(args, 0);
+            let mut key = text(args, 1);
+            let now = store.clock_ms();
+            app.notion_importing.retain(|(_, at)| now - *at < notion::IMPORT_GUARD_MS);
+            if app.notion_importing.iter().any(|(id, _)| id == &page_id) {
+                return now_value(
+                    shapes::NotionImportRow {
+                        page_id,
+                        ok: false,
+                        error: String::new(),
+                        reconnect: false,
+                        to_connections: false,
+                        skipped: true,
+                        source_id: String::new(),
+                        title: String::new(),
+                        text: String::new(),
+                        key,
+                    }
+                    .to_value(),
+                );
+            }
+            if key.is_empty() {
+                match random_uuid(store) {
+                    Ok(uuid) => key = uuid,
+                    Err(_) => {
+                        return now_value(
+                            shapes::NotionImportRow {
+                                page_id: page_id.clone(),
+                                ok: false,
+                                error: app_text(app, notion::IMPORT_FAILED, &[]),
+                                reconnect: false,
+                                to_connections: false,
+                                skipped: false,
+                                source_id: String::new(),
+                                title: String::new(),
+                                text: String::new(),
+                                key: String::new(),
+                            }
+                            .to_value(),
+                        );
+                    }
+                }
+            }
+            app.notion_importing.push((page_id.clone(), now));
+            let fetch = post_notion_import(&page_id).header("Idempotency-Key", &key);
+            let steps = Steps::new(vec![fetch], move |app, _, _, mut got| {
+                Ok(notion::import_row(&app.language, &page_id, &key, got.remove(0)))
+            });
+            flow(notion::NotionImportPage::new(text(args, 0), steps))
+        }
+        "notionDeletePage" => flow(Steps::new(vec![delete_notion_page(&text(args, 0))], |app, _, _, mut got| {
+            Ok(notion::delete_page_value(&app.language, got.remove(0)))
+        })),
+        "driveIntegration" => flow(Steps::new(vec![get_drive_integration()], |_, _, _, mut got| {
+            drive::integration_value(got.remove(0))
+        })),
+        "driveConnect" => flow(DriveConnect::new()),
+        "driveImport" => {
+            let file_id = text(args, 0);
+            flow(Steps::new(vec![post_drive_import(&file_id)], |app, _, _, mut got| {
+                Ok(drive::import_value(&app.language, got.remove(0)))
+            }))
+        }
+        "driveRemoveFile" => {
+            let file_id = text(args, 0);
+            flow(Steps::new(vec![delete_drive_file(&file_id)], |app, _, _, mut got| {
+                Ok(drive::remove_value(&app.language, got.remove(0)))
+            }))
+        }
+        "driveDisconnect" => flow(Steps::new(vec![delete_drive()], |app, _, _, mut got| {
+            Ok(drive::disconnect_value(&app.language, got.remove(0)))
         })),
         "meUsage" => {
             let period = text(args, 0);

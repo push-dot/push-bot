@@ -6,12 +6,13 @@ use MaterialsScreens, isMaterialsSheet, ownsMaterials, materialsDetent from "./s
 use DocView from "./src/features/materials/index.contract"
 use CodeScreens, ownsCode, isCodeSheet, codeDetent from "./src/screens/code/stack.contract"
 use MyScreens, ownsMy, isMySheet, myDetent from "./src/screens/my/stack.contract"
-use PurchaseRecovery, MyBilling, MyProfile from "./src/features/my/index.contract"
+use PurchaseRecovery, MyBilling, MyProfile, ConnectionGrant, ConnectionGrantUse, consentServiceName, isConnectionService from "./src/features/my/index.contract"
+use NotFoundScreen from "./src/screens/shared/notfound.contract"
 use A2uiTestHarness from "./src/features/a2ui/index.contract"
 use CompaniesHeader, NewBotHeader from "./src/screens/bots/header.contract"
 use HomeNativeHeader from "./src/screens/bots/home_native_header.contract"
 use ChatNativeHeader, ChatFindHeader, QuickHeader, ChangeHeader, ReviewHeader, FileHeader, SecureInputHeader from "./src/screens/chat/native_header.contract"
-use ChatHeader, Matches from "./src/features/chat/index.contract"
+use ChatHeader, ChatPlaceholder, Matches from "./src/features/chat/index.contract"
 use MaterialsHeader from "./src/screens/materials/header.contract"
 use DocViewHeader from "./src/screens/materials/doc_header.contract"
 use SavedFile from "./src/features/files/index.contract"
@@ -20,7 +21,8 @@ use Toast from "./src/shared/components/toast.contract"
 use TitleHeader, ModalTitleHeader from "./src/screens/shared/header.contract"
 use MyHeader from "./src/screens/my/header.contract"
 use CodeHeader, CodeSessionHeader from "./src/screens/code/header.contract"
-use b2, c1, h1, h3, tab, button from "./src/theme/tokens.contract"
+use CodeDeleteResult from "./src/features/code/index.contract"
+use b1, b2, c1, h1, h3, tab, button from "./src/theme/tokens.contract"
 use subscribePush, pushPermissionState, PushSubscription, PushPermissionStatus from "@exact/push"
 
 font "Noto Sans KR"
@@ -48,6 +50,7 @@ shape Access
   step: string
   inviteFailed: bool
   sessionEndReason: option<string>
+  termsVersion: option<string>
 
 shape SiteActions
   enabled: bool
@@ -55,6 +58,7 @@ shape SiteActions
 shape LegalGate
   consentRequired: bool
   termsRequired: bool
+  transferUpdateRequired: bool
   revision: number
 
 shape AppDelivery
@@ -65,6 +69,9 @@ shape UpdateGate
   minVersion: string
   known: bool
   required: bool
+
+shape PageHost
+  platform: string
 
 shape CrashReport
   pending: bool
@@ -147,6 +154,9 @@ routes nav
     inviteLink "/my/invite/link"
     vault "/my/vault"
     connections "/my/connections"
+    notionPages "/my/connections/notion"
+    driveFiles "/my/connections/drive"
+    connectionConsent "/my/connections/consent/:service"
     deleteAccount "/my/delete"
     terms "/my/terms/:section"
     crashReportMy "/crash-report/my"
@@ -165,6 +175,37 @@ component PushBot
   state codeSessionModels: CodeModelChoice[] = []
   state codePicked: CodePick[] = []
   state codePickSeq = 0
+  state codeDeleteId = ""
+  state codeDeleteError = ""
+  state codeDeleteRound = 0
+  state codeDeletedIds: string[] = []
+  state codeListReload = 0
+  state codeListSeen = false
+  action markCodeListSeen
+    codeListSeen = true
+  action reloadCodeSessions
+    codeListReload = codeListReload + 1
+  mutation codeDeleted as shape CodeDeleteResult then afterCodeDelete
+  action deleteCodeSession(id: string, stopFirst: bool, cancelOnBusy: bool)
+    if not pending(codeDeleted) and id != ""
+      codeDeleteId = id
+      codeDeleteError = ""
+      send codeDeleted = codeDelete(id, stopFirst, cancelOnBusy)
+  action afterCodeDelete
+    match codeDeleted
+      case some(r)
+        if r.ok
+          codeDeletedIds = codeDeletedIds.concat([codeDeleteId])
+          codeDeleteId = ""
+          codeDeleteError = ""
+        else
+          codeDeleteError = r.error != "" ? r.error : t("code.delete.failed")
+        codeDeleteRound = codeDeleteRound + 1
+      case none
+        codeDeleteError = t("code.delete.failed")
+        codeDeleteRound = codeDeleteRound + 1
+  action clearCodeDeleteError
+    codeDeleteError = ""
   action setCodeModel(sessionId: string, name: string)
     codePicks = codePicks.filter(c => c.sessionId != sessionId).concat([CodeModelChoice(sessionId=sessionId, model=name)])
   action setCodeSessionModel(sessionId: string, name: string)
@@ -176,7 +217,6 @@ component PushBot
   action clearCodePicked(sessionId: string)
     codePicked = codePicked.filter(c => c.sessionId != sessionId)
   action pickTheme(v: string)
-    startViewTransition()
     theme = v
     setScheme(v)
   task applyTheme when theme != "system" key=theme
@@ -186,6 +226,7 @@ component PushBot
   resource delivery = exactDelivery() as shape AppDelivery
   derive appVersion = delivery.version == "" ? "1.0.0" : delivery.version
   resource deviceTime = exactTime() as shape DeviceTime
+  resource pageHost = exactPage() as shape PageHost else empty()
   resource access = access(appVersion, delivery.buildNumber, deviceTime.resolvedLocale) as shape Access
   resource siteActions = siteActions() as shape SiteActions
   resource gate = legalGate() as shape LegalGate
@@ -250,23 +291,77 @@ component PushBot
   action refreshUpdate
     refresh update
   resource me = meProfile() when access.kind == "admitted" as shape MyProfile else empty()
-  resource codePlan = meBilling("", "", "", "") when access.kind == "admitted" and ownsCode(top(nav).name) as shape MyBilling else empty()
-  resource chatPlan = meBilling("", "", "", "") when access.kind == "admitted" and top(nav).name == "chat" as shape MyBilling else empty()
+  resource consentGrant = connectionConsentGrant() as shape ConnectionGrant else empty()
+  mutation consentGranted as shape Done refreshes consentGrant then afterConsentGranted
+  mutation consentGrantCleared as shape Done refreshes consentGrant
+  mutation consentGrantConsumed as shape ConnectionGrantUse refreshes consentGrant then afterConsentGrantConsumed
+  state consentGrantAccount = ""
+  state consentGrantRequestOrigin = ""
+  state consumedGrant = ConnectionGrantUse(ok=false, service=""
+  )
+  state consumedGrantOrigin = ""
+  state consumedGrantSeq = 0
+  derive accountFingerprint = me.name + "|" + me.initial + "|" + me.headline
+  action grantConsent(service: string, origin: string)
+    consentGrantAccount = current(me) ? accountFingerprint : ""
+    send consentGranted = setConnectionConsentGrant(service, origin)
+  action afterConsentGranted
+    match consentGranted
+      case some(r)
+        if not r.ok
+          consentGrantAccount = ""
+      case none
+        consentGrantAccount = ""
+  action clearConsent
+    consentGrantAccount = ""
+    send consentGrantCleared = clearConnectionConsent()
+  action consumeConsent(service: string, origin: string)
+    consentGrantRequestOrigin = origin
+    send consentGrantConsumed = consumeConnectionConsent(service, origin)
+  action afterConsentGrantConsumed
+    match consentGrantConsumed
+      case some(r)
+        consumedGrant = r
+        consumedGrantOrigin = consentGrantRequestOrigin
+        consumedGrantSeq = consumedGrantSeq + 1
+        if r.ok
+          consentGrantAccount = ""
+      case none
+        consumedGrant = ConnectionGrantUse(ok=false, service=""
+        )
+        consumedGrantOrigin = consentGrantRequestOrigin
+        consumedGrantSeq = consumedGrantSeq + 1
+  action clearConsumedGrant
+    consumedGrant = ConnectionGrantUse(ok=false, service=""
+    )
+    consumedGrantOrigin = ""
+  task clearConsentOnSignOut when consentGrant.seq > 0 and access.kind != "admitted" key=consentGrant.seq
+    after(1, clearConsent)
+  task adoptConsentGrantAccount when consentGrant.seq > 0 and consentGrantAccount == ""
+    after(1, adoptConsentAccount)
+  action adoptConsentAccount
+    consentGrantAccount = current(me) ? accountFingerprint : ""
+  task clearConsentOnAccount when consentGrant.seq > 0 and consentGrantAccount != "" and accountFingerprint != consentGrantAccount key=accountFingerprint
+    after(1, clearConsent)
+  resource codePlan = meBilling() when access.kind == "admitted" and ownsCode(top(nav).name) as shape MyBilling else empty()
+  resource chatPlan = meBilling() when access.kind == "admitted" and top(nav).name == "chat" as shape MyBilling else empty()
   resource chatHead = chatBot(top(nav).params.botId) when top(nav).name == "chat" and access.kind == "admitted" as shape ChatHeader else empty()
+  resource chatPlaceholder = chatPlaceholder(top(nav).params.botId) when top(nav).name == "chat" and access.kind == "admitted" as shape ChatPlaceholder else empty()
+  derive chatPlaceholderText = chatHead.placeholder != "" ? chatHead.placeholder : (chatPlaceholder.text != "" ? chatPlaceholder.text : t("chat.composer.message"))
   resource docHead = docView(top(nav).params.kind, top(nav).params.id, searchParam(top(nav), "jobId")) when top(nav).name == "docView" and access.kind == "admitted" as shape DocView else empty()
   state docShareError = ""
   state gateDismissed = false
   state gateFailed = false
   mutation gateAgreed as shape Done then afterGateAgree
   mutation gateDeclined as shape Done then afterGateDecline
-  derive showConsentGate = access.kind == "admitted" and gate.consentRequired and not gate.termsRequired and not gateDismissed and not (top(nav).name == "chat" or top(nav).name == "chatConsent" or top(nav).name == "newBot" or top(nav).name == "newBotConsent")
+  derive showConsentGate = access.kind == "admitted" and (gate.consentRequired or gate.transferUpdateRequired) and not gate.termsRequired and not gateDismissed and not (top(nav).name == "chat" or top(nav).name == "chatConsent" or top(nav).name == "newBot" or top(nav).name == "newBotConsent")
   task resetGateDismiss when gate.revision > 0 key=gate.revision
     after(1, resetGate)
   action resetGate
     gateDismissed = false
-  action agreeGate(reference: bool)
+  action agreeGate()
     gateFailed = false
-    send gateAgreed = agreeConsents(reference)
+    send gateAgreed = agreeConsents()
   action afterGateAgree
     match gateAgreed
       case some(r)
@@ -310,6 +405,15 @@ component PushBot
   derive searching = searchTab != "" and searchTab == nav.tab
   action setSearching(v: bool)
     searchTab = v ? nav.tab : ""
+  state drawerOpen = false
+  action openDrawer
+    drawerOpen = true
+  action closeDrawer
+    drawerOpen = false
+  derive homeActive = access.kind == "admitted" and nav.tab == "bots" and top(nav).name == "bots" and not searching
+  derive drawerShown = drawerOpen and homeActive
+  task closeDrawerAway when drawerOpen and not homeActive
+    after(1, closeDrawer)
   state findChat = false
   state findQuery = ""
   state findHit = 0
@@ -432,6 +536,15 @@ component PushBot
     nav = select(nav, name)
   action follow(url: string)
     nav = go(nav, url)
+  action pickDrawerTab(name: string)
+    drawerOpen = false
+    pick(name)
+  action openDrawerConnections
+    drawerOpen = false
+    follow(path("connections"))
+  action openDrawerNewBot
+    drawerOpen = false
+    follow(path("newBot"))
   action back
     nav = back(nav)
   action swap(url: string)
@@ -460,15 +573,15 @@ component PushBot
         if access.kind == "admitted"
           PushDevice(termsRequired=gate.termsRequired, onError=notePushError, onRegistered=clearPushError)
           PurchaseRecovery()
-          column flex=1 min-height=0 position="relative"
+          column flex=1 min-height=0 position="relative" inert=(drawerShown ? true : false)
             for t in nav.tabs key=t.name
               column role="tabpanel" id=`panel-${t.name}` position="absolute" inset=0
                 for e in t.stack key=e.id
-                  column navigationKey=`${e.id}` navigationPresentation=(isCrashReport(e.name) or isBotsSheet(e.name) or isChatSheet(e.name) or isMaterialsSheet(e.name) or isMySheet(e.name) or isCodeSheet(e.name) ? "modal" : "push") navigationSizing="page" navigationBar=(((e.name == "bots" or e.name == "materials") and searching) ? "none" : (e.name == "bots" or e.name == "chat" ? "transparent" : e.name == "notfound" ? "none" : "auto")) navigationDetent=(isCrashReport(e.name) ? "fit-content" : ownsMaterials(e.name) ? materialsDetent(e.name) : ownsChat(e.name) ? chatDetent(e.name, e.params.qs) : ownsMy(e.name) ? myDetent(e.name) : ownsCode(e.name) ? codeDetent(e.name) : botsDetent(e.name)) navigationGrabber="visible" position="absolute" inset=0 display="flex" flex-direction="column"
+                  column navigationKey=`${e.id}` navigationPresentation=(isCrashReport(e.name) or isBotsSheet(e.name) or isChatSheet(e.name) or isMaterialsSheet(e.name) or isMySheet(e.name) or isCodeSheet(e.name) ? "modal" : "push") navigationSizing="page" navigationBar=(((e.name == "bots" or e.name == "materials") and searching) ? "none" : (e.name == "bots" or e.name == "chat" ? "transparent" : (e.name == "notfound" or (e.name == "connectionConsent" and not isConnectionService(e.params.service))) ? "none" : "auto")) navigationDetent=(isCrashReport(e.name) ? "fit-content" : ownsMaterials(e.name) ? materialsDetent(e.name) : ownsChat(e.name) ? chatDetent(e.name, e.params.qs) : ownsMy(e.name) ? myDetent(e.name) : ownsCode(e.name) ? codeDetent(e.name) : botsDetent(e.name)) navigationGrabber="visible" position="absolute" inset=0 display="flex" flex-direction="column"
                     if e.name == "materials" and not searching
                       MaterialsHeader()
                     else if e.name == "bots" and not searching
-                      HomeNativeHeader(label=(me.name != "" ? me.name : t("my.account")), initial=me.initial, onAccount=follow(path("my")), onNew=follow(path("newBot")))
+                      HomeNativeHeader(onOpenMenu=openDrawer, onNew=follow(path("newBot")))
                     else if e.name == "chat" and findChat
                       ChatFindHeader(back=back)
                     else if e.name == "chat"
@@ -518,7 +631,7 @@ component PushBot
                     else if e.name == "codeAttach"
                       ModalTitleHeader(title=t("code.attach.title"), titleId="code-attach-title", closeId="code-attach-close", back=back)
                     else if e.name == "session"
-                      CodeSessionHeader(title=(e.params.sessionId == "new" ? t("code.session.new") : "Code"), back=back)
+                      CodeSessionHeader(title=(e.params.sessionId == "new" ? t("code.session.new") : "Code"), sessionId=e.params.sessionId, menuId=`code-session-menu-${e.id}`, back=back)
                     else if e.name == "applications"
                       TitleHeader(title=t("applications.title"), testId="title-applications")
                     else if e.name == "my"
@@ -541,6 +654,14 @@ component PushBot
                       TitleHeader(title=t("my.vault"), testId="title-my-vault")
                     else if e.name == "connections"
                       TitleHeader(title=t("my.connections"), testId="title-my-connections")
+                    else if e.name == "notionPages"
+                      TitleHeader(title=t("notion.title"), testId="title-notion-pages")
+                    else if e.name == "driveFiles"
+                      TitleHeader(title=t("drive.title"), testId="title-drive-files")
+                    else if e.name == "connectionConsent" and isConnectionService(e.params.service)
+                      TitleHeader(title=consentServiceName(e.params.service), testId="title-connection-consent")
+                    else if e.name == "connectionConsent"
+                      text "" display="none"
                     else if e.name == "deleteAccount"
                       TitleHeader(title=t("my.deleteAccount"), testId="title-my-delete")
                     else if e.name == "terms" and e.params.section == "paidService"
@@ -556,27 +677,23 @@ component PushBot
                     if isCrashReport(e.name)
                       CrashReportSheet(appVersion=crash.appVersion, build=crash.build, osVersion=crash.osVersion, message=crash.message, stackPreview=crash.stackPreview, diagnostics=crash.diagnostics, canSend=crash.canSend, busy=pending(crashSent), notice=crash.notice, send=sendCrash, dismiss=dismissCrash, close=back)
                     else if e.name == "notfound"
-                      column flex=1 min-height=0 align-items="center" justify-content="center" gap=12 padding="0 24px" testId="notfound-screen"
-                        text t("notFound.title") role="heading" aria-level=1 class=h3 color="push.t1" text-align="center" testId="notfound-title"
-                        text t("notFound.body") class=b2 color="push.t3" text-align="center" testId="notfound-body"
-                        button press=goHome min-height=44 padding="8px 20px" border-radius=22 background-color="push.fill" display="flex" align-items="center" justify-content="center" -exact-press-scale=0.97 testId="notfound-home"
-                          text t("notFound.home") class=c1 font-size="0.875rem" line-height="1.5rem" font-weight=700 color="push.t1"
+                      NotFoundScreen(home=goHome)
                     else if ownsChat(e.name)
-                      ChatScreens(route=e.name, botId=e.params.botId, qs=e.params.qs, requestId=e.params.requestId, at=searchParam(e, "at"), sessionChanged=sessionChanged, back=back, open=follow, openCodeSession=openCodeSession, openPlanScreen=openPlanScreen, plan=chatPlan.plan, swap=swap, active=(top(nav).name == e.name), askPush=askPush, pushState=pushPermission.state, pushPrompted=pushPrompted, markPushPrompted=markPushPrompted, onFind=setFinding, finding=findChat, findQuery=findQuery, editFind=editFinding, findWant=findWant, findOrdinal=findOrdinal, findCount=findHitIds.length, findLabel=findLabel, olderFind=olderFinding, newerFind=newerFinding, quickSendSeq=quickSendSeq, quickSendGo=quickSendGo, quickSendBot=quickSendBot, quickSendQs=quickSendQs, noteQuickSend=noteQuickSend, consumeQuickSend=consumeQuickSend)
+                      ChatScreens(route=e.name, botId=e.params.botId, updated=(searchParam(e, "updated") == "1"), qs=e.params.qs, requestId=e.params.requestId, at=searchParam(e, "at"), sessionChanged=sessionChanged, back=back, open=follow, openCodeSession=openCodeSession, openPlanScreen=openPlanScreen, plan=chatPlan.plan, swap=swap, active=(top(nav).name == e.name), askPush=askPush, pushState=pushPermission.state, pushPrompted=pushPrompted, markPushPrompted=markPushPrompted, onFind=setFinding, finding=findChat, findQuery=findQuery, editFind=editFinding, findWant=findWant, findOrdinal=findOrdinal, findCount=findHitIds.length, findLabel=findLabel, olderFind=olderFinding, newerFind=newerFinding, quickSendSeq=quickSendSeq, quickSendGo=quickSendGo, quickSendBot=quickSendBot, quickSendQs=quickSendQs, noteQuickSend=noteQuickSend, consumeQuickSend=consumeQuickSend)
                     else if ownsBots(e.name)
                       BotsScreens(route=e.name, scope=`${e.id}`, botId=e.params.botId, postingId=e.params.postingId, color=e.params.color, sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openApplications=openApplications, recordOutcome=recordOutcome, noteStarted=noteStarted, openBot=openBot, openBotClosingSheet=openBotClosingSheet, toPlan=toPlan, pushState=pushPermission.state, askPush=askPush, organizing=organizingNewBot, setOrganizing=setOrganizingNewBot, onSearch=setSearching)
                     else if ownsCode(e.name)
-                      CodeScreens(route=e.name, scope=`${e.id}`, sessionId=e.params.sessionId, askPush=askPush, plan=codePlan.plan, model=chosenModel(codePicks, e.params.sessionId), sessionModel=chosenModel(codeSessionModels, e.params.sessionId), pickedFiles=chosenPick(codePicked, e.params.sessionId).files, pickedSeq=chosenPick(codePicked, e.params.sessionId).seq, pickFiles=setCodePicked, clearPicked=clearCodePicked, pickModel=setCodeModel, rememberModel=setCodeSessionModel, open=openCode, follow=follow, openPlanScreen=openPlanScreen, swap=swap, back=back)
+                      CodeScreens(route=e.name, scope=`${e.id}`, active=(top(nav).name == e.name), canGoBack=(depth(nav) > 1), sessionId=e.params.sessionId, askPush=askPush, plan=codePlan.plan, model=chosenModel(codePicks, e.params.sessionId), sessionModel=chosenModel(codeSessionModels, e.params.sessionId), pickedFiles=chosenPick(codePicked, e.params.sessionId).files, pickedSeq=chosenPick(codePicked, e.params.sessionId).seq, pickFiles=setCodePicked, clearPicked=clearCodePicked, pickModel=setCodeModel, rememberModel=setCodeSessionModel, open=openCode, follow=follow, openPlanScreen=openPlanScreen, swap=swap, back=back, deleteId=codeDeleteId, deleting=pending(codeDeleted), deleteError=codeDeleteError, deleteRound=codeDeleteRound, remove=deleteCodeSession, clearDeleteError=clearCodeDeleteError, codeListReload=codeListReload, deletedIds=codeDeletedIds, seenList=codeListSeen, markSeen=markCodeListSeen, reloadCodeSessions=reloadCodeSessions, runningHint=searchParam(e, "running") == "1", runningKnown=searchParam(e, "running") != "")
                     else if ownsMaterials(e.name)
                       MaterialsScreens(route=e.name, scope=`${e.id}`, kind=e.params.kind, id=e.params.id, versionId=e.params.versionId, jobId=searchParam(e, "jobId"), sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openInTab=openInTab, onSearch=setSearching, share=shareDoc, shareError=docShareError)
                     else if ownsMy(e.name)
-                      MyScreens(route=e.name, scope=`${e.id}`, section=e.params.section, sessionChanged=sessionChanged, back=back, theme=theme, pickTheme=pickTheme, active=(top(nav).name == e.name), askPush=askPush, pushState=pushPermission.state, pushAskedOK=pushAskedOK, pushAskedFailed=pushAskedFailed, pushAskedPending=pushAskedPending, pushAskedMessage=pushAskedMessage, pushError=pushError, birthDate=birthDate, country=country, siteActions=siteActions.enabled)
+                      MyScreens(route=e.name, scope=`${e.id}`, section=e.params.section, sessionChanged=sessionChanged, back=back, open=follow, theme=theme, pickTheme=pickTheme, active=(top(nav).name == e.name), connectionsBelow=(depth(nav) > 1 ? (match stack(nav).at(depth(nav) - 2) { case some(x) => x.name == "connections", case none => false }) : false), askPush=askPush, pushState=pushPermission.state, pushAskedOK=pushAskedOK, pushAskedFailed=pushAskedFailed, pushAskedPending=pushAskedPending, pushAskedMessage=pushAskedMessage, pushError=pushError, birthDate=birthDate, country=country, siteActions=siteActions.enabled, service=e.params.service, consentOrigin=searchParam(e, "from"), consentOriginPresent=(searchParam(e, "from") == "notionPages" ? stack(nav).map(x => x.name).includes("notionPages") : searchParam(e, "from") == "driveFiles" ? stack(nav).map(x => x.name).includes("driveFiles") : searchParam(e, "from") == "connections" ? stack(nav).map(x => x.name).includes("connections") : false), connectionsPresent=stack(nav).map(x => x.name).includes("connections"), consentGrant=consentGrant, consumedGrant=consumedGrant, consumedGrantSeq=consumedGrantSeq, consumedGrantOrigin=consumedGrantOrigin, consumeConsent=consumeConsent, clearConsumed=clearConsumedGrant, grantConsent=grantConsent, goHome=goHome, swap=swap)
         else if failed(access) and access.kind != "admitted"
           AccessErrorScreen(retry=sessionChanged)
         else if access.kind == "waiting"
-          WaitingScreen(inviteFailed=access.inviteFailed, sessionChanged=sessionChanged)
+          WaitingScreen(inviteFailed=access.inviteFailed, busy=pending(access), sessionChanged=sessionChanged)
         else
-          SignedOutScreen(step=access.step, sessionEndReason=access.sessionEndReason, sessionChanged=sessionChanged, gate=false)
+          SignedOutScreen(step=access.step, sessionEndReason=access.sessionEndReason, sessionChanged=sessionChanged, gate=false, termsVersion=access.termsVersion, language=deviceTime.resolvedLocale)
         row role="tablist" testId="tabs" display=(access.kind == "admitted" and nav.tab == top(nav).name and not searching ? "flex" : "none")
           button role="tab" aria-controls="panel-bots" aria-label=t("tab.chat") aria-selected=(nav.tab == "bots") press=pick("bots") testId="tab-bots" flex=1 min-width=0 display="flex" align-items="center" justify-content="center" -exact-press-scale=0.97 -exact-hit-slop="4px 0px" padding="8px 0" color=(nav.tab == "bots" ? "push.acText" : "push.t1")
             image "assets/icons/tabs/chat.png" selected-image="assets/icons/tabs/chat-fill.png" width=24 height=24 object-fit="contain" aria-hidden=true -exact-tint-color=(nav.tab == "bots" ? "push.acText" : "push.t1") testId="tab-bots-icon"
@@ -586,12 +703,48 @@ component PushBot
             image "assets/icons/tabs/materials.png" selected-image="assets/icons/tabs/materials-fill.png" width=24 height=24 object-fit="contain" aria-hidden=true -exact-tint-color=(nav.tab == "materials" ? "push.acText" : "push.t1") testId="tab-materials-icon"
           button role="tab" aria-controls="panel-my" aria-label=t("tab.my") aria-selected=(nav.tab == "my") press=pick("my") testId="tab-my" flex=1 min-width=0 display="flex" align-items="center" justify-content="center" -exact-press-scale=0.97 -exact-hit-slop="4px 0px" padding="8px 0" color=(nav.tab == "my" ? "push.acText" : "push.t1")
             image "assets/icons/tabs/my.png" selected-image="assets/icons/tabs/my-fill.png" width=24 height=24 object-fit="contain" aria-hidden=true -exact-tint-color=(nav.tab == "my" ? "push.acText" : "push.t1") testId="tab-my-icon"
+      if access.kind == "admitted"
+        button press=closeDrawer aria-label=t("common.close") testId="home-drawer-dim" display=((drawerShown and pageHost.platform != "ios") ? "flex" : "none") position="absolute" inset=0 z-index=40 background-color="push.scrim"
+        column hatch="home-drawer" data-drawer=(drawerOpen ? "open" : "closed") data-home=(homeActive ? "true" : "false") id="home-drawer" testId="home-drawer" position="absolute" left=0 top=0 bottom=0 width="80%" max-width=320 z-index=41 display=((drawerShown or pageHost.platform == "ios") ? "flex" : "none") flex-direction="column" transform=(drawerOpen ? "translateX(0%)" : "translateX(-100%)") pointer-events=(drawerShown ? "auto" : "none") aria-hidden=(drawerShown ? false : true) aria-modal=(drawerShown ? true : false)
+          column hatch="home-drawer" id="home-drawer-bg" flex=1 min-height=0 width="100%" flex-direction="column" overflow="hidden" background-color="push.bg"
+            column id="home-drawer-scrim" width=1 height=1 position="absolute" left=-1 top=0 background-color="push.scrim" aria-hidden=true
+            column flex=1 min-height=0 width="100%" padding-top="calc(var(--exact-safe-area-inset-top) + 8px)"
+              scroll flex=1 min-height=0 width="100%" testId="home-drawer-scroll"
+                column width="100%" display="flex" flex-direction="column" gap=4 padding-bottom=8
+                  button press=closeDrawer hatch="home-drawer" id="home-drawer-chat" aria-label=t("drawer.chat") aria-current="page" testId="home-drawer-chat" appearance="none" display="flex" align-items="center" width="100%" min-height=48 padding=0 background-color="transparent" color="push.acText" text-align="left"
+                    row flex=1 display="flex" align-items="center" gap=12 min-height=48 box-sizing="border-box" margin="0 8px" padding="10px 12px" border-radius=12 background-color="push.fill"
+                      column width=24 height=24 flex-shrink=0 align-items="center" justify-content="center" testId="home-drawer-chat-icon-box"
+                        image "assets/icons/tabs/chat-fill.png" width=24 height=24 object-fit="contain" aria-hidden=true -exact-tint-color="push.acText" testId="home-drawer-chat-icon"
+                      text t("drawer.chat") class=b1 color="push.acText" flex=1 min-width=0 font-size="min(1rem, 28px)" line-height="min(1.5rem, 42px)" testId="home-drawer-chat-label"
+                  button press=pickDrawerTab("code") aria-label=t("tab.code") testId="home-drawer-code" appearance="none" display="flex" align-items="center" width="100%" min-height=48 padding=0 background-color="transparent" color="push.t1" text-align="left"
+                    row flex=1 display="flex" align-items="center" gap=12 min-height=48 box-sizing="border-box" margin="0 8px" padding="10px 12px" border-radius=12 background-color="transparent"
+                      column width=24 height=24 flex-shrink=0 align-items="center" justify-content="center" testId="home-drawer-code-icon-box"
+                        image "assets/icons/tabs/code.png" width=24 height=24 object-fit="contain" aria-hidden=true -exact-tint-color="push.t1" testId="home-drawer-code-icon"
+                      text t("tab.code") class=b1 color="push.t1" flex=1 min-width=0 font-size="min(1rem, 28px)" line-height="min(1.5rem, 42px)" testId="home-drawer-code-label"
+                  button press=pickDrawerTab("materials") aria-label=t("tab.materials") testId="home-drawer-library" appearance="none" display="flex" align-items="center" width="100%" min-height=48 padding=0 background-color="transparent" color="push.t1" text-align="left"
+                    row flex=1 display="flex" align-items="center" gap=12 min-height=48 box-sizing="border-box" margin="0 8px" padding="10px 12px" border-radius=12 background-color="transparent"
+                      column width=24 height=24 flex-shrink=0 align-items="center" justify-content="center" testId="home-drawer-library-icon-box"
+                        image "assets/icons/tabs/materials.png" width=24 height=24 object-fit="contain" aria-hidden=true -exact-tint-color="push.t1" testId="home-drawer-library-icon"
+                      text t("tab.materials") class=b1 color="push.t1" flex=1 min-width=0 font-size="min(1rem, 28px)" line-height="min(1.5rem, 42px)" testId="home-drawer-library-label"
+                  button press=openDrawerConnections aria-label=t("my.connections") testId="home-drawer-connections" appearance="none" display="flex" align-items="center" width="100%" min-height=48 padding=0 background-color="transparent" color="push.t1" text-align="left"
+                    row flex=1 display="flex" align-items="center" gap=12 min-height=48 box-sizing="border-box" margin="0 8px" padding="10px 12px" border-radius=12 background-color="transparent"
+                      column width=24 height=24 flex-shrink=0 align-items="center" justify-content="center" testId="home-drawer-connections-icon-box"
+                        image "symbol:link" font-size=24 color="push.t1" aria-hidden=true testId="home-drawer-connections-icon"
+                      text t("my.connections") class=b1 color="push.t1" flex=1 min-width=0 font-size="min(1rem, 28px)" line-height="min(1.5rem, 42px)" testId="home-drawer-connections-label"
+            row width="100%" box-sizing="border-box" display="flex" align-items="center" justify-content="space-between" flex-wrap="wrap" gap=8 padding="8px 20px calc(var(--exact-safe-area-inset-bottom) + 8px)" testId="home-drawer-footer"
+              button press=pickDrawerTab("my") aria-label=t("tab.my") testId="home-drawer-my" appearance="none" display="flex" align-items="center" gap=8 min-height=44 min-width=0 flex-shrink=0 padding="8px 0" background-color="transparent" color="push.t1" text-align="left"
+                image "assets/icons/tabs/my.png" width=24 height=24 object-fit="contain" aria-hidden=true -exact-tint-color="push.t1" testId="home-drawer-my-icon"
+                text t("tab.my") class=b1 color="push.t1" min-width=0 flex-shrink=0 white-space="nowrap" font-size="min(1rem, 28px)" line-height="min(1.5rem, 42px)" testId="home-drawer-my-label"
+              button press=openDrawerNewBot aria-label=t("drawer.addBot") testId="home-drawer-new-bot" appearance="none" display="flex" align-items="center" justify-content="center" gap=6 min-height=44 min-width=0 flex-shrink=0 padding="8px 14px" border-radius=22 background-color="push.ac" color="push.onFill" text-align="right"
+                image "symbol:plus" font-size=18 color="push.onFill" aria-hidden=true testId="home-drawer-new-bot-icon"
+                text t("drawer.addBot") class=b1 color="push.onFill" min-width=0 flex-shrink=0 white-space="nowrap" font-size="min(1rem, 28px)" line-height="min(1.5rem, 42px)" testId="home-drawer-new-bot-label"
+            button press=closeDrawer hatch="home-drawer" id="home-drawer-close" aria-label=t("common.close") testId="home-drawer-close" appearance="none" width=1 height=1 min-width=1 min-height=1 padding=0 margin=0 border-width=0 background-color="transparent" pointer-events="none" -exact-press-scale=1
       if access.kind == "admitted" and gate.termsRequired and not updateRequired
         column position="absolute" inset=0 z-index=60 display="flex" flex-direction="column" background-color="push.bg"
-          SignedOutScreen(step="terms", sessionEndReason=none, sessionChanged=sessionChanged, gate=true)
+          SignedOutScreen(step="terms", sessionEndReason=none, sessionChanged=sessionChanged, gate=true, termsVersion=access.termsVersion, language=deviceTime.resolvedLocale)
       if showConsentGate and not updateRequired
-        column position="absolute" inset=0 z-index=50 display="flex" flex-direction="column" background-color="push.bg"
-          ConsentView(failed=gateFailed, busy=pending(gateAgreed), agree=agreeGate, decline=declineGate, readMore=openGateTerms)
+        column position="absolute" inset=0 z-index=50 display="flex" flex-direction="column" background-color="push.bg" testId="consent-gate"
+          ConsentView(failed=gateFailed, busy=pending(gateAgreed), updated=gate.transferUpdateRequired, agree=agreeGate, decline=declineGate, readMore=openGateTerms, prefix="gate-")
       A2uiTestHarness()
       if crashToast != ""
         Toast(message=crashToast, dismiss=clearCrashToast, seq=crashToastSeq)

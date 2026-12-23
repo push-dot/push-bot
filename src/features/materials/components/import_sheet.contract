@@ -1,4 +1,4 @@
-use h3 from "../../../theme/tokens.contract"
+use h3, c2 from "../../../theme/tokens.contract"
 use SheetBody from "../../../shared/components/sheet_body.contract"
 
 component ImportSheet
@@ -11,10 +11,12 @@ component ImportSheet
   action makeBot
     open("/materials/create-bot")
   view
-    SheetBody(title=t("materials.import.title"), description="", titleId="import-title", testId="import-sheet", gap=8, page=false, closeId="import-close", close=back, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
-      button press=pickDoc testId="import-file" display="flex" flex-direction="row" align-items="center" min-height=52 padding="0 4px" text-align="left"
-        text t("materials.import.fromFile") class=h3 font-weight=400 flex=1
-        image "symbol:forward-chevron" font-size="1rem" color="push.t3" aria-hidden=true
-      button press=makeBot testId="import-bot" display="flex" flex-direction="row" align-items="center" min-height=52 padding="0 4px" text-align="left" border-top-width=1 border-top-style="solid" border-top-color="push.line"
-        text t("materials.import.fromBot") class=h3 font-weight=400 flex=1
-        image "symbol:forward-chevron" font-size="1rem" color="push.t3" aria-hidden=true
+    SheetBody(title=t("materials.import.title"), description="", titleId="import-title", testId="import-sheet", gap=8, page=false, scrollBody=true, scrollTitle=true, closeId="import-close", close=back, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
+      column
+        button press=pickDoc testId="import-file" display="flex" flex-direction="row" align-items="center" min-height=52 padding="0 4px" text-align="left"
+          text t("materials.import.fromFile") class=h3 font-weight=400 flex=1
+          image "symbol:forward-chevron" font-size="1rem" color="push.t3" aria-hidden=true
+        text t("upload.residentNumberNotice") class=c2 color="push.t3" padding="0 4px" testId="import-notice"
+        button press=makeBot testId="import-bot" display="flex" flex-direction="row" align-items="center" min-height=52 padding="0 4px" text-align="left" border-top-width=1 border-top-style="solid" border-top-color="push.line"
+          text t("materials.import.fromBot") class=h3 font-weight=400 flex=1
+          image "symbol:forward-chevron" font-size="1rem" color="push.t3" aria-hidden=true

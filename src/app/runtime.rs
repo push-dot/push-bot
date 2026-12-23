@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use exact_runner::{Answer, DataError, Dispatch, FailureKind, HostWork, InFlight, Outcome, Request, Store, Target, Value};
 
 use super::flow::{Flow, Reply};
@@ -34,6 +36,7 @@ struct Running {
     source: String,
     held: Option<bool>,
     more: Vec<Request>,
+    stream_fetch: Option<u64>,
 }
 
 pub struct Runtime {
@@ -42,6 +45,7 @@ pub struct Runtime {
     next: u64,
     pulls: Vec<(Target, Option<u64>, BodyCollector)>,
     untagged_reaches_streams: bool,
+    cancelled_streams: HashSet<u64>,
 }
 
 pub fn now(store: &Store) -> f64 {
@@ -62,6 +66,7 @@ impl Runtime {
             next: 0,
             pulls: vec![],
             untagged_reaches_streams: cfg!(target_arch = "wasm32"),
+            cancelled_streams: HashSet::new(),
         }
     }
 
@@ -71,14 +76,24 @@ impl Runtime {
         self
     }
 
-    fn cancel_where(&mut self, gone: impl Fn(&Running) -> bool) {
+    #[cfg(test)]
+    pub fn running_count(&self) -> usize {
+        self.running.len()
+    }
+
+    fn cancel_where(&mut self, gone: impl Fn(&Running) -> bool) -> Vec<u64> {
         let (cancelled, kept): (Vec<Running>, Vec<Running>) = std::mem::take(&mut self.running).into_iter().partition(|r| gone(r));
         self.running = kept;
+        let mut fetches = vec![];
         for mut running in cancelled {
+            if let Some(fetch) = running.stream_fetch {
+                fetches.push(fetch);
+            }
             for waiter in running.task.cancel(&mut self.app) {
                 self.release(waiter, false, None);
             }
         }
+        fetches
     }
 
     fn release(&mut self, id: u64, renewed: bool, failure: Option<ApiFailure>) {
@@ -102,12 +117,18 @@ impl Runtime {
                 self.next += 1;
                 let mut task = Task::boxed(id, flow);
                 let want = task.start(&mut self.app, store, now(store));
+                if matches!(&target, Target::Resource(_)) {
+                    let cancel_target = target.clone();
+                    let cancelled = self.cancel_where(move |running| running.target == cancel_target && running.task.streaming());
+                    self.cancelled_streams.extend(cancelled);
+                }
                 self.running.push(Running {
                     target,
                     task,
                     source: source.into(),
                     held: None,
                     more: vec![],
+                    stream_fetch: None,
                 });
                 self.answer(id, store, want, shape)?
                     .ok_or_else(|| DataError::Unavailable("a call with nothing to ask".into()))
@@ -127,6 +148,7 @@ impl Runtime {
             }
             Want::Stream(request) => {
                 running.held = None;
+                running.stream_fetch = request.fetch;
                 Ok(Some(Answer::stream(request)))
             }
             Want::Emit(reply) => {
@@ -171,6 +193,9 @@ impl Runtime {
         outcome: Outcome,
         shape: impl Fn(&str, Reply) -> Result<Value, DataError>,
     ) -> Result<Option<Answer>, DataError> {
+        if fetch.is_some_and(|fetch| self.cancelled_streams.contains(&fetch)) {
+            return Ok(None);
+        }
         let outcome = match self.collect(target, fetch, outcome) {
             Collecting::Ask(request) => return Ok(Some(Answer::Later(request))),
             Collecting::Dropped => return Ok(None),
@@ -288,8 +313,12 @@ impl Runtime {
     }
 
     pub fn forgotten(&mut self, in_flight: &[InFlight<'_>], kept: impl Fn(&Target) -> bool) {
+        self.forgotten_where(in_flight, |target, _| kept(target));
+    }
+
+    pub fn forgotten_where(&mut self, in_flight: &[InFlight<'_>], keep: impl Fn(&Target, &str) -> bool) {
         let asked = |r: &Running, f: &InFlight<'_>| f.target == r.target && (f.fetch.is_some_and(|x| r.task.owns(x)) || f.continuation == Some(r.task.id()));
-        let live = |r: &Running| kept(&r.target) || in_flight.iter().any(|f| asked(r, f));
+        let live = |r: &Running| keep(&r.target, &r.source) || in_flight.iter().any(|f| asked(r, f));
         let gone: Vec<u64> = self.running.iter().filter(|r| !live(r)).map(|r| r.task.id()).collect();
         self.cancel_where(|r| gone.contains(&r.task.id()));
     }

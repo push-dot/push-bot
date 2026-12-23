@@ -1,11 +1,11 @@
 fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
 stored pushPrompted true
 answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [], "careerDrafts": []}
-answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" with 200 {"data": {"referenceData": true, "updatedAt": null, "terms": {"version": "1.3", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x", "marketing": false, "marketingAt": null}}}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" with 200 {"data": {"aiTransfer": {"version": "2.0", "at": "2026-12-21T00:00:00Z", "aiTransferValid": true}, "updatedAt": null, "terms": {"version": "1.3", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x", "marketing": false, "marketingAt": null}}}
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true, "source": null, "sourceBundleId": null}}
 answer source getDetails with [{"itemId": "push.bot.ultra.monthly", "title": "ULTRA", "price": {"currency": "KRW", "value": "149000"}, "type": "subscription", "description": "", "iconURLs": [], "subscriptionPeriod": "P1M", "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "₩149,000", "familyShareable": false, "apple": null, "android": null}, {"itemId": "push.bot.pro.monthly", "title": "PRO", "price": {"currency": "KRW", "value": "44000"}, "type": "subscription", "description": "", "iconURLs": [], "subscriptionPeriod": "P1M", "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "₩44,000", "familyShareable": false, "apple": null, "android": null}, {"itemId": "push.bot.credits.topup", "title": "크레딧 1,500", "price": {"currency": "KRW", "value": "14000"}, "type": "product", "description": "", "iconURLs": [], "subscriptionPeriod": null, "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "₩14,000", "familyShareable": false, "apple": null, "android": null}]
 answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-answer source meBilling with {"plan": "FREE", "hasUsage": true, "percent": 0, "percentText": "0%", "amountText": "0 / 600 크레딧", "planLine": "FREE · 이번 달", "refill": "", "topupText": "", "open": true, "bots": [], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
+answer source meBilling with {"loaded": true, "plan": "FREE", "hasUsage": true, "percent": 0, "percentText": "0%", "amountText": "0 / 600 크레딧", "planLine": "FREE · 이번 달", "refill": "", "topupText": "", "open": true, "bots": [], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1" with 200 {"data": {"id": "b1", "kind": "push", "displayName": "Push Bot", "companyName": "", "color": null, "postingId": null, "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": null, "unread": false, "activity": null, "outcome": null, "posting": null, "fit": null}}
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [], "page": {"nextCursor": null, "hasMore": false}, "live": null}
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/bookmarks" with 200 {"data": []}
@@ -46,7 +46,7 @@ test "quick chips that work without the recruiting app open their body on the fi
   clock data
   clock settle
   expect tree has "quick-sheet"
-  expect tree has "qs-body"
+  expect tree has "quick-sheet-scroll"
   expect tree has "qs-url"
   expect tree has "qs-go"
   back
@@ -56,7 +56,7 @@ test "quick chips that work without the recruiting app open their body on the fi
   clock data
   clock settle
   expect tree has "quick-sheet"
-  expect tree has "qs-body"
+  expect tree has "quick-sheet-scroll"
   expect tree has "qs-custom"
   expect tree has "qs-go"
   back
@@ -66,7 +66,7 @@ test "quick chips that work without the recruiting app open their body on the fi
   clock data
   clock settle
   expect tree has "quick-sheet"
-  expect tree has "qs-body"
+  expect tree has "quick-sheet-scroll"
   expect tree has "qs-custom"
   expect tree has "qs-go"
 
@@ -90,3 +90,15 @@ test "qs-go on the link sheet posts messages stream on the real web build"
   clock data
   clock settle
   expect text "user-local-1" == "https://toss.im/jobs/1 공⁠고⁠에 맞⁠춰 기⁠본 프⁠로⁠필⁠을 고⁠쳐 주⁠세⁠요"
+
+test "the quick sheet option switch uses the accent colour when on"
+  size 440x956
+  prefer color-scheme light
+  at "/bots/b1/quick/match"
+  clock data
+  clock settle
+  expect tree has "qs-option"
+  expect sample "qs-option" at 5 15 == "#5B4CF0" within 2
+  tap "qs-option"
+  clock settle
+  expect sample "qs-option" at 5 15 == "#FFFFFF" within 2

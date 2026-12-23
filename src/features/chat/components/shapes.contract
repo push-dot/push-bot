@@ -82,6 +82,13 @@ shape ToolRow
   summary: string
   line: string
 
+shape UnreadFile
+  id: string
+  title: string
+  reason: string
+  notice: bool
+  updated: bool
+
 shape ChatRow
   id: string
   messageId: string
@@ -89,6 +96,8 @@ shape ChatRow
   text: string
   errorCode: string
   retryable: bool
+  retry: bool
+  retryTurn: string
   blocks: Block[]
   paragraphs: Block[][]
   sources: SourceLink[]
@@ -103,6 +112,7 @@ shape ChatRow
   evidence: option<EvidenceDraftView>
   undo: string
   label: string
+  files: UnreadFile[]
   sessionId: string
   codeStatus: string
   repoLabel: string
@@ -128,7 +138,18 @@ shape ChatView
   consent: bool
   awaiting: bool
   creditsOut: bool
+  creditsHeld: bool
   failed: bool
+  unaccepted: bool
+  acceptInMs: number
+  retrying: bool
+  rereadMs: number
+  rereadKey: number
+  diagnosticsPending: bool
+  lastEventAt: number
+  lastByteAt: number
+  byteSeq: number
+  eventSeq: number
 
 shape OlderView
   rows: ChatRow[]
@@ -149,6 +170,9 @@ shape ChatHeader
   clearTitle: string
   deleteTitle: string
   greeting: string
+
+shape ChatPlaceholder
+  text: string
 
 shape Match
   messageId: string
@@ -176,6 +200,7 @@ shape ReportReply
 
 shape ConsentState
   off: bool
+  updated: bool
 
 shape CreditBanner
   spent: bool
@@ -235,6 +260,7 @@ shape PickRow
   id: string
   title: string
   meta: string
+  notice: string
 
 shape PickSection
   title: string

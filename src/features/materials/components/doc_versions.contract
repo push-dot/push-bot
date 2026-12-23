@@ -118,7 +118,7 @@ component DocRestoreSheet
     if match restored { case some(r) => r.ok, case none => false }
       open(path("docView", "document", id))
   view
-    SheetBody(title=t("materials.restore.title"), description="", titleId="restore-title", testId="restore-sheet", gap=14, page=false, closeId="", close=back, actionLabel=t("materials.restore.confirm"), action=restore, actionId="restore-confirm", actionDisabled=pending(restored), secondaryLabel=t("common.cancel"), secondary=back, secondaryId="restore-cancel", secondaryDisabled=false, slimAction=false, actionTone="brand")
+    SheetBody(title=t("materials.restore.title"), description="", titleId="restore-title", testId="restore-sheet", gap=14, page=false, scrollBody=true, scrollTitle=true, closeId="", close=back, actionLabel=t("materials.restore.confirm"), action=restore, actionId="restore-confirm", actionDisabled=pending(restored), secondaryLabel=t("common.cancel"), secondary=back, secondaryId="restore-cancel", secondaryDisabled=false, slimAction=false, actionTone="brand")
       text t("materials.restore.body") class=b2 color="push.t2" text-align="center" testId="restore-body"
       if failedRestore
         text (errorText != "" ? errorText : t("materials.restore.failed")) class=c1 color="push.red" role="alert" text-align="center" testId="restore-error"

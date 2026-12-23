@@ -1,0 +1,527 @@
+use b1, b2, c1, c2, h3, headerEdge, radiusCard, radiusPill from "../../../theme/tokens.contract"
+use Toast from "../../../shared/components/toast.contract"
+use Reply, ConnectionGrant, ConnectionGrantUse from "./shapes.contract"
+use NotionConnection from "./connections.contract"
+
+shape NotionPageRow
+  key: string
+  id: string
+  title: string
+  untitled: bool
+  edited: string
+  lastEditedAt: string
+  picked: bool
+  sourceId: string
+  url: string
+
+shape NotionSearchReply
+  ok: bool
+  error: string
+  reconnect: bool
+  toConnections: bool
+  seq: number
+  stale: bool
+  append: bool
+  pages: NotionPageRow[]
+  hasMore: bool
+  nextCursor: string
+
+shape NotionSaveReply
+  ok: bool
+  error: string
+  reconnect: bool
+  toConnections: bool
+  tooMany: bool
+  pageIds: string[]
+
+shape NotionImportRow
+  pageId: string
+  ok: bool
+  error: string
+  reconnect: bool
+  toConnections: bool
+  skipped: bool
+  sourceId: string
+  title: string
+  text: string
+  key: string
+
+shape NotionKey
+  pageId: string
+  key: string
+
+fn emptyRow(): NotionPageRow = NotionPageRow(key="", id="", title="", untitled=false, edited="", lastEditedAt="", picked=false, sourceId="", url="")
+fn rowOf(rows: NotionPageRow[], id: string): NotionPageRow = match first(rows.filter(r => r.id == id)) { case some(r) => r, case none => emptyRow() }
+fn keyOf(rows: NotionPageRow[], id: string): string = rowOf(rows, id).key
+fn unimported(rows: NotionPageRow[], id: string): bool = match first(rows.filter(r => r.id == id)) { case some(r) => r.sourceId == "", case none => false }
+fn keyFor(keys: NotionKey[], id: string): string = match first(keys.filter(k => k.pageId == id)) { case some(k) => k.key, case none => "" }
+fn resultFor(results: NotionImportRow[], id: string): NotionImportRow = match first(results.filter(r => r.pageId == id)) { case some(r) => r, case none => NotionImportRow(pageId="", ok=false, error="", reconnect=false, toConnections=false, skipped=false, sourceId="", title="", text="", key="") }
+fn mergeKeys(keys: NotionKey[], rows: NotionImportRow[]): NotionKey[] = keys.filter(k => not rows.map(r => r.pageId).includes(k.pageId)).concat(rows.filter(r => r.key != "").map(r => NotionKey(pageId=r.pageId, key=r.key)))
+fn mergeResults(old: NotionImportRow[], rows: NotionImportRow[]): NotionImportRow[] = old.filter(r => not rows.map(n => n.pageId).includes(r.pageId)).concat(rows)
+fn mergeRows(old: NotionPageRow[], rows: NotionPageRow[]): NotionPageRow[] = old.filter(r => not rows.map(x => x.key).includes(r.key)).concat(rows)
+fn applyResults(rows: NotionPageRow[], results: NotionImportRow[]): NotionPageRow[] = rows.map(row => match first(results.filter(r => r.pageId == row.id)) { case some(r) => r.ok ? NotionPageRow(row, sourceId=r.sourceId, title=(r.title != "" ? r.title : row.title)) : row, case none => row })
+
+component NotionPageRowView
+  props
+    r: NotionPageRow
+    scope: string
+    checked: bool
+    disabled: bool
+    imported: bool
+    importing: bool
+    failed: bool
+    failedText: string
+    toggle: action
+    retry: action
+    reimport: action
+    askDelete: action
+  view
+    column display="flex" flex-direction="column"
+      row display="flex" align-items="center" gap=4 padding="0 12px 0 0"
+        button press=toggle disabled=disabled role="checkbox" aria-checked=checked aria-label=r.title testId=`notion-page-${r.id}` display="flex" flex-direction="row" align-items="center" gap=12 flex=1 min-width=0 min-height=68 padding="10px 8px 10px 20px" box-sizing="border-box" text-align="left"
+          column flex=1 min-width=0 gap=2
+            text r.title class=b1 font-weight=600 line-height="1.3125rem" color=(r.untitled ? "push.t3" : "push.t1") testId=`notion-title-${r.id}`
+            if r.edited != ""
+              text r.edited class=c1 color="push.t3" testId=`notion-edited-${r.id}`
+          if importing
+            text t("notion.importing") class=c1 color="push.t3" testId=`notion-status-${r.id}`
+          else if failed
+            text (failedText != "" ? failedText : t("notion.importFailedShort")) class=c1 color="push.red" testId=`notion-status-${r.id}`
+          else if imported
+            text t("notion.imported") class=c1 color="push.t3" testId=`notion-status-${r.id}`
+          row min-height=34 padding="0 13px" border-radius=17 align-items="center" background-color=(checked ? "push.fill2" : "push.fill")
+            text (checked ? t("chat.pick.selected") : t("chat.pick.select")) class=c1 font-weight=700 color="push.t1"
+        if imported
+          button popovertarget=`notion-menu-${scope}-${r.id}` aria-label=t("notion.menu") testId=`notion-menu-${r.id}` width=44 height=44 display="flex" align-items="center" justify-content="center" flex-shrink=0
+            image "symbol:ellipsis" font-size=18 color="push.t2" aria-hidden=true
+          column id=`notion-menu-${scope}-${r.id}` popover="auto" role="menu" aria-label=t("notion.menu")
+            button role="menuitem" press=reimport popovertarget=`notion-menu-${scope}-${r.id}` popovertargetaction="hide" testId=`notion-reimport-${r.id}`
+              text t("notion.reimport")
+            button role="menuitem" press=askDelete popovertarget=`notion-menu-${scope}-${r.id}` popovertargetaction="hide" testId=`notion-delete-${r.id}`
+              text t("notion.delete")
+      if failed and failedText == ""
+        button press=retry testId=`notion-retry-${r.id}` min-height=44 margin="0 0 8px 20px" padding="8px 14px" background-color="push.fill" border-radius=16 align-self="flex-start"
+          text t("common.retry") class=c1 font-weight=700 color="push.t1"
+
+component NotionPagesScreen
+  props
+    scope: string
+    back: action
+    active: bool
+    open: action
+    connectionsBelow: bool
+    consentGrant: ConnectionGrant
+    consumedGrant: ConnectionGrantUse
+    consumedGrantSeq: number
+    consumedGrantOrigin: string
+    consumeConsent: action
+    clearConsumed: action
+  state text = ""
+  state q = ""
+  state rows: NotionPageRow[] = []
+  state kept: NotionPageRow[] = []
+  state cursor = ""
+  state hasMore = false
+  state loaded = false
+  state failed = false
+  state errorText = ""
+  state reconnect = false
+  state reconnectMessage = ""
+  state toConnections = false
+  state consentRequired = false
+  state consentReview = false
+  state selected: string[] = []
+  state unpicked: string[] = []
+  state keys: NotionKey[] = []
+  state results: NotionImportRow[] = []
+  state queue: string[] = []
+  state importing = ""
+  state running = false
+  state saveDone = false
+  state serverIds: string[] = []
+  state idsOverridden = false
+  state limitHit = false
+  state toast = ""
+  state deleteId = ""
+  resource integration = notionIntegration() as shape NotionConnection else empty()
+  mutation found as shape NotionSearchReply then afterSearch
+  mutation saved as shape NotionSaveReply then afterSaved
+  mutation imported as shape NotionImportRow then afterImported
+  mutation removed as shape Reply then afterRemoved
+  mutation linked as shape Reply then afterLinked
+  derive serverPageIds = idsOverridden ? serverIds : integration.pageIds
+  derive serverKeys = serverPageIds.map(id => id.replaceAll("-", "").toLowerCase())
+  derive autoPicked = kept.filter(r => (r.picked or r.sourceId != "") and not unpicked.includes(r.key)).map(r => r.id)
+  derive checked = selected.concat(autoPicked.filter(id => not selected.includes(id)))
+  derive toImportIds = checked.filter(id => unimported(kept, id))
+  derive newIds = toImportIds.filter(id => not serverKeys.includes(keyOf(kept, id)))
+  derive removedIds = kept.filter(r => unpicked.includes(r.key) and r.sourceId == "").map(r => r.id)
+  derive existingCount = serverPageIds.length
+  derive limitReached = limitHit or existingCount + newIds.length >= 100
+  derive overLimit = existingCount + newIds.length > 100
+  derive canImport = toImportIds.length > 0 and not running and not pending(saved) and not pending(imported) and not overLimit
+  derive searchFailure = failed(found)
+  task debounce key=text
+    after(300, commit)
+  task adoptIds when integration.pageIds.length > 0 and not idsOverridden key=integration.pageIds.length
+    after(1, adoptIds)
+  task nextImport when running and saveDone and importing == "" and queue.length > 0
+    after(1, startNext)
+  task saveFailure when failed(saved)
+    after(1, saveFailedNow)
+  task importFailure when failed(imported)
+    after(1, importFailedNow)
+  task removeFailure when failed(removed)
+    after(1, removeFailedNow)
+  task consumeGrant when active and consentGrant.seq > 0 and consentGrant.origin == "notionPages" key=consentGrant.seq
+    after(1, consumeConsentGrant)
+  task applyConsumed when consumedGrantOrigin == "notionPages" key=consumedGrantSeq
+    after(1, applyConsumedGrant)
+  action consumeConsentGrant
+    consumeConsent(consentGrant.service, "notionPages")
+  action applyConsumedGrant
+    if consumedGrant.ok
+      refresh integration
+      commit()
+    clearConsumed()
+  action openConsent
+    open(path("connectionConsent", "notion") + "?from=notionPages")
+  action adoptIds
+    serverIds = integration.pageIds
+  action editSearch(v: string)
+    text = v
+  action commit
+    q = text.trim()
+    cursor = ""
+    hasMore = false
+    rows = []
+    loaded = false
+    failed = false
+    errorText = ""
+    reconnect = false
+    reconnectMessage = ""
+    toConnections = false
+    consentRequired = false
+    consentReview = false
+    limitHit = false
+    results = []
+    send found = notionSearch(text.trim(), "", false)
+  action toggle(id: string, key: string)
+    if checked.includes(id)
+      selected = selected.filter(x => x != id)
+      if autoPicked.includes(id)
+        unpicked = unpicked.concat([key])
+    else
+      selected = selected.concat([id])
+      kept = mergeRows(kept, rows.filter(r => r.id == id))
+      unpicked = unpicked.filter(k => k != key)
+  action loadMore
+    if loaded and hasMore and cursor != "" and not pending(found)
+      send found = notionSearch(q, cursor, true)
+  action retry
+    commit()
+  action backToConnections
+    refresh integration
+    if connectionsBelow
+      back()
+    else
+      open(path("connections"))
+  action reconnectNow
+    if not pending(linked)
+      send linked = notionConnect()
+  action afterLinked
+    match linked
+      case some(r)
+        if r.ok
+          reconnect = false
+          reconnectMessage = ""
+          commit()
+        else if r.error == t("connections.consentNeeded")
+          consentReview = true
+          consentRequired = false
+          loaded = true
+          failed = true
+          errorText = r.error
+        else if r.error == t("connections.consentRequired")
+          consentRequired = true
+          consentReview = false
+          loaded = true
+          failed = true
+          errorText = r.error
+        else if r.error != ""
+          toast = r.error
+      case none
+        toast = toast
+  action afterSearch
+    match found
+      case some(r)
+        if not r.stale
+          if r.error == t("connections.consentNeeded")
+            loaded = true
+            failed = true
+            errorText = r.error
+            reconnect = false
+            toConnections = false
+            consentReview = true
+            consentRequired = false
+          else if r.error == t("connections.consentRequired")
+            loaded = true
+            failed = true
+            errorText = r.error
+            reconnect = false
+            toConnections = false
+            consentRequired = true
+            consentReview = false
+          else if r.toConnections
+            loaded = true
+            failed = true
+            errorText = r.error
+            reconnect = false
+            toConnections = true
+          else if r.ok
+            if r.append
+              rows = rows.concat(r.pages.filter(p => not rows.map(x => x.key).includes(p.key)))
+            else
+              rows = r.pages
+            kept = mergeRows(kept, r.pages.filter(p => p.picked or p.sourceId != "" or selected.includes(p.id) or unpicked.includes(p.key)))
+            cursor = r.nextCursor
+            hasMore = r.hasMore
+            loaded = true
+            failed = false
+          else if r.append
+            toast = r.error
+            reconnect = r.reconnect
+            if r.reconnect
+              reconnectMessage = r.error
+          else
+            loaded = true
+            failed = true
+            errorText = r.error
+            reconnect = r.reconnect
+            if r.reconnect
+              reconnectMessage = r.error
+      case none
+        loaded = loaded
+  action importPicked
+    if canImport
+      running = true
+      saveDone = false
+      limitHit = false
+      results = []
+      queue = toImportIds
+      send saved = notionSavePages(toImportIds, removedIds)
+  action startNext
+    match first(queue)
+      case some(id)
+        queue = queue.slice(1)
+        importing = id
+        send imported = notionImportPage(id, keyFor(keys, id))
+      case none
+        finishImport(results)
+  action finishImport(done: NotionImportRow[])
+    running = false
+    importing = ""
+    if done.filter(r => r.error == t("connections.consentNeeded")).length > 0
+      toast = t("connections.consentNeeded")
+    else if done.filter(r => r.error == t("connections.consentRequired")).length > 0
+      toast = t("connections.consentRequired")
+    else if done.length > 0
+      if done.filter(r => not r.ok).length > 0
+        toast = t("notion.importResult", success=done.filter(r => r.ok).length, failed=done.filter(r => not r.ok).length)
+      else
+        toast = t("notion.importDone", success=done.length)
+  action afterSaved
+    match saved
+      case some(r)
+        if r.ok
+          serverIds = r.pageIds
+          idsOverridden = true
+          saveDone = true
+        else
+          running = false
+          saveDone = false
+          queue = []
+          if r.error == t("connections.consentNeeded")
+            consentReview = true
+            consentRequired = false
+            failed = true
+            errorText = r.error
+          else if r.error == t("connections.consentRequired")
+            consentRequired = true
+            consentReview = false
+            failed = true
+            errorText = r.error
+          else if r.reconnect
+            reconnect = true
+            reconnectMessage = r.error
+            toast = r.error
+          else if r.toConnections
+            toConnections = true
+            failed = true
+            errorText = r.error
+          else
+            if r.tooMany
+              limitHit = true
+            if r.error != ""
+              toast = r.error
+      case none
+        running = false
+        saveDone = false
+        queue = []
+  action afterImported
+    match imported
+      case some(r)
+        importing = ""
+        if r.skipped
+          running = false
+          queue = []
+          toast = t("notion.alreadyImporting")
+        else
+          keys = mergeKeys(keys, [r])
+          results = mergeResults(results, [r])
+          rows = applyResults(rows, [r])
+          kept = applyResults(kept, [r])
+        if r.skipped
+          running = false
+        else if r.error == t("connections.consentNeeded")
+          consentReview = true
+          consentRequired = false
+          queue = []
+          running = false
+          toast = t("connections.consentNeeded")
+        else if r.error == t("connections.consentRequired")
+          consentRequired = true
+          consentReview = false
+          queue = []
+          running = false
+          toast = t("connections.consentRequired")
+        else if r.reconnect
+          reconnect = true
+          reconnectMessage = r.error
+          toast = r.error
+          queue = []
+          running = false
+        else if r.toConnections
+          toConnections = true
+          failed = true
+          errorText = r.error
+          queue = []
+          running = false
+        else if queue.length == 0
+          finishImport(mergeResults(results, [r]))
+      case none
+        importing = ""
+        if queue.length == 0
+          finishImport(results)
+  action retryImport(id: string)
+    if not running and not pending(imported)
+      running = true
+      queue = []
+      results = results.filter(r => r.pageId != id)
+      importing = id
+      send imported = notionImportPage(id, keyFor(keys, id))
+  action reimport(id: string)
+    if not running and not pending(imported)
+      running = true
+      queue = []
+      results = results.filter(r => r.pageId != id)
+      importing = id
+      send imported = notionImportPage(id, "")
+  action askDelete(id: string)
+    deleteId = id
+    showModal(`notion-delete-${scope}`)
+  action confirmDelete
+    if deleteId != "" and not pending(removed)
+      send removed = notionDeletePage(deleteId)
+  action afterRemoved
+    match removed
+      case some(r)
+        if r.ok
+          rows = rows.map(row => row.id == deleteId ? NotionPageRow(row, picked=false, sourceId="") : row)
+          kept = kept.map(row => row.id == deleteId ? NotionPageRow(row, picked=false, sourceId="") : row)
+          serverIds = serverPageIds.filter(id => id.replaceAll("-", "").toLowerCase() != deleteId.replaceAll("-", "").toLowerCase())
+          idsOverridden = true
+          selected = selected.filter(id => id != deleteId)
+          unpicked = unpicked.filter(k => k != deleteId.replaceAll("-", "").toLowerCase())
+          toast = t("notion.deleted")
+        else if r.error != ""
+          toast = r.error
+      case none
+        toast = toast
+  action saveFailedNow
+    running = false
+    saveDone = false
+    queue = []
+    importing = ""
+    toast = t("my.notion.importFailed")
+  action importFailedNow
+    if importing != ""
+      results = mergeResults(results, [NotionImportRow(pageId=importing, ok=false, error=t("my.notion.importFailed"), reconnect=false, toConnections=false, skipped=false, sourceId="", title="", text="", key=keyFor(keys, importing))])
+    importing = ""
+    running = false
+    saveDone = false
+    queue = []
+    toast = t("my.notion.importFailed")
+  action removeFailedNow
+    toast = t("my.notion.deleteFailed")
+  action hideToast
+    toast = ""
+  view
+    column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" accent-color="push.ac"
+      if toast != ""
+        Toast(message=toast, dismiss=hideToast, seq=0)
+      row align-items="center" gap=8 height=52 margin="8px 20px" padding="0 16px" border-radius=26 background-color="push.fill" box-sizing="border-box"
+        image "symbol:search" font-size=17 color="push.t3" aria-hidden=true
+        input id="notion-search" type="search" value=text input=editSearch placeholder=t("notion.searchPlaceholder") aria-label=t("notion.searchPlaceholder") maxlength=200 testId="notion-search" flex=1 min-width=0 border="none" background-color="transparent" class=b1 color="push.t1"
+      if reconnect and reconnectMessage != ""
+        row display="flex" align-items="center" gap=8 margin="0 20px 8px" padding="10px 12px" background-color="push.fill" class=radiusCard
+          text reconnectMessage class=c1 color="push.t2" flex=1 min-width=0 testId="notion-reconnect-message"
+          button press=reconnectNow disabled=pending(linked) testId="notion-reconnect" padding="8px 12px" background-color="push.fill2" border-radius=16 flex-shrink=0
+            text t("connections.reconnect") class=c1 font-weight=700 color="push.t1"
+      if failed or searchFailure
+        column flex=1 align-items="center" justify-content="center" gap=12 padding="40px 24px"
+          text (searchFailure ? t("my.notion.searchFailed") : errorText) class=b1 color="push.t2" text-align="center" testId="notion-search-error"
+          if consentReview
+            button press=openConsent testId="notion-consent-review" padding="8px 16px" background-color="push.fill" border-radius=16
+              text t("connections.consentReview") class=c1 font-weight=700 color="push.t1"
+          else if toConnections
+            button press=backToConnections testId="notion-back-connections" padding="8px 16px" background-color="push.fill" border-radius=16
+              text t("notion.backToConnections") class=c1 font-weight=700 color="push.t1"
+          else if not consentRequired
+            button press=retry testId="notion-search-retry" padding="8px 16px" background-color="push.fill" border-radius=16
+              text t("common.retry") class=c1 font-weight=700 color="push.t1"
+      else if not loaded
+        column flex=1 align-items="center" justify-content="center" padding="40px 24px" testId="notion-loading"
+          progress aria-label=t("common.loading")
+      else if rows.length == 0
+        if q == ""
+          column flex=1 align-items="center" justify-content="center" gap=12 padding="40px 24px" testId="notion-empty-pages"
+            text t("notion.noPages") class=b1 color="push.t2" text-align="center"
+            text t("notion.noPagesBody") class=c1 color="push.t3" text-align="center"
+            button press=reconnectNow disabled=pending(linked) testId="notion-empty-reconnect" padding="8px 16px" background-color="push.fill" border-radius=16
+              text t("connections.reconnect") class=c1 font-weight=700 color="push.t1"
+        else
+          column flex=1 align-items="center" justify-content="center" gap=12 padding="40px 24px" testId="notion-empty-results"
+            text t("notion.noResults") class=b1 color="push.t2" text-align="center"
+      else
+        list id="notion-pages" virtualized=true appearance="none" flex=1 min-height=0 estimated-item-height=76 class=headerEdge testId="notion-pages" reachend=loadMore
+          for r in rows key=r.id
+            NotionPageRowView(r=r, scope=scope, checked=checked.includes(r.id), disabled=(limitReached and not checked.includes(r.id)), imported=(r.sourceId != ""), importing=(importing == r.id), failed=(importing != r.id and resultFor(results, r.id).pageId != "" and not resultFor(results, r.id).ok), failedText=(resultFor(results, r.id).error == t("connections.consentRequired") ? t("connections.consentRequired") : resultFor(results, r.id).error == t("connections.consentNeeded") ? t("connections.consentNeeded") : ""), toggle=toggle(r.id, r.key), retry=retryImport(r.id), reimport=reimport(r.id), askDelete=askDelete(r.id))
+          if pending(found) and loaded
+            text t("common.loading") role="status" class=c1 color="push.t3" padding=12 testId="notion-paging"
+          if limitReached
+            text t("notion.limitReached") class=c1 color="push.t3" padding="12px 20px" testId="notion-limit"
+      if consentReview and not failed
+        row display="flex" align-items="center" gap=8 margin="0 20px 8px" padding="10px 12px" background-color="push.fill" class=radiusCard
+          text t("connections.consentNeeded") class=c1 color="push.t2" flex=1 min-width=0 testId="notion-consent-needed"
+          button press=openConsent testId="notion-consent-review" padding="8px 12px" background-color="push.fill2" border-radius=16 flex-shrink=0
+            text t("connections.consentReview") class=c1 font-weight=700 color="push.t1"
+      row display="flex" align-items="center" padding="12px 20px" background-color="push.bg"
+        button press=importPicked disabled=(not canImport) testId="notion-import" display="flex" align-items="center" justify-content="center" min-height=52 flex=1 class=radiusCard background-color="push.ac" opacity=(canImport ? 1 : 0.4)
+          text t("notion.importCount", count=toImportIds.length) class=b1 font-weight=700 color="push.onFill"
+      dialog id=`notion-delete-${scope}` role="alertdialog" aria-label=t("notion.deleteTitle")
+        text t("notion.deleteBody") testId="notion-delete-body"
+        button press=confirmDelete destructive=true commandfor=`notion-delete-${scope}` command="close" testId="notion-delete-confirm"
+          text t("notion.deleteConfirm")
+        button commandfor=`notion-delete-${scope}` command="close" testId="notion-delete-cancel"
+          text t("common.cancel")

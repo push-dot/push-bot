@@ -10,9 +10,9 @@ component NewBotConsent
     open: action
   state failed = false
   mutation created as shape CreateReply then afterCreate
-  action agree(reference: bool)
+  action agree()
     failed = false
-    send created = createBotConsented(postingId, color, reference)
+    send created = createBotConsented(postingId, color)
   action afterCreate
     match created
       case some(r)
@@ -27,4 +27,4 @@ component NewBotConsent
   action readMore
     open(path("terms", "privacyConsent"))
   view
-    ConsentView(failed=failed, busy=pending(created), agree=agree, decline=back, readMore=readMore)
+    ConsentView(failed=failed, busy=pending(created), updated=false, agree=agree, decline=back, readMore=readMore, prefix="")

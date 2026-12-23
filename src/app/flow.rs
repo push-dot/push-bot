@@ -17,6 +17,7 @@ pub enum Got {
     Access(Option<String>),
     Message(exact_runner::Message),
     Ended(exact_runner::Outcome),
+    Silent,
     Settled,
 }
 
@@ -29,6 +30,7 @@ pub enum Need {
     Native(exact_runner::Request),
     Token(bool),
     Stream(exact_runner::Request),
+    StreamTimed(exact_runner::Request, f64),
     Await(u64),
     Read(u64),
     Freeze,
@@ -50,7 +52,7 @@ pub struct PhoneReply {
 pub enum Reply {
     Access(Result<Access, ApiFailure>),
     Phone(PhoneReply),
-    Agreed { ok: bool, message: String },
+    Agreed { ok: bool, message: String, retry: bool },
     SignedOut,
     Registered(Result<String, ApiFailure>),
     Released(Option<String>),
@@ -64,6 +66,7 @@ pub enum Next {
     Need(Need),
     Emit(Reply),
     Done(Reply),
+    Halt(Reply),
 }
 
 pub trait Flow: Send {

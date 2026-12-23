@@ -31,9 +31,11 @@ pub const RUST_SOURCES: &[&str] = &[
     "linkPhone",
     "signInWith",
     "agreeTerms",
+    "legalDocuments",
     "recheck",
     "signOut",
     "openLink",
+    "enterInvite",
     "pushRegister",
     "startupPush",
     "legalGate",
@@ -67,6 +69,8 @@ pub const RUST_SOURCES: &[&str] = &[
     "meHome",
     "meSetTalk",
     "meMemories",
+    "meMemoryTopics",
+    "meRemoveMemoryTopic",
     "meEditMemory",
     "meRemoveMemory",
     "meClearMemories",
@@ -78,8 +82,10 @@ pub const RUST_SOURCES: &[&str] = &[
     "meInvites",
     "meCreateInvite",
     "meSettings",
-    "meSetReference",
     "meSetConversationMemory",
+    "meAiTransfer",
+    "meSetAiTransfer",
+    "meAgreeAiTransfer",
     "meSetMarketing",
     "meSetProductUpdates",
     "meSetNotify",
@@ -92,10 +98,23 @@ pub const RUST_SOURCES: &[&str] = &[
     "meGoogleReconnect",
     "meGoogleSync",
     "meGoogleDisconnect",
+    "connectionConsent",
+    "connectionConsentGrant",
+    "setConnectionConsentGrant",
+    "consumeConnectionConsent",
+    "clearConnectionConsent",
     "notionIntegration",
     "notionConnect",
     "notionDisconnect",
-    "notionImport",
+    "notionSearch",
+    "notionSavePages",
+    "notionImportPage",
+    "notionDeletePage",
+    "driveIntegration",
+    "driveConnect",
+    "driveImport",
+    "driveRemoveFile",
+    "driveDisconnect",
     "feedbackScreenshot",
     "feedbackScreenshotClear",
     "meUsage",
@@ -142,6 +161,8 @@ pub const RUST_SOURCES: &[&str] = &[
     "a2uiView",
     "a2uiPreviewFrame",
     "a2uiPreviewAnswered",
+    "chatLocal",
+    "chatPlaceholder",
     "chatVaultRequest",
     "chatVaultFetchRequest",
     "chatVaultSubmit",
@@ -155,7 +176,12 @@ pub const RUST_SOURCES: &[&str] = &[
     "chatThread",
     "chatSend",
     "chatResend",
+    "chatConsentDeclined",
+    "dismissTransferNotice",
+    "chatRetryAnswer",
     "chatReconnectTick",
+    "chatReread",
+    "chatWriteDiagnostics",
     "chatAnswer",
     "chatHandover",
     "chatEvidenceAnswer",
@@ -205,6 +231,7 @@ pub const RUST_SOURCES: &[&str] = &[
     "codePluginUninstall",
     "codeSessions",
     "codeConsents",
+    "codeModels",
     "codeThread",
     "codeSend",
     "codeStop",
@@ -214,10 +241,12 @@ pub const RUST_SOURCES: &[&str] = &[
     "codeDiscard",
     "codeActionApprove",
     "codeActionDiscard",
+    "codeRetrySession",
     "codeUpload",
     "codeDraft",
     "codeSaveDraft",
     "codeClearDraft",
+    "codeDelete",
     "githubIntegration",
     "githubInstall",
     "githubAuthorize",
@@ -295,7 +324,7 @@ impl DataSource for PushBot {
         concat!(
             "net.fetch ",
             env!("PUSH_BOT_API_ORIGIN"),
-            "\nnet.fetch https://exp.host\nnet.fetch https://itunes.apple.com\nauth.session https://accounts.google.com\nauth.session https://github.com\nauth.callback push://auth/callback\nauth.callback push://integrations/github/callback\nauth.callback push://integrations/google/callback\nauth.apple app.push.bot\ndevice.notifications purpose.notifications\ndevice.push\ndevice.local-auth purpose.vault\nsecret.keep session\nsecret.keep invite\nsecret.keep push-token\nsecret.keep notice\nfs.read app:/data/list-cache\nfs.write app:/data/list-cache\nfs.read app:/data/diagnostics\nfs.write app:/data/diagnostics\nfs.read app:/data/crash\nfs.write app:/data/crash\nfs.read app:/data/drafts\nfs.write app:/data/drafts\nfs.read app:/tmp/picked\nfs.read app:/cache/share\nfs.write app:/cache/share\nfs.read app:/cache/preview\nfs.write app:/cache/preview\nclipboard.read"
+            "\nnet.fetch https://exp.host\nnet.fetch https://itunes.apple.com\nauth.session https://accounts.google.com\nauth.session https://github.com\nauth.session https://api.notion.com\nauth.callback push://auth/callback\nauth.callback push://integrations/github/callback\nauth.callback push://integrations/google/callback\nauth.callback push://integrations/notion/callback\nauth.callback push://integrations/drive/callback\nauth.apple app.push.bot\ndevice.notifications purpose.notifications\ndevice.push\ndevice.local-auth purpose.vault\nsecret.keep session\nsecret.keep invite\nsecret.keep push-token\nsecret.keep notice\nsecret.keep transfer-notice\nfs.read app:/data/list-cache\nfs.write app:/data/list-cache\nfs.read app:/data/diagnostics\nfs.write app:/data/diagnostics\nfs.read app:/data/crash\nfs.write app:/data/crash\nfs.read app:/data/drafts\nfs.write app:/data/drafts\nfs.read app:/tmp/picked\nfs.read app:/cache/share\nfs.write app:/cache/share\nfs.read app:/cache/preview\nfs.write app:/cache/preview\nclipboard.read"
         )
     }
 
@@ -435,7 +464,9 @@ impl DataSource for PushBot {
     }
 
     fn forgotten(&mut self, _store: &Store, in_flight: &[InFlight<'_>]) {
-        self.0.forgotten(in_flight, |t| matches!(t, Target::Sent(UNTARGETED, _)));
+        self.0.forgotten_where(in_flight, |target, source| {
+            matches!(target, Target::Sent(UNTARGETED, _)) || source == "codeDelete"
+        });
     }
 }
 

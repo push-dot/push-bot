@@ -1,0 +1,24 @@
+shape LegalDocument
+  version: string
+  effectiveOn: string
+  url: string
+
+shape LegalDocumentSet
+  termsOfService: LegalDocument
+  privacyPolicy: LegalDocument
+  privacyConsent: LegalDocument
+  marketingConsent: LegalDocument
+  paidTerms: LegalDocument
+
+shape LegalPrevious
+  version: string
+  effectiveOn: string
+  termsOfServiceUrl: string
+  privacyPolicyUrl: string
+
+shape LegalDocuments
+  version: string
+  effectiveOn: string
+  dateText: string
+  documents: LegalDocumentSet
+  previous: option<LegalPrevious>

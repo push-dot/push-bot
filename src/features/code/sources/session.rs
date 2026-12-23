@@ -3,27 +3,30 @@ use std::collections::HashMap;
 use exact_runner::{Store, Value};
 use serde_json::{json, Value as Json};
 
-use crate::app::flow::{data_of, Got, Need, Next, Reply};
+use crate::app::drafts::SaveDraft;
+use crate::app::flow::{data_of, Flow, Got, Need, Next, Reply};
 use crate::app::App;
 use crate::features::chat::{block_shape, keep_block_words, split_bot_text, split_user_text, Block, BlockKind, NEEDS_PERSON};
 use crate::features::code::api::{
-    action as read_action, action_approve_need, action_discard_need, actions as read_actions, active_stream, approve_need, discard_need, events as read_events,
-    get_actions_need, get_one, get_publish_need, message_stream, messages as read_messages, outcome_failure, pending_action, post_cancel, post_create,
-    publish as read_publish, publish_files, publish_totals, seq_text, session as read_session, sessions_counted as read_sessions_counted, ActionErrorWire,
-    ActionWire, AttachmentWire, EventWire, MessageWire, PublishErrorWire, PublishFileWire, PublishTotalsWire, PublishWire, SessionWire,
+    action as read_action, action_approve_need, action_discard_need, actions as read_actions, active_stream, approve_need, delete_need, discard_need,
+    events as read_events, get_actions_need, get_one, get_publish_need, message_stream, messages as read_messages, outcome_failure, pending_action,
+    post_cancel, post_create, publish as read_publish, publish_files, publish_totals, seq_text, session as read_session,
+    sessions_counted as read_sessions_counted, ActionErrorWire, ActionWire, AttachmentWire, EventWire, MessageWire, PublishErrorWire, PublishFileWire,
+    PublishTotalsWire, PublishWire, SessionWire,
 };
 use crate::features::code::constants::{
     ACTION_BRANCH_PROTECTED, ACTION_CHECKS_FAILING, ACTION_DISCARD_FAILED, ACTION_FAILED, ACTION_GITHUB_CALL_FAILED, ACTION_GITHUB_NOT_CONNECTED,
     ACTION_GITHUB_PERMISSION_REQUIRED, ACTION_GITHUB_REPO_NOT_ALLOWED, ACTION_NETWORK, ACTION_NOT_PENDING, ACTION_PR_NOT_FROM_SESSION, ACTION_PR_NOT_MERGEABLE,
-    ATTACHMENTS_REJECTED, ATTACHMENTS_TOO_BIG, ATTACHMENT_IN_USE_MESSAGE, BRANCH_PROTECTED, CHECKS_FAILING, GITHUB_CALL_FAILED, GITHUB_NOT_CONNECTED,
-    GITHUB_PERMISSION_REQUIRED, GITHUB_PUSH_FAILED, GITHUB_REPO_NOT_ALLOWED, MODEL_NOT_ALLOWED_MESSAGE, NETWORK_BLOCKED_LINE, NO_PUBLISH, PR_NOT_FROM_SESSION,
-    PR_NOT_MERGEABLE, PUBLISH_DISCARD_FAILED, PUBLISH_GITHUB_NOT_CONNECTED, PUBLISH_NETWORK, PUBLISH_NOT_PENDING, PUBLISH_PUSH_FAILED, RESUME_DELAYS_MS,
-    SEND_FAILED, SESSIONS_FAILED, STREAM_LOST,
+    ATTACHMENTS_REJECTED, ATTACHMENTS_TOO_BIG, ATTACHMENT_IN_USE_MESSAGE, BRANCH_PROTECTED, CHECKS_FAILING, DELETE_FAILED, GITHUB_CALL_FAILED,
+    GITHUB_NOT_CONNECTED, GITHUB_PERMISSION_REQUIRED, GITHUB_PUSH_FAILED, GITHUB_REPO_NOT_ALLOWED, MODEL_NOT_ALLOWED_MESSAGE, NETWORK_BLOCKED_LINE, NO_PUBLISH,
+    PR_NOT_FROM_SESSION, PR_NOT_MERGEABLE, PUBLISH_DISCARD_FAILED, PUBLISH_GITHUB_NOT_CONNECTED, PUBLISH_NETWORK, PUBLISH_NOT_PENDING, PUBLISH_PUSH_FAILED,
+    SEND_FAILED, SESSIONS_FAILED, STREAM_LOST, STREAM_LOST_CODE,
 };
 use crate::shapes::{self, ContractValue};
-use crate::shared::api::errors::{malformed_failure, ApiFailure};
+use crate::shared::api::errors::{failure_text, malformed_failure, ApiFailure};
 use crate::shared::infra::language::app_text;
 use crate::shared::utils::catalog::catalog_text;
+use crate::shared::utils::resume::next_resume_ms;
 use crate::shared::utils::text::split_paragraphs;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -72,6 +75,7 @@ struct View {
     id: String,
     title: String,
     status: String,
+    deleted: bool,
     error: String,
     error_code: String,
     error_attachment: String,
@@ -110,6 +114,7 @@ impl View {
                 String::new()
             },
             status: "idle".into(),
+            deleted: false,
             error: String::new(),
             error_code: String::new(),
             error_attachment: String::new(),
@@ -143,6 +148,7 @@ impl View {
             id: self.id.clone(),
             title: self.title.clone(),
             status: self.status.clone(),
+            deleted: self.deleted,
             error: self.error.clone(),
             error_code: self.error_code.clone(),
             error_attachment: self.error_attachment.clone(),
@@ -202,6 +208,9 @@ struct Slot {
     cancel: bool,
     terminal: bool,
     retries: usize,
+    reconnect_since: Option<f64>,
+    gone_once: bool,
+    reload: bool,
     publish_dirty: bool,
     actions_dirty: bool,
 }
@@ -222,10 +231,38 @@ impl Slot {
             cancel: false,
             terminal: false,
             retries: 0,
+            reconnect_since: None,
+            gone_once: false,
+            reload: false,
             publish_dirty: false,
             actions_dirty: false,
         }
     }
+}
+
+fn consent_refusal(code: &str) -> bool {
+    matches!(code, "CONSENT_REQUIRED" | "AI_TRANSFER_UPDATE_REQUIRED")
+}
+
+fn clear_consent_send(slot: &mut Slot) {
+    if !slot.accepted && slot.view.lines.last().is_some_and(|line| line.id.starts_with("local-")) {
+        slot.view.lines.pop();
+    }
+    slot.pending = None;
+    slot.pending_model.clear();
+    slot.pending_attachments.clear();
+    slot.view.error.clear();
+    slot.view.error_code.clear();
+    slot.view.error_attachment.clear();
+    slot.view.running = false;
+    slot.view.loaded = true;
+    slot.view.link.clear();
+    slot.resume = false;
+    slot.reload = false;
+    slot.gone_once = false;
+    slot.retries = 0;
+    slot.reconnect_since = None;
+    slot.view.bump();
 }
 
 #[derive(Debug, Default)]
@@ -260,6 +297,14 @@ impl Desk {
         };
         self.slots.insert(to.to_string(), slot);
     }
+
+    pub fn forget_session(&mut self, id: &str) {
+        if id.is_empty() {
+            return;
+        }
+        self.slots.remove(id);
+        self.slots.retain(|_, slot| slot.view.id != id);
+    }
 }
 
 fn answer(view: &View) -> Next {
@@ -268,14 +313,6 @@ fn answer(view: &View) -> Next {
 
 fn emit(view: &View) -> Next {
     Next::Emit(Reply::Answer(Ok(view.value())))
-}
-
-fn failure_text(language: &str, failure: &ApiFailure, fallback_key: &str) -> String {
-    if failure.message.is_empty() {
-        catalog_text(language, fallback_key, &[])
-    } else {
-        failure.message.clone()
-    }
 }
 
 fn title_of(text: &str) -> String {
@@ -371,6 +408,10 @@ fn attachment_shape_in(language: &str, attachment: &AttachmentWire) -> shapes::C
         name: attachment.name.clone(),
         kind: kind_label(language, &attachment.kind),
         size: size_label(attachment.size_bytes),
+        notice: match attachment.original_removed_reason.as_deref() {
+            Some("RESIDENT_NUMBER") => catalog_text(language, "upload.originalRemoved", &[]),
+            _ => String::new(),
+        },
     }
 }
 
@@ -724,6 +765,7 @@ enum Step {
 pub struct Thread {
     route: String,
     at: Step,
+    following: bool,
 }
 
 impl Thread {
@@ -731,6 +773,7 @@ impl Thread {
         Thread {
             route: route.into(),
             at: Step::Start,
+            following: false,
         }
     }
 
@@ -765,9 +808,11 @@ impl Thread {
     }
 
     fn follow(&mut self, app: &mut App, token: Option<&str>) -> Next {
+        self.following = true;
         let slot = app.code().slot(&self.route);
         let id = slot.view.id.clone();
         slot.resume = false;
+        slot.reload = false;
         slot.view.link.clear();
         slot.view.running = true;
         if id.is_empty() {
@@ -780,11 +825,15 @@ impl Thread {
     }
 
     fn begin_send(&mut self, app: &mut App, store: &Store, token: Option<&str>, text: String) -> Next {
+        self.following = false;
         let default_title = app_text(app, "code.session.new", &[]);
         let slot = app.code().slot(&self.route);
         slot.terminal = false;
         slot.cancel = false;
         slot.retries = 0;
+        slot.reconnect_since = None;
+        slot.gone_once = false;
+        slot.reload = false;
         slot.view.error.clear();
         slot.view.error_code.clear();
         slot.view.model_rejected = false;
@@ -806,7 +855,7 @@ impl Thread {
         self.open_stream(message_stream(app, &id, &body, token))
     }
 
-    fn lost(&mut self, app: &mut App) -> Next {
+    fn retry(&mut self, app: &mut App, now: f64, reload: bool) -> Next {
         let route = self.route.clone();
         let stop = {
             let slot = app.code().slot(&route);
@@ -814,30 +863,52 @@ impl Thread {
         };
         if stop {
             let slot = app.code().slot(&route);
+            slot.resume = false;
+            slot.reload = false;
             slot.view.running = false;
             slot.view.link.clear();
             return self.done(app);
         }
         let slot = app.code().slot(&route);
-        slot.retries += 1;
-        let delay = RESUME_DELAYS_MS.get(slot.retries - 1).copied();
-        if let Some(delay) = delay {
-            slot.resume = true;
-            slot.view.running = true;
-            slot.view.link = "resume".into();
-            slot.view.delay_ms = delay;
+        let since = slot.reconnect_since.unwrap_or(now);
+        let Some(delay) = next_resume_ms(slot.retries, (now - since).max(0.0)) else {
+            slot.resume = false;
+            slot.reload = false;
+            slot.retries = 0;
+            slot.reconnect_since = None;
+            slot.gone_once = false;
+            slot.view.running = false;
+            slot.view.link.clear();
+            slot.view.error_code = STREAM_LOST_CODE.into();
+            slot.view.error = catalog_text(&slot.view.language, STREAM_LOST, &[]);
             slot.view.bump();
             return answer(&slot.view.clone());
-        }
-        slot.view.running = false;
-        slot.view.link.clear();
-        slot.view.error = catalog_text(&slot.view.language, STREAM_LOST, &[]);
+        };
+        slot.retries += 1;
+        slot.reconnect_since = Some(since);
+        slot.resume = true;
+        slot.reload = reload;
+        slot.view.running = true;
+        slot.view.link = "resume".into();
+        slot.view.delay_ms = delay;
         slot.view.bump();
         answer(&slot.view.clone())
     }
 
+    fn lost(&mut self, app: &mut App, now: f64) -> Next {
+        self.retry(app, now, false)
+    }
+
+    fn retry_load(&mut self, app: &mut App, now: f64) -> Next {
+        self.retry(app, now, true)
+    }
+
     fn fail_send(&mut self, app: &mut App, code: &str, message: String, user_message: Option<String>) -> Next {
         let slot = app.code().slot(&self.route);
+        if consent_refusal(code) {
+            clear_consent_send(slot);
+            return self.done(app);
+        }
         slot.view.error_code = code.into();
         slot.view.error = if code == NEEDS_PERSON { user_message.unwrap_or_default() } else { message };
         slot.view.running = false;
@@ -847,11 +918,22 @@ impl Thread {
         self.done(app)
     }
 
-    fn finish_open(&mut self, app: &mut App) -> Next {
-        if app.code().slot(&self.route).view.running {
+    fn finish_open(&mut self, app: &mut App, now: f64) -> Next {
+        let (running, gone_once) = {
+            let slot = app.code().slot(&self.route);
+            (slot.view.running, slot.gone_once)
+        };
+        if running {
+            if gone_once {
+                return self.lost(app, now);
+            }
             return self.token(Then::Follow);
         }
         let slot = app.code().slot(&self.route);
+        slot.gone_once = false;
+        slot.reload = false;
+        slot.reconnect_since = None;
+        slot.retries = 0;
         fold_live(&mut slot.view);
         slot.view.live.clear();
         slot.view.running = false;
@@ -867,7 +949,7 @@ impl Thread {
 }
 
 impl crate::app::flow::Flow for Thread {
-    fn step(&mut self, app: &mut App, store: &mut Store, _now: f64, got: Got) -> Next {
+    fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Next {
         let route = self.route.clone();
         match (std::mem::replace(&mut self.at, Step::Start), got) {
             (Step::Start, _) => {
@@ -876,6 +958,12 @@ impl crate::app::flow::Flow for Thread {
                     return self.token(Then::Send(text));
                 }
                 if slot.resume && !slot.view.id.is_empty() {
+                    if slot.reload {
+                        slot.resume = false;
+                        slot.reload = false;
+                        let id = slot.view.id.clone();
+                        return self.load(&id);
+                    }
                     return self.token(Then::Follow);
                 }
                 if route == "new" && slot.view.id.is_empty() {
@@ -949,6 +1037,7 @@ impl crate::app::flow::Flow for Thread {
                         let language = slot.view.language.clone();
                         apply_saved(&language, &mut slot.view, messages, events);
                         slot.view.loaded = true;
+                        slot.view.deleted = false;
                         slot.view.error.clear();
                         slot.view.error_code.clear();
                         slot.view.status == "running"
@@ -980,14 +1069,38 @@ impl crate::app::flow::Flow for Thread {
                     self.done(app)
                 }
                 Err(failure) => {
-                    let slot = app.code().slot(&route);
-                    slot.view.loaded = true;
-                    slot.view.plan_gate = failure.code == "CODE_PLAN_REQUIRED";
-                    slot.view.error = if slot.view.plan_gate {
-                        String::new()
-                    } else {
-                        failure_text(&slot.view.language, &failure, SESSIONS_FAILED)
+                    let retry = {
+                        let slot = app.code().slot(&route);
+                        slot.view.loaded = true;
+                        if failure.status == 404 {
+                            slot.resume = false;
+                            slot.reload = false;
+                            slot.gone_once = false;
+                            slot.reconnect_since = None;
+                            slot.retries = 0;
+                            slot.view.deleted = true;
+                            slot.view.error.clear();
+                            slot.view.error_code.clear();
+                            slot.view.plan_gate = false;
+                            slot.view.running = false;
+                            slot.view.link.clear();
+                            slot.view.note.clear();
+                            false
+                        } else if slot.gone_once {
+                            true
+                        } else {
+                            slot.view.plan_gate = failure.code == "CODE_PLAN_REQUIRED";
+                            slot.view.error = if slot.view.plan_gate {
+                                String::new()
+                            } else {
+                                failure_text(&slot.view.language, &failure, SESSIONS_FAILED)
+                            };
+                            false
+                        }
                     };
+                    if retry {
+                        return self.retry_load(app, now);
+                    }
                     self.done(app)
                 }
             },
@@ -1004,7 +1117,7 @@ impl crate::app::flow::Flow for Thread {
                             self.at = Step::Actions(AfterActions::Open);
                             return get_actions_need(&id);
                         }
-                        self.finish_open(app)
+                        self.finish_open(app, now)
                     }
                     AfterPublish::Stream => {
                         let (id, dirty) = {
@@ -1031,7 +1144,7 @@ impl crate::app::flow::Flow for Thread {
                     slot.view.bump();
                 }
                 match after {
-                    AfterActions::Open => self.finish_open(app),
+                    AfterActions::Open => self.finish_open(app, now),
                     AfterActions::Stream => {
                         let slot = app.code().slot(&route);
                         slot.view.running = false;
@@ -1057,6 +1170,10 @@ impl crate::app::flow::Flow for Thread {
                         slot.actions_dirty = true;
                     }
                     accept(slot);
+                    slot.retries = 0;
+                    slot.reconnect_since = None;
+                    slot.gone_once = false;
+                    slot.reload = false;
                     let language = slot.view.language.clone();
                     slot.terminal = apply_frame(&language, &mut slot.view, frame);
                 }
@@ -1089,6 +1206,10 @@ impl crate::app::flow::Flow for Thread {
                     return self.done(app);
                 }
                 if let Some(failure) = outcome_failure(&outcome) {
+                    if consent_refusal(&failure.code) && !slot.accepted {
+                        let message = failure_text(&slot.view.language, &failure, SEND_FAILED);
+                        return self.fail_send(app, &failure.code, message, failure.user_message.clone());
+                    }
                     if is_attachment_failure(&failure) || failure.status == 413 {
                         let (message, id) = send_failure(&slot.view.language, &failure);
                         slot.view.error_attachment = id;
@@ -1106,13 +1227,20 @@ impl crate::app::flow::Flow for Thread {
                     slot.view.bump();
                     return self.done(app);
                 }
-                if ended_no_active_stream(&outcome) {
-                    let id = slot.view.id.clone();
-                    if !id.is_empty() {
-                        return self.load(&id);
+                if self.following && stream_gone(&outcome) {
+                    if !slot.gone_once {
+                        slot.gone_once = true;
+                        slot.reconnect_since = Some(now);
+                        slot.retries = 0;
+                        slot.resume = false;
+                        let id = slot.view.id.clone();
+                        if !id.is_empty() {
+                            return self.load(&id);
+                        }
                     }
+                    return self.lost(app, now);
                 }
-                self.lost(app)
+                self.lost(app, now)
             }
             _ => self.done(app),
         }
@@ -1129,12 +1257,52 @@ fn ended_no_active_stream(outcome: &exact_runner::Outcome) -> bool {
     }
 }
 
+fn stream_gone(outcome: &exact_runner::Outcome) -> bool {
+    ended_no_active_stream(outcome)
+        || matches!(outcome, exact_runner::Outcome::Response(response) if response.status == 204 || response.status == 404)
+        || matches!(
+            outcome,
+            exact_runner::Outcome::Failed {
+                kind: exact_runner::FailureKind::NotFound,
+                ..
+            }
+        )
+}
+
 fn fill_session(view: &mut View, session: &SessionWire) {
     view.id = session.id.clone();
     view.title = session.title.clone();
     view.status = session.outcome.clone().unwrap_or_else(|| session.status.clone());
     view.model = session.model.clone().unwrap_or_default();
     view.from_bot_plan = session.is_bot_plan();
+}
+
+pub struct Retry {
+    route: String,
+}
+
+impl Retry {
+    pub fn new(route: &str) -> Retry {
+        Retry { route: route.into() }
+    }
+}
+
+impl crate::app::flow::Flow for Retry {
+    fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, _got: Got) -> Next {
+        let slot = app.code().slot(&self.route);
+        slot.resume = true;
+        slot.reload = true;
+        slot.gone_once = true;
+        slot.retries = 0;
+        slot.reconnect_since = None;
+        slot.view.error.clear();
+        slot.view.error_code.clear();
+        slot.view.link = "resume".into();
+        slot.view.delay_ms = 0.0;
+        slot.view.running = true;
+        slot.view.bump();
+        answer(&slot.view.clone())
+    }
 }
 
 pub struct Send {
@@ -1188,6 +1356,10 @@ impl crate::app::flow::Flow for Send {
         slot.resume = false;
         slot.cancel = false;
         slot.terminal = false;
+        slot.retries = 0;
+        slot.reconnect_since = None;
+        slot.gone_once = false;
+        slot.reload = false;
         slot.publish_dirty = false;
         slot.actions_dirty = false;
         slot.view.publish_error.clear();
@@ -1254,6 +1426,140 @@ impl crate::app::flow::Flow for Stop {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum DeleteStep {
+    Start,
+    Cancel,
+    Delete,
+    Wait,
+    Clear,
+    Done,
+}
+
+pub struct DeleteSession {
+    id: String,
+    stop_first: bool,
+    cancel_on_busy: bool,
+    cancel_ok: bool,
+    tries: u32,
+    at: DeleteStep,
+    clear: Option<SaveDraft>,
+}
+
+impl DeleteSession {
+    pub fn new(id: &str, stop_first: bool, cancel_on_busy: bool) -> DeleteSession {
+        DeleteSession {
+            id: id.into(),
+            stop_first,
+            cancel_on_busy,
+            cancel_ok: true,
+            tries: 0,
+            at: DeleteStep::Start,
+            clear: None,
+        }
+    }
+
+    fn answer(&self, ok: bool, error: String, busy: bool) -> Next {
+        Next::Done(Reply::Answer(Ok(shapes::CodeDeleteResult { ok, error, busy }.to_value())))
+    }
+
+    fn fail(&mut self, app: &mut App, failure: &ApiFailure) -> Next {
+        self.at = DeleteStep::Done;
+        let error = failure_text(&app.language, failure, DELETE_FAILED);
+        self.answer(false, error, false)
+    }
+
+    fn after_clear(&mut self, next: Next) -> Next {
+        match next {
+            Next::Done(_) | Next::Halt(_) => {
+                self.at = DeleteStep::Done;
+                self.answer(true, String::new(), false)
+            }
+            other => other,
+        }
+    }
+
+    fn succeed(&mut self, app: &mut App, store: &mut Store, now: f64) -> Next {
+        app.code().forget_session(&self.id);
+        let mut clear = SaveDraft::new(&self.id, "");
+        let next = clear.step(app, store, now, Got::Start);
+        self.clear = Some(clear);
+        self.at = DeleteStep::Clear;
+        self.after_clear(next)
+    }
+}
+
+impl crate::app::flow::Flow for DeleteSession {
+    fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Next {
+        match self.at {
+            DeleteStep::Start => {
+                if self.id.is_empty() {
+                    self.at = DeleteStep::Done;
+                    return self.answer(false, catalog_text(&app.language, DELETE_FAILED, &[]), false);
+                }
+                if self.stop_first {
+                    self.at = DeleteStep::Cancel;
+                    return post_cancel(&self.id);
+                }
+                self.at = DeleteStep::Delete;
+                delete_need(&self.id)
+            }
+            DeleteStep::Cancel => {
+                self.cancel_ok = data_of(got).is_ok();
+                self.at = DeleteStep::Delete;
+                delete_need(&self.id)
+            }
+            DeleteStep::Delete => {
+                let failure = match data_of(got) {
+                    Ok(_) => None,
+                    Err(failure) => Some(failure),
+                };
+                match failure {
+                    None => self.succeed(app, store, now),
+                    Some(failure) if failure.status == 404 => self.succeed(app, store, now),
+                    Some(failure) if failure.status == 409 && failure.code == "SESSION_BUSY" => {
+                        if self.cancel_on_busy {
+                            self.cancel_on_busy = false;
+                            self.tries += 1;
+                            self.at = DeleteStep::Cancel;
+                            post_cancel(&self.id)
+                        } else if !self.cancel_ok && self.tries < 30 {
+                            self.tries += 1;
+                            self.at = DeleteStep::Cancel;
+                            post_cancel(&self.id)
+                        } else if self.tries < 30 {
+                            self.tries += 1;
+                            #[cfg(not(target_arch = "wasm32"))]
+                            {
+                                self.at = DeleteStep::Wait;
+                                Next::Need(Need::After(1000.0))
+                            }
+                            #[cfg(target_arch = "wasm32")]
+                            {
+                                self.at = DeleteStep::Done;
+                                self.answer(false, String::new(), true)
+                            }
+                        } else {
+                            self.at = DeleteStep::Done;
+                            self.answer(false, String::new(), true)
+                        }
+                    }
+                    Some(failure) => self.fail(app, &failure),
+                }
+            }
+            DeleteStep::Wait => {
+                self.at = DeleteStep::Delete;
+                delete_need(&self.id)
+            }
+            DeleteStep::Clear => {
+                let next = self.clear.as_mut().expect("clear flow").step(app, store, now, got);
+                self.after_clear(next)
+            }
+            DeleteStep::Done => self.answer(false, String::new(), false),
+        }
+    }
+}
+
 pub struct PublishAction {
     route: String,
     approve: bool,
@@ -1293,7 +1599,7 @@ impl PublishAction {
         let not_connected = app_text(app, PUBLISH_GITHUB_NOT_CONNECTED, &[]);
         let push_failed = app_text(app, PUBLISH_PUSH_FAILED, &[]);
         let network = app_text(app, PUBLISH_NETWORK, &[]);
-        let discard_failed = app_text(app, PUBLISH_DISCARD_FAILED, &[]);
+        let language = app.language.clone();
         let slot = app.code().slot(&self.route);
         if failure.code == GITHUB_NOT_CONNECTED {
             slot.view.publish_error = not_connected;
@@ -1310,10 +1616,8 @@ impl PublishAction {
             }
         } else if failure.status == 0 {
             slot.view.publish_error = network;
-        } else if !failure.message.is_empty() {
-            slot.view.publish_error = failure.message.clone();
         } else {
-            slot.view.publish_error = if self.approve { push_failed } else { discard_failed };
+            slot.view.publish_error = failure_text(&language, &failure, if self.approve { PUBLISH_PUSH_FAILED } else { PUBLISH_DISCARD_FAILED });
         }
         slot.view.bump();
         self.done(app)
@@ -1593,6 +1897,16 @@ mod tests {
             .flat_map(|b| b.lines.iter())
             .map(|l| l.parts.iter().map(|p| p.text.as_str()).collect())
             .collect()
+    }
+
+    #[test]
+    fn forgetting_a_session_drops_its_slot() {
+        let mut desk = Desk::default();
+        desk.slot("s1").view.id = "s1".into();
+        desk.slot("s2").view.id = "s2".into();
+        desk.forget_session("s1");
+        assert!(!desk.slots.contains_key("s1"));
+        assert!(desk.slots.contains_key("s2"));
     }
 
     #[test]

@@ -131,6 +131,8 @@ pub struct GoogleIntegrationWire {
     pub calendar_status: String,
     pub needs_reauth: bool,
     pub last_synced_at: Option<String>,
+    pub consent_required: bool,
+    pub consent_version: String,
 }
 
 pub fn google_integration(v: &Json) -> GoogleIntegrationWire {
@@ -141,6 +143,8 @@ pub fn google_integration(v: &Json) -> GoogleIntegrationWire {
         calendar_status: text(v, "calendarStatus"),
         needs_reauth: flag(v, "needsReauth"),
         last_synced_at: opt_text(v, "lastSyncedAt"),
+        consent_required: flag(v, "consentRequired"),
+        consent_version: text(v, "consentVersion"),
     }
 }
 
@@ -148,13 +152,66 @@ pub fn google_integration(v: &Json) -> GoogleIntegrationWire {
 pub struct NotionIntegrationWire {
     pub enabled: bool,
     pub connected: bool,
+    pub needs_reauth: bool,
     pub page_ids: Vec<String>,
+    pub consent_required: bool,
+    pub consent_version: String,
 }
 
 pub fn notion_integration(v: &Json) -> NotionIntegrationWire {
     NotionIntegrationWire {
         enabled: flag(v, "enabled"),
         connected: flag(v, "connected"),
+        needs_reauth: flag(v, "needsReauth"),
         page_ids: list(v.get("pageIds"), |id| id.as_str().map(str::to_string)),
+        consent_required: flag(v, "consentRequired"),
+        consent_version: text(v, "consentVersion"),
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DriveFileWire {
+    pub id: String,
+    pub name: String,
+    pub mime_type: String,
+    pub status: String,
+    pub source_id: String,
+    pub picked_at: String,
+}
+
+fn drive_file(v: &Json) -> Option<DriveFileWire> {
+    let object = v.as_object()?;
+    let id = object.get("id")?.as_str()?.to_string();
+    if id.is_empty() {
+        return None;
+    }
+    Some(DriveFileWire {
+        id,
+        name: text(v, "name"),
+        mime_type: text(v, "mimeType"),
+        status: text(v, "status"),
+        source_id: opt_text(v, "sourceId").unwrap_or_default(),
+        picked_at: text(v, "pickedAt"),
+    })
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DriveIntegrationWire {
+    pub enabled: bool,
+    pub connected: bool,
+    pub needs_reauth: bool,
+    pub files: Vec<DriveFileWire>,
+    pub consent_required: bool,
+    pub consent_version: String,
+}
+
+pub fn drive_integration(v: &Json) -> DriveIntegrationWire {
+    DriveIntegrationWire {
+        enabled: flag(v, "enabled"),
+        connected: flag(v, "connected"),
+        needs_reauth: flag(v, "needsReauth"),
+        files: list(v.get("files"), drive_file),
+        consent_required: flag(v, "consentRequired"),
+        consent_version: text(v, "consentVersion"),
     }
 }

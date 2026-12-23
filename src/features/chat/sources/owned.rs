@@ -1,5 +1,6 @@
 use exact_runner::{DataError, Store, Value};
 
+use crate::app::diagnostics::SendLog;
 use crate::app::flow::{Flow, Got, Next, Reply};
 use crate::app::runtime::Start;
 use crate::app::steps::Steps;
@@ -72,6 +73,14 @@ impl From<Started> for Start {
 
 pub fn owned(flow: impl ChatFlow + 'static) -> Option<Result<Started, DataError>> {
     Some(Ok(Started(Start::Flow(Box::new(Owned { sign_in: 0, epoch: None, flow })))))
+}
+
+pub fn logged(flow: impl ChatFlow + 'static) -> Option<Result<Started, DataError>> {
+    Some(Ok(Started(Start::Flow(Box::new(SendLog::new(Owned { sign_in: 0, epoch: None, flow }))))))
+}
+
+pub fn plain(flow: impl ChatFlow + 'static) -> Option<Result<Started, DataError>> {
+    owned(flow)
 }
 
 pub fn now(value: Value) -> Option<Result<Started, DataError>> {

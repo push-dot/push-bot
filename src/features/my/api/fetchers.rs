@@ -77,6 +77,44 @@ pub fn get_notion_integration() -> Fetch {
     Fetch::new(Method::Get, "integrations/notion")
 }
 
+pub fn get_notion_pages() -> Fetch {
+    Fetch::new(Method::Get, "integrations/notion/pages")
+}
+
+pub fn get_notion_pages_next() -> Next {
+    Next::Need(Need::Api(Method::Get, "integrations/notion/pages".into(), Options::default()))
+}
+
+pub fn put_notion_pages_next(page_ids: &[String]) -> Next {
+    Next::Need(Need::Api(
+        Method::Put,
+        "integrations/notion/pages".into(),
+        Options {
+            body: Some(json!({ "pageIds": page_ids })),
+            ..Options::default()
+        },
+    ))
+}
+
+pub fn put_notion_pages(page_ids: &[String]) -> Fetch {
+    Fetch::new(Method::Put, "integrations/notion/pages").body(json!({ "pageIds": page_ids }))
+}
+
+pub fn get_notion_search(query: &str, cursor: &str) -> Fetch {
+    let mut fetch = Fetch::new(Method::Get, "integrations/notion/search").query("limit", 50);
+    if !query.is_empty() {
+        fetch = fetch.query("q", query);
+    }
+    if !cursor.is_empty() {
+        fetch = fetch.query("cursor", cursor);
+    }
+    fetch.whole()
+}
+
+pub fn delete_notion_page(page_id: &str) -> Fetch {
+    Fetch::new(Method::Delete, format!("integrations/notion/pages/{}", encode_uri_component(page_id)))
+}
+
 pub fn delete_google() -> Fetch {
     Fetch::new(Method::Delete, "integrations/google")
 }
@@ -98,6 +136,42 @@ pub fn post_notion_import(page_id: &str) -> Fetch {
 }
 
 pub const GOOGLE_REDIRECT_URI: &str = "push://integrations/google/callback";
+pub const DRIVE_REDIRECT_URI: &str = "push://integrations/drive/callback";
+
+pub fn get_drive_integration() -> Fetch {
+    Fetch::new(Method::Get, "integrations/drive")
+}
+
+pub fn post_drive_connect(code_challenge: &str) -> Next {
+    api(
+        Method::Post,
+        "integrations/drive/connect",
+        Some(json!({
+            "redirectUri": DRIVE_REDIRECT_URI,
+            "codeChallenge": code_challenge,
+        })),
+    )
+}
+
+pub fn post_drive_exchange(code: &str, code_verifier: &str) -> Next {
+    api(
+        Method::Post,
+        "integrations/drive/exchange",
+        Some(json!({ "code": code, "codeVerifier": code_verifier })),
+    )
+}
+
+pub fn post_drive_import(file_id: &str) -> Fetch {
+    Fetch::new(Method::Post, "integrations/drive/import").body(json!({ "fileId": file_id }))
+}
+
+pub fn delete_drive() -> Fetch {
+    Fetch::new(Method::Delete, "integrations/drive")
+}
+
+pub fn delete_drive_file(file_id: &str) -> Fetch {
+    Fetch::new(Method::Delete, format!("integrations/drive/files/{}", encode_uri_component(file_id)))
+}
 
 pub fn post_google_connect(code_challenge: &str) -> Next {
     api(
@@ -147,6 +221,14 @@ pub fn delete_memories() -> Fetch {
     Fetch::new(Method::Delete, "me/memories")
 }
 
+pub fn get_memory_topics() -> Fetch {
+    Fetch::new(Method::Get, "me/memory-topics")
+}
+
+pub fn delete_memory_topic(id: &str) -> Fetch {
+    Fetch::new(Method::Delete, format!("me/memory-topics/{}", encode_uri_component(id)))
+}
+
 pub fn delete_conversation_memories() -> Fetch {
     Fetch::new(Method::Delete, "me/conversation-memories")
 }
@@ -165,6 +247,27 @@ pub fn get_consents() -> Fetch {
 
 pub fn put_consents(body: Json) -> Fetch {
     Fetch::new(Method::Put, "me/consents").body(body)
+}
+
+pub fn put_ai_transfer_off() -> Fetch {
+    Fetch::new(Method::Put, "me/consents")
+        .body(json!({ "aiTransfer": false }))
+        .timeout(crate::features::my::AI_TRANSFER_OFF_TIMEOUT_MS as u32)
+}
+
+pub fn put_ai_transfer_agree() -> Fetch {
+    Fetch::new(Method::Put, "me/consents").body(json!({
+        "aiTransfer": true,
+        "aiTransferVersion": crate::shared::utils::constants::AI_TRANSFER_VERSION,
+    }))
+}
+
+pub fn put_connection_consent(service: &str, language: &str) -> Next {
+    api(
+        Method::Put,
+        format!("me/consents/connections/{service}"),
+        Some(json!({ "version": crate::features::my::CONNECTION_CONSENT_VERSION, "language": language })),
+    )
 }
 
 pub fn put_terms_consent(body: Json) -> Fetch {

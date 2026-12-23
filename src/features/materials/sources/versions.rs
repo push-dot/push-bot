@@ -7,7 +7,7 @@ use crate::app::App;
 use crate::features::materials::api::{get_document, get_version_diff, get_versions, post_version_restore, version_diff, version_list};
 use crate::features::materials::constants::REVISION_CONFLICT;
 use crate::shapes::{self, ContractValue};
-use crate::shared::api::errors::{malformed_failure, ApiFailure};
+use crate::shared::api::errors::{failure_text, malformed_failure, ApiFailure};
 
 fn text(v: &Value, key: &str) -> String {
     v.get(key).and_then(Value::as_str).unwrap_or_default().to_string()
@@ -119,12 +119,8 @@ impl Flow for Compare {
     }
 }
 
-fn restore_error(f: &ApiFailure) -> String {
-    f.user_message
-        .clone()
-        .filter(|m| !m.is_empty())
-        .or_else(|| Some(f.message.clone()).filter(|m| !m.is_empty()))
-        .unwrap_or_default()
+fn restore_error(language: &str, f: &ApiFailure) -> String {
+    failure_text(language, f, "materials.restore.failed")
 }
 
 fn restored() -> Next {
@@ -134,10 +130,10 @@ fn restored() -> Next {
     })
 }
 
-fn refused(f: &ApiFailure) -> Next {
+fn refused(language: &str, f: &ApiFailure) -> Next {
     answer(shapes::RestoreReply {
         ok: false,
-        error: restore_error(f),
+        error: restore_error(language, f),
     })
 }
 
@@ -167,7 +163,7 @@ impl Restore {
 }
 
 impl Flow for Restore {
-    fn step(&mut self, _app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
+    fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
         match std::mem::replace(&mut self.step, RestoreStep::Start) {
             RestoreStep::Start => {
                 self.step = RestoreStep::Head;
@@ -190,13 +186,13 @@ impl Flow for Restore {
                         self.step = RestoreStep::Retry;
                         post_version_restore(&self.id, &self.version_id, current)
                     } else {
-                        refused(&f)
+                        refused(&app.language, &f)
                     }
                 }
             },
             RestoreStep::Retry => match data_of(got) {
                 Ok(_) => restored(),
-                Err(f) => refused(&f),
+                Err(f) => refused(&app.language, &f),
             },
         }
     }

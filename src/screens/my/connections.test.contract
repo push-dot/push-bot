@@ -1,7 +1,9 @@
 fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion" method GET with 404 {"error": {"code": "NOT_FOUND", "message": ""}}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive" method GET with 404 {"error": {"code": "NOT_FOUND", "message": ""}}
 answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "PRO", "usage": "사용량 42%", "toneKey": "friendly", "accessKey": "AUTO", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": "2개"}
-answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [], "marketing": false, "reference": true, "conversationMemory": false, "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": []}
+answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "PRO", "usage": "크레딧 42% 사용", "toneKey": "friendly", "accessKey": "AUTO", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": "2개"}
+answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [], "marketing": false, "conversationMemory": false, "memoryCoversSaved": false, "memoryConsentVersion": "", "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": []}
 answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": [], "skillsText": "", "careers": [], "careerDrafts": []}
 
 test "Google NEEDS_REAUTH shows the reauth line"
@@ -61,13 +63,14 @@ test "a disabled GitHub row is hidden while Google stays"
   expect tree has "connection-google-status"
   expect tree missing "connection-github-status"
 
-test "Google with Gmail disabled shows the calendar-only line and stays connected"
+test "Google with Gmail disabled shows no second line repeating the calendar name"
   locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "scopes": [], "gmailStatus": "DISABLED", "calendarStatus": "CONNECTED", "needsReauth": false, "lastSyncedAt": null}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
   at "/my/connections"
   clock data
-  expect text "connection-google-description" == "캘린더"
+  expect text "connection-google-name" == "Google 캘린더"
+  expect tree missing "connection-google-description"
   expect text "connection-google-status" == "연결됨"
   expect tree missing "connection-google-connect"
 
@@ -96,7 +99,7 @@ test "a failed first sync shows the import failure and retry"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "scopes": [], "gmailStatus": "NEEDS_REAUTH", "calendarStatus": "CONNECTED", "needsReauth": true, "lastSyncedAt": null}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
   answer source meGoogleReconnect with {"ok": true, "error": "", "syncFailed": true, "syncReauth": false}
-  answer source meGoogleSync with {"ok": true, "reauth": false}
+  answer source meGoogleSync with {"ok": true, "reauth": false, "consentRequired": false, "consentCurrent": false}
   at "/my/connections"
   clock data
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "scopes": [], "gmailStatus": "CONNECTED", "calendarStatus": "CONNECTED", "needsReauth": false, "lastSyncedAt": "2026-12-20T09:00:00+09:00"}}
@@ -159,13 +162,20 @@ test "the Google disconnect dialog is English on an English device"
   clock data
   tap "connection-google-disconnect"
   clock settle
-  expect text "google-disconnect-body" == "Mail and events imported to Push will also be deleted. The originals in Google stay as they are"
+  expect text "google-disconnect-body" == "Imported events will also be deleted. Anything already in your chats or Bot's memory stays."
 
-test "a failed status read shows the retry"
+test "a failed status read shows its row with the error and Try again"
+  locale "ko-KR"
   at "/my/connections"
   clock data
-  expect tree has "connections-failed"
-  expect tree has "connections-retry"
+  expect tree has "connection-google-error"
+  expect tree has "connection-google-retry"
+  expect tree has "connection-github-error"
+  expect tree has "connection-github-retry"
+  expect tree missing "connection-notion-error"
+  expect tree missing "connections-failed"
+  expect text "connection-google-error" == "불러오지 못했어요"
+  expect text "connection-google-retry" == "다시 시도"
 
 test "a successful Google reconnect clears the reauth line"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "scopes": [], "gmailStatus": "NEEDS_REAUTH", "calendarStatus": "CONNECTED", "needsReauth": true, "lastSyncedAt": null}}
@@ -221,16 +231,21 @@ test "Notion connects and shows the connected state"
   locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion" method GET with 200 {"data": {"enabled": true, "connected": false, "pageIds": []}}
+  answer source notionIntegration with {"enabled": true, "connected": false, "needsReauth": false, "pageIds": [], "consentRequired": false, "consentVersion": "", "consentCurrent": false}
   answer source notionConnect with {"ok": true, "error": ""}
   at "/my/connections"
   clock data
   expect text "connection-notion-status" == "연결 안 됨"
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion" method GET with 200 {"data": {"enabled": true, "connected": true, "pageIds": ["p1"]}}
   tap "connection-notion-connect"
+  answer source notionIntegration with {"enabled": true, "connected": true, "needsReauth": false, "pageIds": ["p1"], "consentRequired": false, "consentVersion": "", "consentCurrent": false}
+  clock data
+  expect text "title-notion-pages" == "Notion 페이지"
+  back
   clock data
   expect text "connection-notion-status" == "연결됨"
   expect tree missing "connection-notion-connect"
+  expect text "connection-notion-picked" == "페이지 1개"
+  expect tree has "connection-notion-pages"
 
 test "Notion disconnect asks first and clears the connection"
   locale "ko-KR"
@@ -249,6 +264,30 @@ test "Notion disconnect asks first and clears the connection"
   expect text "connection-notion-status" == "연결 안 됨"
   expect tree has "connection-notion-connect"
 
+test "Notion needs reauth shows reconnect"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion" method GET with 200 {"data": {"enabled": true, "connected": false, "needsReauth": true, "pageIds": []}}
+  at "/my/connections"
+  clock data
+  expect text "connection-notion-reauth" == "다시 연결이 필요해요"
+  expect text "connection-notion-reconnect" == "다시 연결"
+  expect tree missing "connection-notion-connect"
+
+test "a failed Notion status read shows its row with the error and Try again"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion" method GET with 500 {"error": {"code": "INTERNAL", "message": "x"}}
+  at "/my/connections"
+  clock data
+  expect tree has "connection-notion-error"
+  expect tree has "connection-notion-retry"
+  expect tree missing "connections-failed"
+  expect text "connection-notion-error" == "불러오지 못했어요"
+  expect text "connection-notion-retry" == "다시 시도"
+
 test "the 연결 row opens the connections screen"
   locale "ko-KR"
   at "/my"
@@ -258,3 +297,499 @@ test "the 연결 row opens the connections screen"
   clock settle
   clock data
   expect text "title-my-connections" == "연결"
+
+test "Notion connect cancel shows the cancel text"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion" method GET with 200 {"data": {"enabled": true, "connected": false, "needsReauth": false, "pageIds": []}}
+  answer source notionConnect with {"ok": false, "error": "Notion 연결을 취소했어요. 다시 시도할 수 있어요"}
+  at "/my/connections"
+  clock data
+  tap "connection-notion-connect"
+  clock data
+  expect text "toast" == "Notion 연결을 취소했어요. 다시 시도할 수 있어요"
+
+test "Notion connect cancel is English on an English device"
+  locale "en-US"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion" method GET with 200 {"data": {"enabled": true, "connected": false, "needsReauth": false, "pageIds": []}}
+  answer source notionConnect with {"ok": false, "error": "Notion connection canceled. You can try again"}
+  at "/my/connections"
+  clock data
+  tap "connection-notion-connect"
+  clock data
+  expect text "toast" == "Notion connection canceled. You can try again"
+
+test "Google consentRequired shows Review and keeps disconnect"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "scopes": [], "gmailStatus": "CONNECTED", "calendarStatus": "CONNECTED", "needsReauth": false, "lastSyncedAt": null, "consentRequired": true, "consentVersion": "1.0", "consentCurrent": true}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  at "/my/connections"
+  clock data
+  expect text "connection-google-consent-needed" == "계속 쓰려면 동의가 필요해요"
+  expect text "connection-google-consent-review" == "내용 보기"
+  expect tree has "connection-google-disconnect"
+  expect tree missing "connection-google-reconnect"
+  expect tree missing "connection-google-connect"
+  expect tree missing "connection-google-status"
+
+test "Google consentRequired false keeps the normal row"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "scopes": [], "gmailStatus": "CONNECTED", "calendarStatus": "CONNECTED", "needsReauth": false, "lastSyncedAt": null, "consentRequired": false, "consentVersion": "", "consentCurrent": false}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  at "/my/connections"
+  clock data
+  expect tree missing "connection-google-consent"
+  expect text "connection-google-status" == "연결됨"
+
+test "Google consentRequired missing keeps the normal row"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "scopes": [], "gmailStatus": "CONNECTED", "calendarStatus": "CONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  at "/my/connections"
+  clock data
+  expect tree missing "connection-google-consent"
+  expect text "connection-google-status" == "연결됨"
+
+test "Google connect consent opens the agreement"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google/connect" method POST with 403 {"error": {"code": "CONNECTION_CONSENT_REQUIRED", "message": "agree"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  at "/my/connections"
+  clock data
+  tap "connection-google-connect"
+  clock data
+  expect text "consent-title" == "Google 캘린더를 연결할까요?"
+  expect sent connectionConsent times == 0
+
+test "Google sync consent keeps the text on the row and no retry"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "scopes": [], "gmailStatus": "NEEDS_REAUTH", "calendarStatus": "CONNECTED", "needsReauth": true, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer source meGoogleReconnect with {"ok": true, "error": "이 연결을 쓰려면 동의가 필요해요. 앱을 최신 버전으로 업데이트해 주세요.", "syncFailed": true, "syncReauth": false}
+  at "/my/connections"
+  clock data
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "scopes": [], "gmailStatus": "CONNECTED", "calendarStatus": "CONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  tap "connection-google-reconnect"
+  clock data
+  expect text "connection-google-consent" == "이 연결을 쓰려면 동의가 필요해요. 앱을 최신 버전으로 업데이트해 주세요."
+  expect tree has "connection-google-disconnect"
+  expect tree missing "connection-google-import-failed"
+  expect tree missing "connection-google-sync-retry"
+
+test "Google sync retry consent opens the agreement"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "scopes": [], "gmailStatus": "NEEDS_REAUTH", "calendarStatus": "CONNECTED", "needsReauth": true, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer source meGoogleReconnect with {"ok": true, "error": "", "syncFailed": true, "syncReauth": false}
+  answer source meGoogleSync with {"ok": false, "reauth": false, "consentRequired": true, "consentCurrent": true}
+  at "/my/connections"
+  clock data
+  tap "connection-google-reconnect"
+  clock data
+  expect text "connection-google-import-failed" == "일정을 가져오지 못했어요"
+  tap "connection-google-sync-retry"
+  clock data
+  expect text "consent-title" == "Google 캘린더를 연결할까요?"
+  expect sent connectionConsent times == 0
+
+test "Notion consentRequired shows Review and keeps disconnect"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": false, "connected": false, "scopes": [], "gmailStatus": "DISABLED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion" method GET with 200 {"data": {"enabled": true, "connected": true, "needsReauth": false, "pageIds": ["p1"], "consentRequired": true, "consentVersion": "1.0", "consentCurrent": true}}
+  at "/my/connections"
+  clock data
+  expect text "connection-notion-consent-needed" == "계속 쓰려면 동의가 필요해요"
+  expect text "connection-notion-consent-review" == "내용 보기"
+  expect tree has "connection-notion-disconnect"
+  expect tree missing "connection-notion-pages"
+  expect tree missing "connection-notion-connect"
+  expect tree missing "connection-notion-reconnect"
+
+test "Notion consentRequired false keeps the normal row"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": false, "connected": false, "scopes": [], "gmailStatus": "DISABLED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion" method GET with 200 {"data": {"enabled": true, "connected": true, "needsReauth": false, "pageIds": ["p1"], "consentRequired": false, "consentVersion": "", "consentCurrent": false}}
+  at "/my/connections"
+  clock data
+  expect tree missing "connection-notion-consent"
+  expect tree has "connection-notion-pages"
+
+test "Notion consentRequired missing keeps the normal row"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": false, "connected": false, "scopes": [], "gmailStatus": "DISABLED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion" method GET with 200 {"data": {"enabled": true, "connected": true, "needsReauth": false, "pageIds": ["p1"]}}
+  at "/my/connections"
+  clock data
+  expect tree missing "connection-notion-consent"
+  expect tree has "connection-notion-pages"
+
+test "Notion connect consent opens the agreement"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": false, "connected": false, "scopes": [], "gmailStatus": "DISABLED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion" method GET with 200 {"data": {"enabled": true, "connected": false, "needsReauth": false, "pageIds": []}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion/connect" method GET with 403 {"error": {"code": "CONNECTION_CONSENT_REQUIRED", "message": "agree"}}
+  at "/my/connections"
+  clock data
+  tap "connection-notion-connect"
+  clock data
+  expect text "consent-title" == "Notion을 연결할까요?"
+  expect sent connectionConsent times == 0
+
+test "the consent review follows the app language"
+  locale "en-US"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": false, "connected": false, "scopes": [], "gmailStatus": "DISABLED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion" method GET with 200 {"data": {"enabled": true, "connected": true, "needsReauth": false, "pageIds": [], "consentRequired": true, "consentVersion": "1.0", "consentCurrent": true}}
+  at "/my/connections"
+  clock data
+  expect text "connection-notion-consent-needed" == "You need to agree to keep using this"
+  expect text "connection-notion-consent-review" == "Review"
+
+test "the Google row uses the calendar service name in English"
+  locale "en-US"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  at "/my/connections"
+  clock data
+  expect text "connection-google-name" == "Google Calendar"
+  expect text "connection-google-description" == "Gmail & Calendar"
+
+test "opening and returning to connections reads Google, GitHub and Notion again"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "scopes": [], "gmailStatus": "CONNECTED", "calendarStatus": "CONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": true, "installationId": 7, "accountLogin": "octocat", "connectedAt": "2026-12-01T00:00:00Z", "userAuthorized": true, "userLogin": "mona"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion" method GET with 200 {"data": {"enabled": true, "connected": true, "needsReauth": false, "pageIds": ["p1"]}}
+  at "/my/connections"
+  clock +1
+  clock data
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET times == 2
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET times == 2
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion" method GET times == 2
+  back
+  clock settle
+  tap "my-connections"
+  clock settle
+  clock +1
+  clock data
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET times == 4
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET times == 4
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion" method GET times == 4
+
+test "a refresh keeps the old answers until the new ones arrive"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "scopes": [], "gmailStatus": "CONNECTED", "calendarStatus": "CONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": true, "installationId": 7, "accountLogin": "octocat", "connectedAt": "2026-12-01T00:00:00Z", "userAuthorized": true, "userLogin": "mona"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion" method GET with 200 {"data": {"enabled": true, "connected": true, "needsReauth": false, "pageIds": ["p1"]}}
+  at "/my/connections"
+  clock +1
+  clock data
+  expect text "connection-google-status" == "연결됨"
+  expect text "connection-github-status" == "연결됨 (octocat)"
+  expect text "connection-notion-status" == "연결됨"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}} after 200
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": true, "installationId": 8, "accountLogin": "hubot", "connectedAt": "2026-12-01T00:00:00Z", "userAuthorized": true, "userLogin": "hubot"}} after 200
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion" method GET with 200 {"data": {"enabled": true, "connected": true, "needsReauth": false, "pageIds": ["p1", "p2"]}} after 200
+  prefer visibility-state hidden
+  clock +1
+  prefer visibility-state visible
+  clock +1
+  expect text "connection-google-status" == "연결됨"
+  expect text "connection-github-status" == "연결됨 (octocat)"
+  expect text "connection-notion-status" == "연결됨"
+  expect tree missing "connections-loading"
+  clock +200
+  clock data
+  expect text "connection-google-status" == "연결 안 됨"
+  expect text "connection-github-status" == "연결됨 (hubot)"
+
+test "a failed refresh shows each row with Try again and retries it"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "scopes": [], "gmailStatus": "CONNECTED", "calendarStatus": "CONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": true, "installationId": 7, "accountLogin": "octocat", "connectedAt": "2026-12-01T00:00:00Z", "userAuthorized": true, "userLogin": "mona"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion" method GET with 200 {"data": {"enabled": true, "connected": true, "needsReauth": false, "pageIds": ["p1"]}}
+  at "/my/connections"
+  clock +1
+  clock data
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 500 {"error": {"code": "INTERNAL", "message": "x"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 500 {"error": {"code": "INTERNAL", "message": "x"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion" method GET with 500 {"error": {"code": "INTERNAL", "message": "x"}}
+  prefer visibility-state hidden
+  clock +1
+  prefer visibility-state visible
+  clock +1
+  clock data
+  expect tree has "connection-google-error"
+  expect tree has "connection-google-retry"
+  expect tree has "connection-github-error"
+  expect tree has "connection-github-retry"
+  expect tree has "connection-notion-error"
+  expect tree has "connection-notion-retry"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "scopes": [], "gmailStatus": "CONNECTED", "calendarStatus": "CONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  tap "connection-google-retry"
+  clock data
+  expect tree missing "connection-google-error"
+  expect text "connection-google-status" == "연결됨"
+
+
+test "Drive stays hidden until the server offers it"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive" method GET with 200 {"data": {"enabled": false, "connected": false, "needsReauth": false, "files": []}}
+  at "/my/connections"
+  clock data
+  expect tree missing "connection-drive-status"
+  expect tree missing "connection-drive-connect"
+
+test "Drive connects and opens the file screen"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer source driveIntegration with {"enabled": true, "connected": false, "needsReauth": false, "files": [], "consentRequired": false, "consentVersion": "", "consentCurrent": false}
+  answer source driveConnect with {"ok": true, "error": ""}
+  at "/my/connections"
+  clock data
+  expect text "connection-drive-name" == "Google Drive"
+  expect text "connection-drive-status" == "연결 안 됨"
+  tap "connection-drive-connect"
+  answer source driveIntegration with {"enabled": true, "connected": true, "needsReauth": false, "files": [], "consentRequired": false, "consentVersion": "", "consentCurrent": false}
+  clock data
+  expect text "title-drive-files" == "Google Drive 파일"
+
+test "a connected Drive row opens the file screen"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer source driveIntegration with {"enabled": true, "connected": true, "needsReauth": false, "files": [], "consentRequired": false, "consentVersion": "", "consentCurrent": false}
+  at "/my/connections"
+  clock data
+  expect text "connection-drive-status" == "연결됨"
+  tap "connection-drive-files"
+  clock data
+  expect text "title-drive-files" == "Google Drive 파일"
+
+test "Drive needs reauth shows reconnect"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer source driveIntegration with {"enabled": true, "connected": false, "needsReauth": true, "files": [{"id": "f1", "name": "이력서", "mimeType": "text/plain", "status": "READY", "sourceId": "s1", "pickedAt": "2026-12-23T00:00:00Z"}], "consentRequired": false, "consentVersion": "", "consentCurrent": false}
+  at "/my/connections"
+  clock data
+  expect text "connection-drive-reauth" == "다시 연결이 필요해요"
+  expect text "connection-drive-reconnect" == "다시 연결"
+  expect tree missing "connection-drive-connect"
+
+test "a failed Drive status read shows its row with the error and Try again"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive" method GET with 500 {"error": {"code": "INTERNAL", "message": "x"}}
+  at "/my/connections"
+  clock data
+  expect tree has "connection-drive-error"
+  expect text "connection-drive-error" == "불러오지 못했어요"
+  expect text "connection-drive-retry" == "다시 시도"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive" method GET with 200 {"data": {"enabled": true, "connected": false, "needsReauth": false, "files": []}}
+  tap "connection-drive-retry"
+  clock data
+  expect tree missing "connection-drive-error"
+  expect text "connection-drive-status" == "연결 안 됨"
+
+test "Drive connect consent opens the agreement before sign-in"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer source driveIntegration with {"enabled": true, "connected": false, "needsReauth": false, "files": [], "consentRequired": true, "consentVersion": "1.0", "consentCurrent": true}
+  answer source connectionConsent with {"ok": true, "error": "", "versionBlocked": false}
+  answer source driveConnect with {"ok": true, "error": ""}
+  at "/my/connections"
+  clock data
+  tap "connection-drive-connect"
+  clock data
+  expect text "consent-title" == "Google Drive를 연결할까요?"
+  expect sent connectionConsent times == 0
+  expect sent driveConnect times == 0
+  answer source driveIntegration with {"enabled": true, "connected": false, "needsReauth": false, "files": [], "consentRequired": false, "consentVersion": "1.0", "consentCurrent": false}
+  tap "consent-agree"
+  clock data
+  expect sent connectionConsent times == 1
+  expect sent driveConnect times == 1
+
+test "a connected Drive agreement refreshes without a new sign-in"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer source driveIntegration with {"enabled": true, "connected": true, "needsReauth": false, "files": [], "consentRequired": true, "consentVersion": "1.0", "consentCurrent": true}
+  answer source connectionConsent with {"ok": true, "error": "", "versionBlocked": false}
+  at "/my/connections"
+  clock data
+  expect text "connection-drive-consent-needed" == "계속 쓰려면 동의가 필요해요"
+  expect text "connection-drive-consent-review" == "내용 보기"
+  tap "connection-drive-consent-review"
+  clock data
+  answer source driveIntegration with {"enabled": true, "connected": true, "needsReauth": false, "files": [], "consentRequired": false, "consentVersion": "1.0", "consentCurrent": false}
+  tap "consent-agree"
+  clock data
+  expect sent driveConnect times == 0
+  expect text "connection-drive-status" == "연결됨"
+
+test "a Drive consent version the app does not have shows the update line"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer source driveIntegration with {"enabled": true, "connected": false, "needsReauth": false, "files": [], "consentRequired": true, "consentVersion": "2.0", "consentCurrent": false}
+  at "/my/connections"
+  clock data
+  expect text "connection-drive-consent" == "이 연결을 쓰려면 동의가 필요해요. 앱을 최신 버전으로 업데이트해 주세요."
+  expect sent driveConnect times == 0
+
+test "Drive connect cancel shows no error"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer source driveIntegration with {"enabled": true, "connected": false, "needsReauth": false, "files": [], "consentRequired": false, "consentVersion": "", "consentCurrent": false}
+  answer source driveConnect with {"ok": false, "error": ""}
+  at "/my/connections"
+  clock data
+  tap "connection-drive-connect"
+  clock data
+  expect tree missing "toast"
+
+test "Drive connect cancel is English on an English device"
+  locale "en-US"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer source driveIntegration with {"enabled": true, "connected": false, "needsReauth": false, "files": [], "consentRequired": false, "consentVersion": "", "consentCurrent": false}
+  answer source driveConnect with {"ok": false, "error": "You canceled connecting Google Drive. You can try again."}
+  at "/my/connections"
+  clock data
+  tap "connection-drive-connect"
+  clock data
+  expect text "toast" == "You canceled connecting Google Drive. You can try again."
+
+test "Drive row labels are English on an English device"
+  locale "en-US"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer source driveIntegration with {"enabled": true, "connected": true, "needsReauth": false, "files": [], "consentRequired": false, "consentVersion": "", "consentCurrent": false}
+  at "/my/connections"
+  clock data
+  expect text "connection-drive-name" == "Google Drive"
+  expect text "connection-drive-status" == "Connected"
+  expect text "connection-drive-files" == "View files"
+  expect text "connection-drive-disconnect" == "Disconnect"
+
+test "Notion and Drive consent rows keep their name, buttons, page count and status in order"
+  size 390x844
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": false, "connected": false, "scopes": [], "gmailStatus": "DISABLED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer source notionIntegration with {"enabled": true, "connected": true, "needsReauth": false, "pageIds": ["p1"], "consentRequired": true, "consentVersion": "1.0", "consentCurrent": true}
+  answer source driveIntegration with {"enabled": true, "connected": true, "needsReauth": false, "files": [], "consentRequired": true, "consentVersion": "1.0", "consentCurrent": true}
+  at "/my/connections"
+  clock data
+  expect layout "connection-notion-name" height <= 24
+  expect layout "connection-notion-name" left == layout "connection-notion-picked" left
+  expect layout "connection-notion-picked" top >= layout "connection-notion-name" bottom within 0.5
+  expect layout "connection-notion-picked" left == layout "connection-notion-consent-needed" left
+  expect layout "connection-notion-consent-needed" top >= layout "connection-notion-picked" bottom within 0.5
+  expect layout "connection-notion-consent-review" top <= layout "connection-notion-name" bottom
+  expect layout "connection-notion-disconnect" right <= layout "root" right
+  expect layout "connection-drive-name" height <= 24
+  expect layout "connection-drive-name" left == layout "connection-drive-consent-needed" left
+  expect layout "connection-drive-consent-needed" top >= layout "connection-drive-name" bottom within 0.5
+  expect layout "connection-drive-consent-review" top <= layout "connection-drive-name" bottom
+  expect layout "connection-drive-disconnect" right <= layout "root" right
+
+test "Notion and Drive consent rows keep their frames at the largest text size"
+  size 320x568
+  prefer root-font-size "53"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": false, "connected": false, "scopes": [], "gmailStatus": "DISABLED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer source notionIntegration with {"enabled": true, "connected": true, "needsReauth": false, "pageIds": ["p1"], "consentRequired": true, "consentVersion": "1.0", "consentCurrent": true}
+  answer source driveIntegration with {"enabled": true, "connected": true, "needsReauth": false, "files": [], "consentRequired": true, "consentVersion": "1.0", "consentCurrent": true}
+  at "/my/connections"
+  clock data
+  expect layout "connection-notion-name" height <= 80
+  expect layout "connection-notion-name" width == layout "connection-notion-picked" width within 0.5
+  expect layout "connection-notion-name" left == layout "connection-notion-picked" left
+  expect layout "connection-notion-picked" top >= layout "connection-notion-name" bottom within 0.5
+  expect layout "connection-notion-picked" left == layout "connection-notion-consent-needed" left
+  expect layout "connection-notion-consent-needed" top >= layout "connection-notion-picked" bottom within 0.5
+  expect layout "connection-notion-consent-review" top >= layout "connection-notion-name" bottom within 0.5
+  expect layout "connection-notion-disconnect" right <= layout "root" right
+  expect layout "connection-drive-name" width == layout "connection-drive-consent-needed" width within 0.5
+  expect layout "connection-drive-name" left == layout "connection-drive-consent-needed" left
+  expect layout "connection-drive-consent-needed" top >= layout "connection-drive-name" bottom within 0.5
+  expect layout "connection-drive-consent-review" top >= layout "connection-drive-name" bottom within 0.5
+  expect layout "connection-drive-disconnect" right <= layout "root" right
+
+test "Notion and Drive consent rows keep their order in English"
+  size 390x844
+  locale "en-US"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": false, "connected": false, "scopes": [], "gmailStatus": "DISABLED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer source notionIntegration with {"enabled": true, "connected": true, "needsReauth": false, "pageIds": ["p1"], "consentRequired": true, "consentVersion": "1.0", "consentCurrent": true}
+  answer source driveIntegration with {"enabled": true, "connected": true, "needsReauth": false, "files": [], "consentRequired": true, "consentVersion": "1.0", "consentCurrent": true}
+  at "/my/connections"
+  clock data
+  expect layout "connection-notion-name" height <= 24
+  expect layout "connection-notion-name" left == layout "connection-notion-picked" left
+  expect layout "connection-notion-picked" top >= layout "connection-notion-name" bottom within 0.5
+  expect layout "connection-notion-picked" left == layout "connection-notion-consent-needed" left
+  expect layout "connection-notion-consent-needed" top >= layout "connection-notion-picked" bottom within 0.5
+  expect layout "connection-notion-consent-review" top <= layout "connection-notion-name" bottom
+  expect layout "connection-notion-disconnect" right <= layout "root" right
+  expect layout "connection-drive-name" height <= 24
+  expect layout "connection-drive-name" left == layout "connection-drive-consent-needed" left
+  expect layout "connection-drive-consent-needed" top >= layout "connection-drive-name" bottom within 0.5
+  expect layout "connection-drive-consent-review" top <= layout "connection-drive-name" bottom
+  expect layout "connection-drive-disconnect" right <= layout "root" right
+
+test "Notion and Drive consent rows keep their order in English at the largest text size"
+  size 320x568
+  prefer root-font-size "53"
+  locale "en-US"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": false, "connected": false, "scopes": [], "gmailStatus": "DISABLED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer source notionIntegration with {"enabled": true, "connected": true, "needsReauth": false, "pageIds": ["p1"], "consentRequired": true, "consentVersion": "1.0", "consentCurrent": true}
+  answer source driveIntegration with {"enabled": true, "connected": true, "needsReauth": false, "files": [], "consentRequired": true, "consentVersion": "1.0", "consentCurrent": true}
+  at "/my/connections"
+  clock data
+  expect layout "connection-notion-name" height <= 80
+  expect layout "connection-notion-name" width == layout "connection-notion-picked" width within 0.5
+  expect layout "connection-notion-name" left == layout "connection-notion-picked" left
+  expect layout "connection-notion-picked" top >= layout "connection-notion-name" bottom within 0.5
+  expect layout "connection-notion-picked" left == layout "connection-notion-consent-needed" left
+  expect layout "connection-notion-consent-needed" top >= layout "connection-notion-picked" bottom within 0.5
+  expect layout "connection-notion-consent-review" top >= layout "connection-notion-name" bottom within 0.5
+  expect layout "connection-notion-disconnect" right <= layout "root" right
+  expect layout "connection-drive-name" width == layout "connection-drive-consent-needed" width within 0.5
+  expect layout "connection-drive-name" left == layout "connection-drive-consent-needed" left
+  expect layout "connection-drive-consent-needed" top >= layout "connection-drive-name" bottom within 0.5
+  expect layout "connection-drive-consent-review" top >= layout "connection-drive-name" bottom within 0.5
+  expect layout "connection-drive-disconnect" right <= layout "root" right
+
+test "Google and GitHub rows keep their names and buttons inside a narrow largest-text screen"
+  size 320x568
+  prefer root-font-size "53"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "scopes": [], "gmailStatus": "CONNECTED", "calendarStatus": "CONNECTED", "needsReauth": false, "lastSyncedAt": null, "consentRequired": true, "consentVersion": "1.0", "consentCurrent": true}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  at "/my/connections"
+  clock data
+  expect layout "connection-google-name" width == layout "connection-google-consent-needed" width within 0.5
+  expect layout "connection-google-consent-review" top >= layout "connection-google-name" bottom within 0.5
+  expect layout "connection-google-disconnect" right <= layout "root" right
+  expect layout "connection-github-name" height <= 80
+  expect layout "connection-github-connect" right <= layout "root" right
+  expect layout "connection-github-connect" top >= layout "connection-github-name" bottom within 0.5

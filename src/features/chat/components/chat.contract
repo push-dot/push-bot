@@ -1,11 +1,11 @@
-use ChatView, OlderView, MarkedView, ConsentState, CreditBanner, ChatHeader, Staged, Done, ReportReply, MentionView, Mentioned, PostingLink, Converted, ReviewLine, ChatFileLine, ChangeView, MentionAt, ChatRow from "./shapes.contract"
+use ChatView, OlderView, MarkedView, ConsentState, CreditBanner, ChatHeader, ChatPlaceholder, Staged, Done, ReportReply, MentionView, Mentioned, PostingLink, Converted, ReviewLine, ChatFileLine, ChangeView, MentionAt, ChatRow from "./shapes.contract"
 use h3, b1, b2, c1, c2, radiusSm, radiusLg from "../../../theme/tokens.contract"
 use BlinkingMascot from "../../../shared/components/mascot.contract"
 use Toast from "../../../shared/components/toast.contract"
 use SheetBody from "../../../shared/components/sheet_body.contract"
 use ComposerPill, ComposerGroup from "../../../shared/components/composer.contract"
 use QuickChips from "./quick.contract"
-use UserBubble, FailedUserBubble, BotBubble, NoticeBubble, ReadOffBubble, QueuedBubble, FileCard, CodeSessionCard, SurfaceRow, ToolActivityBubble from "./bubbles.contract"
+use UserBubble, SendingUserBubble, FailedUserBubble, BotBubble, NoticeBubble, ReadOffBubble, QueuedBubble, FileCard, CodeSessionCard, SurfaceRow, ToolActivityBubble from "./bubbles.contract"
 use SavedFile from "../../files/index.contract"
 use Reply from "../../bots/index.contract"
 use A2uiEffect, A2uiEdit from "../../a2ui/index.contract"
@@ -19,6 +19,12 @@ shape ChatMotion
   prefersReducedMotion: bool
   accessibilityTextSize: bool
   keyboardHeight: number
+
+shape ChatPage
+  visibilityState: string
+
+shape ChatClock
+  epochAtZero: number
 
 keyframes mentionIn
   0% opacity=0 translate="0px 10px"
@@ -101,18 +107,23 @@ component ChatRowView
     vaultDeny: action
     vaultBusy: bool
     retry: action
+    retryAnswer: action
+    retryBusy: bool
     aimReport: action
     live: bool
     userBubble: string
     userInk: string
     botInk: string
     chipInk: string
+    openNotice: action
   state fresh = live
   view
     if r.kind == "user"
-      UserBubble(row=r, live=fresh, xl=xl, bubble=userBubble, ink=userInk, chipInk=chipInk)
+      UserBubble(row=r, live=fresh, xl=xl, bubble=userBubble, ink=userInk, chipInk=chipInk, openNotice=openNotice)
+    else if r.kind == "sending"
+      SendingUserBubble(row=r, live=fresh, xl=xl, bubble=userBubble, ink=userInk, chipInk=chipInk, openNotice=openNotice)
     else if r.kind == "failed"
-      FailedUserBubble(row=r, live=fresh, xl=xl, bubble=userBubble, ink=userInk, chipInk=chipInk, retry=retry)
+      FailedUserBubble(row=r, live=fresh, xl=xl, bubble=userBubble, ink=userInk, chipInk=chipInk, retry=retry, openNotice=openNotice)
     else if r.kind == "bot"
       BotBubble(row=r, live=fresh, xl=xl, ink=botInk, changeState=changeState, undoBusy=undoBusy, undo=undo, aimReport=aimReport)
     else if r.kind == "surface"
@@ -152,7 +163,7 @@ component ChatRowView
     else if r.kind == "readOff"
       ReadOffBubble(row=r, live=fresh, xl=xl, ink=botInk, attach=attach, open=open)
     else
-      NoticeBubble(row=r, live=fresh, xl=xl, ink=botInk)
+      NoticeBubble(row=r, live=fresh, xl=xl, ink=botInk, retry=retryAnswer, retryBusy=retryBusy)
 
 component ChatScreen
   props
@@ -187,32 +198,47 @@ component ChatScreen
     consumeQuickSend: action
   state step = 0
   state epoch = 0
+  state consentEpoch = 0
   state pages = 0
   state draft = ""
   state box = false
   state wrapLength = 0
   state played: string[] = []
   resource motion = exactViewport() as shape ChatMotion else empty()
+  resource page = exactPage() as shape ChatPage else empty()
+  resource clock = exactTime() as shape ChatClock else empty()
   derive xl = motion.accessibilityTextSize
   derive headerH = xl ? 52 : 44
   derive clearance = finding ? "calc(var(--chat-window-top) + 68px)" : "calc(var(--chat-top) + 8px)"
   derive transcriptPad = motion.keyboardHeight > 0 ? 8 : 16
   resource head = chatBot(botId) as shape ChatHeader else empty()
+  resource placeholder = chatPlaceholder(botId) as shape ChatPlaceholder else empty()
+  derive placeholderText = head.placeholder != "" ? head.placeholder : (placeholder.text != "" ? placeholder.text : t("chat.composer.message"))
   derive company = head.kind == "company"
   derive userBubble = company ? head.body : "push.bubbleFill"
   derive userInk = inkOr(head.bubbleInk)
   derive botInk = inkOr(head.botInk)
   derive chipInk = inkOr(head.chipInk)
   resource chat = chatThread(botId, step + threadKick) as shape ChatView else empty()
+  resource local = chatLocal(botId) as shape ChatView else empty()
   derive want = finding ? findWant : at
   resource older = chatOlder(botId, epoch, pages, want) when current(chat) as shape OlderView else empty()
   resource marked = chatMarked(botId, findQuery.trim(), want, findOrdinal, view.version, pages) when finding and findQuery.trim() != "" and findCount > 0 as shape MarkedView else empty()
   resource staged = chatStaged(botId, step) as shape Staged else empty()
-  resource consents = chatConsent(botId, epoch) when head.kind == "push" as shape ConsentState else empty()
+  resource consents = chatConsent(botId, consentEpoch, active) when head.kind == "push" and active as shape ConsentState else empty()
   resource credits = chatCredits(botId, view.creditsOut, active) as shape CreditBanner else empty()
   mutation sent as shape ChatView then afterSend
   mutation retried as shape ChatView then afterSend
+  mutation retriedAnswer as shape ChatView
+  mutation consentDeclined as shape ChatView
+  mutation consentNoticeDismissed as shape Done
+  mutation reread as shape ChatView
   mutation reconnectTicked as shape ChatView
+  mutation writeDiagnostics as shape ChatView
+  mutation slowTicked as shape ChatView
+  mutation lostTicked as shape ChatView
+  mutation silentTicked as shape ChatView
+  mutation acceptTicked as shape ChatView
   mutation answeredCard as shape ChatView then afterSend
   mutation handoverSent as shape ChatView
   mutation answeredEvidence as shape ChatView then afterEvidenceAnswer
@@ -255,7 +281,7 @@ component ChatScreen
   derive vaultAdopted = current(vaultOpen) and vaultOpen.ok and not pendingSeen
   task adoptPending when vaultAdopted
     after(1, adoptVault)
-  derive view = newer(newer(newer(newer(newer(newer(newer(newer(newer(newer(newer(chat, sent), quickSheetSent), answeredCard), handoverSent), answeredEvidence), editedCard), flushed), stopped), cleared), retried), reconnectTicked)
+  derive view = newer(newer(newer(newer(newer(newer(newer(newer(newer(newer(newer(newer(newer(newer(newer(newer(newer(newer(newer(newer(chat, some(local)), sent), quickSheetSent), answeredCard), handoverSent), answeredEvidence), editedCard), flushed), stopped), cleared), retried), retriedAnswer), consentDeclined), reconnectTicked), writeDiagnostics), slowTicked), lostTicked), silentTicked), acceptTicked), reread)
   derive refusedIds = view.rows.filter(r => r.kind == "vault" and r.vault.refused and r.vault.status == "pending").map(r => r.vault.requestId)
   task dropRefused when refusedIds.length > 0 key=refusedIds.join(" ")
     after(1, cancelRefused)
@@ -268,12 +294,13 @@ component ChatScreen
   task notePlays when unplayed.length > 0 key=unplayed.join(" ")
     after(1, notePlayed)
   derive loaded = view.version > 0
+  derive loadFailed = failed(chat)
   derive undoIds = rows.filter(r => r.undo != "").map(r => r.undo)
   resource changes = profileChanges(undoIds) as shape ChangeView[] else empty()
   mutation undone as shape ChangeView refreshes changes then afterUndo
   derive undoError = match undone { case some(v) => v.error, case none => "" }
   derive working = view.running
-  derive limitOut = credits.spent or (view.creditsOut and not credits.cleared)
+  derive limitOut = not view.creditsHeld and (credits.spent or (view.creditsOut and not credits.cleared))
   derive canSend = draft.trim() != "" and not pending(sent) and not limitOut
   derive stopping = pending(stopped)
   derive stopError = working and not stopping ? (match stopped { case some(v) => v.stopError, case none => "" }) : ""
@@ -306,6 +333,9 @@ component ChatScreen
   state shownFor = -1
   state sawAnswer = false
   state sheetOpened = false
+  state consentAsked = false
+  state consentUpdated = false
+  state consentForUnread = false
   state warming = ""
   state menuOpen = false
   task noteAnswer when view.sending key=view.sending
@@ -323,6 +353,10 @@ component ChatScreen
 
   task showConsent when active and askNow key=view.version
     after(1, askConsent)
+  task resetConsentAsk when active and current(consents) and not consents.off key=`${active}:${consents.off}`
+    after(1, resetAsked)
+  action resetAsked
+    asked = false
   task sheetBack when active and sheetOpened
     after(1, afterSheet)
   task flushQueue when view.flushable key=view.version
@@ -333,7 +367,7 @@ component ChatScreen
   state waitStart = 0
   state firedFor = -1
   task resumeNow when view.link == "resume" and view.delayMs <= 0 key=view.version
-    after(1, resume)
+    after(1, resumeGuarded)
   task resumeLater when view.link == "resume" and view.delayMs > 0 key=view.version
     every(100, waitTick)
   action waitTick
@@ -343,6 +377,20 @@ component ChatScreen
       firedFor = view.version
     waitStart = start
     waitedFor = view.version
+  action resumeGuarded
+    if view.link == "resume" and firedFor != view.version
+      firedFor = view.version
+      step = step + 1
+  derive lostRetryRows = view.rows.filter(r => r.retry and r.errorCode == "STREAM_LOST")
+  derive lostRetry = lostRetryRows.length > 0 and not view.running
+  derive lostRetryTurn = match lostRetryRows.at(-1) { case some(r) => r.retryTurn, case none => "" }
+  task foreground when page.visibilityState == "visible" key=page.visibilityState
+    after(1, foregrounded)
+  action foregrounded
+    if view.link == "resume"
+      resumeGuarded()
+    else if lostRetry
+      retryAnswer(lostRetryTurn)
   task reload when view.link == "reload" key=view.version
     after(1, resume)
   task resend when view.link == "resend" key=view.version
@@ -350,7 +398,34 @@ component ChatScreen
   task reconnectBannerTimer when view.reconnectStartedAt > 0 key=view.reconnectStartedAt
     after(3000, reconnectTick)
   action reconnectTick
-    send reconnectTicked = chatReconnectTick(botId)
+    send reconnectTicked = chatReconnectTick(botId, clock.epochAtZero + performanceNow(), performanceNow())
+  task slowWatch when view.running key=view.eventSeq
+    after(30000, slowNow)
+  action slowNow
+    send slowTicked = chatReconnectTick(botId, clock.epochAtZero + performanceNow(), performanceNow())
+  task lostWatch when view.running key=`${view.eventSeq}:${view.rereadKey}`
+    after(180000, lostNow)
+  action lostNow
+    send lostTicked = chatReconnectTick(botId, clock.epochAtZero + performanceNow(), performanceNow())
+  task silentWatch when view.running and view.link == "open" key=view.byteSeq
+    after(45000, silentNow)
+  action silentNow
+    send silentTicked = chatReconnectTick(botId, clock.epochAtZero + performanceNow(), performanceNow())
+  task acceptTick when view.unaccepted and page.visibilityState == "visible" key=view.unaccepted
+    every(1000, acceptNow)
+  action acceptNow
+    send acceptTicked = chatReconnectTick(botId, clock.epochAtZero + performanceNow(), performanceNow())
+  task sendDiagnostics when view.diagnosticsPending and not view.running key=view.diagnosticsPending
+    after(1, writeSendDiagnostics)
+  action writeSendDiagnostics
+    send writeDiagnostics = chatWriteDiagnostics(botId)
+  task reread when view.rereadMs > 0 and page.visibilityState == "visible" key=view.rereadKey
+    after(view.rereadMs, rereadNow)
+  action rereadNow
+    if view.link == "resume"
+      resumeGuarded()
+    else
+      resume()
   task focusTask when older.focusId != "" key=older.focusId
     after(1, toFocus)
   action resume
@@ -534,8 +609,12 @@ component ChatScreen
   action afterEvidenceAnswer
     if view.sending
       step = step + 1
-  action retrySend
-    send retried = chatResend(botId)
+  action retrySend(local: string)
+    if not pending(retried)
+      send retried = chatResend(botId, local)
+  action retryAnswer(turn: string)
+    if not pending(retriedAnswer)
+      send retriedAnswer = chatRetryAnswer(botId, turn)
   action flushNext
     send flushed = chatFlush(botId)
   action reloadStaged
@@ -560,9 +639,29 @@ component ChatScreen
     asked = true
     shownFor = view.version
     sheetOpened = true
-    open(path("chatConsent", botId))
+    consentAsked = true
+    consentUpdated = consents.updated
+    open(path("chatConsent", botId) + (consents.updated ? "?updated=1" : ""))
+  action openUnreadNotice(updated: bool)
+    asked = true
+    shownFor = view.version
+    sheetOpened = true
+    consentAsked = true
+    consentForUnread = true
+    consentUpdated = updated
+    open(path("chatConsent", botId) + (updated ? "?updated=1" : ""))
   action afterSheet
+    if consentAsked
+      consentAsked = false
+      if consentForUnread
+        consentForUnread = false
+        send reread = chatReread(botId)
+      else if consentUpdated
+        send consentNoticeDismissed = dismissTransferNotice(botId)
+      else
+        send consentDeclined = chatConsentDeclined(botId)
     sheetOpened = false
+    consentEpoch = consentEpoch + 1
     step = step + 1
     send taken = chatDraftTake(botId, draft)
   action loadOlder
@@ -730,7 +829,7 @@ component ChatScreen
             column width=(xl ? 52 : 44) height=(xl ? 52 : 44) border-radius=(xl ? 26 : 22) backgroundMaterial="glass" display="flex" align-items="center" justify-content="center" testId="find-close-wrap"
               button press=onFind(false) aria-label=t("chat.find.close") testId="find-close" width=(xl ? 52 : 44) height=(xl ? 52 : 44) display="flex" align-items="center" justify-content="center"
                 image "symbol:close" font-size=16 font-weight=600
-      if not loaded and failed(chat)
+      if loadFailed and rows.length == 0
         column flex=1 align-items="center" justify-content="center" gap=8 padding="0 40px" role="alert" testId="chat-error"
           text t("chat.loadFailed") class=b1 color="push.t2" text-align="center"
           button press=resume buttonStyle="bordered" testId="chat-retry" min-height=44
@@ -747,7 +846,7 @@ component ChatScreen
           list id="transcript" appearance="none" virtualized=true scroll-start="end" scrollFollowEnd=true flex=1 min-height=0 keyboardDismissMode="interactive" press=dismissKeyboard reachstart=loadOlder scroll=moved padding-top=clearance padding-right=20 padding-bottom=transcriptPad scroll-padding-bottom=transcriptPad padding-left=20 testId="transcript"
             for r in rows key=r.id
               column margin-bottom=14 testId=`row-wrap-${r.id}`
-                ChatRowView(r=r, xl=xl, answered=answerCard, toolAnswer=answerTool, handover=finishHandover, handoverBusy=pending(handoverSent), evidenceAnswer=answerEvidence, edit=editCard, local=onCardEffect, save=shareArtifact, saving=pending(saved), changeState=changeStateOf(changes, r.undo), undoBusy=pending(undone), undo=undoChange, attach=attach, open=open, openCode=openCodeCard, openVault=openVault, vaultCancel=vaultCancel, vaultApprove=vaultApprove, vaultDeny=vaultDeny, vaultBusy=(pending(vaulted) or pending(vaultChecked)), retry=retrySend, aimReport=aimReport, live=(r.live and not played.includes(r.id) and not motion.prefersReducedMotion), userBubble=userBubble, userInk=userInk, botInk=botInk, chipInk=chipInk)
+                ChatRowView(r=r, xl=xl, answered=answerCard, toolAnswer=answerTool, handover=finishHandover, handoverBusy=pending(handoverSent), evidenceAnswer=answerEvidence, edit=editCard, local=onCardEffect, save=shareArtifact, saving=pending(saved), changeState=changeStateOf(changes, r.undo), undoBusy=pending(undone), undo=undoChange, attach=attach, open=open, openCode=openCodeCard, openVault=openVault, vaultCancel=vaultCancel, vaultApprove=vaultApprove, vaultDeny=vaultDeny, vaultBusy=(pending(vaulted) or pending(vaultChecked)), retry=retrySend, retryAnswer=retryAnswer, retryBusy=(pending(retriedAnswer) or pending(retried)), aimReport=aimReport, live=(r.live and not played.includes(r.id) and not motion.prefersReducedMotion), userBubble=userBubble, userInk=userInk, botInk=botInk, chipInk=chipInk, openNotice=openUnreadNotice)
             column id="transcript-end" height=0
           if unseen > 0
             row position="absolute" left=0 right=0 bottom=12 justify-content="center" pointer-events="none" z-index=4 animation=(motion.prefersReducedMotion ? "none" : "pillIn 200ms cubic-bezier(0.23, 1, 0.32, 1) both") -exact-exit-animation=(motion.prefersReducedMotion ? "none" : "pillOut 140ms cubic-bezier(0.23, 1, 0.32, 1) both")
@@ -761,9 +860,14 @@ component ChatScreen
         row align-items="center" gap=10 min-height=40 padding="0 12px" role="status" aria-live="polite" testId="chat-status"
           BlinkingMascot(size=(xl ? 28 : 24), state=(stopping ? "idle" : faceMascot), body=head.body, foldDark=head.foldDark, foldLight=head.foldLight, unread=false, move=(not motion.prefersReducedMotion), delay=0)
           row flex=1 min-width=0 align-items="baseline" gap=8
-            text statusText class=b2 font-weight=600 color=(stopping ? "push.t3" : view.mascot == "help" ? "push.orange" : "push.t2") white-space="nowrap" overflow="hidden" text-overflow="ellipsis" flex-shrink=1 testId="chat-status-text"
+            text statusText class=b2 font-weight=600 color=(stopping ? "push.t3" : view.mascot == "help" ? "push.orange" : "push.t2") white-space="nowrap" overflow="hidden" text-overflow="ellipsis" flex-shrink=1 testId=(showUi ? "chat-status-text" : "chat-status-text-driver")
             if view.elapsed >= 0 and not stopping
               StatusTail(base=view.elapsed)
+      if loadFailed and rows.length > 0
+        row role="alert" margin="0 16px 7px" align-items="center" gap=10 padding="10px 10px 10px 14px" border-radius=18 background-color="push.bg2" testId="chat-error"
+          text t("chat.loadFailed") class=c1 font-size="min(0.875rem, 17px)" line-height="min(1.25rem, 24px)" color="push.t1" flex=1 min-width=0 white-space="pre-wrap"
+          button press=resume buttonStyle="bordered" testId="chat-retry" min-height=44 flex-shrink=0
+            text t("common.retry") font-size="min(1.0625rem, 17px)" font-weight=700
       if view.reconnectingBanner
         row role="status" aria-live="polite" margin="0 16px 7px" align-items="center" gap=10 padding="10px 10px 10px 14px" border-radius=18 background-color="push.bg2" testId="reconnect-banner"
           text t("chat.reconnecting") class=c1 font-size="0.875rem" line-height="1.25rem" color="push.t1" flex=1 min-width=0
@@ -803,7 +907,7 @@ component ChatScreen
                         text m.title class=b2 font-weight=600 line-height="1.3125rem" white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
                         text m.sub class=c2 font-weight=(m.id == mention.firstId ? 700 : 400) line-height="1.3125rem" color="push.t3" white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
           ComposerPill(box=box)
-            textarea id="composer" order=(box ? 0 : 1) value=draft input=edit resize=grow disabled=limitOut rows=1 field-sizing="content" max-height=120 placeholder=head.placeholder aria-label=t("chat.composer.message") border="none" outline="none" background-color="transparent" flex-grow=(box ? 0 : 1) flex-basis=(box ? "100%" : "auto") min-width=0 padding=(box ? "8px 8px 0" : "9px 4px") font-size="min(1.0625rem, 20px)" line-height="min(1.5rem, 28px)" letter-spacing=-0.34 color="push.t1" testId="composer"
+            textarea id="composer" order=(box ? 0 : 1) value=draft input=edit resize=grow disabled=limitOut rows=1 field-sizing="content" max-height=120 placeholder=placeholderText aria-label=t("chat.composer.message") border="none" outline="none" background-color="transparent" flex-grow=(box ? 0 : 1) flex-basis=(box ? "100%" : "auto") min-width=0 padding=(box ? "8px 8px 0" : "9px 4px") font-size="min(1.0625rem, 20px)" line-height="min(1.5rem, 28px)" letter-spacing=-0.34 color="push.t1" testId="composer"
             ComposerGroup(order=(box ? 1 : 0))
               button press=attach aria-label=t("chat.composer.attach") testId="composer-attach" width=44 height=44 display="flex" align-items="center" justify-content="center"
                 column width=36 height=36 border-radius=18 align-items="center" justify-content="center" backgroundMaterial="glass"
@@ -856,8 +960,8 @@ component ChatScreen
           text t("chat.menu.delete")
         button commandfor=`chat-delete-${botId}` command="close"
           text t("common.cancel")
-      dialog id=`chat-report-${botId}` aria-label=t("chat.menu.report")
-        SheetBody(title=t("chat.menu.report"), description="", titleId="report-title", testId="report-sheet", gap=8, page=false, closeId="", close=back, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="mono")
+      dialog id=`chat-report-${botId}` aria-label=t("chat.menu.report") width="100%" box-sizing="border-box" max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"
+        SheetBody(title=t("chat.menu.report"), description="", titleId="report-title", testId="report-sheet", gap=8, page=false, scrollBody=false, scrollTitle=true, closeId="", close=back, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="mono")
           column gap=8
             button press=report("harmful") commandfor=`chat-report-${botId}` command="close" testId="report-reason-harmful" width="100%" box-sizing="border-box" min-height=52 padding="0 16px" border-radius=16 background-color="push.fill" display="flex" align-items="center"
               text t("chat.report.harmful") class=b1 color="push.t1"

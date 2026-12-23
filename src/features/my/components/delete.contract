@@ -44,6 +44,7 @@ component MyDeleteScreen
       column padding="16px 24px 0 24px" gap=12 display="flex" flex-direction="column"
         text t("my.delete.notice") class=b1 font-weight=700 testId="delete-notice"
         text t("my.delete.restore") color="push.t2" class=b2
+        text t("my.delete.connections") color="push.t2" class=b2 testId="delete-connections"
         text t("my.delete.subscription") color="push.t2" class=b2 testId="delete-subscription"
         link href="https://apps.apple.com/account/subscriptions" testId="delete-subscription-link"
           text t("billing.manageSubscription") color="push.acText" class=b2 font-weight=700

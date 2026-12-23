@@ -1,4 +1,4 @@
-use h3, b1, c1 from "../../../theme/tokens.contract"
+use h3, b1, c1, c2 from "../../../theme/tokens.contract"
 use PickRow, PickView, Mentioned from "./shapes.contract"
 use Uploaded from "../../files/index.contract"
 use SheetBody from "../../../shared/components/sheet_body.contract"
@@ -25,6 +25,8 @@ component PickToggleRow
       column flex=1 min-width=0 gap=2
         text r.title class=b1 font-weight=600 line-height="1.3125rem"
         text r.meta class=c1 color="push.t3"
+        if r.notice != ""
+          text r.notice class=c2 color="push.t3" testId=`pick-notice-${r.id}`
       row min-height=34 padding="0 13px" border-radius=17 align-items="center" background-color=(picked ? "push.fill2" : "push.fill")
         text (picked ? t("chat.pick.selected") : t("chat.pick.select")) class=c1 font-weight=700 color="push.t1"
 
@@ -86,7 +88,7 @@ component MaterialPickSheet
       case none
         text = text
   view
-    SheetBody(title=t("chat.pick.title"), description="", titleId="pick-title", testId="pick-sheet", gap=12, page=true, closeId="pick-close", close=back, actionLabel=(pasting ? t("chat.pick.insert") : addLabel(picks.length)), action=go, actionId="pick-go", actionDisabled=(not canGo), secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="mono")
+    SheetBody(title=t("chat.pick.title"), description="", titleId="pick-title", testId="pick-sheet", gap=12, page=true, scrollBody=false, scrollTitle=true, closeId="pick-close", close=back, actionLabel=(pasting ? t("chat.pick.insert") : addLabel(picks.length)), action=go, actionId="pick-go", actionDisabled=(not canGo), secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="mono")
       if pasting
         row align-items="center" gap=10 height=52 box-sizing="border-box" padding="0 16px" border-radius=26 backgroundMaterial="glass" box-shadow="push.shadow.glass" testId="pick-url-field"
           image "symbol:link" font-size=17 font-weight=600 color=(text != "" ? "push.t1" : "push.t3") aria-hidden=true
@@ -105,6 +107,7 @@ component MaterialPickSheet
                   PickToggleRow(r=r, picked=picks.includes(r.id), toggle=toggle(r.id))
             PickGroupTitle(label=t("chat.pick.elsewhere"), count="")
             PickNavRow(label=t("chat.pick.fromFile"), go=pickFile, disabled=pending(attached), id="attach-file")
+            text t("upload.residentNumberNotice") class=c2 color="push.t3" padding="0 20px" testId="attach-file-notice"
             PickNavRow(label=t("chat.pick.pasteLink"), go=paste, disabled=false, id="pick-paste")
       input type="file" id="attach-input" change=picked display="none" aria-label=t("chat.pick.fileAria") testId="attach-input"
       dialog id=`pick-alert-${botId}` role="alertdialog" aria-label=alertTitle

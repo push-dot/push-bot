@@ -63,7 +63,8 @@ pub fn stage_badge_in(language: &str, stage: ApplicationStage) -> String {
         Screening => "applications.stage.screening",
         Interview => "applications.stage.interview",
         Offer | Accepted => "applications.stage.passed",
-        Rejected | Withdrawn => "applications.stage.rejected",
+        Rejected => "applications.stage.rejected",
+        Withdrawn => "applications.stage.withdrawn",
     };
     catalog_text(language, key, &[])
 }
@@ -158,8 +159,22 @@ mod tests {
         let stages = [Applied, Screening, Interview, Offer, Accepted, Rejected, Withdrawn, Ready];
         assert_eq!(
             stages.map(|stage| stage_badge_in("ko", stage)),
-            ["지원함", "서류", "면접", "합격", "합격", "불합격", "불합격", "준비 중"]
+            ["지원함", "서류", "면접", "합격", "합격", "불합격", "지원 취소", "준비 중"]
         );
+        assert_eq!(stage_badge_in("en", Rejected), "Rejected");
+        assert_eq!(stage_badge_in("en", Withdrawn), "Withdrawn");
+    }
+
+    #[test]
+    fn a_withdrawn_badge_is_neutral_and_reads_differently_from_a_rejection() {
+        let rejected = row_of_in("ko", &app("r", Rejected, APPLIED_AT));
+        let withdrawn = row_of_in("ko", &app("w", Withdrawn, APPLIED_AT));
+        assert_eq!((rejected.badge.as_str(), withdrawn.badge.as_str()), ("불합격", "지원 취소"));
+        assert_eq!((rejected.solid, withdrawn.solid), (false, false));
+        let rejected = row_of_in("en", &app("r", Rejected, APPLIED_AT));
+        let withdrawn = row_of_in("en", &app("w", Withdrawn, APPLIED_AT));
+        assert_eq!((rejected.badge.as_str(), withdrawn.badge.as_str()), ("Rejected", "Withdrawn"));
+        assert_eq!((rejected.solid, withdrawn.solid), (false, false));
     }
 
     #[test]

@@ -109,6 +109,8 @@ shape A2uiChoice
   form: string
   open: bool
   live: bool
+  answered: string
+  pickedLabel: string
   questions: A2uiQuestion[]
   buttons: A2uiOption[]
   secondary: A2uiFooterButton[]

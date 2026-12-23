@@ -40,6 +40,9 @@
       ],
       "urlSchemes": [
         "pushbot"
+      ],
+      "associatedDomains": [
+        "applinks:push.devcyjoon.tech"
       ]
     },
     "linux": {}
@@ -73,5 +76,9 @@
         "@exact/local-auth"
       ]
     }
+  },
+  "data": ["drawer", "home"],
+  "hatches": {
+    "home-drawer": ["ios"]
   }
 }

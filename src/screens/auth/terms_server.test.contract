@@ -1,0 +1,84 @@
+fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
+
+test "a failed legal read shows the bundled 1.3, turns agreement off, and retry loads the server version"
+  locale "ko-KR"
+  answer source access with {"kind": "signedOut", "step": "terms", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/legal" method GET with 404 {"error": {"code": "NOT_FOUND", "message": "no"}}
+  clock data
+  expect text "terms-version" == "시행일 2027년 1월 20일 · 버전 1.3"
+  expect tree has "terms-retry"
+  tap "terms-all"
+  expect disabled "terms-start"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/legal" method GET with 200 {"data": {"version": "1.4", "effectiveOn": "2027-03-01", "documents": {"termsOfService": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/terms/1.4"}, "privacyPolicy": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/privacy/1.4"}, "privacyConsent": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/privacy-consent/1.4"}, "marketingConsent": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/marketing-consent/1.4"}, "paidTerms": {"version": "1.3", "effectiveOn": "2027-01-20", "url": "https://push.devcyjoon.tech/paid-terms/1.3"}}, "previous": null}}
+  tap "terms-retry"
+  clock data
+  clock settle
+  expect text "terms-version" == "시행일 2027년 3월 1일 · 버전 1.4"
+  expect enabled "terms-start"
+  expect tree missing "terms-retry"
+
+test "a server error also keeps the bundled document and no agreement until retry"
+  locale "ko-KR"
+  answer source access with {"kind": "signedOut", "step": "terms", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/legal" method GET with 500 {"error": {"code": "DOWN", "message": "down"}}
+  clock data
+  expect text "terms-version" == "시행일 2027년 1월 20일 · 버전 1.3"
+  tap "terms-all"
+  expect disabled "terms-start"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/legal" method GET with 200 {"data": {"version": "1.4", "effectiveOn": "2027-03-01", "documents": {"termsOfService": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/terms/1.4"}, "privacyPolicy": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/privacy/1.4"}, "privacyConsent": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/privacy-consent/1.4"}, "marketingConsent": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/marketing-consent/1.4"}, "paidTerms": {"version": "1.3", "effectiveOn": "2027-01-20", "url": "https://push.devcyjoon.tech/paid-terms/1.3"}}, "previous": null}}
+  tap "terms-retry"
+  clock data
+  clock settle
+  expect enabled "terms-start"
+
+test "a known user sees the new version line and the previous document links"
+  locale "ko-KR"
+  answer source access with {"kind": "signedOut", "step": "terms", "inviteFailed": false, "termsVersion": "1.3"}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/legal" method GET with 200 {"data": {"version": "1.4", "effectiveOn": "2027-03-01", "documents": {"termsOfService": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/terms/1.4"}, "privacyPolicy": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/privacy/1.4"}, "privacyConsent": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/privacy-consent/1.4"}, "marketingConsent": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/marketing-consent/1.4"}, "paidTerms": {"version": "1.3", "effectiveOn": "2027-01-20", "url": "https://push.devcyjoon.tech/paid-terms/1.3"}}, "previous": {"version": "1.3", "effectiveOn": "2027-01-20", "termsOfServiceUrl": "https://push.devcyjoon.tech/terms/1.3", "privacyPolicyUrl": "https://push.devcyjoon.tech/privacy/1.3"}}}
+  clock data
+  expect text "terms-version" == "시행일 2027년 3월 1일 · 버전 1.4"
+  expect text "terms-reconsent" == "새 약관과 개인정보 처리방침(버전 1.4)은 2027년 3월 1일부터 적용돼요. 그 전까지는 버전 1.3이 적용돼요."
+  expect text "terms-previous-terms" == "이용약관 1.3 보기"
+  expect text "terms-previous-privacy" == "개인정보 처리방침 1.3 보기"
+
+test "the previous line and links are English in an English locale"
+  locale "en-US"
+  answer source access with {"kind": "signedOut", "step": "terms", "inviteFailed": false, "termsVersion": "1.3"}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/legal" method GET with 200 {"data": {"version": "1.4", "effectiveOn": "2027-03-01", "documents": {"termsOfService": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/terms/1.4"}, "privacyPolicy": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/privacy/1.4"}, "privacyConsent": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/privacy-consent/1.4"}, "marketingConsent": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/marketing-consent/1.4"}, "paidTerms": {"version": "1.3", "effectiveOn": "2027-01-20", "url": "https://push.devcyjoon.tech/paid-terms/1.3"}}, "previous": {"version": "1.3", "effectiveOn": "2027-01-20", "termsOfServiceUrl": "https://push.devcyjoon.tech/terms/1.3", "privacyPolicyUrl": "https://push.devcyjoon.tech/privacy/1.3"}}}
+  clock data
+  expect text "terms-reconsent" == "The new Terms and Privacy Policy (version 1.4) apply from 3/1/2027. Until then, version 1.3 applies."
+  expect text "terms-previous-terms" == "View Terms 1.3"
+  expect text "terms-previous-privacy" == "View Privacy Policy 1.3"
+
+test "no previous line when the answer has no previous version or the user is new"
+  locale "ko-KR"
+  answer source access with {"kind": "signedOut", "step": "terms", "inviteFailed": false, "termsVersion": "1.3"}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/legal" method GET with 200 {"data": {"version": "1.4", "effectiveOn": "2027-03-01", "documents": {"termsOfService": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/terms/1.4"}, "privacyPolicy": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/privacy/1.4"}, "privacyConsent": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/privacy-consent/1.4"}, "marketingConsent": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/marketing-consent/1.4"}, "paidTerms": {"version": "1.3", "effectiveOn": "2027-01-20", "url": "https://push.devcyjoon.tech/paid-terms/1.3"}}, "previous": null}}
+  clock data
+  expect tree missing "terms-reconsent"
+  answer source access with {"kind": "signedOut", "step": "terms", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/legal" method GET with 200 {"data": {"version": "1.4", "effectiveOn": "2027-03-01", "documents": {"termsOfService": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/terms/1.4"}, "privacyPolicy": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/privacy/1.4"}, "privacyConsent": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/privacy-consent/1.4"}, "marketingConsent": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/marketing-consent/1.4"}, "paidTerms": {"version": "1.3", "effectiveOn": "2027-01-20", "url": "https://push.devcyjoon.tech/paid-terms/1.3"}}, "previous": {"version": "1.3", "effectiveOn": "2027-01-20", "termsOfServiceUrl": "https://push.devcyjoon.tech/terms/1.3", "privacyPolicyUrl": "https://push.devcyjoon.tech/privacy/1.3"}}}
+  clock data
+  expect tree missing "terms-reconsent"
+
+test "a refused terms version reads legal again with empty ticks, and a second refusal only shows the error"
+  locale "ko-KR"
+  answer source access with {"kind": "signedOut", "step": "terms", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/legal" method GET with 200 {"data": {"version": "1.4", "effectiveOn": "2027-03-01", "documents": {"termsOfService": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/terms/1.4"}, "privacyPolicy": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/privacy/1.4"}, "privacyConsent": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/privacy-consent/1.4"}, "marketingConsent": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/marketing-consent/1.4"}, "paidTerms": {"version": "1.3", "effectiveOn": "2027-01-20", "url": "https://push.devcyjoon.tech/paid-terms/1.3"}}, "previous": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/terms" method PUT with 400 {"error": {"code": "VALIDATION_ERROR", "message": "old", "details": {"field": "termsVersion"}}}
+  clock data
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/legal" method GET times == 1
+  tap "terms-all"
+  tap "terms-start"
+  clock data
+  clock settle
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/legal" method GET times == 2
+  expect disabled "terms-start"
+  expect tree missing "terms-error"
+  tap "terms-all"
+  tap "terms-start"
+  clock data
+  clock settle
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/terms" method PUT times == 2
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/legal" method GET times == 2
+  expect text "terms-error" == "잠시 후 다시 시도해 주세요."

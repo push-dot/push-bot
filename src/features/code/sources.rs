@@ -2,7 +2,6 @@ mod session;
 mod upload;
 
 use exact_runner::{DataError, Store, Value};
-use serde_json::Value as Json;
 
 use crate::app::diagnostics::{note_dropped, DropLog};
 use crate::app::flow::Reply;
@@ -19,13 +18,14 @@ use crate::features::code::constants::{
     FILES_EMPTY, FILES_GITHUB_EMPTY, NO_PUBLISH, PLUGINS_FAILED, PLUGIN_ACTION_FAILED, PLUGIN_MISSING, PUBLISH_LOAD_FAILED,
 };
 use crate::shapes::{self, ContractValue};
-use crate::shared::api::errors::ApiFailure;
+use crate::shared::api::contract::read::{transfer_notice, TransferNotice};
+use crate::shared::api::errors::{failure_text, ApiFailure};
 use crate::shared::utils::catalog::catalog_text;
 pub use session::Desk;
-use session::{list_view_counted, ActionDecision, PublishAction, Send, Stop, Thread};
+use session::{list_view_counted, ActionDecision, DeleteSession, PublishAction, Retry, Send, Stop, Thread};
 pub use upload::Upload;
 
-pub const SOURCES: [&str; 20] = [
+pub const SOURCES: [&str; 23] = [
     "codePlugins",
     "codePluginInstall",
     "codePluginEnable",
@@ -33,6 +33,7 @@ pub const SOURCES: [&str; 20] = [
     "codePluginUninstall",
     "codeSessions",
     "codeConsents",
+    "codeModels",
     "codeThread",
     "codeSend",
     "codeStop",
@@ -42,10 +43,12 @@ pub const SOURCES: [&str; 20] = [
     "codeDiscard",
     "codeActionApprove",
     "codeActionDiscard",
+    "codeRetrySession",
     "codeUpload",
     "codeDraft",
     "codeSaveDraft",
     "codeClearDraft",
+    "codeDelete",
 ];
 
 fn text(args: &[Value]) -> String {
@@ -58,14 +61,6 @@ fn one(got: Vec<Fetched>) -> Fetched {
 
 fn flow(flow: impl crate::app::flow::Flow + 'static) -> Option<Result<Start, DataError>> {
     Some(Ok(Start::Flow(Box::new(flow))))
-}
-
-fn failure_text(language: &str, failure: &ApiFailure, fallback_key: &str) -> String {
-    if failure.message.is_empty() {
-        catalog_text(language, fallback_key, &[])
-    } else {
-        failure.message.clone()
-    }
 }
 
 fn plugin_shape(plugin: crate::features::code::api::PluginWire) -> shapes::CodePlugin {
@@ -317,6 +312,7 @@ fn attachment_files(ids: &[String], names: Vec<String>, kinds: Vec<String>, size
             kind: kinds.get(i).cloned().unwrap_or_default(),
             size_bytes: sizes.get(i).copied().unwrap_or_default(),
             created_at: String::new(),
+            original_removed_reason: None,
         })
         .collect()
 }
@@ -336,12 +332,10 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
         "codeSessions" => flow(DropLog::new(sessions())),
         "codeConsents" => flow(Steps::new(vec![get_consents()], |_, _, _, mut got| {
             let consents = got.remove(0)?.unwrap_or_default();
-            let off = match consents.get("aiTransfer") {
-                Some(transfer) => transfer.get("at").and_then(Json::as_str).is_none_or(|at| at.is_empty()),
-                None => consents.get("referenceData") == Some(&Json::Bool(false)),
-            };
+            let off = transfer_notice(&consents) == TransferNotice::Required;
             Ok(shapes::CodeConsent { off }.to_value())
         })),
+        "codeModels" => Some(Ok(Start::Now(crate::features::code::utils::shapes().to_value()))),
         "codeThread" => owned(Thread::new(&id)),
         "codeSend" => {
             let ids = text_list(args, 3);
@@ -349,12 +343,18 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
             owned(Send::new(&id, &text_at(1), &text_at(2), ids, files))
         }
         "codeStop" => owned(Stop::new(&id)),
+        "codeDelete" => owned(DeleteSession::new(
+            &id,
+            args.get(1).and_then(Value::as_bool).unwrap_or_default(),
+            args.get(2).and_then(Value::as_bool).unwrap_or_default(),
+        )),
         "codeFiles" => flow(code_files(&app.language, &id, &text_at(1))),
         "codePublish" => flow(publish_sheet(&app.language, &id)),
         "codeApprove" => owned(PublishAction::approve(&id)),
         "codeDiscard" => owned(PublishAction::discard(&id)),
         "codeActionApprove" => owned(ActionDecision::approve(&id, &text_at(1))),
         "codeActionDiscard" => owned(ActionDecision::discard(&id, &text_at(1))),
+        "codeRetrySession" => owned(Retry::new(&id)),
         "codeUpload" => {
             let boundary = format!("----pushbot{}", app.auth.key(store));
             owned(Upload::new(

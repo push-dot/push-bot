@@ -2,6 +2,7 @@ use crate::features::my::*;
 use crate::shared::api::errors::{ApiFailure, ErrorKind};
 use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::time::Zone;
+use serde_json::json;
 
 const CREDIT: f64 = 6000.0;
 const KST: Zone = Zone::new(540);
@@ -48,11 +49,93 @@ fn credit_numbers_carry_their_unit_and_thousands() {
 }
 
 #[test]
+fn a_use_below_one_credit_says_so_instead_of_zero() {
+    for micro in [1.0, 5_999.0] {
+        assert_eq!(credits_text_in("ko", micro), "1크레딧 미만");
+        assert_eq!(credits_text_in("en", micro), "Less than 1 credit");
+    }
+    assert_eq!(credits_text_in("ko", 0.0), "0 크레딧");
+    assert_eq!(credits_text_in("en", 0.0), "0 credits");
+    assert_eq!(credits_text_in("ko", 6_000.0), "1 크레딧");
+    assert_eq!(credits_text_in("en", 6_000.0), "1 credits");
+    assert_eq!(credits_text_in("ko", 6_001.0), "1 크레딧");
+    assert_eq!(credits_text_in("en", 6_001.0), "1 credits");
+    assert_eq!(credits_text_in("ko", 11_999.0), "2 크레딧");
+    assert_eq!(credits_text_in("en", 11_999.0), "2 credits");
+    assert_eq!(credits_text_in("ko", f64::NAN), "0 크레딧");
+    assert_eq!(credits_text_in("en", -1.0), "0 credits");
+    assert_eq!(usage_amount_text(2_000.0, 6_000.0), "1크레딧 미만 / 1 크레딧");
+    assert_eq!(usage_amount_text_in("en", 2_000.0, 6_000.0), "Less than 1 credit / 1 credits");
+    assert_eq!(usage_amount_text(2_000.0, 5_999.0), "1크레딧 미만 / 1 크레딧");
+    assert_eq!(usage_amount_text_in("en", 2_000.0, 5_999.0), "Less than 1 credit / 1 credits");
+    assert_eq!(usage_amount_text(-1.0, 6_000.0), "0 / 1 크레딧");
+    assert_eq!(usage_amount_text(f64::NAN, 6_000.0), "0 / 1 크레딧");
+}
+
+#[test]
+fn three_uses_of_2000_micro_are_one_credit_after_one_rounding() {
+    let bucket = |settled: f64| UsageBucket {
+        start: "2026-12-01T00:00:00Z".into(),
+        models: vec![UsageModel {
+            model: "gpt-5".into(),
+            input_tokens: 0.0,
+            output_tokens: 0.0,
+            settled_micro_credits: settled,
+        }],
+        settled_micro_credits: settled,
+        write_off_micro_credits: 0.0,
+        total_micro_credits: settled,
+    };
+    let models = aggregate_models(&[bucket(2_000.0), bucket(2_000.0), bucket(2_000.0)]);
+    assert_eq!(models.len(), 1);
+    assert_eq!(models[0].settled_micro_credits, 6_000.0);
+    assert_eq!(credits_text_in("ko", models[0].settled_micro_credits), "1 크레딧");
+    assert_eq!(credits_text_in("en", models[0].settled_micro_credits), "1 credits");
+}
+
+#[test]
+fn the_percent_divides_micro_amounts_before_rounding() {
+    assert_eq!(usage_percent(2_000.0, 6_000.0), 33.0);
+    assert_eq!(usage_percent(1_000.0, 6_000.0), 17.0);
+    let rows = usage_by_bot(
+        "en",
+        &BillingLike {
+            plan: Some(PlanKey::Pro),
+            monthly_micro_credits: 6_000.0,
+            usage_by_bot: Some(vec![BotUsageWire {
+                id: "b".into(),
+                name: "Bot A".into(),
+                used_micro_credits: 2_000.0,
+            }]),
+            ..BillingLike::default()
+        },
+    );
+    assert_eq!(rows[0].used, "Less than 1 credit");
+    assert_eq!(rows[0].percent, 33.0);
+}
+
+#[test]
 fn topup_text_names_purchased_credits_and_hides_zero() {
     assert_eq!(topup_text(0.0), "");
     assert_eq!(topup_text(-6_000.0), "");
     assert_eq!(topup_text(6_000.0 * 1_500.0), "구매한 크레딧 1,500");
     assert_eq!(topup_text(6_000.0 * 18_000.0), "구매한 크레딧 18,000");
+}
+
+#[test]
+fn a_purchased_balance_below_one_credit_says_so_and_rounds_down() {
+    assert_eq!(topup_text_in("ko", 0.0), "");
+    assert_eq!(topup_text_in("en", 0.0), "");
+    for micro in [1.0, 5_999.0] {
+        assert_eq!(topup_text_in("ko", micro), "구매한 크레딧 1 미만");
+        assert_eq!(topup_text_in("en", micro), "Purchased credits: less than 1");
+    }
+    assert_eq!(topup_text_in("ko", 6_000.0), "구매한 크레딧 1");
+    assert_eq!(topup_text_in("en", 6_000.0), "Purchased credits: 1");
+    assert_eq!(topup_text_in("ko", 6_001.0), "구매한 크레딧 1");
+    assert_eq!(topup_text_in("en", 6_001.0), "Purchased credits: 1");
+    assert_eq!(topup_text_in("ko", 11_999.0), "구매한 크레딧 1");
+    assert_eq!(topup_text_in("en", 11_999.0), "Purchased credits: 1");
 }
 
 #[test]
@@ -70,12 +153,15 @@ fn per_bot_percent_follows_the_same_total() {
             used_micro_credits: used,
         }])
     };
-    let rows = usage_by_bot(&BillingLike {
-        plan: Some(PlanKey::Pro),
-        monthly_micro_credits: 100.0 * CREDIT,
-        usage_by_bot: usage("Bot A", 25.0 * CREDIT),
-        ..BillingLike::default()
-    });
+    let rows = usage_by_bot(
+        "ko",
+        &BillingLike {
+            plan: Some(PlanKey::Pro),
+            monthly_micro_credits: 100.0 * CREDIT,
+            usage_by_bot: usage("Bot A", 25.0 * CREDIT),
+            ..BillingLike::default()
+        },
+    );
     assert_eq!(
         rows,
         [BotUsage {
@@ -89,7 +175,7 @@ fn per_bot_percent_follows_the_same_total() {
         usage_by_bot: usage("x", 1.0),
         ..BillingLike::default()
     };
-    assert!(usage_by_bot(&free).is_empty());
+    assert!(usage_by_bot("ko", &free).is_empty());
 }
 
 #[test]
@@ -129,6 +215,19 @@ fn google_status_maps_to_a_display_state_and_unknown_is_safe() {
 }
 
 #[test]
+fn google_status_reads_consent_required_true_false_and_missing() {
+    let base =
+        json!({ "enabled": true, "connected": true, "gmailStatus": "CONNECTED", "calendarStatus": "CONNECTED", "needsReauth": false, "lastSyncedAt": null });
+    let mut present = base.clone();
+    present["consentRequired"] = json!(true);
+    assert!(google_integration(&present).consent_required);
+    let mut absent = base.clone();
+    absent["consentRequired"] = json!(false);
+    assert!(!google_integration(&absent).consent_required);
+    assert!(!google_integration(&base).consent_required);
+}
+
+#[test]
 fn google_connection_state_prefers_reauth_then_unknown() {
     let wire = |gmail: &str, calendar: &str, needs_reauth: bool, connected: bool| GoogleIntegrationWire {
         enabled: true,
@@ -137,6 +236,8 @@ fn google_connection_state_prefers_reauth_then_unknown() {
         calendar_status: calendar.into(),
         needs_reauth,
         last_synced_at: None,
+        consent_required: false,
+        consent_version: String::new(),
     };
     assert_eq!(
         google_connection_state(&wire("CONNECTED", "CONNECTED", false, true)),
@@ -174,6 +275,8 @@ fn a_disabled_gmail_status_leaves_the_calendar_state_to_decide() {
         calendar_status: calendar.into(),
         needs_reauth,
         last_synced_at: None,
+        consent_required: false,
+        consent_version: String::new(),
     };
     assert_eq!(google_connection_state(&wire("DISABLED", "CONNECTED", false, true)), GoogleLinkState::Connected);
     assert_eq!(
@@ -437,10 +540,10 @@ fn a_skills_list_push_be_refuses_says_the_limits() {
 }
 
 #[test]
-fn the_paid_terms_row_opens_the_public_paid_terms_page() {
+fn the_paid_terms_row_opens_the_paid_terms_sheet() {
     assert_eq!(crate::features::billing::PAID_TERMS_URL, "https://push.devcyjoon.tech/paid-terms");
     let home = include_str!("../components/home.contract");
-    assert!(home.contains("href=\"https://push.devcyjoon.tech/paid-terms\""));
+    assert!(home.contains("MyRowButton(label=t(\"my.paidTerms\"), first=false, testId=\"my-paid\", press=openNotice(\"paidTerms\"))"));
 }
 
 #[test]
@@ -448,4 +551,28 @@ fn the_account_row_does_not_claim_a_login_method_the_api_does_not_send() {
     let home = include_str!("../components/home.contract");
     assert!(!home.contains("전화번호로 로그인"));
     assert!(!home.contains("my-account-login"));
+}
+
+#[test]
+fn the_invite_sheet_shows_and_shares_the_server_address_and_builds_none() {
+    let sheet = include_str!("../components/invite_sheet.contract");
+    assert!(sheet.contains("text linkUrl"));
+    assert!(sheet.contains("text=t(\"invite.shareText\", url=url)"));
+    assert!(!sheet.contains("https://"));
+}
+
+#[test]
+fn a_bot_use_below_one_credit_says_so_instead_of_zero() {
+    let billing = BillingLike {
+        monthly_micro_credits: 6_000.0,
+        usage_by_bot: Some(vec![BotUsageWire {
+            id: "b1".into(),
+            name: "이력서 Bot".into(),
+            used_micro_credits: 2_400.0,
+        }]),
+        ..Default::default()
+    };
+    let rows = usage_by_bot("ko", &billing);
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].used, "1크레딧 미만");
 }

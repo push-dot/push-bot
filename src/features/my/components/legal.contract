@@ -1,7 +1,8 @@
-use b1, c1 from "../../../theme/tokens.contract"
+use b1, b2, c1 from "../../../theme/tokens.contract"
 use MyPage from "./parts.contract"
-use TermsBody from "../../terms/index.contract"
+use TermsBody, TermsText from "../../terms/index.contract"
 use MyDesk from "./shapes.contract"
+use SheetBody from "../../../shared/components/sheet_body.contract"
 
 fn isPaid(section: string): bool = section == "paidService"
 
@@ -20,9 +21,50 @@ component MyLegalScreen
           progress aria-label=t("legal.loading")
       else
         column display="flex" flex-direction="column" testId="my-legal"
-          TermsBody(kind=(isPaid(section) ? "paidTerms" : section), bottom=8)
+          TermsBody(kind=(isPaid(section) ? "paidTerms" : section), bottom=8, showTitle=true)
           if desk.business.length > 0
             column gap=2 padding="24px 24px 0 24px" display="flex" flex-direction="column" aria-label="사업자 정보" testId="legal-business"
               text "사업자 정보" color="push.t3" font-weight=700 class=c1
               for line in desk.business key=line
                 text line color="push.t3" class=c1 user-select="text"
+
+component NoticeSheet
+  props
+    dialogId: string
+    testId: string
+    title: string
+    lines: string[]
+    docKind: string
+    openSeq: number
+    close: action
+  resource doc = termsDocument(docKind) when docKind != "" as shape TermsText else empty()
+  resource desk = meDesk() when docKind != "" as shape MyDesk else empty()
+  action retry
+    refresh doc
+  task showStart when openSeq > 0 key=openSeq
+    after(1, showStartAction)
+  action showStartAction
+    scrollIntoView(`${testId}-title`, block="start")
+  view
+    dialog id=dialogId testId=`${testId}-dialog` width="100%" box-sizing="border-box" max-width="100%" max-height="calc(100vh - 16px)" cancel=close display="flex" flex-direction="column"
+      SheetBody(title=title, description="", titleId=`${testId}-title`, testId=testId, gap=12, page=false, scrollBody=true, scrollTitle=true, closeId="", close=close, actionLabel="", action=close, actionId="", actionDisabled=false, secondaryLabel=t("common.close"), secondary=close, secondaryId=`${testId}-close`, secondaryDisabled=false, slimAction=false, actionTone="brand")
+        if docKind != ""
+          if failed(doc)
+            column align-items="center" gap=12 padding="24px 0" display="flex" flex-direction="column" testId=`${testId}-error`
+              text t("common.loadFailed") color="push.t2" class=b1
+              button press=retry testId=`${testId}-retry` min-height=44 padding="8px 16px" background-color="push.fill" border-radius=18 display="flex" align-items="center" justify-content="center"
+                text t("common.retry") class=c1 font-weight=700 text-align="center"
+          else if not current(doc)
+            column align-items="center" padding="24px 0" display="flex" flex-direction="column" testId=`${testId}-loading`
+              progress aria-label=t("legal.loading")
+          else
+            column display="flex" flex-direction="column" gap=12
+              TermsBody(kind=docKind, bottom=0, showTitle=false)
+              if desk.business.length > 0
+                column gap=2 padding="24px 0 0 0" display="flex" flex-direction="column" aria-label="사업자 정보" testId="legal-business"
+                  text "사업자 정보" color="push.t3" font-weight=700 class=c1
+                  for line in desk.business key=line
+                    text line color="push.t3" class=c1 user-select="text"
+        else
+          for line, i in lines key=i
+            text line class=b2 color="push.t2" line-height="1.5rem" testId=`${testId}-line-${i}`

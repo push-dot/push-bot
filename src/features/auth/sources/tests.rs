@@ -141,7 +141,8 @@ fn access_asks_consents_and_bot_access_at_once_and_answers_the_access_shape() {
             kind: crate::shapes::AccessKind::Admitted,
             step: String::new(),
             invite_failed: false,
-            session_end_reason: None
+            session_end_reason: None,
+            terms_version: Some("1.3".into()),
         })
     );
 }
@@ -215,6 +216,44 @@ fn open_link_and_recheck_answer_now_and_a_broken_link_fails() {
         now(bot.answer_for(Target::Mutation(1), &mut s, "recheck", &[]).unwrap()),
         crate::shapes::ContractValue::to_value(&crate::shapes::Done { ok: true })
     );
+}
+
+#[test]
+fn entering_an_invite_accepts_the_web_link_the_old_link_and_the_code() {
+    for text in ["https://push.devcyjoon.tech/invite/abcd1234", "pushbot://invite/abcd1234", " abcd1234 "] {
+        let mut bot = PushBot::default();
+        let mut s = signed_in();
+        let entered = now(bot
+            .answer_for(Target::Mutation(0), &mut s, "enterInvite", &[exact_runner::Value::str(text)])
+            .unwrap());
+        assert_eq!(entered, crate::shapes::ContractValue::to_value(&crate::shapes::Done { ok: true }));
+        assert_eq!(s.get("invite"), Some("ABCD1234"), "{text}");
+    }
+}
+
+#[test]
+fn a_refused_invite_text_answers_not_ok_and_changes_no_secret() {
+    let mut bot = PushBot::default();
+    let mut s = signed_in();
+    let answer = now(bot
+        .answer_for(
+            Target::Mutation(0),
+            &mut s,
+            "enterInvite",
+            &[exact_runner::Value::str("https://x.dev/invite/ABCD1234")],
+        )
+        .unwrap());
+    assert_eq!(answer, crate::shapes::ContractValue::to_value(&crate::shapes::Done { ok: false }));
+    assert_eq!(s.get("invite"), None);
+}
+
+#[test]
+fn the_waiting_screen_reads_no_clipboard_and_has_no_paste_button() {
+    let gate = include_str!("../components/gate.contract");
+    let waiting = gate.split("component WaitingScreen").nth(1).expect("WaitingScreen");
+    let waiting = waiting.split("component AccessErrorScreen").next().unwrap();
+    assert!(!waiting.to_ascii_lowercase().contains("clipboard"), "{waiting}");
+    assert!(!waiting.to_ascii_lowercase().contains("paste"), "{waiting}");
 }
 
 #[test]

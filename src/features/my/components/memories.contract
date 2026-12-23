@@ -2,6 +2,7 @@ use b1, c1, c2, radiusCard from "../../../theme/tokens.contract"
 use MyPage, MyGroup, MyNote, MyButton from "./parts.contract"
 use Reply from "./shapes.contract"
 use keepWords from "../../../shared/components/text.contract"
+use SheetBody from "../../../shared/components/sheet_body.contract"
 
 shape MyMemory
   id: string
@@ -13,6 +14,18 @@ shape MyMemory
 shape MyMemories
   loaded: bool
   items: MyMemory[]
+
+shape MyMemoryTopic
+  id: string
+  title: string
+  body: string
+  botId: option<string>
+  createdAt: string
+  updatedAt: string
+
+shape MyMemoryTopics
+  loaded: bool
+  items: MyMemoryTopic[]
 
 shape MemoryEditReply
   ok: bool
@@ -31,7 +44,10 @@ component MyMemoriesScreen
     scope: string
     back: action
   resource memories = meMemories() as shape MyMemories else empty()
+  resource memoryTopics = meMemoryTopics() as shape MyMemoryTopics else empty()
   mutation changed as shape Reply refreshes memories
+  mutation cleared as shape Reply refreshes memories, memoryTopics
+  mutation topicRemoved as shape Reply refreshes memoryTopics then afterTopicRemoved
   mutation saved as shape MemoryEditReply refreshes memories then afterSave
   mutation forgot as shape Reply then afterForgot
   state toast = ""
@@ -40,13 +56,39 @@ component MyMemoriesScreen
   state original = ""
   state originalUpdatedAt = ""
   state saving = false
+  state topicToDelete = ""
+  state topicDeleting = false
+  state topicErrorHidden = false
   state conflict: option<MemoryConflict> = none
   derive writeError = match saved { case some(r) => saving ? "" : r.error, case none => "" }
+  derive topicFailed = match failure(topicRemoved) { case some(_) => true, case none => false }
+  derive topicError = topicErrorHidden ? "" : topicFailed ? t("my.failed.memoryRemove") : match topicRemoved { case some(r) => r.ok ? "" : r.error, case none => "" }
   derive saveable = draft.trim() != "" and draft.trim().length <= 300 and draft.trim() != original and not saving
   derive conflicting = match conflict { case some(_) => true, case none => false }
   derive conflictText = match conflict { case some(c) => c.text, case none => "" }
+  derive canClear = memories.loaded and (memories.items.length > 0 or (current(memoryTopics) and memoryTopics.items.length > 0))
+  derive hasData = memories.loaded
+  derive topicsHasData = memoryTopics.loaded
   action reload
     refresh memories
+  action reloadTopics
+    refresh memoryTopics
+  action askDeleteTopic(id: string)
+    topicToDelete = id
+    showModal(`memory-topic-delete-${scope}`)
+  action cancelDeleteTopic
+    close(`memory-topic-delete-${scope}`)
+  action confirmDeleteTopic
+    if topicToDelete != "" and not topicDeleting and not pending(topicRemoved)
+      topicDeleting = true
+      topicErrorHidden = true
+      send topicRemoved = meRemoveMemoryTopic(topicToDelete)
+  action afterTopicRemoved
+    topicDeleting = false
+    topicErrorHidden = false
+    close(`memory-topic-delete-${scope}`)
+  task topicDeleteFailed when topicFailed
+    after(1, afterTopicRemoved)
   action edit(id: string, text: string, updatedAt: string)
     if not saving
       editing = id
@@ -109,7 +151,7 @@ component MyMemoriesScreen
     editing = ""
     saving = false
     conflict = none
-    send changed = meClearMemories()
+    send cleared = meClearMemories()
   action askForget
     showModal(`forget-conversations-${scope}`)
   action forget
@@ -124,18 +166,21 @@ component MyMemoriesScreen
     toast = ""
   view
     MyPage(toast=toast, dismiss=hideToast)
-      if failed(memories)
+      if not hasData and failed(memories)
         column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
           text t("memories.loadFailed") color="push.t2" class=b1 testId="memories-failed"
           button press=reload testId="memories-retry"
             text t("common.retry")
-      else if not current(memories)
+      else if not hasData and not current(memories)
         column align-items="center" padding="40px 24px" display="flex" flex-direction="column" testId="memories-loading"
           progress aria-label=t("memories.loading")
       else if memories.loaded and memories.items.length == 0
-        column align-items="center" gap=8 padding="40px 24px" display="flex" flex-direction="column"
-          text t("memories.empty") class=b1 font-weight=700 testId="memories-empty"
-          text t("memories.emptyBody") color="push.t3" class=c1 text-align="center"
+        column align-items="center" gap=8 padding="40px 24px" display="flex" flex-direction="column" testId="memories-empty-note"
+          text t("memories.empty") class=b1 font-weight=700 text-align="center" width="100%" testId="memories-empty"
+          text t("memories.emptyBody") color="push.t3" class=c1 text-align="center" width="100%" testId="memories-empty-body"
+        if canClear
+          column padding="16px 20px 0 20px" display="flex" flex-direction="column"
+            MyButton(label=t("memories.clearAll"), kind="quiet", disabled=(pending(cleared) or saving), press=askClear, testId="memories-clear")
       else
         MyNote(text=t("memories.intro"), testId="memories-intro")
         column margin-top=12 display="flex" flex-direction="column"
@@ -174,13 +219,43 @@ component MyMemoriesScreen
         if writeError != ""
           text writeError color="push.red" class=c1 padding="8px 24px 0 24px" testId="memories-error"
         column padding="16px 20px 0 20px" display="flex" flex-direction="column"
-          MyButton(label=t("memories.clearAll"), kind="quiet", disabled=(pending(changed) or saving), press=askClear, testId="memories-clear")
+          MyButton(label=t("memories.clearAll"), kind="quiet", disabled=(pending(cleared) or saving), press=askClear, testId="memories-clear")
+      column margin-top=12 display="flex" flex-direction="column" testId="memory-topics-section"
+        text t("memories.topics.title") color="push.t3" font-weight=700 padding="22px 24px 8px 24px" class=c1 text-align=(memoryTopics.items.length == 0 ? "center" : "left") width="100%" box-sizing="border-box" testId="memory-topics-title"
+        if not topicsHasData and failed(memoryTopics)
+          column align-items="center" gap=12 padding="24px" display="flex" flex-direction="column"
+            text t("memories.loadFailed") color="push.t2" class=b1 testId="memory-topics-failed"
+            button press=reloadTopics testId="memory-topics-retry"
+              text t("common.retry")
+        else if not topicsHasData and not current(memoryTopics)
+          column align-items="center" padding="24px" display="flex" flex-direction="column" testId="memory-topics-loading"
+            progress aria-label=t("memories.loading")
+        else if memoryTopics.items.length == 0
+          text t("memories.topics.empty") color="push.t3" class=c1 padding="0 24px" text-align="center" width="100%" box-sizing="border-box" testId="memory-topics-empty"
+        else
+          MyGroup()
+            for topic, i in memoryTopics.items key=topic.id
+              column display="flex" flex-direction="column"
+                if i > 0
+                  column height=1 background-color="push.line"
+                row display="flex" align-items="flex-start" gap=12 padding="12px 0"
+                  column flex=1 min-width=0 display="flex" flex-direction="column" gap=4
+                    text topic.title class=b1 font-weight=700 color="push.t1" overflow-wrap="break-word" testId=`memory-topic-${topic.id}-title`
+                    text topic.body class=b1 color="push.t1" overflow-wrap="break-word" white-space="pre-wrap" testId=`memory-topic-${topic.id}-body`
+                  button press=askDeleteTopic(topic.id) disabled=pending(topicRemoved) testId=`memory-topic-delete-${topic.id}`
+                    text t("common.delete") color="push.red"
+        if topicError != ""
+          text topicError color="push.red" class=c1 padding="8px 24px 0 24px" role="alert" testId="memory-topics-error"
       if current(memories)
-        MyNote(text=t("memories.conversationIntro"), testId="conversation-memory-intro")
+        if memories.loaded and memories.items.length == 0
+          column width="100%" align-items="center" display="flex" flex-direction="column"
+            text t("memories.conversationIntro") color="push.t3" padding="8px 24px 0 24px" class=c2 line-height="1.0625rem" text-align="center" testId="conversation-memory-intro"
+        else
+          MyNote(text=t("memories.conversationIntro"), testId="conversation-memory-intro")
         column padding="8px 20px 0 20px" display="flex" flex-direction="column"
           MyButton(label=t("memories.clearConversation"), kind="quiet", disabled=pending(forgot), press=askForget, testId="conversation-memory-clear")
       dialog id=`clear-memories-${scope}` role="alertdialog" aria-label=t("memories.clearTitle")
-        text t("memories.clearBody")
+        text t("memories.clearBody") testId="memories-clear-body"
         button press=clear destructive=true commandfor=`clear-memories-${scope}` command="close" testId="memories-clear-confirm"
           text t("memories.clearAll")
         button commandfor=`clear-memories-${scope}` command="close" testId="memories-clear-cancel"
@@ -191,3 +266,6 @@ component MyMemoriesScreen
           text t("common.delete")
         button commandfor=`forget-conversations-${scope}` command="close" testId="conversation-memory-clear-cancel"
           text t("common.cancel")
+      dialog id=`memory-topic-delete-${scope}` aria-label=t("memories.topics.deleteTitle") testId="memory-topic-delete-dialog" width="100%" box-sizing="border-box" max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"
+        SheetBody(title=t("memories.topics.deleteTitle"), description="", titleId="memory-topic-delete-title", testId="memory-topic-delete-sheet", gap=12, page=false, scrollBody=true, scrollTitle=true, closeId="", close=cancelDeleteTopic, actionLabel=t("common.delete"), action=confirmDeleteTopic, actionId="memory-topic-delete-confirm", actionDisabled=false, secondaryLabel=t("common.cancel"), secondary=cancelDeleteTopic, secondaryId="memory-topic-delete-cancel", secondaryDisabled=false, slimAction=false, actionTone="brand")
+          text t("memories.topics.deleteBody") font-size="0.9375rem" line-height="1.375rem" color="push.t3" testId="memory-topic-delete-body"

@@ -5,11 +5,13 @@ use std::collections::BTreeMap;
 use super::flow::{Flow, Got, Need, Next, Reply};
 use super::App;
 use crate::features::auth::AccessKind;
+use crate::features::chat::SendDiag;
 use crate::shared::api::errors::{is_aborted, ApiFailure, ErrorKind};
 
 pub const DIR: &str = "app:/data/diagnostics";
 pub const FILE: &str = "app:/data/diagnostics/startup.json";
 pub const MAX_RUNS: usize = 5;
+pub const MAX_SENDS: usize = 20;
 
 const STEP_NAMES: [&str; 3] = ["access", "me", "push"];
 const SCREEN_NAMES: [&str; 4] = ["chat", "code", "materials", "my"];
@@ -127,16 +129,76 @@ impl Dropped {
     }
 }
 
+#[derive(Debug, Clone, PartialEq)]
+pub struct SendRecord {
+    pub started: bool,
+    pub status: Option<u16>,
+    pub error: Option<String>,
+    pub ms: f64,
+}
+
+impl From<SendDiag> for SendRecord {
+    fn from(diag: SendDiag) -> SendRecord {
+        SendRecord {
+            started: diag.started,
+            status: diag.status,
+            error: diag.error,
+            ms: diag.ms,
+        }
+    }
+}
+
+impl SendRecord {
+    fn to_json(&self) -> Json {
+        json!({ "started": self.started, "status": self.status, "error": self.error, "ms": self.ms.round() as u64 })
+    }
+
+    fn from_json(value: &Json) -> Option<SendRecord> {
+        let object = value.as_object()?;
+        if object.keys().any(|key| !["started", "status", "error", "ms"].contains(&key.as_str())) {
+            return None;
+        }
+        let started = object.get("started")?.as_bool()?;
+        let status = match object.get("status")? {
+            Json::Null => None,
+            Json::Number(status) => {
+                let status = status.as_u64()?;
+                if !(100..=599).contains(&status) {
+                    return None;
+                }
+                Some(status as u16)
+            }
+            _ => return None,
+        };
+        let error = match object.get("error")? {
+            Json::Null => None,
+            Json::String(error) if valid_send_error(error) => Some(error.clone()),
+            _ => return None,
+        };
+        let ms = object.get("ms")?.as_f64()?;
+        if !ms.is_finite() || !(0.0..=3_600_000.0).contains(&ms) {
+            return None;
+        }
+        Some(SendRecord { started, status, error, ms })
+    }
+}
+
+fn valid_send_error(error: &str) -> bool {
+    !error.is_empty() && error.len() <= 24 && error.chars().all(|c| c.is_ascii_lowercase() || c == '_')
+}
+
 #[derive(Debug, Default)]
 pub struct Startup {
     pub loaded: bool,
     pub cold_started: bool,
     pub runs: Vec<Run>,
     pub drops: Vec<Dropped>,
+    pub sends: Vec<SendRecord>,
     pub current: Option<Run>,
     pub access_kind: Option<AccessKind>,
     pub push_error: Option<String>,
     dirty: bool,
+    pub send_dirty: bool,
     starts: BTreeMap<String, f64>,
 }
 
@@ -147,6 +209,14 @@ impl Startup {
             self.drops.remove(0);
         }
         self.dirty = true;
+    }
+
+    fn push_send(&mut self, send: SendRecord) {
+        self.sends.push(send);
+        while self.sends.len() > MAX_SENDS {
+            self.sends.remove(0);
+        }
+        self.send_dirty = true;
     }
 }
 
@@ -228,10 +298,12 @@ impl Startup {
     pub fn clear_memory(&mut self) {
         self.runs.clear();
         self.drops.clear();
+        self.sends.clear();
         self.current = None;
         self.access_kind = None;
         self.push_error = None;
         self.dirty = false;
+        self.send_dirty = false;
         self.starts.clear();
     }
 
@@ -263,7 +335,8 @@ impl Startup {
         }
         let start = runs.len().saturating_sub(MAX_RUNS);
         let drops: Vec<Json> = self.drops.iter().map(Dropped::to_json).collect();
-        json!({ "runs": runs[start..], "drops": drops })
+        let sends: Vec<Json> = self.sends.iter().map(SendRecord::to_json).collect();
+        json!({ "runs": runs[start..], "drops": drops, "sends": sends })
     }
 }
 
@@ -565,13 +638,101 @@ impl<F: Flow> Flow for DropLog<F> {
     }
 }
 
+struct SendPark {
+    park: ValuePark,
+    emit: bool,
+}
+
+pub struct SendLog<F> {
+    inner: F,
+    phase: SendPhase,
+    parked: Option<SendPark>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum SendPhase {
+    Run,
+    Load,
+    Write,
+}
+
+impl<F> SendLog<F> {
+    pub fn new(inner: F) -> SendLog<F> {
+        SendLog {
+            inner,
+            phase: SendPhase::Run,
+            parked: None,
+        }
+    }
+
+    fn write_need(app: &mut App) -> Next {
+        let text = app.startup.to_json().to_string();
+        app.startup.send_dirty = false;
+        Next::Need(Need::Storage("fs.atomicWriteFile", json!({ "path": FILE, "text": text })))
+    }
+}
+
+impl<F: Flow> Flow for SendLog<F> {
+    fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Next {
+        match self.phase {
+            SendPhase::Run => {
+                let streaming = matches!(got, Got::Message(_));
+                let next = self.inner.step(app, store, now, got);
+                if streaming || !app.startup.send_dirty {
+                    return next;
+                }
+                let (reply, emit) = match next {
+                    Next::Need(_) => return next,
+                    Next::Emit(reply) => (reply, true),
+                    Next::Done(reply) | Next::Halt(reply) => (reply, false),
+                };
+                let Some(park) = ValuePark::park(&reply) else {
+                    return Next::Done(reply);
+                };
+                self.parked = Some(SendPark { park, emit });
+                if app.startup.loaded {
+                    self.phase = SendPhase::Write;
+                    Self::write_need(app)
+                } else {
+                    self.phase = SendPhase::Load;
+                    Next::Need(Need::Storage("fs.readFile", json!({ "path": FILE })))
+                }
+            }
+            SendPhase::Load => {
+                if let Got::Storage(stored) = got {
+                    app.startup.load_stored(stored);
+                }
+                self.phase = SendPhase::Write;
+                Self::write_need(app)
+            }
+            SendPhase::Write => {
+                if let Got::Storage(Err(_)) = got {
+                    app.startup.send_dirty = true;
+                }
+                self.phase = SendPhase::Run;
+                let parked = self.parked.take().expect("a reply waits for the send log write");
+                let reply = parked.park.rebuild();
+                if parked.emit {
+                    Next::Emit(reply)
+                } else {
+                    Next::Done(reply)
+                }
+            }
+        }
+    }
+
+    fn cancel(&mut self, app: &mut App) {
+        self.inner.cancel(app);
+    }
+}
+
 pub fn clear() -> Need {
     Need::Storage("fs.rm", json!({ "path": FILE }))
 }
 
 pub fn parse_runs(value: &Json) -> Option<Vec<Run>> {
     let object = value.as_object()?;
-    if object.keys().any(|key| key != "runs" && key != "drops") {
+    if object.keys().any(|key| key != "runs" && key != "drops" && key != "sends") {
         return None;
     }
     let runs = object.get("runs")?.as_array()?;
@@ -582,6 +743,11 @@ pub fn parse_drops(value: &Json) -> Option<Vec<Dropped>> {
     let object = value.as_object()?;
     let drops = object.get("drops")?.as_array()?;
     Some(drops.iter().filter_map(Dropped::from_json).collect())
+}
+
+pub fn parse_sends(value: &Json) -> Option<Vec<SendRecord>> {
+    let sends = value.get("sends")?.as_array()?;
+    Some(sends.iter().filter_map(SendRecord::from_json).collect())
 }
 
 fn safe_label(value: &str) -> Option<String> {
@@ -633,6 +799,10 @@ pub fn failure_code(failure: &ApiFailure) -> String {
     format!("HTTP_{}", failure.status)
 }
 
+pub fn note_send(app: &mut App, send: SendRecord) {
+    app.startup.push_send(send);
+}
+
 pub fn note_dropped(app: &mut App, screen: &str, count: usize) {
     if count == 0 || !SCREEN_NAMES.contains(&screen) {
         return;
@@ -657,6 +827,17 @@ pub fn startup_diagnostics(value: &Json) -> String {
     }
     for dropped in parse_drops(value).unwrap_or_default() {
         lines.push(format!("drop {} {} {}", dropped.screen, dropped.build, dropped.count));
+    }
+    for send in parse_sends(value).unwrap_or_default() {
+        let mut line = format!("send started={}", if send.started { "yes" } else { "no" });
+        if let Some(status) = send.status {
+            line.push_str(&format!(" status={status}"));
+        }
+        if let Some(error) = &send.error {
+            line.push_str(&format!(" error={error}"));
+        }
+        line.push_str(&format!(" {}ms", send.ms.round() as u64));
+        lines.push(line);
     }
     lines.join("\n")
 }

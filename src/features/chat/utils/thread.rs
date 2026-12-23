@@ -4,9 +4,12 @@ use std::sync::Arc;
 
 use serde_json::Value as Json;
 
+use super::answer::{credit_refusal, usage_exhausted, CreditRefusal};
 use super::bot_text::{keep_block_words, plain_line, plain_of, split_bot_text, Block, Line};
 use crate::features::a2ui::{surface_view, CardInput, ModelEdit, SurfaceView, ViewInput};
-use crate::features::chat::constants::{MS_PER_SECOND, NEEDS_PERSON, STREAM_LOST, UPLOAD_FAILED, UPLOAD_QUOTA, UPLOAD_REJECTED, UPLOAD_TOO_LARGE};
+use crate::features::chat::constants::{
+    MS_PER_SECOND, NEEDS_PERSON, STREAM_LOST, UNREADABLE_SOURCE, UPLOAD_FAILED, UPLOAD_QUOTA, UPLOAD_REJECTED, UPLOAD_TOO_LARGE,
+};
 use crate::features::chat::types::{
     Attachment, Awaiting, ChatItem, ChatState, EvidenceAnswer, EvidenceDraftCard, HandoverView, Link, Run, RunNotice, ServerError, ToolActionCard,
     ToolActionRowView, ToolActionView, ToolAnswer, ToolItem, ToolRowView, ToolState, VaultCard,
@@ -19,7 +22,6 @@ use crate::shared::utils::names::display_name;
 use crate::shared::utils::text::{encode_uri_component, keep_hangul_words, split_paragraphs};
 
 pub const READ_OFF_CODE: &str = "FILES_READ_OFF";
-const USAGE_EXHAUSTED: [&str; 2] = ["FEATURE_DISABLED", "INSUFFICIENT_CREDITS"];
 const STORED_THINKING: [&str; 2] = ["생각 중", "생각하는 중…"];
 const QUEUE_BUSY: &str = "QUEUE_BUSY";
 const BILLING_LOCKED: &str = "BILLING_LOCKED";
@@ -34,16 +36,36 @@ pub fn awaiting_text(language: &str, awaiting: Awaiting) -> String {
     }
 }
 
+fn unread_file(attachment: &Attachment) -> UnreadFile {
+    let reason = match attachment.unread_reason.as_deref() {
+        None => "",
+        Some("CONSENT_REQUIRED") => "CONSENT_REQUIRED",
+        Some("AI_TRANSFER_UPDATE_REQUIRED") => "AI_TRANSFER_UPDATE_REQUIRED",
+        Some("UNREADABLE_SOURCE") => "UNREADABLE_SOURCE",
+        Some(_) => "TRY_AGAIN",
+    };
+    UnreadFile {
+        id: attachment.id.clone(),
+        title: display_name(&attachment.title).to_string(),
+        reason: reason.into(),
+        notice: matches!(reason, "CONSENT_REQUIRED" | "AI_TRANSFER_UPDATE_REQUIRED"),
+        updated: reason == "AI_TRANSFER_UPDATE_REQUIRED",
+    }
+}
+
 fn error_text_of(language: &str, code: &str) -> Option<String> {
     Some(match code {
         "FEATURE_DISABLED" | "INSUFFICIENT_CREDITS" => catalog_text(language, "chat.error.usageBody", &[]),
+        "NO_ANSWER" => catalog_text(language, "chat.error.noAnswer", &[]),
         "PLAN_REQUIRED" => catalog_text(language, "chat.error.planRequired", &[]),
         QUEUE_BUSY => catalog_text(language, "chat.error.queueBusy", &[]),
         "APPROVAL_ALREADY_RESOLVED" => catalog_text(language, "chat.error.approvalResolved", &[]),
         "APPROVAL_EXPIRED" => catalog_text(language, "chat.error.approvalExpired", &[]),
         "NOT_CONFIGURED" => catalog_text(language, "chat.error.notConfigured", &[]),
+        "SAMPLE_POSTING" => catalog_text(language, "chat.error.samplePosting", &[]),
         READ_OFF_CODE => catalog_text(language, "chat.error.readOff", &[]),
         UPLOAD_FAILED => catalog_text(language, "chat.error.uploadFailed", &[]),
+        UNREADABLE_SOURCE => catalog_text(language, "chat.unread.unreadableSource", &[]),
         UPLOAD_REJECTED => catalog_text(language, "chat.error.uploadRejected", &[]),
         UPLOAD_TOO_LARGE => catalog_text(language, "chat.error.uploadTooLarge", &[]),
         UPLOAD_QUOTA => catalog_text(language, "chat.error.uploadQuota", &[]),
@@ -54,6 +76,7 @@ fn error_text_of(language: &str, code: &str) -> Option<String> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RowKind {
     User,
+    Sending,
     Failed,
     Bot,
     Notice,
@@ -109,7 +132,7 @@ pub fn tool_status_label(language: &str, status: &str) -> String {
     match run_outcome(status) {
         Some(RunOutcome::Succeeded) => catalog_text(language, "code.session.status.completed", &[]),
         Some(RunOutcome::Interrupted) => catalog_text(language, "chat.toolStatus.waiting", &[]),
-        Some(RunOutcome::Cancelled) => catalog_text(language, "code.session.status.cancelled", &[]),
+        Some(RunOutcome::Cancelled) => catalog_text(language, "chat.tool.cancelled", &[]),
         Some(RunOutcome::Failed) => catalog_text(language, "code.session.status.failed", &[]),
         None => match status {
             "running" => catalog_text(language, "code.session.status.running", &[]),
@@ -229,6 +252,15 @@ pub struct SourceLink {
 }
 
 #[derive(Debug, Clone, PartialEq)]
+pub struct UnreadFile {
+    pub id: String,
+    pub title: String,
+    pub reason: String,
+    pub notice: bool,
+    pub updated: bool,
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub struct ChatRow {
     pub id: String,
     pub message_id: String,
@@ -236,6 +268,8 @@ pub struct ChatRow {
     pub text: String,
     pub error_code: String,
     pub retryable: bool,
+    pub retry: bool,
+    pub retry_turn: String,
     pub blocks: Arc<Vec<Block>>,
     pub paragraphs: Arc<Vec<Vec<Block>>>,
     pub sources: Vec<SourceLink>,
@@ -250,6 +284,7 @@ pub struct ChatRow {
     pub evidence: Option<EvidenceDraftView>,
     pub undo: String,
     pub label: String,
+    pub files: Vec<UnreadFile>,
     pub session_id: String,
     pub code_status: String,
     pub repo_label: String,
@@ -265,6 +300,8 @@ impl ChatRow {
             text: String::new(),
             error_code: String::new(),
             retryable: true,
+            retry: false,
+            retry_turn: String::new(),
             blocks: Arc::new(vec![]),
             paragraphs: Arc::new(vec![]),
             sources: vec![],
@@ -279,6 +316,7 @@ impl ChatRow {
             evidence: None,
             undo: String::new(),
             label: String::new(),
+            files: vec![],
             session_id: String::new(),
             code_status: String::new(),
             repo_label: String::new(),
@@ -321,6 +359,7 @@ pub struct ThreadView {
     pub newest_result: String,
     pub awaiting: bool,
     pub credits_out: bool,
+    pub credits_held: bool,
     pub failed: bool,
 }
 
@@ -443,6 +482,7 @@ pub fn error_text(language: &str, code: &str, details: Option<&Json>) -> String 
     match code {
         STREAM_LOST => catalog_text(language, "chat.error.lost", &[]),
         QUEUE_BUSY => queue_busy_text(language, details),
+        "INSUFFICIENT_CREDITS" if credit_refusal(details) == CreditRefusal::RunningTurns => catalog_text(language, "chat.error.runningTurns", &[]),
         UPLOAD_QUOTA => storage_quota_text(language, details)
             .map(|body| catalog_text(language, "chat.error.storageFull", &[("body", &body)]))
             .unwrap_or_else(|| error_text_of(language, code).unwrap_or_else(|| default_error(language))),
@@ -569,12 +609,22 @@ fn row_of(language: &str, item: &ChatItem, ctx: &CardContext) -> Option<ChatRow>
         }
     }
     Some(match item {
-        ChatItem::User { id, text, chips } => ChatRow {
-            text: text.clone(),
-            marked: plain_line(text),
-            label: chips.iter().flatten().map(|c| display_name(c)).collect::<Vec<_>>().join(", "),
-            ..ChatRow::new(id, RowKind::User)
-        },
+        ChatItem::User { id, text, chips, attachments } => {
+            let unread = attachments.iter().any(|a| a.unread_reason.is_some());
+            let chip_label = chips.iter().flatten().map(|c| display_name(c)).collect::<Vec<_>>().join(", ");
+            let label = if chip_label.is_empty() {
+                attachments.iter().map(|a| display_name(&a.title)).collect::<Vec<_>>().join(", ")
+            } else {
+                chip_label
+            };
+            ChatRow {
+                text: text.clone(),
+                marked: plain_line(text),
+                label,
+                files: if unread { attachments.iter().map(unread_file).collect() } else { vec![] },
+                ..ChatRow::new(id, RowKind::User)
+            }
+        }
         ChatItem::AgentText {
             id,
             text,
@@ -617,12 +667,28 @@ fn row_of(language: &str, item: &ChatItem, ctx: &CardContext) -> Option<ChatRow>
                 ..ChatRow::new(&tool.id, RowKind::Tool)
             }
         }
-        ChatItem::Error { error, .. } if USAGE_EXHAUSTED.contains(&error.code.as_str()) => return None,
-        ChatItem::Error { id, error } if error.code == READ_OFF_CODE => text_row(id, RowKind::ReadOff, &catalog_text(language, "chat.error.readOff", &[])),
-        ChatItem::Error { id, error } => ChatRow {
-            error_code: if error.code == NEEDS_PERSON { error.code.clone() } else { String::new() },
-            ..text_row(id, RowKind::Notice, &error_row_text(language, error))
-        },
+        ChatItem::Error { error, .. } if usage_exhausted(error) => return None,
+        ChatItem::Error { id, error, .. } if error.code == READ_OFF_CODE => text_row(id, RowKind::ReadOff, &catalog_text(language, "chat.error.readOff", &[])),
+        ChatItem::Error { id, error, retry, retry_turn } => {
+            let sample = error.code == "SAMPLE_POSTING";
+            let text = if sample || (error.code == "INSUFFICIENT_CREDITS" && credit_refusal(error.details.as_ref()) == CreditRefusal::RunningTurns) {
+                error_row_text(language, error)
+            } else if *retry && !error.user_message.is_empty() {
+                error.user_message.clone()
+            } else {
+                error_row_text(language, error)
+            };
+            ChatRow {
+                error_code: if error.code == NEEDS_PERSON || error.code == STREAM_LOST {
+                    error.code.clone()
+                } else {
+                    String::new()
+                },
+                retry: *retry && !sample,
+                retry_turn: retry_turn.clone().unwrap_or_default(),
+                ..text_row(id, RowKind::Notice, &text)
+            }
+        }
         ChatItem::ToolAction { card, answer } => ChatRow {
             tool_action: Some(tool_action_view(card, *answer, ctx.answerable == card.id)),
             ..ChatRow::new(&card.id, RowKind::ToolAction)
@@ -694,6 +760,7 @@ fn status_of(language: &str, s: &ChatState) -> (String, Mascot) {
         Run::Awaiting { awaiting: Some(awaiting), .. } => (awaiting_text(language, *awaiting), Mascot::Help),
         Run::Running { status, waiting_on, .. } => match status {
             _ if waiting_on.is_some() => (status.as_ref().map(|s| s.text.clone()).unwrap_or_default(), Mascot::Help),
+            _ if s.liveness.slow && status.as_ref().is_none_or(|st| st.ahead.is_none()) => (catalog_text(language, "chat.status.slow", &[]), Mascot::Work),
             None => (catalog_text(language, "chat.status.thinking", &[]), Mascot::Think),
             Some(st) if STORED_THINKING.contains(&st.text.as_str()) => (catalog_text(language, "chat.status.thinking", &[]), Mascot::Think),
             Some(st) => match st.ahead {
@@ -737,7 +804,16 @@ pub fn turn_failed(items: &[ChatItem]) -> bool {
 }
 
 fn credits_refused(items: &[ChatItem]) -> bool {
-    matches!(items.last(), Some(ChatItem::Error { error, .. }) if USAGE_EXHAUSTED.contains(&error.code.as_str()))
+    matches!(items.last(), Some(ChatItem::Error { error, .. }) if usage_exhausted(error))
+}
+
+fn credits_held(items: &[ChatItem]) -> bool {
+    matches!(
+        items.last(),
+        Some(ChatItem::Error { error, .. })
+            if error.code == "INSUFFICIENT_CREDITS"
+                && credit_refusal(error.details.as_ref()) == CreditRefusal::RunningTurns
+    )
 }
 
 pub fn thread_of(language: &str, s: &ChatState, now: f64, edits: &Edits, queued: bool) -> ThreadView {
@@ -778,6 +854,7 @@ pub fn thread_of(language: &str, s: &ChatState, now: f64, edits: &Edits, queued:
         newest_result,
         awaiting: matches!(s.run, Run::Awaiting { awaiting: Some(_), .. }),
         credits_out: credits_refused(&s.items),
+        credits_held: credits_held(&s.items),
         failed: turn_failed(&s.items)
             || matches!(s.run, Run::Running { waiting_on: Some(_), .. })
             || matches!(s.run, Run::Awaiting { surface_id: Some(_), .. }),

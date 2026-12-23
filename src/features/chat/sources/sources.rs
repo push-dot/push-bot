@@ -18,18 +18,21 @@ use crate::features::chat::{
     pick_sections, picked_of, quick_start_of, quick_starts_for, start_of, with_material, MentionGroup, MentionKind, MentionSources, QsInput, QsItem, QsSources,
     ReportReason, HUB_DOC_ID, NEEDS,
 };
-use crate::features::chat::{credit_banner, header_of, refusal_cleared, review_view, ReviewKind, ReviewLine, ReviewSign};
+use crate::features::chat::{credit_banner, header_of, refusal_cleared, review_view, spoken_name, ReviewKind, ReviewLine, ReviewSign};
 use crate::features::files::{refusal_of, Picked, UploadPurpose};
 use crate::features::materials::Staged;
 use crate::shapes::{self, ContractValue};
-use crate::shared::api::contract::read::{list, number, text as read_text};
+use crate::shared::api::contract::read::{list, number, text as read_text, transfer_notice, TransferNotice};
 use crate::shared::api::contract::BotKind;
 use crate::shared::api::errors::{ApiFailure, ErrorKind};
 use crate::shared::infra::language::{app_language, app_text};
+use crate::shared::infra::secret::{dismiss_transfer_notice, transfer_notice_dismissed};
 use crate::shared::utils::links::posting_links;
 use crate::shared::utils::names::display_name;
 
-pub const SOURCES: [&str; 53] = [
+pub const SOURCES: [&str; 60] = [
+    "chatLocal",
+    "chatPlaceholder",
     "chatVaultRequest",
     "chatVaultFetchRequest",
     "chatVaultSubmit",
@@ -43,7 +46,12 @@ pub const SOURCES: [&str; 53] = [
     "chatThread",
     "chatSend",
     "chatResend",
+    "chatConsentDeclined",
+    "dismissTransferNotice",
+    "chatRetryAnswer",
     "chatReconnectTick",
+    "chatReread",
+    "chatWriteDiagnostics",
     "chatAnswer",
     "chatHandover",
     "chatEvidenceAnswer",
@@ -100,7 +108,7 @@ fn now_value(value: impl ContractValue) -> Started {
 }
 
 fn flow(f: impl ChatFlow + 'static) -> Started {
-    owned(f)
+    super::owned::owned(f)
 }
 
 fn needs_of(key: &str) -> &'static [&'static str] {
@@ -340,9 +348,31 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
     }
     let bot = text(args, 0);
     match source {
-        "chatBot" => flow(Steps::new(vec![get_bot(&bot)], |app, _, _, mut got| {
+        "chatLocal" => {
+            let language = app_language(app).to_string();
+            let now = crate::app::runtime::now(_store);
+            let diagnostics_pending = app.startup.send_dirty;
+            let s = app.chat().sessions.of(&bot);
+            let mut view = s.view(&language, now, "");
+            view.diagnostics_pending = diagnostics_pending;
+            view.last_event_at = s.state.liveness.last_event_at;
+            view.last_byte_at = s.state.liveness.last_byte_at;
+            now_value(view)
+        }
+        "chatPlaceholder" => {
+            let name = app.chat().bot_name(&bot).unwrap_or("").to_string();
+            let text = if name.is_empty() {
+                String::new()
+            } else {
+                app_text(app, "chat.header.placeholder", &[("name", &spoken_name(&name))])
+            };
+            now_value(shapes::ChatPlaceholder { text })
+        }
+        "chatBot" => flow(Steps::new(vec![get_bot(&bot)], move |app, _, _, mut got| {
+            let bot_id = bot.clone();
             let detail = got.remove(0)?.unwrap_or_default();
             let bot = crate::shared::api::contract::read::bot_detail(&detail).ok_or_else(|| crate::shared::api::errors::malformed_failure(200))?;
+            app.chat().remember_bot(&bot_id, &bot.bot.display_name);
             let h = header_of(app_language(app), &bot);
             answer(shapes::ChatHeader {
                 name: h.name,
@@ -382,14 +412,21 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
                 })
             }))
         }
-        "chatConsent" => flow(Steps::new(vec![get_consents()], |_, _, _, mut got| {
+        "chatConsent" => flow(Steps::new(vec![get_consents()], |app, store, _, mut got| {
             let consents = got.remove(0)?.unwrap_or_default();
-            let off = match consents.get("aiTransfer") {
-                Some(transfer) => transfer.get("at").and_then(Json::as_str).is_none_or(|at| at.is_empty()),
-                None => consents.get("referenceData") == Some(&Json::Bool(false)),
+            let notice = transfer_notice(&consents);
+            let updated = notice == TransferNotice::Updated;
+            let off = match notice {
+                TransferNotice::None => false,
+                TransferNotice::Required => true,
+                TransferNotice::Updated => !transfer_notice_dismissed(store, &app.user_id),
             };
-            answer(shapes::ConsentState { off })
+            answer(shapes::ConsentState { off, updated })
         })),
+        "dismissTransferNotice" => {
+            dismiss_transfer_notice(_store, &app.user_id);
+            now_value(shapes::DoneShapes { ok: true })
+        }
         "chatMatches" => flow(Steps::new(vec![get_matches(&bot, &text(args, 1))], |_, _, _, mut got| {
             let m = got.remove(0)?.unwrap_or_default();
             answer(shapes::Matches {
@@ -615,6 +652,7 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
                                     id: r.id,
                                     title: r.title,
                                     meta: r.meta,
+                                    notice: r.notice,
                                 })
                                 .collect(),
                         })

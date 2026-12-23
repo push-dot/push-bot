@@ -289,24 +289,63 @@ fn a_sign_out_forgets_the_drafts_reviews_and_read_lists() {
 #[test]
 fn chat_consent_reads_the_ai_transfer_when_the_server_sends_it() {
     let (mut confirmed, _) = world(|_, path| match path {
-        "/me/consents" => data(json!({ "referenceData": false, "aiTransfer": { "version": "1.0", "at": "2026-12-21T00:00:00Z" } })),
+        "/me/consents" => data(json!({ "aiTransfer": { "version": "1.0", "at": "2026-12-21T00:00:00Z" } })),
         _ => data(json!({})),
     });
     let consent: shapes::ConsentState = ask(&mut confirmed, "chatConsent", &[s("b 1"), Value::Number(0.0)]);
     assert!(!consent.off);
     let (mut missing, _) = world(|_, path| match path {
-        "/me/consents" => data(json!({ "referenceData": true, "aiTransfer": { "version": null, "at": null } })),
+        "/me/consents" => data(json!({ "aiTransfer": { "version": null, "at": null } })),
         _ => data(json!({})),
     });
     let consent: shapes::ConsentState = ask(&mut missing, "chatConsent", &[s("b 1"), Value::Number(0.0)]);
     assert!(consent.off);
+    assert!(!consent.updated);
+    let (mut switched_off, _) = world(|_, path| match path {
+        "/me/consents" => data(json!({ "aiTransfer": { "version": null, "at": null, "aiTransferValid": false } })),
+        _ => data(json!({})),
+    });
+    let consent: shapes::ConsentState = ask(&mut switched_off, "chatConsent", &[s("b 1"), Value::Number(0.0)]);
+    assert!(consent.off);
+    assert!(!consent.updated);
+    let (mut update, _) = world(|_, path| match path {
+        "/me/consents" => data(json!({ "aiTransfer": { "version": "1.0", "aiTransferValid": false } })),
+        _ => data(json!({})),
+    });
+    let consent: shapes::ConsentState = ask(&mut update, "chatConsent", &[s("b 1"), Value::Number(0.0)]);
+    assert!(consent.off);
+    assert!(consent.updated);
+    let (mut valid, _) = world(|_, path| match path {
+        "/me/consents" => data(json!({ "aiTransfer": { "version": "2.0", "aiTransferValid": true } })),
+        _ => data(json!({})),
+    });
+    let consent: shapes::ConsentState = ask(&mut valid, "chatConsent", &[s("b 1"), Value::Number(0.0)]);
+    assert!(!consent.off);
+    assert!(!consent.updated);
+}
+
+#[test]
+fn a_dismissed_update_notice_stays_closed_for_that_account_only() {
+    let (mut w, _) = world(|_, path| match path {
+        "/me/consents" => data(json!({ "aiTransfer": { "version": "1.0", "aiTransferValid": false } })),
+        _ => data(json!({})),
+    });
+    w.app.user_id = "u1".into();
+    let first: shapes::ConsentState = ask(&mut w, "chatConsent", &[s("b1"), Value::Number(0.0)]);
+    assert!(first.off && first.updated);
+    ask::<shapes::DoneShapes>(&mut w, "dismissTransferNotice", &[s("b1")]);
+    let again: shapes::ConsentState = ask(&mut w, "chatConsent", &[s("b1"), Value::Number(0.0)]);
+    assert!(!again.off && again.updated);
+    w.app.user_id = "u2".into();
+    let other: shapes::ConsentState = ask(&mut w, "chatConsent", &[s("b1"), Value::Number(0.0)]);
+    assert!(other.off && other.updated);
 }
 
 #[test]
 fn reads_address_push_be_as_the_typescript_client_does() {
     let (mut w, calls) = world(|_, path| match path {
         "/bots/b%201" => data(json!({ "id": "b 1", "kind": "push", "displayName": "Push", "color": null })),
-        "/me/consents" => data(json!({ "referenceData": false })),
+        "/me/consents" => data(json!({})),
         "/billing" => data(json!({ "plan": "FREE", "monthlyMicroCredits": 6000, "spentMicroCredits": 0 })),
         p if p.starts_with("/bots/b%201/transcript/matches") => data(json!({ "total": 1, "items": [{ "messageId": "m1", "turnId": "t1", "at": "x" }] })),
         _ => data(json!({ "documentId": "d9" })),
@@ -330,6 +369,28 @@ fn reads_address_push_be_as_the_typescript_client_does() {
             "POST /documents/f1/profile {}",
         ]
     );
+}
+
+#[test]
+fn a_failed_bot_read_keeps_the_remembered_name_for_the_placeholder() {
+    let fail = Rc::new(std::cell::Cell::new(false));
+    let read = fail.clone();
+    let (mut w, _) = world(move |_, path| match path {
+        "/bots/b%201" if !read.get() => data(json!({ "id": "b 1", "kind": "company", "displayName": "모아페이", "color": "teal" })),
+        "/bots/b%201" => down(),
+        _ => data(json!({})),
+    });
+    let first: shapes::ChatHeader = ask(&mut w, "chatBot", &[s("b 1")]);
+    assert_eq!(first.placeholder, "모아페이 Bot에게 물어보기");
+    fail.set(true);
+    assert!(fails(&mut w, "chatBot", &[s("b 1")]));
+    assert_eq!(w.app.chat().bot_name("b 1"), Some("모아페이"));
+    let placeholder: shapes::ChatPlaceholder = ask(&mut w, "chatPlaceholder", &[s("b 1")]);
+    assert_eq!(placeholder.text, "모아페이 Bot에게 물어보기");
+
+    let (mut w, _) = world(|_, _| down());
+    let unknown: shapes::ChatPlaceholder = ask(&mut w, "chatPlaceholder", &[s("b 1")]);
+    assert_eq!(unknown.text, "");
 }
 
 #[test]

@@ -1,4 +1,4 @@
-use exact_runner::{Message, Outcome, Request, Store};
+use exact_runner::{FailureKind, Message, Outcome, Request, Store};
 use serde_json::{json, Value as Json};
 
 use super::owned::ChatFlow;
@@ -11,27 +11,47 @@ use crate::features::chat::api::{
     allow_read_files, bot_path, code_sessions_need, delete_transcript, envelope, post_approval, post_cancel, post_operation_input, put_consents, reply_error,
     stream_request, transcript_need, with_status,
 };
-use crate::features::chat::constants::{NEEDS_PERSON, WANT_PAGES};
+use crate::features::chat::constants::{NEEDS_PERSON, STREAM_SILENT_MS, UNREADABLE_SOURCE, WANT_PAGES};
 use crate::features::chat::{
-    mark_row, parse_data, rows_of, CardContext, ChatAction, ChatItem, CloseReason, Link, ServerError, UPLOAD_FAILED, UPLOAD_QUOTA, UPLOAD_REJECTED,
+    mark_row, parse_data, rows_of, CardContext, ChatAction, ChatItem, CloseReason, Link, Run, ServerError, UPLOAD_FAILED, UPLOAD_QUOTA, UPLOAD_REJECTED,
     UPLOAD_TOO_LARGE,
 };
 use crate::features::files::{upload_failure_kind, UploadFailure};
 use crate::shapes::{self, ContractValue};
-use crate::shared::api::errors::{ApiFailure, ErrorKind};
+use crate::shared::api::errors::{failure_text, ApiFailure, ErrorKind};
 use crate::shared::infra::language::app_language;
+use crate::shared::utils::catalog::catalog_text;
 
 const HTTP_ACCEPTED: u16 = 202;
 const HTTP_NO_CONTENT: u16 = 204;
 const HTTP_UNAUTHORIZED: u16 = 401;
+const HTTP_NOT_FOUND: u16 = 404;
 
 fn answer(v: impl ContractValue) -> Reply {
     Reply::Answer(Ok(v.to_value()))
 }
 
+fn flush_sends(app: &mut App, bot: &str) {
+    let diags = app.chat().sessions.of(bot).take_send_diags();
+    for diag in diags {
+        crate::app::diagnostics::note_send(app, diag.into());
+    }
+}
+
 fn view_of(app: &mut App, bot: &str, now: f64, stop_error: &str) -> Reply {
     let language = app_language(app).to_string();
-    answer(app.chat().sessions.of(bot).view(&language, now, stop_error))
+    let (mut view, last_event_at, last_byte_at) = {
+        let s = app.chat().sessions.of(bot);
+        (
+            s.view(&language, now, stop_error),
+            s.state.liveness.last_event_at,
+            s.state.liveness.last_byte_at,
+        )
+    };
+    view.diagnostics_pending = app.startup.send_dirty;
+    view.last_event_at = last_event_at;
+    view.last_byte_at = last_byte_at;
+    answer(view)
 }
 
 pub fn close_of(outcome: &Outcome) -> CloseReason {
@@ -57,6 +77,33 @@ pub fn close_of(outcome: &Outcome) -> CloseReason {
     }
 }
 
+fn failure_kind(kind: exact_runner::FailureKind) -> &'static str {
+    match kind {
+        exact_runner::FailureKind::Network => "network",
+        exact_runner::FailureKind::Refused => "refused",
+        exact_runner::FailureKind::Unsupported => "unsupported",
+        exact_runner::FailureKind::Aborted => "aborted",
+        exact_runner::FailureKind::Timeout => "timeout",
+        exact_runner::FailureKind::NotFound => "not_found",
+    }
+}
+
+fn outcome_diag(outcome: &Outcome) -> (Option<u16>, Option<String>) {
+    match outcome {
+        Outcome::Response(response) => (Some(response.status), None),
+        Outcome::Failed { kind, .. } => (None, Some(failure_kind(*kind).into())),
+        _ => (None, None),
+    }
+}
+
+fn idempotency_conflict(outcome: &Outcome) -> bool {
+    matches!(
+        outcome,
+        Outcome::Response(response)
+            if response.status == 409
+                && reply_error(response).is_some_and(|error| error.code == "IDEMPOTENCY_CONFLICT")
+    )
+}
 fn action_of(message: &Message) -> Option<ChatAction> {
     if message.head.is_some() {
         return None;
@@ -79,6 +126,7 @@ fn upload_code(f: &ApiFailure) -> &'static str {
         UploadFailure::TooBig => UPLOAD_TOO_LARGE,
         UploadFailure::Quota | UploadFailure::StorageQuota => UPLOAD_QUOTA,
         UploadFailure::Rejected => UPLOAD_REJECTED,
+        UploadFailure::Unreadable => UNREADABLE_SOURCE,
         UploadFailure::Failed => UPLOAD_FAILED,
     }
 }
@@ -101,7 +149,16 @@ enum Step {
         send_seq: u64,
         sent: bool,
         local: Option<String>,
+        body: Option<Outgoing>,
+        key: String,
+        resent: bool,
     },
+    CheckingSend {
+        local: String,
+        body: Outgoing,
+        status: u16,
+    },
+    AfterFile,
     Answering {
         pick: Pick,
         mine: u64,
@@ -161,13 +218,18 @@ impl Thread {
     fn stream(&mut self, app: &mut App, request: Request, sent: bool, local: Option<String>) -> Next {
         let s = app.chat().sessions.of(&self.bot);
         s.stream += 1;
+        let body = if sent { s.sending.clone() } else { None };
+        let key = if sent { s.sending_key.clone() } else { String::new() };
         self.at = Step::Streaming {
             mine: s.stream,
             send_seq: s.send_seq,
             sent,
             local,
+            body,
+            key,
+            resent: s.sending_retry,
         };
-        Next::Need(Need::Stream(request))
+        Next::Need(Need::StreamTimed(request, STREAM_SILENT_MS))
     }
 
     fn begin(&mut self, app: &mut App, now: f64) -> Next {
@@ -179,11 +241,29 @@ impl Thread {
         if matches!(s.state.link, Link::Reload) {
             return self.open(true);
         }
+        if s.state.liveness.reread_ms > 0.0 {
+            return self.open(true);
+        }
         self.drain(app, now)
     }
 
     fn drain(&mut self, app: &mut App, now: f64) -> Next {
         let s = app.chat().sessions.of(&self.bot);
+        if s.pending.is_none() && s.sending.is_some() && s.send_interrupted && s.consent.is_none() {
+            let body = s.sending.clone().unwrap();
+            s.pending = Some(body);
+            s.pending_local = s.sending_id.clone();
+            s.retry_key = Some(s.sending_key.clone());
+            s.send_interrupted = false;
+            s.sending_started = false;
+            s.sending_accept_at = now + crate::features::chat::constants::SEND_ACCEPT_MS;
+            s.dispatch(&ChatAction::Follow {
+                turn: None,
+                after: None,
+                at: now,
+                send: true,
+            });
+        }
         if let Some(pick) = s.answer.take() {
             let mine = s.stream;
             let body = answer_body(&pick.option_id, &pick.option_ids);
@@ -221,7 +301,13 @@ impl Thread {
                 None => self.token(false, Then::Send { body, stream, send, local }),
             };
         }
-        if let Link::Resume { turn, seq, refresh, .. } = s.state.link.clone() {
+        if let Link::Resume {
+            turn, seq, refresh, reload, ..
+        } = s.state.link.clone()
+        {
+            if reload {
+                return self.open(true);
+            }
             return self.token(refresh, Then::Follow { turn, after: Some(seq) });
         }
         self.finish(app, now)
@@ -237,6 +323,7 @@ impl Thread {
                     at: now,
                     send: false,
                 });
+                app.chat().sessions.of(&bot).note_bytes(now);
                 let query = after
                     .map(|a| vec![("after".to_string(), crate::shared::utils::number::js_text(a))])
                     .unwrap_or_default();
@@ -251,18 +338,33 @@ impl Thread {
                 s.dispatch(&ChatAction::Resent);
                 let body = s.inflight.as_ref().map(Outgoing::body).unwrap_or_default();
                 let key = s.inflight_key.clone();
+                s.sending_started = true;
+                s.sending_key = key.clone();
+                s.state.liveness.last_byte_at = now;
+                s.state.liveness.last_event_at = now;
                 let request = stream_request(app, &bot_path(&bot, "messages/stream"), vec![], Some((&body, &key)), token.as_deref());
                 self.stream(app, request, true, Some(local))
             }
-            Then::Send { body, stream, send, local } => {
+            Then::Send { mut body, stream, send, local } => {
                 let retry = {
                     let s = app.chat().sessions.of(&bot);
                     if s.stream != stream || s.send_seq != send {
                         return self.finish(app, now);
                     }
+                    if s.sending.is_none() || s.sending_id != local {
+                        return self.finish(app, now);
+                    }
                     s.retry_key.take()
                 };
-                let key = retry.filter(|k| !k.is_empty()).unwrap_or_else(|| app.auth.key(store));
+                let stored = {
+                    let s = app.chat().sessions.of(&bot);
+                    if s.sending_key.is_empty() {
+                        None
+                    } else {
+                        Some(s.sending_key.clone())
+                    }
+                };
+                let key = retry.filter(|k| !k.is_empty()).or(stored).unwrap_or_else(|| app.auth.key(store));
                 let s = app.chat().sessions.of(&bot);
                 if !matches!(s.state.link, Link::Open { .. }) {
                     s.retry_key = Some(key);
@@ -270,10 +372,18 @@ impl Thread {
                     s.pending_local = local;
                     return self.drain(app, now);
                 }
+                s.mark_posted_turns();
+                if let Some(sending) = &s.sending {
+                    body.known_turns = sending.known_turns.clone();
+                }
                 let json = body.body();
+                s.sending_key = key.clone();
+                s.sending_started = true;
                 s.inflight = Some(body);
                 s.inflight_local = local.clone();
-                app.chat().sessions.of(&bot).inflight_key = key.clone();
+                s.inflight_key = key.clone();
+                s.state.liveness.last_byte_at = now;
+                s.state.liveness.last_event_at = now;
                 let request = stream_request(app, &bot_path(&bot, "messages/stream"), vec![], Some((&json, &key)), token.as_deref());
                 self.stream(app, request, true, Some(local))
             }
@@ -290,6 +400,10 @@ impl ChatFlow for Thread {
         self.done(app, now)
     }
 
+    fn cancel(&mut self, app: &mut App) {
+        self.cancel_send(app);
+    }
+
     fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Next {
         let bot = self.bot.clone();
         match (std::mem::replace(&mut self.at, Step::Start), got) {
@@ -301,8 +415,15 @@ impl ChatFlow for Thread {
                 match read {
                     Ok(page) => {
                         let s = app.chat().sessions.of(&bot);
-                        s.opened(page.turns, page.next_cursor, page.live.as_ref());
-                        match page.live {
+                        s.opened(page.turns, page.next_cursor, page.live.as_ref(), now);
+                        let live = page.live;
+                        if live.is_none() {
+                            let s = app.chat().sessions.of(&bot);
+                            s.state.liveness.stream_gone_turn = None;
+                            s.state.liveness.reconnect_since = None;
+                        }
+                        flush_sends(app, &bot);
+                        match live {
                             Some(live) => self.token(
                                 false,
                                 Then::Follow {
@@ -314,7 +435,18 @@ impl ChatFlow for Thread {
                         }
                     }
                     Err(f) if reload => {
-                        app.chat().sessions.of(&bot).fail_with(error_of(&f));
+                        let s = app.chat().sessions.of(&bot);
+                        if matches!(s.state.link, Link::Resume { reload: true, .. }) {
+                            s.on_action(
+                                ChatAction::Closed {
+                                    reason: CloseReason::Ended,
+                                    at: now,
+                                },
+                                now,
+                            );
+                            return self.finish(app, now);
+                        }
+                        s.fail_with(error_of(&f));
                         self.finish(app, now)
                     }
                     Err(f) => Next::Done(Reply::Answer(Err(f))),
@@ -327,40 +459,186 @@ impl ChatFlow for Thread {
                 self.done(app, now)
             }
             (Step::Token(then), Got::Access(token)) => self.after_token(app, store, now, then, token),
-            (Step::Streaming { mine, send_seq, sent, local }, got) => {
+            (
+                Step::Streaming {
+                    mine,
+                    send_seq,
+                    sent,
+                    local,
+                    body,
+                    key,
+                    resent,
+                },
+                got,
+            ) => {
                 let current = {
                     let s = app.chat().sessions.of(&bot);
                     s.stream == mine && s.send_seq == send_seq
                 };
                 match got {
                     Got::Message(message) => {
-                        if let (true, Some(action)) = (current, action_of(&message)) {
-                            app.chat().sessions.of(&bot).on_stream_action(action, local.as_deref());
+                        let reread = {
+                            let s = app.chat().sessions.of(&bot);
+                            s.note_bytes(now);
+                            if let (true, Some(action)) = (current, action_of(&message)) {
+                                s.on_stream_action(action, local.as_deref(), now);
+                            }
+                            s.state.liveness.reread_ms > 0.0
+                        };
+                        flush_sends(app, &bot);
+                        self.at = Step::Streaming {
+                            mine,
+                            send_seq,
+                            sent,
+                            local,
+                            body,
+                            key,
+                            resent,
+                        };
+                        if reread || !current {
+                            return Next::Halt(view_of(app, &bot, now, ""));
                         }
-                        self.at = Step::Streaming { mine, send_seq, sent, local };
                         Next::Emit(view_of(app, &bot, now, ""))
                     }
-                    Got::Ended(outcome) => {
+                    Got::Silent => {
                         if current {
                             let s = app.chat().sessions.of(&bot);
-                            s.on_action(ChatAction::Closed(close_of(&outcome)));
-                            if sent && matches!(s.state.link, Link::Closed) && s.consent.is_none() {
-                                if let Some(body) = s.inflight.clone() {
-                                    let retryable = !matches!(s.state.items.last(), Some(ChatItem::Error { error, .. }) if error.code == NEEDS_PERSON);
-                                    s.failed_send = Some(FailedSend {
-                                        id: format!("local-{}", s.sent),
-                                        body,
-                                        key: s.inflight_key.clone(),
-                                        retryable,
-                                    });
+                            if matches!(s.state.link, Link::Open { .. }) {
+                                s.on_action(
+                                    ChatAction::Closed {
+                                        reason: CloseReason::Ended,
+                                        at: now,
+                                    },
+                                    now,
+                                );
+                            }
+                        }
+                        Next::Halt(view_of(app, &bot, now, ""))
+                    }
+                    Got::Ended(outcome) => {
+                        let (status, error_kind) = outcome_diag(&outcome);
+                        let fresh_key = idempotency_conflict(&outcome);
+                        if current {
+                            let s = app.chat().sessions.of(&bot);
+                            if sent && resent && local.as_ref().is_some_and(|id| !s.accepted.contains(id)) {
+                                if let Some(status) = status.filter(|status| *status == 200 || *status == 204) {
+                                    let local = local.clone().unwrap_or_default();
+                                    let body = body.clone().or_else(|| s.sending.clone()).unwrap_or_default();
+                                    self.at = Step::CheckingSend { local, body, status };
+                                    return Next::Need(transcript_need(&self.bot, None));
                                 }
+                            }
+                            if sent && status == Some(429) && local.as_ref().is_some_and(|id| !s.accepted.contains(id)) {
+                                s.on_action(
+                                    ChatAction::Closed {
+                                        reason: close_of(&outcome),
+                                        at: now,
+                                    },
+                                    now,
+                                );
+                                let local = local.clone().unwrap_or_default();
+                                let body = body.clone().or_else(|| s.sending.clone()).unwrap_or_default();
+                                self.at = Step::CheckingSend { local, body, status: 429 };
+                                return Next::Need(transcript_need(&self.bot, None));
+                            }
+                            let gone = !sent
+                                && (matches!(&outcome, Outcome::Response(r) if r.status == HTTP_NOT_FOUND)
+                                    || matches!(
+                                        &outcome,
+                                        Outcome::Failed {
+                                            kind: FailureKind::NotFound,
+                                            ..
+                                        }
+                                    ));
+                            let reason = if gone { CloseReason::Idle } else { close_of(&outcome) };
+                            s.on_action(ChatAction::Closed { reason, at: now }, now);
+                            if sent && s.consent.is_none() {
+                                if let Some(local) = &local {
+                                    let retryable = !matches!(s.state.items.last(), Some(ChatItem::Error { error, .. }) if error.code == NEEDS_PERSON);
+                                    if !s.accepted.contains(local) && s.sending.is_some() && s.sending_id == *local && matches!(s.state.link, Link::Closed) {
+                                        s.fail_sending(now, status, error_kind, false);
+                                        if let Some(failed) = s.failed_sends.iter_mut().find(|failed| failed.id == *local) {
+                                            failed.retryable = retryable;
+                                            failed.fresh_key = fresh_key;
+                                        }
+                                    }
+                                }
+                            }
+                            let read_unread = match &s.state.link {
+                                Link::Closed => {
+                                    let read = s.unread_file_turn;
+                                    s.unread_file_turn = false;
+                                    read
+                                }
+                                Link::Reload => {
+                                    s.unread_file_turn = false;
+                                    false
+                                }
+                                _ => false,
+                            };
+                            flush_sends(app, &bot);
+                            if read_unread {
+                                self.at = Step::AfterFile;
+                                return Next::Need(transcript_need(&self.bot, None));
                             }
                             return self.finish(app, now);
                         }
+                        if sent {
+                            if let (Some(local), Some(body)) = (local, body) {
+                                app.chat()
+                                    .sessions
+                                    .of(&bot)
+                                    .fail_unaccepted(local, body, key, now, status, error_kind, fresh_key);
+                            }
+                        }
+                        flush_sends(app, &bot);
                         self.done(app, now)
                     }
                     _ => self.done(app, now),
                 }
+            }
+            (Step::CheckingSend { local, body, status }, Got::Api(result)) => {
+                let read = result
+                    .and_then(|r| envelope(&r))
+                    .and_then(|v| transcript(&v).ok_or_else(|| crate::shared::api::errors::malformed_failure(200)));
+                let s = app.chat().sessions.of(&bot);
+                match read {
+                    Ok(page) => {
+                        let mut used = s.claimed_turns.clone();
+                        if super::session::claim_turn(&page.turns, &body, &mut used).is_some() {
+                            s.claimed_turns = used;
+                            s.accept_sending(&local, now, Some(status));
+                            s.opened(page.turns, page.next_cursor, page.live.as_ref(), now);
+                            match page.live {
+                                Some(live) => self.token(
+                                    false,
+                                    Then::Follow {
+                                        turn: Some(live.turn_id),
+                                        after: Some(live.last_seq),
+                                    },
+                                ),
+                                None => self.drain(app, now),
+                            }
+                        } else {
+                            s.fail_sending(now, Some(status), Some("not_accepted".into()), false);
+                            self.finish(app, now)
+                        }
+                    }
+                    Err(_) => {
+                        s.fail_sending(now, Some(status), Some("transcript".into()), false);
+                        self.finish(app, now)
+                    }
+                }
+            }
+            (Step::AfterFile, Got::Api(result)) => {
+                if let Ok(page) = result
+                    .and_then(|r| envelope(&r))
+                    .and_then(|v| transcript(&v).ok_or_else(|| crate::shared::api::errors::malformed_failure(200)))
+                {
+                    app.chat().sessions.of(&bot).apply_unread(&page.turns);
+                }
+                flush_sends(app, &bot);
+                self.finish(app, now)
             }
             (Step::Answering { pick, mine }, Got::Api(result)) => {
                 if app.chat().sessions.of(&bot).stream != mine {
@@ -404,20 +682,303 @@ impl ChatFlow for Thread {
                 Ok(made) => {
                     let id = made.as_ref().and_then(|m| m.get("id")).and_then(Json::as_str).unwrap_or_default().to_string();
                     body.attachments.push(("file".into(), id));
+                    let s = app.chat().sessions.of(&bot);
+                    if s.sending_id == local {
+                        s.sending_accept_at = now + crate::features::chat::constants::SEND_ACCEPT_MS;
+                    }
                     self.token(false, Then::Send { body, stream, send, local })
                 }
                 Err(f) => {
+                    let unreadable = upload_failure_kind(&f) == UploadFailure::Unreadable;
                     let error = ServerError {
                         code: upload_code(&f).into(),
                         message: f.message.clone(),
-                        user_message: f.message.clone(),
+                        user_message: f.user_message.clone().unwrap_or_default(),
                         details: f.details.as_ref().map(|d| Json::Object(d.clone())),
                     };
-                    app.chat().sessions.of(&bot).fail_with(error);
+                    let s = app.chat().sessions.of(&bot);
+                    if unreadable {
+                        if let Some(sending) = s.sending.as_mut() {
+                            sending.chips = None;
+                        }
+                        let local = s.sending_id.clone();
+                        for item in s.state.items.iter_mut() {
+                            if let ChatItem::User { id, chips, .. } = item {
+                                if *id == local {
+                                    *chips = None;
+                                }
+                            }
+                        }
+                    }
+                    s.fail_with(error);
+                    s.fail_sending(now, None, Some("upload".into()), false);
+                    flush_sends(app, &bot);
                     self.done(app, now)
                 }
             },
             (_, _) => self.done(app, now),
+        }
+    }
+}
+
+impl Thread {
+    fn cancel_send(&mut self, app: &mut App) {
+        let active = matches!(
+            self.at,
+            Step::Token(Then::Send { .. }) | Step::Streaming { sent: true, .. } | Step::CheckingSend { .. } | Step::Uploading { .. }
+        );
+        if active {
+            let s = app.chat().sessions.of(&self.bot);
+            if s.sending.is_some() {
+                s.send_interrupted = true;
+            }
+        }
+    }
+}
+
+fn move_failed_to_end(s: &mut super::session::Session, id: &str) {
+    if let Some(at) = s.state.items.iter().position(|item| item.id() == id) {
+        let item = s.state.items.remove(at);
+        s.state.items.push(item);
+    }
+}
+
+fn start_resend(s: &mut super::session::Session, failed: FailedSend, now: f64) {
+    move_failed_to_end(s, &failed.id);
+    if failed.needs_consent {
+        s.consent = Some(failed.body.clone());
+        s.consent_id = failed.id.clone();
+        s.sending = Some(failed.body.clone());
+        s.sending_id = failed.id.clone();
+        s.sending_key = failed.key.clone();
+        s.sending_started = false;
+        s.sending_retry = false;
+        s.sending_tap_at = now;
+        s.sending_accept_at = 0.0;
+        s.send_diag = Some(super::session::SendDiag {
+            started: false,
+            status: None,
+            error: None,
+            ms: 0.0,
+        });
+        s.dispatch(&ChatAction::Paused);
+        s.state.run = Run::Running {
+            started_at: now,
+            status: None,
+            waiting_on: None,
+            after: Some(s.sending_id.clone()),
+        };
+        s.version += 1.0;
+        return;
+    }
+    let fresh = failed.fresh_key;
+    s.retry_key = if fresh { None } else { Some(failed.key.clone()) };
+    s.pending_local = failed.id.clone();
+    s.sending = Some(failed.body.clone());
+    s.sending_id = failed.id.clone();
+    s.sending_key = if fresh { String::new() } else { failed.key.clone() };
+    s.sending_started = false;
+    s.sending_retry = true;
+    s.sending_tap_at = now;
+    s.sending_accept_at = if failed.body.file.is_some() {
+        0.0
+    } else {
+        now + crate::features::chat::constants::SEND_ACCEPT_MS
+    };
+    s.send_diag = Some(super::session::SendDiag {
+        started: false,
+        status: None,
+        error: None,
+        ms: 0.0,
+    });
+    s.dispatch(&ChatAction::Follow {
+        turn: None,
+        after: None,
+        at: now,
+        send: true,
+    });
+    s.pending = Some(failed.body);
+}
+
+pub struct Resend {
+    bot: String,
+    local: String,
+    started: bool,
+    failed: Option<FailedSend>,
+}
+
+impl Resend {
+    pub fn new(bot: &str, local: &str) -> Resend {
+        Resend {
+            bot: bot.into(),
+            local: local.into(),
+            started: false,
+            failed: None,
+        }
+    }
+
+    fn done(&self, app: &mut App, now: f64) -> Next {
+        Next::Done(view_of(app, &self.bot, now, ""))
+    }
+}
+
+impl ChatFlow for Resend {
+    fn bot(&self) -> Option<&str> {
+        Some(&self.bot)
+    }
+
+    fn stale(&mut self, app: &mut App, now: f64) -> Next {
+        self.done(app, now)
+    }
+
+    fn cancel(&mut self, _app: &mut App) {}
+
+    fn step(&mut self, app: &mut App, _store: &mut Store, now: f64, got: Got) -> Next {
+        let s = app.chat().sessions.of(&self.bot);
+        if !self.started {
+            self.started = true;
+            if s.pending.is_some()
+                || s.sending.is_some()
+                || s.retry_key.is_some()
+                || !s.held.is_empty()
+                || s.consent.is_some()
+                || matches!(s.state.run, Run::Running { .. })
+            {
+                return self.done(app, now);
+            }
+            let at = if self.local.is_empty() {
+                s.failed_sends.len().checked_sub(1)
+            } else {
+                s.failed_sends.iter().position(|failed| failed.id == self.local)
+            };
+            let Some(at) = at else {
+                return self.done(app, now);
+            };
+            let failed = s.failed_sends[at].clone();
+            move_failed_to_end(s, &failed.id);
+            s.version += 1.0;
+            if failed.needs_consent {
+                s.failed_sends.remove(at);
+                start_resend(s, failed, now);
+                return self.done(app, now);
+            }
+            self.failed = Some(failed);
+            return Next::Need(transcript_need(&self.bot, None));
+        }
+        let read = match got {
+            Got::Api(result) => result
+                .and_then(|r| envelope(&r))
+                .and_then(|v| transcript(&v).ok_or_else(|| crate::shared::api::errors::malformed_failure(200))),
+            _ => return self.done(app, now),
+        };
+        let failed = self.failed.take().expect("a resend waits for its transcript read");
+        if !s.failed_sends.iter().any(|held| held.id == failed.id) || s.sending.is_some() {
+            return self.done(app, now);
+        }
+        match read {
+            Ok(page) => {
+                let mut used = s.claimed_turns.clone();
+                if super::session::claim_turn(&page.turns, &failed.body, &mut used).is_some() {
+                    s.failed_sends.retain(|held| held.id != failed.id);
+                    s.claimed_turns = used;
+                    s.accept_sending(&failed.id, now, Some(200));
+                    s.opened(page.turns, page.next_cursor, page.live.as_ref(), now);
+                    if let Some(live) = page.live {
+                        s.state.link = Link::Resume {
+                            turn: Some(live.turn_id),
+                            seq: live.last_seq,
+                            retries: 0,
+                            delay_ms: 0.0,
+                            refresh: false,
+                            reload: false,
+                        };
+                    }
+                    s.version += 1.0;
+                    flush_sends(app, &self.bot);
+                    self.done(app, now)
+                } else {
+                    s.failed_sends.retain(|held| held.id != failed.id);
+                    start_resend(s, failed, now);
+                    self.done(app, now)
+                }
+            }
+            Err(_) => {
+                s.version += 1.0;
+                self.done(app, now)
+            }
+        }
+    }
+}
+
+pub struct RetryAnswer {
+    bot: String,
+    turn: String,
+    started: bool,
+}
+
+impl RetryAnswer {
+    pub fn new(bot: &str, turn: &str) -> RetryAnswer {
+        RetryAnswer {
+            bot: bot.into(),
+            turn: turn.into(),
+            started: false,
+        }
+    }
+
+    fn done(&self, app: &mut App, now: f64) -> Next {
+        Next::Done(view_of(app, &self.bot, now, ""))
+    }
+}
+
+impl ChatFlow for RetryAnswer {
+    fn bot(&self) -> Option<&str> {
+        Some(&self.bot)
+    }
+
+    fn stale(&mut self, app: &mut App, now: f64) -> Next {
+        self.done(app, now)
+    }
+
+    fn step(&mut self, app: &mut App, _store: &mut Store, now: f64, got: Got) -> Next {
+        let s = app.chat().sessions.of(&self.bot);
+        if !self.started {
+            self.started = true;
+            if s.retrying {
+                return self.done(app, now);
+            }
+            s.retrying = true;
+            s.version += 1.0;
+            return Next::Need(transcript_need(&self.bot, None));
+        }
+        let read = match got {
+            Got::Api(result) => result
+                .and_then(|r| envelope(&r))
+                .and_then(|v| transcript(&v).ok_or_else(|| crate::shared::api::errors::malformed_failure(200))),
+            _ => return self.done(app, now),
+        };
+        s.retrying = false;
+        match read {
+            Ok(page) => {
+                let found = page.turns.iter().any(|turn| turn.id == self.turn);
+                s.opened(page.turns, page.next_cursor, page.live.as_ref(), now);
+                if let Some(live) = page.live.filter(|live| found || self.turn.is_empty() || live.turn_id == self.turn) {
+                    s.state.link = Link::Resume {
+                        turn: Some(live.turn_id),
+                        seq: live.last_seq,
+                        retries: 0,
+                        delay_ms: 0.0,
+                        refresh: false,
+                        reload: false,
+                    };
+                }
+                s.version += 1.0;
+                flush_sends(app, &self.bot);
+                self.done(app, now)
+            }
+            Err(_) => {
+                s.version += 1.0;
+                self.done(app, now)
+            }
         }
     }
 }
@@ -463,6 +1024,7 @@ impl ChatFlow for Handover {
             });
             return post_operation_input(&self.operation_id);
         }
+        let language = app_language(app).to_string();
         let s = app.chat().sessions.of(&self.bot);
         match data_of(got) {
             Ok(Some(data)) => {
@@ -475,24 +1037,26 @@ impl ChatFlow for Handover {
                     let error = data.get("error");
                     let code = error.and_then(|e| e.get("code")).and_then(Json::as_str).unwrap_or_default();
                     let message = error
-                        .and_then(|e| e.get("userMessage").or_else(|| e.get("message")))
+                        .and_then(|e| e.get("userMessage"))
                         .and_then(Json::as_str)
-                        .unwrap_or_default();
+                        .filter(|message| !message.is_empty())
+                        .map(str::to_string)
+                        .unwrap_or_else(|| catalog_text(&language, "chat.error.failed", &[]));
                     s.dispatch(&ChatAction::HandoverFailed {
                         operation_id: self.operation_id.clone(),
-                        message: message.into(),
+                        message,
                         expired: code == "HANDOVER_EXPIRED",
                     });
                 }
             }
             Ok(None) => s.dispatch(&ChatAction::HandoverFailed {
                 operation_id: self.operation_id.clone(),
-                message: String::new(),
+                message: catalog_text(&language, "chat.error.failed", &[]),
                 expired: false,
             }),
             Err(f) => s.dispatch(&ChatAction::HandoverFailed {
                 operation_id: self.operation_id.clone(),
-                message: f.user_message.clone().unwrap_or(f.message),
+                message: failure_text(&language, &f, "chat.error.failed"),
                 expired: f.code == "HANDOVER_EXPIRED",
             }),
         }
@@ -577,17 +1141,12 @@ impl ChatFlow for Clear {
 
 pub struct Grant {
     bot: String,
-    reference: bool,
     saved: bool,
 }
 
 impl Grant {
-    pub fn new(bot: &str, reference: bool) -> Grant {
-        Grant {
-            bot: bot.into(),
-            reference,
-            saved: false,
-        }
+    pub fn new(bot: &str) -> Grant {
+        Grant { bot: bot.into(), saved: false }
     }
 }
 
@@ -603,7 +1162,7 @@ impl ChatFlow for Grant {
     fn step(&mut self, app: &mut App, _store: &mut Store, now: f64, got: Got) -> Next {
         let ok = |ok: bool| Next::Done(answer(shapes::DoneShapes { ok }));
         if got == Got::Start {
-            return put_consents(true, self.reference);
+            return put_consents(true);
         }
         if data_of(got).is_err() {
             return ok(false);

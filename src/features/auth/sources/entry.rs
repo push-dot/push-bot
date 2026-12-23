@@ -10,7 +10,7 @@ use crate::features::auth::api::*;
 use crate::features::auth::constants::{KEPT_ON_REDEEM_FAILURE, PUSH_APP, SHARE_DIR, WAITING_REREAD_MS};
 use crate::features::auth::needs_terms;
 use crate::features::auth::{access_of, needs_consent, needs_contact, needs_phone, phone_verified, session_end_of, session_ended, Access, AccessKind};
-use crate::features::auth::{link_destination, link_path, Destination};
+use crate::features::auth::{invite_code_of, link_destination, link_path, Destination};
 use crate::features::auth::{map_phone_auth_error, phone_failure_line_in, PhoneAuthFailure};
 use crate::features::auth::{status_of, BotAccessStatus};
 use crate::shapes::{self, ContractValue};
@@ -18,13 +18,14 @@ use crate::shared::api::errors::{ApiFailure, ErrorKind};
 use crate::shared::api::session::session_of;
 use crate::shared::infra::constants::INVITE_SECRET;
 use crate::shared::infra::secret::{kept, Sessions};
-use crate::shared::utils::constants::LEGAL_VERSION;
 
 #[derive(Debug, Default)]
 pub struct Entry {
     sign_in: u64,
     admitted: bool,
     waiting_at: Option<f64>,
+    terms_valid: Option<bool>,
+    terms_version: String,
 }
 
 impl Entry {
@@ -39,16 +40,23 @@ impl Entry {
     }
 }
 
+fn keep_invite(auth: &mut Auth, store: &mut Store, code: String) -> String {
+    let _ = store.set(INVITE_SECRET, &code);
+    auth.entry.sync(&auth.sessions).waiting_at = None;
+    "/".into()
+}
+
 pub fn open_link(auth: &mut Auth, store: &mut Store, link: &str) -> Option<String> {
     let dest = link_destination(link)?;
     Some(match &dest {
-        Destination::Invite { code } => {
-            let _ = store.set(INVITE_SECRET, code);
-            auth.entry.sync(&auth.sessions).waiting_at = None;
-            "/".into()
-        }
+        Destination::Invite { code } => keep_invite(auth, store, code.clone()),
         _ => link_path(&dest, link),
     })
+}
+
+pub fn enter_invite(auth: &mut Auth, store: &mut Store, text: &str) -> Option<String> {
+    let code = invite_code_of(text)?;
+    Some(keep_invite(auth, store, code))
 }
 
 pub fn recheck(auth: &mut Auth) {
@@ -97,10 +105,26 @@ fn signed_out_on_unauthorized(failure: &ApiFailure) -> Option<Access> {
     (failure.kind == ErrorKind::Unauthorized).then(|| session_ended(session_end_of(&failure.code)))
 }
 
-fn finish(auth: &mut Auth, now: f64, access: Access) -> Next {
+fn finish(auth: &mut Auth, now: f64, mut access: Access) -> Next {
     let entry = auth.entry.sync(&auth.sessions);
     entry.admitted = access.kind == AccessKind::Admitted;
     entry.waiting_at = (access.kind == AccessKind::Waiting && !access.invite_failed).then_some(now);
+    access.terms_version = entry.terms_version.clone();
+    Next::Done(Reply::Access(Ok(access)))
+}
+
+fn terms_version_of(consents: &Value) -> String {
+    consents
+        .get("terms")
+        .and_then(|terms| terms.get("version"))
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_string()
+}
+
+fn ask_terms(auth: &mut Auth) -> Next {
+    let mut access = needs_consent();
+    access.terms_version = auth.entry.sync(&auth.sessions).terms_version.clone();
     Next::Done(Reply::Access(Ok(access)))
 }
 
@@ -150,7 +174,6 @@ impl Flow for AccessFlow {
                 return Next::Need(Need::Retry);
             };
             let signed_in = session.is_some();
-            let entry = auth.entry.sync(&auth.sessions);
             if !signed_in {
                 if app.library.take_cache_clear() {
                     self.0 = AccessStep::ClearCache(needs_phone());
@@ -163,11 +186,15 @@ impl Flow for AccessFlow {
                 self.0 = AccessStep::Private;
                 return hide_new_profile();
             }
-            if entry.admitted {
-                return Next::Done(Reply::Access(Ok(access_of(BotAccessStatus::Admitted, false))));
+            let entry = auth.entry.sync(&auth.sessions);
+            let (admitted, waiting_at) = (entry.admitted, entry.waiting_at);
+            if admitted {
+                return finish(auth, now, access_of(BotAccessStatus::Admitted, false));
             }
-            if entry.waiting_at.is_some_and(|at| now - at < WAITING_REREAD_MS) {
-                return Next::Done(Reply::Access(Ok(access_of(BotAccessStatus::Waitlisted, false))));
+            if waiting_at.is_some_and(|at| now - at < WAITING_REREAD_MS) {
+                let mut access = access_of(BotAccessStatus::Waitlisted, false);
+                access.terms_version = entry.terms_version.clone();
+                return Next::Done(Reply::Access(Ok(access)));
             }
             self.0 = AccessStep::Entry;
             return get_entry();
@@ -182,8 +209,16 @@ impl Flow for AccessFlow {
         }
         if step == AccessStep::Entry {
             let mut answers = entry_answers(got).into_iter();
-            let consents = match answers.next() {
-                Some(Ok(value)) => value.unwrap_or_default(),
+            let mut terms_ok = false;
+            match answers.next() {
+                Some(Ok(value)) => {
+                    let consents = value.unwrap_or_default();
+                    let needed = needs_terms(&consents);
+                    let entry = auth.entry.sync(&auth.sessions);
+                    entry.terms_valid = Some(!needed);
+                    entry.terms_version = terms_version_of(&consents);
+                    terms_ok = !needed;
+                }
                 Some(Err(failure)) => {
                     if let Some(next) = signed_out_on_unauthorized(&failure) {
                         app.user_id.clear();
@@ -191,18 +226,24 @@ impl Flow for AccessFlow {
                         return Next::Need(crate::app::cache::clear());
                     }
                     if failure.is_terms_required() {
-                        return Next::Done(Reply::Access(Ok(if auth.entry.admitted {
+                        let mut access = if auth.entry.admitted {
                             access_of(BotAccessStatus::Admitted, false)
                         } else {
                             needs_consent()
-                        })));
+                        };
+                        access.terms_version = auth.entry.terms_version.clone();
+                        return Next::Done(Reply::Access(Ok(access)));
                     }
-                    return Next::Done(Reply::Access(Err(failure)));
+                    let entry = auth.entry.sync(&auth.sessions);
+                    match entry.terms_valid {
+                        Some(valid) => terms_ok = valid,
+                        None => return Next::Done(Reply::Access(Err(failure))),
+                    }
                 }
-                None => Value::Null,
-            };
-            if needs_terms(&consents, LEGAL_VERSION) {
-                return Next::Done(Reply::Access(Ok(needs_consent())));
+                None => {}
+            }
+            if !terms_ok {
+                return ask_terms(auth);
             }
             let access = match answers.next() {
                 Some(Ok(value)) => value.unwrap_or_default(),
@@ -213,11 +254,13 @@ impl Flow for AccessFlow {
                         return Next::Need(crate::app::cache::clear());
                     }
                     if failure.is_terms_required() {
-                        return Next::Done(Reply::Access(Ok(if auth.entry.admitted {
+                        let mut access = if auth.entry.admitted {
                             access_of(BotAccessStatus::Admitted, false)
                         } else {
                             needs_consent()
-                        })));
+                        };
+                        access.terms_version = auth.entry.terms_version.clone();
+                        return Next::Done(Reply::Access(Ok(access)));
                     }
                     return Next::Done(Reply::Access(Err(failure)));
                 }
@@ -302,39 +345,54 @@ impl Flow for LinkPhone {
     }
 }
 
-pub struct AgreeTerms(pub bool);
+pub struct AgreeTerms {
+    pub marketing: bool,
+    pub version: String,
+    pub retried: bool,
+}
+
+fn refused_version(failure: &ApiFailure) -> bool {
+    failure.status == 400
+        && failure.code == "VALIDATION_ERROR"
+        && failure.details.as_ref().and_then(|details| details.get("field")).and_then(Value::as_str) == Some("termsVersion")
+}
 
 impl Flow for AgreeTerms {
     fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
         match got {
-            Got::Start => put_terms(self.0),
-            got => {
-                let ok = data_of(got).is_ok();
-                if ok {
+            Got::Start => put_terms(self.marketing, &self.version),
+            got => match data_of(got) {
+                Ok(_) => {
                     app.gate.clear_terms();
+                    Next::Done(Reply::Agreed {
+                        ok: true,
+                        message: String::new(),
+                        retry: false,
+                    })
                 }
-                Next::Done(Reply::Agreed {
-                    ok,
-                    message: if ok {
-                        String::new()
-                    } else {
-                        phone_failure_line_in(&app.language, PhoneAuthFailure::Unknown)
-                    },
-                })
-            }
+                Err(failure) if refused_version(&failure) && !self.retried => Next::Done(Reply::Agreed {
+                    ok: false,
+                    message: String::new(),
+                    retry: true,
+                }),
+                Err(_) => Next::Done(Reply::Agreed {
+                    ok: false,
+                    message: phone_failure_line_in(&app.language, PhoneAuthFailure::Unknown),
+                    retry: false,
+                }),
+            },
         }
     }
 }
 
 #[derive(Debug)]
 pub struct AgreeGate {
-    reference: bool,
     saved: bool,
 }
 
 impl AgreeGate {
-    pub fn new(reference: bool) -> AgreeGate {
-        AgreeGate { reference, saved: false }
+    pub fn new() -> AgreeGate {
+        AgreeGate { saved: false }
     }
 }
 
@@ -342,7 +400,7 @@ impl Flow for AgreeGate {
     fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
         let done = |ok: bool| Next::Done(Reply::Answer(Ok(shapes::Done { ok }.to_value())));
         if got == Got::Start {
-            return put_consents(true, self.reference);
+            return put_consents(true);
         }
         if data_of(got).is_err() {
             return done(false);
@@ -353,25 +411,6 @@ impl Flow for AgreeGate {
         }
         app.gate.clear_consent();
         done(true)
-    }
-}
-
-#[derive(Debug, Default)]
-pub struct GrantReference(Option<Result<Option<Value>, ApiFailure>>);
-
-impl Flow for GrantReference {
-    fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
-        match (&self.0, got) {
-            (None, Got::Start) => put_consents(true, true),
-            (None, got) => match data_of(got) {
-                Ok(consent) => {
-                    self.0 = Some(Ok(consent));
-                    allow_read_files()
-                }
-                Err(failure) => Next::Done(Reply::Granted(Err(failure))),
-            },
-            (Some(consent), got) => Next::Done(Reply::Granted(data_of(got).and(consent.clone()))),
-        }
     }
 }
 

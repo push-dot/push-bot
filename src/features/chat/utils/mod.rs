@@ -1,3 +1,4 @@
+mod answer;
 mod bot_text;
 mod credits;
 mod header;
@@ -15,6 +16,7 @@ mod table_columns;
 mod thread;
 mod transcript;
 
+pub use answer::*;
 pub use bot_text::*;
 pub use credits::*;
 pub use header::*;
@@ -24,10 +26,10 @@ pub use quick_start_items::*;
 pub use quick_start_mention::*;
 pub use quick_start_picker::*;
 pub use quick_start_start::*;
-pub use reducer::{empty_chat, empty_chat_in, reduce};
+pub use reducer::{empty_chat, empty_chat_in, reduce, reduce_with};
 pub use resume::{close_link, fail, IDLE};
 pub use review::*;
 pub use sse::{event_of, parse_data, vault_card};
 pub use table_columns::{column_percents, column_percents_at, table_columns, text_width, Weight, TABLE_WIDTH};
 pub use thread::*;
-pub use transcript::{message_ids_of, restore_turns};
+pub use transcript::{message_ids_of, restore_turns, restore_turns_with};

@@ -1,4 +1,4 @@
-use h3, b2, c1, radiusPill, radiusCard from "../../../theme/tokens.contract"
+use h3, b2, c1, c2, radiusPill, radiusCard from "../../../theme/tokens.contract"
 use keepWords from "../../../shared/components/text.contract"
 use SheetBody from "../../../shared/components/sheet_body.contract"
 
@@ -17,6 +17,7 @@ shape MaterialDetailView
   openAppUrl: string
   facts: Fact[]
   isCopy: bool
+  notice: string
 
 component MaterialSheet
   props
@@ -39,7 +40,7 @@ component MaterialSheet
     if result == "failed"
       openURL(webUrl)
   view
-    SheetBody(title=(detail.found ? detail.title : ""), description="", titleId="material-title", testId="material-sheet", gap=14, page=false, closeId="material-close", close=back, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
+    SheetBody(title=(detail.found ? detail.title : ""), description="", titleId="material-title", testId="material-sheet", gap=14, page=false, scrollBody=true, scrollTitle=true, closeId="material-close", close=back, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
       column id="opener" change=opened display="none"
       button id="close" press=back aria-label=t("materials.close") display="none"
         text t("materials.close")
@@ -48,6 +49,8 @@ component MaterialSheet
           for f in detail.facts key=f.label
             text f.label class=c1 font-size="0.875rem" line-height="1.25rem" letter-spacing=-0.32 color="push.t3"
             text keepWords(f.value) class=c1 font-size="0.875rem" line-height="1.25rem" letter-spacing=-0.32 min-width=0 testId=`material-fact-${f.label}`
+        if detail.notice != ""
+          text detail.notice class=c2 color="push.t3" testId="material-notice"
         row gap=8
           if kind == "file" or kind == "document"
             button press=openInTab(`/materials/view/${kind}/${id}`) flex=1 min-height=52 box-sizing="border-box" padding="0 16px" background-color="push.iosSheetButtonFill" border-radius=26 class=radiusPill testId="material-open"

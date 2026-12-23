@@ -40,6 +40,10 @@ pub fn post_cancel(id: &str) -> Next {
     ))
 }
 
+pub fn delete_need(id: &str) -> Next {
+    Next::Need(Need::Api(Method::Delete, session_path(id), Options::default()))
+}
+
 pub fn get_publish_need(id: &str) -> Next {
     Next::Need(Need::Api(Method::Get, publish_path(id), Options::default()))
 }

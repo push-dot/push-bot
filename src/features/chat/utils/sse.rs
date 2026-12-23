@@ -172,6 +172,7 @@ pub fn attachment_of(value: &Json) -> Option<Attachment> {
         kind: text(v, "kind"),
         id: text(v, "id"),
         title: text(v, "title"),
+        unread_reason: None,
     })
 }
 

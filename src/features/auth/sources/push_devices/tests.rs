@@ -107,7 +107,9 @@ fn a_rotated_token_removes_the_old_row_before_registering_the_new_one_and_the_sa
     let mut w = world(Some(OLD), answering(201));
     register(&mut w, apple("new"));
     w.settle();
-    assert_eq!(w.paths(), ["DELETE /me/devices/ExponentPushToken%5Bold%5D", "POST /me/devices"]);
+    assert_eq!(w.paths(), ["POST /me/devices/unregister", "POST /me/devices"]);
+    assert_eq!(w.calls[0].body, json!({ "token": OLD }));
+    assert!(w.paths().iter().all(|path| !path.contains("ExponentPushToken")), "{:?}", w.paths());
     assert_eq!(w.store.get("push-token"), Some("ExponentPushToken[new]"));
     let mut same = world(Some(AA), answering(201));
     register(&mut same, apple("aa"));
@@ -210,7 +212,8 @@ fn release_removes_the_device_and_answers_its_token_once() {
     let mut w = world(Some("tok"), answering(201));
     assert_eq!(release(&mut w), Some("tok".into()));
     assert_eq!(release(&mut w), None);
-    assert_eq!(w.paths(), ["DELETE /me/devices/tok"]);
+    assert_eq!(w.paths(), ["POST /me/devices/unregister"]);
+    assert_eq!(w.calls[0].body, json!({ "token": "tok" }));
 }
 
 #[test]
@@ -225,7 +228,8 @@ fn a_logout_during_a_registration_waits_for_it_then_removes_the_row_it_posted_an
     w.settle();
     assert_eq!(registered(&mut w, reg), Ok(AA.into()));
     assert_eq!(released(&mut w, rel), Some(AA.into()));
-    assert_eq!(w.paths(), ["POST /me/devices", "DELETE /me/devices/ExponentPushToken%5Baa%5D"]);
+    assert_eq!(w.paths(), ["POST /me/devices", "POST /me/devices/unregister"]);
+    assert_eq!(w.calls[1].body, json!({ "token": AA }));
     assert_eq!(w.store.get("push-token"), None);
 }
 
@@ -238,12 +242,14 @@ fn two_registrations_at_once_run_in_turn_so_a_rotated_token_removes_the_row_the_
     assert_eq!(
         w.paths(),
         [
-            "DELETE /me/devices/ExponentPushToken%5Bold%5D",
+            "POST /me/devices/unregister",
             "POST /me/devices",
-            "DELETE /me/devices/ExponentPushToken%5Baa%5D",
+            "POST /me/devices/unregister",
             "POST /me/devices"
         ]
     );
+    assert_eq!(w.calls[0].body, json!({ "token": OLD }));
+    assert_eq!(w.calls[2].body, json!({ "token": AA }));
     assert_eq!(w.store.get("push-token"), Some("ExponentPushToken[bb]"));
 }
 
@@ -308,13 +314,16 @@ fn an_account_delete_while_the_device_post_is_out_keeps_no_token_for_the_next_ac
 fn a_logout_that_stops_waiting_on_a_device_post_deletes_that_token_and_names_it_to_auth_logout() {
     let (open, gate) = gate();
     let answer = answer(201);
-    let mut w = world(None, move |r| (r.method != "POST" || gate.get()).then(|| answer(r)));
+    let mut w = world(None, move |r| {
+        (r.method != "POST" || !r.url.ends_with("/me/devices") || gate.get()).then(|| answer(r))
+    });
     let reg = register(&mut w, apple("aa"));
     w.settle();
     let rel = w.spawn(Release::default());
     w.advance(5_000.0);
     assert_eq!(released(&mut w, rel), Some(AA.into()));
-    assert_eq!(w.paths(), ["POST /me/devices", "DELETE /me/devices/ExponentPushToken%5Baa%5D"]);
+    assert_eq!(w.paths(), ["POST /me/devices", "POST /me/devices/unregister"]);
+    assert_eq!(w.calls[1].body, json!({ "token": AA }));
     open.set(true);
     w.settle();
     assert_eq!(registered(&mut w, reg), Ok(String::new()));
@@ -335,15 +344,14 @@ fn a_logout_that_stops_waiting_on_the_old_row_delete_of_a_rotation_posts_no_new_
     open.set(true);
     w.settle();
     assert_eq!(registered(&mut w, reg), Ok(String::new()));
-    assert_eq!(
-        w.paths(),
-        ["DELETE /me/devices/ExponentPushToken%5Bold%5D", "DELETE /me/devices/ExponentPushToken%5Bold%5D"]
-    );
+    assert_eq!(w.paths(), ["POST /me/devices/unregister", "POST /me/devices/unregister"]);
+    assert_eq!(w.calls[0].body, json!({ "token": OLD }));
+    assert_eq!(w.calls[1].body, json!({ "token": OLD }));
     assert_eq!(w.store.get("push-token"), None);
 }
 
 #[test]
-fn a_device_path_encodes_its_token_as_encode_uri_component_does() {
+fn an_oauth_query_component_is_encoded_as_encode_uri_component_does() {
     assert_eq!(encode_component("ExponentPushToken[a b/c]"), "ExponentPushToken%5Ba%20b%2Fc%5D");
     assert_eq!(encode_component("a-_.!~*'()"), "a-_.!~*'()");
 }

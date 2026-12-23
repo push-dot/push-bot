@@ -30,9 +30,12 @@ fn the_build_names_one_origin_and_the_grants_fetch_only_from_it() {
             "net.fetch https://itunes.apple.com",
             "auth.session https://accounts.google.com",
             "auth.session https://github.com",
+            "auth.session https://api.notion.com",
             "auth.callback push://auth/callback",
             "auth.callback push://integrations/github/callback",
             "auth.callback push://integrations/google/callback",
+            "auth.callback push://integrations/notion/callback",
+            "auth.callback push://integrations/drive/callback",
             "auth.apple app.push.bot",
             "device.notifications purpose.notifications",
             "device.push",
@@ -41,6 +44,7 @@ fn the_build_names_one_origin_and_the_grants_fetch_only_from_it() {
             "secret.keep invite",
             "secret.keep push-token",
             "secret.keep notice",
+            "secret.keep transfer-notice",
             "fs.read app:/data/list-cache",
             "fs.write app:/data/list-cache",
             "fs.read app:/data/diagnostics",
@@ -57,6 +61,21 @@ fn the_build_names_one_origin_and_the_grants_fetch_only_from_it() {
             "clipboard.read",
         ]
     );
+}
+
+#[test]
+fn every_integration_callback_has_an_auth_callback_grant() {
+    let grants = PushBot::default().grants().to_string();
+    let callbacks = [
+        crate::features::github::GITHUB_CALLBACK,
+        crate::features::my::GOOGLE_REDIRECT_URI,
+        crate::features::my::NOTION_CALLBACK,
+        crate::features::my::DRIVE_CALLBACK,
+    ];
+    for callback in callbacks {
+        let grant = format!("auth.callback {callback}");
+        assert!(grants.lines().any(|line| line == grant), "missing grant: {grant}");
+    }
 }
 
 #[test]
@@ -170,6 +189,7 @@ fn a_403_required_from_an_api_call_updates_the_legal_gate_source() {
         shapes::ContractValue::to_value(&shapes::LegalGate {
             consent_required: true,
             terms_required: false,
+            transfer_update_required: false,
             revision: 1.0,
         })
     );

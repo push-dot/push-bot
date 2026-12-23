@@ -83,6 +83,7 @@ pub fn material(v: &Value) -> Option<Material> {
             origin: origin(&v["origin"]),
             created_by: bot_ref(&v["createdBy"]),
             updated_at: text(v, "updatedAt"),
+            original_removed_reason: opt_text(v, "originalRemovedReason"),
         },
         "document" => Material::Document {
             id,

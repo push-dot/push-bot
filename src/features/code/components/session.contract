@@ -1,19 +1,24 @@
-use b1, b2, c1, headerEdge, radiusLg from "../../../theme/tokens.contract"
+use b1, b2, c1, c2, headerEdge, radiusLg from "../../../theme/tokens.contract"
 use Block, BotBlockView from "../../chat/index.contract"
 use ConsentView from "../../bots/index.contract"
 use Done from "../../auth/index.contract"
 use CodeComposer, Staged from "./composer.contract"
-use currentModel, modelId from "./model_picker.contract"
+use currentModel, modelId, CodeModel from "./model_picker.contract"
 use MentionAt, MentionView from "../../chat/index.contract"
 use CodePublish, PublishCard from "./publish.contract"
 use CodeAction, ActionCard from "./actions.contract"
 use EmptyState from "../../../shared/components/empty_state.contract"
+use CodeDeleteSheet from "./delete_sheet.contract"
+
+shape SessionPage
+  visibilityState: string
 
 shape CodeAttachment
   id: string
   name: string
   kind: string
   size: string
+  notice: string
 
 shape CodeLine
   id: string
@@ -46,6 +51,7 @@ shape CodeSessionView
   id: string
   title: string
   status: string
+  deleted: bool
   error: string
   errorCode: string
   errorAttachment: string
@@ -89,9 +95,12 @@ component PlanCapsule
 
 component CodeSession
   props
+    scope: string
     sessionId: string
+    active: bool
     askPush: action
     swap: action
+    backToList: action
     open: action
     openPlan: action
     openModel: action
@@ -105,6 +114,15 @@ component CodeSession
     pickedFiles: Picked[]
     pickedSeq: number
     clearPicked: action
+    deleteId: string
+    deleting: bool
+    deleteError: string
+    deleteRound: number
+    remove: action
+    clearDeleteError: action
+    reloadCodeSessions: action
+    runningHint: bool
+    runningKnown: bool
   state draft = ""
   state draftRestored = false
   state draftSession = ""
@@ -120,13 +138,19 @@ component CodeSession
   state firedFor = -1
   state away = false
   state consentOpen = false
+  state reopenConsent = false
   state consentFailed = false
   state consentDismissed = false
   state consentGranted = false
+  state shownDeleteError = ""
+  state deleteAskedId = ""
+  state seenDeleteRound = 0
   resource thread = codeThread(sessionId, step) as shape CodeSessionView else empty()
+  resource models = codeModels() as shape CodeModel[] else empty()
+  resource page = exactPage() as shape SessionPage else empty()
   resource savedDraft = codeDraft(sessionId) as shape CodeDraft else empty()
-  resource aiConsent = codeConsents() when sessionId == "new" as shape CodeConsent else empty()
-  derive consentNeeded = sessionId == "new" and not consentGranted and current(aiConsent) and aiConsent.off
+  resource aiConsent = codeConsents(active) when active as shape CodeConsent else empty()
+  derive consentNeeded = not consentGranted and current(aiConsent) and aiConsent.off
   mutation granted as shape Done then afterGrant
   mutation storedDraft as shape Done
   mutation clearedDraft as shape Done
@@ -136,8 +160,21 @@ component CodeSession
     after(1000, saveDraftNow)
   task askConsent when consentNeeded and not consentDismissed and not consentOpen
     after(1, openConsent)
+  task syncConsent when active and current(aiConsent) and not aiConsent.off key=`${active}:${aiConsent.off}`
+    after(1, syncConsentFlags)
+  action syncConsentFlags
+    consentGranted = false
+    consentDismissed = false
   action openConsent
     consentOpen = true
+    showModal(`code-consent-${sessionId}-${scope}`)
+  task reopenConsentWhenActive when active key=active
+    after(1, reopenConsentAction)
+  action reopenConsentAction
+    if reopenConsent
+      reopenConsent = false
+      consentOpen = true
+      showModal(`code-consent-${sessionId}-${scope}`)
   mutation sent as shape CodeSessionView then afterSend
   mutation stopped as shape CodeSessionView then afterStop
   mutation uploaded as shape CodeUpload then afterUpload
@@ -145,10 +182,12 @@ component CodeSession
   mutation discarded as shape CodeSessionView
   mutation actionApproved as shape CodeSessionView
   mutation actionDiscarded as shape CodeSessionView
-  derive view = newer(newer(newer(newer(newer(newer(thread, sent), stopped), approved), discarded), actionApproved), actionDiscarded)
+  mutation retriedSession as shape CodeSessionView
+  derive view = newer(newer(newer(newer(newer(newer(newer(thread, sent), stopped), approved), discarded), actionApproved), actionDiscarded), retriedSession)
+  derive deleteRunning = view.loaded ? view.running : (runningKnown ? runningHint : true)
   derive currentDraft = draftSession == sessionId ? draft : ""
   derive canSend = currentDraft.trim() != "" and view.loaded and not view.running and not pending(sent) and not pending(uploaded) and queue.length == 0
-  derive model = currentModel(plan, pickedModel, sessionModel)
+  derive model = currentModel(plan, pickedModel, sessionModel, models)
   resource mentionAt = chatMentionAt(currentDraft) as shape MentionAt else empty()
   resource files = codeFiles(sessionId, mentionAt.query) when mentionAt.open as shape MentionView else empty()
   task modelRejected when view.modelRejected key=view.modelRejected
@@ -156,7 +195,7 @@ component CodeSession
   task sessionModel when view.model != "" key=view.model
     after(1, rememberSessionModel)
   task resumeNow when view.link == "resume" and view.delayMs <= 0 key=view.version
-    after(1, resume)
+    after(1, resumeGuarded)
   task resumeLater when view.link == "resume" and view.delayMs > 0 key=view.version
     every(100, waitTick)
   task followCreated when sessionId == "new" and view.id != "" and view.id != "new" and not view.running key=view.id
@@ -180,12 +219,25 @@ component CodeSession
       firedFor = view.version
     waitStart = start
     waitedFor = view.version
+  action resumeGuarded
+    if view.link == "resume" and firedFor != view.version
+      firedFor = view.version
+      resume()
+  task foreground when page.visibilityState == "visible" key=page.visibilityState
+    after(1, foregrounded)
+  action foregrounded
+    if view.link == "resume"
+      resumeGuarded()
+    else if view.errorCode == "STREAM_LOST" and not view.running
+      retrySession()
   action resume
     if sessionId == "new" and view.id != ""
+      reloadCodeSessions()
       swap(path("session", view.id))
     else
       step = step + 1
   action goCreated
+    reloadCodeSessions()
     swap(path("session", view.id))
   action restoreDraftNow
     if draftSession != sessionId
@@ -246,7 +298,7 @@ component CodeSession
   action afterUpload
     match uploaded
       case some(u)
-        attached = attached.map(a => a.path == u.path ? Staged(path=a.path, name=a.name, mime=a.mime, size=a.size, status=(u.ok ? "done" : "error"), id=u.id, kind=u.kind, error=u.errorTitle) : a)
+        attached = attached.map(a => a.path == u.path ? Staged(path=a.path, name=a.name, mime=a.mime, size=a.size, status=(u.ok ? "done" : "error"), id=u.id, kind=u.kind, error=(u.errorTitle != "" and u.errorBody != "" ? `${u.errorTitle} ${u.errorBody}` : u.errorTitle != "" ? u.errorTitle : u.errorBody)) : a)
       case none
         attached = attached
   action unstage(path: string)
@@ -273,6 +325,7 @@ component CodeSession
     if canSend
       if consentNeeded
         consentOpen = true
+        showModal(`code-consent-${sessionId}-${scope}`)
       else
         sendNow()
   action sendNow
@@ -282,15 +335,16 @@ component CodeSession
     sentDraft = currentDraft
     sentFiles = doneFiles
     sentIds = doneIds
-    send sent = codeSend(sessionId, currentDraft.trim(), modelId(model), doneIds, doneFiles.map(a => a.name), doneFiles.map(a => a.kind), doneFiles.map(a => a.size))
-  action agreeConsent(reference: bool)
+    send sent = codeSend(sessionId, currentDraft.trim(), modelId(models, model), doneIds, doneFiles.map(a => a.name), doneFiles.map(a => a.kind), doneFiles.map(a => a.size))
+  action agreeConsent()
     consentFailed = false
-    send granted = agreeConsents(reference)
+    send granted = agreeConsents()
   action afterGrant
     match granted
       case some(v)
         if v.ok
           consentOpen = false
+          close(`code-consent-${sessionId}-${scope}`)
           consentDismissed = true
           consentGranted = true
           refresh aiConsent
@@ -302,8 +356,12 @@ component CodeSession
         consentFailed = false
   action declineConsent
     consentOpen = false
+    close(`code-consent-${sessionId}-${scope}`)
     consentDismissed = true
   action readConsent
+    reopenConsent = true
+    consentOpen = false
+    close(`code-consent-${sessionId}-${scope}`)
     open(path("terms", "privacyConsent"))
   action afterSend
     match sent
@@ -333,15 +391,64 @@ component CodeSession
       send discarded = codeDiscard(sessionId)
   action openDiff
     openPublish()
+  action retrySession
+    if not pending(retriedSession)
+      send retriedSession = codeRetrySession(sessionId)
   action approveAction(actionId: string)
     if not pending(actionApproved)
       send actionApproved = codeActionApprove(sessionId, actionId)
   action discardAction(actionId: string)
     if not pending(actionDiscarded)
       send actionDiscarded = codeActionDiscard(sessionId, actionId)
+  task deleteResult when deleteRound != seenDeleteRound key=`${deleteRound}:${active}`
+    after(1, applyDeleteResult)
+  action applyDeleteResult
+    if active
+      seenDeleteRound = deleteRound
+      if deleteAskedId != ""
+        if deleteAskedId == sessionId
+          if deleteError == ""
+            backToList()
+          else
+            shownDeleteError = deleteError
+            clearDeleteError()
+            step = step + 1
+            close(`code-session-delete-${sessionId}-${scope}`)
+        deleteAskedId = ""
+      else if deleteId == sessionId and deleteError != ""
+        shownDeleteError = deleteError
+        clearDeleteError()
+        step = step + 1
+    else if deleteError == ""
+      seenDeleteRound = deleteRound
+      if deleteAskedId == sessionId
+        step = step + 1
+      deleteAskedId = ""
+    else if deleteAskedId == sessionId
+      step = step + 1
+  task clearShownDeleteError when not active and shownDeleteError != ""
+    after(1, dropShownDeleteError)
+  action dropShownDeleteError
+    shownDeleteError = ""
+  action askDelete
+    if view.deleted
+      reloadCodeSessions()
+      backToList()
+    else if sessionId != "new"
+      shownDeleteError = ""
+      showModal(`code-session-delete-${sessionId}-${scope}`)
+  action cancelDelete
+    close(`code-session-delete-${sessionId}-${scope}`)
+  action confirmDelete
+    if sessionId != "new" and not deleting
+      deleteAskedId = sessionId
+      remove(sessionId, deleteRunning, not deleteRunning)
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" position="relative" background-color="push.bg" color="push.t1" testId=`code-session-${sessionId}`
-      if sessionId != "new" and not view.loaded
+      if view.deleted
+        column flex=1 align-items="center" justify-content="center" display="flex" flex-direction="column" padding="0 32px" testId="code-session-deleted"
+          text t("code.session.deleted") class=b1 color="push.t2" text-align="center" testId="code-session-deleted-text"
+      else if sessionId != "new" and not view.loaded
         column flex=1 align-items="center" justify-content="center" display="flex" flex-direction="column" testId="code-session-loading"
           progress aria-label=t("code.sessions.loading")
       else
@@ -366,6 +473,8 @@ component CodeSession
                               row align-items="center" gap=6 max-width="100%" padding="4px 10px" border-radius=14 background-color="push.bg"
                                 image attachmentSymbol(a.kind) font-size=14 color=view.chipInk aria-hidden=true
                                 text `${a.name} · ${a.size}` class=c1 color=view.chipInk white-space="nowrap" overflow="hidden" text-overflow="ellipsis" flex-shrink=1 min-width=0 testId=`code-line-${line.id}-att-${a.id}`
+                                if a.notice != ""
+                                  text a.notice class=c2 color=view.chipInk testId=`code-att-notice-${a.id}`
                     else
                       column max-width="85%" align-items="flex-start" gap=4
                         for p, pi in codeParts(line) key=pi
@@ -379,6 +488,8 @@ component CodeSession
                                   row align-items="center" gap=6 max-width="100%" padding="4px 10px" border-radius=14 background-color="push.bg"
                                     image attachmentSymbol(a.kind) font-size=14 color=view.chipInk aria-hidden=true
                                     text `${a.name} · ${a.size}` class=c1 color=view.chipInk white-space="nowrap" overflow="hidden" text-overflow="ellipsis" flex-shrink=1 min-width=0 testId=`code-line-${line.id}-att-${a.id}`
+                                    if a.notice != ""
+                                      text a.notice class=c2 color=view.chipInk testId=`code-att-notice-${a.id}`
               if view.live != ""
                 row display="flex" justify-content="flex-start"
                   column max-width="85%" align-items="flex-start" gap=4
@@ -394,16 +505,26 @@ component CodeSession
               column id="code-transcript-end"
               if view.note != ""
                 text view.note class=c1 color="push.t3" testId="code-status"
-              if codeErrorText(view.errorCode, view.error) != ""
-                text codeErrorText(view.errorCode, view.error) class=c1 color="push.red" role="alert" testId="code-session-error"
+              if shownDeleteError != ""
+                text shownDeleteError class=c1 color="push.red" role="alert" testId="code-session-error"
+              else if codeErrorText(view.errorCode, view.error) != ""
+                column gap=8 align-items="flex-start"
+                  text codeErrorText(view.errorCode, view.error) class=c1 color="push.red" role="alert" testId="code-session-error"
+                  if view.errorCode == "STREAM_LOST"
+                    button press=retrySession min-height=32 padding="0 10px" border-radius=16 background-color="push.bg" testId="code-session-retry"
+                      text t("common.retry") class=c1 font-weight=600 color="push.t1"
         column padding="8px 12px 12px" flex-shrink=0
           CodeComposer(draft=currentDraft, running=view.running, canSend=canSend, model=model, mentionOpen=mentionAt.open, mentionEmpty=files.empty, mentionGroups=files.groups, attached=attached, errorAttachment=view.errorAttachment, errorText=view.error, edit=edit, send=send, stop=stop, startMention=startMention, openModel=openModel, pickFile=pickFile, attach=attach, unstage=unstage)
+      if sessionId != "new"
+        column id=`code-session-menu-${scope}` popover="auto" role="menu" background-color="push.sheet" border-radius=16 padding=8 testId="code-session-menu"
+          button press=askDelete popovertarget=`code-session-menu-${scope}` popovertargetaction="hide" destructive=true testId="code-session-menu-delete" padding="12px 16px"
+            text t("common.delete") class=b1 color="push.red"
+        CodeDeleteSheet(dialogId=`code-session-delete-${sessionId}-${scope}`, titleId="code-session-delete-title", testId="code-session-delete", running=deleteRunning, busy=deleting, confirm=confirmDelete, cancel=cancelDelete, dismiss=cancelDelete)
       dialog id=`publish-discard-${sessionId}` role="alertdialog" aria-label=t("code.publish.discardTitle")
         text t("code.publish.discardBody") class=c1 color="push.t2"
         button press=discard destructive=true commandfor=`publish-discard-${sessionId}` command="close" testId="publish-discard-confirm"
           text t("code.action.discard")
         button commandfor=`publish-discard-${sessionId}` command="close" testId="publish-discard-cancel"
           text t("common.close")
-      if consentOpen
-        column position="absolute" inset=0 z-index=20 display="flex" flex-direction="column" background-color="push.sheet"
-          ConsentView(failed=consentFailed, busy=pending(granted), agree=agreeConsent, decline=declineConsent, readMore=readConsent)
+      dialog id=`code-consent-${sessionId}-${scope}` testId="code-consent-dialog" width="100%" box-sizing="border-box" cancel=declineConsent max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"
+        ConsentView(failed=consentFailed, busy=pending(granted), updated=false, agree=agreeConsent, decline=declineConsent, readMore=readConsent, prefix="")
