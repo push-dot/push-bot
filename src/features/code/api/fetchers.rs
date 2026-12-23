@@ -78,6 +78,10 @@ pub fn get_consents() -> Fetch {
     Fetch::new(Method::Get, "me/consents")
 }
 
+pub fn get_code_limits() -> Fetch {
+    Fetch::new(Method::Get, "me/code-limits")
+}
+
 pub fn session_path(id: &str) -> String {
     format!("code/sessions/{}", encode_uri_component(id))
 }

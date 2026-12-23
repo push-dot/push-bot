@@ -11,12 +11,13 @@ use crate::app::App;
 use crate::features::auth::failed as data_failed;
 use crate::features::chat::{inline_lines, line_shape};
 use crate::features::code::api::{
-    files as read_files, get_consents, get_files, get_plugins, get_publish, get_sessions, plugin as read_plugin, plugins as read_plugins, post_plugin_action,
-    publish as read_publish, ActionWire, AttachmentWire, PublishWire,
+    files as read_files, get_code_limits, get_consents, get_files, get_plugins, get_publish, get_sessions, plugin as read_plugin, plugins as read_plugins,
+    post_plugin_action, publish as read_publish, ActionWire, AttachmentWire, PublishWire,
 };
 use crate::features::code::constants::{
     FILES_EMPTY, FILES_GITHUB_EMPTY, NO_PUBLISH, PLUGINS_FAILED, PLUGIN_ACTION_FAILED, PLUGIN_MISSING, PUBLISH_LOAD_FAILED,
 };
+use crate::features::code::limits::code_limits_value;
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::contract::read::{transfer_notice, TransferNotice};
 use crate::shared::api::errors::{failure_text, ApiFailure};
@@ -25,7 +26,7 @@ pub use session::Desk;
 use session::{list_view_counted, ActionDecision, DeleteSession, PublishAction, Retry, Send, Stop, Thread};
 pub use upload::Upload;
 
-pub const SOURCES: [&str; 23] = [
+pub const SOURCES: [&str; 24] = [
     "codePlugins",
     "codePluginInstall",
     "codePluginEnable",
@@ -34,6 +35,7 @@ pub const SOURCES: [&str; 23] = [
     "codeSessions",
     "codeConsents",
     "codeModels",
+    "codeLimits",
     "codeThread",
     "codeSend",
     "codeStop",
@@ -336,6 +338,10 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
             Ok(shapes::CodeConsent { off }.to_value())
         })),
         "codeModels" => Some(Ok(Start::Now(crate::features::code::utils::shapes().to_value()))),
+        "codeLimits" => flow(Steps::new(vec![get_code_limits()], |app, store, now, mut got| {
+            let zone = app.time_zone(store);
+            code_limits_value(&app.language, zone, now, got.remove(0))
+        })),
         "codeThread" => owned(Thread::new(&id)),
         "codeSend" => {
             let ids = text_list(args, 3);

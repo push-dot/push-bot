@@ -55,8 +55,13 @@ shape CodeSessionView
   error: string
   errorCode: string
   errorAttachment: string
+  errorLimit: string
+  errorReason: string
+  errorOpensAt: string
+  errorKeySource: string
   running: bool
   note: string
+  purchasedCredits: bool
   lines: CodeLine[]
   live: string
   liveBlocks: Block[]

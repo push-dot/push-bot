@@ -1472,5 +1472,21 @@
   "billing.info.subscription": "Subscription info",
   "billing.info.credits": "Credit info",
   "billing.renewLine.subscription": "Renews automatically every month. Cancel anytime. Usage you've already consumed can't be refunded.",
-  "billing.renewLine.credits": "One-time payment. Credits you've already used can't be refunded."
+  "billing.renewLine.credits": "One-time payment. Credits you've already used can't be refunded.",
+  "code.limit.fiveHours": "5-hour limit: {percent}% used",
+  "code.limit.week": "Weekly limit: {percent}% used",
+  "code.limit.resetsIn": "Resets in {time}",
+  "code.limit.startsOnUse": "Starts when you use Code",
+  "code.limit.blocked.fiveHours": "You've reached your 5-hour limit. You can use Code again {when}.",
+  "code.limit.blocked.week": "You've reached your weekly limit. You can use Code again {when}.",
+  "code.limit.running": "Send this again when your other Code run finishes.",
+  "code.limit.purchased": "Using your purchased credits.",
+  "code.limit.blocked.unknown": "You've reached your Code limit. You can continue when it resets.",
+  "code.limit.minutes": "{n} min",
+  "code.limit.hours": "{n} hr",
+  "code.limit.days": "{n} days",
+  "code.limit.whenToday": "at {time}",
+  "code.limit.whenDay": "on {month} {day} at {time}",
+  "code.limit.clock": "{hour}:{minute} {half}",
+  "code.limit.months": "Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep,Oct,Nov,Dec"
 }

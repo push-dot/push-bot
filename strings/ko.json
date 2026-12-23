@@ -1473,5 +1473,21 @@
   "billing.info.subscription": "구독 안내",
   "billing.info.credits": "크레딧 안내",
   "billing.renewLine.subscription": "매달 자동으로 결제돼요. 해지는 언제든 할 수 있고, 이미 쓴 사용량은 환불되지 않아요.",
-  "billing.renewLine.credits": "한 번만 결제돼요. 이미 쓴 크레딧은 환불되지 않아요."
+  "billing.renewLine.credits": "한 번만 결제돼요. 이미 쓴 크레딧은 환불되지 않아요.",
+  "code.limit.fiveHours": "5시간 한도 {percent}% 사용",
+  "code.limit.week": "주간 한도 {percent}% 사용",
+  "code.limit.resetsIn": "{time} 뒤 다시 채워져요",
+  "code.limit.startsOnUse": "Code를 쓰면 기간이 시작돼요",
+  "code.limit.blocked.fiveHours": "5시간 한도를 다 썼어요. {when}에 다시 쓸 수 있어요.",
+  "code.limit.blocked.week": "주간 한도를 다 썼어요. {when}에 다시 쓸 수 있어요.",
+  "code.limit.running": "다른 Code 작업이 끝나면 다시 보내 주세요.",
+  "code.limit.purchased": "구매한 크레딧으로 이어서 쓰고 있어요.",
+  "code.limit.blocked.unknown": "Code를 쓸 수 있는 만큼 다 썼어요. 한도가 다시 채워지면 이어서 할 수 있어요.",
+  "code.limit.minutes": "{n}분",
+  "code.limit.hours": "{n}시간",
+  "code.limit.days": "{n}일",
+  "code.limit.whenToday": "{time}",
+  "code.limit.whenDay": "{month}월 {day}일 {time}",
+  "code.limit.clock": "{half} {hour}:{minute}",
+  "code.limit.months": "1,2,3,4,5,6,7,8,9,10,11,12"
 }
