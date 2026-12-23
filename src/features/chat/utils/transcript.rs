@@ -1,12 +1,12 @@
 use serde_json::Value as Json;
 
 use super::answer::{answered, no_answer, own_action, stopped};
-use super::reducer::{empty_chat, reduce_with};
+use super::reducer::{cancel_tools_for_card, empty_chat, reduce_with};
 use super::resume::IDLE;
 use super::sse::event_of;
 use crate::features::a2ui::{is_open_card, surface_of, CardInput};
 use crate::features::chat::constants::{REREAD_DELAYS_MS, REREAD_MAX_MS};
-use crate::features::chat::types::{ChatAction, ChatItem, ChatState, Frame, Link, Liveness, Run, StreamEvent, ToolItem, ToolState};
+use crate::features::chat::types::{ChatAction, ChatItem, ChatState, Frame, Link, Liveness, Run, StreamEvent};
 use crate::shared::api::contract::{Live, Turn};
 
 fn as_frame(turn: &Turn, event: &Json) -> Option<StreamEvent> {
@@ -117,21 +117,11 @@ fn mark_rejected_tools(turn: &Turn, items: &mut [ChatItem]) {
             _ => None,
         })
         .collect();
-    for (at, id, tool) in cards {
+    for (_, id, _) in cards {
         let rejected = answer_status(turn, &id).is_some_and(|status| status.eq_ignore_ascii_case("REJECTED"));
-        if !rejected {
-            continue;
-        }
-        let target = items[..at].iter().rposition(
-            |item| matches!(item, ChatItem::Tool(tool_item) if tool_item.name == tool && tool_item.state == ToolState::Err && !tool_item.status_explicit),
-        );
-        if let Some(target) = target {
-            if let ChatItem::Tool(tool_item) = &items[target] {
-                items[target] = ChatItem::Tool(ToolItem {
-                    status: "cancelled".into(),
-                    ..tool_item.clone()
-                });
-            }
+        if rejected {
+            let updated = cancel_tools_for_card(items, &id);
+            items.clone_from_slice(&updated);
         }
     }
 }

@@ -207,8 +207,11 @@ fn tool(s: &ChatState, ev: &StreamEvent, t: &ToolFrame) -> ChatState {
     };
     let error = if t.state == ToolState::Err { result_text(t, "error") } else { None };
     let explicit = t.status.as_deref().is_some_and(|s| !s.is_empty());
+    let current = s.items.iter().rposition(|item| matches!(item, ChatItem::User { .. })).map_or(0, |at| at + 1);
     let rejected = s
         .items
+        .get(current..)
+        .unwrap_or_default()
         .iter()
         .any(|item| matches!(item, ChatItem::ToolAction { card, answer: Some(ToolAnswer::Rejected) } if card.tool == t.name));
     let (status, status_explicit) = if explicit {
@@ -698,9 +701,14 @@ pub(crate) fn cancel_tools_for_card(items: &[ChatItem], card_id: &str) -> Vec<Ch
     let ChatItem::ToolAction { card, .. } = &items[card_at] else {
         return items.to_vec();
     };
-    let target = items[..card_at]
+    let from = items[..card_at]
         .iter()
-        .rposition(|item| matches!(item, ChatItem::Tool(tool) if tool.name == card.tool && tool.state == ToolState::Err && !tool.status_explicit));
+        .rposition(|item| matches!(item, ChatItem::User { .. }))
+        .map_or(0, |at| at + 1);
+    let target = items[from..card_at]
+        .iter()
+        .rposition(|item| matches!(item, ChatItem::Tool(tool) if tool.name == card.tool && tool.state == ToolState::Err && !tool.status_explicit))
+        .map(|at| from + at);
     let Some(target) = target else {
         return items.to_vec();
     };

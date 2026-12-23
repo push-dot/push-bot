@@ -872,6 +872,49 @@ fn a_rejected_approval_marks_only_its_unmarked_failed_tool_step_cancelled() {
 }
 
 #[test]
+fn a_declined_card_does_not_cancel_a_later_failed_step_of_the_same_tool() {
+    let mut first = turn("t1", ("u1", "지원해 줘"), vec![tool_event(1.0, None), approval_after_tool(2.0)], None);
+    first.answer = Some(json!({ "id": "card-1", "status": "REJECTED" }));
+    let second = turn("t2", ("u2", "다시"), vec![tool_event(1.0, None)], None);
+    let v = view(&restore_turns(&[second, first], None));
+    let statuses: Vec<&str> = v.rows.iter().filter_map(|row| row.tool.as_ref().map(|tool| tool.status.as_str())).collect();
+    assert_eq!(statuses, ["취소", "실패"]);
+
+    let state = restore_turns(
+        &[turn("t1", ("u1", "지원해 줘"), vec![tool_event(1.0, None), approval_after_tool(2.0)], None)],
+        None,
+    );
+    let answered = reduce(
+        &state,
+        &ChatAction::Answer {
+            surface_id: "card-1".into(),
+            picked: vec!["reject".into()],
+            at: 0.0,
+        },
+    );
+    let sent = reduce(
+        &answered,
+        &ChatAction::Send {
+            id: "local-2".into(),
+            text: "다시".into(),
+            at: 1.0,
+            chips: None,
+        },
+    );
+    let with_tool = reduce(&sent, &ChatAction::Frame(event_of(&tool_event(2.0, None)).unwrap()));
+    let tool = with_tool
+        .items
+        .iter()
+        .rev()
+        .find_map(|item| match item {
+            ChatItem::Tool(tool) => Some(tool),
+            _ => None,
+        })
+        .unwrap();
+    assert_eq!(tool.status, "failed");
+}
+
+#[test]
 fn rejecting_a_tool_card_cancels_its_failed_step_before_and_after_the_answer() {
     let state = restore_turns(
         &[turn("t1", ("u1", "지원해 줘"), vec![tool_event(1.0, None), approval_after_tool(2.0)], None)],
