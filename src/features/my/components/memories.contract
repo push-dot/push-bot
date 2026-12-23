@@ -65,6 +65,7 @@ component MyMemoriesScreen
   derive saveable = draft.trim() != "" and draft.trim().length <= 300 and draft.trim() != original and not saving
   derive conflicting = match conflict { case some(_) => true, case none => false }
   derive conflictText = match conflict { case some(c) => c.text, case none => "" }
+  derive canClear = memories.loaded and (memories.items.length > 0 or (current(memoryTopics) and memoryTopics.items.length > 0))
   action reload
     refresh memories
   action reloadTopics
@@ -172,6 +173,9 @@ component MyMemoriesScreen
         column align-items="center" gap=8 padding="40px 24px" display="flex" flex-direction="column"
           text t("memories.empty") class=b1 font-weight=700 testId="memories-empty"
           text t("memories.emptyBody") color="push.t3" class=c1 text-align="center"
+        if canClear
+          column padding="16px 20px 0 20px" display="flex" flex-direction="column"
+            MyButton(label=t("memories.clearAll"), kind="quiet", disabled=(pending(cleared) or saving), press=askClear, testId="memories-clear")
       else
         MyNote(text=t("memories.intro"), testId="memories-intro")
         column margin-top=12 display="flex" flex-direction="column"

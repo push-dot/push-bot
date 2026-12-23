@@ -17,6 +17,8 @@ shape MySettings
   marketing: bool
   reference: bool
   conversationMemory: bool
+  memoryCoversSaved: bool
+  memoryConsentVersion: string
   readFiles: bool
   localeKey: string
   localeLabel: string

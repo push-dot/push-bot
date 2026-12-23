@@ -88,4 +88,4 @@ component MyScreens
       else if route == "terms"
         TermsDocument(kind=section, canAgree=false, showBar=false, close=back, agree=back)
       else
-        MyHome(active=active, theme=theme, siteActions=siteActions)
+        MyHome(active=active, theme=theme, siteActions=siteActions, scope=scope)

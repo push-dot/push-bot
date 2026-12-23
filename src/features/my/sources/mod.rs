@@ -666,6 +666,7 @@ fn settings_value(app: &mut App, got: Vec<Fetched>, diagnostics: &str) -> Result
         .unwrap_or(LANGS[0]);
     let tone_label = app_text(app, &tone_option_key(tone), &[]);
     let screen = app_text(app, "tab.my", &[]);
+    let memory = consent.as_ref().and_then(|c| c.get("conversationMemory"));
     Ok(shapes::MySettings {
         loaded: true,
         initial: String::new(),
@@ -682,7 +683,9 @@ fn settings_value(app: &mut App, got: Vec<Fetched>, diagnostics: &str) -> Result
             .collect(),
         marketing: consent_marketing(consent.as_ref()),
         reference: consent.as_ref().is_some_and(|c| on(c, "referenceData")),
-        conversation_memory: consent.as_ref().and_then(|c| c.get("conversationMemory")).is_some_and(|m| on(m, "enabled")),
+        conversation_memory: memory.is_some_and(|m| on(m, "enabled")),
+        memory_covers_saved: memory.and_then(|m| m.get("coversSavedMemories")).and_then(Json::as_bool).unwrap_or_default(),
+        memory_consent_version: memory.map(|m| json_text(m, "consentVersion")).unwrap_or_default(),
         read_files: on(&s, READ_FILES_KEY),
         locale_key: locale.into(),
         locale_label: app_text(app, &language_option_key(locale), &[]),
@@ -1287,11 +1290,15 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
             put_consents(json!({ "referenceData": flag(args, 0) })),
             Some(app_text(app, "my.failed.reference", &[])),
         )),
-        "meSetConversationMemory" => flow(write(
-            app.language.clone(),
-            put_consents(json!({ "conversationMemory": flag(args, 0) })),
-            Some(app_text(app, "my.failed.reference", &[])),
-        )),
+        "meSetConversationMemory" => {
+            let on = flag(args, 0);
+            let version = text(args, 1);
+            let mut body = json!({ "conversationMemory": on });
+            if on && !version.is_empty() {
+                body["conversationMemoryVersion"] = json!(version);
+            }
+            flow(write(app.language.clone(), put_consents(body), Some(app_text(app, "my.failed.memory", &[]))))
+        }
         "meAiTransfer" => flow(Steps::new(vec![get_consents()], |app, store, now, got| ai_transfer_state(app, store, now, got))),
         "meSetAiTransfer" => {
             let now = crate::app::runtime::now(store);

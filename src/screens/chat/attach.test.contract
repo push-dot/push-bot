@@ -297,7 +297,7 @@ test "a file whose original was removed shows the notice in the chat picker"
 
 test "the chat picker's removed-original notice is English on an English device"
   locale "en-US"
-  answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [], "marketing": false, "reference": true, "conversationMemory": false, "readFiles": true, "localeKey": "en", "localeLabel": "English", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "As is", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": []}
+  answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [], "marketing": false, "reference": true, "conversationMemory": false, "memoryCoversSaved": false, "memoryConsentVersion": "", "readFiles": true, "localeKey": "en", "localeLabel": "English", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "As is", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": []}
   answer source chatPickList with {"sections": [{"title": "Documents", "rows": [{"id": "s1", "title": "resume", "meta": "1KB · Dec 1", "notice": "We deleted the original because it contains a resident registration number. Please upload a file with the number hidden."}]}]}
   at "/bots/b1"
   clock data
