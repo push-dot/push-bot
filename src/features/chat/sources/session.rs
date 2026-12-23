@@ -103,6 +103,7 @@ pub struct Session {
     pub send_interrupted: bool,
     pub known: HashSet<String>,
     pub claimed_turns: HashSet<String>,
+    pub stream_turns: HashSet<String>,
     pub answer: Option<Pick>,
     pub seen: f64,
     pub cards: Edits,
@@ -147,6 +148,7 @@ impl Session {
             send_interrupted: false,
             known: HashSet::new(),
             claimed_turns: HashSet::new(),
+            stream_turns: HashSet::new(),
             answer: None,
             seen: 0.0,
             cards: Edits::new(),
@@ -294,7 +296,13 @@ impl Session {
     }
 
     fn known_turn_ids(&self) -> HashSet<String> {
-        self.newest.iter().chain(self.older.iter()).map(|turn| turn.id.clone()).collect()
+        self.newest
+            .iter()
+            .chain(self.older.iter())
+            .map(|turn| turn.id.clone())
+            .chain(self.claimed_turns.iter().cloned())
+            .chain(self.stream_turns.iter().cloned())
+            .collect()
     }
 
     pub(super) fn mark_posted_turns(&mut self) {
@@ -695,6 +703,9 @@ impl Session {
             if let Some(seq) = event.seq {
                 self.seen = self.seen.max(seq);
             }
+            if let Some(turn) = &event.turn {
+                self.stream_turns.insert(turn.clone());
+            }
             let keepalive = matches!(&event.frame, Frame::Notice { text } if text.is_empty());
             self.dispatch(&action);
             self.state.liveness.last_byte_at = now;
@@ -735,6 +746,7 @@ impl Session {
             });
             self.accept_sending(local, now, Some(200));
             if let Some(turn) = turn {
+                self.stream_turns.insert(turn.clone());
                 self.claimed_turns.insert(turn);
             }
             self.state.liveness.last_byte_at = now;

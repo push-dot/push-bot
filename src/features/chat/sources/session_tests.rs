@@ -2339,6 +2339,366 @@ fn a_message_that_failed_before_posting_stays_failed_with_an_old_turn_of_the_sam
     );
 }
 
+#[test]
+fn two_retries_of_the_same_failed_message_post_it_once() {
+    let mut w = world(|_| empty());
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "네");
+    let id = thread(&mut w, "b1", 1.0);
+    let failed = push(&mut w, id, cut());
+    assert!(failed.rows.iter().any(|r| r.kind == "failed" && r.text == "네"));
+
+    let Start::Flow(first) = start(&mut w.app, &mut w.store, "chatResend", &[s("b1"), s("local-1")]).unwrap().unwrap() else {
+        panic!("chatResend is a flow")
+    };
+    let _first = w.spawn_boxed(first);
+    let Start::Flow(second) = start(&mut w.app, &mut w.store, "chatResend", &[s("b1"), s("local-1")]).unwrap().unwrap() else {
+        panic!("chatResend is a flow")
+    };
+    let _second = w.spawn_boxed(second);
+    w.settle();
+
+    let before = streams(&w).len();
+    thread(&mut w, "b1", 2.0);
+    let calls = streams(&w);
+    assert_eq!(calls.len(), before + 1, "two retries post the message once");
+    assert_eq!(calls.last().unwrap().body, json!({ "text": "네" }));
+    assert!(w.app.chat().sessions.of("b1").failed_sends.is_empty());
+}
+
+#[test]
+fn a_replaced_streams_failed_message_keeps_the_turns_it_knew() {
+    let transcript = Rc::new(RefCell::new(Vec::<Json>::new()));
+    let seen = transcript.clone();
+    let mut w = world(move |r| {
+        if r.url.contains("/transcript") {
+            return page(seen.borrow().clone(), None, Json::Null);
+        }
+        empty()
+    });
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "네");
+    let first = thread(&mut w, "b1", 1.0);
+    push(
+        &mut w,
+        first,
+        raw(json!({ "type": "user_message", "id": "server-1", "text": "네", "masked": false })),
+    );
+    push(&mut w, first, frame(json!({ "type": "token", "text": "첫 답" }), 1.0, "t1"));
+    push(&mut w, first, frame(json!({ "type": "done", "operation": null }), 2.0, "t1"));
+    push(&mut w, first, status(204));
+
+    *transcript.borrow_mut() = vec![turn("t1", "네", "첫 답", 1.0)];
+    send(&mut w, "b1", "네");
+    let second = thread(&mut w, "b1", 2.0);
+    w.app.chat().sessions.of("b1").send_seq += 1;
+    let failed = push(&mut w, second, status(500));
+    assert!(failed.rows.iter().any(|r| r.kind == "failed" && r.text == "네"));
+    let known = w.app.chat().sessions.of("b1").failed_sends.last().unwrap().body.known_turns.clone().unwrap();
+    assert!(known.contains("t1"), "the failed body keeps the turns known at send time");
+
+    let before = streams(&w).len();
+    let retried: shapes::ChatView = ask(&mut w, "chatResend", &[s("b1")]);
+    assert!(retried.rows.iter().any(|r| r.kind == "sending" && r.text == "네"));
+    thread(&mut w, "b1", 3.0);
+    assert_eq!(streams(&w).len(), before + 1, "the retry posts the second message");
+}
+
+#[test]
+fn a_failed_upload_keeps_the_turns_known_when_the_message_was_sent() {
+    let transcript = Rc::new(RefCell::new(Vec::<Json>::new()));
+    let seen = transcript.clone();
+    let uploads = Rc::new(RefCell::new(0));
+    let attempts = uploads.clone();
+    let mut w = world(move |r| {
+        if r.url.contains("/sources") {
+            *attempts.borrow_mut() += 1;
+            if *attempts.borrow() == 1 {
+                return reply(500, json!({ "error": { "code": "INTERNAL", "message": "down" } }));
+            }
+            return reply(201, json!({ "data": { "id": "s9" } }));
+        }
+        if r.url.contains("/transcript") {
+            return page(seen.borrow().clone(), None, Json::Null);
+        }
+        empty()
+    });
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "네");
+    let first = thread(&mut w, "b1", 1.0);
+    push(
+        &mut w,
+        first,
+        raw(json!({ "type": "user_message", "id": "server-1", "text": "네", "masked": false })),
+    );
+    push(&mut w, first, frame(json!({ "type": "token", "text": "첫 답" }), 1.0, "t1"));
+    push(&mut w, first, frame(json!({ "type": "done", "operation": null }), 2.0, "t1"));
+    push(&mut w, first, status(204));
+
+    *transcript.borrow_mut() = vec![turn("t1", "네", "첫 답", 1.0)];
+    stage_file(&mut w, "b1");
+    send(&mut w, "b1", "네");
+    let _upload = thread(&mut w, "b1", 2.0);
+    let failed = w.app.chat().sessions.of("b1").failed_sends.last().cloned().expect("the upload failed");
+    assert!(failed.body.known_turns.is_none(), "an upload that never posted has no known set");
+
+    let before = streams(&w).len();
+    let retried: shapes::ChatView = ask(&mut w, "chatResend", &[s("b1")]);
+    assert!(retried.rows.iter().any(|r| r.kind == "sending" && r.text == "네"));
+    thread(&mut w, "b1", 3.0);
+    let calls = streams(&w);
+    assert_eq!(calls.len(), before + 1, "the retry uploads and posts the message");
+    assert_eq!(
+        calls.last().unwrap().body,
+        json!({ "text": "네", "attachments": [{ "kind": "file", "id": "s9" }] })
+    );
+}
+
+#[test]
+fn a_cancelled_send_keeps_its_known_turns_and_posts_when_the_chat_opens_again() {
+    let mut w = world(|_| empty());
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "네");
+    let first = thread(&mut w, "b1", 1.0);
+    push(
+        &mut w,
+        first,
+        raw(json!({ "type": "user_message", "id": "server-1", "text": "네", "masked": false })),
+    );
+    push(&mut w, first, frame(json!({ "type": "token", "text": "첫 답" }), 1.0, "t1"));
+    push(&mut w, first, frame(json!({ "type": "done", "operation": null }), 2.0, "t1"));
+    push(&mut w, first, status(204));
+
+    send(&mut w, "b1", "네");
+    let second = thread(&mut w, "b1", 2.0);
+    w.abandon(second);
+    let session = w.app.chat().sessions.of("b1");
+    assert!(session.send_interrupted);
+    let known = session.sending.as_ref().unwrap().known_turns.clone().unwrap();
+    assert!(known.contains("t1"));
+
+    let before = streams(&w).len();
+    thread(&mut w, "b1", 3.0);
+    let calls = streams(&w);
+    assert_eq!(calls.len(), before + 1, "the reopened chat posts the interrupted message");
+    assert_eq!(calls.last().unwrap().body, json!({ "text": "네" }));
+}
+
+#[test]
+fn a_retry_cancelled_while_it_reads_keeps_the_failed_row() {
+    let mut w = world(|_| empty());
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "네");
+    let id = thread(&mut w, "b1", 1.0);
+    let failed = push(&mut w, id, cut());
+    assert!(failed.rows.iter().any(|r| r.kind == "failed" && r.text == "네"));
+
+    let Start::Flow(flow) = start(&mut w.app, &mut w.store, "chatResend", &[s("b1"), s("local-1")]).unwrap().unwrap() else {
+        panic!("chatResend is a flow")
+    };
+    let retry = w.spawn_boxed(flow);
+    w.abandon(retry);
+
+    let session = w.app.chat().sessions.of("b1");
+    assert_eq!(session.failed_sends.len(), 1, "the cancelled retry leaves the failed row");
+    let view = session.view("ko", w.now, "");
+    assert!(view.rows.iter().any(|r| r.kind == "failed" && r.text == "네"));
+}
+
+#[test]
+fn a_retry_flow_that_goes_stale_does_not_put_the_message_into_a_cleared_chat() {
+    let mut w = world(|_| empty());
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "네");
+    let id = thread(&mut w, "b1", 1.0);
+    let failed = push(&mut w, id, cut());
+    assert!(failed.rows.iter().any(|r| r.kind == "failed" && r.text == "네"));
+
+    let Start::Flow(flow) = start(&mut w.app, &mut w.store, "chatResend", &[s("b1"), s("local-1")]).unwrap().unwrap() else {
+        panic!("chatResend is a flow")
+    };
+    let retry = w.spawn_boxed(flow);
+    w.app.chat().sessions.cleared("b1");
+    w.deliver(retry, status(200));
+    w.settle();
+
+    let session = w.app.chat().sessions.of("b1");
+    assert!(session.failed_sends.is_empty(), "the cleared chat stays empty");
+    assert!(!session.view("ko", w.now, "").rows.iter().any(|r| r.text == "네"));
+}
+
+#[test]
+fn a_failed_message_without_known_turns_is_posted_again_not_dropped() {
+    let transcript = Rc::new(RefCell::new(vec![turn("t1", "네", "첫 답", 1.0)]));
+    let seen = transcript.clone();
+    let mut w = world(move |r| {
+        if r.url.contains("/transcript") {
+            return page(seen.borrow().clone(), None, Json::Null);
+        }
+        empty()
+    });
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "네");
+    let id = thread(&mut w, "b1", 1.0);
+    let failed = push(&mut w, id, cut());
+    assert!(failed.rows.iter().any(|r| r.kind == "failed" && r.text == "네"));
+    w.app.chat().sessions.of("b1").failed_sends[0].body.known_turns = None;
+
+    let before = streams(&w).len();
+    let retried: shapes::ChatView = ask(&mut w, "chatResend", &[s("b1")]);
+    assert!(retried.rows.iter().any(|r| r.kind == "sending" && r.text == "네"));
+    thread(&mut w, "b1", 2.0);
+    assert_eq!(streams(&w).len(), before + 1, "an unknown set never means the old turn is the message");
+}
+
+#[test]
+fn a_retry_does_not_take_an_earlier_turn_with_the_same_text_answered_in_this_visit() {
+    let transcript = Rc::new(RefCell::new(Vec::<Json>::new()));
+    let seen = transcript.clone();
+    let mut w = world(move |r| {
+        if r.url.contains("/transcript") {
+            return page(seen.borrow().clone(), None, Json::Null);
+        }
+        empty()
+    });
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "네");
+    let first = thread(&mut w, "b1", 1.0);
+    push(
+        &mut w,
+        first,
+        raw(json!({ "type": "user_message", "id": "server-1", "text": "네", "masked": false })),
+    );
+    push(&mut w, first, frame(json!({ "type": "token", "text": "첫 답" }), 1.0, "t1"));
+    push(&mut w, first, frame(json!({ "type": "done", "operation": null }), 2.0, "t1"));
+    let answered_first = push(&mut w, first, status(204));
+    assert!(answered_first.rows.iter().any(|r| r.kind == "user" && r.text == "네"));
+
+    *transcript.borrow_mut() = vec![turn("t1", "네", "첫 답", 1.0)];
+    send(&mut w, "b1", "네");
+    let second = thread(&mut w, "b1", 2.0);
+    let failed = push(&mut w, second, cut());
+    assert!(failed.rows.iter().any(|r| r.kind == "failed" && r.text == "네"));
+    let key = header(streams(&w)[1], "Idempotency-Key").unwrap();
+    let before = streams(&w).len();
+
+    let retried: shapes::ChatView = ask(&mut w, "chatResend", &[s("b1")]);
+    assert!(
+        retried.rows.iter().any(|r| r.kind == "sending" && r.text == "네"),
+        "the retry must post the second message, not accept the first turn: {:?}",
+        texts(&retried)
+    );
+    thread(&mut w, "b1", 3.0);
+    let calls = streams(&w);
+    assert_eq!(calls.len(), before + 1, "exactly one new POST");
+    assert_eq!(calls.last().unwrap().body, json!({ "text": "네" }));
+    assert_eq!(header(calls.last().unwrap(), "Idempotency-Key").as_deref(), Some(key.as_str()));
+}
+
+#[test]
+fn a_retry_after_an_offline_reopen_does_not_take_the_first_turn_of_the_same_text() {
+    let transcript = Rc::new(RefCell::new(Vec::<Json>::new()));
+    let online = Rc::new(RefCell::new(true));
+    let seen = transcript.clone();
+    let connected = online.clone();
+    let mut w = world(move |r| {
+        if r.url.contains("/transcript") {
+            if !*connected.borrow() {
+                return crate::shared::testing::offline("offline");
+            }
+            return page(seen.borrow().clone(), None, Json::Null);
+        }
+        empty()
+    });
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "네");
+    let first = thread(&mut w, "b1", 1.0);
+    push(
+        &mut w,
+        first,
+        raw(json!({ "type": "user_message", "id": "server-1", "text": "네", "masked": false })),
+    );
+    push(&mut w, first, frame(json!({ "type": "token", "text": "첫 답" }), 1.0, "t1"));
+    push(&mut w, first, frame(json!({ "type": "done", "operation": null }), 2.0, "t1"));
+    push(&mut w, first, status(204));
+
+    *transcript.borrow_mut() = vec![turn("t1", "네", "첫 답", 1.0)];
+    send(&mut w, "b1", "네");
+    let second = thread(&mut w, "b1", 2.0);
+    let failed = push(&mut w, second, cut());
+    assert!(failed.rows.iter().any(|r| r.kind == "failed" && r.text == "네"));
+    let key = header(streams(&w)[1], "Idempotency-Key").unwrap();
+
+    *online.borrow_mut() = false;
+    let _offline = thread(&mut w, "b1", 0.0);
+    assert_eq!(
+        w.app.chat().sessions.of("b1").failed_sends.len(),
+        1,
+        "the failed message survives an offline reopen"
+    );
+
+    *online.borrow_mut() = true;
+    let reopened = thread(&mut w, "b1", 0.0);
+    let v = answered(&w, reopened);
+    assert!(
+        v.rows.iter().any(|r| r.kind == "failed" && r.text == "네"),
+        "the first turn must not accept the failed message: {:?}",
+        texts(&v)
+    );
+
+    let before = streams(&w).len();
+    let retried: shapes::ChatView = ask(&mut w, "chatResend", &[s("b1")]);
+    assert!(retried.rows.iter().any(|r| r.kind == "sending" && r.text == "네"));
+    thread(&mut w, "b1", 3.0);
+    let calls = streams(&w);
+    assert_eq!(calls.len(), before + 1, "exactly one new POST");
+    assert_eq!(calls.last().unwrap().body, json!({ "text": "네" }));
+    assert_eq!(header(calls.last().unwrap(), "Idempotency-Key").as_deref(), Some(key.as_str()));
+}
+
+#[test]
+fn a_retry_accepts_the_second_turn_when_the_transcript_already_holds_it() {
+    let transcript = Rc::new(RefCell::new(Vec::<Json>::new()));
+    let seen = transcript.clone();
+    let mut w = world(move |r| {
+        if r.url.contains("/transcript") {
+            return page(seen.borrow().clone(), None, Json::Null);
+        }
+        empty()
+    });
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "네");
+    let first = thread(&mut w, "b1", 1.0);
+    push(
+        &mut w,
+        first,
+        raw(json!({ "type": "user_message", "id": "server-1", "text": "네", "masked": false })),
+    );
+    push(&mut w, first, frame(json!({ "type": "token", "text": "첫 답" }), 1.0, "t1"));
+    push(&mut w, first, frame(json!({ "type": "done", "operation": null }), 2.0, "t1"));
+    push(&mut w, first, status(204));
+
+    *transcript.borrow_mut() = vec![turn("t1", "네", "첫 답", 1.0)];
+    send(&mut w, "b1", "네");
+    let second = thread(&mut w, "b1", 2.0);
+    let failed = push(&mut w, second, cut());
+    assert!(failed.rows.iter().any(|r| r.kind == "failed" && r.text == "네"));
+
+    *transcript.borrow_mut() = vec![turn("t1", "네", "첫 답", 1.0), turn("t2", "네", "둘째 답", 2.0)];
+    let before = streams(&w).len();
+    let retried: shapes::ChatView = ask(&mut w, "chatResend", &[s("b1")]);
+    assert_eq!(streams(&w).len(), before, "no second POST when the server has it");
+    assert!(
+        !retried.rows.iter().any(|r| r.kind == "failed" && r.text == "네"),
+        "the stored second turn accepts the row: {:?}",
+        texts(&retried)
+    );
+    assert!(
+        w.app.chat().sessions.of("b1").claimed_turns.contains("t2"),
+        "the second turn, not the first, is the one claimed"
+    );
+}
+
 fn unread_turn() -> Json {
     json!({
         "id": "t1", "status": "DONE", "createdAt": AT,

@@ -218,6 +218,7 @@ component ChatScreen
   derive botInk = inkOr(head.botInk)
   derive chipInk = inkOr(head.chipInk)
   resource chat = chatThread(botId, step + threadKick) as shape ChatView else empty()
+  resource local = chatLocal(botId) as shape ChatView else empty()
   derive want = finding ? findWant : at
   resource older = chatOlder(botId, epoch, pages, want) when current(chat) as shape OlderView else empty()
   resource marked = chatMarked(botId, findQuery.trim(), want, findOrdinal, view.version, pages) when finding and findQuery.trim() != "" and findCount > 0 as shape MarkedView else empty()
@@ -278,7 +279,7 @@ component ChatScreen
   derive vaultAdopted = current(vaultOpen) and vaultOpen.ok and not pendingSeen
   task adoptPending when vaultAdopted
     after(1, adoptVault)
-  derive view = newer(newer(newer(newer(newer(newer(newer(newer(newer(newer(newer(newer(newer(newer(newer(newer(newer(newer(newer(chat, sent), quickSheetSent), answeredCard), handoverSent), answeredEvidence), editedCard), flushed), stopped), cleared), retried), retriedAnswer), consentDeclined), reconnectTicked), writeDiagnostics), slowTicked), lostTicked), silentTicked), acceptTicked), reread)
+  derive view = newer(newer(newer(newer(newer(newer(newer(newer(newer(newer(newer(newer(newer(newer(newer(newer(newer(newer(newer(newer(chat, some(local)), sent), quickSheetSent), answeredCard), handoverSent), answeredEvidence), editedCard), flushed), stopped), cleared), retried), retriedAnswer), consentDeclined), reconnectTicked), writeDiagnostics), slowTicked), lostTicked), silentTicked), acceptTicked), reread)
   derive refusedIds = view.rows.filter(r => r.kind == "vault" and r.vault.refused and r.vault.status == "pending").map(r => r.vault.requestId)
   task dropRefused when refusedIds.length > 0 key=refusedIds.join(" ")
     after(1, cancelRefused)
@@ -291,6 +292,7 @@ component ChatScreen
   task notePlays when unplayed.length > 0 key=unplayed.join(" ")
     after(1, notePlayed)
   derive loaded = view.version > 0
+  derive loadFailed = failed(chat)
   derive undoIds = rows.filter(r => r.undo != "").map(r => r.undo)
   resource changes = profileChanges(undoIds) as shape ChangeView[] else empty()
   mutation undone as shape ChangeView refreshes changes then afterUndo
@@ -806,7 +808,7 @@ component ChatScreen
             column width=(xl ? 52 : 44) height=(xl ? 52 : 44) border-radius=(xl ? 26 : 22) backgroundMaterial="glass" display="flex" align-items="center" justify-content="center" testId="find-close-wrap"
               button press=onFind(false) aria-label=t("chat.find.close") testId="find-close" width=(xl ? 52 : 44) height=(xl ? 52 : 44) display="flex" align-items="center" justify-content="center"
                 image "symbol:close" font-size=16 font-weight=600
-      if not loaded and failed(chat)
+      if loadFailed and rows.length == 0
         column flex=1 align-items="center" justify-content="center" gap=8 padding="0 40px" role="alert" testId="chat-error"
           text t("chat.loadFailed") class=b1 color="push.t2" text-align="center"
           button press=resume buttonStyle="bordered" testId="chat-retry" min-height=44
@@ -820,6 +822,11 @@ component ChatScreen
               text head.greeting class=b1 color=botInk white-space="pre-wrap" testId="chat-greeting"
       else
         column flex=1 min-height=0 position="relative" display="flex" flex-direction="column"
+          if loadFailed
+            column align-items="center" gap=8 padding="12px 40px" role="alert" testId="chat-error"
+              text t("chat.loadFailed") class=b1 color="push.t2" text-align="center"
+              button press=resume buttonStyle="bordered" testId="chat-retry" min-height=44
+                text t("common.retry") font-size="min(1.0625rem, 17px)" font-weight=700
           list id="transcript" appearance="none" virtualized=true scroll-start="end" scrollFollowEnd=true flex=1 min-height=0 keyboardDismissMode="interactive" press=dismissKeyboard reachstart=loadOlder scroll=moved padding-top=clearance padding-right=20 padding-bottom=transcriptPad scroll-padding-bottom=transcriptPad padding-left=20 testId="transcript"
             for r in rows key=r.id
               column margin-bottom=14 testId=`row-wrap-${r.id}`

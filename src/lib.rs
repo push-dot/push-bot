@@ -161,6 +161,7 @@ pub const RUST_SOURCES: &[&str] = &[
     "a2uiView",
     "a2uiPreviewFrame",
     "a2uiPreviewAnswered",
+    "chatLocal",
     "chatVaultRequest",
     "chatVaultFetchRequest",
     "chatVaultSubmit",

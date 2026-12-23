@@ -30,7 +30,8 @@ use crate::shared::infra::secret::{dismiss_transfer_notice, transfer_notice_dism
 use crate::shared::utils::links::posting_links;
 use crate::shared::utils::names::display_name;
 
-pub const SOURCES: [&str; 58] = [
+pub const SOURCES: [&str; 59] = [
+    "chatLocal",
     "chatVaultRequest",
     "chatVaultFetchRequest",
     "chatVaultSubmit",
@@ -346,6 +347,17 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
     }
     let bot = text(args, 0);
     match source {
+        "chatLocal" => {
+            let language = app_language(app).to_string();
+            let now = crate::app::runtime::now(_store);
+            let diagnostics_pending = app.startup.send_dirty;
+            let s = app.chat().sessions.of(&bot);
+            let mut view = s.view(&language, now, "");
+            view.diagnostics_pending = diagnostics_pending;
+            view.last_event_at = s.state.liveness.last_event_at;
+            view.last_byte_at = s.state.liveness.last_byte_at;
+            now_value(view)
+        }
         "chatBot" => flow(Steps::new(vec![get_bot(&bot)], |app, _, _, mut got| {
             let detail = got.remove(0)?.unwrap_or_default();
             let bot = crate::shared::api::contract::read::bot_detail(&detail).ok_or_else(|| crate::shared::api::errors::malformed_failure(200))?;

@@ -663,7 +663,7 @@ impl Thread {
     fn cancel_send(&mut self, app: &mut App) {
         let active = matches!(
             self.at,
-            Step::Token(Then::Send { .. }) | Step::Streaming { sent: true, .. } | Step::Uploading { .. }
+            Step::Token(Then::Send { .. }) | Step::Streaming { sent: true, .. } | Step::CheckingSend { .. } | Step::Uploading { .. }
         );
         if active {
             let s = app.chat().sessions.of(&self.bot);
@@ -735,7 +735,6 @@ pub struct Resend {
     local: String,
     started: bool,
     failed: Option<FailedSend>,
-    failed_at: usize,
 }
 
 impl Resend {
@@ -745,7 +744,6 @@ impl Resend {
             local: local.into(),
             started: false,
             failed: None,
-            failed_at: 0,
         }
     }
 
@@ -762,6 +760,8 @@ impl ChatFlow for Resend {
     fn stale(&mut self, app: &mut App, now: f64) -> Next {
         self.done(app, now)
     }
+
+    fn cancel(&mut self, _app: &mut App) {}
 
     fn step(&mut self, app: &mut App, _store: &mut Store, now: f64, got: Got) -> Next {
         let s = app.chat().sessions.of(&self.bot);
@@ -784,13 +784,13 @@ impl ChatFlow for Resend {
             let Some(at) = at else {
                 return self.done(app, now);
             };
-            let failed = s.failed_sends.remove(at);
+            let failed = s.failed_sends[at].clone();
             if failed.needs_consent {
+                s.failed_sends.remove(at);
                 start_resend(s, failed, now);
                 return self.done(app, now);
             }
             self.failed = Some(failed);
-            self.failed_at = at;
             return Next::Need(transcript_need(&self.bot, None));
         }
         let read = match got {
@@ -800,10 +800,14 @@ impl ChatFlow for Resend {
             _ => return self.done(app, now),
         };
         let failed = self.failed.take().expect("a resend waits for its transcript read");
+        if !s.failed_sends.iter().any(|held| held.id == failed.id) || s.sending.is_some() {
+            return self.done(app, now);
+        }
         match read {
             Ok(page) => {
                 let mut used = s.claimed_turns.clone();
                 if super::session::claim_turn(&page.turns, &failed.body, &mut used).is_some() {
+                    s.failed_sends.retain(|held| held.id != failed.id);
                     s.claimed_turns = used;
                     s.accept_sending(&failed.id, now, Some(200));
                     s.opened(page.turns, page.next_cursor, page.live.as_ref(), now);
@@ -820,13 +824,12 @@ impl ChatFlow for Resend {
                     flush_sends(app, &self.bot);
                     self.done(app, now)
                 } else {
+                    s.failed_sends.retain(|held| held.id != failed.id);
                     start_resend(s, failed, now);
                     self.done(app, now)
                 }
             }
             Err(_) => {
-                let at = self.failed_at.min(s.failed_sends.len());
-                s.failed_sends.insert(at, failed);
                 s.version += 1.0;
                 self.done(app, now)
             }
