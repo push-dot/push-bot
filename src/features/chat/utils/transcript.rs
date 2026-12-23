@@ -241,6 +241,8 @@ pub fn restore_turns_with(turns: &[Turn], live: Option<&Live>, previous_reread: 
         turn: Some(newest.id.clone()),
         reread_ms,
         reread_key: previous.reread_key + if reread_ms > 0.0 { 1.0 } else { 0.0 },
+        reconnect_since: previous.reconnect_since,
+        stream_gone_turn: previous.stream_gone_turn.clone(),
         ..Liveness::default()
     };
     if previous.slow && matches!(run, Run::Running { .. }) {

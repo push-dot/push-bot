@@ -983,3 +983,13 @@ fn diagnostics_write_one_line_for_a_replaced_streams_unaccepted_send() {
     assert!(sends[0].started);
     assert_eq!(sends[0].status, Some(500));
 }
+
+#[test]
+fn try_again_follows_a_live_turn_that_is_not_in_the_page() {
+    let mut w = world(|_| super::session_tests::page(vec![], None, json!({ "turnId": "t1", "lastSeq": 2 })));
+    let _ = thread(&mut w, "b1", 0.0);
+    let before = streams(&w).len();
+    let v: shapes::ChatView = ask(&mut w, "chatRetryAnswer", &[s("b1"), s("t1")]);
+    assert_eq!(v.link, "resume");
+    assert_eq!(streams(&w).len(), before, "the retry only reads the chat");
+}

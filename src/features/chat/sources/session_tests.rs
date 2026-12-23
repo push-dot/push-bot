@@ -2931,3 +2931,73 @@ fn a_retry_after_five_minutes_loads_the_finished_chat_without_sending() {
     assert_eq!(texts(&v), ["user:계속", "bot:끝났어요"]);
     assert_eq!(streams(&w).len(), before, "retry loads the chat and sends nothing");
 }
+
+#[test]
+fn a_taken_message_without_a_numbered_frame_retries_the_chat_read_with_the_same_delays() {
+    let mode = Rc::new(RefCell::new("online"));
+    let seen = mode.clone();
+    let mut w = world(move |r| {
+        if r.url.contains("/transcript") && *seen.borrow() == "offline" {
+            return reply(500, json!({ "error": { "code": "INTERNAL", "message": "down" } }));
+        }
+        empty()
+    });
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "계속");
+    let id = thread(&mut w, "b1", 1.0);
+    let _ = push(
+        &mut w,
+        id,
+        raw(json!({ "type": "user_message", "id": "server-1", "text": "계속", "masked": false })),
+    );
+    let v = push(&mut w, id, cut());
+    assert_eq!((v.link.as_str(), v.delay_ms), ("resume", 1_000.0));
+    assert_eq!(texts(&v), ["user:계속"]);
+    *mode.borrow_mut() = "offline";
+    let retry = thread(&mut w, "b1", 2.0);
+    let v = answered(&w, retry);
+    assert_eq!((v.link.as_str(), v.delay_ms), ("resume", 2_000.0));
+    assert_eq!(texts(&v), ["user:계속"]);
+    let retry = thread(&mut w, "b1", 3.0);
+    let v = answered(&w, retry);
+    assert_eq!((v.link.as_str(), v.delay_ms), ("resume", 4_000.0));
+    let retry = thread(&mut w, "b1", 4.0);
+    let v = answered(&w, retry);
+    assert_eq!((v.link.as_str(), v.delay_ms), ("resume", 8_000.0));
+    assert_eq!(streams(&w).len(), 1, "a taken message is not sent again");
+    w.now += 300_000.0;
+    let retry = thread(&mut w, "b1", 5.0);
+    let v = answered(&w, retry);
+    assert_eq!(v.link, "closed");
+    assert!(v.rows.iter().any(|r| r.retry && r.error_code == "STREAM_LOST"));
+    assert!(v.rows.iter().any(|r| r.kind == "user" && r.text == "계속"));
+    assert!(!v.rows.iter().any(|r| r.text.contains("down")), "no load error over the chat");
+    assert_eq!(streams(&w).len(), 1);
+}
+
+#[test]
+fn a_stream_gone_after_a_reload_uses_the_delays_instead_of_loading_again() {
+    let mut w = world(|_| page(vec![turn("t1", "안녕", "", 1.0)], None, json!({ "turnId": "t1", "lastSeq": 2 })));
+    let first = thread(&mut w, "b1", 0.0);
+    assert_eq!(streams(&w).len(), 1);
+    let v = push(&mut w, first, status(404));
+    assert_eq!(v.link, "reload");
+    let second = thread(&mut w, "b1", 1.0);
+    assert_eq!(streams(&w).len(), 2);
+    let v = push(&mut w, second, status(404));
+    assert_eq!((v.link.as_str(), v.delay_ms), ("resume", 1_000.0));
+    let third = thread(&mut w, "b1", 2.0);
+    assert_eq!(streams(&w).len(), 3);
+    let v = push(&mut w, third, status(204));
+    assert_eq!((v.link.as_str(), v.delay_ms), ("resume", 2_000.0));
+    assert_eq!(
+        w.paths().iter().filter(|p| p.contains("/transcript")).count(),
+        2,
+        "the chat is loaded once, then only the stream is retried"
+    );
+    w.now += 300_000.0;
+    let fourth = thread(&mut w, "b1", 3.0);
+    let v = push(&mut w, fourth, status(404));
+    assert_eq!(v.link, "closed");
+    assert!(v.rows.iter().any(|r| r.retry && r.error_code == "STREAM_LOST"));
+}

@@ -53,6 +53,7 @@ fn resume(seq: f64, retries: usize, delay_ms: f64, refresh: bool) -> Link {
         retries,
         delay_ms,
         refresh,
+        reload: false,
     }
 }
 
@@ -394,7 +395,7 @@ fn a_new_frame_starts_the_five_minute_window_again() {
 }
 
 #[test]
-fn a_message_the_server_took_before_any_numbered_frame_reloads_the_chat() {
+fn a_message_the_server_took_before_any_numbered_frame_retries_the_chat_read() {
     let accepted = ChatAction::UserMessage {
         local: "u1".into(),
         id: "server-1".into(),
@@ -402,7 +403,7 @@ fn a_message_the_server_took_before_any_numbered_frame_reloads_the_chat() {
         masked: false,
     };
     let s = run(&[send(), accepted, ENDED], empty_chat());
-    assert_eq!(s.link, Link::Reload);
+    assert!(matches!(s.link, Link::Resume { reload: true, delay_ms, .. } if delay_ms == 1_000.0));
     assert!(s.items.iter().all(|item| !matches!(item, ChatItem::Error { .. })));
 }
 
@@ -449,4 +450,30 @@ fn a_silent_tick_uses_the_page_clock_for_the_silence() {
     let base = s.liveness.last_byte_at;
     s = reduce(&s, &ChatAction::Tick { at: base + 45_000.0, now: 0.0 });
     assert_eq!(s.link, resume(1.0, 1, 1_000.0, false));
+}
+
+#[test]
+fn a_new_send_does_not_inherit_the_previous_server_user() {
+    let accepted = ChatAction::UserMessage {
+        local: "u1".into(),
+        id: "server-1".into(),
+        text: "백엔드로 바꿔줘".into(),
+        masked: false,
+    };
+    let mut s = run(&[send(), accepted], empty_chat());
+    assert!(s.liveness.server_user);
+    s.liveness.reconnect_since = Some(1.0);
+    s.liveness.stream_gone_turn = Some("job-1".into());
+    let s = reduce(
+        &s,
+        &ChatAction::Follow {
+            turn: None,
+            after: None,
+            at: 2.0,
+            send: true,
+        },
+    );
+    assert!(!s.liveness.server_user);
+    assert!(s.liveness.reconnect_since.is_none());
+    assert!(s.liveness.stream_gone_turn.is_none());
 }

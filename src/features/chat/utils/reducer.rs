@@ -572,6 +572,7 @@ fn frame(s: &ChatState, ev: &StreamEvent, replay: bool) -> ChatState {
             liveness: crate::features::chat::types::Liveness {
                 last_byte_at: if event_ms.is_finite() { event_ms } else { s.liveness.last_byte_at },
                 reconnect_since: None,
+                stream_gone_turn: None,
                 ..s.liveness.clone()
             },
             ..s.clone()
@@ -610,6 +611,7 @@ fn frame(s: &ChatState, ev: &StreamEvent, replay: bool) -> ChatState {
     next.reconnect_failures = 0;
     next.reconnect_started_at = None;
     next.liveness.reconnect_since = None;
+    next.liveness.stream_gone_turn = None;
     if !replay {
         next.liveness.last_byte_at = if event_ms.is_finite() { event_ms } else { s.liveness.last_byte_at };
         next.liveness.last_event_at = if event_ms.is_finite() { event_ms } else { s.liveness.last_event_at };
@@ -810,6 +812,7 @@ pub fn reduce_with(s: &ChatState, action: &ChatAction, replay: bool) -> ChatStat
             reconnect_started_at: None,
             liveness: Liveness {
                 reconnect_since: None,
+                stream_gone_turn: None,
                 ..s.liveness.clone()
             },
             ..s.clone()
@@ -837,10 +840,13 @@ pub fn reduce_with(s: &ChatState, action: &ChatAction, replay: bool) -> ChatStat
                 reconnect_failures: if reconnect { s.reconnect_failures } else { 0 },
                 reconnect_started_at: if reconnect { Some(*at) } else { None },
                 language: s.language.clone(),
-                liveness: crate::features::chat::types::Liveness {
+                liveness: Liveness {
                     last_byte_at: *at,
                     last_event_at: *at,
                     turn: turn.clone(),
+                    reconnect_since: if *send { None } else { s.liveness.reconnect_since },
+                    server_user: if *send { false } else { s.liveness.server_user },
+                    stream_gone_turn: if *send { None } else { s.liveness.stream_gone_turn.clone() },
                     ..s.liveness.clone()
                 },
             }

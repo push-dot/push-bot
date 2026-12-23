@@ -301,7 +301,13 @@ impl Thread {
                 None => self.token(false, Then::Send { body, stream, send, local }),
             };
         }
-        if let Link::Resume { turn, seq, refresh, .. } = s.state.link.clone() {
+        if let Link::Resume {
+            turn, seq, refresh, reload, ..
+        } = s.state.link.clone()
+        {
+            if reload {
+                return self.open(true);
+            }
             return self.token(refresh, Then::Follow { turn, after: Some(seq) });
         }
         self.finish(app, now)
@@ -410,8 +416,14 @@ impl ChatFlow for Thread {
                     Ok(page) => {
                         let s = app.chat().sessions.of(&bot);
                         s.opened(page.turns, page.next_cursor, page.live.as_ref(), now);
+                        let live = page.live;
+                        if live.is_none() {
+                            let s = app.chat().sessions.of(&bot);
+                            s.state.liveness.stream_gone_turn = None;
+                            s.state.liveness.reconnect_since = None;
+                        }
                         flush_sends(app, &bot);
-                        match page.live {
+                        match live {
                             Some(live) => self.token(
                                 false,
                                 Then::Follow {
@@ -423,7 +435,18 @@ impl ChatFlow for Thread {
                         }
                     }
                     Err(f) if reload => {
-                        app.chat().sessions.of(&bot).fail_with(error_of(&f));
+                        let s = app.chat().sessions.of(&bot);
+                        if matches!(s.state.link, Link::Resume { reload: true, .. }) {
+                            s.on_action(
+                                ChatAction::Closed {
+                                    reason: CloseReason::Ended,
+                                    at: now,
+                                },
+                                now,
+                            );
+                            return self.finish(app, now);
+                        }
+                        s.fail_with(error_of(&f));
                         self.finish(app, now)
                     }
                     Err(f) => Next::Done(Reply::Answer(Err(f))),
@@ -857,6 +880,7 @@ impl ChatFlow for Resend {
                             retries: 0,
                             delay_ms: 0.0,
                             refresh: false,
+                            reload: false,
                         };
                     }
                     s.version += 1.0;
@@ -927,13 +951,14 @@ impl ChatFlow for RetryAnswer {
             Ok(page) => {
                 let found = page.turns.iter().any(|turn| turn.id == self.turn);
                 s.opened(page.turns, page.next_cursor, page.live.as_ref(), now);
-                if let Some(live) = page.live.filter(|_| found || self.turn.is_empty()) {
+                if let Some(live) = page.live.filter(|live| found || self.turn.is_empty() || live.turn_id == self.turn) {
                     s.state.link = Link::Resume {
                         turn: Some(live.turn_id),
                         seq: live.last_seq,
                         retries: 0,
                         delay_ms: 0.0,
                         refresh: false,
+                        reload: false,
                     };
                 }
                 s.version += 1.0;

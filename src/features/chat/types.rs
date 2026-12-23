@@ -603,6 +603,7 @@ pub enum Link {
         retries: usize,
         delay_ms: f64,
         refresh: bool,
+        reload: bool,
     },
 }
 
@@ -625,6 +626,7 @@ pub struct Liveness {
     pub last_lost_read_at: f64,
     pub reconnect_since: Option<f64>,
     pub server_user: bool,
+    pub stream_gone_turn: Option<String>,
     pub slow: bool,
     pub reread_ms: f64,
     pub reread_key: f64,
