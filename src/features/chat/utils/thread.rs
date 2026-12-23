@@ -608,10 +608,16 @@ fn row_of(language: &str, item: &ChatItem, ctx: &CardContext) -> Option<ChatRow>
     Some(match item {
         ChatItem::User { id, text, chips, attachments } => {
             let unread = attachments.iter().any(|a| a.unread_reason.is_some());
+            let chip_label = chips.iter().flatten().map(|c| display_name(c)).collect::<Vec<_>>().join(", ");
+            let label = if chip_label.is_empty() {
+                attachments.iter().map(|a| display_name(&a.title)).collect::<Vec<_>>().join(", ")
+            } else {
+                chip_label
+            };
             ChatRow {
                 text: text.clone(),
                 marked: plain_line(text),
-                label: chips.iter().flatten().map(|c| display_name(c)).collect::<Vec<_>>().join(", "),
+                label,
                 files: if unread { attachments.iter().map(unread_file).collect() } else { vec![] },
                 ..ChatRow::new(id, RowKind::User)
             }

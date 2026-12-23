@@ -26,12 +26,29 @@ test "파일에서 고르기 keeps the picked file as the draft's one file, and 
   expect text "staged-picked-file" == "resume"
   type "composer" "이 이력서 봐 줘"
   tap "composer-send"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "이 이력서 봐 줘", "attachments": [{"kind": "file", "id": "s9", "title": "resume.pdf"}]}, "answer": null, "events": [], "assistant": null}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
   clock data
   clock settle
   expect text "user-text-local-1" == "이 이⁠력⁠서 봐 줘"
   expect text "user-chip-local-1" == "resume"
+  expect layout "user-chip-local-1" left >= layout "user-local-1" left
+  expect layout "user-chip-local-1" right <= layout "user-local-1" right
+  expect layout "user-chip-local-1" top >= layout "user-local-1" top
+  expect layout "user-chip-local-1" bottom <= layout "user-local-1" bottom
+  expect layout "user-chip-local-1" height >= 30
   expect text "bot-j1:1" == "읽⁠었⁠어⁠요"
   expect tree missing "chat-staged"
+
+test "a file stored on the server shows its chip when the transcript is read"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "이 파일 봐 줘", "attachments": [{"kind": "file", "id": "s9", "title": "normal-resume.pdf"}]}, "answer": null, "events": [], "assistant": null}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
+  at "/bots/b1"
+  clock data
+  expect tree has "user-chip-m1"
+  expect layout "user-chip-m1" left >= layout "user-m1" left
+  expect layout "user-chip-m1" right <= layout "user-m1" right
+  expect layout "user-chip-m1" top >= layout "user-m1" top
+  expect layout "user-chip-m1" bottom <= layout "user-m1" bottom
+  expect layout "user-chip-m1" height >= 30
 
 test "a picked file taken off before sending never goes up"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/sources" method POST with 500 {"error": {"code": "UNEXPECTED", "message": "a file taken off must not be sent"}}

@@ -190,9 +190,10 @@ component UserBubbleBody
                 button press=openNotice(f.updated) min-height=32 margin-top=8 padding="0 12px" border-radius=16 background-color="push.t1" testId=`user-file-notice-${row.id}-${i}`
                   text t("chat.unread.notice") class=c1 font-weight=600 color="push.bg"
       else if row.label != ""
-        row align-items="center" gap=6 margin-top=8 padding="8px 10px" border-radius=12 background-color="push.bubbleChipFill" testId=`user-chip-${row.id}`
-          image "symbol:document" color=chipInk font-size=16 aria-hidden=true
-          text keepWords(row.label) class=c1 font-weight=600 line-height="1.4375rem" color=chipInk flex-shrink=1 min-width=0
+        column margin-top=8 padding="8px 10px" border-radius=12 background-color="push.bubbleChipFill" testId=`user-chip-${row.id}`
+          row align-items="center" gap=6
+            image "symbol:document" color=chipInk font-size=16 aria-hidden=true
+            text keepWords(row.label) class=c1 font-weight=600 line-height="1.4375rem" color=chipInk flex-shrink=1 min-width=0
 
 component UserBubble
   props

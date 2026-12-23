@@ -131,6 +131,32 @@ fn stored_frames_replay_into_the_same_rows_the_stream_drew_with_the_reply_source
 }
 
 #[test]
+fn a_stored_file_without_an_unread_reason_still_gives_its_message_a_chip_label() {
+    let turn = Turn {
+        id: "t1".into(),
+        status: "DONE".into(),
+        created_at: AT.into(),
+        user: Some(TurnUser {
+            message_id: "m1".into(),
+            text: "봐 줘".into(),
+            attachments: vec![Attachment {
+                kind: "file".into(),
+                id: "f1".into(),
+                title: "normal-resume.pdf".into(),
+                unread_reason: None,
+            }],
+        }),
+        answer: None,
+        events: vec![],
+        assistant: None,
+    };
+    let state = restore_turns(&[turn], None);
+    let row = view(&state).rows.into_iter().find(|r| r.kind == RowKind::User).expect("the user row");
+    assert_eq!(row.label, "normal-resume");
+    assert!(row.files.is_empty());
+}
+
+#[test]
 fn names_show_as_fo_mobile_display_name_a_file_card_without_its_extension_a_sent_message_with_its_chips() {
     let sent = reduce(
         &empty_chat(),
