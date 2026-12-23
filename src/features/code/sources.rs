@@ -336,7 +336,7 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
             Ok(shapes::CodeConsent { off }.to_value())
         })),
         "codeConsentDeclined" => Some(Ok(Start::Now(session::decline_consent(app, &id)))),
-        "codeModels" => Some(Ok(Start::Now(crate::features::code::models::shapes().to_value()))),
+        "codeModels" => Some(Ok(Start::Now(crate::features::code::utils::shapes().to_value()))),
         "codeThread" => owned(Thread::new(&id)),
         "codeSend" => {
             let ids = text_list(args, 3);
