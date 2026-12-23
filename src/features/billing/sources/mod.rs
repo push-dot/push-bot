@@ -83,7 +83,7 @@ fn billing_value(app: &App, store: &Store, got: Fetched) -> Result<Value, ApiFai
         ),
         topup_text: topup_text_in(&app.language, b.billing.topup_micro_credits),
         open: payments_open(&b.billing),
-        bots: usage_by_bot(&b.billing)
+        bots: usage_by_bot(&app.language, &b.billing)
             .into_iter()
             .map(|u| shapes::MyBotUsage {
                 name: u.name,

@@ -94,6 +94,51 @@ test "usage shows purchased top-up credits"
   clock data
   expect text "usage-topup" == "구매한 크레딧 1,500"
 
+test "usage: an amount below one credit fits 320 at the largest text size"
+  size 320x568
+  prefer root-font-size "53"
+  locale "ko-KR"
+  answer source meBilling with {"plan": "PRO", "hasUsage": true, "percent": 0, "percentText": "0%", "amountText": "1크레딧 미만 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "topupText": "구매한 크레딧 1 미만", "open": true, "bots": [{"name": "이력서 Bot", "used": "1크레딧 미만", "percent": "0%"}], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
+  tap "tab-my"
+  clock data
+  tap "my-usage"
+  clock settle
+  clock data
+  expect text "usage-amount" == "1크레딧 미만 / 1,500 크레딧"
+  expect text "usage-topup" == "구매한 크레딧 1 미만"
+  expect text "usage-bot-0" == "이력서 Bot1크레딧 미만 · 0%"
+  scroll "usage-amount"
+  expect layout "usage-amount" left >= layout "root" left
+  expect layout "usage-amount" right <= layout "root" right
+  expect layout "usage-amount" bottom <= layout "root" bottom
+  scroll "usage-topup"
+  expect layout "usage-topup" left >= layout "root" left
+  expect layout "usage-topup" right <= layout "root" right
+  expect layout "usage-topup" bottom <= layout "root" bottom
+
+test "usage: an amount below one credit fits 320 in English at the largest text size"
+  size 320x568
+  prefer root-font-size "53"
+  locale "en-US"
+  answer source meBilling with {"plan": "PRO", "hasUsage": true, "percent": 0, "percentText": "0%", "amountText": "Less than 1 credit / 1,500 credits", "planLine": "PRO · This month", "refill": "Refills on Dec 5.", "topupText": "Purchased credits: less than 1", "open": true, "bots": [{"name": "Resume Bot", "used": "Less than 1 credit", "percent": "0%"}], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["Credits are a one-time purchase."]}}
+  tap "tab-my"
+  clock data
+  tap "my-usage"
+  clock settle
+  clock data
+  expect text "usage-amount" == "Less than 1 credit / 1,500 credits"
+  expect text "usage-topup" == "Purchased credits: less than 1"
+  expect text "usage-bot-0" == "Resume BotLess than 1 credit · 0%"
+  scroll "usage-topup"
+  scroll "usage-amount"
+  expect layout "usage-amount" left >= layout "root" left
+  expect layout "usage-amount" right <= layout "root" right
+  expect layout "usage-amount" bottom <= layout "root" bottom
+  scroll "usage-topup"
+  expect layout "usage-topup" left >= layout "root" left
+  expect layout "usage-topup" right <= layout "root" right
+  expect layout "usage-topup" bottom <= layout "root" bottom
+
 test "usage: no plan credits shows an empty state, not a broken card"
   answer source meBilling with {"plan": "", "hasUsage": false, "percent": 0, "percentText": "0%", "amountText": "", "planLine": "이번 달", "refill": "", "topupText": "", "open": true, "bots": [], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
   tap "tab-my"

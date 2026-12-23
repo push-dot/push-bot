@@ -118,6 +118,10 @@ fn to_credits(micro: f64) -> f64 {
     js_round(micro / MICRO_CREDITS_PER_CREDIT)
 }
 
+fn below_one_credit(micro: f64) -> bool {
+    micro > 0.0 && micro < MICRO_CREDITS_PER_CREDIT
+}
+
 pub fn credits_text(micro: f64) -> String {
     credits_text_in("ko", micro)
 }
@@ -126,6 +130,9 @@ pub fn credits_text_in(language: &str, micro: f64) -> String {
     let credits = to_credits(micro);
     if !credits.is_finite() {
         return catalog_text(language, "usage.creditsZero", &[]);
+    }
+    if below_one_credit(micro) {
+        return catalog_text(language, "usage.creditsBelowOne", &[]);
     }
     let amount = with_commas(credits.max(0.0) as i64);
     catalog_text(language, "usage.credits", &[("credits", &amount)])
@@ -136,11 +143,13 @@ pub fn topup_text(micro: f64) -> String {
 }
 
 pub fn topup_text_in(language: &str, micro: f64) -> String {
-    let credits = to_credits(micro);
-    if credits <= 0.0 {
+    if micro <= 0.0 {
         return String::new();
     }
-    let amount = with_commas(credits as i64);
+    if below_one_credit(micro) {
+        return catalog_text(language, "usage.topupBelowOne", &[]);
+    }
+    let amount = with_commas((micro / MICRO_CREDITS_PER_CREDIT).floor() as i64);
     catalog_text(language, "usage.topup", &[("credits", &amount)])
 }
 
@@ -148,12 +157,25 @@ pub fn usage_amount_text(spent_micro: f64, monthly_micro: f64) -> String {
     usage_amount_text_in("ko", spent_micro, monthly_micro)
 }
 
+fn limit_text_in(language: &str, micro: f64) -> String {
+    let credits = to_credits(micro);
+    if !credits.is_finite() {
+        return catalog_text(language, "usage.creditsZero", &[]);
+    }
+    let amount = with_commas(credits.max(0.0) as i64);
+    catalog_text(language, "usage.credits", &[("credits", &amount)])
+}
+
 pub fn usage_amount_text_in(language: &str, spent_micro: f64, monthly_micro: f64) -> String {
     if to_credits(monthly_micro) <= 0.0 {
         return String::new();
     }
-    let spent = with_commas(to_credits(spent_micro).max(0.0) as i64);
-    format!("{spent} / {}", credits_text_in(language, monthly_micro))
+    let spent = if below_one_credit(spent_micro) {
+        catalog_text(language, "usage.creditsBelowOne", &[])
+    } else {
+        with_commas(to_credits(spent_micro).max(0.0) as i64)
+    };
+    format!("{spent} / {}", limit_text_in(language, monthly_micro))
 }
 
 pub fn usage_percent(spent_micro: f64, monthly_micro: f64) -> f64 {
@@ -161,10 +183,10 @@ pub fn usage_percent(spent_micro: f64, monthly_micro: f64) -> f64 {
     if total <= 0.0 {
         return -1.0;
     }
-    js_round(to_credits(spent_micro) / total * PERCENT_MAX).clamp(0.0, PERCENT_MAX)
+    js_round(spent_micro / monthly_micro * PERCENT_MAX).clamp(0.0, PERCENT_MAX)
 }
 
-pub fn usage_by_bot(b: &BillingLike) -> Vec<BotUsage> {
+pub fn usage_by_bot(language: &str, b: &BillingLike) -> Vec<BotUsage> {
     let total = to_credits(b.monthly_micro_credits);
     if total <= 0.0 {
         return vec![];
@@ -174,8 +196,8 @@ pub fn usage_by_bot(b: &BillingLike) -> Vec<BotUsage> {
         .flatten()
         .map(|u| BotUsage {
             name: u.name.clone(),
-            used: credits_text(u.used_micro_credits),
-            percent: js_round(to_credits(u.used_micro_credits) / total * PERCENT_MAX).min(PERCENT_MAX),
+            used: credits_text_in(language, u.used_micro_credits),
+            percent: js_round(u.used_micro_credits / b.monthly_micro_credits * PERCENT_MAX).min(PERCENT_MAX),
         })
         .collect()
 }
