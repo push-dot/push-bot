@@ -161,11 +161,9 @@ component CodeSession
   state limitsRound = 0
   state wasRunning = false
   resource clock = exactTime() as shape CodeClock else empty()
-  resource thread = codeThread(sessionId, step, clock.epochAtZero) as shape CodeSessionView else empty()
+  resource thread = codeThread(sessionId, step) as shape CodeSessionView else empty()
   resource models = codeModels() as shape CodeModel[] else empty()
   resource page = exactPage() as shape SessionPage else empty()
-  resource clock = exactTime() as shape CodeClock else empty()
-  resource thread = codeThread(sessionId, step, clock.epochAtZero) as shape CodeSessionView else empty()
   resource limits = codeLimits(clock.epochAtZero) as shape CodeLimits else empty()
   resource savedDraft = codeDraft(sessionId) as shape CodeDraft else empty()
   resource aiConsent = codeConsents(active) when active as shape CodeConsent else empty()
@@ -227,7 +225,7 @@ component CodeSession
   derive blockedReason = match limits.blocked { case some(b) => b.reason, case none => "" }
   derive blockedText = match limits.blocked { case some(b) => b.text, case none => "" }
   derive blockedOpensAt = match limits.blocked { case some(b) => b.opensAt, case none => "" }
-  derive limitBlocked = current(limits) and not failed(limits) and blockedReason == "USED" and not view.running
+  derive limitBlocked = not failed(limits) and blockedReason == "USED" and not view.running
   derive limitsRetryKey = `${limitsRound}|${blockedReason}|${limits.retryMs}|${blockedOpensAt}`
   derive currentDraft = draftSession == sessionId ? draft : ""
   derive canSend = currentDraft.trim() != "" and view.loaded and not view.running and not pending(sent) and not pending(uploaded) and queue.length == 0

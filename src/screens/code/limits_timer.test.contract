@@ -1,4 +1,5 @@
 fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
+time-zone "Asia/Seoul"
 answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "PRO", "usage": "", "toneKey": "as_is", "toneOptions": [{"key": "as_is", "label": "그대로"}], "accessKey": "AUTO", "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": ""}
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
 answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [], "careerDrafts": []}
@@ -27,3 +28,29 @@ test "the input returns when the limits are read again at opensAt"
   clock +29000
   clock data
   expect tree has "composer"
+
+test "a run that ends reads the limits again and shows the blocked sentence"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/publish" method GET with 404 {"error": {"code": "NO_PUBLISH", "message": "none"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions" method GET with 200 {"data": []}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"limits": [], "purchasedMicroCredits": 0, "blocked": null}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 200
+    event {"type": "status", "phase": "running", "seq": 1}
+    event {"type": "token", "text": "작업", "seq": 2}
+    event {"type": "done", "seq": 3} after 100
+  tap "tab-code"
+  clock data
+  tap "code-session-row-s1"
+  clock data
+  type "composer" "hello"
+  tap "composer-send"
+  clock data
+  clock +1
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"limits": [{"limit": "FIVE_HOURS", "usedPercent": 100, "endsAt": "2026-01-01T02:00:00Z"}], "purchasedMicroCredits": 0, "blocked": {"limit": "FIVE_HOURS", "reason": "USED", "opensAt": "2026-01-01T02:00:00Z", "keySource": "CREDITS"}}}
+  clock +100
+  clock data
+  expect tree missing "composer"
+  expect text "code-limit-blocked-text" == "5시간 한도를 다 썼어요. 오전 11:00에 다시 쓸 수 있어요."

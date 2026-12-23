@@ -95,14 +95,14 @@ test "blocked null at 100 percent keeps the input and shows the purchased credit
 test "a stored CODE_LIMIT_REACHED shows text 5 and never the server message"
   locale "ko-KR"
   answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "failed"}]}
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "failed", "messages": [], "events": [{"seq": 1, "kind": "error", "payload": {"type": "error", "code": "CODE_LIMIT_REACHED", "message": "server says no", "details": {"limit": "FIVE_HOURS", "reason": "USED", "opensAt": "2026-01-01T11:20:00Z", "keySource": "CREDITS"}}}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "failed", "messages": [], "events": [{"seq": 1, "kind": "error", "payload": {"type": "error", "code": "CODE_LIMIT_REACHED", "message": "server says no", "details": {"limit": "FIVE_HOURS", "reason": "USED", "opensAt": "2026-01-02T06:20:00Z", "keySource": "CREDITS"}}}]}}
   tap "tab-code"
   clock data
   clock settle
   tap "code-session-row-s1"
   clock settle
   clock data
-  expect text "code-session-error" == "5시간 한도를 다 썼어요. 오후 8:20에 다시 쓸 수 있어요."
+  expect text "code-session-error" == "5시간 한도를 다 썼어요. 1월 2일 오후 3:20에 다시 쓸 수 있어요."
 
 test "a stored RUNNING refusal shows text 7"
   locale "ko-KR"
