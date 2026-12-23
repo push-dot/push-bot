@@ -1,5 +1,6 @@
-use crate::features::chat::constants::{REFRESH_RESUME_DELAY_MS, RESUME_DELAYS_MS, STREAM_LOST, STREAM_UNAUTHORIZED};
-use crate::features::chat::types::{ChatItem, ChatState, CloseReason, Link, Run, ServerError};
+use crate::features::chat::constants::{REFRESH_RESUME_DELAY_MS, STREAM_LOST, STREAM_UNAUTHORIZED};
+use crate::features::chat::types::{ChatItem, ChatState, CloseReason, Link, Liveness, Run, ServerError};
+use crate::shared::utils::resume::{next_resume_ms, RESUME_DELAYS_MS};
 
 pub const IDLE: Run = Run::Idle { interrupted: false };
 
@@ -21,6 +22,23 @@ fn unauthorized() -> ServerError {
     }
 }
 
+fn reloaded(s: &ChatState) -> ChatState {
+    let run = if matches!(s.run, Run::Running { .. }) { IDLE } else { s.run.clone() };
+    ChatState {
+        run,
+        link: Link::Reload,
+        reconnecting_banner: false,
+        reconnect_failures: 0,
+        reconnect_started_at: None,
+        liveness: Liveness {
+            reread_ms: 0.0,
+            reconnect_since: None,
+            ..s.liveness.clone()
+        },
+        ..s.clone()
+    }
+}
+
 pub fn fail(s: &ChatState, error: ServerError) -> ChatState {
     let mut items = s.items.clone();
     items.push(ChatItem::Error {
@@ -37,8 +55,21 @@ pub fn fail(s: &ChatState, error: ServerError) -> ChatState {
         reconnect_failures: 0,
         reconnect_started_at: None,
         language: s.language.clone(),
-        liveness: s.liveness.clone(),
+        liveness: Liveness {
+            reconnect_since: None,
+            server_user: false,
+            ..s.liveness.clone()
+        },
     }
+}
+
+fn fail_resumable(s: &ChatState, error: ServerError, turn: Option<String>) -> ChatState {
+    let mut next = fail(s, error);
+    if let Some(ChatItem::Error { retry, retry_turn, .. }) = next.items.last_mut() {
+        *retry = true;
+        *retry_turn = turn;
+    }
+    next
 }
 
 fn resumed(s: &ChatState, link: Link) -> ChatState {
@@ -52,28 +83,14 @@ fn resumed(s: &ChatState, link: Link) -> ChatState {
     }
 }
 
-pub fn close_link(s: &ChatState, reason: &CloseReason) -> ChatState {
+pub fn close_link(s: &ChatState, reason: &CloseReason, at: f64) -> ChatState {
     let (turn, seq, retries, resend) = match &s.link {
         Link::Closed | Link::Reload | Link::Resend => return s.clone(),
         Link::Open { turn, seq, retries, resend } => (turn, *seq, *retries, *resend),
         Link::Resume { turn, seq, retries, .. } => (turn, Some(*seq), *retries, false),
     };
     match reason {
-        CloseReason::Idle => {
-            let run = if matches!(s.run, Run::Running { .. }) { IDLE } else { s.run.clone() };
-            return ChatState {
-                run,
-                link: Link::Reload,
-                reconnecting_banner: false,
-                reconnect_failures: 0,
-                reconnect_started_at: None,
-                liveness: crate::features::chat::types::Liveness {
-                    reread_ms: 0.0,
-                    ..s.liveness.clone()
-                },
-                ..s.clone()
-            };
-        }
+        CloseReason::Idle => return reloaded(s),
         CloseReason::Rejected(error) => return fail(s, error.clone()),
         _ => {}
     }
@@ -85,28 +102,48 @@ pub fn close_link(s: &ChatState, reason: &CloseReason) -> ChatState {
             reconnecting_banner: false,
             reconnect_failures: 0,
             reconnect_started_at: None,
+            liveness: Liveness {
+                reconnect_since: None,
+                ..s.liveness.clone()
+            },
             ..s.clone()
         };
     }
     let Some(seq) = seq else {
+        if !refresh && s.liveness.server_user {
+            return reloaded(s);
+        }
         return fail(s, if refresh { unauthorized() } else { lost() });
     };
-    let delay_ms = if refresh {
-        Some(REFRESH_RESUME_DELAY_MS)
-    } else {
-        RESUME_DELAYS_MS.get(retries).copied()
-    };
-    match delay_ms {
-        Some(delay_ms) if retries < RESUME_DELAYS_MS.len() => resumed(
+    if refresh {
+        if retries >= RESUME_DELAYS_MS.len() {
+            return fail(s, unauthorized());
+        }
+        return resumed(
             s,
             Link::Resume {
                 turn: turn.clone(),
                 seq,
                 retries: retries + 1,
-                delay_ms,
+                delay_ms: REFRESH_RESUME_DELAY_MS,
                 refresh,
             },
-        ),
-        _ => fail(s, lost()),
+        );
     }
+    let since = s.liveness.reconnect_since.unwrap_or(at);
+    let Some(delay_ms) = next_resume_ms(retries, (at - since).max(0.0)) else {
+        return fail_resumable(s, lost(), turn.clone());
+    };
+    let mut next = resumed(
+        s,
+        Link::Resume {
+            turn: turn.clone(),
+            seq,
+            retries: retries + 1,
+            delay_ms,
+            refresh,
+        },
+    );
+    next.liveness.reconnect_since = Some(since);
+    next
 }

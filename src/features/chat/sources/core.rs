@@ -133,10 +133,10 @@ pub fn start(_app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -
         "chatReconnectTick" => {
             let clock = number(args, 1);
             let relative = number(args, 2);
-            now_flow_plain(bot, move |app, bot, at| {
-                let at = if clock > 0.0 { clock } else { at };
+            now_flow_plain(bot, move |app, bot, now| {
+                let at = if clock > 0.0 { clock } else { now };
                 let s = app.chat().sessions.of(bot);
-                s.tick_at(at, relative);
+                s.tick_at(at, relative, now);
                 let diags = s.take_send_diags();
                 for diag in diags {
                     crate::app::diagnostics::note_send(app, diag.into());

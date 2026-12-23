@@ -623,6 +623,8 @@ pub struct Liveness {
     pub last_byte_at: f64,
     pub last_event_at: f64,
     pub last_lost_read_at: f64,
+    pub reconnect_since: Option<f64>,
+    pub server_user: bool,
     pub slow: bool,
     pub reread_ms: f64,
     pub reread_key: f64,
@@ -673,9 +675,13 @@ pub enum ChatAction {
         text: String,
         masked: bool,
     },
-    Closed(CloseReason),
+    Closed {
+        reason: CloseReason,
+        at: f64,
+    },
     Tick {
         at: f64,
+        now: f64,
     },
     Stopped {
         resumable: bool,

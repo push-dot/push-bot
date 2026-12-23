@@ -451,25 +451,29 @@ impl Session {
         self.version += 1.0;
     }
 
-    pub fn tick_at(&mut self, now: f64, relative: f64) {
+    pub fn tick_at(&mut self, now: f64, relative: f64, runtime_now: f64) {
         const FAR_MS: f64 = 10.0 * 365.0 * 24.0 * 60.0 * 60.0 * 1000.0;
         let zero_clock = self.state.liveness.last_event_at == 0.0 && self.state.liveness.last_byte_at == 0.0;
         let relative_clock = (zero_clock && now > FAR_MS)
             || (self.state.liveness.last_event_at > 0.0 && now - self.state.liveness.last_event_at > FAR_MS)
             || (self.state.liveness.last_byte_at > 0.0 && now - self.state.liveness.last_byte_at > FAR_MS)
             || (self.sending_accept_at > 0.0 && now - self.sending_accept_at > FAR_MS);
-        self.tick(if relative_clock { relative } else { now });
+        self.tick_with(if relative_clock { relative } else { now }, runtime_now);
     }
 
     pub fn tick(&mut self, now: f64) {
+        self.tick_with(now, now);
+    }
+
+    fn tick_with(&mut self, at: f64, now: f64) {
         let before = self.state.clone();
-        self.state = reduce(&self.state, &ChatAction::Tick { at: now });
+        self.state = reduce(&self.state, &ChatAction::Tick { at, now });
         if self.state != before {
             self.version += 1.0;
         }
-        if self.sending.is_some() && self.consent.is_none() && self.sending_accept_at > 0.0 && now >= self.sending_accept_at {
+        if self.sending.is_some() && self.consent.is_none() && self.sending_accept_at > 0.0 && at >= self.sending_accept_at {
             let started = self.sending_started;
-            self.fail_sending(now, None, Some(if started { "timeout".into() } else { "not_started".into() }), false);
+            self.fail_sending(at, None, Some(if started { "timeout".into() } else { "not_started".into() }), false);
         }
     }
 
@@ -684,7 +688,7 @@ impl Session {
     }
 
     pub fn on_action(&mut self, action: ChatAction, now: f64) {
-        let refusal = matches!(&action, ChatAction::Closed(CloseReason::Rejected(e)) if e.code == CONSENT_REQUIRED);
+        let refusal = matches!(&action, ChatAction::Closed { reason: CloseReason::Rejected(e), .. } if e.code == CONSENT_REQUIRED);
         if refusal && self.inflight.is_some() {
             self.consent = self.inflight.take();
             self.consent_id = self.sending_id.clone();

@@ -2868,3 +2868,66 @@ fn a_file_send_refused_before_acceptance_reads_nothing_more() {
     assert_eq!(w.paths().iter().filter(|p| p.contains("/transcript")).count(), 1, "only the first read");
     assert!(!w.app.chat().sessions.of("b1").unread_file_turn);
 }
+
+#[test]
+fn a_follow_stream_404_reloads_the_finished_answer_once() {
+    let mut w = world(|_| page(vec![turn("t2", "계속", "끝났어요", 2.0)], None, Json::Null));
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "계속");
+    let id = thread(&mut w, "b1", 1.0);
+    let _ = push(
+        &mut w,
+        id,
+        raw(json!({ "type": "user_message", "id": "server-1", "text": "계속", "masked": false })),
+    );
+    push(&mut w, id, token("하는 중", 1.0));
+    let v = push(&mut w, id, cut());
+    assert_eq!(v.link, "resume");
+    let follow = thread(&mut w, "b1", 2.0);
+    let v = push(&mut w, follow, status(404));
+    assert_eq!(v.link, "reload");
+    let reread = thread(&mut w, "b1", 3.0);
+    let v = answered(&w, reread);
+    assert_eq!(texts(&v), ["user:계속", "bot:끝났어요"]);
+    assert!(!v.running);
+    assert_eq!(streams(&w).len(), 2);
+}
+
+#[test]
+fn a_retry_after_five_minutes_loads_the_finished_chat_without_sending() {
+    let mode = Rc::new(RefCell::new("empty"));
+    let seen = mode.clone();
+    let mut w = world(move |_| {
+        if *seen.borrow() == "finished" {
+            page(vec![turn("job-1", "계속", "끝났어요", 2.0)], None, Json::Null)
+        } else {
+            empty()
+        }
+    });
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "계속");
+    let id = thread(&mut w, "b1", 1.0);
+    let _ = push(
+        &mut w,
+        id,
+        raw(json!({ "type": "user_message", "id": "server-1", "text": "계속", "masked": false })),
+    );
+    push(&mut w, id, token("하는 중", 1.0));
+    let session = w.app.chat().sessions.of("b1");
+    session.dispatch(&crate::features::chat::ChatAction::Closed {
+        reason: crate::features::chat::CloseReason::Ended,
+        at: NOW,
+    });
+    session.dispatch(&crate::features::chat::ChatAction::Closed {
+        reason: crate::features::chat::CloseReason::Ended,
+        at: NOW + 300_000.0,
+    });
+    let v = session.view("ko", NOW + 300_000.0, "");
+    assert!(v.rows.iter().any(|r| r.retry && r.error_code == "STREAM_LOST"));
+    *mode.borrow_mut() = "finished";
+    let before = streams(&w).len();
+    let v: shapes::ChatView = ask(&mut w, "chatRetryAnswer", &[s("b1"), s("job-1")]);
+    assert!(!v.rows.iter().any(|r| r.retry));
+    assert_eq!(texts(&v), ["user:계속", "bot:끝났어요"]);
+    assert_eq!(streams(&w).len(), before, "retry loads the chat and sends nothing");
+}

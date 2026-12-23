@@ -14,7 +14,6 @@ pub const A2UI_VERSION: &str = "1.0";
 pub const EVENT_STREAM: &str = "text/event-stream";
 pub const HUB_PROFILE_KIND: &str = "HUB_PROFILE";
 pub const ACCOUNT_CHANGED: &str = "the account changed before this answer came back";
-pub const RESUME_DELAYS_MS: [f64; 3] = [1_000.0, 2_000.0, 4_000.0];
 pub const REFRESH_RESUME_DELAY_MS: f64 = 0.0;
 pub const RECONNECT_BANNER_MS: f64 = 3_000.0;
 pub const MS_PER_SECOND: f64 = 1_000.0;

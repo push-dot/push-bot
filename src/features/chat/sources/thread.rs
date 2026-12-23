@@ -1,4 +1,4 @@
-use exact_runner::{Message, Outcome, Request, Store};
+use exact_runner::{FailureKind, Message, Outcome, Request, Store};
 use serde_json::{json, Value as Json};
 
 use super::owned::ChatFlow;
@@ -25,6 +25,7 @@ use crate::shared::utils::catalog::catalog_text;
 const HTTP_ACCEPTED: u16 = 202;
 const HTTP_NO_CONTENT: u16 = 204;
 const HTTP_UNAUTHORIZED: u16 = 401;
+const HTTP_NOT_FOUND: u16 = 404;
 
 fn answer(v: impl ContractValue) -> Reply {
     Reply::Answer(Ok(v.to_value()))
@@ -480,7 +481,13 @@ impl ChatFlow for Thread {
                         if current {
                             let s = app.chat().sessions.of(&bot);
                             if matches!(s.state.link, Link::Open { .. }) {
-                                s.on_action(ChatAction::Closed(CloseReason::Ended), now);
+                                s.on_action(
+                                    ChatAction::Closed {
+                                        reason: CloseReason::Ended,
+                                        at: now,
+                                    },
+                                    now,
+                                );
                             }
                         }
                         Next::Halt(view_of(app, &bot, now, ""))
@@ -499,13 +506,29 @@ impl ChatFlow for Thread {
                                 }
                             }
                             if sent && status == Some(429) && local.as_ref().is_some_and(|id| !s.accepted.contains(id)) {
-                                s.on_action(ChatAction::Closed(close_of(&outcome)), now);
+                                s.on_action(
+                                    ChatAction::Closed {
+                                        reason: close_of(&outcome),
+                                        at: now,
+                                    },
+                                    now,
+                                );
                                 let local = local.clone().unwrap_or_default();
                                 let body = body.clone().or_else(|| s.sending.clone()).unwrap_or_default();
                                 self.at = Step::CheckingSend { local, body, status: 429 };
                                 return Next::Need(transcript_need(&self.bot, None));
                             }
-                            s.on_action(ChatAction::Closed(close_of(&outcome)), now);
+                            let gone = !sent
+                                && (matches!(&outcome, Outcome::Response(r) if r.status == HTTP_NOT_FOUND)
+                                    || matches!(
+                                        &outcome,
+                                        Outcome::Failed {
+                                            kind: FailureKind::NotFound,
+                                            ..
+                                        }
+                                    ));
+                            let reason = if gone { CloseReason::Idle } else { close_of(&outcome) };
+                            s.on_action(ChatAction::Closed { reason, at: now }, now);
                             if sent && s.consent.is_none() {
                                 if let Some(local) = &local {
                                     let retryable = !matches!(s.state.items.last(), Some(ChatItem::Error { error, .. }) if error.code == NEEDS_PERSON);
@@ -901,9 +924,10 @@ impl ChatFlow for RetryAnswer {
         };
         s.retrying = false;
         match read {
-            Ok(page) if page.turns.iter().any(|turn| turn.id == self.turn) => {
+            Ok(page) => {
+                let found = page.turns.iter().any(|turn| turn.id == self.turn);
                 s.opened(page.turns, page.next_cursor, page.live.as_ref(), now);
-                if let Some(live) = page.live {
+                if let Some(live) = page.live.filter(|_| found || self.turn.is_empty()) {
                     s.state.link = Link::Resume {
                         turn: Some(live.turn_id),
                         seq: live.last_seq,
@@ -916,7 +940,7 @@ impl ChatFlow for RetryAnswer {
                 flush_sends(app, &self.bot);
                 self.done(app, now)
             }
-            _ => {
+            Err(_) => {
                 s.version += 1.0;
                 self.done(app, now)
             }

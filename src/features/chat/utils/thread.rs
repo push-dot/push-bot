@@ -679,7 +679,11 @@ fn row_of(language: &str, item: &ChatItem, ctx: &CardContext) -> Option<ChatRow>
                 error_row_text(language, error)
             };
             ChatRow {
-                error_code: if error.code == NEEDS_PERSON { error.code.clone() } else { String::new() },
+                error_code: if error.code == NEEDS_PERSON || error.code == STREAM_LOST {
+                    error.code.clone()
+                } else {
+                    String::new()
+                },
                 retry: *retry && !sample,
                 retry_turn: retry_turn.clone().unwrap_or_default(),
                 ..text_row(id, RowKind::Notice, &text)

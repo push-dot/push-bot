@@ -4,10 +4,10 @@ use super::answer::{answered, no_answer, own_action, stopped};
 use super::resume::{close_link, IDLE};
 use crate::features::a2ui::{is_open_card, surface_of, with_model, CardInput};
 use crate::features::chat::constants::{
-    ANSWER_LOST_MS, ANSWER_SLOW_MS, MS_PER_SECOND, PROFILE_UPDATE_TOOL, RECONNECT_BANNER_MS, RESUME_DELAYS_MS, STREAM_PARSE, STREAM_SILENT_MS,
+    ANSWER_LOST_MS, ANSWER_SLOW_MS, MS_PER_SECOND, PROFILE_UPDATE_TOOL, RECONNECT_BANNER_MS, STREAM_PARSE, STREAM_SILENT_MS,
 };
 use crate::features::chat::types::{
-    date_ms, handover_operation, Awaiting, ChatAction, ChatItem, ChatState, CloseReason, EvidenceAnswer, Frame, HandoverStatus, Link, Run, RunNotice,
+    date_ms, handover_operation, Awaiting, ChatAction, ChatItem, ChatState, CloseReason, EvidenceAnswer, Frame, HandoverStatus, Link, Liveness, Run, RunNotice,
     RunStatus, ServerError, StatusPhase, StreamEvent, ToolAnswer, ToolFrame, ToolItem, ToolState, VaultCard,
 };
 use crate::features::vault::{STATUS_EXPIRED, STATUS_PENDING};
@@ -536,14 +536,14 @@ fn terminal(frame: &Frame) -> bool {
     matches!(frame, Frame::Done { .. } | Frame::Error { .. } | Frame::Cancelled { .. })
 }
 
-fn is_transient(link: &Link, ev: &StreamEvent) -> bool {
+fn is_transient(s: &ChatState, ev: &StreamEvent) -> bool {
     let Frame::Error { error } = &ev.frame else { return false };
-    let (seq, retries) = match link {
-        Link::Open { seq, retries, .. } => (*seq, *retries),
-        Link::Resume { seq, retries, .. } => (Some(*seq), *retries),
+    let seq = match &s.link {
+        Link::Open { seq, .. } => *seq,
+        Link::Resume { seq, .. } => Some(*seq),
         _ => return false,
     };
-    ev.seq.is_none() && error.code != STREAM_PARSE && seq.is_some() && retries < RESUME_DELAYS_MS.len()
+    ev.seq.is_none() && error.code != STREAM_PARSE && seq.is_some()
 }
 
 fn is_keepalive(frame: &Frame) -> bool {
@@ -571,12 +571,13 @@ fn frame(s: &ChatState, ev: &StreamEvent, replay: bool) -> ChatState {
             reconnect_started_at: None,
             liveness: crate::features::chat::types::Liveness {
                 last_byte_at: if event_ms.is_finite() { event_ms } else { s.liveness.last_byte_at },
+                reconnect_since: None,
                 ..s.liveness.clone()
             },
             ..s.clone()
         };
     }
-    if !is_fresh(&s.link, ev) || is_transient(&s.link, ev) {
+    if !is_fresh(&s.link, ev) || is_transient(s, ev) {
         return s.clone();
     }
     let link = if terminal(&ev.frame) {
@@ -608,6 +609,7 @@ fn frame(s: &ChatState, ev: &StreamEvent, replay: bool) -> ChatState {
     next.reconnecting_banner = false;
     next.reconnect_failures = 0;
     next.reconnect_started_at = None;
+    next.liveness.reconnect_since = None;
     if !replay {
         next.liveness.last_byte_at = if event_ms.is_finite() { event_ms } else { s.liveness.last_byte_at };
         next.liveness.last_event_at = if event_ms.is_finite() { event_ms } else { s.liveness.last_event_at };
@@ -806,6 +808,10 @@ pub fn reduce_with(s: &ChatState, action: &ChatAction, replay: bool) -> ChatStat
             reconnecting_banner: false,
             reconnect_failures: 0,
             reconnect_started_at: None,
+            liveness: Liveness {
+                reconnect_since: None,
+                ..s.liveness.clone()
+            },
             ..s.clone()
         },
         ChatAction::Follow { turn, after, at, send } => {
@@ -874,11 +880,15 @@ pub fn reduce_with(s: &ChatState, action: &ChatAction, replay: bool) -> ChatStat
                 items,
                 run,
                 link: s.link.clone(),
+                liveness: Liveness {
+                    server_user: true,
+                    ..s.liveness.clone()
+                },
                 ..s.clone()
             }
         }
-        ChatAction::Closed(reason) => close_link(s, reason),
-        ChatAction::Tick { at } => {
+        ChatAction::Closed { reason, at } => close_link(s, reason, *at),
+        ChatAction::Tick { at, now } => {
             let reconnecting = matches!(s.link, Link::Open { retries, .. } if retries > 0);
             let expired = s.reconnect_started_at.is_some_and(|started| at - started >= RECONNECT_BANNER_MS);
             let mut next = if reconnecting && expired {
@@ -895,7 +905,7 @@ pub fn reduce_with(s: &ChatState, action: &ChatAction, replay: bool) -> ChatStat
             let quiet = waiting_on.is_some() || status.as_ref().is_some_and(|st| st.ahead.is_some());
             let streaming = matches!(next.link, Link::Open { resend: false, .. });
             if streaming && *at - next.liveness.last_byte_at >= STREAM_SILENT_MS {
-                return close_link(&next, &CloseReason::Ended);
+                return close_link(&next, &CloseReason::Ended, *now);
             }
             if quiet {
                 return next;

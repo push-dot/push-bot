@@ -367,7 +367,7 @@ component ChatScreen
   state waitStart = 0
   state firedFor = -1
   task resumeNow when view.link == "resume" and view.delayMs <= 0 key=view.version
-    after(1, resume)
+    after(1, resumeGuarded)
   task resumeLater when view.link == "resume" and view.delayMs > 0 key=view.version
     every(100, waitTick)
   action waitTick
@@ -377,6 +377,20 @@ component ChatScreen
       firedFor = view.version
     waitStart = start
     waitedFor = view.version
+  action resumeGuarded
+    if view.link == "resume" and firedFor != view.version
+      firedFor = view.version
+      step = step + 1
+  derive lostRetryRows = view.rows.filter(r => r.retry and r.errorCode == "STREAM_LOST")
+  derive lostRetry = lostRetryRows.length > 0 and not view.running
+  derive lostRetryTurn = match lostRetryRows.at(-1) { case some(r) => r.retryTurn, case none => "" }
+  task foreground when page.visibilityState == "visible" key=page.visibilityState
+    after(1, foregrounded)
+  action foregrounded
+    if view.link == "resume"
+      resumeGuarded()
+    else if lostRetry
+      retryAnswer(lostRetryTurn)
   task reload when view.link == "reload" key=view.version
     after(1, resume)
   task resend when view.link == "resend" key=view.version
@@ -406,7 +420,12 @@ component ChatScreen
   action writeSendDiagnostics
     send writeDiagnostics = chatWriteDiagnostics(botId)
   task reread when view.rereadMs > 0 and page.visibilityState == "visible" key=view.rereadKey
-    after(view.rereadMs, resume)
+    after(view.rereadMs, rereadNow)
+  action rereadNow
+    if view.link == "resume"
+      resumeGuarded()
+    else
+      resume()
   task focusTask when older.focusId != "" key=older.focusId
     after(1, toFocus)
   action resume
