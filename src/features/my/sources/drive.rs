@@ -43,7 +43,7 @@ fn done(app: &App, ok: bool, error_key: &str) -> Next {
     answer(ok, error)
 }
 
-fn consent_error(app: &App, failure: &ApiFailure) -> Option<String> {
+fn consent_error_text(language: &str, failure: &ApiFailure) -> Option<String> {
     if failure.code != CONNECTION_CONSENT_REQUIRED {
         return None;
     }
@@ -52,7 +52,11 @@ fn consent_error(app: &App, failure: &ApiFailure) -> Option<String> {
     } else {
         CONNECTION_CONSENT_TEXT
     };
-    Some(app_text(app, key, &[]))
+    Some(catalog_text(language, key, &[]))
+}
+
+fn consent_error(app: &App, failure: &ApiFailure) -> Option<String> {
+    consent_error_text(&app.language, failure)
 }
 
 fn connect_failed(app: &App, failure: &ApiFailure) -> Next {
@@ -123,6 +127,9 @@ pub fn import_value(language: &str, got: Fetched) -> Value {
     match got {
         Ok(_) => reply(true, ""),
         Err(failure) => {
+            if let Some(error) = consent_error_text(language, &failure) {
+                return reply(false, &error);
+            }
             let key = match failure.status {
                 415 => UNSUPPORTED_FILE,
                 404 => FILE_NOT_FOUND,
@@ -136,6 +143,7 @@ pub fn import_value(language: &str, got: Fetched) -> Value {
 pub fn remove_value(language: &str, got: Fetched) -> Value {
     match got {
         Ok(_) => reply(true, ""),
+        Err(failure) if failure.status == 404 => reply(true, ""),
         Err(_) => reply(false, &catalog_text(language, REMOVE_FAILED, &[])),
     }
 }
@@ -428,6 +436,34 @@ mod tests {
         let disconnected = shapes::ReplyShapes::from_value(&run_source(&mut disconnect, "driveDisconnect", &[])).unwrap();
         assert!(disconnected.ok);
         assert_eq!(disconnect.paths(), ["DELETE /integrations/drive"]);
+    }
+
+    #[test]
+    fn import_consent_errors_use_the_agreement_texts() {
+        let current = failure_from(
+            403,
+            Some(&json!({ "error": { "code": "CONNECTION_CONSENT_REQUIRED", "message": "agree", "details": { "service": "drive", "version": "1.0" } } })),
+            "",
+        );
+        let row = shapes::ReplyShapes::from_value(&import_value("ko", Err(current))).unwrap();
+        assert!(!row.ok);
+        assert_eq!(row.error, catalog_text("ko", CONNECTION_CONSENT_NEEDED_TEXT, &[]));
+        let next = failure_from(
+            403,
+            Some(&json!({ "error": { "code": "CONNECTION_CONSENT_REQUIRED", "message": "agree", "details": { "service": "drive", "version": "2.0" } } })),
+            "",
+        );
+        let row = shapes::ReplyShapes::from_value(&import_value("en", Err(next))).unwrap();
+        assert!(!row.ok);
+        assert_eq!(row.error, catalog_text("en", CONNECTION_CONSENT_TEXT, &[]));
+    }
+
+    #[test]
+    fn a_missing_file_is_already_removed() {
+        let failure = failure_from(404, Some(&json!({ "error": { "code": "NOT_FOUND" } })), "");
+        let removed = shapes::ReplyShapes::from_value(&remove_value("ko", Err(failure))).unwrap();
+        assert!(removed.ok);
+        assert_eq!(removed.error, "");
     }
 
     #[test]
