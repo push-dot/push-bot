@@ -273,6 +273,7 @@ enum UploadStep {
     Scan,
     Write,
     Send,
+    CheckCancel,
     Clean,
     Done,
 }
@@ -474,6 +475,10 @@ fn native_delete_temp(path: &str) -> Need {
     native_op(json!({ "op": "deleteTemp", "path": path }))
 }
 
+fn native_scan_state(id: &str) -> Need {
+    native_op(json!({ "op": "scanState", "id": id }))
+}
+
 fn is_pdf(picked: &Picked) -> bool {
     mime_of(picked) == "application/pdf"
 }
@@ -605,8 +610,27 @@ impl Flow for Upload {
                 let language = app_language(app);
                 let done = match data_of(got) {
                     Ok(made) => self.uploaded_from(language, made.as_ref(), self.device_upload),
+                    Err(f) if self.device_upload => {
+                        self.final_reply = Some(self.failed_done(language, &f));
+                        self.step = UploadStep::CheckCancel;
+                        return Next::Need(native_scan_state(&self.id));
+                    }
                     Err(f) => self.failed_done(language, &f),
                 };
+                if let Some(path) = self.body_path.take() {
+                    self.final_reply = Some(done);
+                    self.step = UploadStep::Clean;
+                    return Next::Need(native_delete_temp(&path));
+                }
+                self.step = UploadStep::Done;
+                Next::Done(self.made(done))
+            }
+            UploadStep::CheckCancel => {
+                let cancelled = native_json(got)
+                    .and_then(|value| value.get("error").and_then(serde_json::Value::as_str).map(|error| error == "cancelled"))
+                    .unwrap_or_default();
+                let fallback = self.cancelled_done();
+                let done = if cancelled { fallback } else { self.final_reply.take().unwrap_or(fallback) };
                 if let Some(path) = self.body_path.take() {
                     self.final_reply = Some(done);
                     self.step = UploadStep::Clean;

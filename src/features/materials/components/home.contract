@@ -218,11 +218,14 @@ component MaterialsHome
         row position="absolute" left=16 right=16 bottom=(toast != "" ? "calc(var(--materials-bottom) + 120px)" : "calc(var(--materials-bottom) + 60px)") padding="12px 16px" align-items="center" gap=12 background-color="push.toastBg" color="push.toastText" class=radiusSm aria-live="polite" aria-busy=true testId="upload-toast"
           progress aria-label=t("materials.uploading") width=16 height=16
           if scan.running
-            text t("files.scan.progress", page=scan.page, total=scan.total) class=c1 flex=1 testId="scan-progress"
+            if scan.total > 0
+              text t("files.scan.progress", page=scan.page, total=scan.total) class=c1 flex=1 testId="scan-progress"
+            else
+              text t("materials.uploadingNamed", name=uploading) class=c1 flex=1 white-space="nowrap" overflow="hidden" text-overflow="ellipsis" testId="upload-name"
             button press=cancelUpload testId="upload-cancel"
               text t("common.cancel") class=c1
           else
-            text t("materials.uploadingNamed", name=uploading) class=c1 flex=1 white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
+            text t("materials.uploadingNamed", name=uploading) class=c1 flex=1 white-space="nowrap" overflow="hidden" text-overflow="ellipsis" testId="upload-name"
       column id="opener" change=opened display="none"
       input type="file" id="material-input" change=pickedDoc display="none" aria-label=t("materials.uploadAria") testId="material-input"
       dialog id=`upload-alert-${scope}` role="alertdialog" aria-label=alertTitle

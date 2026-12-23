@@ -203,3 +203,26 @@ test "the import sheet shows the upload notice in English"
   tap "materials-empty-action"
   clock settle
   expect text "import-notice" == "Hide your resident registration number before you upload."
+
+test "scan progress shows the file name until the page count is known"
+  locale "ko-KR"
+  answer source scanProgress with {"id": "", "running": false, "page": 0, "total": 0}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/sources" method POST with 201 {"data": {"id": "s9", "fileName": "이력서.pdf", "mimeType": "application/pdf", "size": 45, "status": "STORED", "jobId": "j9"}} after 60000
+  tap "tab-materials"
+  clock +10
+  clock data
+  clock settle
+  tap "materials-empty-action"
+  clock settle
+  tap "import-file"
+  pick "material-input" "../chat/fixtures/resume.pdf"
+  clock data
+  answer source scanProgress with {"id": "u1", "running": true, "page": 0, "total": 0}
+  clock data
+  expect text "upload-name" == "resume.pdf 올리는 중"
+  expect tree has "upload-cancel"
+  answer source scanProgress with {"id": "u1", "running": true, "page": 3, "total": 3}
+  clock data
+  expect text "scan-progress" == "3쪽 중 3쪽을 읽고 있어요"
+  expect tree has "upload-cancel"

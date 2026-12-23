@@ -477,7 +477,8 @@ final class ScanReader {
     private let context: ExactModuleContext
     private let work = DispatchQueue(label: "app.push.bot.scan.work", qos: .userInitiated)
     private let state = DispatchQueue(label: "app.push.bot.scan.state")
-    private var job: Job?
+    private var jobs: [String: Job] = [:]
+    private var lastJobId: String?
     private var generation = 0
     private var cancelledIds = Set<String>()
     private var temporaryFiles: [String: Set<String>] = [:]
@@ -487,6 +488,17 @@ final class ScanReader {
 
     init(context: ExactModuleContext) {
         self.context = context
+    }
+
+    private func jobKey(_ uploadId: String) -> String {
+        uploadId.isEmpty ? "anonymous" : uploadId
+    }
+
+    private func updateJob(_ uploadId: String, _ change: (inout Job) -> Void) {
+        let key = jobKey(uploadId)
+        guard var job = jobs[key] else { return }
+        change(&job)
+        jobs[key] = job
     }
 
     func later(_ request: [String: Any], reply: ExactReply) {
@@ -501,7 +513,7 @@ final class ScanReader {
         case "readScan":
             readScan(request, reply)
         case "scanState":
-            state.async { self.answerState(reply) }
+            state.async { self.answerState(request, reply) }
         case "coverPhoto":
             coverPhoto(request, reply)
         case "writeUpload":
@@ -511,21 +523,22 @@ final class ScanReader {
         case "cancelScan":
             let uploadId = request["id"] as? String ?? ""
             state.async {
+                let key = self.jobKey(uploadId)
                 if uploadId.isEmpty {
-                    if let current = self.job, !current.done {
-                        self.job?.cancelled = true
-                        self.job?.done = true
-                        self.job?.running = false
+                    if let currentKey = self.lastJobId, let current = self.jobs[currentKey], !current.done {
+                        self.jobs[currentKey]?.cancelled = true
+                        self.jobs[currentKey]?.done = true
+                        self.jobs[currentKey]?.running = false
                         let paths = self.takeFiles(for: current.uploadId)
                         self.deleteFiles(paths)
                         self.context.changed(scanTopic)
                     }
                 } else {
                     self.cancelledIds.insert(uploadId)
-                    if self.job?.uploadId == uploadId {
-                        self.job?.cancelled = true
-                        self.job?.done = true
-                        self.job?.running = false
+                    if self.jobs[key] != nil {
+                        self.jobs[key]?.cancelled = true
+                        self.jobs[key]?.done = true
+                        self.jobs[key]?.running = false
                         self.context.changed(scanTopic)
                     }
                     let paths = self.takeFiles(for: uploadId)
@@ -548,11 +561,14 @@ final class ScanReader {
             send(reply, ["ok": false, "error": "cancelled"])
             return
         }
+        let key = jobKey(uploadId)
         let generationId = state.sync { () -> Int in
             generation += 1
-            job = Job(id: generation, uploadId: uploadId)
+            jobs[key] = Job(id: generation, uploadId: uploadId)
+            lastJobId = key
             return generation
         }
+        context.changed(scanTopic)
         work.async {
             do {
                 let info = try ScanReaderCore.pageInfo(url: url)
@@ -569,32 +585,32 @@ final class ScanReader {
                     return item
                 }
                 self.state.sync {
-                    guard self.job?.id == generationId else { return }
-                    self.job?.pageCount = info.pageCount
-                    self.job?.candidates = candidates
-                    self.job?.total = candidates
+                    guard self.jobs[key]?.id == generationId else { return }
+                    self.jobs[key]?.pageCount = info.pageCount
+                    self.jobs[key]?.candidates = candidates
+                    self.jobs[key]?.total = candidates
                     if candidates == 0 || candidates > maxVisionPages {
-                        self.job?.done = true
-                        self.job?.running = false
+                        self.jobs[key]?.done = true
+                        self.jobs[key]?.running = false
                     }
                 }
                 self.context.changed(scanTopic)
                 self.send(reply, ["ok": true, "pageCount": info.pageCount, "pages": pages])
             } catch let failure as ScanFailure {
                 self.state.sync {
-                    guard self.job?.id == generationId else { return }
-                    self.job?.done = true
-                    self.job?.running = false
-                    self.job?.error = "read"
+                    guard self.jobs[key]?.id == generationId else { return }
+                    self.jobs[key]?.done = true
+                    self.jobs[key]?.running = false
+                    self.jobs[key]?.error = "read"
                 }
                 self.context.changed(scanTopic)
                 self.send(reply, self.failure(failure))
             } catch {
                 self.state.sync {
-                    guard self.job?.id == generationId else { return }
-                    self.job?.done = true
-                    self.job?.running = false
-                    self.job?.error = "read"
+                    guard self.jobs[key]?.id == generationId else { return }
+                    self.jobs[key]?.done = true
+                    self.jobs[key]?.running = false
+                    self.jobs[key]?.error = "read"
                 }
                 self.context.changed(scanTopic)
                 self.send(reply, ["ok": false, "error": "read"])
@@ -609,11 +625,14 @@ final class ScanReader {
             send(reply, ["ok": false, "error": "cancelled"])
             return
         }
+        let key = jobKey(uploadId)
         let id = state.sync { () -> Int in
             generation += 1
-            job = Job(id: generation, uploadId: uploadId)
+            jobs[key] = Job(id: generation, uploadId: uploadId)
+            lastJobId = key
             return generation
         }
+        context.changed(scanTopic)
         work.async {
             var answer: [String: Any]
             do {
@@ -621,27 +640,27 @@ final class ScanReader {
                     url: url,
                     onPages: { pageCount, candidates in
                         self.state.sync {
-                            guard self.job?.id == id else { return }
-                            self.job?.total = candidates
-                            self.job?.pageCount = pageCount
-                            self.job?.candidates = candidates
-                            self.job?.running = true
-                            self.job?.done = false
+                            guard self.jobs[key]?.id == id else { return }
+                            self.jobs[key]?.total = candidates
+                            self.jobs[key]?.pageCount = pageCount
+                            self.jobs[key]?.candidates = candidates
+                            self.jobs[key]?.running = true
+                            self.jobs[key]?.done = false
                         }
                         self.context.changed(scanTopic)
                     },
                     onProgress: { page, total in
                         self.state.sync {
-                            guard self.job?.id == id else { return }
-                            self.job?.page = page
-                            self.job?.total = total
+                            guard self.jobs[key]?.id == id else { return }
+                            self.jobs[key]?.page = page
+                            self.jobs[key]?.total = total
                         }
                         self.context.changed(scanTopic)
                     },
                     shouldCancel: {
                         self.state.sync {
-                            self.job?.id != id
-                                || (self.job?.cancelled ?? true)
+                            self.jobs[key]?.id != id
+                                || (self.jobs[key]?.cancelled ?? true)
                                 || self.cancelledIds.contains(uploadId)
                         }
                     }
@@ -669,56 +688,56 @@ final class ScanReader {
                 if self.fits(result) {
                     answer = result
                     self.state.sync {
-                        guard self.job?.id == id else { return }
-                        self.job?.pageCount = scanned.pageCount
-                        self.job?.candidates = scanned.pages.filter { $0.chars < minReadableChars }.count
+                        guard self.jobs[key]?.id == id else { return }
+                        self.jobs[key]?.pageCount = scanned.pageCount
+                        self.jobs[key]?.candidates = scanned.pages.filter { $0.chars < minReadableChars }.count
                         if scanned.scan {
-                            self.job?.running = true
-                            self.job?.done = false
+                            self.jobs[key]?.running = true
+                            self.jobs[key]?.done = false
                         } else {
-                            self.job?.running = false
-                            self.job?.done = true
+                            self.jobs[key]?.running = false
+                            self.jobs[key]?.done = true
                         }
                     }
                 } else {
                     answer = ["ok": false, "error": "tooLarge"]
                     self.state.sync {
-                        guard self.job?.id == id else { return }
-                        self.job?.running = false
-                        self.job?.done = true
-                        self.job?.error = "tooLarge"
+                        guard self.jobs[key]?.id == id else { return }
+                        self.jobs[key]?.running = false
+                        self.jobs[key]?.done = true
+                        self.jobs[key]?.error = "tooLarge"
                     }
                 }
             } catch let failure as ScanFailure {
                 answer = self.failure(failure)
                 self.state.sync {
-                    guard self.job?.id == id else { return }
-                    self.job?.running = false
-                    self.job?.done = true
+                    guard self.jobs[key]?.id == id else { return }
+                    self.jobs[key]?.running = false
+                    self.jobs[key]?.done = true
                     switch failure {
                     case .encrypted:
-                        self.job?.error = "encrypted"
+                        self.jobs[key]?.error = "encrypted"
                     case .broken:
-                        self.job?.error = "broken"
+                        self.jobs[key]?.error = "broken"
                     case .pageLimit(let pageCount, let candidates):
-                        self.job?.pageCount = pageCount
-                        self.job?.candidates = candidates
-                        self.job?.error = "pageLimit"
+                        self.jobs[key]?.pageCount = pageCount
+                        self.jobs[key]?.candidates = candidates
+                        self.jobs[key]?.error = "pageLimit"
                     case .tooLarge:
-                        self.job?.error = "tooLarge"
+                        self.jobs[key]?.error = "tooLarge"
                     case .cancelled:
-                        self.job?.error = "cancelled"
+                        self.jobs[key]?.error = "cancelled"
                     case .read:
-                        self.job?.error = "read"
+                        self.jobs[key]?.error = "read"
                     }
                 }
             } catch {
                 answer = ["ok": false, "error": "read"]
                 self.state.sync {
-                    guard self.job?.id == id else { return }
-                    self.job?.running = false
-                    self.job?.done = true
-                    self.job?.error = "read"
+                    guard self.jobs[key]?.id == id else { return }
+                    self.jobs[key]?.running = false
+                    self.jobs[key]?.done = true
+                    self.jobs[key]?.error = "read"
                 }
             }
             self.context.changed(scanTopic)
@@ -726,8 +745,10 @@ final class ScanReader {
         }
     }
 
-    private func answerState(_ reply: ExactReply) {
-        guard let job else {
+    private func answerState(_ request: [String: Any], _ reply: ExactReply) {
+        let requested = request["id"] as? String ?? ""
+        let key = requested.isEmpty ? lastJobId : jobKey(requested)
+        guard let key, let job = jobs[key] else {
             send(reply, ["ok": false, "error": "noScan"])
             return
         }
@@ -796,9 +817,10 @@ final class ScanReader {
             return
         }
         state.sync {
-            guard self.job?.uploadId == uploadId else { return }
-            self.job?.done = true
-            self.job?.running = false
+            let key = self.jobKey(uploadId)
+            guard self.jobs[key]?.uploadId == uploadId else { return }
+            self.jobs[key]?.done = true
+            self.jobs[key]?.running = false
         }
         context.changed(scanTopic)
         work.async {
@@ -953,8 +975,9 @@ final class ScanReader {
                 return
             }
             do {
-                var pieces = try ScanReaderCore.recognizePieces(image: source.image, orientation: .up)
-                var text = ScanReaderCore.orderedText(pieces)
+                var readPieces = try ScanReaderCore.recognizePieces(image: source.image, orientation: .up)
+                var drawPieces = readPieces
+                var text = ScanReaderCore.orderedText(readPieces)
                 if ScanReaderCore.readableCount(text) < minReadableChars {
                     for turns in [1, 2, 3] {
                         guard let rotated = ScanReaderCore.rotated(source.image, quarterTurns: turns) else {
@@ -963,7 +986,8 @@ final class ScanReader {
                         let candidate = try ScanReaderCore.recognizePieces(image: rotated, orientation: .up)
                         let candidateText = ScanReaderCore.orderedText(candidate)
                         if ScanReaderCore.readableCount(candidateText) > ScanReaderCore.readableCount(text) {
-                            pieces = candidate.map { piece in
+                            readPieces = candidate
+                            drawPieces = candidate.map { piece in
                                 RecognizedPiece(
                                     text: piece.text,
                                     box: ScanReaderCore.boxFromRotated(piece.box, quarterTurns: turns)
@@ -973,14 +997,14 @@ final class ScanReader {
                         }
                     }
                 }
-                let indexed = pieces.enumerated().map { offset, piece in
+                let indexed = drawPieces.enumerated().map { offset, piece in
                     PhotoPiece(index: offset, box: piece.box)
                 }
                 self.state.sync {
                     self.photoPath = path
                     self.photoPieces = indexed
                 }
-                let payload = pieces.enumerated().map { offset, piece in
+                let payload = readPieces.enumerated().map { offset, piece in
                     [
                         "index": offset,
                         "text": piece.text,

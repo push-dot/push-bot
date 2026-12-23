@@ -634,3 +634,75 @@ fn a_normal_upload_uses_the_answer_notice_too() {
     assert_eq!(up.notice, "주민등록번호를 가리고 글자만 저장했어요.");
     assert_eq!(up.name, "a.pdf");
 }
+
+#[test]
+fn a_cancel_after_the_body_was_written_ends_without_failure_text() {
+    let (mut w, seen) = world(|_| reply(500, json!({"error": {"code": "INTERNAL", "message": "upload failed"}})));
+    let native_calls = Rc::new(RefCell::new(Vec::new()));
+    let seen_native = native_calls.clone();
+    w.native = Box::new(move |r| {
+        let call: Json = serde_json::from_slice(&r.body).unwrap_or_default();
+        seen_native.borrow_mut().push(call.clone());
+        match call["op"].as_str().unwrap_or_default() {
+            "pdfText" => Some(native_reply(json!({
+                "ok": true,
+                "pageCount": 1,
+                "pages": [{"index": 0, "chars": 0, "picture": true}],
+            }))),
+            "readScan" => Some(native_reply(json!({
+                "ok": true,
+                "scan": true,
+                "pageCount": 1,
+                "pages": [{"index": 0, "chars": 0, "picture": true, "scanned": true, "blank": false, "text": "회의록"}],
+            }))),
+            "writeUpload" => Some(native_reply(json!({
+                "ok": true,
+                "path": "app:/tmp/upload-9.multipart",
+                "contentType": "multipart/form-data; boundary=B",
+            }))),
+            "scanState" => Some(native_reply(json!({"ok": false, "id": call["id"], "error": "cancelled"}))),
+            "deleteTemp" => Some(native_reply(json!({"ok": true}))),
+            other => panic!("unexpected native op {other}"),
+        }
+    });
+    let up = upload_unmocked(&mut w, "material", "scan.pdf", "application/pdf", 3.0);
+    assert_eq!((up.ok, up.error_title.as_str(), up.error_body.as_str()), (false, "", ""));
+    assert_eq!(seen.borrow().len(), 1);
+    let calls = native_calls.borrow();
+    assert!(calls.iter().any(|call| call["op"] == "scanState"));
+    assert!(calls.iter().any(|call| call["op"] == "deleteTemp"));
+}
+
+#[test]
+fn a_failed_upload_that_was_not_cancelled_keeps_the_failure_text() {
+    let (mut w, _) = world(|_| reply(500, json!({"error": {"code": "INTERNAL", "message": "upload failed"}})));
+    w.native = Box::new(|r| {
+        let call: Json = serde_json::from_slice(&r.body).unwrap_or_default();
+        match call["op"].as_str().unwrap_or_default() {
+            "pdfText" => Some(native_reply(json!({
+                "ok": true,
+                "pageCount": 1,
+                "pages": [{"index": 0, "chars": 0, "picture": true}],
+            }))),
+            "readScan" => Some(native_reply(json!({
+                "ok": true,
+                "scan": true,
+                "pageCount": 1,
+                "pages": [{"index": 0, "chars": 0, "picture": true, "scanned": true, "blank": false, "text": "회의록"}],
+            }))),
+            "writeUpload" => Some(native_reply(json!({
+                "ok": true,
+                "path": "app:/tmp/upload-10.multipart",
+                "contentType": "multipart/form-data; boundary=B",
+            }))),
+            "scanState" => Some(native_reply(json!({"ok": true, "id": call["id"], "done": true, "running": false}))),
+            "deleteTemp" => Some(native_reply(json!({"ok": true}))),
+            other => panic!("unexpected native op {other}"),
+        }
+    });
+    let up = upload_unmocked(&mut w, "material", "scan.pdf", "application/pdf", 3.0);
+    assert_eq!(
+        (up.ok, up.error_title.as_str(), up.error_body.as_str()),
+        (false, "파일을 올리지 못했어요", "네트워크를 확인하고 다시 올려 주세요.")
+    );
+}
