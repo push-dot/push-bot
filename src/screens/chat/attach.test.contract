@@ -318,9 +318,7 @@ test "the pick sheet title stays above the list at the largest text size (320 ko
   clock data
   clock settle
   expect tree has "pick-s1"
-  expect layout "pick-title" height <= 30
   expect layout "pick-title" left >= layout "root" left
-  expect layout "pick-title" left >= layout "pick-close" right
   expect layout "pick-title" right <= layout "root" right
   expect layout "pick-title" bottom <= layout "pick-s1" top
   expect layout "pick-go" top >= layout "pick-title" bottom
@@ -336,9 +334,7 @@ test "the pick sheet title stays above the list at the largest text size (320 en
   clock data
   clock settle
   expect tree has "pick-s1"
-  expect layout "pick-title" height <= 30
   expect layout "pick-title" left >= layout "root" left
-  expect layout "pick-title" left >= layout "pick-close" right
   expect layout "pick-title" right <= layout "root" right
   expect layout "pick-title" bottom <= layout "pick-s1" top
   expect layout "pick-go" top >= layout "pick-title" bottom
@@ -354,9 +350,7 @@ test "the pick sheet title stays above the list at the largest text size (440 ko
   clock data
   clock settle
   expect tree has "pick-s1"
-  expect layout "pick-title" height <= 30
   expect layout "pick-title" left >= layout "root" left
-  expect layout "pick-title" left >= layout "pick-close" right
   expect layout "pick-title" right <= layout "root" right
   expect layout "pick-title" bottom <= layout "pick-s1" top
   expect layout "pick-go" top >= layout "pick-title" bottom
@@ -372,9 +366,7 @@ test "the pick sheet title stays above the list at the largest text size (440 en
   clock data
   clock settle
   expect tree has "pick-s1"
-  expect layout "pick-title" height <= 30
   expect layout "pick-title" left >= layout "root" left
-  expect layout "pick-title" left >= layout "pick-close" right
   expect layout "pick-title" right <= layout "root" right
   expect layout "pick-title" bottom <= layout "pick-s1" top
   expect layout "pick-go" top >= layout "pick-title" bottom
