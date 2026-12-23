@@ -1628,6 +1628,18 @@ test "ordered answers keep one, two and three digit numbers at the largest text"
   expect layout "ordered-9-0" width >= 24
   expect layout "ordered-99-2" width >= 24
 
+test "ordered numbers keep their text clear of the number"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "질문", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "9. a\n100. b\n101. c", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": {"messageId": "a1", "text": "9. a\n100. b\n101. c", "sources": []}}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
+  at "/bots/b1"
+  clock data
+  expect layout "ordered-text-9-0" left >= layout "ordered-9-0" right + 4
+  expect layout "ordered-text-9-1" left >= layout "ordered-9-1" right + 4
+  expect layout "ordered-text-9-2" left >= layout "ordered-9-2" right + 4
+  expect layout "ordered-9-0" width >= 24
+  expect layout "ordered-9-1" width >= 24
+  expect layout "ordered-9-2" width >= 24
+
 test "a tool approval card keeps line breaks in its title and summary"
   locale "ko-KR"
   at "/bots/b1"

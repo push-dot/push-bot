@@ -154,9 +154,9 @@ component BotBlockView
       column gap=2 margin-top=2
         // exact-accept lower-key-position
         for l, i in block.lines key=i
-          row align-items="flex-start"
-            text `${(block.level > 0 ? block.level : 1) + i}.` class=b1 color=color min-width=24 flex-shrink=0 white-space="nowrap" testId=`ordered-${block.level}-${i}`
-            column flex=1 min-width=0
+          row align-items="flex-start" gap=4
+            text `${(block.level > 0 ? block.level : 1) + i}.` class=b1 color=color min-width=24 flex-shrink=0 white-space="nowrap" padding-right=6 box-sizing="border-box" testId=`ordered-${block.level}-${i}`
+            column flex=1 min-width=0 testId=`ordered-text-${block.level}-${i}`
               RichText(line=l, size="b1", weight=400, color=color, linkColor=linkColor, xl=xl, opacity=1)
     else
       column gap=2
