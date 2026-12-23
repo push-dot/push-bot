@@ -16,6 +16,9 @@ shape CodeSessions
   error: string
   items: CodeSessionRow[]
 
+shape CodePage
+  visibilityState: string
+
 fn newSessionPath(plan: string): string = plan == "FREE" ? path("plan") : path("session", "new")
 fn sessionStatus(status: string): string = status == "succeeded" ? t("code.session.status.completed") : status == "interrupted" ? t("code.session.status.waiting") : status == "cancelled" ? t("code.session.status.cancelled") : status == "running" ? t("code.session.status.running") : status == "waiting_input" ? t("code.session.status.waiting") : status == "failed" ? t("code.session.status.failed") : status == "completed" ? t("code.session.status.completed") : status == "idle" ? t("code.session.status.idle") : t("code.session.status.unknown")
 
@@ -32,13 +35,25 @@ component CodeHome
     remove: action
     clearDeleteError: action
     codeListReload: number
+    deletedIds: string[]
+    seenList: bool
+    markSeen: action
   resource sessions = codeSessions(codeListReload) when plan != "FREE" as shape CodeSessions else empty()
+  resource page = exactPage() as shape CodePage else empty()
   state aimed = ""
   state deleteRunning = false
   state deleteTarget = ""
   state deletePendingTarget = ""
   state shownDeleteError = ""
   state seenDeleteRound = 0
+  state firstShow = true
+  derive reloadKey = `${active}@${page.visibilityState}`
+  derive shownItems = sessions.items.filter(s => not deletedIds.includes(s.id))
+  derive hasRunning = shownItems.filter(s => s.status == "running").length > 0
+  task showReload when active and page.visibilityState == "visible" key=reloadKey
+    after(1, showReloadAction)
+  task poll when active and page.visibilityState == "visible" and hasRunning
+    every(15000, reload)
   task deleteResult when deleteRound != seenDeleteRound key=`${deleteRound}:${active}`
     after(1, applyDeleteResult)
   action applyDeleteResult
@@ -59,6 +74,14 @@ component CodeHome
     after(1, dropShownDeleteError)
   action dropShownDeleteError
     shownDeleteError = ""
+  action showReloadAction
+    if firstShow and not seenList
+      firstShow = false
+      markSeen()
+    else
+      firstShow = false
+      if current(sessions)
+        refresh sessions
   action reload
     refresh sessions
   action openSession(id: string, running: bool)
@@ -82,18 +105,18 @@ component CodeHome
     column flex=1 min-height=0 display="flex" flex-direction="column"
       if plan == "FREE"
         ProGate(title=t("code.pro.title"), body=t("code.pro.body"), actionLabel=t("code.pro.action"), testId="code-pro-gate", act=open(path("plan")))
-      else if failed(sessions) or sessions.error != ""
+      else if (failed(sessions) or sessions.error != "") and shownItems.length == 0
         ScreenError(testId="code-sessions-error", titleTestId="code-sessions-error-title", retryTestId="code-sessions-retry", retry=reload)
-      else if not current(sessions)
+      else if not current(sessions) and shownItems.length == 0
         column flex=1 align-items="center" justify-content="center" display="flex" flex-direction="column" testId="code-sessions-loading"
           progress aria-label=t("code.sessions.loading")
-      else if sessions.items.length == 0
+      else if shownItems.length == 0
         EmptyState(areaId="code-empty-area", testId="code-empty", title=t("code.empty.title"), body=t("code.empty.body"), actionLabel=t("code.session.new"), actionTestId="code-empty-action", act=open(newSessionPath(plan)))
       else
         column flex=1 min-height=0 position="relative" display="flex" flex-direction="column"
           scroll flex=1 min-height=0 -exact-scroll-edge-effect-style="top right left hard, bottom soft" testId="code-sessions"
             column display="flex" flex-direction="column" padding="8px 16px" padding-bottom=150
-              for s in sessions.items key=s.id
+              for s in shownItems key=s.id
                 row width="100%" position="relative" display="flex" flex-direction="column"
                   button press=openSession(s.id, s.status == "running") pointerdown=aim(s.id, s.status == "running") contextmenu=aim(s.id, s.status == "running") contextPopover=`code-row-menu-${scope}` menuOrder="fixed" -exact-lift-background="transparent" -exact-press-scale=0.97 aria-actions=`code-session-delete-${s.id}` appearance="none" width="100%" min-height=64 display="flex" flex-direction="column" align-items="flex-start" justify-content="center" gap=2 padding="12px 0" border-bottom-width=1 border-bottom-style="solid" border-bottom-color="push.line" opacity=(deleting and deleteId == s.id ? 0.6 : 1) testId=`code-session-row-${s.id}`
                     text (s.title != "" ? s.title : "Code") class=b1 font-weight=700 text-align="left" width="100%" testId=`code-session-row-${s.id}-title`

@@ -215,10 +215,12 @@ component CodeSession
     waitedFor = view.version
   action resume
     if sessionId == "new" and view.id != ""
+      reloadCodeSessions()
       swap(path("session", view.id))
     else
       step = step + 1
   action goCreated
+    reloadCodeSessions()
     swap(path("session", view.id))
   action restoreDraftNow
     if draftSession != sessionId
