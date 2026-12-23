@@ -623,3 +623,77 @@ test "the drawer footer wraps inside the panel at the largest text size"
   expect layout "home-drawer-my-label" right <= layout "home-drawer-my" right
   expect layout "home-drawer-new-bot-label" left >= layout "home-drawer-new-bot" left
   expect layout "home-drawer-new-bot-label" right <= layout "home-drawer-new-bot" right
+
+test "the drawer keeps its labels whole at 320 largest text (ko)"
+  size 320x700
+  prefer root-font-size "53"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "토스 Bot"}, "companies": [], "pollMs": 0, "hasLimit": false, "limitTitle": "", "limitBody": "", "limitRows": [], "companyNames": [], "existing": [], "companyCount": "0"}
+  clock data
+  tap "home-drawer-open"
+  clock settle
+  expect layout "home-drawer-chat-label" right <= layout "home-drawer" right
+  expect layout "home-drawer-code-label" right <= layout "home-drawer" right
+  expect layout "home-drawer-library-label" right <= layout "home-drawer" right
+  expect layout "home-drawer-connections-label" right <= layout "home-drawer" right
+  expect layout "home-drawer-connections-label" height <= 80
+  expect layout "home-drawer-new-bot-label" height <= 80
+  expect layout "home-drawer-new-bot-label" left <= layout "home-drawer-new-bot-icon" right + 8
+  expect layout "home-drawer-new-bot" right <= layout "home-drawer-footer" right
+  expect layout "home-drawer-my" bottom <= layout "home-drawer-new-bot" top within 1
+
+test "the drawer keeps its labels whole at 320 largest text (en)"
+  size 320x700
+  prefer root-font-size "53"
+  locale "en-US"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "토스 Bot"}, "companies": [], "pollMs": 0, "hasLimit": false, "limitTitle": "", "limitBody": "", "limitRows": [], "companyNames": [], "existing": [], "companyCount": "0"}
+  clock data
+  tap "home-drawer-open"
+  clock settle
+  expect layout "home-drawer-chat-label" right <= layout "home-drawer" right
+  expect layout "home-drawer-code-label" right <= layout "home-drawer" right
+  expect layout "home-drawer-library-label" right <= layout "home-drawer" right
+  expect layout "home-drawer-connections-label" right <= layout "home-drawer" right
+  expect layout "home-drawer-connections-label" height <= 80
+  expect layout "home-drawer-new-bot-label" height <= 80
+  expect layout "home-drawer-new-bot-label" left <= layout "home-drawer-new-bot-icon" right + 8
+  expect layout "home-drawer-new-bot" right <= layout "home-drawer-footer" right
+  expect layout "home-drawer-my" bottom <= layout "home-drawer-new-bot" top within 1
+
+test "the drawer keeps its labels whole at 440 largest text (ko)"
+  size 440x900
+  prefer root-font-size "53"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "토스 Bot"}, "companies": [], "pollMs": 0, "hasLimit": false, "limitTitle": "", "limitBody": "", "limitRows": [], "companyNames": [], "existing": [], "companyCount": "0"}
+  clock data
+  tap "home-drawer-open"
+  clock settle
+  expect layout "home-drawer-chat-label" right <= layout "home-drawer" right
+  expect layout "home-drawer-code-label" right <= layout "home-drawer" right
+  expect layout "home-drawer-library-label" right <= layout "home-drawer" right
+  expect layout "home-drawer-connections-label" right <= layout "home-drawer" right
+  expect layout "home-drawer-connections-label" height <= 80
+  expect layout "home-drawer-new-bot-label" height <= 80
+  expect layout "home-drawer-new-bot-label" left <= layout "home-drawer-new-bot-icon" right + 8
+  expect layout "home-drawer-new-bot" right <= layout "home-drawer-footer" right
+
+test "the drawer keeps its labels whole at 440 largest text (en)"
+  size 440x900
+  prefer root-font-size "53"
+  locale "en-US"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "토스 Bot"}, "companies": [], "pollMs": 0, "hasLimit": false, "limitTitle": "", "limitBody": "", "limitRows": [], "companyNames": [], "existing": [], "companyCount": "0"}
+  clock data
+  tap "home-drawer-open"
+  clock settle
+  expect layout "home-drawer-chat-label" right <= layout "home-drawer" right
+  expect layout "home-drawer-code-label" right <= layout "home-drawer" right
+  expect layout "home-drawer-library-label" right <= layout "home-drawer" right
+  expect layout "home-drawer-connections-label" right <= layout "home-drawer" right
+  expect layout "home-drawer-connections-label" height <= 80
+  expect layout "home-drawer-new-bot-label" height <= 80
+  expect layout "home-drawer-new-bot-label" left <= layout "home-drawer-new-bot-icon" right + 8
+  expect layout "home-drawer-new-bot" right <= layout "home-drawer-footer" right
