@@ -53,6 +53,7 @@ component MyAccountScreen
   state aiNotice = false
   state aiAgree = false
   state aiAgreeFailed = false
+  state reopenSheet = ""
   derive aiBusy = pending(aiOff) or (current(aiTransfer) and aiTransfer.pending)
   derive hasData = settings.loaded and profile.loaded
   derive aiSub = not current(aiTransfer) or not aiTransfer.loaded ? "" : aiTransfer.on ? (aiTransfer.date != "" ? t("my.account.aiTransferDate", date=aiTransfer.date) : "") : t("my.account.aiTransferOff")
@@ -61,6 +62,17 @@ component MyAccountScreen
   mutation unlinked as shape GitHubReply then afterUnlinked
   task showRefresh when active key=active
     after(1, reload)
+  task reopenSheetWhenActive when active key=active
+    after(1, reopenSheetAction)
+  action reopenSheetAction
+    if reopenSheet == "notice"
+      reopenSheet = ""
+      aiNotice = true
+      showModal(`ai-transfer-notice-${scope}`)
+    else if reopenSheet == "agree"
+      reopenSheet = ""
+      aiAgree = true
+      showModal(`ai-transfer-agree-${scope}`)
   action reload
     refresh settings
     refresh profile
@@ -82,6 +94,7 @@ component MyAccountScreen
       if on
         aiAgreeFailed = false
         aiAgree = true
+        showModal(`ai-transfer-agree-${scope}`)
       else
         showModal(`ai-transfer-off-${scope}`)
   action confirmAiTransferOff
@@ -109,6 +122,7 @@ component MyAccountScreen
       case some(r)
         if r.ok
           aiAgree = false
+          close(`ai-transfer-agree-${scope}`)
           refresh aiTransfer
         else
           aiAgreeFailed = true
@@ -116,15 +130,27 @@ component MyAccountScreen
         aiAgreeFailed = false
   action closeAiAgree
     aiAgree = false
+    close(`ai-transfer-agree-${scope}`)
   action openAiNotice
     if aiTransfer.on and not aiTransfer.valid
       aiAgreeFailed = false
       aiAgree = true
+      showModal(`ai-transfer-agree-${scope}`)
     else
       aiNotice = true
+      showModal(`ai-transfer-notice-${scope}`)
   action closeAiNotice
     aiNotice = false
+    close(`ai-transfer-notice-${scope}`)
   action readAiNotice
+    reopenSheet = "notice"
+    aiNotice = false
+    close(`ai-transfer-notice-${scope}`)
+    open(path("terms", "privacyConsent"))
+  action readAiAgree
+    reopenSheet = "agree"
+    aiAgree = false
+    close(`ai-transfer-agree-${scope}`)
     open(path("terms", "privacyConsent"))
   action askGithubDisconnect
     showModal(`github-disconnect-${scope}`)
@@ -206,9 +232,9 @@ component MyAccountScreen
         button commandfor=`logout-${scope}` command="close" testId="logout-cancel"
           text t("common.cancel")
       if aiNotice
-        column position="absolute" inset=0 z-index=20 display="flex" flex-direction="column" background-color="push.sheet"
+        dialog id=`ai-transfer-notice-${scope}` testId="ai-transfer-notice-dialog" width="100%" box-sizing="border-box" cancel=closeAiNotice
           SheetBody(title=t("bot.consent.title"), description="", titleId="ai-transfer-notice-title", testId="ai-transfer-notice", gap=14, page=false, closeId="", close=closeAiNotice, actionLabel="", action=closeAiNotice, actionId="", actionDisabled=false, secondaryLabel=t("common.close"), secondary=closeAiNotice, secondaryId="ai-transfer-notice-close", secondaryDisabled=false, slimAction=false, actionTone="brand")
             TransferNoticeBody(updated=false, readMore=readAiNotice)
       if aiAgree
-        column position="absolute" inset=0 z-index=20 display="flex" flex-direction="column" background-color="push.sheet"
-          ConsentView(failed=aiAgreeFailed, busy=pending(aiAgreed), updated=(current(aiTransfer) and aiTransfer.on and not aiTransfer.valid), agree=agreeAiTransfer, decline=closeAiAgree, readMore=readAiNotice)
+        dialog id=`ai-transfer-agree-${scope}` testId="ai-transfer-agree-dialog" width="100%" box-sizing="border-box" cancel=closeAiAgree
+          ConsentView(failed=aiAgreeFailed, busy=pending(aiAgreed), updated=(current(aiTransfer) and aiTransfer.on and not aiTransfer.valid), agree=agreeAiTransfer, decline=closeAiAgree, readMore=readAiAgree)

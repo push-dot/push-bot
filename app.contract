@@ -710,7 +710,7 @@ component PushBot
         column position="absolute" inset=0 z-index=60 display="flex" flex-direction="column" background-color="push.bg"
           SignedOutScreen(step="terms", sessionEndReason=none, sessionChanged=sessionChanged, gate=true, termsVersion=access.termsVersion, language=deviceTime.resolvedLocale)
       if showConsentGate and not updateRequired
-        column position="absolute" inset=0 z-index=50 display="flex" flex-direction="column" background-color="push.bg"
+        column position="absolute" inset=0 z-index=50 display="flex" flex-direction="column" background-color="push.bg" testId="consent-gate"
           ConsentView(failed=gateFailed, busy=pending(gateAgreed), updated=gate.transferUpdateRequired, agree=agreeGate, decline=declineGate, readMore=openGateTerms)
       A2uiTestHarness()
       if crashToast != ""

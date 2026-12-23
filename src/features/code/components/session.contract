@@ -125,6 +125,7 @@ component CodeSession
   state firedFor = -1
   state away = false
   state consentOpen = false
+  state reopenConsent = false
   state consentFailed = false
   state consentDismissed = false
   state consentGranted = false
@@ -152,6 +153,14 @@ component CodeSession
     consentDismissed = false
   action openConsent
     consentOpen = true
+    showModal(`code-consent-${sessionId}`)
+  task reopenConsentWhenActive when active key=active
+    after(1, reopenConsentAction)
+  action reopenConsentAction
+    if reopenConsent
+      reopenConsent = false
+      consentOpen = true
+      showModal(`code-consent-${sessionId}`)
   mutation sent as shape CodeSessionView then afterSend
   mutation stopped as shape CodeSessionView then afterStop
   mutation uploaded as shape CodeUpload then afterUpload
@@ -288,6 +297,7 @@ component CodeSession
     if canSend
       if consentNeeded
         consentOpen = true
+        showModal(`code-consent-${sessionId}`)
       else
         sendNow()
   action sendNow
@@ -306,6 +316,7 @@ component CodeSession
       case some(v)
         if v.ok
           consentOpen = false
+          close(`code-consent-${sessionId}`)
           consentDismissed = true
           consentGranted = true
           refresh aiConsent
@@ -317,8 +328,12 @@ component CodeSession
         consentFailed = false
   action declineConsent
     consentOpen = false
+    close(`code-consent-${sessionId}`)
     consentDismissed = true
   action readConsent
+    reopenConsent = true
+    consentOpen = false
+    close(`code-consent-${sessionId}`)
     open(path("terms", "privacyConsent"))
   action afterSend
     match sent
@@ -483,5 +498,5 @@ component CodeSession
         button commandfor=`publish-discard-${sessionId}` command="close" testId="publish-discard-cancel"
           text t("common.close")
       if consentOpen
-        column position="absolute" inset=0 z-index=20 display="flex" flex-direction="column" background-color="push.sheet"
+        dialog id=`code-consent-${sessionId}` testId="code-consent-dialog" width="100%" box-sizing="border-box" cancel=declineConsent
           ConsentView(failed=consentFailed, busy=pending(granted), updated=false, agree=agreeConsent, decline=declineConsent, readMore=readConsent)

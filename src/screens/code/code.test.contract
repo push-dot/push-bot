@@ -361,7 +361,7 @@ test "a new Code session waits for the AI transfer notice and creates once after
   clock data
   tap "new-code-session"
   clock settle
-  expect tree has "consent-sheet"
+  expect open "code-consent-dialog"
   expect tree has "consent-code"
   expect tree has "consent-gmail"
   expect text "consent-code-data" == "보내는 항목: 요청, 고른 저장소의 코드, 첨부한 파일과 이미지"
@@ -370,7 +370,7 @@ test "a new Code session waits for the AI transfer notice and creates once after
   tap "consent-agree"
   clock data
   clock settle
-  expect tree missing "consent-sheet"
+  expect tree missing "code-consent-dialog"
   type "composer" "안녕"
   tap "composer-send"
   clock data
@@ -391,7 +391,7 @@ test "a Code create refused for consent opens the AI transfer sheet in English"
   clock data
   clock +600
   clock settle
-  expect tree has "consent-sheet"
+  expect tree has "consent-gate"
   expect tree has "consent-ai-transfer"
 
 test "a Code create refused for consent opens the AI transfer sheet in Korean"
@@ -408,7 +408,7 @@ test "a Code create refused for consent opens the AI transfer sheet in Korean"
   clock data
   clock +600
   clock settle
-  expect tree has "consent-sheet"
+  expect tree has "consent-gate"
   expect tree has "consent-ai-transfer"
 
 test "a Code create refused for the transfer update opens the notice, keeps the draft, and sends only after a tap"
@@ -427,7 +427,7 @@ test "a Code create refused for the transfer update opens the notice, keeps the 
   clock data
   clock +600
   clock settle
-  expect tree has "consent-sheet"
+  expect tree has "consent-gate"
   expect text "consent-updated" == "정보를 받는 회사와 하는 일이 바뀌어서 다시 알려 드려요."
   expect text "composer" == "안녕"
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST times == 1
@@ -437,7 +437,7 @@ test "a Code create refused for the transfer update opens the notice, keeps the 
   tap "consent-agree"
   clock data
   clock settle
-  expect tree missing "consent-sheet"
+  expect tree missing "consent-gate"
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST times == 1
   expect text "composer" == "안녕"
   tap "composer-send"
@@ -464,14 +464,14 @@ test "a saved Code session refused for the transfer update opens the notice in E
   clock data
   clock +600
   clock settle
-  expect tree has "consent-sheet"
+  expect tree has "consent-gate"
   expect text "consent-updated" == "We've updated the list of companies that receive your information and what they do, so we're showing this again."
   expect text "composer" == "Hello"
   expect tree has "code-line-local-1"
   tap "consent-agree"
   clock data
   clock settle
-  expect tree missing "consent-sheet"
+  expect tree missing "consent-gate"
   expect tree missing "code-line-local-2"
   expect text "composer" == "Hello"
 
@@ -1783,7 +1783,7 @@ test "an open Code session reads the consent again and shows the agreement"
   at "/code/s1"
   clock data
   clock +1
-  expect tree has "consent-sheet"
+  expect open "code-consent-dialog"
   expect tree has "consent-ai-transfer"
 
 test "a server cancel event ends the run, keeps the written answer and shows no error"
@@ -1817,11 +1817,11 @@ test "declining the Code consent keeps the notice closed"
   at "/code/s1"
   clock data
   clock +1
-  expect tree has "consent-sheet"
+  expect open "code-consent-dialog"
   tap "consent-decline"
   clock data
   clock +1000
-  expect tree missing "consent-sheet"
+  expect tree missing "code-consent-dialog"
 test "a deleted Code session opened by an old link says it was deleted"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -2132,3 +2132,26 @@ test "the session list is covered from the new session button to the screen bott
   tap "new-code-session"
   clock settle
   expect tree has "title-code-session"
+
+test "the Code consent sheet is a dialog and returns after the privacy page"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
+  answer source codeConsents with {"off": true}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
+  at "/code/s1"
+  clock data
+  clock +1
+  expect open "code-consent-dialog"
+  tap "consent-detail"
+  clock data
+  clock +400
+  expect tree has "terms-document"
+  back
+  clock data
+  clock +400
+  expect open "code-consent-dialog"
+  tap "consent-decline"
+  clock data
+  clock +1000
+  expect tree missing "code-consent-dialog"
