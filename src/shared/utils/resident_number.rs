@@ -1,8 +1,8 @@
+use super::constants::DAY_MS;
 use super::text::is_js_space;
 use super::time::Zone;
 
 const CONTEXT_UNITS: usize = 12;
-const DAY_MS: f64 = 86_400_000.0;
 const OTHER_NUMBER: [&str; 18] = [
     "주문",
     "계좌",
@@ -272,6 +272,26 @@ mod tests {
             ("900101- 1234567", "900101- 1******"),
             ("900101 - 1234567", "900101 - 1******"),
         ] {
+            let masked = mask_resident_numbers(input, now);
+            assert_eq!(masked.text, expected, "{input}");
+            assert!(masked.found, "{input}");
+        }
+    }
+
+    #[test]
+    fn impossible_birthdays_are_kept_without_a_panic() {
+        let now = now_ms();
+        for input in ["000000-1234567", "900001-1234567", "901332-1234567", "990229-1234567"] {
+            let masked = mask_resident_numbers(input, now);
+            assert_eq!(masked.text, input, "{input}");
+            assert!(!masked.found, "{input}");
+        }
+    }
+
+    #[test]
+    fn a_number_at_the_end_and_after_an_emoji_is_masked_without_a_panic() {
+        let now = now_ms();
+        for (input, expected) in [("주민번호 900101-1234567", "주민번호 900101-1******"), ("😀900101-1234567", "😀900101-1******")] {
             let masked = mask_resident_numbers(input, now);
             assert_eq!(masked.text, expected, "{input}");
             assert!(masked.found, "{input}");

@@ -37,6 +37,10 @@ final class AppHatches: ExactModule {
         }
     }
     #endif
+    private lazy var scanReader = ScanReader(context: context)
+    override func later(_ request: [String: Any], reply: ExactReply) {
+        scanReader.later(request, reply: reply)
+    }
 }
 
 let exactModule: ExactModule.Type = AppHatches.self

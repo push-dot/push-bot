@@ -1,0 +1,583 @@
+import CoreGraphics
+import CoreServices
+import Foundation
+import ImageIO
+import PDFKit
+import Vision
+
+private let scanTopic = "scan.progress"
+private let maxAnswerBytes = 1024 * 1024
+private let maxVisionPages = 20
+private let minReadableChars = 20
+private let renderDPI: CGFloat = 200
+private let maxLongSide: CGFloat = 2600
+
+struct ScannedPage {
+    let index: Int
+    let chars: Int
+    let picture: Bool
+    var text: String
+    var scanned: Bool
+    var blank: Bool
+}
+
+struct ScannedDocument {
+    let pageCount: Int
+    let pages: [ScannedPage]
+    let scan: Bool
+    let text: String
+}
+
+struct PageInfo {
+    let index: Int
+    let chars: Int
+    let picture: Bool
+    let text: String
+}
+
+struct RecognizedPiece {
+    let text: String
+    let box: CGRect
+}
+
+enum ScanFailure: Error {
+    case encrypted
+    case broken
+    case pageLimit(pageCount: Int, candidates: Int)
+    case tooLarge
+    case cancelled
+    case read
+}
+
+enum ScanReaderCore {
+    static func pageInfo(url: URL) throws -> (pageCount: Int, pages: [PageInfo]) {
+        let document = try open(url)
+        var pages: [PageInfo] = []
+        for index in 0..<document.pageCount {
+            guard let page = document.page(at: index) else { throw ScanFailure.broken }
+            let text = page.string ?? ""
+            pages.append(
+                PageInfo(
+                    index: index,
+                    chars: readableCount(text),
+                    picture: pageHasPicture(page),
+                    text: text
+                )
+            )
+        }
+        return (document.pageCount, pages)
+    }
+
+    static func readPDF(
+        url: URL,
+        onPages: (Int, Int) -> Void,
+        onProgress: (Int, Int) -> Void,
+        shouldCancel: () -> Bool
+    ) throws -> ScannedDocument {
+        let document = try open(url)
+        var pages: [ScannedPage] = []
+        for index in 0..<document.pageCount {
+            if shouldCancel() { throw ScanFailure.cancelled }
+            guard let page = document.page(at: index) else { throw ScanFailure.broken }
+            let text = page.string ?? ""
+            pages.append(
+                ScannedPage(
+                    index: index,
+                    chars: readableCount(text),
+                    picture: pageHasPicture(page),
+                    text: text,
+                    scanned: false,
+                    blank: false
+                )
+            )
+        }
+        let candidates = pages.filter { $0.chars < minReadableChars }
+        onPages(document.pageCount, candidates.count)
+        if candidates.count > maxVisionPages {
+            throw ScanFailure.pageLimit(pageCount: document.pageCount, candidates: candidates.count)
+        }
+        var scan = false
+        for index in pages.indices where pages[index].chars < minReadableChars {
+            if shouldCancel() { throw ScanFailure.cancelled }
+            onProgress(pages[index].index + 1, document.pageCount)
+            try autoreleasepool {
+                guard let page = document.page(at: pages[index].index), let image = render(page) else {
+                    throw ScanFailure.read
+                }
+                var best = recognizePieces(image: image, orientation: .up)
+                var bestText = orderedText(best)
+                if readableCount(bestText) < minReadableChars {
+                    for orientation in [CGImagePropertyOrientation.right, .left, .down] {
+                        let pieces = recognizePieces(image: image, orientation: orientation)
+                        let text = orderedText(pieces)
+                        if readableCount(text) > readableCount(bestText) {
+                            best = pieces
+                            bestText = text
+                        }
+                    }
+                }
+                let found = best.contains { !isWhitespaceOnly($0.text) }
+                let blank = !found && !pages[index].picture
+                pages[index].blank = blank
+                pages[index].scanned = !blank
+                pages[index].text = found ? bestText : ""
+                if pages[index].scanned {
+                    scan = true
+                }
+            }
+        }
+        return ScannedDocument(
+            pageCount: document.pageCount,
+            pages: pages,
+            scan: scan,
+            text: pages.map(\.text).joined(separator: "\n")
+        )
+    }
+
+    static func recognizePieces(image: CGImage, orientation: CGImagePropertyOrientation) -> [RecognizedPiece] {
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.recognitionLanguages = ["ko-KR", "en-US"]
+        request.usesLanguageCorrection = false
+        let handler = VNImageRequestHandler(cgImage: image, orientation: orientation, options: [:])
+        do {
+            try handler.perform([request])
+        } catch {
+            return []
+        }
+        return (request.results ?? []).compactMap { observation in
+            guard let candidate = observation.topCandidates(1).first else { return nil }
+            return RecognizedPiece(text: candidate.string, box: observation.boundingBox)
+        }
+    }
+
+    static func orderedText(_ pieces: [RecognizedPiece]) -> String {
+        struct Line {
+            var y: CGFloat
+            var height: CGFloat
+            var pieces: [RecognizedPiece]
+        }
+        var lines: [Line] = []
+        for piece in pieces.sorted(by: { $0.box.midY > $1.box.midY }) {
+            if let index = lines.firstIndex(where: {
+                abs($0.y - piece.box.midY) <= 0.5 * max($0.height, piece.box.height)
+            }) {
+                lines[index].pieces.append(piece)
+            } else {
+                lines.append(Line(y: piece.box.midY, height: piece.box.height, pieces: [piece]))
+            }
+        }
+        return lines.map { line in
+            line.pieces
+                .sorted { $0.box.minX < $1.box.minX }
+                .map(\.text)
+                .joined(separator: " ")
+        }
+        .joined(separator: "\n")
+    }
+
+    static func readableCount(_ text: String) -> Int {
+        text.reduce(0) { $0 + ($1.isWhitespace ? 0 : 1) }
+    }
+
+    private static func isWhitespaceOnly(_ text: String) -> Bool {
+        text.allSatisfy { $0.isWhitespace }
+    }
+
+    private static func open(_ url: URL) throws -> PDFDocument {
+        guard let document = PDFDocument(url: url) else { throw ScanFailure.broken }
+        if document.isEncrypted { throw ScanFailure.encrypted }
+        if document.pageCount == 0 { throw ScanFailure.broken }
+        return document
+    }
+
+    private static func render(_ page: PDFPage) -> CGImage? {
+        guard let cgPage = page.pageRef else { return nil }
+        var box = cgPage.getBoxRect(.cropBox)
+        if box.isEmpty {
+            box = cgPage.getBoxRect(.mediaBox)
+        }
+        if box.isEmpty { return nil }
+        let rotation = ((page.rotation % 360) + 360) % 360
+        let rotated = rotation == 90 || rotation == 270
+        let size = rotated ? CGSize(width: box.height, height: box.width) : box.size
+        var scale = renderDPI / 72
+        if max(size.width, size.height) * scale > maxLongSide {
+            scale = maxLongSide / max(size.width, size.height)
+        }
+        let width = max(1, Int((size.width * scale).rounded()))
+        let height = max(1, Int((size.height * scale).rounded()))
+        guard let context = CGContext(
+            data: nil,
+            width: width,
+            height: height,
+            bitsPerComponent: 8,
+            bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+        ) else {
+            return nil
+        }
+        context.setFillColor(CGColor(gray: 1, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        let destination = CGRect(x: 0, y: 0, width: CGFloat(width), height: CGFloat(height))
+        let transform = cgPage.getDrawingTransform(
+            .cropBox,
+            rect: destination,
+            rotate: Int32(rotation),
+            preserveAspectRatio: true
+        )
+        context.concatenate(transform)
+        context.drawPDFPage(cgPage)
+        return context.makeImage()
+    }
+
+    private static func pageHasPicture(_ page: PDFPage) -> Bool {
+        guard let cgPage = page.pageRef, let pageDictionary = cgPage.dictionary else {
+            return true
+        }
+        var contents: CGPDFObjectRef?
+        if !CGPDFDictionaryGetObject(pageDictionary, "Contents", &contents) {
+            return false
+        }
+        let content = CGPDFContentStreamCreateWithPage(cgPage)
+        let probe = PictureProbe()
+        probe.scan(content, depth: 0)
+        CGPDFContentStreamRelease(content)
+        return probe.picture
+    }
+}
+
+private final class PictureProbe {
+    var picture = false
+    private var table: CGPDFOperatorTableRef?
+
+    init() {
+        table = CGPDFOperatorTableCreate()
+        CGPDFOperatorTableSetCallback(table!, "BI") { scanner, info in
+            guard let info else { return }
+            let probe = Unmanaged<PictureProbe>.fromOpaque(info).takeUnretainedValue()
+            probe.picture = true
+            CGPDFScannerStop(scanner)
+        }
+        CGPDFOperatorTableSetCallback(table!, "Do") { scanner, info in
+            guard let info else { return }
+            let probe = Unmanaged<PictureProbe>.fromOpaque(info).takeUnretainedValue()
+            var name: UnsafePointer<CChar>?
+            guard CGPDFScannerPopName(scanner, &name), let name else {
+                probe.picture = true
+                return
+            }
+            let content = CGPDFScannerGetContentStream(scanner)
+            guard let object = CGPDFContentStreamGetResource(content, "XObject", name) else {
+                probe.picture = true
+                return
+            }
+            var stream: CGPDFStreamRef?
+            guard CGPDFObjectGetValue(object, .stream, &stream), let stream else {
+                probe.picture = true
+                return
+            }
+            guard let dictionary = CGPDFStreamGetDictionary(stream) else {
+                probe.picture = true
+                return
+            }
+            var subtype: UnsafePointer<CChar>?
+            guard CGPDFDictionaryGetName(dictionary, "Subtype", &subtype), let subtype else {
+                probe.picture = true
+                return
+            }
+            let kind = String(cString: subtype)
+            if kind == "Image" {
+                probe.picture = true
+                CGPDFScannerStop(scanner)
+                return
+            }
+            if kind == "Form" {
+                var resources: CGPDFDictionaryRef?
+                guard CGPDFDictionaryGetDictionary(dictionary, "Resources", &resources), let resources else {
+                    probe.picture = true
+                    return
+                }
+                let child = CGPDFContentStreamCreateWithStream(stream, resources, content)
+                probe.scan(child, depth: 1)
+                CGPDFContentStreamRelease(child)
+            }
+        }
+    }
+
+    func scan(_ content: CGPDFContentStreamRef, depth: Int) {
+        if picture || depth > 8 {
+            return
+        }
+        let scanner = CGPDFScannerCreate(content, table, Unmanaged.passUnretained(self).toOpaque())
+        defer { CGPDFScannerRelease(scanner) }
+        if !CGPDFScannerScan(scanner) {
+            picture = true
+        }
+    }
+}
+
+final class ScanReader {
+    private struct Job {
+        let id: Int
+        var page = 0
+        var total = 0
+        var pageCount = 0
+        var candidates = 0
+        var running = true
+        var done = false
+        var cancelled = false
+        var result: [String: Any]?
+        var error: String?
+    }
+
+    private let context: ExactModuleContext
+    private let work = DispatchQueue(label: "app.push.bot.scan.work", qos: .userInitiated)
+    private let state = DispatchQueue(label: "app.push.bot.scan.state")
+    private var job: Job?
+    private var generation = 0
+
+    init(context: ExactModuleContext) {
+        self.context = context
+    }
+
+    func later(_ request: [String: Any], reply: ExactReply) {
+        guard let op = request["op"] as? String else {
+            reply.fail("missing op")
+            return
+        }
+        switch op {
+        case "pdfText":
+            pdfText(request, reply)
+        case "readScan":
+            readScan(request, reply)
+        case "scanState":
+            state.async { self.answerState(reply) }
+        case "coverPhoto":
+            coverPhoto(request, reply)
+        case "cancelScan":
+            state.async {
+                self.job?.cancelled = true
+                reply.send(["ok": true])
+            }
+        default:
+            reply.fail("unknown op")
+        }
+    }
+
+    private func pdfText(_ request: [String: Any], _ reply: ExactReply) {
+        guard let url = fileURL(request, reply) else { return }
+        work.async {
+            do {
+                let info = try ScanReaderCore.pageInfo(url: url)
+                let pages = info.pages.map { page in
+                    [
+                        "index": page.index,
+                        "chars": page.chars,
+                        "picture": page.picture,
+                        "text": page.text,
+                    ]
+                }
+                self.send(reply, ["ok": true, "pageCount": info.pageCount, "pages": pages])
+            } catch let failure as ScanFailure {
+                self.send(reply, self.failure(failure))
+            } catch {
+                self.send(reply, ["ok": false, "error": "read"])
+            }
+        }
+    }
+
+    private func readScan(_ request: [String: Any], _ reply: ExactReply) {
+        guard let url = fileURL(request, reply) else { return }
+        let id = state.sync { () -> Int in
+            generation += 1
+            job = Job(id: generation)
+            return generation
+        }
+        work.async {
+            var answer: [String: Any]
+            do {
+                let scanned = try ScanReaderCore.readPDF(
+                    url: url,
+                    onPages: { pageCount, candidates in
+                        self.state.sync {
+                            guard self.job?.id == id else { return }
+                            self.job?.total = pageCount
+                            self.job?.pageCount = pageCount
+                            self.job?.candidates = candidates
+                        }
+                        self.context.changed(scanTopic)
+                    },
+                    onProgress: { page, total in
+                        self.state.sync {
+                            guard self.job?.id == id else { return }
+                            self.job?.page = page
+                            self.job?.total = total
+                        }
+                        self.context.changed(scanTopic)
+                    },
+                    shouldCancel: {
+                        self.state.sync { self.job?.id != id || (self.job?.cancelled ?? true) }
+                    }
+                )
+                let pages = scanned.pages.map { page in
+                    [
+                        "index": page.index,
+                        "chars": page.chars,
+                        "picture": page.picture,
+                        "scanned": page.scanned,
+                        "blank": page.blank,
+                        "text": page.text,
+                    ]
+                }
+                let result: [String: Any] = [
+                    "ok": true,
+                    "done": true,
+                    "running": false,
+                    "scan": scanned.scan,
+                    "pageCount": scanned.pageCount,
+                    "pages": pages,
+                    "text": scanned.text,
+                ]
+                if self.fits(result) {
+                    answer = result
+                    self.state.sync {
+                        guard self.job?.id == id else { return }
+                        self.job?.running = false
+                        self.job?.done = true
+                        self.job?.result = result
+                    }
+                } else {
+                    answer = ["ok": false, "error": "tooLarge"]
+                    self.state.sync {
+                        guard self.job?.id == id else { return }
+                        self.job?.running = false
+                        self.job?.done = true
+                        self.job?.error = "tooLarge"
+                    }
+                }
+            } catch let failure as ScanFailure {
+                answer = self.failure(failure)
+                self.state.sync {
+                    guard self.job?.id == id else { return }
+                    self.job?.running = false
+                    self.job?.done = true
+                    switch failure {
+                    case .encrypted:
+                        self.job?.error = "encrypted"
+                    case .broken:
+                        self.job?.error = "broken"
+                    case .pageLimit(let pageCount, let candidates):
+                        self.job?.pageCount = pageCount
+                        self.job?.candidates = candidates
+                        self.job?.error = "pageLimit"
+                    case .tooLarge:
+                        self.job?.error = "tooLarge"
+                    case .cancelled:
+                        self.job?.error = "cancelled"
+                    case .read:
+                        self.job?.error = "read"
+                    }
+                }
+            } catch {
+                answer = ["ok": false, "error": "read"]
+                self.state.sync {
+                    guard self.job?.id == id else { return }
+                    self.job?.running = false
+                    self.job?.done = true
+                    self.job?.error = "read"
+                }
+            }
+            self.context.changed(scanTopic)
+            self.send(reply, answer)
+        }
+    }
+
+    private func answerState(_ reply: ExactReply) {
+        guard let job else {
+            send(reply, ["ok": false, "error": "noScan"])
+            return
+        }
+        if !job.done {
+            send(reply, [
+                "ok": true,
+                "done": false,
+                "running": job.running,
+                "page": job.page,
+                "total": job.total,
+            ])
+            return
+        }
+        if let error = job.error {
+            var answer: [String: Any] = [
+                "ok": false,
+                "done": true,
+                "running": false,
+                "error": error,
+                "pageCount": job.pageCount,
+            ]
+            if job.candidates > 0 {
+                answer["candidates"] = job.candidates
+            }
+            send(reply, answer)
+            return
+        }
+        if let result = job.result {
+            send(reply, result)
+            return
+        }
+        send(reply, ["ok": false, "done": true, "running": false, "error": "read"])
+    }
+
+    private func coverPhoto(_ request: [String: Any], _ reply: ExactReply) {
+        reply.fail("coverPhoto is not ready")
+    }
+
+    private func fileURL(_ request: [String: Any], _ reply: ExactReply) -> URL? {
+        guard let path = request["path"] as? String, let url = context.file(path) else {
+            reply.fail("path")
+            return nil
+        }
+        return url
+    }
+
+    private func failure(_ failure: ScanFailure) -> [String: Any] {
+        switch failure {
+        case .encrypted:
+            return ["ok": false, "error": "encrypted"]
+        case .broken:
+            return ["ok": false, "error": "broken"]
+        case .pageLimit(let pageCount, let candidates):
+            return [
+                "ok": false,
+                "error": "pageLimit",
+                "pageCount": pageCount,
+                "candidates": candidates,
+            ]
+        case .tooLarge:
+            return ["ok": false, "error": "tooLarge"]
+        case .cancelled:
+            return ["ok": false, "error": "cancelled"]
+        case .read:
+            return ["ok": false, "error": "read"]
+        }
+    }
+
+    private func fits(_ value: [String: Any]) -> Bool {
+        guard JSONSerialization.isValidJSONObject(value),
+              let data = try? JSONSerialization.data(withJSONObject: value)
+        else {
+            return false
+        }
+        return data.count <= maxAnswerBytes
+    }
+
+    private func send(_ reply: ExactReply, _ value: [String: Any]) {
+        if fits(value) {
+            reply.send(value)
+        } else {
+            reply.send(["ok": false, "error": "tooLarge"])
+        }
+    }
+}
