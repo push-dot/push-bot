@@ -154,6 +154,7 @@ routes nav
     vault "/my/vault"
     connections "/my/connections"
     notionPages "/my/connections/notion"
+    driveFiles "/my/connections/drive"
     connectionConsent "/my/connections/consent/:service"
     deleteAccount "/my/delete"
     terms "/my/terms/:section"
@@ -622,6 +623,8 @@ component PushBot
                       TitleHeader(title=t("my.connections"), testId="title-my-connections")
                     else if e.name == "notionPages"
                       TitleHeader(title=t("notion.title"), testId="title-notion-pages")
+                    else if e.name == "driveFiles"
+                      TitleHeader(title=t("drive.title"), testId="title-drive-files")
                     else if e.name == "connectionConsent" and isConnectionService(e.params.service)
                       TitleHeader(title=consentServiceName(e.params.service), testId="title-connection-consent")
                     else if e.name == "connectionConsent"
@@ -651,7 +654,7 @@ component PushBot
                     else if ownsMaterials(e.name)
                       MaterialsScreens(route=e.name, scope=`${e.id}`, kind=e.params.kind, id=e.params.id, versionId=e.params.versionId, jobId=searchParam(e, "jobId"), sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openInTab=openInTab, onSearch=setSearching, share=shareDoc, shareError=docShareError)
                     else if ownsMy(e.name)
-                      MyScreens(route=e.name, scope=`${e.id}`, section=e.params.section, sessionChanged=sessionChanged, back=back, open=follow, theme=theme, pickTheme=pickTheme, active=(top(nav).name == e.name), connectionsBelow=(depth(nav) > 1 ? (match stack(nav).at(depth(nav) - 2) { case some(x) => x.name == "connections", case none => false }) : false), askPush=askPush, pushState=pushPermission.state, pushAskedOK=pushAskedOK, pushAskedFailed=pushAskedFailed, pushAskedPending=pushAskedPending, pushAskedMessage=pushAskedMessage, pushError=pushError, birthDate=birthDate, country=country, siteActions=siteActions.enabled, service=e.params.service, consentOrigin=searchParam(e, "from"), consentOriginPresent=(searchParam(e, "from") == "notionPages" ? stack(nav).map(x => x.name).includes("notionPages") : searchParam(e, "from") == "connections" ? stack(nav).map(x => x.name).includes("connections") : false), connectionsPresent=stack(nav).map(x => x.name).includes("connections"), consentGrant=consentGrant, consumedGrant=consumedGrant, consumedGrantSeq=consumedGrantSeq, consumedGrantOrigin=consumedGrantOrigin, consumeConsent=consumeConsent, clearConsumed=clearConsumedGrant, grantConsent=grantConsent, goHome=goHome, swap=swap)
+                      MyScreens(route=e.name, scope=`${e.id}`, section=e.params.section, sessionChanged=sessionChanged, back=back, open=follow, theme=theme, pickTheme=pickTheme, active=(top(nav).name == e.name), connectionsBelow=(depth(nav) > 1 ? (match stack(nav).at(depth(nav) - 2) { case some(x) => x.name == "connections", case none => false }) : false), askPush=askPush, pushState=pushPermission.state, pushAskedOK=pushAskedOK, pushAskedFailed=pushAskedFailed, pushAskedPending=pushAskedPending, pushAskedMessage=pushAskedMessage, pushError=pushError, birthDate=birthDate, country=country, siteActions=siteActions.enabled, service=e.params.service, consentOrigin=searchParam(e, "from"), consentOriginPresent=(searchParam(e, "from") == "notionPages" ? stack(nav).map(x => x.name).includes("notionPages") : searchParam(e, "from") == "driveFiles" ? stack(nav).map(x => x.name).includes("driveFiles") : searchParam(e, "from") == "connections" ? stack(nav).map(x => x.name).includes("connections") : false), connectionsPresent=stack(nav).map(x => x.name).includes("connections"), consentGrant=consentGrant, consumedGrant=consumedGrant, consumedGrantSeq=consumedGrantSeq, consumedGrantOrigin=consumedGrantOrigin, consumeConsent=consumeConsent, clearConsumed=clearConsumedGrant, grantConsent=grantConsent, goHome=goHome, swap=swap)
         else if failed(access) and access.kind != "admitted"
           AccessErrorScreen(retry=sessionChanged)
         else if access.kind == "waiting"

@@ -35,6 +35,7 @@ fn the_build_names_one_origin_and_the_grants_fetch_only_from_it() {
             "auth.callback push://integrations/github/callback",
             "auth.callback push://integrations/google/callback",
             "auth.callback push://integrations/notion/callback",
+            "auth.callback push://integrations/drive/callback",
             "auth.apple app.push.bot",
             "device.notifications purpose.notifications",
             "device.push",
@@ -69,6 +70,7 @@ fn every_integration_callback_has_an_auth_callback_grant() {
         crate::features::github::GITHUB_CALLBACK,
         crate::features::my::GOOGLE_REDIRECT_URI,
         crate::features::my::NOTION_CALLBACK,
+        crate::features::my::DRIVE_CALLBACK,
     ];
     for callback in callbacks {
         let grant = format!("auth.callback {callback}");

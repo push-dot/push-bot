@@ -1,7 +1,7 @@
 use b1, b2, c1 from "../../../theme/tokens.contract"
 use MyPage, MyGroup from "./parts.contract"
 use GitHubStatus, GitHubReply from "../../github/index.contract"
-use GoogleLinkReply, GoogleSyncReply, Reply, ConnectionGrant, ConnectionGrantUse from "./shapes.contract"
+use GoogleLinkReply, GoogleSyncReply, Reply, ConnectionGrant, ConnectionGrantUse, DriveConnection from "./shapes.contract"
 
 shape GoogleConnection
   enabled: bool
@@ -42,6 +42,7 @@ component MyConnectionsScreen
   resource google = meGoogleIntegration() as shape GoogleConnection else empty()
   resource github = githubIntegration() as shape GitHubStatus else empty()
   resource notion = notionIntegration() as shape NotionConnection else empty()
+  resource drive = driveIntegration() as shape DriveConnection else empty()
   resource page = exactPage() as shape ConnectionsPage
   mutation googleLinked as shape GoogleLinkReply then afterGoogleLinked
   mutation googleSynced as shape GoogleSyncReply then afterGoogleSynced
@@ -49,14 +50,18 @@ component MyConnectionsScreen
   mutation githubLinked as shape GitHubReply then afterGithubLinked
   mutation notionLinked as shape Reply then afterNotionLinked
   mutation notionDisconnected as shape Reply then afterNotionDisconnected
+  mutation driveLinked as shape Reply then afterDriveLinked
+  mutation driveDisconnected as shape Reply then afterDriveDisconnected
   mutation freshGoogle as shape GoogleConnection then afterFreshGoogle
   mutation freshNotion as shape NotionConnection then afterFreshNotion
+  mutation freshDrive as shape DriveConnection then afterFreshDrive
   state toast = ""
   state syncFailed = false
   state syncReauth = false
   state syncFromRetry = false
   state googleConsent = false
   state notionConsent = false
+  state driveConsent = false
   state openPickerAfterConnect = false
   derive reloadKey = `${active}@${page.visibilityState}`
   task reloadAll when active and page.visibilityState == "visible" key=reloadKey
@@ -65,6 +70,8 @@ component MyConnectionsScreen
     after(1, consumeConnectionGrant)
   task applyConsumed when consumedGrantOrigin == "connections" key=consumedGrantSeq
     after(1, applyConsumedGrant)
+  task driveDisconnectFailure when failed(driveDisconnected)
+    after(1, driveDisconnectFailed)
   action consumeConnectionGrant
     consumeConsent(consentGrant.service, "connections")
   action applyConsumedGrant
@@ -73,39 +80,51 @@ component MyConnectionsScreen
         send freshGoogle = meGoogleIntegration()
       else if consumedGrant.service == "notion"
         send freshNotion = notionIntegration()
+      else if consumedGrant.service == "drive"
+        send freshDrive = driveIntegration()
       else
         refresh google
         refresh github
         refresh notion
+        refresh drive
     clearConsumed()
   derive googleState = syncReauth ? "reauth" : google.state
   derive googleConsentKnown = google.consentRequired and google.consentCurrent
   derive googleConsentOld = (google.consentRequired and not google.consentCurrent) or googleConsent
   derive notionConsentKnown = notion.consentRequired and notion.consentCurrent
   derive notionConsentOld = (notion.consentRequired and not notion.consentCurrent) or notionConsent
+  derive driveConsentKnown = drive.consentRequired and drive.consentCurrent
+  derive driveConsentOld = (drive.consentRequired and not drive.consentCurrent) or driveConsent
   derive googleFailed = failed(google) or google.error != ""
   derive githubFailed = failed(github) or github.error != ""
   derive notionFailed = failed(notion)
+  derive driveFailed = failed(drive)
   derive googleShown = google.enabled or googleFailed
   derive githubShown = github.enabled or githubFailed
   derive notionShown = notion.enabled or notionFailed
-  derive anyShown = googleShown or githubShown or notionShown
-  derive anyFailed = googleFailed or githubFailed or notionFailed
-  derive loading = not current(google) or not current(github) or not current(notion)
+  derive driveShown = drive.enabled or driveFailed
+  derive anyShown = googleShown or githubShown or notionShown or driveShown
+  derive anyFailed = googleFailed or githubFailed or notionFailed or driveFailed
+  derive loading = not current(google) or not current(github) or not current(notion) or not current(drive)
   action reload
     refresh google
     refresh github
     refresh notion
+    refresh drive
   action retryGoogle
     refresh google
   action retryGithub
     refresh github
   action retryNotion
     refresh notion
+  action retryDrive
+    refresh drive
   action openGoogleConsent
     open(path("connectionConsent", "calendar") + "?from=connections")
   action openNotionConsent
     open(path("connectionConsent", "notion") + "?from=connections")
+  action openDriveConsent
+    open(path("connectionConsent", "drive") + "?from=connections")
   action startGoogleOAuth
     if not pending(googleLinked)
       syncFailed = false
@@ -149,6 +168,18 @@ component MyConnectionsScreen
           startNotionOAuth()
       case none
         refresh notion
+  action afterFreshDrive
+    match freshDrive
+      case some(d)
+        refresh drive
+        if d.consentRequired
+          driveConsent = false
+        else if not d.enabled
+          driveConsent = false
+        else if not d.connected
+          startDriveOAuth()
+      case none
+        refresh drive
   action afterGoogleLinked
     match googleLinked
       case some(r)
@@ -279,6 +310,56 @@ component MyConnectionsScreen
           toast = r.error
       case none
         toast = toast
+  action startDriveOAuth
+    if not pending(driveLinked)
+      driveConsent = false
+      send driveLinked = driveConnect()
+  action connectDrive
+    if drive.consentRequired
+      if drive.consentCurrent
+        openDriveConsent()
+      else
+        driveConsent = true
+    else
+      startDriveOAuth()
+  action afterDriveLinked
+    match driveLinked
+      case some(r)
+        if r.error == t("connections.consentNeeded")
+          driveConsent = false
+          refresh drive
+          openDriveConsent()
+        else if r.error == t("connections.consentRequired")
+          driveConsent = true
+          refresh drive
+        else if r.ok
+          driveConsent = false
+          refresh drive
+          open(path("driveFiles"))
+        else if r.error != ""
+          refresh drive
+          toast = r.error
+      case none
+        toast = toast
+  action askDriveDisconnect
+    showModal(`drive-disconnect-${scope}`)
+  action disconnectDrive
+    if not pending(driveDisconnected)
+      send driveDisconnected = driveDisconnect()
+  action afterDriveDisconnected
+    match driveDisconnected
+      case some(r)
+        if r.ok
+          driveConsent = false
+          refresh drive
+          toast = t("drive.disconnect.done")
+        else if r.error != ""
+          toast = r.error
+      case none
+        toast = toast
+  action driveDisconnectFailed
+    refresh drive
+    toast = t("drive.disconnect.failed")
   action hideToast
     toast = ""
   view
@@ -352,8 +433,52 @@ component MyConnectionsScreen
                         text t("common.retry") class=c1 font-weight=700 color="push.t1"
                   else if google.synced != ""
                     text google.synced color="push.t3" class=c1 padding="0 0 12px 0" testId="connection-google-synced"
-              if githubShown
+              if driveShown
                 if googleShown
+                  column height=1 background-color="push.line"
+                column display="flex" flex-direction="column"
+                  row display="flex" align-items="center" gap=12 min-height=56 padding="8px 0" box-sizing="border-box" flex-wrap="wrap"
+                    column flex=1 min-width=0 display="flex" flex-direction="column" gap=2
+                      text t("connections.drive") class=b1 line-height="1.375rem" color="push.t1" text-align="left" testId="connection-drive-name"
+                    if driveFailed
+                      row display="flex" align-items="center" gap=8 flex-wrap="wrap" justify-content="flex-end"
+                        text t("common.loadFailed") color="push.t2" class=b2 text-align="right" testId="connection-drive-error"
+                        button press=retryDrive testId="connection-drive-retry" padding="8px 12px" background-color="push.fill" border-radius=16 flex-shrink=0
+                          text t("common.retry") class=c1 font-weight=700 color="push.t1"
+                    else if driveConsentOld
+                      row display="flex" align-items="center" gap=8 flex-wrap="wrap" justify-content="flex-end"
+                        if drive.connected
+                          button press=askDriveDisconnect testId="connection-drive-disconnect" padding="8px 12px" background-color="push.fill" border-radius=16 flex-shrink=0
+                            text t("connections.disconnect") class=c1 font-weight=700 color="push.t1"
+                    else if driveConsentKnown and drive.connected
+                      row display="flex" align-items="center" gap=8 flex-wrap="wrap" justify-content="flex-end"
+                        button press=openDriveConsent testId="connection-drive-consent-review" padding="8px 12px" background-color="push.fill" border-radius=16 flex-shrink=0
+                          text t("connections.consentReview") class=c1 font-weight=700 color="push.t1"
+                        button press=askDriveDisconnect testId="connection-drive-disconnect" padding="8px 12px" background-color="push.fill" border-radius=16 flex-shrink=0
+                          text t("connections.disconnect") class=c1 font-weight=700 color="push.t1"
+                    else if drive.needsReauth and not drive.connected
+                      row display="flex" align-items="center" gap=8 flex-wrap="wrap" justify-content="flex-end"
+                        text t("connections.reauthNeeded") color="push.t2" class=b2 text-align="right" testId="connection-drive-reauth"
+                        button press=connectDrive disabled=pending(driveLinked) testId="connection-drive-reconnect" padding="8px 12px" background-color="push.fill" border-radius=16 flex-shrink=0
+                          text t("connections.reconnect") class=c1 font-weight=700 color="push.t1"
+                    else if drive.connected
+                      row display="flex" align-items="center" gap=8 flex-wrap="wrap" justify-content="flex-end"
+                        text t("common.connected") color="push.t2" class=b2 text-align="right" testId="connection-drive-status"
+                        button press=open(path("driveFiles")) testId="connection-drive-files" padding="8px 12px" background-color="push.fill" border-radius=16 flex-shrink=0
+                          text t("connections.driveOpen") class=c1 font-weight=700 color="push.t1"
+                        button press=askDriveDisconnect testId="connection-drive-disconnect" padding="8px 12px" background-color="push.fill" border-radius=16 flex-shrink=0
+                          text t("connections.disconnect") class=c1 font-weight=700 color="push.t1"
+                    else
+                      row display="flex" align-items="center" gap=8 flex-wrap="wrap" justify-content="flex-end"
+                        text t("common.notConnected") color="push.t2" class=b2 text-align="right" testId="connection-drive-status"
+                        button press=connectDrive disabled=pending(driveLinked) testId="connection-drive-connect" padding="8px 12px" background-color="push.fill" border-radius=16 flex-shrink=0
+                          text t("common.connect") class=c1 font-weight=700 color="push.t1"
+                    if not driveFailed and driveConsentOld
+                      text t("connections.consentRequired") color="push.t3" class=c1 padding="0 0 12px 0" testId="connection-drive-consent"
+                    else if driveConsentKnown and drive.connected
+                      text t("connections.consentNeeded") color="push.t3" class=c1 padding="0 0 12px 0" testId="connection-drive-consent-needed"
+              if githubShown
+                if googleShown or driveShown
                   column height=1 background-color="push.line"
                 column display="flex" flex-direction="column"
                   row display="flex" align-items="center" gap=12 min-height=56 padding="8px 0" box-sizing="border-box"
@@ -370,7 +495,7 @@ component MyConnectionsScreen
                       button press=connectGithub disabled=pending(githubLinked) testId="connection-github-connect" padding="8px 12px" background-color="push.fill" border-radius=16
                         text t("common.connect") class=c1 font-weight=700 color="push.t1"
               if notionShown
-                if googleShown or githubShown
+                if googleShown or driveShown or githubShown
                   column height=1 background-color="push.line"
                 column display="flex" flex-direction="column"
                   row display="flex" align-items="center" gap=12 min-height=56 padding="8px 0" box-sizing="border-box" flex-wrap="wrap"
@@ -426,4 +551,10 @@ component MyConnectionsScreen
         button press=disconnectNotion destructive=true commandfor=`notion-disconnect-${scope}` command="close" testId="notion-disconnect-confirm"
           text t("common.disconnectConfirm")
         button commandfor=`notion-disconnect-${scope}` command="close" testId="notion-disconnect-cancel"
+          text t("common.cancel")
+      dialog id=`drive-disconnect-${scope}` role="alertdialog" aria-label=t("drive.disconnect.title")
+        text t("drive.disconnect.body") testId="drive-disconnect-body"
+        button press=disconnectDrive destructive=true commandfor=`drive-disconnect-${scope}` command="close" testId="drive-disconnect-confirm"
+          text t("drive.disconnect.confirm")
+        button commandfor=`drive-disconnect-${scope}` command="close" testId="drive-disconnect-cancel"
           text t("common.cancel")

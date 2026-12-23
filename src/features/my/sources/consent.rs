@@ -98,7 +98,8 @@ pub fn grant_value(app: &mut App) -> Value {
 }
 
 pub fn set_grant(app: &mut App, service: &str, origin: &str) -> Value {
-    let valid = (service.is_empty() || is_connection_service(service)) && (origin.is_empty() || origin == "connections" || origin == "notionPages");
+    let valid = (service.is_empty() || is_connection_service(service))
+        && (origin.is_empty() || origin == "connections" || origin == "notionPages" || origin == "driveFiles");
     if !valid {
         return shapes::Done { ok: false }.to_value();
     }

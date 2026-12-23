@@ -136,6 +136,42 @@ pub fn post_notion_import(page_id: &str) -> Fetch {
 }
 
 pub const GOOGLE_REDIRECT_URI: &str = "push://integrations/google/callback";
+pub const DRIVE_REDIRECT_URI: &str = "push://integrations/drive/callback";
+
+pub fn get_drive_integration() -> Fetch {
+    Fetch::new(Method::Get, "integrations/drive")
+}
+
+pub fn post_drive_connect(code_challenge: &str) -> Next {
+    api(
+        Method::Post,
+        "integrations/drive/connect",
+        Some(json!({
+            "redirectUri": DRIVE_REDIRECT_URI,
+            "codeChallenge": code_challenge,
+        })),
+    )
+}
+
+pub fn post_drive_exchange(code: &str, code_verifier: &str) -> Next {
+    api(
+        Method::Post,
+        "integrations/drive/exchange",
+        Some(json!({ "code": code, "codeVerifier": code_verifier })),
+    )
+}
+
+pub fn post_drive_import(file_id: &str) -> Fetch {
+    Fetch::new(Method::Post, "integrations/drive/import").body(json!({ "fileId": file_id }))
+}
+
+pub fn delete_drive() -> Fetch {
+    Fetch::new(Method::Delete, "integrations/drive")
+}
+
+pub fn delete_drive_file(file_id: &str) -> Fetch {
+    Fetch::new(Method::Delete, format!("integrations/drive/files/{}", encode_uri_component(file_id)))
+}
 
 pub fn post_google_connect(code_challenge: &str) -> Next {
     api(

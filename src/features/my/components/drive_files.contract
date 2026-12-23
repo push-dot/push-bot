@@ -1,0 +1,110 @@
+use b1, b2, c1, radiusCard from "../../../theme/tokens.contract"
+use Toast from "../../../shared/components/toast.contract"
+use Reply, ConnectionGrant, ConnectionGrantUse, DriveConnection, DriveFile from "./shapes.contract"
+
+shape DrivePage
+  visibilityState: string
+
+component DriveFileRow
+  props
+    f: DriveFile
+  view
+    row display="flex" align-items="center" gap=8 min-height=56 padding="10px 0" box-sizing="border-box" flex-wrap="wrap"
+      column flex=1 min-width=0 display="flex" flex-direction="column" gap=2
+        text f.name class=b1 line-height="1.375rem" color="push.t1" text-align="left" testId=`drive-file-name-${f.id}`
+        if f.status == "IMPORTING"
+          text t("drive.file.importing") class=c1 color="push.t3" testId=`drive-file-status-${f.id}`
+        else if f.status == "READY"
+          text t("drive.file.ready") class=c1 color="push.t3" testId=`drive-file-status-${f.id}`
+        else if f.status == "FAILED"
+          text t("drive.file.failed") class=c1 color="push.red" testId=`drive-file-status-${f.id}`
+
+component DriveFilesScreen
+  props
+    scope: string
+    back: action
+    active: bool
+    open: action
+    connectionsBelow: bool
+    consentGrant: ConnectionGrant
+    consumedGrant: ConnectionGrantUse
+    consumedGrantSeq: number
+    consumedGrantOrigin: string
+    consumeConsent: action
+    clearConsumed: action
+  resource integration = driveIntegration() as shape DriveConnection else empty()
+  resource page = exactPage() as shape DrivePage else empty()
+  mutation linked as shape Reply then afterLinked
+  state toast = ""
+  state consentBlocked = false
+  task load when active and page.visibilityState == "visible" key=`${active}@${page.visibilityState}`
+    after(1, reload)
+  task consumeGrant when active and consentGrant.seq > 0 and consentGrant.origin == "driveFiles" key=consentGrant.seq
+    after(1, consumeConnectionGrant)
+  task applyConsumed when consumedGrantOrigin == "driveFiles" key=consumedGrantSeq
+    after(1, applyConsumedGrant)
+  action reload
+    refresh integration
+  action consumeConnectionGrant
+    consumeConsent(consentGrant.service, "driveFiles")
+  action applyConsumedGrant
+    if consumedGrant.ok
+      consentBlocked = false
+      refresh integration
+    clearConsumed()
+  action openConsent
+    open(path("connectionConsent", "drive") + "?from=driveFiles")
+  action startConnect
+    if integration.consentRequired
+      if integration.consentCurrent
+        openConsent()
+      else
+        consentBlocked = true
+    else if not pending(linked)
+      send linked = driveConnect()
+  action pickFiles
+    startConnect()
+  action afterLinked
+    match linked
+      case some(r)
+        if r.error == t("connections.consentNeeded")
+          consentBlocked = false
+          openConsent()
+        else if r.error == t("connections.consentRequired")
+          consentBlocked = true
+        else if r.ok
+          consentBlocked = false
+          refresh integration
+        else if r.error != ""
+          refresh integration
+          toast = r.error
+      case none
+        toast = toast
+  action hideToast
+    toast = ""
+  view
+    column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" accent-color="push.ac"
+      if toast != ""
+        Toast(message=toast, dismiss=hideToast, seq=0)
+      scroll flex=1 min-height=0
+        column padding="8px 20px 20px" gap=12 display="flex" flex-direction="column"
+          if consentBlocked
+            text t("connections.consentRequired") class=c1 color="push.t3" testId="drive-consent-blocked"
+          text t("drive.pickedOnly") class=b2 color="push.t2" line-height="1.5rem" testId="drive-picked-only"
+          button press=pickFiles disabled=pending(linked) testId="drive-pick" display="flex" align-items="center" justify-content="center" min-height=52 class=radiusCard background-color="push.ac" opacity=(pending(linked) ? 0.4 : 1)
+            text (integration.files.length == 0 ? t("drive.pick") : t("drive.pickMore")) class=b1 font-weight=700 color="push.onFill"
+          text t("drive.pickerNote") class=c1 color="push.t3" line-height="1.375rem" testId="drive-picker-note"
+          text t("drive.types") class=c1 color="push.t3" line-height="1.375rem" testId="drive-types"
+          if failed(integration)
+            column align-items="center" justify-content="center" gap=12 padding="32px 0" testId="drive-load-error"
+              text t("common.loadFailed") class=b1 color="push.t2" text-align="center"
+              button press=reload testId="drive-retry" padding="8px 16px" background-color="push.fill" border-radius=16
+                text t("common.retry") class=c1 font-weight=700 color="push.t1"
+          else if integration.files.length == 0
+            column align-items="center" justify-content="center" gap=8 padding="32px 0" testId="drive-empty"
+              text t("drive.empty.title") class=b1 color="push.t2" text-align="center" testId="drive-empty-title"
+              text t("drive.empty.body") class=c1 color="push.t3" text-align="center" testId="drive-empty-body"
+          else
+            column display="flex" flex-direction="column"
+              for f in integration.files key=f.id
+                DriveFileRow(f=f)

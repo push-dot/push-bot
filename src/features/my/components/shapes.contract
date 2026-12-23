@@ -73,6 +73,23 @@ shape ConnectionGrantUse
   ok: bool
   service: string
 
+shape DriveFile
+  id: string
+  name: string
+  mimeType: string
+  status: string
+  sourceId: string
+  pickedAt: string
+
+shape DriveConnection
+  enabled: bool
+  connected: bool
+  needsReauth: bool
+  files: DriveFile[]
+  consentRequired: bool
+  consentVersion: string
+  consentCurrent: bool
+
 shape MarketingReply
   ok: bool
   error: string

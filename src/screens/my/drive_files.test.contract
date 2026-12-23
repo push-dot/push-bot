@@ -1,0 +1,73 @@
+fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
+answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive" method GET with 200 {"data": {"enabled": true, "connected": true, "needsReauth": false, "files": [], "consentRequired": false, "consentVersion": ""}}
+
+test "the Drive screen says what it reads and shows the empty state"
+  locale "ko-KR"
+  answer source driveIntegration with {"enabled": true, "connected": true, "needsReauth": false, "files": [], "consentRequired": false, "consentVersion": "", "consentCurrent": false}
+  at "/my/connections/drive"
+  clock data
+  expect text "title-drive-files" == "Google Drive 파일"
+  expect text "drive-picked-only" == "Push는 내가 고른 파일만 읽어요."
+  expect text "drive-pick" == "파일 고르기"
+  expect text "drive-picker-note" == "방금 만든 파일은 고르는 화면에 아직 안 보일 수 있어요. 안 보이면 잠시 뒤에 다시 열어 주세요."
+  expect text "drive-types" == "Google 문서, 텍스트, Markdown, CSV, JSON 파일을 읽을 수 있어요."
+  expect text "drive-empty-title" == "가져온 파일이 없어요"
+  expect text "drive-empty-body" == "파일을 고르면 Bot이 내용을 찾아 답할 수 있어요."
+
+test "the Drive screen is English on an English device"
+  locale "en-US"
+  answer source driveIntegration with {"enabled": true, "connected": true, "needsReauth": false, "files": [], "consentRequired": false, "consentVersion": "", "consentCurrent": false}
+  at "/my/connections/drive"
+  clock data
+  expect text "title-drive-files" == "Google Drive files"
+  expect text "drive-picked-only" == "Push only reads the files you pick."
+  expect text "drive-pick" == "Pick files"
+  expect text "drive-empty-title" == "No imported files"
+  expect text "drive-empty-body" == "Pick files and the Bot can use what's in them to answer."
+
+test "Drive picking files starts the connection flow and reads the list again"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive" method GET with 200 {"data": {"enabled": true, "connected": true, "needsReauth": false, "files": [], "consentRequired": false, "consentVersion": ""}}
+  answer source driveConnect with {"ok": true, "error": ""}
+  at "/my/connections/drive"
+  clock +1
+  clock data
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive" method GET times == 2
+  tap "drive-pick"
+  clock data
+  expect sent driveConnect times == 1
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive" method GET times == 3
+
+test "Drive picker error shows the B3 text"
+  locale "ko-KR"
+  answer source driveIntegration with {"enabled": true, "connected": true, "needsReauth": false, "files": [], "consentRequired": false, "consentVersion": "", "consentCurrent": false}
+  answer source driveConnect with {"ok": false, "error": "파일은 한 번에 20개, 모두 100개까지 고를 수 있어요. 고른 파일은 가져오지 않았어요."}
+  at "/my/connections/drive"
+  clock data
+  tap "drive-pick"
+  clock data
+  expect text "toast" == "파일은 한 번에 20개, 모두 100개까지 고를 수 있어요. 고른 파일은 가져오지 않았어요."
+
+test "Drive closing the picker shows no error"
+  locale "ko-KR"
+  answer source driveIntegration with {"enabled": true, "connected": true, "needsReauth": false, "files": [], "consentRequired": false, "consentVersion": "", "consentCurrent": false}
+  answer source driveConnect with {"ok": false, "error": ""}
+  at "/my/connections/drive"
+  clock data
+  tap "drive-pick"
+  clock data
+  expect tree missing "toast"
+
+test "Drive double tap on pick files sends one request"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive" method GET with 200 {"data": {"enabled": true, "connected": true, "needsReauth": false, "files": [], "consentRequired": false, "consentVersion": ""}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive/connect" method POST with 200 {"data": {"authorizationUrl": "https://accounts.google.com/o/oauth2/v2/auth?client_id=g", "state": "s1", "expiresAt": "x"}}
+  hold fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive/connect" method POST
+  at "/my/connections/drive"
+  clock data
+  tap "drive-pick"
+  expect disabled "drive-pick"
+  release fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive/connect" method POST
+  clock data
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive/connect" method POST times == 1

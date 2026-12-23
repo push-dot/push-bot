@@ -3,22 +3,24 @@ use exact_runner::{DataError, Store, Value};
 use serde_json::{json, Value as Json};
 
 mod consent;
+mod drive;
 mod feedback;
 mod google;
 mod notion;
 mod overlay;
 
+pub use drive::{DriveConnect, CALLBACK as DRIVE_CALLBACK};
 pub use google::GoogleReconnect;
 pub use notion::{NotionConnect, CALLBACK as NOTION_CALLBACK};
 pub use overlay::overlay;
 
 use super::api::{
-    careers, delete_conversation_memories, delete_google, delete_me, delete_memories, delete_memory, delete_memory_topic, delete_notion, delete_notion_page,
-    get_bot_access, get_consents, get_contact, get_google_integration, get_invites, get_me, get_memories, get_memory_topics, get_notion_integration,
-    get_notion_search, get_phone, get_profile, get_settings, google_integration, has_avatar, on, patch_memory, patch_profile, patch_settings, post_invite,
-    post_notion_import, post_phone_send, post_phone_verify, profile_applications, profile_documents, profile_list_gather, put_ai_transfer_agree,
-    put_ai_transfer_off, put_consents, put_terms_consent, read_all, skills_counted, sync_google, tenure, usage_csv_next, usage_csv_written, usage_summary,
-    usage_summary_next, usage_summary_response, user_id,
+    careers, delete_conversation_memories, delete_drive, delete_drive_file, delete_google, delete_me, delete_memories, delete_memory, delete_memory_topic,
+    delete_notion, delete_notion_page, get_bot_access, get_consents, get_contact, get_drive_integration, get_google_integration, get_invites, get_me,
+    get_memories, get_memory_topics, get_notion_integration, get_notion_search, get_phone, get_profile, get_settings, google_integration, has_avatar, on,
+    patch_memory, patch_profile, patch_settings, post_drive_import, post_invite, post_notion_import, post_phone_send, post_phone_verify, profile_applications,
+    profile_documents, profile_list_gather, put_ai_transfer_agree, put_ai_transfer_off, put_consents, put_terms_consent, read_all, skills_counted, sync_google,
+    tenure, usage_csv_next, usage_csv_written, usage_summary, usage_summary_next, usage_summary_response, user_id,
 };
 use crate::app::diagnostics::{note_dropped, DropLog, StepKind, Tracked, ValuePark};
 use crate::app::flow::{data_of, Flow, Got, Need, Next, Reply};
@@ -53,7 +55,7 @@ use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::text::initial_of;
 use crate::shared::utils::time::Zone;
 
-pub const SOURCES: [&str; 49] = [
+pub const SOURCES: [&str; 54] = [
     "meHome",
     "meSetTalk",
     "meMemories",
@@ -99,6 +101,11 @@ pub const SOURCES: [&str; 49] = [
     "notionSavePages",
     "notionImportPage",
     "notionDeletePage",
+    "driveIntegration",
+    "driveConnect",
+    "driveImport",
+    "driveRemoveFile",
+    "driveDisconnect",
     "feedbackScreenshot",
     "feedbackScreenshotClear",
     "meUsage",
@@ -1491,6 +1498,25 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
         }
         "notionDeletePage" => flow(Steps::new(vec![delete_notion_page(&text(args, 0))], |app, _, _, mut got| {
             Ok(notion::delete_page_value(&app.language, got.remove(0)))
+        })),
+        "driveIntegration" => flow(Steps::new(vec![get_drive_integration()], |_, _, _, mut got| {
+            drive::integration_value(got.remove(0))
+        })),
+        "driveConnect" => flow(DriveConnect::new()),
+        "driveImport" => {
+            let file_id = text(args, 0);
+            flow(Steps::new(vec![post_drive_import(&file_id)], |app, _, _, mut got| {
+                Ok(drive::import_value(&app.language, got.remove(0)))
+            }))
+        }
+        "driveRemoveFile" => {
+            let file_id = text(args, 0);
+            flow(Steps::new(vec![delete_drive_file(&file_id)], |app, _, _, mut got| {
+                Ok(drive::remove_value(&app.language, got.remove(0)))
+            }))
+        }
+        "driveDisconnect" => flow(Steps::new(vec![delete_drive()], |app, _, _, mut got| {
+            Ok(drive::disconnect_value(&app.language, got.remove(0)))
         })),
         "meUsage" => {
             let period = text(args, 0);
