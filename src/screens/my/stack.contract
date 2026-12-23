@@ -56,7 +56,7 @@ component MyScreens
       else if route == "memory"
         MyMemoriesScreen(scope=scope, back=back)
       else if route == "account"
-        MyAccountScreen(scope=scope, sessionChanged=sessionChanged, active=active, birthDate=birthDate, country=country)
+        MyAccountScreen(scope=scope, sessionChanged=sessionChanged, active=active, birthDate=birthDate, country=country, open=open)
       else if route == "connections"
         MyConnectionsScreen(back=back, scope=scope, active=active, open=open, consentGrant=consentGrant, consumedGrant=consumedGrant, consumedGrantSeq=consumedGrantSeq, consumedGrantOrigin=consumedGrantOrigin, consumeConsent=consumeConsent, clearConsumed=clearConsumed)
       else if route == "notionPages"

@@ -213,6 +213,19 @@ pub fn put_consents(body: Json) -> Fetch {
     Fetch::new(Method::Put, "me/consents").body(body)
 }
 
+pub fn put_ai_transfer_off() -> Fetch {
+    Fetch::new(Method::Put, "me/consents")
+        .body(json!({ "aiTransfer": false }))
+        .timeout(crate::features::my::AI_TRANSFER_OFF_TIMEOUT_MS as u32)
+}
+
+pub fn put_ai_transfer_agree() -> Fetch {
+    Fetch::new(Method::Put, "me/consents").body(json!({
+        "aiTransfer": true,
+        "aiTransferVersion": crate::shared::utils::constants::AI_TRANSFER_VERSION,
+    }))
+}
+
 pub fn put_connection_consent(service: &str, language: &str) -> Next {
     api(
         Method::Put,

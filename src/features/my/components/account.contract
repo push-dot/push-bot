@@ -1,8 +1,36 @@
 use b1, b2, c1 from "../../../theme/tokens.contract"
 use MyPage, MyGroup, MyFact, MySwitch from "./parts.contract"
-use Reply, MarketingReply, MySettings, MyPhone from "./shapes.contract"
+use Reply, MarketingReply, MySettings, MyPhone, AiTransferState, AiTransferReply from "./shapes.contract"
 use MyProfile from "./profile.contract"
 use GitHubStatus, GitHubReply from "../../github/index.contract"
+use ConsentView, TransferNoticeBody from "../../bots/index.contract"
+use SheetBody from "../../../shared/components/sheet_body.contract"
+
+component AiTransferRow
+  props
+    label: string
+    sub: string
+    learn: string
+    busyLabel: string
+    on: bool
+    busy: bool
+    testId: string
+    toggle: action
+    openNotice: action
+  view
+    column display="flex" flex-direction="column"
+      column height=1 background-color="push.line"
+      row display="flex" align-items="center" gap=12 min-height=56 padding="8px 0" box-sizing="border-box" aria-busy=busy
+        column flex=1 min-width=0 display="flex" flex-direction="column"
+          text label class=b1 line-height="1.375rem"
+          if sub != ""
+            text sub color="push.t3" class=c1 testId=`${testId}-sub`
+          if learn != ""
+            button press=openNotice testId=`${testId}-learn`
+              text learn color="push.acText" class=c1
+        if busy
+          progress aria-label=busyLabel testId=`${testId}-busy`
+        input type="checkbox" switch checked=on disabled=busy change=toggle aria-label=label testId=testId
 
 component MyAccountScreen
   props
@@ -11,6 +39,7 @@ component MyAccountScreen
     active: bool
     birthDate: string
     country: string
+    open: action
   state toast = ""
   resource settings = meSettings() as shape MySettings else empty()
   resource profile = meProfile() as shape MyProfile else empty()
@@ -18,6 +47,16 @@ component MyAccountScreen
   resource github = githubIntegration() as shape GitHubStatus else empty()
   mutation referenced as shape Reply queue refreshes settings then afterReferenced
   mutation marketed as shape MarketingReply queue refreshes settings then afterMarketed
+  resource aiTransfer = meAiTransfer(active) when active as shape AiTransferState else empty()
+  mutation aiOff as shape AiTransferReply then afterAiOff
+  mutation aiAgreed as shape Reply then afterAiAgreed
+  state aiCheck = false
+  state aiNotice = false
+  state aiAgree = false
+  state aiAgreeFailed = false
+  derive aiBusy = pending(aiOff) or (current(aiTransfer) and aiTransfer.pending)
+  derive aiSub = not current(aiTransfer) or not aiTransfer.loaded ? "" : aiTransfer.on ? (aiTransfer.date != "" ? t("my.account.aiTransferDate", date=aiTransfer.date) : "") : t("my.account.aiTransferOff")
+  derive aiError = aiCheck and current(aiTransfer) and not pending(aiTransfer) and (not aiTransfer.loaded or aiTransfer.on) ? t("my.failed.aiTransfer") : ""
   mutation leaving as shape Reply then afterLogout
   mutation unlinked as shape GitHubReply then afterUnlinked
   task showRefresh when active key=active
@@ -27,6 +66,7 @@ component MyAccountScreen
     refresh profile
     refresh contact
     refresh github
+    refresh aiTransfer
   action toggleReference(on: bool)
     send referenced = meSetReference(on)
   action afterReferenced
@@ -46,6 +86,55 @@ component MyAccountScreen
         toast = toast
   action hideToast
     toast = ""
+  action toggleAiTransfer(on: bool)
+    if not aiBusy
+      if on
+        aiAgreeFailed = false
+        aiAgree = true
+      else
+        showModal(`ai-transfer-off-${scope}`)
+  action confirmAiTransferOff
+    aiCheck = false
+    send aiOff = meSetAiTransfer(false)
+  action afterAiOff
+    match aiOff
+      case some(r)
+        if r.ok or r.pending
+          aiCheck = false
+        else
+          aiCheck = true
+        refresh aiTransfer
+      case none
+        aiCheck = false
+  task aiPoll when aiBusy key=aiBusy
+    every(1000, pollAiTransfer)
+  action pollAiTransfer
+    refresh aiTransfer
+  action agreeAiTransfer
+    aiAgreeFailed = false
+    send aiAgreed = meAgreeAiTransfer()
+  action afterAiAgreed
+    match aiAgreed
+      case some(r)
+        if r.ok
+          aiAgree = false
+          refresh aiTransfer
+        else
+          aiAgreeFailed = true
+      case none
+        aiAgreeFailed = false
+  action closeAiAgree
+    aiAgree = false
+  action openAiNotice
+    if aiTransfer.on and not aiTransfer.valid
+      aiAgreeFailed = false
+      aiAgree = true
+    else
+      aiNotice = true
+  action closeAiNotice
+    aiNotice = false
+  action readAiNotice
+    open(path("terms", "privacyConsent"))
   action askGithubDisconnect
     showModal(`github-disconnect-${scope}`)
   action disconnectGithub
@@ -100,6 +189,9 @@ component MyAccountScreen
                 text t("common.notConnected") color="push.t2" class=b2 testId="account-github-status"
           MySwitch(label=t("my.account.reference"), sub=t("my.account.referenceSub"), learn=t("common.learnMore"), href=path("terms", "privacyPolicy"), on=settings.reference, first=false, testId="account-reference", toggle=toggleReference)
           MySwitch(label=t("my.account.marketing"), sub=t("my.account.marketingSub"), learn=t("common.learnMore"), href=path("terms", "marketingConsent"), on=settings.marketing, first=false, testId="account-marketing", toggle=toggleMarketing)
+          AiTransferRow(label=t("my.account.aiTransfer"), sub=aiSub, learn=t("my.account.aiTransferLink"), busyLabel=t("my.account.aiTransferBusy"), on=(current(aiTransfer) and aiTransfer.on), busy=aiBusy, testId="account-ai-transfer", toggle=toggleAiTransfer, openNotice=openAiNotice)
+          if aiError != ""
+            text aiError color="push.red" class=c1 padding="0 0 8px 0" testId="account-ai-transfer-error"
           column display="flex" flex-direction="column"
             column height=1 background-color="push.line"
             button press=askLogout display="flex" align-items="center" gap=12 min-height=56 padding="8px 0" box-sizing="border-box" testId="account-logout"
@@ -107,6 +199,12 @@ component MyAccountScreen
             column height=1 background-color="push.line"
             link href=path("deleteAccount") display="flex" align-items="center" gap=12 min-height=56 padding="8px 0" box-sizing="border-box" testId="account-delete"
               text t("my.deleteAccount") flex=1 class=b1 line-height="1.375rem" color="push.red"
+      dialog id=`ai-transfer-off-${scope}` role="alertdialog" aria-label=t("my.account.aiTransferOffTitle") testId="ai-transfer-off-title"
+        text t("my.account.aiTransferOffBody") testId="ai-transfer-off-body"
+        button press=confirmAiTransferOff destructive=true commandfor=`ai-transfer-off-${scope}` command="close" testId="ai-transfer-off-confirm"
+          text t("my.account.aiTransferOffConfirm")
+        button commandfor=`ai-transfer-off-${scope}` command="close" testId="ai-transfer-off-cancel"
+          text t("common.cancel")
       dialog id=`github-disconnect-${scope}` role="alertdialog" aria-label=t("github.disconnectTitle")
         button press=disconnectGithub destructive=true commandfor=`github-disconnect-${scope}` command="close" testId="github-disconnect-confirm"
           text t("common.disconnect")
@@ -117,3 +215,10 @@ component MyAccountScreen
           text t("my.account.logout")
         button commandfor=`logout-${scope}` command="close" testId="logout-cancel"
           text t("common.cancel")
+      if aiNotice
+        column position="absolute" inset=0 z-index=20 display="flex" flex-direction="column" background-color="push.sheet"
+          SheetBody(title=t("bot.consent.title"), description="", titleId="ai-transfer-notice-title", testId="ai-transfer-notice", gap=14, page=false, closeId="", close=closeAiNotice, actionLabel="", action=closeAiNotice, actionId="", actionDisabled=false, secondaryLabel=t("common.close"), secondary=closeAiNotice, secondaryId="ai-transfer-notice-close", secondaryDisabled=false, slimAction=false, actionTone="brand")
+            TransferNoticeBody(updated=false, readMore=readAiNotice)
+      if aiAgree
+        column position="absolute" inset=0 z-index=20 display="flex" flex-direction="column" background-color="push.sheet"
+          ConsentView(failed=aiAgreeFailed, busy=pending(aiAgreed), updated=(current(aiTransfer) and aiTransfer.on and not aiTransfer.valid), agree=agreeAiTransfer, decline=closeAiAgree, readMore=readAiNotice)

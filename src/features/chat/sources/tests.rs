@@ -301,6 +301,13 @@ fn chat_consent_reads_the_ai_transfer_when_the_server_sends_it() {
     let consent: shapes::ConsentState = ask(&mut missing, "chatConsent", &[s("b 1"), Value::Number(0.0)]);
     assert!(consent.off);
     assert!(!consent.updated);
+    let (mut switched_off, _) = world(|_, path| match path {
+        "/me/consents" => data(json!({ "aiTransfer": { "version": null, "at": null, "aiTransferValid": false } })),
+        _ => data(json!({})),
+    });
+    let consent: shapes::ConsentState = ask(&mut switched_off, "chatConsent", &[s("b 1"), Value::Number(0.0)]);
+    assert!(consent.off);
+    assert!(!consent.updated);
     let (mut update, _) = world(|_, path| match path {
         "/me/consents" => data(json!({ "aiTransfer": { "version": "1.0", "aiTransferValid": false } })),
         _ => data(json!({})),

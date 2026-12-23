@@ -1492,3 +1492,317 @@ test "topic notes: they work with the memory switch off and in English"
   expect text "memory-topic-delete-body" == "Bot will stop using this note. This can't be undone."
   expect text "memory-topic-delete-confirm" == "Delete"
   expect text "memory-topic-delete-cancel" == "Cancel"
+
+test "account: the AI transfer row shows the agreed date and a read-only notice"
+  locale "ko-KR"
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false}
+  tap "tab-my"
+  clock data
+  tap "my-account"
+  clock settle
+  clock data
+  expect text "account-ai-transfer-sub" == "2026년 12월 21일에 동의했어요"
+  expect text "account-ai-transfer-learn" == "안내 보기"
+  tap "account-ai-transfer-learn"
+  clock settle
+  expect tree has "ai-transfer-notice"
+  expect tree has "consent-ai-transfer"
+  expect tree missing "consent-agree"
+  tap "ai-transfer-notice-close"
+  clock settle
+  expect tree missing "ai-transfer-notice"
+
+test "account: the AI transfer row and read-only notice are in English"
+  locale "en-US"
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "12/21/2026", "valid": true, "pending": false}
+  tap "tab-my"
+  clock data
+  tap "my-account"
+  clock settle
+  clock data
+  expect text "account-ai-transfer-sub" == "Agreed on 12/21/2026"
+  expect text "account-ai-transfer-learn" == "View notice"
+  tap "account-ai-transfer-learn"
+  clock settle
+  expect tree has "ai-transfer-notice"
+  expect tree has "consent-ai-transfer"
+  expect tree missing "consent-agree"
+
+test "account: a transfer that was never agreed is off with no date"
+  locale "ko-KR"
+  answer source meAiTransfer with {"loaded": true, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false}
+  tap "tab-my"
+  clock data
+  tap "my-account"
+  clock settle
+  clock data
+  expect text "account-ai-transfer-sub" == "동의하지 않았어요"
+  expect tree missing "account-ai-transfer-error"
+
+test "account: turning off the AI transfer asks first and cancel sends nothing"
+  locale "ko-KR"
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false}
+  tap "tab-my"
+  clock data
+  tap "my-account"
+  clock settle
+  clock data
+  type "account-ai-transfer" "false"
+  clock settle
+  expect tree has "ai-transfer-off-confirm"
+  tap "ai-transfer-off-cancel"
+  clock data
+  expect sent meSetAiTransfer times == 0
+  expect text "account-ai-transfer-sub" == "2026년 12월 21일에 동의했어요"
+
+test "account: back from the AI transfer confirmation sends nothing"
+  locale "ko-KR"
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false}
+  tap "tab-my"
+  clock data
+  tap "my-account"
+  clock settle
+  clock data
+  type "account-ai-transfer" "false"
+  clock settle
+  back
+  clock settle
+  expect sent meSetAiTransfer times == 0
+
+test "account: turning off waits for the server and then shows not agreed"
+  locale "ko-KR"
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false}
+  answer source meSetAiTransfer with {"ok": true, "error": "", "pending": false}
+  tap "tab-my"
+  clock data
+  tap "my-account"
+  clock settle
+  clock data
+  type "account-ai-transfer" "false"
+  clock settle
+  tap "ai-transfer-off-confirm"
+  answer source meAiTransfer with {"loaded": true, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false}
+  clock data
+  expect sent meSetAiTransfer.0 == false
+  expect sent meSetAiTransfer times == 1
+  expect text "account-ai-transfer-sub" == "동의하지 않았어요"
+  expect tree missing "account-ai-transfer-error"
+
+test "account: a failed switch-off keeps the agreement and shows the error line"
+  locale "ko-KR"
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false}
+  answer source meSetAiTransfer with {"ok": false, "error": "동의를 바꾸지 못했어요", "pending": false}
+  tap "tab-my"
+  clock data
+  tap "my-account"
+  clock settle
+  clock data
+  type "account-ai-transfer" "false"
+  clock settle
+  tap "ai-transfer-off-confirm"
+  clock data
+  expect sent meSetAiTransfer times == 1
+  expect text "account-ai-transfer-error" == "동의를 바꾸지 못했어요"
+  expect text "account-ai-transfer-sub" == "2026년 12월 21일에 동의했어요"
+
+test "account: a slow switch-off is busy for four seconds and sends one request"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method GET with 200 {"data": {"aiTransfer": {"version": "2.0", "at": "2026-12-21T00:00:00Z", "aiTransferValid": true}}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method PUT with 200 {"data": {"aiTransfer": {"version": null, "at": null, "aiTransferValid": false}}} after 4000
+  at "/my/account"
+  clock +1
+  clock data
+  expect text "account-ai-transfer-sub" == "2026년 12월 21일에 동의했어요"
+  type "account-ai-transfer" "false"
+  clock settle
+  tap "ai-transfer-off-confirm"
+  clock +1000
+  expect tree has "account-ai-transfer-busy"
+  expect disabled "account-ai-transfer"
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method PUT times == 1
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method GET with 200 {"data": {"aiTransfer": {"version": null, "at": null, "aiTransferValid": false}}}
+  clock +3000
+  clock data
+  expect tree missing "account-ai-transfer-busy"
+  expect text "account-ai-transfer-sub" == "동의하지 않았어요"
+  expect tree missing "account-ai-transfer-error"
+
+test "account: a switch-off that takes ten seconds stays busy and sends one request"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method GET with 200 {"data": {"aiTransfer": {"version": "2.0", "at": "2026-12-21T00:00:00Z", "aiTransferValid": true}}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method PUT with 200 {"data": {"aiTransfer": {"version": null, "at": null, "aiTransferValid": false}}} after 10000
+  at "/my/account"
+  clock +1
+  clock data
+  type "account-ai-transfer" "false"
+  clock settle
+  tap "ai-transfer-off-confirm"
+  clock +4000
+  expect tree has "account-ai-transfer-busy"
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method PUT times == 1
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method GET with 200 {"data": {"aiTransfer": {"version": null, "at": null, "aiTransferValid": false}}}
+  clock +6000
+  clock data
+  expect tree missing "account-ai-transfer-busy"
+  expect text "account-ai-transfer-sub" == "동의하지 않았어요"
+  expect tree missing "account-ai-transfer-error"
+
+test "account: no answer to switch-off reads the server again after fifteen seconds"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method GET with 200 {"data": {"aiTransfer": {"version": "2.0", "at": "2026-12-21T00:00:00Z", "aiTransferValid": true}}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method PUT with 200 {"data": {}} after 20000
+  at "/my/account"
+  clock +1
+  clock data
+  type "account-ai-transfer" "false"
+  clock settle
+  tap "ai-transfer-off-confirm"
+  clock +14000
+  expect tree has "account-ai-transfer-busy"
+  expect tree missing "account-ai-transfer-error"
+  clock +1000
+  clock data
+  expect tree missing "account-ai-transfer-busy"
+  expect text "account-ai-transfer-error" == "동의를 바꾸지 못했어요"
+  expect text "account-ai-transfer-sub" == "2026년 12월 21일에 동의했어요"
+
+test "account: a timed-out switch-off shows off when the server says it is off"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method GET with 200 {"data": {"aiTransfer": {"version": "2.0", "at": "2026-12-21T00:00:00Z", "aiTransferValid": true}}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method PUT with 200 {"data": {}} after 20000
+  at "/my/account"
+  clock +1
+  clock data
+  type "account-ai-transfer" "false"
+  clock settle
+  tap "ai-transfer-off-confirm"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method GET with 200 {"data": {"aiTransfer": {"version": null, "at": null, "aiTransferValid": false}}}
+  clock +15000
+  clock data
+  expect tree missing "account-ai-transfer-busy"
+  expect tree missing "account-ai-transfer-error"
+  expect text "account-ai-transfer-sub" == "동의하지 않았어요"
+
+test "account: leaving and coming back during switch-off sends no second request"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method GET with 200 {"data": {"aiTransfer": {"version": "2.0", "at": "2026-12-21T00:00:00Z", "aiTransferValid": true}}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method PUT with 200 {"data": {}} after 4000
+  at "/my/account"
+  clock +1
+  clock data
+  type "account-ai-transfer" "false"
+  clock settle
+  tap "ai-transfer-off-confirm"
+  clock +1000
+  back
+  clock settle
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": true}
+  tap "my-account"
+  clock +1
+  clock data
+  expect tree has "account-ai-transfer-busy"
+  expect disabled "account-ai-transfer"
+  clock +1000
+  expect sent meSetAiTransfer times == 1
+
+test "account: switching on opens the notice and only agreeing turns it on"
+  locale "ko-KR"
+  answer source meAiTransfer with {"loaded": true, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false}
+  answer source meAgreeAiTransfer with {"ok": true, "error": ""}
+  tap "tab-my"
+  clock data
+  tap "my-account"
+  clock settle
+  clock data
+  type "account-ai-transfer" "true"
+  clock settle
+  expect tree has "consent-sheet"
+  expect tree has "consent-agree"
+  expect sent meAgreeAiTransfer times == 0
+  tap "consent-decline"
+  clock settle
+  expect sent meAgreeAiTransfer times == 0
+  expect text "account-ai-transfer-sub" == "동의하지 않았어요"
+  type "account-ai-transfer" "true"
+  clock settle
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false}
+  tap "consent-agree"
+  clock data
+  expect sent meAgreeAiTransfer times == 1
+  expect text "account-ai-transfer-sub" == "2026년 12월 21일에 동의했어요"
+
+test "account: a 1.0 agreement link opens the 2.0 notice with the agree button"
+  locale "ko-KR"
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "1.0", "at": "2026-10-21T00:00:00Z", "date": "2026년 10월 21일", "valid": false, "pending": false}
+  tap "tab-my"
+  clock data
+  tap "my-account"
+  clock settle
+  clock data
+  expect text "account-ai-transfer-sub" == "2026년 10월 21일에 동의했어요"
+  tap "account-ai-transfer-learn"
+  clock settle
+  expect tree has "consent-sheet"
+  expect tree has "consent-agree"
+  expect text "consent-updated" == "정보를 받는 회사와 하는 일이 바뀌어서 다시 알려 드려요."
+
+test "account: the AI transfer confirmation is in English and cancel sends nothing"
+  locale "en-US"
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "12/21/2026", "valid": true, "pending": false}
+  at "/my/account"
+  clock +1
+  clock data
+  type "account-ai-transfer" "false"
+  clock settle
+  expect tree has "ai-transfer-off-title"
+  expect text "ai-transfer-off-body" == "Bot chat, Code, reading scanned documents and memory tidying will stop. Your saved chats and documents stay. You can turn this on again at any time."
+  tap "ai-transfer-off-cancel"
+  clock data
+  expect sent meSetAiTransfer times == 0
+  expect text "account-ai-transfer-sub" == "Agreed on 12/21/2026"
+
+test "account: the English notice opens for a new agreement and sends nothing until agreed"
+  locale "en-US"
+  answer source meAiTransfer with {"loaded": true, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false}
+  at "/my/account"
+  clock +1
+  clock data
+  expect text "account-ai-transfer-sub" == "Not agreed"
+  type "account-ai-transfer" "true"
+  clock settle
+  expect tree has "consent-sheet"
+  expect tree has "consent-agree"
+  expect sent meAgreeAiTransfer times == 0
+  tap "consent-decline"
+  clock settle
+  expect sent meAgreeAiTransfer times == 0
+  expect text "account-ai-transfer-sub" == "Not agreed"
+
+test "account: cancel and back keep the AI transfer switch on until the server says off"
+  locale "ko-KR"
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false}
+  at "/my/account"
+  clock +1
+  clock data
+  type "account-ai-transfer" "false"
+  clock settle
+  tap "ai-transfer-off-cancel"
+  clock data
+  type "account-ai-transfer" "true"
+  clock settle
+  expect tree missing "consent-sheet"
+  expect text "account-ai-transfer-sub" == "2026년 12월 21일에 동의했어요"
+  type "account-ai-transfer" "false"
+  clock settle
+  back
+  clock settle
+  type "account-ai-transfer" "true"
+  clock settle
+  expect tree missing "consent-sheet"
+  answer source meAiTransfer with {"loaded": true, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false}
+  clock data
+  expect text "account-ai-transfer-sub" == "동의하지 않았어요"
+  type "account-ai-transfer" "true"
+  clock settle
+  expect tree has "consent-sheet"
+

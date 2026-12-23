@@ -47,6 +47,7 @@ pub struct Options {
     pub headers: Vec<(String, String)>,
     pub body_from: Option<String>,
     pub body_to: Option<String>,
+    pub timeout_ms: Option<u32>,
 }
 
 #[allow(clippy::large_enum_variant)]
@@ -252,6 +253,7 @@ impl Exchange {
             body,
             body_from: o.body_from.clone(),
             body_to: o.body_to.clone(),
+            timeout_ms: o.timeout_ms,
             ..Request::get(&url_of(base, &self.path, &o.query))
         }
     }

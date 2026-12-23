@@ -1943,3 +1943,31 @@ test "a stream with no bytes for 45 seconds resumes from the last frame"
   clock data
   expect text "bot-j1:1" == "첫 답 이⁠어⁠서"
   expect tree missing "chat-status"
+
+test "a 403 CONSENT_REQUIRED answer in an open chat shows the agreement, not an error"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method GET with 200 {"data": {"aiTransfer": {"version": "2.0", "at": "2026-12-21T00:00:00Z", "aiTransferValid": true}}}
+  at "/bots/b1"
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 403 {"error": {"code": "CONSENT_REQUIRED", "message": "consent", "details": {}}}
+  type "composer" "안녕"
+  tap "composer-send"
+  clock data
+  clock +1
+  clock +400
+  expect tree has "consent-sheet"
+  expect tree has "consent-ai-transfer"
+  expect tree missing "chat-action-error"
+
+test "declining the AI transfer notice keeps it closed"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method GET with 200 {"data": {"aiTransfer": {"version": null, "at": null, "aiTransferValid": false}}}
+  at "/bots/b1"
+  clock data
+  clock +1
+  clock settle
+  expect tree has "consent-sheet"
+  tap "consent-decline"
+  clock data
+  clock +1000
+  expect tree missing "consent-sheet"

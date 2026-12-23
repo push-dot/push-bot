@@ -33,6 +33,20 @@ shape Reply
   ok: bool
   error: string
 
+shape AiTransferState
+  loaded: bool
+  on: bool
+  version: string
+  at: string
+  date: string
+  valid: bool
+  pending: bool
+
+shape AiTransferReply
+  ok: bool
+  error: string
+  pending: bool
+
 shape GoogleLinkReply
   ok: bool
   error: string

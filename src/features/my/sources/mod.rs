@@ -16,8 +16,9 @@ use super::api::{
     careers, delete_conversation_memories, delete_google, delete_me, delete_memories, delete_memory, delete_memory_topic, delete_notion, delete_notion_page,
     get_bot_access, get_consents, get_contact, get_google_integration, get_invites, get_me, get_memories, get_memory_topics, get_notion_integration,
     get_notion_search, get_phone, get_profile, get_settings, google_integration, has_avatar, on, patch_memory, patch_profile, patch_settings, post_invite,
-    post_notion_import, post_phone_send, post_phone_verify, profile_applications, profile_documents, profile_list_gather, put_consents, put_terms_consent,
-    read_all, skills_counted, sync_google, tenure, usage_csv_next, usage_csv_written, usage_summary, usage_summary_next, usage_summary_response, user_id,
+    post_notion_import, post_phone_send, post_phone_verify, profile_applications, profile_documents, profile_list_gather, put_ai_transfer_agree,
+    put_ai_transfer_off, put_consents, put_terms_consent, read_all, skills_counted, sync_google, tenure, usage_csv_next, usage_csv_written, usage_summary,
+    usage_summary_next, usage_summary_response, user_id,
 };
 use crate::app::diagnostics::{note_dropped, DropLog, StepKind, Tracked, ValuePark};
 use crate::app::flow::{data_of, Flow, Got, Need, Next, Reply};
@@ -35,7 +36,8 @@ use crate::features::my::{
     aggregate_models, ago_text, ago_text_in, career_period_in, careers_from_drafts, consent_version_is_current, count_text_in, credits_text_in, current_role,
     google_connection_state, google_synced_text_in, has_usage, invites_left_text_in, parse_tenure, reduce_in, reply_for_in, skills_fit, skills_from_text,
     tenure_text, tenure_text_in, to_career_draft, to_e164, usage_bucket_label, usage_line_text_in, usage_percent, usage_range, usage_tokens_text, CareerDraft,
-    GoogleLinkState, MemoryEditEvent, MemoryEditState, ServerMemory, Tenure, UsagePeriod, ACCESS_MODES, DEFAULT_ACCESS_MODE, INVITE_LIMIT, TONES,
+    GoogleLinkState, MemoryEditEvent, MemoryEditState, ServerMemory, Tenure, UsagePeriod, ACCESS_MODES, AI_TRANSFER_OFF_TIMEOUT_MS, DEFAULT_ACCESS_MODE,
+    INVITE_LIMIT, TONES,
 };
 use crate::features::my::{
     business_lines, failed_text_in, marketing_opt_in_notice_in, marketing_result_in, paid_lines, phone_text, support_body_in, support_mail_in, SupportContext,
@@ -51,7 +53,7 @@ use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::text::initial_of;
 use crate::shared::utils::time::Zone;
 
-pub const SOURCES: [&str; 46] = [
+pub const SOURCES: [&str; 49] = [
     "meHome",
     "meSetTalk",
     "meMemories",
@@ -70,6 +72,9 @@ pub const SOURCES: [&str; 46] = [
     "meSettings",
     "meSetReference",
     "meSetConversationMemory",
+    "meAiTransfer",
+    "meSetAiTransfer",
+    "meAgreeAiTransfer",
     "meSetMarketing",
     "meSetProductUpdates",
     "meSetNotify",
@@ -706,6 +711,57 @@ fn settings_value(app: &mut App, got: Vec<Fetched>, diagnostics: &str) -> Result
     .to_value())
 }
 
+fn ai_transfer_date(language: &str, zone: crate::shared::utils::time::Zone, at: &str) -> String {
+    if at.is_empty() {
+        return String::new();
+    }
+    let Some(day) = zone.parse(at) else {
+        return String::new();
+    };
+    catalog_text(
+        language,
+        "my.date.ymd",
+        &[
+            ("year", &day.year.to_string()),
+            ("month", &day.month.to_string()),
+            ("day", &day.day.to_string()),
+        ],
+    )
+}
+
+fn ai_transfer_state(app: &mut App, store: &Store, now: f64, mut got: Vec<Fetched>) -> Result<Value, ApiFailure> {
+    let pending = app.ai_transfer_off_at > 0.0 && now < app.ai_transfer_off_at + AI_TRANSFER_OFF_TIMEOUT_MS;
+    let consents = match got.pop() {
+        Some(Ok(Some(value))) if value.is_object() => Some(value),
+        _ => None,
+    };
+    let Some(consents) = consents else {
+        return Ok(shapes::AiTransferState {
+            loaded: false,
+            pending,
+            ..Default::default()
+        }
+        .to_value());
+    };
+    let transfer = consents.get("aiTransfer");
+    let version = transfer.and_then(|t| t.get("version")).and_then(Json::as_str).unwrap_or_default().to_string();
+    let at = transfer.and_then(|t| t.get("at")).and_then(Json::as_str).unwrap_or_default().to_string();
+    let valid = transfer.and_then(|t| t.get("aiTransferValid")).and_then(Json::as_bool).unwrap_or_default();
+    let on = !version.is_empty();
+    let zone = app.time_zone(store);
+    let date = if on { ai_transfer_date(&app.language, zone, &at) } else { String::new() };
+    Ok(shapes::AiTransferState {
+        loaded: true,
+        on,
+        version,
+        at,
+        date,
+        valid,
+        pending,
+    }
+    .to_value())
+}
+
 enum SettingsStep {
     Read,
     Run(Steps),
@@ -1229,6 +1285,42 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
             put_consents(json!({ "conversationMemory": flag(args, 0) })),
             Some(app_text(app, "my.failed.reference", &[])),
         )),
+        "meAiTransfer" => flow(Steps::new(vec![get_consents()], |app, store, now, got| ai_transfer_state(app, store, now, got))),
+        "meSetAiTransfer" => {
+            let now = crate::app::runtime::now(store);
+            if app.ai_transfer_off_at > 0.0 && now < app.ai_transfer_off_at + AI_TRANSFER_OFF_TIMEOUT_MS {
+                return now_value(
+                    shapes::AiTransferReply {
+                        ok: false,
+                        error: String::new(),
+                        pending: true,
+                    }
+                    .to_value(),
+                );
+            }
+            app.ai_transfer_off_at = now;
+            flow(Steps::new(vec![put_ai_transfer_off()], |app, _, _, got| {
+                app.ai_transfer_off_at = 0.0;
+                let ok = matches!(&got[0], Ok(_));
+                Ok(shapes::AiTransferReply {
+                    ok,
+                    error: if ok { String::new() } else { app_text(app, "my.failed.aiTransfer", &[]) },
+                    pending: false,
+                }
+                .to_value())
+            }))
+        }
+        "meAgreeAiTransfer" => flow(Steps::new(vec![put_ai_transfer_agree()], |app, _, _, got| {
+            let ok = matches!(&got[0], Ok(_));
+            if ok {
+                app.gate.clear_consent();
+            }
+            Ok(shapes::ReplyShapes {
+                ok,
+                error: if ok { String::new() } else { app_text(app, "my.failed.aiTransfer", &[]) },
+            }
+            .to_value())
+        })),
         "meSetMarketing" => {
             let on = flag(args, 0);
             flow(Steps::new(vec![put_terms_consent(json!({ "marketing": on }))], move |app, store, now, got| {

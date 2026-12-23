@@ -91,6 +91,7 @@ component PlanCapsule
 component CodeSession
   props
     sessionId: string
+    active: bool
     askPush: action
     swap: action
     open: action
@@ -126,8 +127,8 @@ component CodeSession
   state consentGranted = false
   resource thread = codeThread(sessionId, step) as shape CodeSessionView else empty()
   resource savedDraft = codeDraft(sessionId) as shape CodeDraft else empty()
-  resource aiConsent = codeConsents() when sessionId == "new" as shape CodeConsent else empty()
-  derive consentNeeded = sessionId == "new" and not consentGranted and current(aiConsent) and aiConsent.off
+  resource aiConsent = codeConsents(active) when active as shape CodeConsent else empty()
+  derive consentNeeded = not consentGranted and current(aiConsent) and aiConsent.off
   mutation granted as shape Done then afterGrant
   mutation storedDraft as shape Done
   mutation clearedDraft as shape Done
@@ -137,6 +138,11 @@ component CodeSession
     after(1000, saveDraftNow)
   task askConsent when consentNeeded and not consentDismissed and not consentOpen
     after(1, openConsent)
+  task syncConsent when active and current(aiConsent) and not aiConsent.off key=`${active}:${aiConsent.off}`
+    after(1, syncConsentFlags)
+  action syncConsentFlags
+    consentGranted = false
+    consentDismissed = false
   action openConsent
     consentOpen = true
   mutation sent as shape CodeSessionView then afterSend

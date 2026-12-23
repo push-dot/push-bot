@@ -16,6 +16,7 @@ pub const CONNECTION_CONSENT_NEEDED_TEXT: &str = "connections.consentNeeded";
 pub const CONNECTION_CONSENT_FAILED_TEXT: &str = "connections.consent.failed";
 pub const CONNECTION_CONSENT_VERSION: &str = "1.0";
 pub const CONNECTION_SERVICES: [&str; 3] = ["calendar", "notion", "drive"];
+pub const AI_TRANSFER_OFF_TIMEOUT_MS: f64 = 15_000.0;
 
 pub fn is_connection_service(service: &str) -> bool {
     CONNECTION_SERVICES.contains(&service)

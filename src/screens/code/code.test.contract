@@ -1772,3 +1772,52 @@ test "the attach sheet shows the upload notice in English"
   tap "composer-attach"
   clock settle
   expect text "code-attach-notice" == "Hide your resident registration number before you upload."
+
+test "an open Code session reads the consent again and shows the agreement"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
+  answer source codeConsents with {"off": true}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
+  at "/code/s1"
+  clock data
+  clock +1
+  expect tree has "consent-sheet"
+  expect tree has "consent-ai-transfer"
+
+test "a server cancel event ends the run, keeps the written answer and shows no error"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 200
+    event {"type": "token", "text": "작업", "seq": 1, "at": "2026-12-13T00:00:01Z"}
+    event {"type": "cancelled", "reason": "consent", "seq": 2, "at": "2026-12-13T00:00:02Z"} after 80
+  at "/code/s1"
+  clock data
+  type "composer" "멈춰"
+  tap "composer-send"
+  clock data
+  expect text "code-live" == "작⁠업"
+  expect tree has "composer-stop"
+  clock +100
+  clock data
+  expect tree missing "composer-stop"
+  expect tree has "composer-send"
+  expect tree missing "code-session-error"
+  expect text "code-line-live-2" == "작⁠업"
+
+test "declining the Code consent keeps the notice closed"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
+  answer source codeConsents with {"off": true}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
+  at "/code/s1"
+  clock data
+  clock +1
+  expect tree has "consent-sheet"
+  tap "consent-decline"
+  clock data
+  clock +1000
+  expect tree missing "consent-sheet"

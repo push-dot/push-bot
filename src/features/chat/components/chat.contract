@@ -197,6 +197,7 @@ component ChatScreen
     consumeQuickSend: action
   state step = 0
   state epoch = 0
+  state consentEpoch = 0
   state pages = 0
   state draft = ""
   state box = false
@@ -220,7 +221,7 @@ component ChatScreen
   resource older = chatOlder(botId, epoch, pages, want) when current(chat) as shape OlderView else empty()
   resource marked = chatMarked(botId, findQuery.trim(), want, findOrdinal, view.version, pages) when finding and findQuery.trim() != "" and findCount > 0 as shape MarkedView else empty()
   resource staged = chatStaged(botId, step) as shape Staged else empty()
-  resource consents = chatConsent(botId, epoch) when head.kind == "push" as shape ConsentState else empty()
+  resource consents = chatConsent(botId, consentEpoch, active) when head.kind == "push" and active as shape ConsentState else empty()
   resource credits = chatCredits(botId, view.creditsOut, active) as shape CreditBanner else empty()
   mutation sent as shape ChatView then afterSend
   mutation retried as shape ChatView then afterSend
@@ -345,6 +346,10 @@ component ChatScreen
 
   task showConsent when active and askNow key=view.version
     after(1, askConsent)
+  task resetConsentAsk when active and current(consents) and not consents.off key=`${active}:${consents.off}`
+    after(1, resetAsked)
+  action resetAsked
+    asked = false
   task sheetBack when active and sheetOpened
     after(1, afterSheet)
   task flushQueue when view.flushable key=view.version
@@ -619,6 +624,7 @@ component ChatScreen
       else
         send consentDeclined = chatConsentDeclined(botId)
     sheetOpened = false
+    consentEpoch = consentEpoch + 1
     step = step + 1
     send taken = chatDraftTake(botId, draft)
   action loadOlder

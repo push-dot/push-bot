@@ -62,6 +62,11 @@ impl Fetch {
         self.stop = true;
         self
     }
+
+    pub fn timeout(mut self, ms: u32) -> Fetch {
+        self.options.timeout_ms = Some(ms);
+        self
+    }
 }
 
 fn fetched(fetch: &Fetch, result: Result<Response, ApiFailure>) -> Fetched {
