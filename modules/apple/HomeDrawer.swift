@@ -9,11 +9,33 @@ import UIKit
 final class AppHatches: ExactModule {
     #if os(iOS)
     private lazy var drawer = DrawerDriver(context: context)
-    override func element(_ element: ExactElement) { drawer.element(element) }
+    private var backButtons: BackButtonScheme?
+    @MainActor private func backButtonScheme() -> BackButtonScheme {
+        if backButtons == nil { backButtons = BackButtonScheme(context: context) }
+        return backButtons!
+    }
+    override func element(_ element: ExactElement) {
+        drawer.element(element)
+        MainActor.assumeIsolated { backButtonScheme().element() }
+    }
     override func elementEnded(_ element: ExactElement) { drawer.elementEnded(element) }
-    override func tabs(_ tabs: ExactTabs) { drawer.tabs(tabs) }
-    override func window(_ window: ExactWindow) { drawer.window(window) }
-    override func destroy() { drawer.destroy() }
+    override func navigation(_ navigation: ExactNavigation) { MainActor.assumeIsolated { backButtonScheme().navigation(navigation) } }
+    override func route(_ route: ExactRoute) { MainActor.assumeIsolated { backButtonScheme().route(route) } }
+    override func tabs(_ tabs: ExactTabs) {
+        drawer.tabs(tabs)
+        MainActor.assumeIsolated { backButtonScheme().tabs(tabs) }
+    }
+    override func window(_ window: ExactWindow) {
+        drawer.window(window)
+        MainActor.assumeIsolated { backButtonScheme().window(window) }
+    }
+    override func destroy() {
+        drawer.destroy()
+        MainActor.assumeIsolated {
+            backButtons?.destroy()
+            backButtons = nil
+        }
+    }
     #endif
 }
 
