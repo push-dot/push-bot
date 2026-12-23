@@ -429,11 +429,11 @@ component MyPlanCardView
     priceText: string
   view
     column padding="14.5px" gap=8 background-color=(p.current ? "push.acSoft" : "push.bg2") class=radiusCard display="flex" flex-direction="column" border-width=1.5 border-style="solid" border-color=(p.current ? "push.ac" : "transparent") testId=`plan-card-${p.key}`
+      if p.badge != ""
+        text p.badge color="push.acText" background-color="push.acSoft" class=c1 padding="2px 8px" border-radius=999 font-weight=700 align-self="flex-start" testId=`plan-badge-${p.key}`
       row display="flex" align-items="center" gap=8
-        text p.key class=h3 color="push.t1"
-        if p.badge != ""
-          text p.badge color="push.acText" background-color="push.acSoft" class=c1 padding="2px 8px" border-radius=999 font-weight=700 testId=`plan-badge-${p.key}`
-        text priceText flex=1 text-align="right" font-weight=700 class=b2 color="push.t1" testId=`plan-price-${p.key}`
+        text p.key class=h3 color="push.t1" testId=`plan-name-${p.key}`
+        text priceText flex=1 min-width=0 text-align="right" font-weight=700 class=b2 color="push.t1" testId=`plan-price-${p.key}`
       column gap=4 display="flex" flex-direction="column"
         for f, i in p.features key=f
           row display="flex" align-items="center" gap=8

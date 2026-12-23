@@ -283,9 +283,9 @@ test "the plan page shows the StoreKit price for one month, how it renews and is
   expect text "plan-legal-privacy" == "개인정보 처리방침"
   expect text "plan-restore" == "구매 항목 복원"
   expect text "plan-header" == "Push 업그레이드하기"
-  expect text "plan-card-ULTRA" == "ULTRA추천₩149,000 / 1개월 (부가세 포함)PRO의 모든 혜택PRO의 4배 월간 크레딧더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요"
+  expect text "plan-card-ULTRA" == "추천ULTRA₩149,000 / 1개월 (부가세 포함)PRO의 모든 혜택PRO의 4배 월간 크레딧더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요"
   expect text "plan-card-PRO" == "PRO₩44,000 / 1개월 (부가세 포함)무료 플랜의 모든 혜택무료 플랜의 15배 월간 크레딧더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요Push Code 사용"
-  expect text "plan-card-FREE" == "FREE지금 쓰는 중무료기본 크레딧"
+  expect text "plan-card-FREE" == "지금 쓰는 중FREE무료기본 크레딧"
   tap "plan-restore"
   clock data
   clock settle
@@ -601,3 +601,67 @@ test "the plan cards start 12px below the subscription terms"
   at "/my/plan"
   clock data
   expect layout "plan-ULTRA" top == layout "plan-subscription-terms" bottom + 12 within 0.5
+
+test "the plan price stays clear of the badge (440 en)"
+  size 440x900
+  locale "en-US"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "PRO", "monthlyMicroCredits": 9000000, "spentMicroCredits": 0, "paymentsEnabled": true, "source": "APP_STORE", "sourceBundleId": "app.push.bot"}}
+  at "/my/plan"
+  clock data
+  expect layout "plan-badge-ULTRA" bottom <= layout "plan-name-ULTRA" top within 0.5
+  expect layout "plan-badge-PRO" bottom <= layout "plan-name-PRO" top within 0.5
+  expect layout "plan-price-ULTRA" left >= layout "plan-name-ULTRA" right
+  expect layout "plan-price-PRO" left >= layout "plan-name-PRO" right
+  expect layout "plan-price-ULTRA" right <= layout "plan-card-ULTRA" right
+  expect layout "plan-price-PRO" right <= layout "plan-card-PRO" right
+  expect layout "plan-price-ULTRA" bottom <= layout "plan-card-ULTRA" bottom
+  expect layout "plan-price-PRO" bottom <= layout "plan-card-PRO" bottom
+  expect layout "plan-price-ULTRA" height == layout "plan-price-PRO" height within 0.5
+
+test "the plan price stays clear of the badge (440 ko)"
+  size 440x900
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "PRO", "monthlyMicroCredits": 9000000, "spentMicroCredits": 0, "paymentsEnabled": true, "source": "APP_STORE", "sourceBundleId": "app.push.bot"}}
+  at "/my/plan"
+  clock data
+  expect layout "plan-badge-ULTRA" bottom <= layout "plan-name-ULTRA" top within 0.5
+  expect layout "plan-badge-PRO" bottom <= layout "plan-name-PRO" top within 0.5
+  expect layout "plan-price-ULTRA" left >= layout "plan-name-ULTRA" right
+  expect layout "plan-price-PRO" left >= layout "plan-name-PRO" right
+  expect layout "plan-price-ULTRA" right <= layout "plan-card-ULTRA" right
+  expect layout "plan-price-PRO" right <= layout "plan-card-PRO" right
+  expect layout "plan-price-ULTRA" bottom <= layout "plan-card-ULTRA" bottom
+  expect layout "plan-price-PRO" bottom <= layout "plan-card-PRO" bottom
+  expect layout "plan-price-ULTRA" height == layout "plan-price-PRO" height within 0.5
+
+test "the plan price stays clear of the badge (320 en largest)"
+  size 320x700
+  prefer root-font-size "53"
+  locale "en-US"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "PRO", "monthlyMicroCredits": 9000000, "spentMicroCredits": 0, "paymentsEnabled": true, "source": "APP_STORE", "sourceBundleId": "app.push.bot"}}
+  at "/my/plan"
+  clock data
+  expect layout "plan-badge-ULTRA" bottom <= layout "plan-name-ULTRA" top within 0.5
+  expect layout "plan-badge-PRO" bottom <= layout "plan-name-PRO" top within 0.5
+  expect layout "plan-price-ULTRA" left >= layout "plan-name-ULTRA" right
+  expect layout "plan-price-PRO" left >= layout "plan-name-PRO" right
+  expect layout "plan-price-ULTRA" right <= layout "plan-card-ULTRA" right
+  expect layout "plan-price-PRO" right <= layout "plan-card-PRO" right
+  expect layout "plan-price-ULTRA" bottom <= layout "plan-card-ULTRA" bottom
+  expect layout "plan-price-PRO" bottom <= layout "plan-card-PRO" bottom
+
+test "the plan price stays clear of the badge (320 ko largest)"
+  size 320x700
+  prefer root-font-size "53"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "PRO", "monthlyMicroCredits": 9000000, "spentMicroCredits": 0, "paymentsEnabled": true, "source": "APP_STORE", "sourceBundleId": "app.push.bot"}}
+  at "/my/plan"
+  clock data
+  expect layout "plan-badge-ULTRA" bottom <= layout "plan-name-ULTRA" top within 0.5
+  expect layout "plan-badge-PRO" bottom <= layout "plan-name-PRO" top within 0.5
+  expect layout "plan-price-ULTRA" left >= layout "plan-name-ULTRA" right
+  expect layout "plan-price-PRO" left >= layout "plan-name-PRO" right
+  expect layout "plan-price-ULTRA" right <= layout "plan-card-ULTRA" right
+  expect layout "plan-price-PRO" right <= layout "plan-card-PRO" right
+  expect layout "plan-price-ULTRA" bottom <= layout "plan-card-ULTRA" bottom
+  expect layout "plan-price-PRO" bottom <= layout "plan-card-PRO" bottom
