@@ -282,10 +282,16 @@ component MyUsage
     back: action
   state toast = ""
   state period = "month"
+  state notice = ""
   action notify(message: string)
     toast = message
   action hideToast
     toast = ""
+  action openNotice(kind: string)
+    notice = kind
+    showModal(`usage-notice-${scope}`)
+  action closeNotice
+    close(`usage-notice-${scope}`)
   resource time = exactTime() as shape UsageTime
   resource items = getDetails(itemIds=["push.bot.credits.topup"]) as shape ItemDetails[] else empty()
   resource billing = meBilling() as shape MyBilling else empty()
@@ -297,6 +303,9 @@ component MyUsage
   derive failedItems = failed(items)
   derive topupCase = priceCase(items, "push.bot.credits.topup", currentItems, failedItems, hasAnswer, web)
   derive pricesFailed = not web and failedItems
+  derive noticeTitle = notice == "credits" ? t("billing.info.credits") : notice == "termsOfService" ? t("billing.terms") : notice == "paidTerms" ? t("my.paidTerms") : notice == "privacyPolicy" ? t("my.privacy") : ""
+  derive noticeLines = notice == "credits" ? billing.credits.terms.concat([t("billing.refundNotice")]) : []
+  derive noticeDoc = notice == "termsOfService" or notice == "paidTerms" or notice == "privacyPolicy" ? notice : ""
   task answered when currentItems key=currentItems
     change(markPriceAnswer)
   action markPriceAnswer
@@ -410,8 +419,8 @@ component MyUsage
           MyNote(text=billing.refill, testId="usage-refill")
         if billing.topupText != ""
           MyNote(text=billing.topupText, testId="usage-topup")
-        MyRefundNotice(testId="usage-refund")
-        MyPurchaseTerms(terms=billing.credits.terms, testId="usage-credit-terms")
+        if billing.credits.buyable
+          text t("billing.renewLine.credits") class=c1 color="push.t2" font-size="min(0.8125rem, 22px)" line-height="min(1.125rem, 30px)" text-align="center" padding="12px 20px 0 20px" testId="plan-credits-line"
         column padding="16px 20px 0 20px" display="flex" flex-direction="column"
           MyCheckout(scope=scope, itemId="push.bot.credits.topup", plan=billing.plan, open=billing.open, disabled=(not billing.credits.buyable), priceCase=topupCase, label=t("billing.buyCredits"), testId="usage-credits", done=reload, notify=notify, retryProducts=retryMissing)
             column min-height=52 padding="8px 16px" gap=2 align-items="center" justify-content="center" background-color="push.fill" class=radiusCard display="flex" flex-direction="column" box-sizing="border-box"
@@ -422,7 +431,16 @@ component MyUsage
             text t("billing.priceFailed") color="push.t2" class=c1 testId="usage-credits-failed"
             button press=retryPrices min-height=44 padding="8px 20px" border-radius=22 background-color="push.fill" display="flex" align-items="center" justify-content="center" testId="usage-credits-retry"
               text t("common.retry") class=c1 font-size="0.875rem" line-height="1.5rem" font-weight=700 color="push.t1"
-        MyLegalLinks(testId="usage-legal")
+        row flex-wrap="wrap" column-gap=16 row-gap=0 padding="12px 24px 0 24px" display="flex"
+          button press=openNotice("credits") appearance="none" min-height=44 padding=0 background-color="transparent" display="flex" align-items="center" testId="usage-info-credits"
+            text t("billing.info.credits") class=c1 color="push.t2" text-decoration-line="underline"
+          button press=openNotice("termsOfService") appearance="none" min-height=44 padding=0 background-color="transparent" display="flex" align-items="center" testId="usage-info-terms"
+            text t("billing.terms") class=c1 color="push.t2" text-decoration-line="underline"
+          button press=openNotice("paidTerms") appearance="none" min-height=44 padding=0 background-color="transparent" display="flex" align-items="center" testId="usage-info-paid"
+            text t("my.paidTerms") class=c1 color="push.t2" text-decoration-line="underline"
+          button press=openNotice("privacyPolicy") appearance="none" min-height=44 padding=0 background-color="transparent" display="flex" align-items="center" testId="usage-info-privacy"
+            text t("my.privacy") class=c1 color="push.t2" text-decoration-line="underline"
+        NoticeSheet(dialogId=`usage-notice-${scope}`, testId="usage-info", title=noticeTitle, lines=noticeLines, docKind=noticeDoc, close=closeNotice)
 
 fn cardAt(plans: MyPlans, i: number): MyPlanCard = match plans.cards.at(i) { case some(c) => c, case none => MyPlanCard(key="", priceText="", priceUnavailable=false, badge="", current=false, buyable=false, itemId="", features=[], modelNote="", modelNoteAfter=-1) }
 

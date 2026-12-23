@@ -191,12 +191,16 @@ test "크레딧 구매 on the usage page buys credits too"
   expect text "usage-percent" == "50%"
   expect text "usage-amount" == "750 / 1,500 크레딧"
   expect text "usage-credits-price" == "크레딧 1,500 · ₩14,000 (부가세 포함)"
-  expect text "usage-refund-notice" == "쓰기 시작한 크레딧과 사용량은 청약철회가 안 돼요. 환불은 App Store나 support@push.devcyjoon.tech로 요청해 주세요."
-  expect text "usage-refund-paid" == "유료 서비스 이용약관"
-  expect text "usage-refund-privacy" == "개인정보 처리방침"
-  expect text "usage-credit-terms-1" == "결제한 날부터 7일 안에 쓰지 않은 크레딧은 철회할 수 있어요. 이미 쓴 크레딧은 철회할 수 없어요."
-  expect text "usage-legal-terms" == "이용약관"
-  expect text "usage-legal-privacy" == "개인정보 처리방침"
+  expect tree missing "usage-refund"
+  expect tree missing "usage-credit-terms"
+  expect tree missing "usage-legal"
+  tap "usage-info-credits"
+  clock settle
+  expect text "usage-info-title" == "크레딧 안내"
+  expect text "usage-info-line-0" == "크레딧은 한 번만 결제하는 상품이에요. 사용 기한이 없고 플랜이 끝나도 남아 있어요."
+  tap "usage-info-close"
+  clock settle
+  expect closed "usage-info-dialog"
   tap "usage-credits"
   clock data
   clock settle
@@ -558,6 +562,15 @@ test "the plan page has no notice blocks (FREE)"
   expect tree missing "plan-credit-terms"
   expect tree missing "plan-legal"
 
+test "the usage page has no notice blocks (FREE)"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
+  at "/my/usage"
+  clock data
+  expect tree missing "usage-refund"
+  expect tree missing "usage-credit-terms"
+  expect tree missing "usage-legal"
+
 test "the plan page has no notice blocks (PRO)"
   locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "PRO", "monthlyMicroCredits": 9000000, "spentMicroCredits": 0, "paymentsEnabled": true}}
@@ -568,6 +581,15 @@ test "the plan page has no notice blocks (PRO)"
   expect tree missing "plan-credit-terms"
   expect tree missing "plan-legal"
 
+test "the usage page has no notice blocks (PRO)"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "PRO", "monthlyMicroCredits": 9000000, "spentMicroCredits": 0, "paymentsEnabled": true}}
+  at "/my/usage"
+  clock data
+  expect tree missing "usage-refund"
+  expect tree missing "usage-credit-terms"
+  expect tree missing "usage-legal"
+
 test "the plan page has no notice blocks (ULTRA)"
   locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "ULTRA", "monthlyMicroCredits": 36000000, "spentMicroCredits": 0, "paymentsEnabled": true}}
@@ -577,6 +599,15 @@ test "the plan page has no notice blocks (ULTRA)"
   expect tree missing "plan-subscription-terms"
   expect tree missing "plan-credit-terms"
   expect tree missing "plan-legal"
+
+test "the usage page has no notice blocks (ULTRA)"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "ULTRA", "monthlyMicroCredits": 36000000, "spentMicroCredits": 0, "paymentsEnabled": true}}
+  at "/my/usage"
+  clock data
+  expect tree missing "usage-refund"
+  expect tree missing "usage-credit-terms"
+  expect tree missing "usage-legal"
 
 test "paid plan cards carry the model note and FREE does not"
   locale "ko-KR"
@@ -678,6 +709,31 @@ test "the plan info buttons open the credit, paid and privacy sheets"
   tap "plan-info-close"
   clock settle
   expect closed "plan-info-dialog"
+
+test "the usage info buttons open their sheets"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "PRO", "monthlyMicroCredits": 9000000, "spentMicroCredits": 4500000}}
+  at "/my/usage"
+  clock data
+  tap "usage-info-terms"
+  clock settle
+  expect text "usage-info-title" == "이용약관"
+  expect tree has "terms-effective"
+  tap "usage-info-close"
+  clock settle
+  expect closed "usage-info-dialog"
+  tap "usage-info-paid"
+  clock settle
+  expect text "usage-info-title" == "유료 서비스 이용약관"
+  tap "usage-info-close"
+  clock settle
+  expect closed "usage-info-dialog"
+  tap "usage-info-privacy"
+  clock settle
+  expect text "usage-info-title" == "개인정보 처리방침"
+  tap "usage-info-close"
+  clock settle
+  expect closed "usage-info-dialog"
 
 test "plan notice lines and buttons stay inside the window at the largest text size (320 ko)"
   size 320x568
