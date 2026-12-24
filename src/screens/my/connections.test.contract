@@ -52,6 +52,7 @@ test "services the server disabled are hidden and the empty line shows"
   locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": false, "connected": false, "scopes": [], "gmailStatus": "DISABLED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer source codePlugins with {"loaded": true, "error": "", "items": []}
   at "/my/connections"
   clock data
   expect tree missing "connection-google-row"
@@ -1063,4 +1064,55 @@ test "the connected filter with a chip without a connected app says so"
   tap "connections-count"
   tap "connections-chip-files"
   expect text "connections-no-results" == "연결된 앱이 없어요"
+
+test "Code plugins are rows of the page, counted, filtered, searched and removed from their sheet"
+  locale "ko-KR"
+  answer source codePlugins with {"loaded": true, "error": "", "items": [{"id": "push-app", "name": "Push App", "description": "Push 기능", "kind": "tools", "installed": true, "enabled": true, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}, {"id": "pstack", "name": "pstack", "description": "더 깊게", "kind": "skill", "installed": false, "enabled": false, "ready": false, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}]}
+  answer source codePluginUninstall with {"ok": true, "error": ""}
+  at "/my/connections"
+  clock data
+  clock settle
+  expect text "connections-plugins" == "Code 플러그인"
+  expect text "plugin-push-app-on" == "켜짐"
+  expect text "plugin-pstack-install" == "설치"
+  expect text "connections-count" == "1개 연결됨"
+  tap "connections-chip-dev"
+  expect tree has "plugin-pstack-row"
+  expect tree missing "connection-notion-row"
+  tap "connections-chip-all"
+  tap "connections-count"
+  expect tree has "plugin-push-app-row"
+  expect tree missing "plugin-pstack-row"
+  tap "connections-count"
+  type "connections-search" "깊게"
+  expect tree has "plugin-pstack-row"
+  expect tree missing "plugin-push-app-row"
+  expect tree missing "connections-no-results"
+  tap "connections-search-close"
+  clock settle
+  tap "plugin-push-app-row"
+  clock settle
+  expect text "plugin-sheet-title" == "Push App"
+  tap "plugin-push-app-uninstall"
+  clock data
+  expect sent codePluginUninstall times == 1
+
+test "a plugin list error stays under its heading with a retry"
+  locale "ko-KR"
+  answer source codePlugins with {"loaded": true, "error": "플러그인을 불러오지 못했어요.", "items": []}
+  at "/my/connections"
+  clock data
+  clock settle
+  expect tree has "code-plugins-error"
+  expect tree has "code-plugins-retry"
+  expect tree has "connections-apps"
+
+test "no plugins leaves no plugin section"
+  locale "ko-KR"
+  answer source codePlugins with {"loaded": true, "error": "", "items": []}
+  at "/my/connections"
+  clock data
+  clock settle
+  expect tree missing "connections-plugins"
+  expect tree missing "code-plugins-error"
 

@@ -91,13 +91,15 @@ test "연결 opens the plugin list and install, enable, and disable post to code
   clock data
   expect text "code-plugins-title" == "플러그인"
   expect text "plugin-push-app-name" == "Push App"
-  expect text "plugin-push-app-status" == "켜짐"
-  expect text "plugin-pstack-status" == "설치 안 됨"
+  expect text "plugin-push-app-on" == "켜짐"
+  expect tree missing "plugin-pstack-on"
   expect text "plugin-pstack-install" == "설치"
   expect text "plugin-superpowers-enable" == "켜기"
   tap "plugin-pstack-install"
   clock data
   expect sent codePluginInstall times == 1
+  tap "plugin-push-app-on"
+  clock settle
   tap "plugin-push-app-disable"
   clock data
   expect sent codePluginDisable times == 1
@@ -115,7 +117,7 @@ test "a plugin that added permissions is approved from its re-approval sheet"
   tap "connect-code"
   clock settle
   clock data
-  expect text "plugin-pstack-reapprove" == "다시 승인이 필요해요"
+  expect text "plugin-pstack-reapprove" == "확인하기"
   expect tree missing "plugin-pstack-enable"
   tap "plugin-pstack-reapprove"
   clock data
@@ -127,7 +129,7 @@ test "a plugin that added permissions is approved from its re-approval sheet"
   expect sent codePluginEnable times == 1
   expect closed "code-plugin-reapprove-sheet"
   expect tree missing "plugin-pstack-reapprove"
-  expect text "plugin-pstack-status" == "켜짐"
+  expect text "plugin-pstack-on" == "켜짐"
 
 test "a failed re-approval keeps the sheet and shows the server message"
   locale "ko-KR"
@@ -174,7 +176,7 @@ test "GitHub: connecting shows the account and the repositories the user authori
   tap "connect-code"
   clock settle
   clock data
-  expect text "code-github-connect" == "GitHub 연결"
+  expect text "code-github-connect" == "연결"
   tap "code-github-connect"
   expect sent githubInstall times == 1
   answer source githubIntegration with {"loaded": true, "enabled": true, "connected": true, "accountLogin": "acme", "userAuthorized": true, "userLogin": "mona", "error": ""}
@@ -258,6 +260,8 @@ test "GitHub: disconnect asks, deletes, and returns to the connect action"
   tap "connect-code"
   clock settle
   clock data
+  tap "code-github-open"
+  clock settle
   tap "code-github-disconnect"
   clock settle
   expect tree has "code-github-disconnect-confirm"

@@ -729,6 +729,7 @@
   "connections.search.placeholder": "앱과 플러그인 검색",
   "connections.search.label": "앱과 플러그인 검색",
   "connections.noConnected": "연결된 앱이 없어요",
+  "connections.plugins": "Code 플러그인",
   "connections.noResults": "검색 결과가 없어요",
   "connections.pill.connect": "연결",
   "connections.pill.review": "확인하기",

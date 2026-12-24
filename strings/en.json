@@ -728,6 +728,7 @@
   "connections.search.placeholder": "Search apps and plugins",
   "connections.search.label": "Search apps and plugins",
   "connections.noConnected": "No connected apps",
+  "connections.plugins": "Code plugins",
   "connections.noResults": "No results",
   "connections.pill.connect": "Connect",
   "connections.pill.review": "Review",

@@ -4,6 +4,7 @@ use ConnectionRow, ConnectionRowView, connectionKind, connectionLine, connection
 use SheetBody from "../../../shared/components/sheet_body.contract"
 use SearchDock from "../../../shared/components/search_dock.contract"
 use keepWords from "../../../shared/components/text.contract"
+use PluginList, CodePlugins, pluginOn, pluginShows from "../../../shared/components/plugin_list.contract"
 use GitHubStatus, GitHubReply from "../../github/index.contract"
 use GoogleLinkReply, GoogleSyncReply, Reply, ConnectionGrant, ConnectionGrantUse, DriveConnection from "./shapes.contract"
 
@@ -49,6 +50,7 @@ component MyConnectionsScreen
   resource github = githubIntegration() as shape GitHubStatus else empty()
   resource notion = notionIntegration() as shape NotionConnection else empty()
   resource drive = driveIntegration() as shape DriveConnection else empty()
+  resource plugins = codePlugins() as shape CodePlugins else empty()
   resource page = exactPage() as shape ConnectionsPage
   mutation googleLinked as shape GoogleLinkReply then afterGoogleLinked
   mutation googleSynced as shape GoogleSyncReply then afterGoogleSynced
@@ -123,10 +125,10 @@ component MyConnectionsScreen
   derive githubPill = connectionPill(githubKind, github.connected)
   derive notionPill = connectionPill(notionKind, notion.connected)
   derive googleLine = googleKind == "busy" ? t("connections.importing") : googleKind == "partial" or googleKind == "unknown" ? google.status : googleKind == "importFailed" ? t("connections.importFailed") : connectionLine(googleKind)
-  derive googleRow = ConnectionRow(key="google", name=t("connections.consent.calendar.service"), description=t("connections.about.calendar"), line=googleLine, lineId=connectionLineId(googleKind), label=googlePill.label, tone=googlePill.tone, pillId=connectionPillId(googleKind, google.connected and googleState != "disconnected"), busy=googleKind == "busy")
-  derive driveRow = ConnectionRow(key="drive", name=t("connections.drive"), description=t("connections.about.drive"), line=connectionLine(driveKind), lineId=connectionLineId(driveKind), label=drivePill.label, tone=drivePill.tone, pillId=connectionPillId(driveKind, drive.connected), busy=driveKind == "busy")
-  derive githubRow = ConnectionRow(key="github", name="GitHub", description=t("connections.about.github"), line=connectionLine(githubKind), lineId=connectionLineId(githubKind), label=githubPill.label, tone=githubPill.tone, pillId=connectionPillId(githubKind, github.connected), busy=githubKind == "busy")
-  derive notionRow = ConnectionRow(key="notion", name="Notion", description=t("connections.about.notion"), line=connectionLine(notionKind), lineId=connectionLineId(notionKind), label=notionPill.label, tone=notionPill.tone, pillId=connectionPillId(notionKind, notion.connected), busy=notionKind == "busy")
+  derive googleRow = ConnectionRow(key="google", testId="connection-google", symbol="", name=t("connections.consent.calendar.service"), description=t("connections.about.calendar"), line=googleLine, lineId=connectionLineId(googleKind), label=googlePill.label, tone=googlePill.tone, pillId=connectionPillId(googleKind, google.connected and googleState != "disconnected"), busy=googleKind == "busy")
+  derive driveRow = ConnectionRow(key="drive", testId="connection-drive", symbol="", name=t("connections.drive"), description=t("connections.about.drive"), line=connectionLine(driveKind), lineId=connectionLineId(driveKind), label=drivePill.label, tone=drivePill.tone, pillId=connectionPillId(driveKind, drive.connected), busy=driveKind == "busy")
+  derive githubRow = ConnectionRow(key="github", testId="connection-github", symbol="", name="GitHub", description=t("connections.about.github"), line=connectionLine(githubKind), lineId=connectionLineId(githubKind), label=githubPill.label, tone=githubPill.tone, pillId=connectionPillId(githubKind, github.connected), busy=githubKind == "busy")
+  derive notionRow = ConnectionRow(key="notion", testId="connection-notion", symbol="", name="Notion", description=t("connections.about.notion"), line=connectionLine(notionKind), lineId=connectionLineId(notionKind), label=notionPill.label, tone=notionPill.tone, pillId=connectionPillId(notionKind, notion.connected), busy=notionKind == "busy")
   state chip = "all"
   state query = ""
   state searchOpen = false
@@ -134,17 +136,20 @@ component MyConnectionsScreen
   derive driveConnected = driveShown and not driveFailed and drive.connected
   derive githubConnected = githubShown and not githubFailed and github.connected
   derive notionConnected = notionShown and not notionFailed and notion.connected
-  derive connectedCount = (googleConnected ? 1 : 0) + (driveConnected ? 1 : 0) + (githubConnected ? 1 : 0) + (notionConnected ? 1 : 0)
+  derive connectedCount = (googleConnected ? 1 : 0) + (driveConnected ? 1 : 0) + (githubConnected ? 1 : 0) + (notionConnected ? 1 : 0) + plugins.items.filter(p => pluginOn(p)).length
+  derive pluginsShown = plugins.items.length > 0 or plugins.error != ""
+  derive devShown = githubShown or pluginsShown
+  derive pluginsVisible = (group == "all" or group == "dev") and plugins.items.filter(p => pluginShows(p, only, query)).length > 0
   derive productivityShown = googleShown or notionShown
-  derive group = (chip == "productivity" and productivityShown) or (chip == "files" and driveShown) or (chip == "dev" and githubShown) ? chip : "all"
+  derive group = (chip == "productivity" and productivityShown) or (chip == "files" and driveShown) or (chip == "dev" and devShown) ? chip : "all"
   derive googleVisible = connectionShows(googleShown, googleConnected, only, group, "productivity", query, googleRow)
   derive driveVisible = connectionShows(driveShown, driveConnected, only, group, "files", query, driveRow)
   derive githubVisible = connectionShows(githubShown, githubConnected, only, group, "dev", query, githubRow)
   derive notionVisible = connectionShows(notionShown, notionConnected, only, group, "productivity", query, notionRow)
-  task reportCount when active key=`${connectedCount}:${loading}`
+  task reportCount when active key=`${connectedCount}:${loading}:${current(plugins)}`
     after(1, tellCount)
   action tellCount
-    report(loading ? 0 : connectedCount, not loading)
+    report(loading ? 0 : connectedCount, not loading and current(plugins))
   action pickChip(value: string)
     chip = value
   action search(value: string)
@@ -162,6 +167,7 @@ component MyConnectionsScreen
   derive sheetMain = sheetRow.pillId == "connect" or sheetRow.pillId == "reconnect" or sheetRow.pillId == "consent-review"
   derive googleImportFailed = syncFailed and not syncReauth and not googleFailed and not googleConsentOld and not googleConsentKnown and not pending(googleLinked) and not pending(googleSynced)
   action reload
+    refresh plugins
     refresh google
     refresh github
     refresh notion
@@ -514,16 +520,17 @@ component MyConnectionsScreen
       if loading and not anyFailed
         column align-items="center" padding="40px 24px" display="flex" flex-direction="column" testId="connections-loading"
           progress aria-label=t("connections.loading")
-      else if not anyShown
+      else if not anyShown and not pluginsShown
         text t("connections.none") color="push.t3" class=b1 padding="16px 20px" testId="connections-none"
       else
         row role="group" aria-label=t("connections.chipsAria") gap=8 padding="12px 20px 4px" overflow-x="auto"
           for value in ["all", "productivity", "files", "dev"] key=value
-            if value == "all" or (value == "productivity" and productivityShown) or (value == "files" and driveShown) or (value == "dev" and githubShown)
+            if value == "all" or (value == "productivity" and productivityShown) or (value == "files" and driveShown) or (value == "dev" and devShown)
               button press=pickChip(value) aria-pressed=(group == value) appearance="none" flex-shrink=0 min-height=44 display="flex" align-items="center" padding=0 background-color="transparent" testId=`connections-chip-${value}`
                 text (value == "all" ? t("connections.chip.all") : value == "productivity" ? t("connections.chip.productivity") : value == "files" ? t("connections.chip.files") : t("connections.chip.dev")) class=c1 font-weight=700 white-space="nowrap" padding="8px 14px" border-radius=18 background-color=(group == value ? "push.t1" : "push.fill") color=(group == value ? "push.bg" : "push.t1")
         column display="flex" flex-direction="column" gap=28 padding="12px 20px 0"
-          text t("connections.apps") role="heading" aria-level=2 class=h3 color="push.t1" testId="connections-apps" margin-bottom=-8
+          if googleVisible or driveVisible or githubVisible or notionVisible
+            text t("connections.apps") role="heading" aria-level=2 class=h3 color="push.t1" testId="connections-apps" margin-bottom=-8
           if googleVisible
             ConnectionRowView(row=googleRow, press=pressGoogle, open=openGoogleSheet)
           if driveVisible
@@ -532,8 +539,9 @@ component MyConnectionsScreen
             ConnectionRowView(row=githubRow, press=pressGithub, open=openGithubSheet)
           if notionVisible
             ConnectionRowView(row=notionRow, press=pressNotion, open=openNotionSheet)
-          if not loading and not (googleVisible or driveVisible or githubVisible or notionVisible)
+          if not loading and current(plugins) and not (googleVisible or driveVisible or githubVisible or notionVisible or pluginsVisible)
             text (query.trim() == "" ? t("connections.noConnected") : t("connections.noResults")) color="push.t3" class=b1 testId="connections-no-results"
+        PluginList(scope=scope, shown=(group == "all" or group == "dev"), only=only, query=query, heading=t("connections.plugins"), emptyText="")
         column height="calc(var(--exact-safe-area-inset-bottom) + 72px)" flex-shrink=0 testId="connections-end"
       dialog id=`connection-sheet-${scope}` testId="connection-sheet" width="100%" box-sizing="border-box" cancel=closeSheet max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"
         SheetBody(title=sheetRow.name, description="", titleId="connection-sheet-title", testId="connection-sheet-body", gap=12, page=false, scrollBody=true, scrollTitle=true, closeId="", close=closeSheet, actionLabel="", action=closeSheet, actionId="", actionDisabled=false, secondaryLabel=t("common.close"), secondary=closeSheet, secondaryId="connection-sheet-close", secondaryDisabled=false, slimAction=false, actionTone="brand")
@@ -586,5 +594,5 @@ component MyConnectionsScreen
           text t("drive.disconnect.confirm")
         button commandfor=`drive-disconnect-${scope}` command="close" testId="drive-disconnect-cancel"
           text t("common.cancel")
-    if anyShown
+    if anyShown or pluginsShown
       SearchDock(value=query, input=search, focus=openSearch, lostFocus=closeSearch, open=searchOpen, placeholder=t("connections.search.placeholder"), label=t("connections.search.label"), testId="connections-search", clear=clearSearch, cancel=closeSearch)

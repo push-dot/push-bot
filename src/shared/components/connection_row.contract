@@ -7,6 +7,8 @@ shape ConnectionPill
 
 shape ConnectionRow
   key: string
+  testId: string
+  symbol: string
   name: string
   description: string
   line: string
@@ -37,16 +39,19 @@ component ConnectionRowView
     open: action
   view
     row display="flex" align-items="center" gap=12 flex-wrap="wrap"
-      button press=open appearance="none" flex-grow=1 flex-shrink=1 flex-basis="8rem" min-width=0 min-height=44 display="flex" align-items="center" gap=12 padding=0 background-color="transparent" text-align="left" aria-label=`${row.name}, ${row.label}, ${row.description} ${row.line}` testId=`connection-${row.key}-row`
+      button press=open appearance="none" flex-grow=1 flex-shrink=1 flex-basis="8rem" min-width=0 min-height=44 display="flex" align-items="center" gap=12 padding=0 background-color="transparent" text-align="left" aria-label=`${row.name}, ${row.label}, ${row.description} ${row.line}` testId=`${row.testId}-row`
         column width=44 height=44 border-radius=12 flex-shrink=0 display="flex" align-items="center" justify-content="center" background-color="push.fill" aria-hidden=true
-          text row.name.slice(0, 1) class=h3 color="push.t1" font-size="min(1.0625rem, 24px)" line-height="min(1.5rem, 30px)"
+          if row.symbol == ""
+            text row.name.slice(0, 1) class=h3 color="push.t1" font-size="min(1.0625rem, 24px)" line-height="min(1.5rem, 30px)"
+          else
+            image row.symbol color="push.t1" font-size="min(1.25rem, 24px)"
         column flex=1 min-width=0 display="flex" flex-direction="column" gap=2
-          text keepWords(row.name) class=b1 color="push.t1" testId=`connection-${row.key}-name`
-          text keepWords(row.description) class=c1 color="push.t3" line-clamp=2 testId=`connection-${row.key}-description`
+          text keepWords(row.name) class=b1 color="push.t1" testId=`${row.testId}-name`
+          text keepWords(row.description) class=c1 color="push.t3" line-clamp=2 testId=`${row.testId}-description`
           if row.line != ""
-            text keepWords(row.line) class=c1 color="push.t2" testId=`connection-${row.key}-${row.lineId}`
+            text keepWords(row.line) class=c1 color="push.t2" testId=`${row.testId}-${row.lineId}`
       if row.busy
         progress aria-label=t("connections.loading")
       if row.label != ""
-        button press=press disabled=row.busy appearance="none" flex-shrink=0 min-height=44 display="flex" align-items="center" justify-content="center" padding=0 background-color="transparent" aria-label=`${row.name} ${row.label}` testId=`connection-${row.key}-${row.pillId}`
+        button press=press disabled=row.busy appearance="none" flex-shrink=0 min-height=44 display="flex" align-items="center" justify-content="center" padding=0 background-color="transparent" aria-label=`${row.name} ${row.label}` testId=`${row.testId}-${row.pillId}`
           text row.label class=c1 font-weight=700 white-space="nowrap" padding="9px 14px" border-radius=18 background-color=(row.tone == "accent" ? "push.ac" : "push.fill") color=(row.tone == "accent" ? "push.onFill" : row.tone == "dim" ? "push.t3" : "push.t1")
