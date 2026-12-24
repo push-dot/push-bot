@@ -393,6 +393,9 @@ fn send_failure(language: &str, failure: &ApiFailure) -> (String, String) {
     if failure.code == "ATTACHMENT_IN_USE" {
         return (catalog_text(language, ATTACHMENT_IN_USE_MESSAGE, &[]), id);
     }
+    if failure.code == "CODE_UNAVAILABLE" {
+        return (catalog_text(language, "code.off", &[]), String::new());
+    }
     if failure.status == 413 {
         return (catalog_text(language, ATTACHMENTS_TOO_BIG, &[]), String::new());
     }
@@ -1140,12 +1143,7 @@ impl crate::app::flow::Flow for Thread {
                         slot.view.model_rejected = true;
                         self.fail_send(app, "", message, None)
                     } else {
-                        self.fail_send(
-                            app,
-                            &failure.code,
-                            failure_text(&app.language, &failure, SEND_FAILED),
-                            failure.user_message.clone(),
-                        )
+                        self.fail_send(app, &failure.code, send_failure(&app.language, &failure).0, failure.user_message.clone())
                     }
                 }
             },

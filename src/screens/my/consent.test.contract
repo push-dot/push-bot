@@ -1,10 +1,11 @@
 fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
-answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion" method GET with 404 {"error": {"code": "NOT_FOUND", "message": ""}}
-answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive" method GET with 404 {"error": {"code": "NOT_FOUND", "message": ""}}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion" method GET with 200 {"data": {"enabled": true, "connected": false, "needsReauth": false, "files": [], "pageIds": []}}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive" method GET with 200 {"data": {"enabled": true, "connected": false, "needsReauth": false, "files": [], "pageIds": []}}
 answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
 answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [], "careerDrafts": []}
 answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "PRO", "usage": "크레딧 42% 사용", "toneKey": "friendly", "accessKey": "AUTO", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": "2개"}
 answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [], "marketing": false, "conversationMemory": false, "memoryCoversSaved": false, "memoryConsentVersion": "", "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": []}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"limits": [], "blocked": null, "purchasedMicroCredits": 0}}
 
 test "calendar consent shows the full Korean text"
   locale "ko-KR"
@@ -569,3 +570,19 @@ test "with the server's address the connection agreement's privacy link opens no
   clock data
   expect tree missing "terms-document"
   expect tree has "consent-agree"
+
+test "the notion consent page of a service that is off shows one line"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion" method GET with 200 {"data": {"enabled": false, "connected": false, "needsReauth": false, "files": [], "pageIds": []}}
+  at "/my/connections/consent/notion"
+  clock data
+  expect text "off-line" == "지⁠금⁠은 쓸 수 없⁠어⁠요⁠."
+  expect tree missing "consent-agree"
+
+test "the drive consent page of a service that is off shows one line"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive" method GET with 200 {"data": {"enabled": false, "connected": false, "needsReauth": false, "files": [], "pageIds": []}}
+  at "/my/connections/consent/drive"
+  clock data
+  expect text "off-line" == "지⁠금⁠은 쓸 수 없⁠어⁠요⁠."
+  expect tree missing "consent-agree"

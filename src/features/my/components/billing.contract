@@ -254,6 +254,7 @@ fn creditsPriceText(builtIn: string, items: ItemDetails[], id: string, priceCase
 
 component MyUsage
   props
+    codeOn: bool
     scope: string
     back: action
     active: bool
@@ -405,7 +406,7 @@ component MyUsage
           column align-items="center" gap=8 padding="60px 24px" display="flex" flex-direction="column" testId="usage-empty"
             text t("billing.usage.empty") class=b1 color="push.t2" text-align="center"
             text t("billing.usage.emptyBody") class=b2 color="push.t3" text-align="center"
-        if (held or not failed(limits)) and shownLimits.limits.length > 0
+        if codeOn and (held or not failed(limits)) and shownLimits.limits.length > 0
           column margin="16px 20px 0 20px" padding="18px 16px" gap=12 background-color="push.bg2" class=radiusCard display="flex" flex-direction="column" testId="usage-limits"
             for row, i in shownLimits.limits key=row.limit
               column gap=6 display="flex" flex-direction="column"
@@ -488,6 +489,7 @@ fn cardAt(plans: MyPlans, i: number): MyPlanCard = match plans.cards.at(i) { cas
 
 component MyPlanCardView
   props
+    codeOn: bool
     p: MyPlanCard
     priceText: string
   view
@@ -498,7 +500,7 @@ component MyPlanCardView
         text p.key class=h3 color="push.t1" testId=`plan-name-${p.key}`
         text keepWords(priceText) flex-grow=1 flex-shrink=1 flex-basis="auto" min-width=0 text-align="right" font-weight=700 class=b2 color="push.t1" testId=`plan-price-${p.key}`
       column gap=4 display="flex" flex-direction="column"
-        for f, i in p.features key=f
+        for f, i in p.features.filter(f => codeOn or f != t("billing.features.code")) key=f
           row display="flex" align-items="center" gap=8
             image "symbol:checkmark" color="push.t1" font-size="0.875rem"
             text keepWords(f) color="push.t2" class=c1
@@ -507,6 +509,7 @@ component MyPlanCardView
 
 component MyPlan
   props
+    codeOn: bool
     scope: string
     back: action
   resource links = legalLinks() as shape LegalLinks else empty()
@@ -571,11 +574,11 @@ component MyPlan
             text keepWords(plans.header) class=h2 text-align="center" white-space="pre-line" padding="10px 24px 16px 24px" testId="plan-header"
             column padding="0 20px" gap=8 display="flex" flex-direction="column"
               MyCheckout(scope=scope, itemId=cardAt(plans, 0).itemId, plan=plans.plan, open=plans.open, disabled=(not cardAt(plans, 0).buyable), priceCase=ultraCase, label=cardAt(plans, 0).key, testId=`plan-${cardAt(plans, 0).key}`, done=reload, notify=notify, retryProducts=retryMissing)
-                MyPlanCardView(p=cardAt(plans, 0), priceText=planPriceText(cardAt(plans, 0).priceText, items, cardAt(plans, 0).itemId, ultraCase))
+                MyPlanCardView(codeOn=codeOn, p=cardAt(plans, 0), priceText=planPriceText(cardAt(plans, 0).priceText, items, cardAt(plans, 0).itemId, ultraCase))
               MyCheckout(scope=scope, itemId=cardAt(plans, 1).itemId, plan=plans.plan, open=plans.open, disabled=(not cardAt(plans, 1).buyable), priceCase=proCase, label=cardAt(plans, 1).key, testId=`plan-${cardAt(plans, 1).key}`, done=reload, notify=notify, retryProducts=retryMissing)
-                MyPlanCardView(p=cardAt(plans, 1), priceText=planPriceText(cardAt(plans, 1).priceText, items, cardAt(plans, 1).itemId, proCase))
+                MyPlanCardView(codeOn=codeOn, p=cardAt(plans, 1), priceText=planPriceText(cardAt(plans, 1).priceText, items, cardAt(plans, 1).itemId, proCase))
               MyCheckout(scope=scope, itemId=cardAt(plans, 2).itemId, plan=plans.plan, open=plans.open, disabled=(not cardAt(plans, 2).buyable), priceCase="fallback", label=cardAt(plans, 2).key, testId=`plan-${cardAt(plans, 2).key}`, done=reload, notify=notify, retryProducts=retryMissing)
-                MyPlanCardView(p=cardAt(plans, 2), priceText=planPriceText(cardAt(plans, 2).priceText, items, cardAt(plans, 2).itemId, "fallback"))
+                MyPlanCardView(codeOn=codeOn, p=cardAt(plans, 2), priceText=planPriceText(cardAt(plans, 2).priceText, items, cardAt(plans, 2).itemId, "fallback"))
             if pricesFailed
               column align-items="center" gap=8 padding="12px 20px 0 20px" display="flex" flex-direction="column"
                 text keepWords(t("billing.priceFailed")) color="push.t2" class=c1 testId="plan-price-failed"

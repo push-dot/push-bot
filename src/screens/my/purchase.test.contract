@@ -8,6 +8,8 @@ answer source meHome with {"name": "김푸시", "initial": "김", "role": "백�
 answer source meUsage with {"hasUsage": false, "buckets": [], "models": []}
 answer source meUsageCsv with {"ok": true, "path": "app:/cache/share/usage.csv", "name": "usage.csv", "errorTitle": "", "errorBody": ""}
 answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [], "marketing": false, "conversationMemory": false, "memoryCoversSaved": false, "memoryConsentVersion": "", "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": []}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"limits": [], "blocked": null, "purchasedMicroCredits": 0}}
+
 
 test "FREE: ULTRA로 업그레이드 buys ULTRA, push-be verifies it and the page shows ULTRA in use"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true, "source": null, "sourceBundleId": null}}

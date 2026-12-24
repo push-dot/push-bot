@@ -239,6 +239,7 @@ pub const RUST_SOURCES: &[&str] = &[
     "codeConsents",
     "codeModels",
     "codeLimits",
+    "codeFlag",
     "codeThread",
     "codeSend",
     "codeStop",

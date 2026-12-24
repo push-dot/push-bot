@@ -2,6 +2,8 @@ fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive" method GET with 404 {"error": {"code": "NOT_FOUND", "message": ""}}
 answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
 answer source notionIntegration with {"enabled": true, "connected": true, "needsReauth": false, "pageIds": ["p1"], "consentRequired": false, "consentVersion": "", "consentCurrent": false}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"limits": [], "blocked": null, "purchasedMicroCredits": 0}}
+
 
 test "pick a new page and import it"
   locale "ko-KR"
@@ -583,3 +585,10 @@ test "agreeing from the picker returns to a fresh search without OAuth"
   expect text "title-notion-pages" == "Notion 페이지"
   expect sent notionConnect times == 0
   expect sent notionSearch times == 2
+
+test "the notion page of a service that is off shows one line"
+  locale "ko-KR"
+  answer source notionIntegration with {"enabled": false, "connected": true, "needsReauth": false, "pageIds": [], "consentRequired": false, "consentVersion": "", "consentCurrent": false}
+  at "/my/connections/notion"
+  clock data
+  expect text "off-line" == "지⁠금⁠은 쓸 수 없⁠어⁠요⁠."

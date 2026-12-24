@@ -14,6 +14,8 @@ answer source codeLimits with {"limits": [], "blocked": null, "purchasedCredits"
 answer source getDetails with []
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/publish" method GET with 404 {"error": {"code": "NO_PUBLISH", "message": "none"}}
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions" method GET with 200 {"data": []}
+answer source codeFlag with {"known": true, "enabled": true}
+
 
 test "a USED five-hour block puts text 5 where the composer stands"
   locale "ko-KR"

@@ -6,6 +6,8 @@ use GitHubStatus, GitHubRepos, githubUserLine from "./github.contract"
 
 component GitHubSheet
   props
+    off: bool
+    about: string
     testId: string
     bodyId: string
     titleId: string
@@ -34,35 +36,38 @@ component GitHubSheet
           button press=retry disabled=busy appearance="none" min-height=56 border-radius=28 background-color="push.ac" testId=`${testId}-sheet-retry`
             text t("common.retry") class=b1 font-weight=700 color="push.onFill"
         else
-          text keepWords(t("connections.about.github")) class=b2 color="push.t2"
+          text keepWords(about) class=b2 color="push.t2"
           if github.connected
             text keepWords(github.accountLogin != "" ? t("common.connectedWith", login=github.accountLogin) : t("common.connected")) class=c1 color="push.t3" testId=`${testId}-status`
-          if showConnect
-            button press=connect disabled=busy appearance="none" min-height=56 border-radius=28 background-color="push.ac" testId=`${testId}-sheet-connect`
-              text t("connections.pill.connect") class=b1 font-weight=700 color="push.onFill"
-          else if not github.userAuthorized
-            button press=authorize disabled=busy appearance="none" min-height=56 border-radius=28 background-color="push.ac" testId=`${testId}-sheet-authorize`
-              text t("github.authorize") class=b1 font-weight=700 color="push.onFill"
-          if github.connected and not github.userAuthorized
-            text t("github.reposNeedAuth") class=c1 color="push.t3" testId=`${testId}-need-auth`
-          if github.connected and github.userAuthorized
-            if userLine != ""
-              text keepWords(userLine) class=c1 color="push.t3" testId=`${testId}-user`
-            column display="flex" flex-direction="column" gap=4 testId=`${testId}-repos`
-              if not reposCurrent
-                progress aria-label=t("github.reposLoading")
-              else if repos.error != ""
-                text repos.error class=c1 color="push.t3" testId=`${testId}-repos-error`
-                button press=reloadRepos testId=`${testId}-repos-retry` padding="8px 16px" background-color="push.fill" class=radiusPill
-                  text t("common.retry") class=c1 font-weight=700
-              else if repos.items.length == 0
-                text t("github.reposEmpty") class=c1 color="push.t3" testId=`${testId}-repos-empty`
-              else
-                for repo in repos.items key=repo.fullName
-                  row display="flex" align-items="center" gap=8 testId=`${testId}-repo-${repo.fullName}`
-                    text repo.fullName flex=1 min-width=0 overflow-wrap="anywhere" class=c1 color="push.t1"
-                    if repo.isPrivate
-                      text t("github.private") flex-shrink=0 white-space="nowrap" class=c1 color="push.t3" testId=`${testId}-repo-private-${repo.fullName}`
+          if off
+            text keepWords(t("connections.offHere")) class=c1 color="push.t2" testId=`${testId}-sheet-line`
+          else
+            if showConnect
+              button press=connect disabled=busy appearance="none" min-height=56 border-radius=28 background-color="push.ac" testId=`${testId}-sheet-connect`
+                text t("connections.pill.connect") class=b1 font-weight=700 color="push.onFill"
+            else if not github.userAuthorized
+              button press=authorize disabled=busy appearance="none" min-height=56 border-radius=28 background-color="push.ac" testId=`${testId}-sheet-authorize`
+                text t("github.authorize") class=b1 font-weight=700 color="push.onFill"
+            if github.connected and not github.userAuthorized
+              text t("github.reposNeedAuth") class=c1 color="push.t3" testId=`${testId}-need-auth`
+            if github.connected and github.userAuthorized
+              if userLine != ""
+                text keepWords(userLine) class=c1 color="push.t3" testId=`${testId}-user`
+              column display="flex" flex-direction="column" gap=4 testId=`${testId}-repos`
+                if not reposCurrent
+                  progress aria-label=t("github.reposLoading")
+                else if repos.error != ""
+                  text repos.error class=c1 color="push.t3" testId=`${testId}-repos-error`
+                  button press=reloadRepos testId=`${testId}-repos-retry` padding="8px 16px" background-color="push.fill" class=radiusPill
+                    text t("common.retry") class=c1 font-weight=700
+                else if repos.items.length == 0
+                  text t("github.reposEmpty") class=c1 color="push.t3" testId=`${testId}-repos-empty`
+                else
+                  for repo in repos.items key=repo.fullName
+                    row display="flex" align-items="center" gap=8 testId=`${testId}-repo-${repo.fullName}`
+                      text repo.fullName flex=1 min-width=0 overflow-wrap="anywhere" class=c1 color="push.t1"
+                      if repo.isPrivate
+                        text t("github.private") flex-shrink=0 white-space="nowrap" class=c1 color="push.t3" testId=`${testId}-repo-private-${repo.fullName}`
           if github.connected
             button press=disconnect disabled=busy appearance="none" min-height=44 border-radius=22 background-color="push.fill" testId=`${testId}-disconnect`
               text t("connections.disconnect") class=c1 font-weight=700 color="push.red"

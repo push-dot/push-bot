@@ -26,7 +26,7 @@ pub use session::Desk;
 use session::{list_view_counted, ActionDecision, DeleteSession, PublishAction, Retry, Send, Stop, Thread};
 pub use upload::{CancelReading, DropPicked, ReadingProgress, Upload};
 
-pub const SOURCES: [&str; 27] = [
+pub const SOURCES: [&str; 28] = [
     "codePlugins",
     "codePluginInstall",
     "codePluginEnable",
@@ -36,6 +36,7 @@ pub const SOURCES: [&str; 27] = [
     "codeConsents",
     "codeModels",
     "codeLimits",
+    "codeFlag",
     "codeThread",
     "codeSend",
     "codeStop",
@@ -379,6 +380,14 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
                 code_limits_value(&app.language, zone, now.max(at), got.remove(0))
             }))
         }
+        "codeFlag" => flow(Steps::new(vec![get_code_limits()], |_, _, _, mut got| {
+            let body = got.remove(0)?.unwrap_or_default();
+            Ok(shapes::CodeFlag {
+                known: true,
+                enabled: body.get("codeEnabled").and_then(serde_json::Value::as_bool) != Some(false),
+            }
+            .to_value())
+        })),
         "codeThread" => owned(Thread::new(&id)),
         "codeSend" => {
             let ids = text_list(args, 3);

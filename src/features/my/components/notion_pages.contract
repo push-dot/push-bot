@@ -1,3 +1,4 @@
+use OffLine from "../../../shared/components/off_line.contract"
 use b1, b2, c1, c2, h3, headerEdge, radiusCard, radiusPill from "../../../theme/tokens.contract"
 use Toast from "../../../shared/components/toast.contract"
 use Reply, ConnectionGrant, ConnectionGrantUse from "./shapes.contract"
@@ -468,60 +469,64 @@ component NotionPagesScreen
     toast = ""
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" accent-color="push.ac"
-      if toast != ""
-        Toast(message=toast, dismiss=hideToast, seq=0)
-      row align-items="center" gap=8 height=52 margin="8px 20px" padding="0 16px" border-radius=26 background-color="push.fill" box-sizing="border-box"
-        image "symbol:search" font-size=17 color="push.t3" aria-hidden=true
-        input id="notion-search" type="search" value=text input=editSearch placeholder=t("notion.searchPlaceholder") aria-label=t("notion.searchPlaceholder") maxlength=200 testId="notion-search" flex=1 min-width=0 border="none" background-color="transparent" class=b1 color="push.t1"
-      if reconnect and reconnectMessage != ""
-        row display="flex" align-items="center" gap=8 margin="0 20px 8px" padding="10px 12px" background-color="push.fill" class=radiusCard
-          text reconnectMessage class=c1 color="push.t2" flex=1 min-width=0 testId="notion-reconnect-message"
-          button press=reconnectNow disabled=pending(linked) testId="notion-reconnect" padding="8px 12px" background-color="push.fill2" border-radius=16 flex-shrink=0
-            text t("connections.reconnect") class=c1 font-weight=700 color="push.t1"
-      if failed or searchFailure
-        column flex=1 align-items="center" justify-content="center" gap=12 padding="40px 24px"
-          text (searchFailure ? t("my.notion.searchFailed") : errorText) class=b1 color="push.t2" text-align="center" testId="notion-search-error"
-          if consentReview
-            button press=openConsent testId="notion-consent-review" padding="8px 16px" background-color="push.fill" border-radius=16
-              text t("connections.consentReview") class=c1 font-weight=700 color="push.t1"
-          else if toConnections
-            button press=backToConnections testId="notion-back-connections" padding="8px 16px" background-color="push.fill" border-radius=16
-              text t("notion.backToConnections") class=c1 font-weight=700 color="push.t1"
-          else if not consentRequired
-            button press=retry testId="notion-search-retry" padding="8px 16px" background-color="push.fill" border-radius=16
-              text t("common.retry") class=c1 font-weight=700 color="push.t1"
-      else if not loaded
-        column flex=1 align-items="center" justify-content="center" padding="40px 24px" testId="notion-loading"
-          progress aria-label=t("common.loading")
-      else if rows.length == 0
-        if q == ""
-          column flex=1 align-items="center" justify-content="center" gap=12 padding="40px 24px" testId="notion-empty-pages"
-            text t("notion.noPages") class=b1 color="push.t2" text-align="center"
-            text t("notion.noPagesBody") class=c1 color="push.t3" text-align="center"
-            button press=reconnectNow disabled=pending(linked) testId="notion-empty-reconnect" padding="8px 16px" background-color="push.fill" border-radius=16
-              text t("connections.reconnect") class=c1 font-weight=700 color="push.t1"
-        else
-          column flex=1 align-items="center" justify-content="center" gap=12 padding="40px 24px" testId="notion-empty-results"
-            text t("notion.noResults") class=b1 color="push.t2" text-align="center"
+      if current(integration) and not failed(integration) and not integration.enabled
+        OffLine()
       else
-        list hatch="edge-ground" id="notion-pages" virtualized=true appearance="none" flex=1 min-height=0 estimated-item-height=76 class=headerEdge testId="notion-pages" reachend=loadMore
-          for r in rows key=r.id
-            NotionPageRowView(r=r, scope=scope, checked=checked.includes(r.id), disabled=(limitReached and not checked.includes(r.id)), imported=(r.sourceId != ""), importing=(importing == r.id), failed=(importing != r.id and resultFor(results, r.id).pageId != "" and not resultFor(results, r.id).ok), failedText=(resultFor(results, r.id).error == t("connections.consentRequired") ? t("connections.consentRequired") : resultFor(results, r.id).error == t("connections.consentNeeded") ? t("connections.consentNeeded") : ""), toggle=toggle(r.id, r.key), retry=retryImport(r.id), reimport=reimport(r.id), askDelete=askDelete(r.id))
-          if pending(found) and loaded
-            text t("common.loading") role="status" class=c1 color="push.t3" padding=12 testId="notion-paging"
-          if limitReached
-            text t("notion.limitReached") class=c1 color="push.t3" padding="12px 20px" testId="notion-limit"
-      if consentReview and not failed
-        row display="flex" align-items="center" gap=8 margin="0 20px 8px" padding="10px 12px" background-color="push.fill" class=radiusCard
-          text t("connections.consentNeeded") class=c1 color="push.t2" flex=1 min-width=0 testId="notion-consent-needed"
-          button press=openConsent testId="notion-consent-review" padding="8px 12px" background-color="push.fill2" border-radius=16 flex-shrink=0
-            text t("connections.consentReview") class=c1 font-weight=700 color="push.t1"
-      row display="flex" align-items="center" padding="12px 20px" background-color="push.bg"
-        button press=importPicked disabled=(not canImport) testId="notion-import" display="flex" align-items="center" justify-content="center" min-height=52 flex=1 class=radiusCard background-color="push.ac" opacity=(canImport ? 1 : 0.4)
-          text t("notion.importCount", count=toImportIds.length) class=b1 font-weight=700 color="push.onFill"
-      dialog id=`notion-delete-${scope}` role="alertdialog" aria-label=t("notion.deleteTitle")
-        text t("notion.deleteBody") testId="notion-delete-body"
-        button press=confirmDelete destructive=true commandfor=`notion-delete-${scope}` command="close" testId="notion-delete-confirm"
-          text t("notion.deleteConfirm")
-        button commandfor=`notion-delete-${scope}` command="close" testId="notion-delete-cancel"
-          text t("common.cancel")
+        column flex=1 min-height=0 display="flex" flex-direction="column"
+          if toast != ""
+            Toast(message=toast, dismiss=hideToast, seq=0)
+          row align-items="center" gap=8 height=52 margin="8px 20px" padding="0 16px" border-radius=26 background-color="push.fill" box-sizing="border-box"
+            image "symbol:search" font-size=17 color="push.t3" aria-hidden=true
+            input id="notion-search" type="search" value=text input=editSearch placeholder=t("notion.searchPlaceholder") aria-label=t("notion.searchPlaceholder") maxlength=200 testId="notion-search" flex=1 min-width=0 border="none" background-color="transparent" class=b1 color="push.t1"
+          if reconnect and reconnectMessage != ""
+            row display="flex" align-items="center" gap=8 margin="0 20px 8px" padding="10px 12px" background-color="push.fill" class=radiusCard
+              text reconnectMessage class=c1 color="push.t2" flex=1 min-width=0 testId="notion-reconnect-message"
+              button press=reconnectNow disabled=pending(linked) testId="notion-reconnect" padding="8px 12px" background-color="push.fill2" border-radius=16 flex-shrink=0
+                text t("connections.reconnect") class=c1 font-weight=700 color="push.t1"
+          if failed or searchFailure
+            column flex=1 align-items="center" justify-content="center" gap=12 padding="40px 24px"
+              text (searchFailure ? t("my.notion.searchFailed") : errorText) class=b1 color="push.t2" text-align="center" testId="notion-search-error"
+              if consentReview
+                button press=openConsent testId="notion-consent-review" padding="8px 16px" background-color="push.fill" border-radius=16
+                  text t("connections.consentReview") class=c1 font-weight=700 color="push.t1"
+              else if toConnections
+                button press=backToConnections testId="notion-back-connections" padding="8px 16px" background-color="push.fill" border-radius=16
+                  text t("notion.backToConnections") class=c1 font-weight=700 color="push.t1"
+              else if not consentRequired
+                button press=retry testId="notion-search-retry" padding="8px 16px" background-color="push.fill" border-radius=16
+                  text t("common.retry") class=c1 font-weight=700 color="push.t1"
+          else if not loaded
+            column flex=1 align-items="center" justify-content="center" padding="40px 24px" testId="notion-loading"
+              progress aria-label=t("common.loading")
+          else if rows.length == 0
+            if q == ""
+              column flex=1 align-items="center" justify-content="center" gap=12 padding="40px 24px" testId="notion-empty-pages"
+                text t("notion.noPages") class=b1 color="push.t2" text-align="center"
+                text t("notion.noPagesBody") class=c1 color="push.t3" text-align="center"
+                button press=reconnectNow disabled=pending(linked) testId="notion-empty-reconnect" padding="8px 16px" background-color="push.fill" border-radius=16
+                  text t("connections.reconnect") class=c1 font-weight=700 color="push.t1"
+            else
+              column flex=1 align-items="center" justify-content="center" gap=12 padding="40px 24px" testId="notion-empty-results"
+                text t("notion.noResults") class=b1 color="push.t2" text-align="center"
+          else
+            list hatch="edge-ground" id="notion-pages" virtualized=true appearance="none" flex=1 min-height=0 estimated-item-height=76 class=headerEdge testId="notion-pages" reachend=loadMore
+              for r in rows key=r.id
+                NotionPageRowView(r=r, scope=scope, checked=checked.includes(r.id), disabled=(limitReached and not checked.includes(r.id)), imported=(r.sourceId != ""), importing=(importing == r.id), failed=(importing != r.id and resultFor(results, r.id).pageId != "" and not resultFor(results, r.id).ok), failedText=(resultFor(results, r.id).error == t("connections.consentRequired") ? t("connections.consentRequired") : resultFor(results, r.id).error == t("connections.consentNeeded") ? t("connections.consentNeeded") : ""), toggle=toggle(r.id, r.key), retry=retryImport(r.id), reimport=reimport(r.id), askDelete=askDelete(r.id))
+              if pending(found) and loaded
+                text t("common.loading") role="status" class=c1 color="push.t3" padding=12 testId="notion-paging"
+              if limitReached
+                text t("notion.limitReached") class=c1 color="push.t3" padding="12px 20px" testId="notion-limit"
+          if consentReview and not failed
+            row display="flex" align-items="center" gap=8 margin="0 20px 8px" padding="10px 12px" background-color="push.fill" class=radiusCard
+              text t("connections.consentNeeded") class=c1 color="push.t2" flex=1 min-width=0 testId="notion-consent-needed"
+              button press=openConsent testId="notion-consent-review" padding="8px 12px" background-color="push.fill2" border-radius=16 flex-shrink=0
+                text t("connections.consentReview") class=c1 font-weight=700 color="push.t1"
+          row display="flex" align-items="center" padding="12px 20px" background-color="push.bg"
+            button press=importPicked disabled=(not canImport) testId="notion-import" display="flex" align-items="center" justify-content="center" min-height=52 flex=1 class=radiusCard background-color="push.ac" opacity=(canImport ? 1 : 0.4)
+              text t("notion.importCount", count=toImportIds.length) class=b1 font-weight=700 color="push.onFill"
+          dialog id=`notion-delete-${scope}` role="alertdialog" aria-label=t("notion.deleteTitle")
+            text t("notion.deleteBody") testId="notion-delete-body"
+            button press=confirmDelete destructive=true commandfor=`notion-delete-${scope}` command="close" testId="notion-delete-confirm"
+              text t("notion.deleteConfirm")
+            button commandfor=`notion-delete-${scope}` command="close" testId="notion-delete-cancel"
+              text t("common.cancel")

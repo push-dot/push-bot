@@ -31,6 +31,7 @@ answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "�
 answer source meProfiles with {"items": [{"id": "base", "name": "김푸시", "initial": "김", "role": "백엔드 개발자", "detail": "3년차", "kind": "base"}]}
 answer source meSetTalk with {"ok": true, "error": ""}
 answer source vaultList with {"loaded": true, "failed": false, "secrets": [], "sites": []}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"limits": [], "blocked": null, "purchasedMicroCredits": 0}}
 
 test "the 마이 tab shows the account card, usage and subscription"
   locale "ko-KR"
@@ -62,6 +63,7 @@ test "the 마이 tab shows the account card, usage and subscription"
   expect tree has "my-invite-button"
   expect tree missing "my-name"
   expect tree missing "my-settings"
+
 test "open source licenses are reachable from my and name the MPL and IJG crates"
   locale "ko-KR"
   tap "tab-my"
@@ -75,6 +77,7 @@ test "open source licenses are reachable from my and name the MPL and IJG crates
   expect text "terms-title" == "오⁠픈⁠소⁠스 라⁠이⁠선⁠스"
   expect text "terms-block-1" == "jpeg-encoder 0.7.1: This software is based in part on the work of the Independent JPEG Group."
   expect text "terms-block-2" == "cssparser 0.38.0, dtoa-short 0.3.5 (MPL-2.0): https://github.com/servo/rust-cssparser https://github.com/servo/rust-cssparser/tree/main/dtoa-short"
+
 test "usage shows the percent, the bar and the per-Bot split"
   locale "ko-KR"
   tap "tab-my"
@@ -522,6 +525,7 @@ test "delete: a refused delete keeps the page and says why"
   clock data
   expect tree has "delete-error"
   expect tree missing "title-signed-out"
+
 test "home: the usage line is read again after the tab comes back"
   locale "ko-KR"
   tap "tab-my"
@@ -535,6 +539,7 @@ test "home: the usage line is read again after the tab comes back"
   clock data
   expect text "my-usage" == "크레딧 10% 사용"
   expect text "my-tone" == "말투그대로"
+
 test "profile hub: an empty profile says so and the switch and applications stay"
   locale "ko-KR"
   answer source meProfiles with {"items": []}
@@ -546,6 +551,7 @@ test "profile hub: an empty profile says so and the switch and applications stay
   expect tree missing "my-profile"
   expect tree has "my-profile-public"
   expect text "my-applications" == "지원 내역"
+
 test "profile hub: a failed profile read can be retried without hiding the rest"
   fail source meProfiles
   tap "tab-my"
@@ -558,6 +564,7 @@ test "profile hub: a failed profile read can be retried without hiding the rest"
   answer source meProfiles with {"items": [{"id": "base", "name": "김푸시", "initial": "김", "role": "백엔드 개발자", "detail": "3년차", "kind": "base"}]}
   clock data
   expect text "profile-list-name" == "김푸시"
+
 test "profile hub: each profile is its own card and the base card opens that profile"
   locale "ko-KR"
   answer source meProfiles with {"items": [{"id": "base", "name": "김푸시", "initial": "김", "role": "백엔드 개발자", "detail": "3년차", "kind": "base"}, {"id": "doc-resume", "name": "이력서 v3", "initial": "이", "role": "토스 · 서버 개발자", "detail": "", "kind": "document"}, {"id": "doc-intro", "name": "경력 소개", "initial": "경", "role": "당근 · 백엔드 엔지니어 외 1곳", "detail": "", "kind": "document"}]}
@@ -577,6 +584,7 @@ test "profile hub: each profile is its own card and the base card opens that pro
   clock data
   expect text "profile-name" == "김푸시"
   expect text "title-my-profile" == "기본 프로필"
+
 test "profile: sections open from the profile and a career is edited and saved"
   locale "ko-KR"
   tap "tab-my"
@@ -652,6 +660,7 @@ test "legal sheets show one document each, with the business lines under the pol
   tap "my-notice-close"
   clock settle
   expect closed "my-notice-dialog"
+
 test "home: a failed read says so and retries"
   fail source meHome
   tap "tab-my"
@@ -661,6 +670,7 @@ test "home: a failed read says so and retries"
   answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "PRO", "usage": "크레딧 42% 사용", "toneKey": "friendly", "accessKey": "AUTO", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": "2개"}
   clock data
   expect text "my-account-name" == "김푸시"
+
 test "usage: a failed read says so and retries"
   fail source meBilling
   tap "tab-my"
@@ -710,6 +720,7 @@ test "notifications: a refused Bot switch says why"
   type "notify-bot" "false"
   clock data
   expect tree has "notifications-error"
+
 test "profile: 내보내기 downloads the profile PDF for the share sheet, and a failed one says why"
   locale "ko-KR"
   answer source saveFile with {"ok": false, "path": "", "name": "김푸시.pdf", "errorTitle": "", "errorBody": "파일을 공유하지 못했어요. 잠시 뒤에 다시 해 주세요."}
@@ -751,6 +762,7 @@ test "home: tone and theme rows, and the theme page checks the chosen one"
   clock settle
   expect text "my-theme" == "테마다크"
   expect state theme == "dark"
+
 test "account: the marketing switch answers with a toast naming the day"
   locale "ko-KR"
   tap "tab-my"
@@ -762,6 +774,7 @@ test "account: the marketing switch answers with a toast naming the day"
   type "account-marketing" "true"
   clock data
   expect text "toast" == "2026년 11월 9일, Push 혜택·이벤트 알림을 받기로 했어요"
+
 test "account: a refused marketing switch says so in a toast"
   answer source meSetMarketing with {"ok": false, "error": "알림 설정을 바꾸지 못했어요", "message": ""}
   tap "tab-my"
@@ -772,6 +785,7 @@ test "account: a refused marketing switch says so in a toast"
   type "account-marketing" "true"
   clock data
   expect text "toast" == "알림 설정을 바꾸지 못했어요"
+
 test "home: turning memory off asks first and sends only the flag"
   locale "ko-KR"
   answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"conversationMemory":true,"memoryCoversSaved":true,"memoryConsentVersion":"2.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
@@ -791,6 +805,7 @@ test "home: turning memory off asks first and sends only the flag"
   expect sent meSetConversationMemory.0 == false
   expect sent meSetConversationMemory.1 == ""
   expect text "my-memory-sub" == "새⁠로 기⁠억⁠하⁠지 않⁠아⁠요⁠. 저⁠장⁠된 기⁠억⁠은 직⁠접 지⁠울 때⁠까⁠지 남⁠아 있⁠어⁠요⁠."
+
 test "home: turning memory on shows the full text and sends its version"
   locale "ko-KR"
   answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"conversationMemory":false,"memoryCoversSaved":true,"memoryConsentVersion":"2.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
@@ -813,6 +828,7 @@ test "home: turning memory on shows the full text and sends its version"
   expect sent meSetConversationMemory.0 == true
   expect sent meSetConversationMemory.1 == "2.0"
   expect text "my-memory-sub" == "Bot⁠이 대⁠화⁠한 내⁠용⁠을 기⁠억⁠하⁠고 다⁠음 답⁠변⁠에 써⁠요⁠."
+
 test "home: without saved memories the shorter text is shown and 1.1 is sent"
   locale "ko-KR"
   answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"conversationMemory":false,"memoryCoversSaved":false,"memoryConsentVersion":"1.1","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
@@ -830,6 +846,7 @@ test "home: without saved memories the shorter text is shown and 1.1 is sent"
   expect sent meSetConversationMemory.0 == true
   expect sent meSetConversationMemory.1 == "1.1"
   expect text "my-memory-sub" == "Push⁠가 채⁠팅⁠에⁠서 메⁠모⁠리⁠를 만⁠들⁠도⁠록 허⁠용⁠해⁠요"
+
 test "home: a missing consent version sends no version"
   locale "ko-KR"
   answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"conversationMemory":false,"memoryCoversSaved":false,"memoryConsentVersion":"","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
@@ -844,6 +861,7 @@ test "home: a missing consent version sends no version"
   clock settle
   expect sent meSetConversationMemory.0 == true
   expect sent meSetConversationMemory.1 == ""
+
 test "home: the memory confirmations are in English"
   locale "en-US"
   answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"conversationMemory":false,"memoryCoversSaved":true,"memoryConsentVersion":"2.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
@@ -866,6 +884,7 @@ test "home: the memory confirmations are in English"
   expect text "memory-off-title" == "Turn off memory?"
   expect text "memory-off-body" == "Chat memory, which Bot uses to look up past chats, is deleted right away and can't be restored. Memories Bot saved stay until you delete them, but Bot won't use them. Your chats stay as they are."
   expect text "memory-off-confirm" == "Turn off"
+
 test "home: the memory off confirmation fits a narrow screen at the largest text size"
   size 320x568
   prefer root-font-size "53"
@@ -888,6 +907,7 @@ test "home: the memory off confirmation fits a narrow screen at the largest text
   expect layout "memory-off-cancel" left >= layout "root" left
   expect layout "memory-off-cancel" right <= layout "root" right
   expect layout "memory-off-cancel" bottom <= layout "root" bottom
+
 test "home: the memory on confirmation fits a narrow screen at the largest text size"
   size 320x568
   prefer root-font-size "53"
@@ -910,6 +930,7 @@ test "home: the memory on confirmation fits a narrow screen at the largest text 
   expect layout "memory-on-cancel" left >= layout "root" left
   expect layout "memory-on-cancel" right <= layout "root" right
   expect layout "memory-on-cancel" bottom <= layout "root" bottom
+
 test "home: cancel and back from the memory confirmations send nothing"
   locale "ko-KR"
   answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"conversationMemory":true,"memoryCoversSaved":true,"memoryConsentVersion":"2.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
@@ -940,6 +961,7 @@ test "home: cancel and back from the memory confirmations send nothing"
   clock settle
   expect closed "memory-on-dialog"
   expect sent meSetConversationMemory times == 0
+
 test "home: a failed memory switch keeps the old state and shows the error"
   locale "ko-KR"
   answer source meSetConversationMemory with {"ok": false, "error": "동의를 바꾸지 못했어요"}
@@ -954,6 +976,7 @@ test "home: a failed memory switch keeps the old state and shows the error"
   expect text "my-memory-sub" == "Push⁠가 채⁠팅⁠에⁠서 메⁠모⁠리⁠를 만⁠들⁠도⁠록 허⁠용⁠해⁠요"
   expect sent meSetConversationMemory.0 == true
   expect sent meSetConversationMemory.1 == "1.1"
+
 test "home: a version the app did not show does not switch memory on"
   locale "ko-KR"
   answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"conversationMemory":false,"memoryCoversSaved":true,"memoryConsentVersion":"3.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
@@ -966,6 +989,7 @@ test "home: a version the app did not show does not switch memory on"
   expect sent meSetConversationMemory times == 0
   expect text "toast" == "동의를 바꾸지 못했어요"
   expect text "my-memory-sub" == "새⁠로 기⁠억⁠하⁠지 않⁠아⁠요⁠. 저⁠장⁠된 기⁠억⁠은 직⁠접 지⁠울 때⁠까⁠지 남⁠아 있⁠어⁠요⁠."
+
 test "home: a consent version for another text does not switch memory on"
   locale "ko-KR"
   answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"conversationMemory":false,"memoryCoversSaved":true,"memoryConsentVersion":"1.1","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
@@ -977,6 +1001,7 @@ test "home: a consent version for another text does not switch memory on"
   clock data
   expect sent meSetConversationMemory times == 0
   expect text "toast" == "동의를 바꾸지 못했어요"
+
 test "home: the saved memories row opens with the switch off"
   locale "ko-KR"
   answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"conversationMemory":false,"memoryCoversSaved":true,"memoryConsentVersion":"2.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
@@ -987,6 +1012,7 @@ test "home: the saved memories row opens with the switch off"
   clock settle
   clock data
   expect tree has "memory-topics-title"
+
 test "home: the saved memories row opens with the switch on"
   locale "ko-KR"
   answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"conversationMemory":true,"memoryCoversSaved":true,"memoryConsentVersion":"2.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
@@ -997,6 +1023,7 @@ test "home: the saved memories row opens with the switch on"
   clock settle
   clock data
   expect tree has "memory-topics-title"
+
 test "language opens the system settings and does not write a locale"
   tap "tab-my"
   clock data
@@ -1004,6 +1031,7 @@ test "language opens the system settings and does not write a locale"
   clock data
   expect sent meSetTalk times == 0
   expect tree has "title-my"
+
 test "notifications: 알림 허용 and turning Bot 알림 on ask while undecided"
   locale "ko-KR"
   answer source pushPermissionState with {"available": true, "state": "prompt"}
@@ -1030,6 +1058,7 @@ test "notifications: 알림 허용 and turning Bot 알림 on ask while undecided
   expect text "notify-product" == "true"
   expect text "toast" == "2026년 12월 21일, 광고성 정보 수신에 동의했어요"
   expect text "notify-product-sub" == "새로운 기능이 생기면 먼저 알림을 받아요"
+
 test "notifications: 알림 허용 is always there, and a denied Bot switch asks for nothing"
   locale "ko-KR"
   answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [{"key": "notifyAiDone", "label": "Bot 작업 완료", "sub": "", "on": false}], "marketing": false, "conversationMemory": false, "memoryCoversSaved": false, "memoryConsentVersion": "", "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": []}
@@ -1050,6 +1079,7 @@ test "notifications: 알림 허용 is always there, and a denied Bot switch asks
   expect sent subscribePush times == 0
   expect sent meSetNotify times == 0
   expect tree has "notify-open-settings"
+
 test "notifications: product updates reads the server marketing consent"
   answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [{"key": "notifyAiDone", "label": "Bot 작업 완료", "sub": "", "on": false}], "marketing": true, "conversationMemory": false, "memoryCoversSaved": false, "memoryConsentVersion": "", "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": []}
   tap "tab-my"
@@ -1058,6 +1088,7 @@ test "notifications: product updates reads the server marketing consent"
   clock settle
   clock data
   expect text "notify-product" == "true"
+
 test "notifications: turning product updates off writes marketing false once"
   pass source meSetProductUpdates
   answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [{"key": "notifyAiDone", "label": "Bot 작업 완료", "sub": "", "on": false}], "marketing": true, "conversationMemory": false, "memoryCoversSaved": false, "memoryConsentVersion": "", "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": []}
@@ -1071,6 +1102,7 @@ test "notifications: turning product updates off writes marketing false once"
   clock data
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method PUT times == 1
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method PUT body.marketing == false
+
 test "notifications: a refused product update puts the switch back and says why"
   pass source meSetProductUpdates
   answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [{"key": "notifyAiDone", "label": "Bot 작업 완료", "sub": "", "on": false}], "marketing": true, "conversationMemory": false, "memoryCoversSaved": false, "memoryConsentVersion": "", "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": []}
@@ -1086,6 +1118,7 @@ test "notifications: a refused product update puts the switch back and says why"
   clock settle
   expect text "notify-product" == "true"
   expect text "notifications-error" == "알림 설정을 바꾸지 못했어요"
+
 test "the 마이 tab's tone row keeps its name and shows the chosen value, like 권한"
   locale "ko-KR"
   tap "tab-my"
@@ -1099,11 +1132,13 @@ test "the 마이 tab's tone row keeps its name and shows the chosen value, like 
   clock data
   expect text "my-tone" == "말투그대로"
   expect tree missing "my-usage"
+
 test "home: the tone row shows 말투 and the chosen value"
   locale "ko-KR"
   tap "tab-my"
   clock data
   expect text "my-tone" == "말투친근한 말투"
+
 test "every 마이 sub screen has a back button that returns to the 마이 tab"
   locale "ko-KR"
   tap "tab-my"
@@ -1145,6 +1180,7 @@ test "every 마이 sub screen has a back button that returns to the 마이 tab"
   back
   clock settle
   expect tree has "title-my"
+
 test "the plan header is the upgrade line, centred"
   locale "ko-KR"
   tap "tab-my"
@@ -1157,6 +1193,7 @@ test "the plan header is the upgrade line, centred"
   expect text "plan-card-PRO" == "지⁠금 쓰⁠는 중PRO₩44,000 / 1⁠개⁠월 (⁠부⁠가⁠세 포⁠함⁠)무⁠료 플⁠랜⁠의 모⁠든 혜⁠택무⁠료 플⁠랜⁠의 15⁠배 월⁠간 크⁠레⁠딧Push Code 사⁠용더 좋⁠은 AI 모⁠델⁠을 써⁠서 대⁠화 한 번⁠에 크⁠레⁠딧⁠이 더 들⁠어⁠요"
   expect text "plan-card-FREE" == "FREE무⁠료기⁠본 크⁠레⁠딧"
   expect text "plan-restore" == "구⁠매 항⁠목 복⁠원"
+
 test "the account card names the person and opens the account detail"
   locale "ko-KR"
   tap "tab-my"
@@ -1174,6 +1211,7 @@ test "the account card names the person and opens the account detail"
   expect state country == ""
   expect tree missing "account-reference"
   expect tree missing "account-reference-sub"
+
 test "home: without a name the account card is left out"
   locale "ko-KR"
   answer source meHome with {"name": "", "initial": "", "role": "백엔드 개발자", "tenure": "3년차", "plan": "PRO", "usage": "크레딧 42% 사용", "toneKey": "as_is", "accessKey": "AUTO", "toneOptions": [{"key": "as_is", "label": "그대로"}], "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": ""}
@@ -1185,6 +1223,7 @@ test "home: without a name the account card is left out"
   tap "my-profile-home"
   clock settle
   expect tree has "my-profile-public"
+
 test "home: 프로필 공개 writes profilePublic and a refused write says why"
   answer source meSetNotify with {"ok": false, "error": "잠시 뒤에 다시 시도해 주세요."}
   tap "tab-my"
@@ -1196,6 +1235,7 @@ test "home: 프로필 공개 writes profilePublic and a refused write says why"
   expect sent meSetNotify.0 == "profilePublic"
   expect sent meSetNotify.1 == false
   expect text "my-write-error" == "잠시 뒤에 다시 시도해 주세요."
+
 test "개인정보 처리방침 opens in a sheet without leaving 마이"
   locale "ko-KR"
   tap "tab-my"
@@ -1209,6 +1249,7 @@ test "개인정보 처리방침 opens in a sheet without leaving 마이"
   tap "my-notice-close"
   clock settle
   expect closed "my-notice-dialog"
+
 test "home: a refused 프로필 공개 keeps its message when the next write is accepted"
   answer source meSetNotify with {"ok": false, "error": "잠시 뒤에 다시 시도해 주세요."}
   tap "tab-my"
@@ -1222,6 +1263,7 @@ test "home: a refused 프로필 공개 keeps its message when the next write is 
   type "my-profile-public" "true"
   clock data
   expect text "my-write-error" == "잠시 뒤에 다시 시도해 주세요."
+
 test "home: 프로필 공개 is optimistic and a refused write puts the switch back"
   answer source meSetNotify with {"ok": false, "error": "잠시 뒤에 다시 시도해 주세요."}
   tap "tab-my"
@@ -1235,6 +1277,7 @@ test "home: 프로필 공개 is optimistic and a refused write puts the switch b
   expect sent meSetNotify.1 == false
   expect text "my-profile-public" == "true"
   expect text "my-write-error" == "잠시 뒤에 다시 시도해 주세요."
+
 test "notifications: 빠른 연속 탭은 마지막 값으로 맞춰진다"
   answer source pushPermissionState with {"available": true, "state": "granted"}
   tap "tab-my"
@@ -1249,6 +1292,7 @@ test "notifications: 빠른 연속 탭은 마지막 값으로 맞춰진다"
   expect text "notify-bot" == "true"
   clock data
   expect text "notify-bot" == "true"
+
 test "delete: a code that failed the delete can be asked for again, and the field starts empty"
   answer source meDeleteAccount with {"ok": false, "error": "탈퇴는 로그인한 지 10분 안에만 할 수 있어요. 인증번호를 다시 받아 주세요."}
   tap "tab-my"
@@ -1273,6 +1317,7 @@ test "delete: a code that failed the delete can be asked for again, and the fiel
   expect sent meSendCode times == 2
   expect disabled "delete-submit"
   expect tree missing "delete-error"
+
 test "the paid terms row is a link, and the direct route still lists the payment terms"
   locale "ko-KR"
   tap "tab-my"
@@ -1286,6 +1331,7 @@ test "the paid terms row is a link, and the direct route still lists the payment
   expect text "terms-article-0" == "제1조 (목적과 적용)"
   expect tree has "legal-business"
   expect tree missing "paid-terms-0"
+
 test "profile: 연차 stops at fo-mobile's 20 (the name and headline inputs cap at 20 and 40 characters)"
   tap "tab-my"
   clock data
@@ -1359,6 +1405,7 @@ test "구매 항목 복원 that the store fails says so instead of doing nothing
   clock data
   clock settle
   expect text "plan-restore-alert-text" == "결제하지 못했어요. 잠시 후 다시 시도해 주세요."
+
 test "profile: a headline the Bot wrote past 40 still lets 연차 be changed"
   answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자로 일하며 결제와 정산 시스템을 만들고 운영하는 일을 오래 해 왔습니다", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [], "careerDrafts": []}
   tap "tab-my"
@@ -2815,7 +2862,6 @@ test "my: the transfer notice wraps long addresses at 320 with the largest text"
   expect layout "consent-contact" right <= layout "ai-transfer-notice" right
   expect layout "consent-contact" height >= 24
 
-
 test "usage: family names show as given"
   locale "ko-KR"
   answer source meUsage with {"hasUsage": true, "buckets": [{"label": "2026.12", "totalText": "1 크레딧"}], "models": [{"model": "DeepSeek", "creditsText": "1 크레딧", "inputTokens": "4", "outputTokens": "6"}, {"model": "gpt-5", "creditsText": "1크레딧 미만", "inputTokens": "5", "outputTokens": "6"}]}
@@ -2992,3 +3038,79 @@ test "with the server's address the account's marketing and AI notices open no p
   clock settle
   expect open "ai-transfer-notice-dialog"
   expect tree missing "terms-document"
+
+test "Code off: the plan page for FREE"
+  locale "ko-KR"
+  answer source mePlans with {"loaded": true, "header": "Push 업그레이드하기", "plan": "FREE", "open": true, "footer": "upgrade", "noticeTitle": "", "noticeBody": "", "manageUrl": "", "subscriptionTerms": ["PRO와 ULTRA는 1개월 구독이에요."], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}, "cards": [{"key": "ULTRA", "priceText": "₩149,000 / 1개월 (부가세 포함)", "priceUnavailable": false, "badge": "추천", "current": false, "buyable": true, "itemId": "push.bot.ultra.monthly", "features": ["PRO의 모든 혜택", "PRO의 4배 월간 크레딧"], "modelNote": "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요", "modelNoteAfter": 1}, {"key": "PRO", "priceText": "₩44,000 / 1개월 (부가세 포함)", "priceUnavailable": false, "badge": "지금 쓰는 중", "current": true, "buyable": false, "itemId": "push.bot.pro.monthly", "features": ["무료 플랜의 모든 혜택", "Push Code 사용"], "modelNote": "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요", "modelNoteAfter": 2}, {"key": "FREE", "priceText": "무료", "priceUnavailable": false, "badge": "", "current": false, "buyable": false, "itemId": "", "features": ["기본 크레딧"], "modelNote": "", "modelNoteAfter": -1}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"codeEnabled": false, "limits": [], "blocked": null, "purchasedMicroCredits": 0}}
+  at "/my/plan"
+  clock data
+  clock settle
+  expect tree has "plan-card-PRO"
+  expect text "plan-card-PRO" == "지⁠금 쓰⁠는 중PRO₩44,000 / 1⁠개⁠월 (⁠부⁠가⁠세 포⁠함⁠)무⁠료 플⁠랜⁠의 모⁠든 혜⁠택"
+
+test "Code off: the usage page for FREE"
+  locale "ko-KR"
+  answer source codeLimits with {"limits": [{"limit": "WEEK", "percent": 10, "label": "주간 한도 10% 사용", "resetText": "", "started": true, "endsAt": ""}], "blocked": null, "purchasedCredits": 0, "retryMs": 0}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"codeEnabled": false, "limits": [], "blocked": null, "purchasedMicroCredits": 0}}
+  at "/my/usage"
+  clock data
+  clock settle
+  expect tree missing "usage-limits"
+
+test "Code on: the plan page for FREE"
+  locale "ko-KR"
+  answer source mePlans with {"loaded": true, "header": "Push 업그레이드하기", "plan": "FREE", "open": true, "footer": "upgrade", "noticeTitle": "", "noticeBody": "", "manageUrl": "", "subscriptionTerms": ["PRO와 ULTRA는 1개월 구독이에요."], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}, "cards": [{"key": "ULTRA", "priceText": "₩149,000 / 1개월 (부가세 포함)", "priceUnavailable": false, "badge": "추천", "current": false, "buyable": true, "itemId": "push.bot.ultra.monthly", "features": ["PRO의 모든 혜택", "PRO의 4배 월간 크레딧"], "modelNote": "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요", "modelNoteAfter": 1}, {"key": "PRO", "priceText": "₩44,000 / 1개월 (부가세 포함)", "priceUnavailable": false, "badge": "지금 쓰는 중", "current": true, "buyable": false, "itemId": "push.bot.pro.monthly", "features": ["무료 플랜의 모든 혜택", "Push Code 사용"], "modelNote": "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요", "modelNoteAfter": 2}, {"key": "FREE", "priceText": "무료", "priceUnavailable": false, "badge": "", "current": false, "buyable": false, "itemId": "", "features": ["기본 크레딧"], "modelNote": "", "modelNoteAfter": -1}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"codeEnabled": true, "limits": [], "blocked": null, "purchasedMicroCredits": 0}}
+  at "/my/plan"
+  clock data
+  clock settle
+  expect tree has "plan-card-PRO"
+  expect text "plan-card-PRO" == "지⁠금 쓰⁠는 중PRO₩44,000 / 1⁠개⁠월 (⁠부⁠가⁠세 포⁠함⁠)무⁠료 플⁠랜⁠의 모⁠든 혜⁠택Push Code 사⁠용"
+
+test "Code on: the usage page for FREE"
+  locale "ko-KR"
+  answer source codeLimits with {"limits": [{"limit": "WEEK", "percent": 10, "label": "주간 한도 10% 사용", "resetText": "", "started": true, "endsAt": ""}], "blocked": null, "purchasedCredits": 0, "retryMs": 0}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"codeEnabled": true, "limits": [], "blocked": null, "purchasedMicroCredits": 0}}
+  at "/my/usage"
+  clock data
+  clock settle
+  expect tree has "usage-limits"
+
+test "Code off: the plan page for PRO"
+  locale "ko-KR"
+  answer source mePlans with {"loaded": true, "header": "Push 업그레이드하기", "plan": "PRO", "open": true, "footer": "upgrade", "noticeTitle": "", "noticeBody": "", "manageUrl": "", "subscriptionTerms": ["PRO와 ULTRA는 1개월 구독이에요."], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}, "cards": [{"key": "ULTRA", "priceText": "₩149,000 / 1개월 (부가세 포함)", "priceUnavailable": false, "badge": "추천", "current": false, "buyable": true, "itemId": "push.bot.ultra.monthly", "features": ["PRO의 모든 혜택", "PRO의 4배 월간 크레딧"], "modelNote": "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요", "modelNoteAfter": 1}, {"key": "PRO", "priceText": "₩44,000 / 1개월 (부가세 포함)", "priceUnavailable": false, "badge": "지금 쓰는 중", "current": true, "buyable": false, "itemId": "push.bot.pro.monthly", "features": ["무료 플랜의 모든 혜택", "Push Code 사용"], "modelNote": "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요", "modelNoteAfter": 2}, {"key": "FREE", "priceText": "무료", "priceUnavailable": false, "badge": "", "current": false, "buyable": false, "itemId": "", "features": ["기본 크레딧"], "modelNote": "", "modelNoteAfter": -1}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"codeEnabled": false, "limits": [], "blocked": null, "purchasedMicroCredits": 0}}
+  at "/my/plan"
+  clock data
+  clock settle
+  expect tree has "plan-card-PRO"
+  expect text "plan-card-PRO" == "지⁠금 쓰⁠는 중PRO₩44,000 / 1⁠개⁠월 (⁠부⁠가⁠세 포⁠함⁠)무⁠료 플⁠랜⁠의 모⁠든 혜⁠택"
+
+test "Code off: the usage page for PRO"
+  locale "ko-KR"
+  answer source codeLimits with {"limits": [{"limit": "WEEK", "percent": 10, "label": "주간 한도 10% 사용", "resetText": "", "started": true, "endsAt": ""}], "blocked": null, "purchasedCredits": 0, "retryMs": 0}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"codeEnabled": false, "limits": [], "blocked": null, "purchasedMicroCredits": 0}}
+  at "/my/usage"
+  clock data
+  clock settle
+  expect tree missing "usage-limits"
+
+test "Code on: the plan page for PRO"
+  locale "ko-KR"
+  answer source mePlans with {"loaded": true, "header": "Push 업그레이드하기", "plan": "PRO", "open": true, "footer": "upgrade", "noticeTitle": "", "noticeBody": "", "manageUrl": "", "subscriptionTerms": ["PRO와 ULTRA는 1개월 구독이에요."], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}, "cards": [{"key": "ULTRA", "priceText": "₩149,000 / 1개월 (부가세 포함)", "priceUnavailable": false, "badge": "추천", "current": false, "buyable": true, "itemId": "push.bot.ultra.monthly", "features": ["PRO의 모든 혜택", "PRO의 4배 월간 크레딧"], "modelNote": "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요", "modelNoteAfter": 1}, {"key": "PRO", "priceText": "₩44,000 / 1개월 (부가세 포함)", "priceUnavailable": false, "badge": "지금 쓰는 중", "current": true, "buyable": false, "itemId": "push.bot.pro.monthly", "features": ["무료 플랜의 모든 혜택", "Push Code 사용"], "modelNote": "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요", "modelNoteAfter": 2}, {"key": "FREE", "priceText": "무료", "priceUnavailable": false, "badge": "", "current": false, "buyable": false, "itemId": "", "features": ["기본 크레딧"], "modelNote": "", "modelNoteAfter": -1}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"codeEnabled": true, "limits": [], "blocked": null, "purchasedMicroCredits": 0}}
+  at "/my/plan"
+  clock data
+  clock settle
+  expect tree has "plan-card-PRO"
+  expect text "plan-card-PRO" == "지⁠금 쓰⁠는 중PRO₩44,000 / 1⁠개⁠월 (⁠부⁠가⁠세 포⁠함⁠)무⁠료 플⁠랜⁠의 모⁠든 혜⁠택Push Code 사⁠용"
+
+test "Code on: the usage page for PRO"
+  locale "ko-KR"
+  answer source codeLimits with {"limits": [{"limit": "WEEK", "percent": 10, "label": "주간 한도 10% 사용", "resetText": "", "started": true, "endsAt": ""}], "blocked": null, "purchasedCredits": 0, "retryMs": 0}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"codeEnabled": true, "limits": [], "blocked": null, "purchasedMicroCredits": 0}}
+  at "/my/usage"
+  clock data
+  clock settle
+  expect tree has "usage-limits"

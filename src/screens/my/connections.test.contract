@@ -5,6 +5,8 @@ answer source access with {"kind": "admitted", "step": "", "inviteFailed": false
 answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "PRO", "usage": "크레딧 42% 사용", "toneKey": "friendly", "accessKey": "AUTO", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": "2개"}
 answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [], "marketing": false, "conversationMemory": false, "memoryCoversSaved": false, "memoryConsentVersion": "", "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": []}
 answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": [], "skillsText": "", "careers": [], "careerDrafts": []}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"limits": [], "blocked": null, "purchasedMicroCredits": 0}}
+
 
 test "Google NEEDS_REAUTH shows the reauth line"
   locale "ko-KR"
@@ -58,7 +60,10 @@ test "services the server disabled are hidden and the empty line shows"
   expect tree missing "connection-google-row"
   expect tree missing "connection-github-row"
   expect tree missing "connection-notion-row"
-  expect text "connections-none" == "지금 연결할 수 있는 서비스가 없어요"
+  expect text "connections-none" == "지금 연결할 수 있는 앱이 없어요."
+  expect tree missing "connections-chip-all"
+  expect tree missing "connections-search"
+  expect tree missing "connections-count"
 
 test "a disabled GitHub row is hidden while Google stays"
   locale "ko-KR"
@@ -924,7 +929,9 @@ test "a GitHub connection shows while the server has GitHub off"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": true, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
   at "/my/connections"
   clock data
-  expect text "connection-github-open" == "연결됨"
+  expect tree has "connection-github-row"
+  expect tree missing "connection-github-open"
+  expect tree missing "connections-count"
 
 test "the sheet of a service that is not connected connects it"
   locale "ko-KR"
@@ -975,11 +982,14 @@ test "GitHub turned off but still connected only offers to disconnect"
   answer source githubIntegration with {"loaded": true, "enabled": false, "connected": true, "accountLogin": "acme", "userAuthorized": true, "userLogin": "mona", "error": ""}
   at "/my/connections"
   clock data
-  expect text "connection-github-open" == "연결됨"
+  expect tree missing "connection-github-open"
   tap "connection-github-row"
   clock settle
   expect tree has "connection-github-disconnect"
   expect tree missing "connection-github-sheet-connect"
+  expect tree missing "connection-github-sheet-authorize"
+  expect tree missing "connection-github-repos"
+  expect tree has "connection-github-sheet-line"
 
 test "chips, the connected count and the search filter the services"
   locale "ko-KR"
@@ -1342,3 +1352,50 @@ test "at the largest text the private mark of a repository stays on one line"
   clock settle
   expect layout "connection-github-repo-private-octocat/hello" height <= 90
   expect layout "connection-github-repo-private-octocat/hello" right <= 386
+
+test "a connected calendar that is off keeps only 연결 끊기"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": false, "connected": true, "scopes": [], "gmailStatus": "DISABLED", "calendarStatus": "CONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive" method GET with 200 {"data": {"enabled": false, "connected": false, "needsReauth": false, "files": [], "pageIds": []}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion" method GET with 200 {"data": {"enabled": false, "connected": false, "needsReauth": false, "files": [], "pageIds": []}}
+  at "/my/connections"
+  clock data
+  clock settle
+  expect text "connection-google-status" == "지⁠금⁠은 쓸 수 없⁠어⁠요⁠."
+  expect tree missing "connection-google-open"
+  expect tree missing "connections-count"
+  tap "connection-google-row"
+  clock settle
+  expect tree has "connection-google-disconnect"
+  expect tree missing "connection-google-sheet-connect"
+  expect tree missing "connection-google-synced"
+
+test "Code off hides the plugin section and counts no plugin"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": false, "connected": true, "scopes": [], "gmailStatus": "DISABLED", "calendarStatus": "CONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive" method GET with 200 {"data": {"enabled": false, "connected": false, "needsReauth": false, "files": [], "pageIds": []}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion" method GET with 200 {"data": {"enabled": false, "connected": false, "needsReauth": false, "files": [], "pageIds": []}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/plugins" method GET with 200 {"data": [{"id": "superpowers", "name": "superpowers", "description": "x", "kind": "tools", "installed": true, "enabled": true, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"codeEnabled": false, "limits": [], "blocked": null, "purchasedMicroCredits": 0}}
+  at "/my/connections"
+  clock data
+  clock settle
+  expect tree missing "connections-plugins"
+  expect tree missing "plugin-superpowers-row"
+  expect tree missing "connections-count"
+
+test "Code on shows the plugin section"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": false, "connected": true, "scopes": [], "gmailStatus": "DISABLED", "calendarStatus": "CONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive" method GET with 200 {"data": {"enabled": false, "connected": false, "needsReauth": false, "files": [], "pageIds": []}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion" method GET with 200 {"data": {"enabled": false, "connected": false, "needsReauth": false, "files": [], "pageIds": []}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/plugins" method GET with 200 {"data": [{"id": "superpowers", "name": "superpowers", "description": "x", "kind": "tools", "installed": true, "enabled": true, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"codeEnabled": true, "limits": [], "blocked": null, "purchasedMicroCredits": 0}}
+  at "/my/connections"
+  clock data
+  clock settle
+  expect tree has "plugin-superpowers-row"
+  expect text "connections-count" == "1개 연결됨"

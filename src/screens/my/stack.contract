@@ -15,6 +15,7 @@ component MyScreens
     route: string
     scope: string
     dark: bool
+    codeOn: bool
     sessionChanged: action
     back: action
     open: action
@@ -53,15 +54,15 @@ component MyScreens
       if route == "applications"
         ApplicationsHome(active=active)
       else if route == "plan"
-        MyPlan(scope=scope, back=back)
+        MyPlan(codeOn=codeOn, scope=scope, back=back)
       else if route == "usage"
-        MyUsage(scope=scope, back=back, active=active)
+        MyUsage(codeOn=codeOn, scope=scope, back=back, active=active)
       else if route == "memory"
         MyMemoriesScreen(scope=scope, back=back)
       else if route == "account"
         MyAccountScreen(scope=scope, sessionChanged=sessionChanged, active=active, birthDate=birthDate, country=country, open=open)
       else if route == "connections"
-        MyConnectionsScreen(dark=dark, only=connectionsOnly, report=reportConnections, back=back, scope=scope, active=active, open=open, consentGrant=consentGrant, consumedGrant=consumedGrant, consumedGrantSeq=consumedGrantSeq, consumedGrantOrigin=consumedGrantOrigin, consumeConsent=consumeConsent, clearConsumed=clearConsumed)
+        MyConnectionsScreen(codeOn=codeOn, dark=dark, only=connectionsOnly, report=reportConnections, back=back, scope=scope, active=active, open=open, consentGrant=consentGrant, consumedGrant=consumedGrant, consumedGrantSeq=consumedGrantSeq, consumedGrantOrigin=consumedGrantOrigin, consumeConsent=consumeConsent, clearConsumed=clearConsumed)
       else if route == "notionPages"
         NotionPagesScreen(scope=scope, back=back, active=active, open=open, connectionsBelow=connectionsBelow, consentGrant=consentGrant, consumedGrant=consumedGrant, consumedGrantSeq=consumedGrantSeq, consumedGrantOrigin=consumedGrantOrigin, consumeConsent=consumeConsent, clearConsumed=clearConsumed)
       else if route == "driveFiles"
