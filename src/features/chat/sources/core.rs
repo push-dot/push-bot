@@ -119,6 +119,7 @@ pub fn start(_app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -
                 s.sending = Some(body.clone());
                 s.sending_id = id.clone();
                 s.sending_key = body.key.clone();
+                s.mark_errors();
             }
             s.fail_sending(at, Some(403), Some("consent_declined".into()), true);
             let held: Vec<_> = s.held.drain(..).collect();

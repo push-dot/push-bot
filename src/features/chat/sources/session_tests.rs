@@ -3650,3 +3650,72 @@ fn a_stop_of_a_server_run_still_asks_the_chat_again() {
     let v: shapes::ChatView = ask(&mut w, "chatStop", &[s("b1")]);
     assert!(!v.stopped_unsent && !v.running);
 }
+
+fn error_lines(v: &shapes::ChatView) -> Vec<String> {
+    v.rows.iter().filter(|r| r.kind == "notice").map(|r| r.text.clone()).collect()
+}
+
+fn failing_uploads(statuses: &'static [u16]) -> (World, Rc<RefCell<usize>>) {
+    let count = Rc::new(RefCell::new(0));
+    let seen = count.clone();
+    let mut w = world(move |r| {
+        if r.url.contains("/sources") {
+            *seen.borrow_mut() += 1;
+            match statuses.get(*seen.borrow() - 1) {
+                Some(status) if *status != 201 => reply(*status, json!({"error": {"code": "INTERNAL", "message": "down"}})),
+                _ => reply(201, json!({"data": {"id": "s1"}})),
+            }
+        } else {
+            empty()
+        }
+    });
+    thread(&mut w, "b1", 0.0);
+    (w, count)
+}
+
+fn send_file(w: &mut World, text: &str, step: f64) -> shapes::ChatView {
+    stage_file(w, "b1");
+    send(w, "b1", text);
+    let id = thread(w, "b1", step);
+    answered(w, id)
+}
+
+#[test]
+fn a_retry_that_fails_too_shows_only_the_line_of_the_second_failure() {
+    let (mut w, _) = failing_uploads(&[503, 413]);
+    let first = error_lines(&send_file(&mut w, "봐 줘", 1.0));
+    assert_eq!(first.len(), 1);
+    let id = resend(&mut w);
+    let second = error_lines(&answered(&w, id));
+    assert_eq!(second.len(), 1, "{second:?}");
+    assert_ne!(second, first);
+}
+
+#[test]
+fn a_retry_that_works_takes_the_line_of_the_first_try_away() {
+    let (mut w, _) = failing_uploads(&[503]);
+    let first = error_lines(&send_file(&mut w, "봐 줘", 1.0));
+    assert_eq!(first.len(), 1);
+    let id = resend(&mut w);
+    push(&mut w, id, token("네", 1.0));
+    let lines = error_lines(&push(&mut w, id, done_frame(2.0)));
+    assert!(!lines.contains(&first[0]), "{lines:?}");
+    assert_eq!(streams(&w).len(), 1);
+}
+
+#[test]
+fn a_retry_of_one_failed_message_keeps_the_line_of_the_other() {
+    let (mut w, _) = failing_uploads(&[503, 413, 503]);
+    send_file(&mut w, "첫째", 1.0);
+    let both = error_lines(&send_file(&mut w, "둘째", 2.0));
+    assert_eq!(both.len(), 2, "{both:?}");
+    let first = w.app.chat().sessions.of("b1").failed_sends[0].id.clone();
+    let _: shapes::ChatView = ask(&mut w, "chatResend", &[s("b1"), s(&first)]);
+    let id = thread(&mut w, "b1", 3.0);
+    let after = answered(&w, id);
+    let lines = error_lines(&after);
+    assert_eq!(lines.len(), 2, "{lines:?}");
+    assert!(lines.contains(&both[1]));
+    let ids: std::collections::HashSet<&str> = after.rows.iter().map(|r| r.id.as_str()).collect();
+    assert_eq!(ids.len(), after.rows.len());
+}

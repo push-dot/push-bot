@@ -980,7 +980,11 @@ fn move_failed_to_end(s: &mut super::session::Session, id: &str) {
 }
 
 fn start_resend(s: &mut super::session::Session, failed: FailedSend, now: f64) {
+    s.state
+        .items
+        .retain(|item| !(matches!(item, ChatItem::Error { .. }) && failed.error_rows.iter().any(|row| row == item.id())));
     move_failed_to_end(s, &failed.id);
+    s.mark_errors();
     if failed.needs_consent {
         s.consent = Some(failed.body.clone());
         s.consent_id = failed.id.clone();

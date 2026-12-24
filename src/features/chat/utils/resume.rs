@@ -42,8 +42,12 @@ fn reloaded(s: &ChatState) -> ChatState {
 
 pub fn fail(s: &ChatState, error: ServerError) -> ChatState {
     let mut items = s.items.clone();
+    let mut n = s.items.len();
+    while s.items.iter().any(|item| item.id() == format!("err-{n}")) {
+        n += 1;
+    }
     items.push(ChatItem::Error {
-        id: format!("err-{}", s.items.len()),
+        id: format!("err-{n}"),
         error,
         retry: false,
         retry_turn: None,

@@ -56,6 +56,7 @@ pub struct FailedSend {
     pub retryable: bool,
     pub needs_consent: bool,
     pub fresh_key: bool,
+    pub error_rows: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -89,6 +90,7 @@ pub struct Session {
     pub failed_sends: Vec<FailedSend>,
     pub rereading: Option<String>,
     pub uploading: Option<String>,
+    errors_before: Vec<String>,
     pub notice: String,
     pub notice_seq: f64,
     pub orphans: BTreeSet<String>,
@@ -139,6 +141,7 @@ impl Session {
             failed_sends: vec![],
             rereading: None,
             uploading: None,
+            errors_before: vec![],
             notice: String::new(),
             notice_seq: 0.0,
             orphans: BTreeSet::new(),
@@ -250,6 +253,7 @@ impl Session {
     fn launch(&mut self, mut body: Outgoing, now: f64) {
         self.retry_key = None;
         self.uploading = None;
+        self.mark_errors();
         if let Run::Awaiting {
             surface_id: Some(surface_id), ..
         } = &self.state.run
@@ -411,12 +415,25 @@ impl Session {
         self.inflight = None;
     }
 
+    fn error_ids(&self) -> impl Iterator<Item = &str> {
+        self.state.items.iter().filter(|item| matches!(item, ChatItem::Error { .. })).map(ChatItem::id)
+    }
+
+    pub fn mark_errors(&mut self) {
+        self.errors_before = self.error_ids().map(str::to_string).collect();
+    }
+
     pub fn fail_sending(&mut self, now: f64, status: Option<u16>, error: Option<String>, needs_consent: bool) {
         let Some(body) = self.sending.take() else {
             return;
         };
         self.unread_file_turn = false;
         let id = self.sending_id.clone();
+        let error_rows: Vec<String> = self
+            .error_ids()
+            .filter(|row| !self.errors_before.iter().any(|old| old == row))
+            .map(str::to_string)
+            .collect();
         if !self.failed_sends.iter().any(|failed| failed.id == id) {
             self.failed_sends.push(FailedSend {
                 id,
@@ -425,6 +442,7 @@ impl Session {
                 retryable: true,
                 needs_consent,
                 fresh_key: false,
+                error_rows,
             });
         }
         self.sending_accept_at = 0.0;
@@ -451,6 +469,7 @@ impl Session {
                 retryable: true,
                 needs_consent,
                 fresh_key: false,
+                error_rows: vec![],
             });
         }
         if !self.state.items.iter().any(|item| item.id() == id) {
@@ -493,6 +512,7 @@ impl Session {
             retryable: true,
             needs_consent: false,
             fresh_key,
+            error_rows: vec![],
         });
         self.version += 1.0;
     }
