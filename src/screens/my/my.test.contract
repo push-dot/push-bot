@@ -2826,3 +2826,115 @@ test "usage: family names show as given"
   clock data
   expect text "usage-model-0" == "DeepSeek입력 4 · 출력 61 크레딧"
   expect text "usage-model-1" == "gpt-5입력 5 · 출력 61크레딧 미만"
+
+test "usage does not show a new header over old lists"
+  locale "ko-KR"
+  answer source meBilling with {"loaded": true, "plan": "PRO", "hasUsage": true, "percent": 20, "percentText": "20%", "amountText": "287 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "", "topupText": "", "open": true, "bots": [], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
+  answer source meUsage with {"hasUsage": true, "buckets": [{"label": "2026.12", "totalText": "287 크레딧"}], "models": []}
+  tap "tab-my"
+  clock data
+  tap "my-usage"
+  clock settle
+  clock data
+  expect text "usage-amount" == "287 / 1,500 크레딧"
+  expect text "usage-bucket-0-total" == "287 크레딧"
+  answer source meBilling with {"loaded": true, "plan": "PRO", "hasUsage": true, "percent": 20, "percentText": "20%", "amountText": "325 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "", "topupText": "", "open": true, "bots": [], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
+  clock settle
+  clock data
+  expect text "usage-amount" == "287 / 1,500 크레딧"
+  expect text "usage-bucket-0-total" == "287 크레딧"
+  answer source meUsage with {"hasUsage": true, "buckets": [{"label": "2026.12", "totalText": "325 크레딧"}], "models": []}
+  back
+  clock settle
+  tap "my-usage"
+  clock settle
+  clock data
+  expect text "usage-amount" == "325 / 1,500 크레딧"
+  expect text "usage-bucket-0-total" == "325 크레딧"
+
+test "usage takes a credit purchase over in one step"
+  locale "ko-KR"
+  pass source meBilling
+  pass source meUsage
+  answer source meFakeBuy with {"ok": true, "error": ""}
+  answer source meSettle with {"ok": true, "error": "", "notice": ""}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "PRO", "monthlyMicroCredits": 9000000, "spentMicroCredits": 1722000, "paymentsEnabled": true, "source": null, "sourceBundleId": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/ai/usage/summary" with 200 {"data": {"buckets": [{"start": "2026-12-01T00:00:00Z", "models": [], "settledMicroCredits": 1722000, "writeOffMicroCredits": 0, "totalMicroCredits": 1722000}]}}
+  tap "tab-my"
+  clock data
+  tap "my-usage"
+  clock settle
+  clock data
+  expect text "usage-amount" == "287 / 1,500 크레딧"
+  expect text "usage-bucket-0-total" == "287 크레딧"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "PRO", "monthlyMicroCredits": 9000000, "spentMicroCredits": 1950000, "paymentsEnabled": true, "source": null, "sourceBundleId": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/ai/usage/summary" with 200 {"data": {"buckets": [{"start": "2026-12-01T00:00:00Z", "models": [], "settledMicroCredits": 1950000, "writeOffMicroCredits": 0, "totalMicroCredits": 1950000}]}} after 3000
+  tap "usage-credits"
+  clock +500
+  expect text "usage-amount" == "287 / 1,500 크레딧"
+  expect text "usage-bucket-0-total" == "287 크레딧"
+  clock +3000
+  clock settle
+  clock data
+  expect text "usage-amount" == "325 / 1,500 크레딧"
+  expect text "usage-bucket-0-total" == "325 크레딧"
+
+test "usage keeps the old numbers when one of the three fails and retries all"
+  locale "ko-KR"
+  pass source meBilling
+  pass source meUsage
+  answer source meFakeBuy with {"ok": true, "error": ""}
+  answer source meSettle with {"ok": true, "error": "", "notice": ""}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "PRO", "monthlyMicroCredits": 9000000, "spentMicroCredits": 1722000, "paymentsEnabled": true, "source": null, "sourceBundleId": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/ai/usage/summary" with 200 {"data": {"buckets": [{"start": "2026-12-01T00:00:00Z", "models": [], "settledMicroCredits": 1722000, "writeOffMicroCredits": 0, "totalMicroCredits": 1722000}]}}
+  tap "tab-my"
+  clock data
+  tap "my-usage"
+  clock settle
+  clock data
+  expect text "usage-amount" == "287 / 1,500 크레딧"
+  expect text "usage-bucket-0-total" == "287 크레딧"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "PRO", "monthlyMicroCredits": 9000000, "spentMicroCredits": 1950000, "paymentsEnabled": true, "source": null, "sourceBundleId": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/ai/usage/summary" with 200 {"data": {"buckets": [{"start": "2026-12-01T00:00:00Z", "models": [], "settledMicroCredits": 1950000, "writeOffMicroCredits": 0, "totalMicroCredits": 1950000}]}}
+  fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/ai/usage/summary"
+  tap "usage-credits"
+  clock settle
+  clock data
+  expect text "usage-amount" == "287 / 1,500 크레딧"
+  expect text "usage-bucket-0-total" == "287 크레딧"
+  expect tree has "usage-period-failed"
+  pass fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/ai/usage/summary"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/ai/usage/summary" with 200 {"data": {"buckets": [{"start": "2026-12-01T00:00:00Z", "models": [], "settledMicroCredits": 1950000, "writeOffMicroCredits": 0, "totalMicroCredits": 1950000}]}}
+  tap "usage-period-retry"
+  clock settle
+  clock data
+  expect text "usage-amount" == "325 / 1,500 크레딧"
+  expect text "usage-bucket-0-total" == "325 크레딧"
+  expect tree missing "usage-period-failed"
+
+test "usage: a period chosen while the three are out does not move the header alone"
+  locale "ko-KR"
+  pass source meBilling
+  pass source meUsage
+  answer source meFakeBuy with {"ok": true, "error": ""}
+  answer source meSettle with {"ok": true, "error": "", "notice": ""}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "PRO", "monthlyMicroCredits": 9000000, "spentMicroCredits": 1722000, "paymentsEnabled": true, "source": null, "sourceBundleId": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/ai/usage/summary" with 200 {"data": {"buckets": [{"start": "2026-12-01T00:00:00Z", "models": [], "settledMicroCredits": 1722000, "writeOffMicroCredits": 0, "totalMicroCredits": 1722000}]}}
+  tap "tab-my"
+  clock data
+  tap "my-usage"
+  clock settle
+  clock data
+  expect text "usage-amount" == "287 / 1,500 크레딧"
+  expect text "usage-bucket-0-total" == "287 크레딧"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "PRO", "monthlyMicroCredits": 9000000, "spentMicroCredits": 1950000, "paymentsEnabled": true, "source": null, "sourceBundleId": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/ai/usage/summary" with 200 {"data": {"buckets": [{"start": "2026-12-01T00:00:00Z", "models": [], "settledMicroCredits": 1950000, "writeOffMicroCredits": 0, "totalMicroCredits": 1950000}]}} after 3000
+  tap "usage-credits"
+  clock +500
+  tap "usage-period-day"
+  expect text "usage-amount" == "287 / 1,500 크레딧"
+  clock +4000
+  clock settle
+  clock data
+  expect text "usage-amount" == "325 / 1,500 크레딧"
+  expect text "usage-bucket-0-total" == "325 크레딧"
