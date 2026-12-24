@@ -51,7 +51,7 @@ test "the 마이 tab shows the account card, usage and subscription"
   expect tree missing "my-profile-public"
   expect text "my-tone" == "말투친근한 말투"
   expect text "my-access" == "권한자동"
-  expect text "my-memory-sub" == "Push⁠가 채⁠팅⁠에⁠서 메⁠모⁠리⁠를 만⁠들⁠도⁠록 허⁠용⁠해⁠요"
+  expect tree missing "my-memory-sub"
   expect text "my-theme" == "테마시스템"
   expect text "my-notifications" == "알림 설정"
   expect text "my-language" == "언어"
@@ -791,12 +791,12 @@ test "home: turning memory off asks first and sends only the flag"
   answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"conversationMemory":true,"memoryCoversSaved":true,"memoryConsentVersion":"2.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
   tap "tab-my"
   clock data
-  expect text "my-memory-sub" == "Bot⁠이 대⁠화⁠한 내⁠용⁠을 기⁠억⁠하⁠고 다⁠음 답⁠변⁠에 써⁠요⁠."
+  expect tree missing "my-memory-sub"
   type "my-memory" "false"
   clock settle
   expect open "memory-off-dialog"
   expect text "memory-off-title" == "메⁠모⁠리⁠를 끌⁠까⁠요⁠?"
-  expect text "memory-off-body" == "지⁠난 대⁠화⁠를 찾⁠아⁠보⁠던 대⁠화 기⁠억⁠은 바⁠로 지⁠워⁠지⁠고 되⁠돌⁠릴 수 없⁠어⁠요⁠. Bot⁠이 저⁠장⁠한 기⁠억⁠은 지⁠울 때⁠까⁠지 남⁠지⁠만 답⁠변⁠에 쓰⁠지 않⁠아⁠요⁠. 대⁠화⁠는 그⁠대⁠로 있⁠어⁠요⁠."
+  expect text "memory-off-body" == "새⁠로 기⁠억⁠하⁠지 않⁠아⁠요⁠. 지⁠난 대⁠화⁠를 찾⁠아⁠보⁠던 대⁠화 기⁠억⁠은 바⁠로 지⁠워⁠지⁠고 되⁠돌⁠릴 수 없⁠어⁠요⁠. Bot⁠이 저⁠장⁠한 기⁠억⁠은 지⁠울 때⁠까⁠지 남⁠지⁠만 답⁠변⁠에 쓰⁠지 않⁠아⁠요⁠. 대⁠화⁠는 그⁠대⁠로 있⁠어⁠요⁠."
   expect sent meSetConversationMemory times == 0
   answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"conversationMemory":false,"memoryCoversSaved":true,"memoryConsentVersion":"2.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
   tap "memory-off-confirm"
@@ -804,14 +804,14 @@ test "home: turning memory off asks first and sends only the flag"
   clock settle
   expect sent meSetConversationMemory.0 == false
   expect sent meSetConversationMemory.1 == ""
-  expect text "my-memory-sub" == "새⁠로 기⁠억⁠하⁠지 않⁠아⁠요⁠. 저⁠장⁠된 기⁠억⁠은 직⁠접 지⁠울 때⁠까⁠지 남⁠아 있⁠어⁠요⁠."
+  expect tree missing "my-memory-sub"
 
 test "home: turning memory on shows the full text and sends its version"
   locale "ko-KR"
   answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"conversationMemory":false,"memoryCoversSaved":true,"memoryConsentVersion":"2.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
   tap "tab-my"
   clock data
-  expect text "my-memory-sub" == "새⁠로 기⁠억⁠하⁠지 않⁠아⁠요⁠. 저⁠장⁠된 기⁠억⁠은 직⁠접 지⁠울 때⁠까⁠지 남⁠아 있⁠어⁠요⁠."
+  expect tree missing "my-memory-sub"
   type "my-memory" "true"
   clock settle
   expect open "memory-on-dialog"
@@ -827,14 +827,14 @@ test "home: turning memory on shows the full text and sends its version"
   clock settle
   expect sent meSetConversationMemory.0 == true
   expect sent meSetConversationMemory.1 == "2.0"
-  expect text "my-memory-sub" == "Bot⁠이 대⁠화⁠한 내⁠용⁠을 기⁠억⁠하⁠고 다⁠음 답⁠변⁠에 써⁠요⁠."
+  expect tree missing "my-memory-sub"
 
 test "home: without saved memories the shorter text is shown and 1.1 is sent"
   locale "ko-KR"
   answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"conversationMemory":false,"memoryCoversSaved":false,"memoryConsentVersion":"1.1","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
   tap "tab-my"
   clock data
-  expect text "my-memory-sub" == "Push⁠가 채⁠팅⁠에⁠서 메⁠모⁠리⁠를 만⁠들⁠도⁠록 허⁠용⁠해⁠요"
+  expect tree missing "my-memory-sub"
   type "my-memory" "true"
   clock settle
   expect text "memory-on-body-2" == "저⁠장⁠하⁠는 정⁠보⁠: 대⁠화 내⁠용⁠과 검⁠색⁠에 쓰⁠는 숫⁠자 값"
@@ -845,7 +845,7 @@ test "home: without saved memories the shorter text is shown and 1.1 is sent"
   clock settle
   expect sent meSetConversationMemory.0 == true
   expect sent meSetConversationMemory.1 == "1.1"
-  expect text "my-memory-sub" == "Push⁠가 채⁠팅⁠에⁠서 메⁠모⁠리⁠를 만⁠들⁠도⁠록 허⁠용⁠해⁠요"
+  expect tree missing "my-memory-sub"
 
 test "home: a missing consent version sends no version"
   locale "ko-KR"
@@ -882,7 +882,7 @@ test "home: the memory confirmations are in English"
   type "my-memory" "false"
   clock settle
   expect text "memory-off-title" == "Turn off memory?"
-  expect text "memory-off-body" == "Chat memory, which Bot uses to look up past chats, is deleted right away and can't be restored. Memories Bot saved stay until you delete them, but Bot won't use them. Your chats stay as they are."
+  expect text "memory-off-body" == "Bot won't make new memories. Chat memory, which Bot uses to look up past chats, is deleted right away and can't be restored. Memories Bot saved stay until you delete them, but Bot won't use them. Your chats stay as they are."
   expect text "memory-off-confirm" == "Turn off"
 
 test "home: the memory off confirmation fits a narrow screen at the largest text size"
@@ -973,7 +973,7 @@ test "home: a failed memory switch keeps the old state and shows the error"
   tap "memory-on-confirm"
   clock data
   expect text "toast" == "동의를 바꾸지 못했어요"
-  expect text "my-memory-sub" == "Push⁠가 채⁠팅⁠에⁠서 메⁠모⁠리⁠를 만⁠들⁠도⁠록 허⁠용⁠해⁠요"
+  expect tree missing "my-memory-sub"
   expect sent meSetConversationMemory.0 == true
   expect sent meSetConversationMemory.1 == "1.1"
 
@@ -988,7 +988,7 @@ test "home: a version the app did not show does not switch memory on"
   clock data
   expect sent meSetConversationMemory times == 0
   expect text "toast" == "동의를 바꾸지 못했어요"
-  expect text "my-memory-sub" == "새⁠로 기⁠억⁠하⁠지 않⁠아⁠요⁠. 저⁠장⁠된 기⁠억⁠은 직⁠접 지⁠울 때⁠까⁠지 남⁠아 있⁠어⁠요⁠."
+  expect tree missing "my-memory-sub"
 
 test "home: a consent version for another text does not switch memory on"
   locale "ko-KR"
@@ -2215,7 +2215,7 @@ test "home: a failed memory switch keeps the rows when the reads fail too"
   answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"conversationMemory":true,"memoryCoversSaved":true,"memoryConsentVersion":"2.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
   tap "tab-my"
   clock data
-  expect text "my-memory-sub" == "Bot⁠이 대⁠화⁠한 내⁠용⁠을 기⁠억⁠하⁠고 다⁠음 답⁠변⁠에 써⁠요⁠."
+  expect tree missing "my-memory-sub"
   fail source meHome
   fail source meSettings
   answer source meSetConversationMemory with {"ok": false, "error": "동의를 바꾸지 못했어요"}
@@ -2227,7 +2227,7 @@ test "home: a failed memory switch keeps the rows when the reads fail too"
   expect text "toast" == "동의를 바꾸지 못했어요"
   expect tree has "my-account"
   expect tree has "my-memory"
-  expect text "my-memory-sub" == "Bot⁠이 대⁠화⁠한 내⁠용⁠을 기⁠억⁠하⁠고 다⁠음 답⁠변⁠에 써⁠요⁠."
+  expect tree missing "my-memory-sub"
   expect tree missing "home-error"
 
 test "home: rows come back after failed reads when the reads recover"
