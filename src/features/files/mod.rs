@@ -8,7 +8,8 @@ mod utils;
 
 pub use api::{device_upload_need, upload_need};
 pub use sources::{
-    flow, joined_text, native_json, native_op, Progress, Read, Save, ScanReader, Shared, Upload, MAX_SCAN_PAGES, MIN_READABLE_CHARS, SCAN_TOPIC, SOURCES,
+    flow, is_picked, joined_text, native_json, native_op, Progress, Read, Save, ScanReader, Shared, Upload, MAX_SCAN_PAGES, MIN_READABLE_CHARS, SCAN_TOPIC,
+    SOURCES,
 };
 pub use types::*;
 pub use utils::*;

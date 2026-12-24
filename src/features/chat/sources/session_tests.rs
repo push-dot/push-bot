@@ -3719,3 +3719,48 @@ fn a_retry_of_one_failed_message_keeps_the_line_of_the_other() {
     let ids: std::collections::HashSet<&str> = after.rows.iter().map(|r| r.id.as_str()).collect();
     assert_eq!(ids.len(), after.rows.len());
 }
+
+const PICKED: &str = "app:/tmp/picked/1.pdf";
+
+#[test]
+fn a_sent_files_picked_copy_goes_only_after_its_upload() {
+    let (mut w, _, holding) = upload_held();
+    assert!(w.removed_picks.is_empty());
+    holding.set(false);
+    w.settle();
+    thread(&mut w, "b1", 2.0);
+    assert_eq!(w.removed_picks, [picked().path]);
+}
+
+#[test]
+fn a_picked_copy_goes_when_its_chip_is_taken_off_or_replaced() {
+    let (mut w, _) = staged_scan();
+    w.removed_picks.clear();
+    attach_scan(&mut w);
+    assert_eq!(w.removed_picks, [PICKED]);
+    let staged: shapes::Staged = ask(&mut w, "chatStaged", &[s("b1")]);
+    let _: shapes::DoneShapes = ask(&mut w, "chatUnstage", &[s("b1"), s(&staged.items[0].key)]);
+    assert_eq!(w.removed_picks, [PICKED, PICKED]);
+}
+
+#[test]
+fn a_failed_message_keeps_its_picked_copy_until_it_is_sent_or_cleared() {
+    let (mut w, _, _) = scan_send(&[503]);
+    thread(&mut w, "b1", 3.0);
+    assert!(w.removed_picks.is_empty());
+    resend(&mut w);
+    thread(&mut w, "b1", 4.0);
+    assert_eq!(w.removed_picks, [PICKED]);
+    let (mut w, _, _) = scan_send(&[503]);
+    w.app.chat().sessions.cleared("b1");
+    thread(&mut w, "b1", 3.0);
+    assert_eq!(w.removed_picks, [PICKED]);
+}
+
+#[test]
+fn a_refused_attach_deletes_its_picked_copy() {
+    let mut w = world(|_| empty());
+    let refused: shapes::Uploaded = ask(&mut w, "chatAttach", &[s("b1"), s(PICKED), s("a.heic"), s("image/heic"), n(3.0)]);
+    assert!(!refused.ok);
+    assert_eq!(w.removed_picks, [PICKED]);
+}

@@ -39,6 +39,14 @@ pub struct Call {
     pub body: Value,
 }
 
+fn removed_pick(request: &Request) -> Option<String> {
+    let call: Value = serde_json::from_slice(&request.body).ok()?;
+    let path = call["path"].as_str()?;
+    let name = path.strip_prefix("app:/tmp/picked/")?;
+    let ours = name.starts_with("upload-") || name.starts_with("cover-");
+    (call["op"] == "deleteTemp" && !ours).then(|| path.to_string())
+}
+
 pub struct World {
     pub app: App,
     pub store: Store,
@@ -56,6 +64,7 @@ pub struct World {
     pub done: BTreeMap<u64, Reply>,
     pub emitted: BTreeMap<u64, Vec<Reply>>,
     streams: BTreeMap<u64, VecDeque<Outcome>>,
+    pub removed_picks: Vec<String>,
 }
 
 pub fn no_store(request: &Request) -> Option<Outcome> {
@@ -113,6 +122,7 @@ impl World {
             done: BTreeMap::new(),
             emitted: BTreeMap::new(),
             streams: BTreeMap::new(),
+            removed_picks: vec![],
         }
     }
 
@@ -261,7 +271,17 @@ impl World {
             Work::Stream(_) => self.streams.get_mut(&id).and_then(VecDeque::pop_front),
             Work::Again => Some(exact_runner::Dispatch::again_outcome()),
             Work::Http(request) if request.storage.is_some() => Some(self.storage(&request)),
-            Work::Http(request) if request.url == exact_runner::NATIVE_URL => (self.native)(&request),
+            Work::Http(request) if request.url == exact_runner::NATIVE_URL => match removed_pick(&request) {
+                Some(path) => {
+                    self.removed_picks.push(path);
+                    Some(Outcome::Response(exact_runner::Response {
+                        status: 200,
+                        headers: vec![],
+                        body: br#"{"ok":true}"#.to_vec(),
+                    }))
+                }
+                None => (self.native)(&request),
+            },
             Work::Http(request) if request.url == EXPO_TOKEN_URL => {
                 let subscription = json!({ "apple": { "deviceToken": body_of(&request)["deviceToken"] } });
                 (self.expo)(&subscription).map(|token| match token {

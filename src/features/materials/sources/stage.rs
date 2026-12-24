@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use crate::features::files::{Picked, ScannedUpload};
+use crate::features::files::{is_picked, Picked, ScannedUpload};
 use crate::features::materials::constants::MAX_ATTACHMENTS;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -33,7 +33,18 @@ impl Stage {
     }
 
     pub fn discard(&mut self, items: impl IntoIterator<Item = Staged>) {
-        self.leftover.extend(items.into_iter().filter_map(|a| a.scan.map(|scan| scan.body_path)));
+        for item in items {
+            self.leftover.extend(item.scan.map(|scan| scan.body_path));
+            if let Some(file) = item.file {
+                self.forget_file(&file.path);
+            }
+        }
+    }
+
+    pub fn forget_file(&mut self, path: &str) {
+        if is_picked(path) {
+            self.leftover.push(path.into());
+        }
     }
 
     pub fn unstage(&mut self, bot_id: &str, removed: impl Fn(&Staged) -> bool) {

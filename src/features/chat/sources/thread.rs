@@ -777,8 +777,9 @@ impl ChatFlow for Thread {
                         return self.done(app, now);
                     };
                     failed.body.attachments.push(("file".into(), id));
-                    failed.body.file = None;
+                    let file = failed.body.file.take();
                     failed.body.scan = None;
+                    s.orphan_file(file.as_ref());
                     match scan {
                         Some(scan) => {
                             self.at = Step::Discarding;
@@ -799,11 +800,13 @@ impl ChatFlow for Thread {
                     body.attachments.push(("file".into(), id));
                     let s = app.chat().sessions.of(&bot);
                     if s.sending_id == local {
+                        let mut file = None;
                         if let Some(sending) = s.sending.as_mut() {
                             sending.attachments = body.attachments.clone();
-                            sending.file = None;
+                            file = sending.file.take();
                             sending.scan = None;
                         }
+                        s.orphan_file(file.as_ref());
                         s.sending_accept_at = now + crate::features::chat::constants::SEND_ACCEPT_MS;
                     }
                     if let Some(scan) = scan {

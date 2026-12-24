@@ -754,3 +754,28 @@ fn a_written_answer_without_a_path_is_a_write_failure_in_the_library() {
     );
     assert!(seen.borrow().is_empty());
 }
+
+#[test]
+fn the_picked_copy_goes_after_the_library_accepted_refused_failed_or_cancelled_it() {
+    const PICKED: &str = "app:/tmp/picked/1.pdf";
+    const DOCX: &str = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+    for (status, name, mime) in [(201u16, "a.docx", DOCX), (500, "a.docx", DOCX), (201, "a.heic", "image/heic")] {
+        let (mut w, _) = world(move |_| match status {
+            201 => reply(201, json!({ "data": { "id": "s1" } })),
+            _ => error(status, "INTERNAL"),
+        });
+        let up = upload_unmocked(&mut w, "material", name, mime, 3.0);
+        assert_eq!(up.ok, status == 201 && mime == DOCX);
+        assert_eq!(w.removed_picks, [PICKED], "{status} {mime}");
+    }
+    let (mut w, _) = world(|_| reply(201, json!({ "data": { "id": "s1" } })));
+    w.native = Box::new(|r| {
+        let call: Json = serde_json::from_slice(&r.body).unwrap_or_default();
+        Some(native_reply(match call["op"].as_str() {
+            Some("pdfText") => json!({"ok": true, "pageCount": 1, "pages": [{"index": 0, "chars": 0, "picture": true}]}),
+            _ => json!({"ok": false, "error": "cancelled"}),
+        }))
+    });
+    upload_unmocked(&mut w, "material", "scan.pdf", "application/pdf", 3.0);
+    assert_eq!(w.removed_picks, [PICKED]);
+}

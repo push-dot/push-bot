@@ -15,7 +15,7 @@ pub struct Attach {
     picked: Picked,
     id: String,
     reader: Option<ScanReader>,
-    staged: bool,
+    ended: Option<(bool, String, String)>,
 }
 
 impl Attach {
@@ -25,7 +25,7 @@ impl Attach {
             picked,
             id: String::new(),
             reader: None,
-            staged: false,
+            ended: None,
         }
     }
 
@@ -41,54 +41,25 @@ impl Attach {
         .to_value())))
     }
 
-    fn unreadable(&self, app: &App) -> Next {
-        let language = app_language(app);
-        self.answer(
-            false,
-            catalog_text(language, "files.unreadable.title", &[]),
-            catalog_text(language, "files.unreadable.body", &[]),
-            String::new(),
-        )
-    }
-
-    fn page_limit(&self, app: &App, count: usize) -> Next {
-        let language = app_language(app);
-        let count = count.to_string();
-        self.answer(
-            false,
-            catalog_text(language, "files.rejected.title", &[]),
-            catalog_text(language, "files.scan.pageLimit", &[("count", &count)]),
-            String::new(),
-        )
-    }
-
-    fn too_long(&self, app: &App) -> Next {
-        let language = app_language(app);
-        self.answer(
-            false,
-            catalog_text(language, "files.rejected.title", &[]),
-            catalog_text(language, "files.scan.tooLong", &[]),
-            String::new(),
-        )
-    }
-
-    fn write_failed(&self, app: &App) -> Next {
-        let language = app_language(app);
-        self.answer(
-            false,
-            catalog_text(language, "files.failed.title", &[]),
-            catalog_text(language, "files.failed.retry", &[]),
-            String::new(),
-        )
-    }
-
-    fn cancelled(&self) -> Next {
-        self.answer(false, String::new(), String::new(), String::new())
+    fn end(&mut self, app: &mut App, ok: bool, title: String, body: String) -> Next {
+        if !ok {
+            app.library().stage.forget_file(&self.picked.path);
+        }
+        self.ended = Some((ok, title, body));
+        self.finish(app)
     }
 
     fn finish(&mut self, app: &mut App) -> Next {
-        self.staged = true;
-        next_delete(app).unwrap_or_else(|| self.answer(true, String::new(), String::new(), String::new()))
+        next_delete(app).unwrap_or_else(|| {
+            let (ok, title, body) = self.ended.clone().unwrap_or_default();
+            self.answer(ok, title, body, String::new())
+        })
+    }
+
+    fn refused(&mut self, app: &mut App, title: &str, body: &str, args: &[(&str, &str)]) -> Next {
+        let language = app_language(app);
+        let (title, body) = (catalog_text(language, title, &[]), catalog_text(language, body, args));
+        self.end(app, false, title, body)
     }
 
     fn stage_raw(&self, app: &mut App) {
@@ -124,13 +95,13 @@ impl ChatFlow for Attach {
     }
 
     fn step(&mut self, app: &mut App, _store: &mut Store, now: f64, got: Got) -> Next {
-        if self.staged {
+        if self.ended.is_some() {
             return self.finish(app);
         }
         if self.reader.is_none() {
             self.id = app.library().files.next_id(now);
             if let Some(refusal) = refusal_of(app_language(app), &self.picked, UploadPurpose::Chat) {
-                return self.answer(false, refusal.title, refusal.body, String::new());
+                return self.end(app, false, refusal.title, refusal.body);
             }
         }
         let reader = self.reader.get_or_insert_with(|| ScanReader::new(self.picked.clone(), self.id.clone()));
@@ -138,17 +109,20 @@ impl ChatFlow for Attach {
             Read::Need(need) => Next::Need(need),
             Read::Raw => {
                 self.stage_raw(app);
-                self.finish(app)
+                self.end(app, true, String::new(), String::new())
             }
             Read::Body(scan) => {
                 self.stage_scan(app, scan);
-                self.finish(app)
+                self.end(app, true, String::new(), String::new())
             }
-            Read::PageLimit(count) => self.page_limit(app, count),
-            Read::TooLong => self.too_long(app),
-            Read::Unreadable => self.unreadable(app),
-            Read::Cancelled => self.cancelled(),
-            Read::WriteFailed => self.write_failed(app),
+            Read::PageLimit(count) => {
+                let count = count.to_string();
+                self.refused(app, "files.rejected.title", "files.scan.pageLimit", &[("count", &count)])
+            }
+            Read::TooLong => self.refused(app, "files.rejected.title", "files.scan.tooLong", &[]),
+            Read::Unreadable => self.refused(app, "files.unreadable.title", "files.unreadable.body", &[]),
+            Read::WriteFailed => self.refused(app, "files.failed.title", "files.failed.retry", &[]),
+            Read::Cancelled => self.end(app, false, String::new(), String::new()),
         }
     }
 }

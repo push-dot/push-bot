@@ -21,6 +21,11 @@ use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::text::encode_uri_component;
 
 pub const SCAN_TOPIC: &str = "scan.progress";
+const PICKED_DIR: &str = "app:/tmp/picked/";
+
+pub fn is_picked(path: &str) -> bool {
+    path.starts_with(PICKED_DIR)
+}
 
 #[derive(Debug, Default)]
 pub struct Shared {
@@ -294,6 +299,7 @@ pub struct Upload {
     reader: Option<ScanReader>,
     device_upload: bool,
     final_reply: Option<DoneUpload>,
+    picked_dropped: bool,
 }
 
 impl Upload {
@@ -307,6 +313,7 @@ impl Upload {
             reader: None,
             device_upload: false,
             final_reply: None,
+            picked_dropped: false,
         }
     }
 
@@ -322,15 +329,14 @@ impl Upload {
         .to_value()))
     }
 
-    fn reply(&self, ok: bool, id: &str, title: String, body: String, notice: String) -> Next {
-        Next::Done(self.made(DoneUpload {
-            ok,
-            id: id.into(),
-            name: self.picked.name.clone(),
-            title,
-            body,
-            notice,
-        }))
+    fn end(&mut self, done: DoneUpload) -> Next {
+        if !std::mem::replace(&mut self.picked_dropped, true) && is_picked(&self.picked.path) {
+            self.final_reply = Some(done);
+            self.step = UploadStep::Clean;
+            return Next::Need(native_delete_temp(&self.picked.path));
+        }
+        self.step = UploadStep::Done;
+        Next::Done(self.made(done))
     }
 
     fn failed_done(&self, language: &str, f: &ApiFailure) -> DoneUpload {
@@ -357,32 +363,35 @@ impl Upload {
         }
     }
 
-    fn unreadable(&self, app: &App) -> Next {
-        Next::Done(self.made(self.unreadable_done(app)))
+    fn unreadable(&mut self, app: &App) -> Next {
+        let done = self.unreadable_done(app);
+        self.end(done)
     }
 
-    fn too_long(&self, app: &App) -> Next {
+    fn too_long(&mut self, app: &App) -> Next {
         let language = app_language(app);
-        Next::Done(self.made(DoneUpload {
+        let done = DoneUpload {
             ok: false,
             id: String::new(),
             name: self.picked.name.clone(),
             title: catalog_text(language, "files.rejected.title", &[]),
             body: catalog_text(language, "files.scan.tooLong", &[]),
             notice: String::new(),
-        }))
+        };
+        self.end(done)
     }
 
-    fn write_failed(&self, app: &App) -> Next {
+    fn write_failed(&mut self, app: &App) -> Next {
         let language = app_language(app);
-        Next::Done(self.made(DoneUpload {
+        let done = DoneUpload {
             ok: false,
             id: String::new(),
             name: self.picked.name.clone(),
             title: catalog_text(language, "files.failed.title", &[]),
             body: catalog_text(language, "files.failed.retry", &[]),
             notice: String::new(),
-        }))
+        };
+        self.end(done)
     }
 
     fn page_limit_done(&self, app: &App, count: usize) -> DoneUpload {
@@ -398,8 +407,9 @@ impl Upload {
         }
     }
 
-    fn page_limit(&self, app: &App, count: usize) -> Next {
-        Next::Done(self.made(self.page_limit_done(app, count)))
+    fn page_limit(&mut self, app: &App, count: usize) -> Next {
+        let done = self.page_limit_done(app, count);
+        self.end(done)
     }
 
     fn cancelled_done(&self) -> DoneUpload {
@@ -413,8 +423,9 @@ impl Upload {
         }
     }
 
-    fn cancelled(&self) -> Next {
-        Next::Done(self.made(self.cancelled_done()))
+    fn cancelled(&mut self) -> Next {
+        let done = self.cancelled_done();
+        self.end(done)
     }
 
     fn uploaded_from(&self, language: &str, made: Option<&serde_json::Value>, response_name: bool) -> DoneUpload {
@@ -485,7 +496,15 @@ impl Flow for Upload {
                     self.id = app.library().files.next_id(now);
                 }
                 if let Some(refusal) = refusal_of(app_language(app), &self.picked, self.purpose) {
-                    return self.reply(false, "", refusal.title, refusal.body, String::new());
+                    let name = self.picked.name.clone();
+                    return self.end(DoneUpload {
+                        ok: false,
+                        id: String::new(),
+                        name,
+                        title: refusal.title,
+                        body: refusal.body,
+                        notice: String::new(),
+                    });
                 }
                 if self.purpose == UploadPurpose::Material && is_pdf(&self.picked) {
                     let mut reader = ScanReader::new(self.picked.clone(), self.id.clone());
@@ -520,8 +539,7 @@ impl Flow for Upload {
                     self.step = UploadStep::Clean;
                     return Next::Need(native_delete_temp(&path));
                 }
-                self.step = UploadStep::Done;
-                Next::Done(self.made(done))
+                self.end(done)
             }
             UploadStep::CheckCancel => {
                 let cancelled = native_json(got)
@@ -534,14 +552,12 @@ impl Flow for Upload {
                     self.step = UploadStep::Clean;
                     return Next::Need(native_delete_temp(&path));
                 }
-                self.step = UploadStep::Done;
-                Next::Done(self.made(done))
+                self.end(done)
             }
             UploadStep::Clean => {
-                self.step = UploadStep::Done;
                 let fallback = self.cancelled_done();
                 let done = self.final_reply.take().unwrap_or(fallback);
-                Next::Done(self.made(done))
+                self.end(done)
             }
             UploadStep::Done => {
                 let fallback = self.cancelled_done();

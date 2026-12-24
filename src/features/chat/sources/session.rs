@@ -8,7 +8,7 @@ use crate::features::chat::{
     empty_chat, fail, message_ids_of, reduce, restore_turns, restore_turns_with, rows_of, text_row, thread_of, CardContext, ChatAction, ChatItem, ChatRow,
     ChatState, CloseReason, Edits, Frame, HandoverStatus, Link, RowKind, Run, ServerError, StreamEvent, ThreadView, IDLE,
 };
-use crate::features::files::Picked;
+use crate::features::files::{is_picked, Picked};
 use crate::features::materials::Staged;
 use crate::shapes;
 use crate::shared::api::contract::Turn;
@@ -333,8 +333,18 @@ impl Session {
     }
 
     fn orphan(&mut self, body: Option<&Outgoing>) {
-        if let Some(scan) = body.and_then(|body| body.scan.as_ref()) {
+        let Some(body) = body else {
+            return;
+        };
+        if let Some(scan) = &body.scan {
             self.orphans.insert(scan.body_path.clone());
+        }
+        self.orphan_file(body.file.as_ref());
+    }
+
+    pub fn orphan_file(&mut self, file: Option<&Picked>) {
+        if let Some(file) = file.filter(|file| is_picked(&file.path)) {
+            self.orphans.insert(file.path.clone());
         }
     }
 
