@@ -46,7 +46,7 @@ test "GitHub connected shows the account login"
   expect text "connection-github-open" == "연결됨"
   tap "connection-github-open"
   clock settle
-  expect text "connection-github-status" == "연결됨 (octocat)"
+  expect text "connection-github-status" == "연⁠결⁠됨 (octocat)"
 
 test "services the server disabled are hidden and the empty line shows"
   locale "ko-KR"
@@ -238,7 +238,7 @@ test "GitHub 연결하기 starts the install flow and shows the connected accoun
   expect text "connection-github-open" == "연결됨"
   tap "connection-github-open"
   clock settle
-  expect text "connection-github-status" == "연결됨 (octocat)"
+  expect text "connection-github-status" == "연⁠결⁠됨 (octocat)"
   expect tree missing "connection-github-connect"
 
 test "Notion stays hidden until the server offers it"
@@ -549,7 +549,7 @@ test "a refresh keeps the old answers until the new ones arrive"
   expect text "connection-google-connect" == "연결"
   tap "connection-github-open"
   clock settle
-  expect text "connection-github-status" == "연결됨 (hubot)"
+  expect text "connection-github-status" == "연⁠결⁠됨 (hubot)"
 
 test "a failed refresh shows each row with Try again and retries it"
   locale "ko-KR"
@@ -916,7 +916,7 @@ test "the pill connects without opening the sheet"
   tap "connection-github-connect"
   clock data
   expect text "toast" == "x"
-  expect text "connection-sheet-title" == "Google 캘린더"
+  expect text "connection-sheet-title" == "Google 캘⁠린⁠더"
 
 test "a GitHub connection shows while the server has GitHub off"
   locale "ko-KR"
@@ -959,7 +959,7 @@ test "a connected GitHub account disconnects from its sheet after a confirm"
   clock data
   tap "connection-github-row"
   clock settle
-  expect text "connection-github-status" == "연결됨 (acme)"
+  expect text "connection-github-status" == "연⁠결⁠됨 (acme)"
   tap "connection-github-disconnect"
   clock settle
   expect tree has "github-disconnect-confirm"
@@ -1176,3 +1176,169 @@ test "each service row has its own tile in the dark look"
   expect tree has "connection-github-tile-logo-white"
   expect tree missing "connection-github-tile-logo-black"
   expect tree has "connection-notion-tile-symbol"
+
+test "the connected number follows a plugin turned on and off"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/plugins" method GET with 200 {"data": [{"id": "pstack", "name": "pstack", "description": "if you want to go fast, go deep first.", "kind": "tools", "installed": false, "enabled": false, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}, {"id": "superpowers", "name": "superpowers", "description": "Test-driven development and debugging.", "kind": "tools", "installed": true, "enabled": false, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}, {"id": "x", "name": "Unknown", "description": "Server words stay.", "kind": "tools", "installed": true, "enabled": false, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/plugins/superpowers/enable" method POST with 200 {"data": {}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/plugins/superpowers/disable" method POST with 200 {"data": {}}
+  at "/my/connections"
+  clock data
+  clock settle
+  expect tree missing "connections-count"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/plugins" method GET with 200 {"data": [{"id": "pstack", "name": "pstack", "description": "if you want to go fast, go deep first.", "kind": "tools", "installed": false, "enabled": false, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}, {"id": "superpowers", "name": "superpowers", "description": "Test-driven development and debugging.", "kind": "tools", "installed": true, "enabled": true, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}, {"id": "x", "name": "Unknown", "description": "Server words stay.", "kind": "tools", "installed": true, "enabled": false, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}]}
+  tap "plugin-superpowers-enable"
+  clock data
+  clock settle
+  expect text "connections-count" == "1개 연결됨"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/plugins" method GET with 200 {"data": [{"id": "pstack", "name": "pstack", "description": "if you want to go fast, go deep first.", "kind": "tools", "installed": false, "enabled": false, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}, {"id": "superpowers", "name": "superpowers", "description": "Test-driven development and debugging.", "kind": "tools", "installed": true, "enabled": false, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}, {"id": "x", "name": "Unknown", "description": "Server words stay.", "kind": "tools", "installed": true, "enabled": false, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}]}
+  tap "plugin-superpowers-row"
+  clock settle
+  tap "plugin-superpowers-disable"
+  clock data
+  clock settle
+  expect tree missing "connections-count"
+
+test "a known plugin is described in Korean and an unknown one as the server says"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/plugins" method GET with 200 {"data": [{"id": "pstack", "name": "pstack", "description": "if you want to go fast, go deep first.", "kind": "tools", "installed": false, "enabled": false, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}, {"id": "superpowers", "name": "superpowers", "description": "Test-driven development and debugging.", "kind": "tools", "installed": true, "enabled": false, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}, {"id": "x", "name": "Unknown", "description": "Server words stay.", "kind": "tools", "installed": true, "enabled": false, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}]}
+  at "/my/connections"
+  clock data
+  clock settle
+  expect text "plugin-pstack-description" == "계⁠획⁠하⁠고 검⁠토⁠하⁠며 코⁠드⁠를 더 꼼⁠꼼⁠히 써⁠요⁠."
+  expect text "plugin-x-description" == "Server words stay."
+  tap "plugin-superpowers-row"
+  clock settle
+  expect text "plugin-sheet-description" == "테⁠스⁠트⁠와 디⁠버⁠깅⁠을 정⁠해⁠진 순⁠서⁠로 진⁠행⁠해⁠요⁠."
+
+test "a sheet shows the tile beside a title that keeps its words"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/plugins" method GET with 200 {"data": [{"id": "pstack", "name": "pstack", "description": "if you want to go fast, go deep first.", "kind": "tools", "installed": false, "enabled": false, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}, {"id": "superpowers", "name": "superpowers", "description": "Test-driven development and debugging.", "kind": "tools", "installed": true, "enabled": false, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}, {"id": "x", "name": "Unknown", "description": "Server words stay.", "kind": "tools", "installed": true, "enabled": false, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}]}
+  at "/my/connections"
+  clock data
+  clock settle
+  tap "connection-google-row"
+  clock settle
+  expect tree has "connection-sheet-heading-tile-symbol"
+  expect text "connection-sheet-title" == "Google 캘⁠린⁠더"
+  expect name "connection-sheet-title" == "Google 캘린더"
+
+test "the GitHub sheet on the connections page asks an unauthorised account to authorise"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": true, "installationId": 1, "accountLogin": "octocat", "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/plugins" method GET with 200 {"data": [{"id": "pstack", "name": "pstack", "description": "if you want to go fast, go deep first.", "kind": "tools", "installed": false, "enabled": false, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}, {"id": "superpowers", "name": "superpowers", "description": "Test-driven development and debugging.", "kind": "tools", "installed": true, "enabled": false, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}, {"id": "x", "name": "Unknown", "description": "Server words stay.", "kind": "tools", "installed": true, "enabled": false, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}]}
+  at "/my/connections"
+  clock data
+  clock settle
+  tap "connection-github-row"
+  clock settle
+  expect text "connection-github-status" == "연⁠결⁠됨 (octocat)"
+  expect tree has "connection-github-need-auth"
+  expect tree has "connection-github-sheet-authorize"
+  expect text "connection-github-disconnect" == "연결 끊기"
+  expect tree has "connection-github-heading-tile-logo-black"
+
+test "the GitHub sheet on the connections page lists the repositories"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": true, "installationId": 1, "accountLogin": "octocat", "connectedAt": null, "userAuthorized": true, "userLogin": "someone"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/plugins" method GET with 200 {"data": [{"id": "pstack", "name": "pstack", "description": "if you want to go fast, go deep first.", "kind": "tools", "installed": false, "enabled": false, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}, {"id": "superpowers", "name": "superpowers", "description": "Test-driven development and debugging.", "kind": "tools", "installed": true, "enabled": false, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}, {"id": "x", "name": "Unknown", "description": "Server words stay.", "kind": "tools", "installed": true, "enabled": false, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github/repos" method GET with 200 {"data": [{"fullName": "octocat/hello", "private": true, "defaultBranch": "main"}]}
+  at "/my/connections"
+  clock data
+  clock settle
+  tap "connection-github-row"
+  clock settle
+  expect text "connection-github-user" == "someone 계⁠정⁠으⁠로 인⁠증⁠됨"
+  expect tree has "connection-github-repo-octocat/hello"
+
+test "the plugin heading starts where the apps heading does when it is the only section"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/plugins" method GET with 200 {"data": [{"id": "pstack", "name": "pstack", "description": "if you want to go fast, go deep first.", "kind": "tools", "installed": false, "enabled": false, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}, {"id": "superpowers", "name": "superpowers", "description": "Test-driven development and debugging.", "kind": "tools", "installed": true, "enabled": false, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}, {"id": "x", "name": "Unknown", "description": "Server words stay.", "kind": "tools", "installed": true, "enabled": false, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}]}
+  at "/my/connections"
+  clock data
+  clock settle
+  expect layout "connections-apps" top == 121
+  type "connections-search" "super"
+  clock settle
+  expect layout "connections-plugins" top == 121
+
+test "English shows the server words for a known plugin"
+  locale "en-US"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/plugins" method GET with 200 {"data": [{"id": "pstack", "name": "pstack", "description": "if you want to go fast, go deep first.", "kind": "tools", "installed": false, "enabled": false, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}, {"id": "superpowers", "name": "superpowers", "description": "Test-driven development and debugging.", "kind": "tools", "installed": true, "enabled": false, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}, {"id": "x", "name": "Unknown", "description": "Server words stay.", "kind": "tools", "installed": true, "enabled": false, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}]}
+  at "/my/connections"
+  clock data
+  clock settle
+  expect text "plugin-pstack-description" == "if you want to go fast, go deep first."
+
+test "the plugin search finds the Korean and the server words"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/plugins" method GET with 200 {"data": [{"id": "pstack", "name": "pstack", "description": "if you want to go fast, go deep first.", "kind": "tools", "installed": false, "enabled": false, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}, {"id": "superpowers", "name": "superpowers", "description": "Test-driven development and debugging.", "kind": "tools", "installed": true, "enabled": false, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}, {"id": "x", "name": "Unknown", "description": "Server words stay.", "kind": "tools", "installed": true, "enabled": false, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}]}
+  at "/my/connections"
+  clock data
+  clock settle
+  type "connections-search" "go deep"
+  clock settle
+  expect tree has "plugin-pstack-row"
+  type "connections-search" "꼼꼼히"
+  clock settle
+  expect tree has "plugin-pstack-row"
+
+test "the GitHub sheet after a failed read offers only the line and 다시 시도"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 500 {"error": {"code": "INTERNAL", "message": "x"}}
+  at "/my/connections"
+  clock data
+  clock settle
+  tap "connection-github-row"
+  clock settle
+  expect text "connection-github-sheet-line" == "불러오지 못했어요"
+  expect text "connection-github-sheet-retry" == "다시 시도"
+  expect tree missing "connection-github-sheet-connect"
+  expect tree missing "connection-github-status"
+  expect tree missing "connection-github-disconnect"
+
+test "at the largest text a long plugin name breaks inside its sheet"
+  size 402x874
+  prefer root-font-size "53"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/plugins" method GET with 200 {"data": [{"id": "pstack", "name": "pstack", "description": "if you want to go fast, go deep first.", "kind": "tools", "installed": false, "enabled": false, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}, {"id": "superpowers", "name": "superpowers", "description": "Test-driven development and debugging.", "kind": "tools", "installed": true, "enabled": false, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}, {"id": "x", "name": "Unknown", "description": "Server words stay.", "kind": "tools", "installed": true, "enabled": false, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}]}
+  at "/my/connections"
+  clock data
+  clock settle
+  tap "plugin-superpowers-row"
+  clock settle
+  expect layout "plugin-sheet-title" height >= 150
+  expect layout "plugin-sheet-title" right <= 386
+
+test "at the largest text the private mark of a repository stays on one line"
+  size 402x874
+  prefer root-font-size "53"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": true, "installationId": 1, "accountLogin": "octocat", "connectedAt": null, "userAuthorized": true, "userLogin": "someone"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/plugins" method GET with 200 {"data": [{"id": "pstack", "name": "pstack", "description": "if you want to go fast, go deep first.", "kind": "tools", "installed": false, "enabled": false, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}, {"id": "superpowers", "name": "superpowers", "description": "Test-driven development and debugging.", "kind": "tools", "installed": true, "enabled": false, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}, {"id": "x", "name": "Unknown", "description": "Server words stay.", "kind": "tools", "installed": true, "enabled": false, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github/repos" method GET with 200 {"data": [{"fullName": "octocat/hello", "private": true, "defaultBranch": "main"}]}
+  at "/my/connections"
+  clock data
+  clock settle
+  tap "connection-github-row"
+  clock settle
+  expect layout "connection-github-repo-private-octocat/hello" height <= 90
+  expect layout "connection-github-repo-private-octocat/hello" right <= 386

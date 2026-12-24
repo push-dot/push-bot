@@ -343,7 +343,7 @@ test "a pending crash report opens a preview and sends only when 보내기 is ta
   clock +1
   clock settle
   expect tree has "crash-sheet"
-  expect text "crash-title" == "앱이 예기치 않게 멈췄어요"
+  expect text "crash-title" == "앱⁠이 예⁠기⁠치 않⁠게 멈⁠췄⁠어⁠요"
   expect text "crash-app-version" == "1.2.3 (45)"
   expect text "crash-os-version" == "ios 25.0"
   expect text "crash-message" == "forced panic"

@@ -43,7 +43,7 @@ test "posting copies sit under their base and open the copy"
   clock data
   clock settle
   expect tree has "material-facts"
-  expect text "material-title" == "이력서 v3"
+  expect text "material-title" == "이⁠력⁠서 v3"
   expect text "material-fact-공고" == "Backend"
   expect tree missing "material-send"
   expect text "material-open" == "서류로 들어가기"
@@ -222,14 +222,14 @@ test "a detail sheet reads its material and sends it to a chosen Bot"
   tap "open-file-f1"
   clock data
   clock settle
-  expect text "material-title" == "서준_이력서"
+  expect text "material-title" == "서⁠준⁠_⁠이⁠력⁠서"
   expect tree has "material-facts"
   expect tree missing "material-share"
   expect text "material-open" == "서류로 들어가기"
   tap "material-send"
   clock data
   clock settle
-  expect text "bot-pick-title" == "어느 Bot한테 보낼까요?"
+  expect text "bot-pick-title" == "어⁠느 Bot⁠한⁠테 보⁠낼⁠까⁠요⁠?"
   tap "pick-b1"
   clock data
   clock settle
@@ -278,7 +278,7 @@ test "a detail that fails to load says so, and 다시 시도 reads it again"
   tap "material-retry"
   clock data
   clock settle
-  expect text "material-title" == "서준_이력서"
+  expect text "material-title" == "서⁠준⁠_⁠이⁠력⁠서"
   expect tree has "material-facts"
 
 test "a posting detail opens its page and a link detail its address"

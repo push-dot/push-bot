@@ -352,7 +352,7 @@ mod tests {
         let failure = crate::shared::api::errors::failure_from(500, Some(&json!({ "error": { "code": "INTERNAL" } })), "");
         let failed = shapes::ReplyShapes::from_value(&disconnect_value("ko", Err(failure))).unwrap();
         assert!(!failed.ok);
-        assert_eq!(failed.error, "Google 연결을 해제하지 못했어요.");
+        assert_eq!(failed.error, "Google 연결을 끊지 못했어요.");
     }
 
     fn consent_failure() -> crate::shared::api::errors::ApiFailure {

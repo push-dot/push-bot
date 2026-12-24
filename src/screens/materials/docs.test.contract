@@ -83,7 +83,7 @@ test "the viewer sends the doc to a chosen Bot"
   tap "doc-send"
   clock data
   clock settle
-  expect text "bot-pick-title" == "어느 Bot한테 보낼까요?"
+  expect text "bot-pick-title" == "어⁠느 Bot⁠한⁠테 보⁠낼⁠까⁠요⁠?"
   tap "pick-b1"
   clock data
   clock settle
@@ -113,7 +113,7 @@ test "a Bot cannot be picked before the material is read: the picker says so and
   tap "doc-send"
   clock data
   clock settle
-  expect text "bot-pick-title" == "어느 Bot한테 보낼까요?"
+  expect text "bot-pick-title" == "어⁠느 Bot⁠한⁠테 보⁠낼⁠까⁠요⁠?"
   expect tree has "bot-pick-material-error"
   expect tree missing "pick-b1"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/file/f1" with 200 {"data": {"kind": "file", "id": "f1", "title": "서준_이력서.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z", "usedBy": []}}
@@ -308,7 +308,7 @@ test "프로필로 전환 opens the sheet, and the new profile opens in the view
   clock settle
   tap "doc-to-profile"
   clock settle
-  expect text "to-profile-title" == "지원용 프로필로 만들까요?"
+  expect text "to-profile-title" == "지⁠원⁠용 프⁠로⁠필⁠로 만⁠들⁠까⁠요⁠?"
   expect text "to-profile-body" == "이 이력서로 지원용 프로필을 새로 만들어요. 내 프로필(기본)은 바뀌지 않아요."
   tap "to-profile-make"
   clock data
@@ -816,7 +816,7 @@ test "the Bot picker says when the list could not be read and reads it again on 
   tap "doc-send"
   clock data
   clock settle
-  expect text "bot-pick-title" == "어느 Bot한테 보낼까요?"
+  expect text "bot-pick-title" == "어⁠느 Bot⁠한⁠테 보⁠낼⁠까⁠요⁠?"
   expect tree has "bot-pick-error"
   expect tree missing "pick-b1"
   tap "bot-pick-retry"

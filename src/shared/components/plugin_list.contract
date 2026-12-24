@@ -1,5 +1,5 @@
 use b1, b2, c1, h3 from "../../theme/tokens.contract"
-use ConnectionRow, ConnectionRowView, serviceTile from "./connection_row.contract"
+use ConnectionRow, ConnectionRowView, SheetHeading, serviceTile from "./connection_row.contract"
 use SheetBody from "./sheet_body.contract"
 use keepWords from "./text.contract"
 
@@ -33,8 +33,10 @@ fn pluginOn(p: CodePlugin): bool = p.installed and p.enabled
 fn pluginPillId(p: CodePlugin): string = p.reapprovalRequired ? "reapprove" : not p.installed ? "install" : not p.enabled ? "enable" : "on"
 fn pluginPillLabel(p: CodePlugin): string = p.reapprovalRequired ? t("connections.pill.review") : not p.installed ? t("code.plugins.install") : not p.enabled ? t("code.plugins.turnOn") : t("code.plugins.status.on")
 fn pluginPillTone(p: CodePlugin): string = p.reapprovalRequired ? "accent" : pluginOn(p) ? "dim" : "plain"
-fn pluginRow(p: CodePlugin, busyId: string): ConnectionRow = ConnectionRow(key=p.id, testId=`plugin-${p.id}`, tile=serviceTile("plugin", false), name=pluginName(p), description=p.description, line="", lineId="status", label=pluginPillLabel(p), tone=pluginPillTone(p), pillId=pluginPillId(p), busy=busyId == p.id)
-fn pluginShows(p: CodePlugin, only: bool, query: string): bool = (pluginOn(p) or not only) and (query.trim() == "" or `${pluginName(p)} ${p.description}`.toLowerCase().includes(query.trim().toLowerCase()))
+fn pluginAbout(id: string): string = id == "pstack" ? t("code.plugins.about.pstack") : id == "superpowers" ? t("code.plugins.about.superpowers") : id == "push-app" ? t("code.plugins.about.pushApp") : ""
+fn pluginDescription(p: CodePlugin): string = pluginAbout(p.id) != "" ? pluginAbout(p.id) : p.description
+fn pluginRow(p: CodePlugin, busyId: string): ConnectionRow = ConnectionRow(key=p.id, testId=`plugin-${p.id}`, tile=serviceTile("plugin", false), name=pluginName(p), description=pluginDescription(p), line="", lineId="status", label=pluginPillLabel(p), tone=pluginPillTone(p), pillId=pluginPillId(p), busy=busyId == p.id)
+fn pluginShows(p: CodePlugin, only: bool, query: string): bool = (pluginOn(p) or not only) and (query.trim() == "" or `${pluginName(p)} ${pluginDescription(p)} ${p.description}`.toLowerCase().includes(query.trim().toLowerCase()))
 
 component PluginList
   props
@@ -44,6 +46,8 @@ component PluginList
     query: string
     heading: string
     emptyText: string
+    first: bool
+    changedList: action
   state writeError = ""
   state busyId = ""
   state sheetId = ""
@@ -60,8 +64,10 @@ component PluginList
   action reload
     writeError = ""
     refresh plugins
+    changedList()
   action afterChanged
     busyId = ""
+    changedList()
     match changed
       case some(r)
         writeError = r.ok ? "" : r.error
@@ -81,6 +87,7 @@ component PluginList
     if not pending(reapproved) and reapproveId != ""
       send reapproved = codePluginEnable(reapproveId)
   action afterReapproved
+    changedList()
     match reapproved
       case some(r)
         if r.ok
@@ -148,7 +155,7 @@ component PluginList
             column align-items="center" padding="40px 24px" display="flex" flex-direction="column" testId="code-plugins-empty"
               text emptyText class=b2 color="push.t3"
         else if items.length > 0
-          column display="flex" flex-direction="column" gap=28 padding="28px 20px 0" testId="code-plugins-list"
+          column display="flex" flex-direction="column" gap=28 padding=(first ? "0 20px 0" : "28px 20px 0") testId="code-plugins-list"
             if heading != ""
               text heading role="heading" aria-level=2 class=h3 color="push.t1" margin-bottom=-8 testId="connections-plugins"
             for p in items key=p.id
@@ -158,11 +165,12 @@ component PluginList
       dialog id=`plugin-sheet-${scope}` testId="plugin-sheet" width="100%" box-sizing="border-box" cancel=closeSheet max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"
         match sheetItems.at(0)
           case some(p)
-            SheetBody(title=pluginName(p), description="", titleId="plugin-sheet-title", testId="plugin-sheet-body", gap=12, page=false, scrollBody=true, scrollTitle=true, closeId="", close=closeSheet, actionLabel="", action=closeSheet, actionId="", actionDisabled=false, secondaryLabel=t("common.close"), secondary=closeSheet, secondaryId="plugin-sheet-close", secondaryDisabled=false, slimAction=false, actionTone="brand")
+            SheetBody(title="", description="", titleId="", testId="plugin-sheet-body", gap=12, page=false, scrollBody=true, scrollTitle=true, closeId="", close=closeSheet, actionLabel="", action=closeSheet, actionId="", actionDisabled=false, secondaryLabel=t("common.close"), secondary=closeSheet, secondaryId="plugin-sheet-close", secondaryDisabled=false, slimAction=false, actionTone="brand")
               column display="flex" flex-direction="column" gap=12
+                SheetHeading(tile=serviceTile("plugin", false), title=pluginName(p), titleId="plugin-sheet-title", testId="plugin-sheet")
                 text kindLabel(p.kind) class=c1 color="push.t3" testId="plugin-sheet-kind"
-                if p.description != ""
-                  text keepWords(p.description) class=b2 color="push.t2" white-space="pre-wrap" overflow-wrap="break-word" testId="plugin-sheet-description"
+                if pluginDescription(p) != ""
+                  text keepWords(pluginDescription(p)) class=b2 color="push.t2" white-space="pre-wrap" overflow-wrap="break-word" testId="plugin-sheet-description"
                 if p.reapprovalRequired
                   button press=reapproveFromSheet(p.id, p.addedPermissions) appearance="none" min-height=56 border-radius=28 background-color="push.ac" testId=`plugin-${p.id}-sheet-reapprove`
                     text t("code.plugins.reapproval") class=b1 font-weight=700 color="push.onFill"

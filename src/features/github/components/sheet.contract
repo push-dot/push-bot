@@ -1,0 +1,68 @@
+use b1, b2, c1, radiusPill from "../../../theme/tokens.contract"
+use SheetHeading from "../../../shared/components/connection_row.contract"
+use SheetBody from "../../../shared/components/sheet_body.contract"
+use keepWords from "../../../shared/components/text.contract"
+use GitHubStatus, GitHubRepos, githubUserLine from "./github.contract"
+
+component GitHubSheet
+  props
+    testId: string
+    bodyId: string
+    titleId: string
+    closeId: string
+    tile: string
+    github: GitHubStatus
+    repos: GitHubRepos
+    reposCurrent: bool
+    installStep: bool
+    busy: bool
+    failed: bool
+    retry: action
+    close: action
+    connect: action
+    authorize: action
+    disconnect: action
+    reloadRepos: action
+  derive showConnect = not github.connected or installStep or (github.userAuthorized and reposCurrent and not repos.connected)
+  derive userLine = githubUserLine(github.accountLogin, github.userAuthorized, github.userLogin)
+  view
+    SheetBody(title="", description="", titleId="", testId=bodyId, gap=12, page=false, scrollBody=true, scrollTitle=true, closeId="", close=close, actionLabel="", action=close, actionId="", actionDisabled=false, secondaryLabel=t("common.close"), secondary=close, secondaryId=closeId, secondaryDisabled=false, slimAction=false, actionTone="")
+      column display="flex" flex-direction="column" gap=12
+        SheetHeading(tile=tile, title="GitHub", titleId=titleId, testId=testId)
+        if failed
+          text t("common.loadFailed") class=c1 color="push.t2" testId=`${testId}-sheet-line`
+          button press=retry disabled=busy appearance="none" min-height=56 border-radius=28 background-color="push.ac" testId=`${testId}-sheet-retry`
+            text t("common.retry") class=b1 font-weight=700 color="push.onFill"
+        else
+          text keepWords(t("connections.about.github")) class=b2 color="push.t2"
+          if github.connected
+            text keepWords(github.accountLogin != "" ? t("common.connectedWith", login=github.accountLogin) : t("common.connected")) class=c1 color="push.t3" testId=`${testId}-status`
+          if showConnect
+            button press=connect disabled=busy appearance="none" min-height=56 border-radius=28 background-color="push.ac" testId=`${testId}-sheet-connect`
+              text t("connections.pill.connect") class=b1 font-weight=700 color="push.onFill"
+          else if not github.userAuthorized
+            button press=authorize disabled=busy appearance="none" min-height=56 border-radius=28 background-color="push.ac" testId=`${testId}-sheet-authorize`
+              text t("github.authorize") class=b1 font-weight=700 color="push.onFill"
+          if github.connected and not github.userAuthorized
+            text t("github.reposNeedAuth") class=c1 color="push.t3" testId=`${testId}-need-auth`
+          if github.connected and github.userAuthorized
+            if userLine != ""
+              text keepWords(userLine) class=c1 color="push.t3" testId=`${testId}-user`
+            column display="flex" flex-direction="column" gap=4 testId=`${testId}-repos`
+              if not reposCurrent
+                progress aria-label=t("github.reposLoading")
+              else if repos.error != ""
+                text repos.error class=c1 color="push.t3" testId=`${testId}-repos-error`
+                button press=reloadRepos testId=`${testId}-repos-retry` padding="8px 16px" background-color="push.fill" class=radiusPill
+                  text t("common.retry") class=c1 font-weight=700
+              else if repos.items.length == 0
+                text t("github.reposEmpty") class=c1 color="push.t3" testId=`${testId}-repos-empty`
+              else
+                for repo in repos.items key=repo.fullName
+                  row display="flex" align-items="center" gap=8 testId=`${testId}-repo-${repo.fullName}`
+                    text repo.fullName flex=1 min-width=0 overflow-wrap="anywhere" class=c1 color="push.t1"
+                    if repo.isPrivate
+                      text t("github.private") flex-shrink=0 white-space="nowrap" class=c1 color="push.t3" testId=`${testId}-repo-private-${repo.fullName}`
+          if github.connected
+            button press=disconnect disabled=busy appearance="none" min-height=44 border-radius=22 background-color="push.fill" testId=`${testId}-disconnect`
+              text t("connections.disconnect") class=c1 font-weight=700 color="push.red"

@@ -36,7 +36,7 @@ test "a document's previous versions list, compare with the latest, and restore"
   expect text "diff-line-2-text" == "같은 줄"
   tap "version-restore"
   clock settle
-  expect text "restore-title" == "이 버전으로 되돌릴까요?"
+  expect text "restore-title" == "이 버⁠전⁠으⁠로 되⁠돌⁠릴⁠까⁠요⁠?"
   expect text "restore-body" == "지금 내용도 버전으로 남아서 다시 되돌릴 수 있어요."
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/documents/d1/versions/v1/restore" method POST with 201 {"data": {"document": {}, "version": {}}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/profile" method GET with 200 {"data": {"displayName": "새 이름"}}

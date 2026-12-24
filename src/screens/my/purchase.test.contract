@@ -145,7 +145,7 @@ test "a plan from the Push app's App Store subscription shows where to change it
   expect tree missing "plan-legal"
   tap "plan-info-subscription"
   clock settle
-  expect text "plan-info-title" == "구독 안내"
+  expect text "plan-info-title" == "구⁠독 안⁠내"
   tap "plan-info-close"
   clock settle
   expect closed "plan-info-dialog"
@@ -314,7 +314,7 @@ test "the plan page's 개인정보 처리방침 opens the privacy policy in a sh
   tap "plan-info-privacy"
   clock settle
   clock data
-  expect text "plan-info-title" == "개인정보 처리방침"
+  expect text "plan-info-title" == "개⁠인⁠정⁠보 처⁠리⁠방⁠침"
   expect tree has "terms-effective"
   tap "plan-info-close"
   clock settle
@@ -690,7 +690,7 @@ test "the plan info buttons open the credit, paid and privacy sheets"
   clock data
   tap "plan-info-credits"
   clock settle
-  expect text "plan-info-title" == "크레딧 안내"
+  expect text "plan-info-title" == "크⁠레⁠딧 안⁠내"
   expect text "plan-info-line-0" == "크레딧은 한 번만 결제하는 상품이에요. 사용 기한이 없고 플랜이 끝나도 남아 있어요."
   expect text "plan-info-line-4" == "쓰기 시작한 크레딧과 사용량은 청약철회가 안 돼요. 환불은 App Store나 support@push.devcyjoon.tech로 요청해 주세요."
   tap "plan-info-close"
@@ -698,14 +698,14 @@ test "the plan info buttons open the credit, paid and privacy sheets"
   expect closed "plan-info-dialog"
   tap "plan-info-paid"
   clock settle
-  expect text "plan-info-title" == "유료 서비스 이용약관"
+  expect text "plan-info-title" == "유⁠료 서⁠비⁠스 이⁠용⁠약⁠관"
   expect tree has "terms-effective"
   tap "plan-info-close"
   clock settle
   expect closed "plan-info-dialog"
   tap "plan-info-privacy"
   clock settle
-  expect text "plan-info-title" == "개인정보 처리방침"
+  expect text "plan-info-title" == "개⁠인⁠정⁠보 처⁠리⁠방⁠침"
   expect tree has "terms-effective"
   tap "plan-info-close"
   clock settle
@@ -718,20 +718,20 @@ test "the usage info buttons open their sheets"
   clock data
   tap "usage-info-terms"
   clock settle
-  expect text "usage-info-title" == "이용약관"
+  expect text "usage-info-title" == "이⁠용⁠약⁠관"
   expect tree has "terms-effective"
   tap "usage-info-close"
   clock settle
   expect closed "usage-info-dialog"
   tap "usage-info-paid"
   clock settle
-  expect text "usage-info-title" == "유료 서비스 이용약관"
+  expect text "usage-info-title" == "유⁠료 서⁠비⁠스 이⁠용⁠약⁠관"
   tap "usage-info-close"
   clock settle
   expect closed "usage-info-dialog"
   tap "usage-info-privacy"
   clock settle
-  expect text "usage-info-title" == "개인정보 처리방침"
+  expect text "usage-info-title" == "개⁠인⁠정⁠보 처⁠리⁠방⁠침"
   tap "usage-info-close"
   clock settle
   expect closed "usage-info-dialog"
@@ -905,7 +905,7 @@ test "the terms sheet keeps its close button inside the dialog at phone size"
   tap "plan-info-terms"
   clock settle
   clock data
-  expect text "plan-info-title" == "이용약관"
+  expect text "plan-info-title" == "이⁠용⁠약⁠관"
   expect layout "plan-info" top >= layout "plan-info-dialog" top
   expect layout "plan-info" bottom <= layout "plan-info-dialog" bottom
   expect layout "plan-info-close" bottom <= layout "plan-info-dialog" bottom

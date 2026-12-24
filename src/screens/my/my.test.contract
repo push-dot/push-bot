@@ -378,7 +378,7 @@ test "invite: the header 초대 opens a sheet with the reusable link"
   tap "my-invite-button"
   clock settle
   clock data
-  expect text "invite-sheet-title" == "초대"
+  expect text "invite-sheet-title" == "초⁠대"
   expect layout "invite-sheet" left >= layout "root" left
   expect layout "invite-sheet" right <= layout "root" right
   expect layout "invite-sheet" centerX == layout "root" centerX within 0.5
@@ -635,7 +635,7 @@ test "legal sheets show one document each, with the business lines under the pol
   clock data
   tap "my-privacy"
   clock settle
-  expect text "my-notice-title" == "개인정보 처리방침"
+  expect text "my-notice-title" == "개⁠인⁠정⁠보 처⁠리⁠방⁠침"
   expect text "terms-effective" == "시⁠행⁠일 2027⁠년 1⁠월 20⁠일 · 버⁠전 1.3"
   expect tree missing "terms-agree"
   expect text "terms-block-0" == "Push 서⁠비⁠스⁠의 운⁠영⁠자⁠(⁠이⁠하 \"⁠운⁠영⁠자⁠\")⁠는 「⁠개⁠인⁠정⁠보 보⁠호⁠법⁠」 제⁠30⁠조⁠에 따⁠라⁠, 이⁠용⁠자⁠의 개⁠인⁠정⁠보⁠를 어⁠떻⁠게 처⁠리⁠하⁠고 보⁠호⁠하⁠는⁠지⁠와 이⁠용⁠자⁠가 권⁠리⁠를 어⁠떻⁠게 행⁠사⁠하⁠는⁠지 알⁠리⁠려⁠고 이 처⁠리⁠방⁠침⁠을 공⁠개⁠합⁠니⁠다⁠. 이 처⁠리⁠방⁠침⁠에⁠서 쓰⁠는 \"⁠이⁠용⁠자⁠\", \"⁠서⁠비⁠스⁠\", \"Bot\" 같⁠은 말⁠의 뜻⁠은 서⁠비⁠스 이⁠용⁠약⁠관⁠과 같⁠습⁠니⁠다⁠."
@@ -645,7 +645,7 @@ test "legal sheets show one document each, with the business lines under the pol
   expect closed "my-notice-dialog"
   tap "my-terms"
   clock settle
-  expect text "my-notice-title" == "서비스 이용약관"
+  expect text "my-notice-title" == "서⁠비⁠스 이⁠용⁠약⁠관"
   expect text "terms-effective" == "시⁠행⁠일 2027⁠년 1⁠월 20⁠일 · 버⁠전 1.3"
   expect text "terms-article-0" == "제1조 (목적)"
   expect tree has "legal-business"
@@ -1203,7 +1203,7 @@ test "개인정보 처리방침 opens in a sheet without leaving 마이"
   tap "my-privacy"
   clock settle
   clock data
-  expect text "my-notice-title" == "개인정보 처리방침"
+  expect text "my-notice-title" == "개⁠인⁠정⁠보 처⁠리⁠방⁠침"
   expect tree missing "title-my-legal"
   expect tree missing "terms-close"
   tap "my-notice-close"
@@ -2436,7 +2436,7 @@ test "account: the marketing notice opens in a sheet without changing the switch
   clock data
   tap "account-marketing-learn"
   clock settle
-  expect text "account-notice-title" == "혜택·이벤트 알림 수신 동의"
+  expect text "account-notice-title" == "혜⁠택⁠·⁠이⁠벤⁠트 알⁠림 수⁠신 동⁠의"
   expect tree has "terms-effective"
   tap "account-notice-close"
   clock settle
@@ -2449,7 +2449,7 @@ test "the paid terms row opens its sheet"
   clock data
   tap "my-paid"
   clock settle
-  expect text "my-notice-title" == "유료 서비스 이용약관"
+  expect text "my-notice-title" == "유⁠료 서⁠비⁠스 이⁠용⁠약⁠관"
   expect tree has "terms-effective"
   tap "my-notice-close"
   clock settle

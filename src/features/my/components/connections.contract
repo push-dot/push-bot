@@ -1,11 +1,11 @@
 use b1, b2, c1, h3 from "../../../theme/tokens.contract"
 use MyPage from "./parts.contract"
-use ConnectionRow, ConnectionRowView, connectionKind, connectionLine, connectionLineId, connectionPill, connectionPillId, connectionShows, serviceTile from "../../../shared/components/connection_row.contract"
+use ConnectionRow, ConnectionRowView, connectionKind, connectionLine, connectionLineId, connectionPill, connectionPillId, connectionShows, serviceTile, SheetHeading from "../../../shared/components/connection_row.contract"
 use SheetBody from "../../../shared/components/sheet_body.contract"
 use SearchDock from "../../../shared/components/search_dock.contract"
 use keepWords from "../../../shared/components/text.contract"
 use PluginList, CodePlugins, pluginOn, pluginShows from "../../../shared/components/plugin_list.contract"
-use GitHubStatus, GitHubReply from "../../github/index.contract"
+use GitHubStatus, GitHubReply, GitHubRepos, GitHubSheet from "../../github/index.contract"
 use GoogleLinkReply, GoogleSyncReply, Reply, ConnectionGrant, ConnectionGrantUse, DriveConnection from "./shapes.contract"
 
 shape GoogleConnection
@@ -52,12 +52,15 @@ component MyConnectionsScreen
   resource notion = notionIntegration() as shape NotionConnection else empty()
   resource drive = driveIntegration() as shape DriveConnection else empty()
   resource plugins = codePlugins() as shape CodePlugins else empty()
+  resource repos = githubRepos() when sheetService == "github" and github.connected and github.userAuthorized as shape GitHubRepos else empty()
   resource page = exactPage() as shape ConnectionsPage
   mutation googleLinked as shape GoogleLinkReply then afterGoogleLinked
   mutation googleSynced as shape GoogleSyncReply then afterGoogleSynced
   mutation googleDisconnected as shape Reply then afterGoogleDisconnected
   mutation githubLinked as shape GitHubReply then afterGithubLinked
   mutation githubDisconnected as shape GitHubReply then afterGithubDisconnected
+  mutation githubAuthorized as shape GitHubReply then afterGithubAuthorized
+  state githubInstallStep = false
   mutation notionLinked as shape Reply then afterNotionLinked
   mutation notionDisconnected as shape Reply then afterNotionDisconnected
   mutation driveLinked as shape Reply then afterDriveLinked
@@ -322,6 +325,33 @@ component MyConnectionsScreen
           toast = r.error
       case none
         toast = toast
+  action reloadRepos
+    refresh repos
+  action reloadPlugins
+    refresh plugins
+  action authorizeGithub
+    closeSheet()
+    if not pending(githubAuthorized)
+      send githubAuthorized = githubAuthorize()
+  action afterGithubAuthorized
+    match githubAuthorized
+      case some(r)
+        if r.ok
+          githubInstallStep = false
+          refresh github
+          refresh repos
+        else if r.needsInstall
+          githubInstallStep = true
+        else
+          toast = r.error
+      case none
+        toast = toast
+  action connectGithubFromSheet
+    closeSheet()
+    connectGithub()
+  action askGithubDisconnectFromSheet
+    closeSheet()
+    askGithubDisconnect()
   action askGithubDisconnect
     showModal(`github-disconnect-${scope}`)
   action disconnectGithub
@@ -542,36 +572,38 @@ component MyConnectionsScreen
             ConnectionRowView(row=notionRow, press=pressNotion, open=openNotionSheet)
           if not loading and current(plugins) and not (googleVisible or driveVisible or githubVisible or notionVisible or pluginsVisible)
             text (query.trim() == "" ? t("connections.noConnected") : t("connections.noResults")) color="push.t3" class=b1 testId="connections-no-results"
-        PluginList(scope=scope, shown=(group == "all" or group == "dev"), only=only, query=query, heading=t("connections.plugins"), emptyText="")
+        PluginList(scope=scope, shown=(group == "all" or group == "dev"), only=only, query=query, heading=t("connections.plugins"), emptyText="", first=not (googleVisible or driveVisible or githubVisible or notionVisible), changedList=reloadPlugins)
         column height="calc(var(--exact-safe-area-inset-bottom) + 72px)" flex-shrink=0 testId="connections-end"
       dialog id=`connection-sheet-${scope}` testId="connection-sheet" width="100%" box-sizing="border-box" cancel=closeSheet max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"
-        SheetBody(title=sheetRow.name, description="", titleId="connection-sheet-title", testId="connection-sheet-body", gap=12, page=false, scrollBody=true, scrollTitle=true, closeId="", close=closeSheet, actionLabel="", action=closeSheet, actionId="", actionDisabled=false, secondaryLabel=t("common.close"), secondary=closeSheet, secondaryId="connection-sheet-close", secondaryDisabled=false, slimAction=false, actionTone="brand")
-          column display="flex" flex-direction="column" gap=12
-            text keepWords(sheetRow.description) class=b2 color="push.t2"
-            if sheetRow.line != ""
-              text keepWords(sheetRow.line) class=c1 color="push.t2" testId="connection-sheet-line"
-            if sheetService == "github" and github.connected and not githubFailed
-              text (github.accountLogin != "" ? t("common.connectedWith", login=github.accountLogin) : t("common.connected")) class=c1 color="push.t3" testId="connection-github-status"
-            if sheetService == "google" and google.connected and google.synced != ""
-              text google.synced class=c1 color="push.t3" testId="connection-google-synced"
-            if sheetService == "notion" and notionKind == "connected"
-              text t("connections.notionPicked", count=notion.pageIds.length) class=c1 color="push.t3" testId="connection-notion-picked"
-              button press=openNotionPages disabled=sheetBusy appearance="none" min-height=44 border-radius=22 background-color="push.fill" testId="connection-notion-pages"
-                text t("connections.notionPickPages") class=c1 font-weight=700 color="push.t1"
-            if sheetService == "drive" and driveKind == "connected"
-              button press=openDriveFiles disabled=sheetBusy appearance="none" min-height=44 border-radius=22 background-color="push.fill" testId="connection-drive-files"
-                text t("connections.driveOpen") class=c1 font-weight=700 color="push.t1"
-            if sheetService == "google" and googleImportFailed
-              if googleKind != "importFailed"
-                text t("connections.importFailed") class=c1 color="push.t3" testId="connection-google-sheet-import-failed"
-              button press=importAgain disabled=sheetBusy appearance="none" min-height=44 border-radius=22 background-color="push.fill" testId="connection-google-sync-again"
-                text t("connections.importAgain") class=c1 font-weight=700 color="push.t1"
-            if sheetMain and sheetRow.label != ""
-              button press=pressSheetMain disabled=sheetBusy appearance="none" min-height=56 border-radius=28 background-color="push.ac" testId=`connection-${sheetService == "" ? "google" : sheetService}-sheet-${sheetRow.pillId}`
-                text sheetRow.label class=b1 font-weight=700 color="push.onFill"
-            if canDisconnect
-              button press=askDisconnect disabled=sheetBusy appearance="none" min-height=44 border-radius=22 background-color="push.fill" testId=`connection-${sheetService}-disconnect`
-                text t("connections.disconnect") class=c1 font-weight=700 color="push.red"
+        if sheetService == "github"
+          GitHubSheet(testId="connection-github", bodyId="connection-sheet-body", titleId="connection-sheet-title", closeId="connection-sheet-close", tile=githubRow.tile, github=github, repos=repos, reposCurrent=current(repos), installStep=githubInstallStep, busy=(sheetBusy or pending(githubAuthorized)), failed=githubFailed, retry=retryGithub, close=closeSheet, connect=connectGithubFromSheet, authorize=authorizeGithub, disconnect=askGithubDisconnectFromSheet, reloadRepos=reloadRepos)
+        else
+          SheetBody(title="", description="", titleId="", testId="connection-sheet-body", gap=12, page=false, scrollBody=true, scrollTitle=true, closeId="", close=closeSheet, actionLabel="", action=closeSheet, actionId="", actionDisabled=false, secondaryLabel=t("common.close"), secondary=closeSheet, secondaryId="connection-sheet-close", secondaryDisabled=false, slimAction=false, actionTone="brand")
+            column display="flex" flex-direction="column" gap=12
+              SheetHeading(tile=sheetRow.tile, title=sheetRow.name, titleId="connection-sheet-title", testId="connection-sheet")
+              text keepWords(sheetRow.description) class=b2 color="push.t2"
+              if sheetRow.line != ""
+                text keepWords(sheetRow.line) class=c1 color="push.t2" testId="connection-sheet-line"
+              if sheetService == "google" and google.connected and google.synced != ""
+                text google.synced class=c1 color="push.t3" testId="connection-google-synced"
+              if sheetService == "notion" and notionKind == "connected"
+                text t("connections.notionPicked", count=notion.pageIds.length) class=c1 color="push.t3" testId="connection-notion-picked"
+                button press=openNotionPages disabled=sheetBusy appearance="none" min-height=44 border-radius=22 background-color="push.fill" testId="connection-notion-pages"
+                  text t("connections.notionPickPages") class=c1 font-weight=700 color="push.t1"
+              if sheetService == "drive" and driveKind == "connected"
+                button press=openDriveFiles disabled=sheetBusy appearance="none" min-height=44 border-radius=22 background-color="push.fill" testId="connection-drive-files"
+                  text t("connections.driveOpen") class=c1 font-weight=700 color="push.t1"
+              if sheetService == "google" and googleImportFailed
+                if googleKind != "importFailed"
+                  text t("connections.importFailed") class=c1 color="push.t3" testId="connection-google-sheet-import-failed"
+                button press=importAgain disabled=sheetBusy appearance="none" min-height=44 border-radius=22 background-color="push.fill" testId="connection-google-sync-again"
+                  text t("connections.importAgain") class=c1 font-weight=700 color="push.t1"
+              if sheetMain and sheetRow.label != ""
+                button press=pressSheetMain disabled=sheetBusy appearance="none" min-height=56 border-radius=28 background-color="push.ac" testId=`connection-${sheetService == "" ? "google" : sheetService}-sheet-${sheetRow.pillId}`
+                  text sheetRow.label class=b1 font-weight=700 color="push.onFill"
+              if canDisconnect
+                button press=askDisconnect disabled=sheetBusy appearance="none" min-height=44 border-radius=22 background-color="push.fill" testId=`connection-${sheetService}-disconnect`
+                  text t("connections.disconnect") class=c1 font-weight=700 color="push.red"
       dialog id=`google-disconnect-${scope}` role="alertdialog" aria-label=t("connections.googleDisconnectTitle")
         text t("connections.googleDisconnectBody") testId="google-disconnect-body"
         button press=disconnectGoogle destructive=true commandfor=`google-disconnect-${scope}` command="close" testId="google-disconnect-confirm"

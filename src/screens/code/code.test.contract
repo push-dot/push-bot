@@ -183,7 +183,7 @@ test "GitHub: connecting shows the account and the repositories the user authori
   answer source githubRepos with {"loaded": true, "connected": true, "items": [{"fullName": "acme/api", "isPrivate": false, "defaultBranch": "main"}, {"fullName": "acme/secret", "isPrivate": true, "defaultBranch": "develop"}], "error": ""}
   clock data
   expect text "code-github-account" == "acme"
-  expect text "code-github-user" == "mona 계정으로 인증됨"
+  expect text "code-github-user" == "mona 계⁠정⁠으⁠로 인⁠증⁠됨"
   expect text "code-github-repo-acme/api" == "acme/api"
   expect text "code-github-repo-private-acme/secret" == "비공개"
 
@@ -218,7 +218,7 @@ test "GitHub: an installed account without user authorization asks to authorize"
   answer source githubIntegration with {"loaded": true, "enabled": true, "connected": true, "accountLogin": "acme", "userAuthorized": true, "userLogin": "mona", "error": ""}
   answer source githubRepos with {"loaded": true, "connected": true, "items": [], "error": ""}
   clock data
-  expect text "code-github-user" == "mona 계정으로 인증됨"
+  expect text "code-github-user" == "mona 계⁠정⁠으⁠로 인⁠증⁠됨"
   expect text "code-github-repos-empty" == "접근할 수 있는 저장소가 없어요."
 
 test "GitHub: authorize without an installation returns to the install step"
@@ -3398,3 +3398,14 @@ test "taking off the file being read leaves its copy until the reading ends"
   tap "code-unstage-hello.txt"
   expect sent codeCancel times == 1
   expect sent codeDropFile times == 0
+
+test "the Code page GitHub sheet after a failed read offers no connect"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source githubIntegration with {"loaded": true, "enabled": true, "connected": false, "accountLogin": "", "userAuthorized": false, "userLogin": "", "error": "GitHub 상태를 불러오지 못했어요."}
+  at "/code/plugins"
+  clock data
+  clock settle
+  expect tree has "code-github-error"
+  expect tree has "code-github-sheet-retry"
+  expect tree missing "code-github-sheet-connect"

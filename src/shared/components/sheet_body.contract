@@ -1,3 +1,4 @@
+use keepWords from "./text.contract"
 shape SheetViewport
   keyboardHeight: number
 
@@ -9,7 +10,7 @@ component SheetTitle
   view
     column display="flex" flex-direction="column" flex-shrink=0 gap=4
       if title != ""
-        text title role="heading" aria-level=2 font-size="1.25rem" line-height="1.75rem" font-weight=700 letter-spacing=-0.5 testId=titleId
+        text keepWords(title) role="heading" aria-level=2 aria-label=title font-size="1.25rem" line-height="1.75rem" font-weight=700 letter-spacing=-0.5 testId=titleId
       if description != ""
         text description font-size="0.9375rem" line-height="1.375rem" font-weight=400 letter-spacing=-0.32 color="push.t3"
 
