@@ -800,8 +800,9 @@ fn elapsed_of(s: &ChatState, now: f64) -> f64 {
 }
 
 fn failed_item(item: &ChatItem) -> bool {
-    const UNCOUNTED: [&str; 7] = [
+    const UNCOUNTED: [&str; 8] = [
         UPLOAD_FAILED,
+        UPLOAD_NO_BODY,
         UPLOAD_REJECTED,
         UPLOAD_TOO_LARGE,
         UPLOAD_QUOTA,

@@ -413,6 +413,11 @@ fn refused_with(code: &str, details: Json) -> ChatState {
 }
 
 #[test]
+fn an_upload_that_lost_its_body_is_not_counted_as_a_failed_step() {
+    assert!(!view(&refused("UPLOAD_NO_BODY")).failed);
+}
+
+#[test]
 fn a_send_refused_for_credits_draws_no_line_and_marks_the_chat_out_of_credits() {
     let v = view(&refused("INSUFFICIENT_CREDITS"));
     assert_eq!(v.rows.iter().map(|r| r.kind).collect::<Vec<_>>(), [RowKind::User]);
