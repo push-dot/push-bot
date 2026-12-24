@@ -307,17 +307,19 @@ impl Flow for Upload {
                     })
                     .collect::<Vec<_>>();
                 let indexes = pieces_with_numbers(&pieces, now);
-                if indexes.is_empty() {
+                let moving = value.get("frames").and_then(serde_json::Value::as_u64).is_some_and(|frames| frames > 1);
+                if indexes.is_empty() && !moving {
                     self.at = Step::Reading;
                     return Next::Need(Need::Storage("fs.readFile", json!({ "path": self.path })));
                 }
                 self.at = Step::PhotoCover;
-                Next::Need(native_op(json!({
-                    "op": "coverPhoto",
-                    "path": self.path,
-                    "id": self.id,
-                    "cover": indexes,
-                })))
+                let mut request = json!({ "op": "coverPhoto", "path": self.path, "id": self.id });
+                if indexes.is_empty() {
+                    request["firstFrame"] = json!(true);
+                } else {
+                    request["cover"] = json!(indexes);
+                }
+                Next::Need(native_op(request))
             }
             (Step::PhotoCover, got) => {
                 let Some(value) = native_json(got) else {
@@ -388,7 +390,12 @@ impl Flow for Upload {
                     return self.refuse_cover(app);
                 }
                 self.at = Step::Posting;
-                Next::Need(upload_need(&self.boundary, &self.name, &self.covered_mime, &bytes))
+                let name = if self.covered_mime == "image/png" && self.extension() != "png" {
+                    format!("{}.png", self.name.rsplit_once('.').map_or(self.name.as_str(), |(stem, _)| stem))
+                } else {
+                    self.name.clone()
+                };
+                Next::Need(upload_need(&self.boundary, &name, &self.covered_mime, &bytes))
             }
             (Step::Reading, Got::Storage(Err(_))) | (Step::ReadingText, Got::Storage(Err(_))) => self.fail_key(app, UPLOAD_FAILED_TITLE, UPLOAD_NO_BODY),
             (Step::ReadingCover, Got::Storage(Err(_))) => self.refuse_cover(app),
@@ -1024,6 +1031,63 @@ mod scan_tests {
                 (shape.ok, shape.error_title.as_str(), shape.error_body.as_str()),
                 (false, "파일을 올리지 못했어요", "다시 시도해 주세요.")
             );
+        }
+    }
+
+    fn read_photo(name: &str, frames: u64, text: &str) -> (Upload, Next) {
+        let mut app = app();
+        let mut store = store(&[]);
+        let mut upload = Upload::new("app:/tmp/picked/1", name, "image/gif", 3.0, "B".into());
+        let _ = upload.step(&mut app, &mut store, NOW, Got::Start);
+        let next = upload.step(
+            &mut app,
+            &mut store,
+            NOW,
+            native(json!({"ok": true, "frames": frames, "pieces": [{"index": 0, "text": text, "box": [0.1, 0.6, 0.4, 0.1]}]})),
+        );
+        (upload, next)
+    }
+
+    fn send_cover(upload: &mut Upload, kind: &str) -> String {
+        let mut app = app();
+        let mut store = store(&[]);
+        let _ = upload.step(
+            &mut app,
+            &mut store,
+            NOW,
+            native(json!({"ok": true, "path": "app:/tmp/picked/cover-1", "type": kind})),
+        );
+        let (_, body) = api_bytes(upload.step(&mut app, &mut store, NOW, storage(b"FIRST FRAME")));
+        body_text(&body)
+    }
+
+    #[test]
+    fn a_moving_picture_without_a_number_uploads_only_its_first_frame() {
+        let (mut upload, next) = read_photo("photo.gif", 3, "회의록");
+        let Next::Need(Need::Native(request)) = next else {
+            panic!("expected coverPhoto")
+        };
+        let call: serde_json::Value = serde_json::from_slice(&request.body).unwrap();
+        assert_eq!((&call["firstFrame"], &call["cover"]), (&json!(true), &serde_json::Value::Null));
+        let body = send_cover(&mut upload, "png");
+        assert!(body.contains("filename=\"photo.png\"") && body.contains("FIRST FRAME"));
+    }
+
+    #[test]
+    fn a_still_picture_without_a_number_uploads_the_original() {
+        let (_, next) = read_photo("photo.gif", 1, "회의록");
+        assert!(matches!(next, Next::Need(Need::Storage("fs.readFile", _))));
+    }
+
+    #[test]
+    fn a_covered_picture_sent_as_png_gets_a_png_name() {
+        for (name, kind, sent) in [
+            ("photo.gif", "png", "photo.png"),
+            ("photo.webp", "png", "photo.png"),
+            ("photo.jpg", "jpeg", "photo.jpg"),
+        ] {
+            let (mut upload, _) = read_photo(name, 1, "900101-1234567");
+            assert!(send_cover(&mut upload, kind).contains(&format!("filename=\"{sent}\"")), "{name}");
         }
     }
 

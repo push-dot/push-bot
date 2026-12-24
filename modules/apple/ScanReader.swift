@@ -153,6 +153,10 @@ enum ScanReaderCore {
         )
     }
 
+    static func frameCount(url: URL) -> Int {
+        CGImageSourceCreateWithURL(url as CFURL, nil).map(CGImageSourceGetCount) ?? 0
+    }
+
     static func orientedImage(url: URL) -> (image: CGImage, type: String)? {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else {
             return nil
@@ -983,6 +987,17 @@ final class ScanReader {
             }
             return
         }
+        if request["firstFrame"] as? Bool == true {
+            work.async {
+                self.clearPhoto()
+                guard let source = ScanReaderCore.orientedImage(url: url) else {
+                    self.send(reply, ["ok": false, "error": "read"])
+                    return
+                }
+                self.writePhoto(source.image, type: ScanReaderCore.outputType("public.png"), uploadId: uploadId, reply: reply)
+            }
+            return
+        }
         work.async {
             guard let source = ScanReaderCore.orientedImage(url: url) else {
                 self.clearPhoto()
@@ -1029,6 +1044,7 @@ final class ScanReader {
                 self.send(reply, [
                     "ok": true,
                     "pieces": payload,
+                    "frames": ScanReaderCore.frameCount(url: url),
                     "width": source.image.width,
                     "height": source.image.height,
                 ])
@@ -1100,7 +1116,10 @@ final class ScanReader {
             send(reply, ["ok": false, "error": "read"])
             return
         }
-        let type = ScanReaderCore.outputType(source.type)
+        writePhoto(output, type: ScanReaderCore.outputType(source.type), uploadId: uploadId, reply: reply)
+    }
+
+    private func writePhoto(_ output: CGImage, type: (uti: String, ext: String), uploadId: String, reply: ExactReply) {
         let outputPath = "app:/tmp/picked/cover-\(UUID().uuidString).\(type.ext)"
         guard let outputURL = context.file(outputPath) else {
             send(reply, ["ok": false, "error": "read"])
@@ -1124,8 +1143,8 @@ final class ScanReader {
             "ok": true,
             "path": outputPath,
             "type": type.ext == "jpg" ? "jpeg" : "png",
-            "width": width,
-            "height": height,
+            "width": output.width,
+            "height": output.height,
         ])
     }
 
