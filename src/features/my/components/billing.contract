@@ -438,17 +438,17 @@ component MyPlanCardView
   view
     column padding="14.5px" gap=8 background-color=(p.current ? "push.acSoft" : "push.bg2") class=radiusCard display="flex" flex-direction="column" border-width=1.5 border-style="solid" border-color=(p.current ? "push.ac" : "transparent") testId=`plan-card-${p.key}`
       if p.badge != ""
-        text p.badge color="push.acText" background-color="push.acSoft" class=c1 padding="2px 8px" border-radius=999 font-weight=700 align-self="flex-start" testId=`plan-badge-${p.key}`
+        text keepWords(p.badge) color="push.acText" background-color="push.acSoft" class=c1 padding="2px 8px" border-radius=999 font-weight=700 align-self="flex-start" testId=`plan-badge-${p.key}`
       row display="flex" flex-wrap="wrap" align-items="center" gap=8
         text p.key class=h3 color="push.t1" testId=`plan-name-${p.key}`
-        text priceText flex-grow=1 flex-shrink=1 flex-basis="auto" min-width=0 text-align="right" font-weight=700 class=b2 color="push.t1" testId=`plan-price-${p.key}`
+        text keepWords(priceText) flex-grow=1 flex-shrink=1 flex-basis="auto" min-width=0 text-align="right" font-weight=700 class=b2 color="push.t1" testId=`plan-price-${p.key}`
       column gap=4 display="flex" flex-direction="column"
         for f, i in p.features key=f
           row display="flex" align-items="center" gap=8
             image "symbol:checkmark" color="push.t1" font-size="0.875rem"
-            text f color="push.t2" class=c1
+            text keepWords(f) color="push.t2" class=c1
           if i == p.modelNoteAfter and p.modelNote != ""
-            text p.modelNote color="push.t3" class=c2 testId=`plan-model-note-${p.key}`
+            text keepWords(p.modelNote) color="push.t3" class=c2 testId=`plan-model-note-${p.key}`
 
 component MyPlan
   props
@@ -502,14 +502,14 @@ component MyPlan
         column padding="0 0 24px 0" display="flex" flex-direction="column"
           if not plans.loaded and failed(plans)
             column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
-              text t("common.loadFailed") color="push.t2" class=b1 testId="plan-failed"
+              text keepWords(t("common.loadFailed")) color="push.t2" class=b1 testId="plan-failed"
               button press=reload testId="plan-retry"
-                text t("common.retry")
+                text keepWords(t("common.retry"))
           else if not plans.loaded and not current(plans)
             column align-items="center" padding="40px 24px" display="flex" flex-direction="column" testId="plan-loading"
               progress aria-label=t("billing.plan.loading")
           else if plans.plan != ""
-            text plans.header class=h2 text-align="center" white-space="pre-line" padding="10px 24px 16px 24px" testId="plan-header"
+            text keepWords(plans.header) class=h2 text-align="center" white-space="pre-line" padding="10px 24px 16px 24px" testId="plan-header"
             column padding="0 20px" gap=8 display="flex" flex-direction="column"
               MyCheckout(scope=scope, itemId=cardAt(plans, 0).itemId, plan=plans.plan, open=plans.open, disabled=(not cardAt(plans, 0).buyable), priceCase=ultraCase, label=cardAt(plans, 0).key, testId=`plan-${cardAt(plans, 0).key}`, done=reload, notify=notify, retryProducts=retryMissing)
                 MyPlanCardView(p=cardAt(plans, 0), priceText=planPriceText(cardAt(plans, 0).priceText, items, cardAt(plans, 0).itemId, ultraCase))
@@ -519,39 +519,39 @@ component MyPlan
                 MyPlanCardView(p=cardAt(plans, 2), priceText=planPriceText(cardAt(plans, 2).priceText, items, cardAt(plans, 2).itemId, "fallback"))
             if pricesFailed
               column align-items="center" gap=8 padding="12px 20px 0 20px" display="flex" flex-direction="column"
-                text t("billing.priceFailed") color="push.t2" class=c1 testId="plan-price-failed"
+                text keepWords(t("billing.priceFailed")) color="push.t2" class=c1 testId="plan-price-failed"
                 button press=retryPrices min-height=44 padding="8px 20px" border-radius=22 background-color="push.fill" display="flex" align-items="center" justify-content="center" testId="plan-price-retry"
-                  text t("common.retry") class=c1 font-size="0.875rem" line-height="1.5rem" font-weight=700 color="push.t1"
+                  text keepWords(t("common.retry")) class=c1 font-size="0.875rem" line-height="1.5rem" font-weight=700 color="push.t1"
             if plans.credits.buyable
               text keepWords(t("billing.renewLine.credits")) class=c1 color="push.t2" font-size="min(0.8125rem, 22px)" line-height="min(1.125rem, 30px)" text-align="center" padding="12px 20px 0 20px" testId="plan-credits-line"
             column margin="12px 20px 0 20px" display="flex" flex-direction="column"
               MyCheckout(scope=scope, itemId="push.bot.credits.topup", plan=plans.plan, open=plans.open, disabled=(not plans.credits.buyable), priceCase=topupCase, label=t("billing.buyCredits"), testId="plan-credits", done=reload, notify=notify, retryProducts=retryMissing)
                 row min-height=56 flex-wrap="wrap" row-gap=4 padding="8px 16px" box-sizing="border-box" gap=12 align-items="center" background-color="push.bg2" class=radiusCard display="flex"
                   text keepWords(t("billing.buyCredits")) flex=1 min-width=120 class=b2 font-weight=700 color="push.t1" aria-label=t("billing.buyCredits") testId="plan-credits-label"
-                  text creditsPriceText(plans.credits.priceText, items, "push.bot.credits.topup", topupCase) class=c1 color="push.t2" min-width=0 testId="plan-credits-price"
+                  text keepWords(creditsPriceText(plans.credits.priceText, items, "push.bot.credits.topup", topupCase)) class=c1 color="push.t2" min-width=0 testId="plan-credits-price"
                   Chevron(size=18, color="push.t3")
             if plans.noticeTitle != ""
               column margin="24px 20px 0 20px" gap=4 display="flex" flex-direction="column" testId="plan-notice"
-                text plans.noticeTitle class=b1 font-weight=700 testId="plan-notice-title"
-                text plans.noticeBody color="push.t2" class=b2 testId="plan-notice-body"
+                text keepWords(plans.noticeTitle) class=b1 font-weight=700 testId="plan-notice-title"
+                text keepWords(plans.noticeBody) color="push.t2" class=b2 testId="plan-notice-body"
                 if plans.manageUrl != ""
                   link href=plans.manageUrl testId="plan-manage"
-                    text t("billing.manageSubscription") color="push.acText" class=b2 font-weight=700
+                    text keepWords(t("billing.manageSubscription")) color="push.acText" class=b2 font-weight=700
             row flex-wrap="wrap" column-gap=16 row-gap=0 padding="12px 24px 0 24px" display="flex"
               button press=openNotice("subscription") appearance="none" min-height=44 padding=0 background-color="transparent" display="flex" align-items="center" testId="plan-info-subscription"
-                text t("billing.info.subscription") class=c1 color="push.t2" text-decoration-line="underline"
+                text keepWords(t("billing.info.subscription")) class=c1 color="push.t2" text-decoration-line="underline"
               button press=openNotice("credits") appearance="none" min-height=44 padding=0 background-color="transparent" display="flex" align-items="center" testId="plan-info-credits"
-                text t("billing.info.credits") class=c1 color="push.t2" text-decoration-line="underline"
+                text keepWords(t("billing.info.credits")) class=c1 color="push.t2" text-decoration-line="underline"
               button press=openNotice("termsOfService") appearance="none" min-height=44 padding=0 background-color="transparent" display="flex" align-items="center" testId="plan-info-terms"
-                text t("billing.terms") class=c1 color="push.t2" text-decoration-line="underline"
+                text keepWords(t("billing.terms")) class=c1 color="push.t2" text-decoration-line="underline"
               button press=openNotice("paidTerms") appearance="none" min-height=44 padding=0 background-color="transparent" display="flex" align-items="center" testId="plan-info-paid"
-                text t("my.paidTerms") class=c1 color="push.t2" text-decoration-line="underline"
+                text keepWords(t("my.paidTerms")) class=c1 color="push.t2" text-decoration-line="underline"
               button press=openNotice("privacyPolicy") appearance="none" min-height=44 padding=0 background-color="transparent" display="flex" align-items="center" testId="plan-info-privacy"
-                text t("my.privacy") class=c1 color="push.t2" text-decoration-line="underline"
+                text keepWords(t("my.privacy")) class=c1 color="push.t2" text-decoration-line="underline"
             column margin="12px 20px 0 20px" display="flex" flex-direction="column"
               MyCheckout(scope=scope, itemId="", plan=plans.plan, open=true, disabled=false, priceCase="store", label=t("billing.restore"), testId="plan-restore", done=reload, notify=notify, retryProducts=retryMissing)
                 row min-height=44 padding="0 16px" align-items="center" justify-content="center" display="flex"
-                  text t("billing.restore") class=b2 color="push.t2"
+                  text keepWords(t("billing.restore")) class=b2 color="push.t2"
       if plans.footer == "upgrade"
         column padding="14px 16px 6px 16px" display="flex" flex-direction="column"
           text keepWords(t("billing.renewLine.subscription")) class=c1 color="push.t2" font-size="min(0.8125rem, 22px)" line-height="min(1.125rem, 30px)" text-align="center" padding="0 0 8px 0" testId="plan-renew-line"
@@ -560,9 +560,9 @@ component MyPlan
               text keepWords(t("billing.upgradeUltra")) class=button color="push.onFill" flex=1 min-width=0 text-align="center" aria-label=t("billing.upgradeUltra") testId="plan-upgrade-label"
       else if anyBuyable
         column padding="14px 16px 6px 16px" display="flex" flex-direction="column"
-          text t("billing.renewLine.subscription") class=c1 color="push.t2" font-size="min(0.8125rem, 22px)" line-height="min(1.125rem, 30px)" text-align="center" testId="plan-renew-line"
+          text keepWords(t("billing.renewLine.subscription")) class=c1 color="push.t2" font-size="min(0.8125rem, 22px)" line-height="min(1.125rem, 30px)" text-align="center" testId="plan-renew-line"
       else if plans.footer == "ultraActive"
         column padding="14px 16px 6px 16px" display="flex" flex-direction="column"
           row min-height=52 padding="0 16px" align-items="center" justify-content="center" background-color="push.ac" class=radiusCard display="flex" opacity=0.4 aria-disabled=true testId="plan-ultra-active"
-            text t("billing.ultraActive") class=button color="push.onFill"
+            text keepWords(t("billing.ultraActive")) class=button color="push.onFill"
       NoticeSheet(dialogId=`plan-notice-${scope}`, testId="plan-info", title=noticeTitle, lines=noticeLines, docKind=noticeDoc, openSeq=noticeSeq, close=closeNotice)

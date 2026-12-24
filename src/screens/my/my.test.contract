@@ -241,7 +241,7 @@ test "the plan page marks the current plan and offers ULTRA"
   clock settle
   clock data
   expect text "title-my-plan" == "플랜"
-  expect text "plan-badge-PRO" == "지금 쓰는 중"
+  expect text "plan-badge-PRO" == "지⁠금 쓰⁠는 중"
   expect text "plan-upgrade" == "ULTRA⁠로 업⁠그⁠레⁠이⁠드"
   expect disabled "plan-PRO"
 
@@ -1172,11 +1172,11 @@ test "the plan header is the upgrade line, centred"
   tap "my-plan"
   clock settle
   clock data
-  expect text "plan-header" == "Push 업그레이드하기"
-  expect text "plan-card-ULTRA" == "추천ULTRA₩149,000 / 1개월 (부가세 포함)PRO의 모든 혜택PRO의 4배 월간 크레딧더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요"
-  expect text "plan-card-PRO" == "지금 쓰는 중PRO₩44,000 / 1개월 (부가세 포함)무료 플랜의 모든 혜택무료 플랜의 15배 월간 크레딧Push Code 사용더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요"
-  expect text "plan-card-FREE" == "FREE무료기본 크레딧"
-  expect text "plan-restore" == "구매 항목 복원"
+  expect text "plan-header" == "Push 업⁠그⁠레⁠이⁠드⁠하⁠기"
+  expect text "plan-card-ULTRA" == "추⁠천ULTRA₩149,000 / 1⁠개⁠월 (⁠부⁠가⁠세 포⁠함⁠)PRO⁠의 모⁠든 혜⁠택PRO⁠의 4⁠배 월⁠간 크⁠레⁠딧더 좋⁠은 AI 모⁠델⁠을 써⁠서 대⁠화 한 번⁠에 크⁠레⁠딧⁠이 더 들⁠어⁠요"
+  expect text "plan-card-PRO" == "지⁠금 쓰⁠는 중PRO₩44,000 / 1⁠개⁠월 (⁠부⁠가⁠세 포⁠함⁠)무⁠료 플⁠랜⁠의 모⁠든 혜⁠택무⁠료 플⁠랜⁠의 15⁠배 월⁠간 크⁠레⁠딧Push Code 사⁠용더 좋⁠은 AI 모⁠델⁠을 써⁠서 대⁠화 한 번⁠에 크⁠레⁠딧⁠이 더 들⁠어⁠요"
+  expect text "plan-card-FREE" == "FREE무⁠료기⁠본 크⁠레⁠딧"
+  expect text "plan-restore" == "구⁠매 항⁠목 복⁠원"
 test "the account card names the person and opens the account detail"
   locale "ko-KR"
   tap "tab-my"
@@ -1374,7 +1374,7 @@ test "구매 항목 복원 that the store fails says so instead of doing nothing
   tap "my-plan"
   clock settle
   clock data
-  expect text "plan-restore" == "구매 항목 복원"
+  expect text "plan-restore" == "구⁠매 항⁠목 복⁠원"
   tap "plan-restore"
   clock data
   clock settle

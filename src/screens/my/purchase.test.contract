@@ -15,8 +15,8 @@ test "FREE: ULTRA로 업그레이드 buys ULTRA, push-be verifies it and the pag
   at "/my/plan"
   clock data
   expect text "title-my-plan" == "플랜"
-  expect text "plan-badge-FREE" == "지금 쓰는 중"
-  expect text "plan-badge-ULTRA" == "추천"
+  expect text "plan-badge-FREE" == "지⁠금 쓰⁠는 중"
+  expect text "plan-badge-ULTRA" == "추⁠천"
   expect disabled "plan-FREE"
   expect enabled "plan-PRO"
   expect text "plan-upgrade" == "ULTRA로 업그레이드"
@@ -45,7 +45,7 @@ test "a purchase tied to another account says so and the plan stays"
   expect text "plan-PRO-alert-text" == "다른 계정에 연결된 구독이에요. 구독한 Apple 계정으로 로그인해 주세요."
   tap "plan-PRO-alert-close"
   clock settle
-  expect text "plan-badge-FREE" == "지금 쓰는 중"
+  expect text "plan-badge-FREE" == "지⁠금 쓰⁠는 중"
 
 test "payments closed by push-be at verify say so"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0}}
@@ -76,7 +76,7 @@ test "ALREADY_SUBSCRIBED for a plan push-be did not apply keeps the purchase and
   clock data
   clock settle
   expect text "plan-upgrade-alert-text" == "결제하지 못했어요. 잠시 후 다시 시도해 주세요."
-  expect text "plan-badge-FREE" == "지금 쓰는 중"
+  expect text "plan-badge-FREE" == "지⁠금 쓰⁠는 중"
 
 test "ALREADY_SUBSCRIBED for the plan billing already holds from push-bot is finished quietly"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0}}
@@ -130,10 +130,10 @@ test "a plan from the Push app's App Store subscription shows where to change it
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "PRO", "monthlyMicroCredits": 9000000, "spentMicroCredits": 0, "paymentsEnabled": true, "source": "APP_STORE", "sourceBundleId": "app.push.mobile"}}
   at "/my/plan"
   clock data
-  expect text "plan-badge-PRO" == "지금 쓰는 중"
-  expect text "plan-notice-title" == "Push 앱에서 구독 중이에요"
-  expect text "plan-notice-body" == "플랜은 구독 관리에서 바꿀 수 있어요."
-  expect text "plan-manage" == "구독 관리 열기"
+  expect text "plan-badge-PRO" == "지⁠금 쓰⁠는 중"
+  expect text "plan-notice-title" == "Push 앱⁠에⁠서 구⁠독 중⁠이⁠에⁠요"
+  expect text "plan-notice-body" == "플⁠랜⁠은 구⁠독 관⁠리⁠에⁠서 바⁠꿀 수 있⁠어⁠요⁠."
+  expect text "plan-manage" == "구⁠독 관⁠리 열⁠기"
   expect tree missing "plan-upgrade"
   expect tree missing "plan-ultra-active"
   expect disabled "plan-ULTRA"
@@ -155,7 +155,7 @@ test "a plan bought on the web shows the notice without the subscriptions link"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "ULTRA", "monthlyMicroCredits": 36000000, "spentMicroCredits": 0, "source": "STRIPE", "sourceBundleId": null}}
   at "/my/plan"
   clock data
-  expect text "plan-notice-title" == "Push에서 구독 중이에요"
+  expect text "plan-notice-title" == "Push⁠에⁠서 구⁠독 중⁠이⁠에⁠요"
   expect tree missing "plan-manage"
   expect tree missing "plan-ultra-active"
 
@@ -177,7 +177,7 @@ test "크레딧 구매 on the plan page tops up through verify"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing/iap/verify" method POST with 200 {"data": {"plan": "PRO", "periodEndsAt": null}}
   at "/my/plan"
   clock data
-  expect text "plan-credits-price" == "크레딧 1,500 · ₩14,000 (부가세 포함)"
+  expect text "plan-credits-price" == "크⁠레⁠딧 1,500 · ₩14,000 (⁠부⁠가⁠세 포⁠함⁠)"
   tap "plan-credits"
   clock data
   clock settle
@@ -280,10 +280,10 @@ test "the plan page shows the StoreKit price for one month, how it renews and is
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
   at "/my/plan"
   clock data
-  expect text "plan-price-ULTRA" == "₩149,000 / 1개월 (부가세 포함)"
-  expect text "plan-price-PRO" == "₩44,000 / 1개월 (부가세 포함)"
-  expect text "plan-price-FREE" == "무료"
-  expect text "plan-credits-price" == "크레딧 1,500 · ₩14,000 (부가세 포함)"
+  expect text "plan-price-ULTRA" == "₩149,000 / 1⁠개⁠월 (⁠부⁠가⁠세 포⁠함⁠)"
+  expect text "plan-price-PRO" == "₩44,000 / 1⁠개⁠월 (⁠부⁠가⁠세 포⁠함⁠)"
+  expect text "plan-price-FREE" == "무⁠료"
+  expect text "plan-credits-price" == "크⁠레⁠딧 1,500 · ₩14,000 (⁠부⁠가⁠세 포⁠함⁠)"
   expect tree missing "plan-refund"
   expect tree missing "plan-subscription-terms"
   expect tree missing "plan-credit-terms"
@@ -296,10 +296,10 @@ test "the plan page shows the StoreKit price for one month, how it renews and is
   clock settle
   expect closed "plan-info-dialog"
   expect text "plan-restore" == "구매 항목 복원"
-  expect text "plan-header" == "Push 업그레이드하기"
-  expect text "plan-card-ULTRA" == "추천ULTRA₩149,000 / 1개월 (부가세 포함)PRO의 모든 혜택PRO의 4배 월간 크레딧더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요"
+  expect text "plan-header" == "Push 업⁠그⁠레⁠이⁠드⁠하⁠기"
+  expect text "plan-card-ULTRA" == "추⁠천ULTRA₩149,000 / 1⁠개⁠월 (⁠부⁠가⁠세 포⁠함⁠)PRO⁠의 모⁠든 혜⁠택PRO⁠의 4⁠배 월⁠간 크⁠레⁠딧더 좋⁠은 AI 모⁠델⁠을 써⁠서 대⁠화 한 번⁠에 크⁠레⁠딧⁠이 더 들⁠어⁠요"
   expect text "plan-card-PRO" == "PRO₩44,000 / 1개월 (부가세 포함)무료 플랜의 모든 혜택무료 플랜의 15배 월간 크레딧더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요Push Code 사용"
-  expect text "plan-card-FREE" == "지금 쓰는 중FREE무료기본 크레딧"
+  expect text "plan-card-FREE" == "지⁠금 쓰⁠는 중FREE무⁠료기⁠본 크⁠레⁠딧"
   tap "plan-restore"
   clock data
   clock settle
@@ -325,9 +325,9 @@ test "without StoreKit prices the fallback prices show and the buy buttons stay 
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
   at "/my/plan"
   clock data
-  expect text "plan-price-ULTRA" == "₩149,000 / 1개월 (부가세 포함)"
-  expect text "plan-price-PRO" == "₩44,000 / 1개월 (부가세 포함)"
-  expect text "plan-credits-price" == "크레딧 1,500 · ₩14,000 (부가세 포함)"
+  expect text "plan-price-ULTRA" == "₩149,000 / 1⁠개⁠월 (⁠부⁠가⁠세 포⁠함⁠)"
+  expect text "plan-price-PRO" == "₩44,000 / 1⁠개⁠월 (⁠부⁠가⁠세 포⁠함⁠)"
+  expect text "plan-credits-price" == "크⁠레⁠딧 1,500 · ₩14,000 (⁠부⁠가⁠세 포⁠함⁠)"
   expect tree missing "plan-price-retry"
   expect enabled "plan-ULTRA"
   expect enabled "plan-PRO"
@@ -404,14 +404,14 @@ test "a product that arrives without a tap replaces the built-in price without b
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
   at "/my/plan"
   clock data
-  expect text "plan-price-ULTRA" == "₩149,000 / 1개월 (부가세 포함)"
-  expect text "plan-price-PRO" == "₩44,000 / 1개월 (부가세 포함)"
-  expect text "plan-credits-price" == "크레딧 1,500 · ₩14,000 (부가세 포함)"
+  expect text "plan-price-ULTRA" == "₩149,000 / 1⁠개⁠월 (⁠부⁠가⁠세 포⁠함⁠)"
+  expect text "plan-price-PRO" == "₩44,000 / 1⁠개⁠월 (⁠부⁠가⁠세 포⁠함⁠)"
+  expect text "plan-credits-price" == "크⁠레⁠딧 1,500 · ₩14,000 (⁠부⁠가⁠세 포⁠함⁠)"
   answer source getDetails with [{"itemId": "push.bot.ultra.monthly", "title": "ULTRA", "price": {"currency": "USD", "value": "100"}, "type": "subscription", "description": "", "iconURLs": [], "subscriptionPeriod": "P1M", "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "$100.00", "familyShareable": false, "apple": null, "android": null}, {"itemId": "push.bot.pro.monthly", "title": "PRO", "price": {"currency": "USD", "value": "30"}, "type": "subscription", "description": "", "iconURLs": [], "subscriptionPeriod": "P1M", "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "$30.00", "familyShareable": false, "apple": null, "android": null}, {"itemId": "push.bot.credits.topup", "title": "Credits", "price": {"currency": "USD", "value": "9.99"}, "type": "product", "description": "", "iconURLs": [], "subscriptionPeriod": null, "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "$9.99", "familyShareable": false, "apple": null, "android": null}]
   clock data
-  expect text "plan-price-ULTRA" == "$100.00 / 1개월 (부가세 포함)"
-  expect text "plan-price-PRO" == "$30.00 / 1개월 (부가세 포함)"
-  expect text "plan-credits-price" == "Credits · $9.99 (부가세 포함)"
+  expect text "plan-price-ULTRA" == "$100.00 / 1⁠개⁠월 (⁠부⁠가⁠세 포⁠함⁠)"
+  expect text "plan-price-PRO" == "$30.00 / 1⁠개⁠월 (⁠부⁠가⁠세 포⁠함⁠)"
+  expect text "plan-credits-price" == "Credits · $9.99 (⁠부⁠가⁠세 포⁠함⁠)"
   expect sent meAccount times == 0
   expect sent purchase times == 0
 
@@ -541,9 +541,9 @@ test "the web store keeps built-in prices and fake buys even when StoreKit fails
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
   at "/my/plan"
   clock data
-  expect text "plan-price-ULTRA" == "₩149,000 / 1개월 (부가세 포함)"
-  expect text "plan-price-PRO" == "₩44,000 / 1개월 (부가세 포함)"
-  expect text "plan-credits-price" == "크레딧 1,500 · ₩14,000 (부가세 포함)"
+  expect text "plan-price-ULTRA" == "₩149,000 / 1⁠개⁠월 (⁠부⁠가⁠세 포⁠함⁠)"
+  expect text "plan-price-PRO" == "₩44,000 / 1⁠개⁠월 (⁠부⁠가⁠세 포⁠함⁠)"
+  expect text "plan-credits-price" == "크⁠레⁠딧 1,500 · ₩14,000 (⁠부⁠가⁠세 포⁠함⁠)"
   expect enabled "plan-ULTRA"
   expect enabled "plan-PRO"
   expect enabled "plan-credits"
@@ -615,8 +615,8 @@ test "paid plan cards carry the model note and FREE does not"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
   at "/my/plan"
   clock data
-  expect text "plan-model-note-ULTRA" == "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요"
-  expect text "plan-model-note-PRO" == "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요"
+  expect text "plan-model-note-ULTRA" == "더 좋⁠은 AI 모⁠델⁠을 써⁠서 대⁠화 한 번⁠에 크⁠레⁠딧⁠이 더 들⁠어⁠요"
+  expect text "plan-model-note-PRO" == "더 좋⁠은 AI 모⁠델⁠을 써⁠서 대⁠화 한 번⁠에 크⁠레⁠딧⁠이 더 들⁠어⁠요"
   expect tree missing "plan-model-note-FREE"
 
 test "the plan price stays clear of the badge (440 en)"
