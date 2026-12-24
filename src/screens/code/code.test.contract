@@ -3439,3 +3439,157 @@ test "a send the server refuses because Code is off shows one line and keeps the
   clock data
   expect text "code-session-error" == "지금은 Code를 쓸 수 없어요."
   expect text "composer" == "안녕"
+
+test "no step text of the server shows after a stop: status"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "t", "status": "idle", "messages": [], "events": []}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 200
+    event {"type": "token", "text": "abc", "seq": 1}
+    event {"type": "status", "phase": "plugins", "seq": 2} after 300
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/cancel" method POST with 200 {"data": {"id": "s1", "status": "idle", "outcome": "cancelled"}}
+  at "/code/s1"
+  clock data
+  type "composer" "멈춰"
+  tap "composer-send"
+  clock data
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "t", "status": "idle", "outcome": "cancelled", "messages": [{"id": "m1", "role": "user", "body": "q"}], "events": [{"seq": 1, "kind": "token", "payload": {"type": "token", "text": "abc", "seq": 1, "at": "2026-12-13T00:00:01Z"}}, {"seq": 2, "kind": "cancelled", "payload": {"type": "cancelled", "reason": "client", "seq": 3, "at": "2026-12-13T00:00:03Z"}}]}}
+  tap "composer-stop"
+  clock data
+  clock +500
+  clock data
+  expect tree missing "code-status"
+  expect text "code-stopped" == "중지했어요"
+
+test "no step text of the server shows after a stop: tool"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "t", "status": "idle", "messages": [], "events": []}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 200
+    event {"type": "token", "text": "abc", "seq": 1}
+    event {"type": "tool", "name": "Bash", "seq": 2} after 300
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/cancel" method POST with 200 {"data": {"id": "s1", "status": "idle", "outcome": "cancelled"}}
+  at "/code/s1"
+  clock data
+  type "composer" "멈춰"
+  tap "composer-send"
+  clock data
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "t", "status": "idle", "outcome": "cancelled", "messages": [{"id": "m1", "role": "user", "body": "q"}], "events": [{"seq": 1, "kind": "token", "payload": {"type": "token", "text": "abc", "seq": 1, "at": "2026-12-13T00:00:01Z"}}, {"seq": 2, "kind": "cancelled", "payload": {"type": "cancelled", "reason": "client", "seq": 3, "at": "2026-12-13T00:00:03Z"}}]}}
+  tap "composer-stop"
+  clock data
+  clock +500
+  clock data
+  expect tree missing "code-status"
+  expect text "code-stopped" == "중지했어요"
+
+test "a refused stop goes on as before"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "t", "status": "idle", "messages": [], "events": []}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 200
+    event {"type": "token", "text": "abc", "seq": 1}
+    event {"type": "status", "phase": "plugins", "seq": 2} after 300
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/cancel" method POST with 500 {"error": {"code": "X", "message": "x"}}
+  at "/code/s1"
+  clock data
+  type "composer" "멈춰"
+  tap "composer-send"
+  clock data
+  tap "composer-stop"
+  clock data
+  clock +500
+  clock data
+  expect tree missing "code-stopped"
+  expect tree has "composer-stop"
+
+test "a stop before any answer says so"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "t", "status": "idle", "messages": [], "events": []}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 200
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/cancel" method POST with 200 {"data": {"id": "s1", "status": "idle", "outcome": "cancelled"}}
+  at "/code/s1"
+  clock data
+  type "composer" "멈춰"
+  tap "composer-send"
+  clock data
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "t", "status": "idle", "outcome": "cancelled", "messages": [{"id": "m1", "role": "user", "body": "q"}], "events": [{"seq": 1, "kind": "cancelled", "payload": {"type": "cancelled", "reason": "client", "seq": 3, "at": "2026-12-13T00:00:03Z"}}]}}
+  tap "composer-stop"
+  clock data
+  clock +500
+  clock data
+  expect text "code-stopped" == "중지했어요"
+
+test "a stop in the middle of an answer keeps it and says so"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "t", "status": "idle", "messages": [], "events": []}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 200
+    event {"type": "token", "text": "abc", "seq": 1}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/cancel" method POST with 200 {"data": {"id": "s1", "status": "idle", "outcome": "cancelled"}}
+  at "/code/s1"
+  clock data
+  type "composer" "멈춰"
+  tap "composer-send"
+  clock data
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "t", "status": "idle", "outcome": "cancelled", "messages": [{"id": "m1", "role": "user", "body": "q"}], "events": [{"seq": 1, "kind": "token", "payload": {"type": "token", "text": "abc", "seq": 1, "at": "2026-12-13T00:00:01Z"}}, {"seq": 2, "kind": "cancelled", "payload": {"type": "cancelled", "reason": "client", "seq": 3, "at": "2026-12-13T00:00:03Z"}}]}}
+  tap "composer-stop"
+  clock data
+  clock +500
+  clock data
+  expect text "code-line-live-2" == "abc"
+  expect text "code-stopped" == "중지했어요"
+
+test "the next message takes the stop line away"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "t", "status": "idle", "messages": [], "events": []}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 200
+    event {"type": "token", "text": "abc", "seq": 1}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/cancel" method POST with 200 {"data": {"id": "s1", "status": "idle", "outcome": "cancelled"}}
+  at "/code/s1"
+  clock data
+  type "composer" "멈춰"
+  tap "composer-send"
+  clock data
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "t", "status": "idle", "outcome": "cancelled", "messages": [{"id": "m1", "role": "user", "body": "q"}], "events": [{"seq": 1, "kind": "token", "payload": {"type": "token", "text": "abc", "seq": 1, "at": "2026-12-13T00:00:01Z"}}, {"seq": 2, "kind": "cancelled", "payload": {"type": "cancelled", "reason": "client", "seq": 3, "at": "2026-12-13T00:00:03Z"}}]}}
+  tap "composer-stop"
+  clock data
+  clock +500
+  clock data
+  expect text "code-stopped" == "중지했어요"
+  type "composer" "다시"
+  tap "composer-send"
+  clock data
+  expect tree missing "code-stopped"
+
+test "a stopped session still says so when opened again"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "t", "status": "idle", "outcome": "cancelled", "messages": [], "events": []}}
+  at "/code/s1"
+  clock data
+  expect text "code-stopped" == "중지했어요"
+  expect tree missing "code-status"
+
+test "a stop before the new session exists says it is stopping until the run ends"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST with 200 {"data": {"id": "s1", "title": "t", "status": "running"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/cancel" method POST with 200 {"data": {"id": "s1", "status": "idle", "outcome": "cancelled"}}
+  at "/code/new"
+  clock data
+  type "composer" "q"
+  hold fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST
+  tap "composer-send"
+  clock settle
+  tap "composer-stop"
+  clock +500
+  expect text "code-status" == "중지하는 중"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "t", "status": "idle", "outcome": "cancelled", "messages": [{"id": "m1", "role": "user", "body": "q"}], "events": [{"seq": 1, "kind": "cancelled", "payload": {"type": "cancelled", "reason": "client", "seq": 3, "at": "2026-12-13T00:00:03Z"}}]}}
+  release fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST
+  clock data
+  clock +500
+  clock data
+  expect tree missing "code-status"
+  expect text "code-stopped" == "중지했어요"

@@ -628,6 +628,7 @@
   "code.session.empty.title": "No messages yet",
   "code.session.empty.body": "Send a message and it will show up here.",
   "code.connect": "Connect",
+  "code.stopped": "Stopped",
   "code.off": "Code isn't available right now.",
   "code.plugins.about.pstack": "",
   "code.plugins.about.superpowers": "",

@@ -88,6 +88,7 @@ struct View {
     running: bool,
     note: String,
     purchased_credits: bool,
+    stopping: bool,
     lines: Vec<Line>,
     live: String,
     seq: f64,
@@ -132,6 +133,7 @@ impl View {
             running: false,
             note: String::new(),
             purchased_credits: false,
+            stopping: false,
             lines: Vec::new(),
             live: String::new(),
             seq: 0.0,
@@ -171,6 +173,7 @@ impl View {
             running: self.running,
             note: self.note.clone(),
             purchased_credits: self.purchased_credits,
+            stopping: self.stopping,
             lines: self
                 .lines
                 .iter()
@@ -962,6 +965,8 @@ impl Thread {
         slot.view.model_rejected = false;
         slot.view.publish_error.clear();
         slot.view.purchased_credits = false;
+        slot.view.stopping = false;
+        slot.view.status.clear();
         slot.publish_dirty = false;
         slot.actions_dirty = false;
         slot.view.running = true;
@@ -1040,6 +1045,7 @@ impl Thread {
         slot.view.error_key_source.clear();
         slot.view.error = if code == NEEDS_PERSON { user_message.unwrap_or_default() } else { message };
         slot.view.running = false;
+        slot.view.stopping = false;
         slot.view.loaded = true;
         slot.view.link.clear();
         slot.view.bump();
@@ -1312,6 +1318,7 @@ impl crate::app::flow::Flow for Thread {
             (Step::Cancelling, _) => {
                 let slot = app.code().slot(&route);
                 slot.view.running = false;
+                slot.view.stopping = false;
                 slot.view.status = "cancelled".into();
                 slot.view.link.clear();
                 self.done(app)
@@ -1524,6 +1531,8 @@ impl crate::app::flow::Flow for Stop {
                 let slot = app.code().slot(&route);
                 slot.cancel = true;
                 slot.view.running = false;
+                slot.view.stopping = true;
+                slot.view.note.clear();
                 slot.view.link.clear();
                 slot.view.bump();
                 let id = slot.view.id.clone();
@@ -1551,6 +1560,7 @@ impl crate::app::flow::Flow for Stop {
                     }
                 }
                 slot.view.running = refused;
+                slot.view.stopping = false;
                 if refused {
                     slot.cancel = false;
                     slot.resume = true;
@@ -2195,6 +2205,17 @@ mod tests {
             &[("token", "a1"), ("done", ""), ("token", "a2"), ("done", ""), ("token", "a3 so far")],
         );
         assert_eq!(view.live, "a3 so far");
+    }
+
+    #[test]
+    fn a_cancelled_run_keeps_no_step_text() {
+        let mut view = View::fresh_in("ko", "s1");
+        let status = frame_of("ko", r#"{"type":"status","phase":"plugins","seq":1}"#).unwrap();
+        apply_frame("ko", limit_now(), crate::shared::utils::time::KOREA, &mut view, status);
+        assert!(!view.note.is_empty());
+        let cancelled = frame_of("ko", r#"{"type":"cancelled","seq":2}"#).unwrap();
+        apply_frame("ko", limit_now(), crate::shared::utils::time::KOREA, &mut view, cancelled);
+        assert_eq!((view.status.as_str(), view.note.as_str()), ("cancelled", ""));
     }
 
     #[test]

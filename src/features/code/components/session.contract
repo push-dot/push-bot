@@ -70,6 +70,7 @@ shape CodeSessionView
   running: bool
   note: string
   purchasedCredits: bool
+  stopping: bool
   lines: CodeLine[]
   live: string
   liveBlocks: Block[]
@@ -584,10 +585,12 @@ component CodeSession
               for action in view.actions key=action.id
                 ActionCard(action=action, busy=pending(actionApproved) or pending(actionDiscarded), approve=approveAction, discard=discardAction)
               column id="code-transcript-end"
-              if pending(stopped)
+              if pending(stopped) or view.stopping
                 text t("chat.status.stopping") class=c1 color="push.t3" testId="code-status"
               else if view.note != ""
                 text view.note class=c1 color="push.t3" testId="code-status"
+              else if view.status == "cancelled" and not view.running and not pending(sent)
+                text t("code.stopped") class=c1 color="push.t3" testId="code-stopped"
               else if unanswered
                 text t("chat.status.thinking") class=c1 color="push.t3" testId="code-status"
               if view.purchasedCredits

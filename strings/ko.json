@@ -629,6 +629,7 @@
   "code.session.empty.title": "아직 메시지가 없어요",
   "code.session.empty.body": "메시지를 보내면 여기에 나와요.",
   "code.connect": "연결",
+  "code.stopped": "중지했어요",
   "code.off": "지금은 Code를 쓸 수 없어요.",
   "code.plugins.about.pstack": "계획하고 검토하며 코드를 더 꼼꼼히 써요.",
   "code.plugins.about.superpowers": "테스트와 디버깅을 정해진 순서로 진행해요.",
