@@ -37,7 +37,7 @@ component TermsStep
   state termsError = ""
   state termsRetried = false
   resource legal = legalDocuments(language) as shape LegalDocuments else empty()
-  resource bundled = termsDocument("termsOfService") as shape TermsText
+  resource bundled = termsDocument("termsOfService", some(agreedVersion)) as shape TermsText
   mutation agreed as shape AgreeReply then afterAgree
   derive requiredOk = age14 and service and privacy
   derive allOk = requiredOk and (early or marketing)
@@ -119,7 +119,7 @@ component TermsStep
   view
     column flex=1 min-height=0 display="flex" flex-direction="column"
       if viewing != ""
-        TermsDocument(kind=viewing, canAgree=(viewing != "privacyPolicy"), showBar=true, close=closeDoc, agree=agreeDoc)
+        TermsDocument(kind=viewing, termsAgreed=some(agreedVersion), canAgree=(viewing != "privacyPolicy" and agreedVersion == ""), showBar=true, close=closeDoc, agree=agreeDoc)
       else
         header display=(early ? "none" : "flex") align-items="center" padding="0 16px" min-height=44
           if not gate and not early

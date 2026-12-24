@@ -226,4 +226,4 @@ component MyHomeLive
             text keepWords(settings.memoryCoversSaved ? t("my.memory.onBody3") : t("my.memory.onBody3Short")) font-size="0.9375rem" line-height="1.375rem" color="push.t2" testId="memory-on-body-3"
             text keepWords(t("my.memory.onBody4")) font-size="0.9375rem" line-height="1.375rem" color="push.t2" testId="memory-on-body-4"
             column height=1 testId="memory-on-end"
-      NoticeSheet(dialogId=`my-notice-${scope}`, testId="my-notice", title=noticeTitle, lines=[], docKind=noticeDoc, openSeq=noticeSeq, close=closeNotice)
+      NoticeSheet(termsAgreed=termsAgreed, dialogId=`my-notice-${scope}`, testId="my-notice", title=noticeTitle, lines=[], docKind=noticeDoc, openSeq=noticeSeq, close=closeNotice)

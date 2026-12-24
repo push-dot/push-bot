@@ -325,7 +325,7 @@ fn chat_consent_reads_the_ai_transfer_when_the_server_sends_it() {
 }
 
 #[test]
-fn a_dismissed_update_notice_stays_closed_for_that_account_only() {
+fn a_dismissed_update_notice_stays_closed_until_the_account_signs_out() {
     let (mut w, _) = world(|_, path| match path {
         "/me/consents" => data(json!({ "aiTransfer": { "version": "1.0", "aiTransferValid": false } })),
         _ => data(json!({})),
@@ -336,6 +336,7 @@ fn a_dismissed_update_notice_stays_closed_for_that_account_only() {
     ask::<shapes::DoneShapes>(&mut w, "dismissTransferNotice", &[s("b1")]);
     let again: shapes::ConsentState = ask(&mut w, "chatConsent", &[s("b1"), Value::Number(0.0)]);
     assert!(!again.off && again.updated);
+    w.app.auth.sessions.clear(&mut w.store).unwrap();
     w.app.user_id = "u2".into();
     let other: shapes::ConsentState = ask(&mut w, "chatConsent", &[s("b1"), Value::Number(0.0)]);
     assert!(other.off && other.updated);

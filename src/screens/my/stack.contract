@@ -94,8 +94,8 @@ component MyScreens
       else if route == "termsUpdate"
         TermsStep(language=language, agreedVersion=(match agreedVersion { case some(v) => v, case none => "" }), early=true, gate=false, leave=back, done=agreedTerms)
       else if route == "terms" and isLegal(section)
-        MyLegalScreen(section=section, back=back)
+        MyLegalScreen(section=section, termsAgreed=agreedVersion, back=back)
       else if route == "terms"
-        TermsDocument(kind=section, canAgree=false, showBar=false, close=back, agree=back)
+        TermsDocument(kind=section, termsAgreed=agreedVersion, canAgree=false, showBar=false, close=back, agree=back)
       else
         MyHome(termsAgreed=agreedVersion, active=active, theme=theme, siteActions=siteActions, scope=scope)

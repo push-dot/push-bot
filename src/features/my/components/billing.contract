@@ -484,7 +484,7 @@ component MyUsage
             text t("my.paidTerms") class=c1 color="push.t2" text-decoration-line="underline"
           button press=openNotice("privacyPolicy") appearance="none" min-height=44 padding=0 background-color="transparent" display="flex" align-items="center" testId="usage-info-privacy"
             text t("my.privacy") class=c1 color="push.t2" text-decoration-line="underline"
-        NoticeSheet(dialogId=`usage-notice-${scope}`, testId="usage-info", title=noticeTitle, lines=noticeLines, docKind=noticeDoc, openSeq=noticeSeq, close=closeNotice)
+        NoticeSheet(termsAgreed=termsAgreed, dialogId=`usage-notice-${scope}`, testId="usage-info", title=noticeTitle, lines=noticeLines, docKind=noticeDoc, openSeq=noticeSeq, close=closeNotice)
 
 fn cardAt(plans: MyPlans, i: number): MyPlanCard = match plans.cards.at(i) { case some(c) => c, case none => MyPlanCard(key="", priceText="", priceUnavailable=false, badge="", current=false, buyable=false, itemId="", features=[], modelNote="", modelNoteAfter=-1) }
 
@@ -629,4 +629,4 @@ component MyPlan
         column padding="14px 16px 6px 16px" display="flex" flex-direction="column"
           row min-height=52 padding="0 16px" align-items="center" justify-content="center" background-color="push.ac" class=radiusCard display="flex" opacity=0.4 aria-disabled=true testId="plan-ultra-active"
             text keepWords(t("billing.ultraActive")) class=button color="push.onFill"
-      NoticeSheet(dialogId=`plan-notice-${scope}`, testId="plan-info", title=noticeTitle, lines=noticeLines, docKind=noticeDoc, openSeq=noticeSeq, close=closeNotice)
+      NoticeSheet(termsAgreed=termsAgreed, dialogId=`plan-notice-${scope}`, testId="plan-info", title=noticeTitle, lines=noticeLines, docKind=noticeDoc, openSeq=noticeSeq, close=closeNotice)

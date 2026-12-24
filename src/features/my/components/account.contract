@@ -217,4 +217,4 @@ component MyAccountScreen
           TransferNoticeBody(updated=false, readMore=readAiNotice, prefix="")
       dialog id=`ai-transfer-agree-${scope}` testId="ai-transfer-agree-dialog" width="100%" box-sizing="border-box" cancel=closeAiAgree max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"
         ConsentView(failed=aiAgreeFailed, busy=pending(aiAgreed), updated=(current(aiTransfer) and aiTransfer.on and not aiTransfer.valid), agree=agreeAiTransfer, decline=closeAiAgree, readMore=readAiAgree, prefix="")
-      NoticeSheet(dialogId=`account-notice-${scope}`, testId="account-notice", title=noticeTitle, lines=[], docKind=notice, openSeq=noticeSeq, close=closeNotice)
+      NoticeSheet(termsAgreed=termsAgreed, dialogId=`account-notice-${scope}`, testId="account-notice", title=noticeTitle, lines=[], docKind=notice, openSeq=noticeSeq, close=closeNotice)
