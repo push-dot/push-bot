@@ -15,7 +15,7 @@ use crate::features::materials::api::{
 use crate::features::materials::constants::{ARCHIVED, REVISION_CONFLICT};
 use crate::features::materials::{
     avatar_src, body_of, copy_body, copy_version_body, document_view, file_size, file_view, job_settled, job_stopped, job_tenure_line, missing_doc,
-    renamed_file_name, CopyBlock, CopySource, CopyVersion, DocBody, DocView, DocWho, PostingLinks, UNREADABLE_SOURCE,
+    removed_original_notice, renamed_file_name, CopyBlock, CopySource, CopyVersion, DocBody, DocView, DocWho, PostingLinks, UNREADABLE_SOURCE,
 };
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::{ApiFailure, ErrorKind};
@@ -23,7 +23,6 @@ use crate::shared::infra::language::{app_language, app_text};
 use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::links::posting_links;
 use crate::shared::utils::number::js_number;
-use crate::shared::utils::text::keep_hangul_words;
 use crate::shared::utils::time::{clock_text, month_day, Zone};
 
 fn is_missing(f: &ApiFailure) -> bool {
@@ -316,18 +315,17 @@ pub fn paper(kind: &str, id: &str) -> Steps {
             Ok(_) => "ready",
             Err(_) => "failed",
         };
+        let mime_type = text(&facts, "mimeType");
         let notice = match &head {
-            Ok(Some(h)) if opt_text(h, "originalRemovedReason") == Some("RESIDENT_NUMBER") => {
-                keep_hangul_words(&catalog_text(app_language(app), "upload.originalRemoved", &[]))
-            }
+            Ok(Some(h)) => removed_original_notice(
+                app_language(app),
+                opt_text(h, "originalRemovedReason"),
+                &mime_type,
+                opt_text(h, "fileName").unwrap_or_default(),
+            ),
             _ => String::new(),
         };
-        original(
-            state,
-            &text(&facts, "mimeType"),
-            facts.get("size").and_then(Value::as_f64).unwrap_or_default(),
-            notice,
-        )
+        original(state, &mime_type, facts.get("size").and_then(Value::as_f64).unwrap_or_default(), notice)
     })
     .parallel()
 }

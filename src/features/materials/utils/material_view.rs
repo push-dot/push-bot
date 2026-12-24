@@ -335,12 +335,27 @@ fn grouped(items: &[Material]) -> Vec<(&Material, RowType)> {
     rows
 }
 
+pub fn removed_original_notice(language: &str, reason: Option<&str>, mime_type: &str, name: &str) -> String {
+    if reason != Some("RESIDENT_NUMBER") {
+        return String::new();
+    }
+    let saved_as_text = if mime_type.is_empty() {
+        name.ends_with(".txt")
+    } else {
+        mime_type == "text/plain"
+    };
+    let key = if saved_as_text { "files.scan.masked" } else { "upload.originalRemoved" };
+    keep_hangul_words(&catalog_text(language, key, &[]))
+}
+
 fn original_removed_notice(language: &str, m: &Material) -> String {
     match m {
         Material::File {
-            original_removed_reason: Some(reason),
+            title,
+            mime_type,
+            original_removed_reason,
             ..
-        } if reason == "RESIDENT_NUMBER" => keep_hangul_words(&catalog_text(language, "upload.originalRemoved", &[])),
+        } => removed_original_notice(language, original_removed_reason.as_deref(), mime_type, title),
         _ => String::new(),
     }
 }
