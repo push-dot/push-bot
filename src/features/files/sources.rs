@@ -387,7 +387,7 @@ impl Upload {
             id: String::new(),
             name: self.picked.name.clone(),
             title: catalog_text(language, "files.failed.title", &[]),
-            body: catalog_text(language, "files.failed.body", &[]),
+            body: catalog_text(language, "files.failed.retry", &[]),
             notice: String::new(),
         }))
     }

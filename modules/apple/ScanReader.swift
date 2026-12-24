@@ -838,7 +838,7 @@ final class ScanReader {
         context.changed(scanTopic)
         work.async {
             let boundary = "----PushBotBoundary\(UUID().uuidString)"
-            let path = "app:/tmp/upload-\(UUID().uuidString).multipart"
+            let path = "app:/tmp/picked/upload-\(UUID().uuidString).multipart"
             guard let url = self.context.file(path) else {
                 self.send(reply, ["ok": false, "error": "write"])
                 return
@@ -908,7 +908,7 @@ final class ScanReader {
 
     private func deleteTemp(_ request: [String: Any], _ reply: ExactReply) {
         guard let path = request["path"] as? String,
-              (path.hasPrefix("app:/tmp/upload-") || path.hasPrefix("app:/tmp/cover-") || path.hasPrefix("app:/tmp/picked/cover-")),
+              (path.hasPrefix("app:/tmp/picked/upload-") || path.hasPrefix("app:/tmp/cover-") || path.hasPrefix("app:/tmp/picked/cover-")),
               let url = context.file(path)
         else {
             reply.fail("path")
@@ -946,23 +946,25 @@ final class ScanReader {
             }
             self.didCleanupOld = true
             self.work.async {
-                guard let directory = self.context.file("app:/tmp"),
-                      let files = try? FileManager.default.contentsOfDirectory(
-                          at: directory,
-                          includingPropertiesForKeys: [.contentModificationDateKey]
-                      )
-                else {
-                    return
-                }
                 let cutoff = Date().addingTimeInterval(-86_400)
-                for url in files {
-                    let name = url.lastPathComponent
-                    guard name.hasPrefix("upload-") || name.hasPrefix("cover-") else {
+                for folder in ["app:/tmp", "app:/tmp/picked"] {
+                    guard let directory = self.context.file(folder),
+                          let files = try? FileManager.default.contentsOfDirectory(
+                              at: directory,
+                              includingPropertiesForKeys: [.contentModificationDateKey]
+                          )
+                    else {
                         continue
                     }
-                    let values = try? url.resourceValues(forKeys: [.contentModificationDateKey])
-                    if let modified = values?.contentModificationDate, modified < cutoff {
-                        try? FileManager.default.removeItem(at: url)
+                    for url in files {
+                        let name = url.lastPathComponent
+                        guard name.hasPrefix("upload-") || name.hasPrefix("cover-") else {
+                            continue
+                        }
+                        let values = try? url.resourceValues(forKeys: [.contentModificationDateKey])
+                        if let modified = values?.contentModificationDate, modified < cutoff {
+                            try? FileManager.default.removeItem(at: url)
+                        }
                     }
                 }
             }

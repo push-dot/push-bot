@@ -22,6 +22,7 @@ pub const STREAM_LOST: &str = "STREAM_LOST";
 pub const STREAM_UNAUTHORIZED: &str = "UNAUTHORIZED";
 pub const NEEDS_PERSON: &str = "NEEDS_PERSON";
 pub const UPLOAD_FAILED: &str = "UPLOAD_FAILED";
+pub const UPLOAD_NO_BODY: &str = "UPLOAD_NO_BODY";
 pub const UNREADABLE_SOURCE: &str = "UNREADABLE_SOURCE";
 pub const UPLOAD_REJECTED: &str = "UPLOAD_REJECTED";
 pub const UPLOAD_TOO_LARGE: &str = "UPLOAD_TOO_LARGE";

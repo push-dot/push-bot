@@ -376,3 +376,20 @@ fn korean_strings_live_in_the_catalog_or_an_exempt_parser() {
     }
     assert!(violations.is_empty(), "Korean outside the catalog:\n{}", violations.join("\n"));
 }
+
+#[test]
+fn every_file_the_scan_reader_answers_with_lies_below_a_granted_read_path() {
+    let grants = PushBot::default().grants().to_string();
+    let readable: Vec<&str> = grants.lines().filter_map(|line| line.strip_prefix("fs.read ")).collect();
+    let swift = include_str!("../../modules/apple/ScanReader.swift");
+    let answered: Vec<&str> = swift
+        .split("Path = \"")
+        .chain(swift.split("path = \""))
+        .filter_map(|rest| rest.split_once("\\(UUID").map(|(start, _)| start))
+        .filter(|start| start.starts_with("app:/") && !start.contains('"'))
+        .collect();
+    assert!(answered.iter().any(|path| path.ends_with("/upload-")), "{answered:?}");
+    for path in answered {
+        assert!(readable.iter().any(|root| path.starts_with(&format!("{root}/"))), "{path}");
+    }
+}

@@ -54,3 +54,4 @@ pub const UNREADABLE_SOURCE: &str = "UNREADABLE_SOURCE";
 pub const UPLOAD_UNREADABLE_TITLE: &str = "files.unreadable.title";
 pub const UPLOAD_UNREADABLE_BODY: &str = "code.upload.unreadableBody";
 pub const UPLOAD_FAILED_BODY: &str = "code.upload.failedBody";
+pub const UPLOAD_NO_BODY: &str = "files.failed.retry";

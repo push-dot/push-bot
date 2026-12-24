@@ -5,7 +5,7 @@ use crate::app::flow::{data_of, Flow, Got, Need, Next, Reply};
 use crate::app::App;
 use crate::features::code::api::{upload_need, MAX_ATTACHMENT_BYTES};
 use crate::features::code::constants::{
-    UNREADABLE_SOURCE, UPLOAD_EMPTY_BODY, UPLOAD_EMPTY_TITLE, UPLOAD_FAILED_BODY, UPLOAD_FAILED_TITLE, UPLOAD_QUOTA_BODY, UPLOAD_QUOTA_TITLE,
+    UNREADABLE_SOURCE, UPLOAD_EMPTY_BODY, UPLOAD_EMPTY_TITLE, UPLOAD_FAILED_BODY, UPLOAD_FAILED_TITLE, UPLOAD_NO_BODY, UPLOAD_QUOTA_BODY, UPLOAD_QUOTA_TITLE,
     UPLOAD_TOO_BIG_BODY, UPLOAD_TOO_BIG_TITLE, UPLOAD_UNREADABLE_BODY, UPLOAD_UNREADABLE_TITLE, UPLOAD_UNSUPPORTED_BODY, UPLOAD_UNSUPPORTED_TITLE,
 };
 use crate::shapes::{self, ContractValue};
@@ -380,13 +380,13 @@ impl Flow for Upload {
                     .and_then(exact_runner::agent::unbase64)
                     .unwrap_or_default();
                 if bytes.is_empty() {
-                    return self.fail_key(app, UPLOAD_FAILED_TITLE, UPLOAD_FAILED_BODY);
+                    return self.fail_key(app, UPLOAD_FAILED_TITLE, UPLOAD_NO_BODY);
                 }
                 self.at = Step::Posting;
                 Next::Need(upload_need(&self.boundary, &self.name, &self.covered_mime, &bytes))
             }
             (Step::Reading, Got::Storage(Err(_))) | (Step::ReadingText, Got::Storage(Err(_))) | (Step::ReadingCover, Got::Storage(Err(_))) => {
-                self.fail_key(app, UPLOAD_FAILED_TITLE, UPLOAD_FAILED_BODY)
+                self.fail_key(app, UPLOAD_FAILED_TITLE, UPLOAD_NO_BODY)
             }
             (Step::Posting, Got::Api(result)) => match data_of(Got::Api(result)) {
                 Ok(Some(body)) => {
@@ -493,6 +493,19 @@ mod tests {
             }
             _ => panic!("expected a refusal"),
         }
+    }
+
+    #[test]
+    fn a_file_that_cannot_be_read_asks_to_try_again() {
+        let mut app = app();
+        let mut store = store(&[]);
+        let mut upload = Upload::new("app:/tmp/picked/1.txt", "a.txt", "text/plain", 2.0, "B".into());
+        let _ = upload.step(&mut app, &mut store, 0.0, Got::Start);
+        let Next::Done(Reply::Answer(Ok(value))) = upload.step(&mut app, &mut store, 0.0, Got::Storage(Err("gone".into()))) else {
+            panic!("expected an upload reply");
+        };
+        let shape = shapes::CodeUpload::from_value(&value).unwrap();
+        assert_eq!((shape.ok, shape.error_body.as_str()), (false, "다시 시도해 주세요."));
     }
 
     #[test]

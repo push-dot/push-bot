@@ -3036,7 +3036,7 @@ fn a_scanned_file_uploads_multipart_and_shows_the_server_notice() {
             }),
             "writeUpload" => json!({
                 "ok": true,
-                "path": "app:/tmp/upload-chat.multipart",
+                "path": "app:/tmp/picked/upload-chat.multipart",
                 "contentType": "multipart/form-data; boundary=B",
             }),
             "deleteTemp" => json!({"ok": true}),
@@ -3063,9 +3063,32 @@ fn a_scanned_file_uploads_multipart_and_shows_the_server_notice() {
     assert_eq!(w.app.chat().notice, "주민등록번호를 가리고 글자만 저장했어요.");
     let requests = seen.borrow();
     let upload = requests.iter().find(|r| r.url.ends_with("/sources")).expect("an upload request");
-    assert_eq!(upload.body_from.as_deref(), Some("app:/tmp/upload-chat.multipart"));
+    assert_eq!(upload.body_from.as_deref(), Some("app:/tmp/picked/upload-chat.multipart"));
     assert_eq!(
         upload.headers.iter().find(|(name, _)| name == "Content-Type").map(|(_, value)| value.as_str()),
         Some("multipart/form-data; boundary=B")
+    );
+}
+
+#[test]
+fn an_upload_whose_body_file_is_refused_asks_to_try_again() {
+    let mut w = world(|r| {
+        if r.url.contains("/sources") {
+            exact_runner::Outcome::Failed {
+                kind: exact_runner::FailureKind::Refused,
+                message: "exactBodyFrom app:/tmp/picked/1.pdf: denied".into(),
+            }
+        } else {
+            empty()
+        }
+    });
+    thread(&mut w, "b1", 0.0);
+    stage_file(&mut w, "b1");
+    send(&mut w, "b1", "봐 줘");
+    let id = thread(&mut w, "b1", 1.0);
+    let v = answered(&w, id);
+    assert_eq!(
+        texts(&v),
+        ["failed:봐 줘".to_string(), "notice:파일을 올리지 못했어요. 다시 시도해 주세요.".into()]
     );
 }

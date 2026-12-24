@@ -95,7 +95,7 @@ impl Attach {
         self.answer(
             false,
             catalog_text(language, "files.failed.title", &[]),
-            catalog_text(language, "files.failed.body", &[]),
+            catalog_text(language, "files.failed.retry", &[]),
             String::new(),
         )
     }

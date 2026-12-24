@@ -693,7 +693,7 @@ fn a_scanned_pdf_is_staged_with_its_multipart_body() {
                 headers: vec![],
                 body: json!({
                     "ok": true,
-                    "path": "app:/tmp/upload-chat.multipart",
+                    "path": "app:/tmp/picked/upload-chat.multipart",
                     "contentType": "multipart/form-data; boundary=B",
                 })
                 .to_string()
@@ -713,7 +713,7 @@ fn a_scanned_pdf_is_staged_with_its_multipart_body() {
     assert_eq!(
         staged[0].scan,
         Some(crate::features::files::ScannedUpload {
-            body_path: "app:/tmp/upload-chat.multipart".into(),
+            body_path: "app:/tmp/picked/upload-chat.multipart".into(),
             content_type: "multipart/form-data; boundary=B".into(),
         })
     );

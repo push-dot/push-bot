@@ -359,7 +359,7 @@ fn a_scan_with_a_number_uploads_only_the_masked_text_and_deletes_the_body() {
             }))),
             "writeUpload" => Some(native_reply(json!({
                 "ok": true,
-                "path": "app:/tmp/upload-1.multipart",
+                "path": "app:/tmp/picked/upload-1.multipart",
                 "contentType": "multipart/form-data; boundary=B",
             }))),
             "deleteTemp" => Some(native_reply(json!({"ok": true}))),
@@ -379,10 +379,10 @@ fn a_scan_with_a_number_uploads_only_the_masked_text_and_deletes_the_body() {
     assert!(write.get("filePath").is_none());
     assert!(calls
         .iter()
-        .any(|call| call["op"] == "deleteTemp" && call["path"] == "app:/tmp/upload-1.multipart"));
+        .any(|call| call["op"] == "deleteTemp" && call["path"] == "app:/tmp/picked/upload-1.multipart"));
     let sent = seen.borrow();
     assert_eq!(sent.len(), 1);
-    assert_eq!(sent[0].body_from.as_deref(), Some("app:/tmp/upload-1.multipart"));
+    assert_eq!(sent[0].body_from.as_deref(), Some("app:/tmp/picked/upload-1.multipart"));
     assert_eq!(header(&sent[0], "Content-Type"), Some("multipart/form-data; boundary=B"));
 }
 
@@ -408,7 +408,7 @@ fn a_scan_without_a_number_sends_the_pdf_and_the_text() {
             }))),
             "writeUpload" => Some(native_reply(json!({
                 "ok": true,
-                "path": "app:/tmp/upload-2.multipart",
+                "path": "app:/tmp/picked/upload-2.multipart",
                 "contentType": "multipart/form-data; boundary=B",
             }))),
             "deleteTemp" => Some(native_reply(json!({"ok": true}))),
@@ -447,7 +447,7 @@ fn a_number_the_server_finds_decides_the_notice_even_when_the_phone_found_none()
             }))),
             "writeUpload" => Some(native_reply(json!({
                 "ok": true,
-                "path": "app:/tmp/upload-3.multipart",
+                "path": "app:/tmp/picked/upload-3.multipart",
                 "contentType": "multipart/form-data; boundary=B",
             }))),
             "deleteTemp" => Some(native_reply(json!({"ok": true}))),
@@ -599,7 +599,7 @@ fn text_over_one_hundred_thousand_code_points_is_refused_without_cutting() {
 }
 
 #[test]
-fn a_write_failure_is_the_general_upload_failure() {
+fn a_write_failure_asks_to_try_again_and_does_not_blame_the_network() {
     let (mut w, seen) = world(|_| reply(201, json!({ "data": { "id": "s1" } })));
     w.native = Box::new(|r| {
         let call: Json = serde_json::from_slice(&r.body).unwrap_or_default();
@@ -622,7 +622,7 @@ fn a_write_failure_is_the_general_upload_failure() {
     let up = upload_unmocked(&mut w, "material", "scan.pdf", "application/pdf", 3.0);
     assert_eq!(
         (up.ok, up.error_title.as_str(), up.error_body.as_str()),
-        (false, "파일을 올리지 못했어요", "네트워크를 확인하고 다시 올려 주세요.")
+        (false, "파일을 올리지 못했어요", "다시 시도해 주세요.")
     );
     assert!(seen.borrow().is_empty());
 }
@@ -657,7 +657,7 @@ fn a_cancel_after_the_body_was_written_ends_without_failure_text() {
             }))),
             "writeUpload" => Some(native_reply(json!({
                 "ok": true,
-                "path": "app:/tmp/upload-9.multipart",
+                "path": "app:/tmp/picked/upload-9.multipart",
                 "contentType": "multipart/form-data; boundary=B",
             }))),
             "scanState" => Some(native_reply(json!({"ok": false, "id": call["id"], "error": "cancelled"}))),
@@ -692,7 +692,7 @@ fn a_failed_upload_that_was_not_cancelled_keeps_the_failure_text() {
             }))),
             "writeUpload" => Some(native_reply(json!({
                 "ok": true,
-                "path": "app:/tmp/upload-10.multipart",
+                "path": "app:/tmp/picked/upload-10.multipart",
                 "contentType": "multipart/form-data; boundary=B",
             }))),
             "scanState" => Some(native_reply(json!({"ok": true, "id": call["id"], "done": true, "running": false}))),
@@ -705,4 +705,23 @@ fn a_failed_upload_that_was_not_cancelled_keeps_the_failure_text() {
         (up.ok, up.error_title.as_str(), up.error_body.as_str()),
         (false, "파일을 올리지 못했어요", "네트워크를 확인하고 다시 올려 주세요.")
     );
+}
+
+#[test]
+fn a_refused_body_file_asks_to_try_again_and_a_lost_network_names_the_network() {
+    for (kind, message, body) in [
+        (
+            exact_runner::FailureKind::Refused,
+            "exactBodyFrom app:/tmp/picked/1.pdf: denied",
+            "다시 시도해 주세요.",
+        ),
+        (exact_runner::FailureKind::Network, "offline", "네트워크를 확인하고 다시 올려 주세요."),
+    ] {
+        let (mut w, _) = world(move |_| exact_runner::Outcome::Failed { kind, message: message.into() });
+        let up = upload(&mut w, "material", "a.pdf", "application/pdf", 3.0);
+        assert_eq!(
+            (up.ok, up.error_title.as_str(), up.error_body.as_str()),
+            (false, "파일을 올리지 못했어요", body)
+        );
+    }
 }
