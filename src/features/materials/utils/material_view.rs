@@ -1,3 +1,4 @@
+use super::doc_view::kind_label;
 use super::links::{host_of, link_label, LinkLabel};
 use crate::features::materials::constants::{JOINER, SOON_DAYS};
 use crate::shared::api::contract::{
@@ -236,6 +237,10 @@ fn day_text(iso: &str, now: &Local) -> String {
     month_day_of(iso, now).unwrap_or_default()
 }
 
+fn document_name(language: &str, doc_kind: &str) -> String {
+    kind_label(language, doc_kind).unwrap_or_else(|| catalog_text(language, "materials.pushProfile", &[]))
+}
+
 fn sub_of(language: &str, m: &Material, now: &Local) -> String {
     match m {
         Material::File {
@@ -244,8 +249,13 @@ fn sub_of(language: &str, m: &Material, now: &Local) -> String {
             created_by,
             ..
         } => format!("{}{JOINER}{}", day_text(updated_at, now), made_by_label(language, *origin, created_by)),
-        Material::Document { updated_at, posting_title, .. } => {
-            let base = format!("{}{JOINER}{}", catalog_text(language, "materials.pushProfile", &[]), day_text(updated_at, now));
+        Material::Document {
+            doc_kind,
+            updated_at,
+            posting_title,
+            ..
+        } => {
+            let base = format!("{}{JOINER}{}", document_name(language, doc_kind), day_text(updated_at, now));
             match posting_title.as_deref().filter(|t| !t.is_empty()) {
                 Some(posting) if is_copy(m) => catalog_text(language, "materials.postingFor", &[("posting", posting)]),
                 Some(posting) => format!("{base}{JOINER}{}", catalog_text(language, "materials.postingFor", &[("posting", posting)])),
@@ -551,6 +561,7 @@ pub fn detail_facts(language: &str, d: &MaterialDetail, now: &Local) -> Vec<Fact
             (catalog_text(language, "materials.fact.usedIn", &[]), used()),
         ]),
         Material::Document {
+            doc_kind,
             origin,
             created_by,
             updated_at,
@@ -559,10 +570,7 @@ pub fn detail_facts(language: &str, d: &MaterialDetail, now: &Local) -> Vec<Fact
         } => {
             let posting = if copy { posting_title.clone().unwrap_or_default() } else { String::new() };
             facts_of(vec![
-                (
-                    catalog_text(language, "materials.fact.kind", &[]),
-                    Some(catalog_text(language, "materials.pushProfile", &[])),
-                ),
+                (catalog_text(language, "materials.fact.kind", &[]), Some(document_name(language, doc_kind))),
                 (catalog_text(language, "materials.fact.posting", &[]), Some(posting)),
                 (
                     catalog_text(language, "materials.fact.madeAt", &[]),

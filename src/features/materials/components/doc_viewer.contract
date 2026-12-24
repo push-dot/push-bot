@@ -60,6 +60,8 @@ shape DocView
   kind: string
   id: string
   title: string
+  docKind: string
+  kindLabel: string
   fileName: string
   deleteBody: string
   hasPosting: bool
@@ -314,7 +316,7 @@ component DocViewer
                   if doc.jobLine != ""
                     DocBadge(label=doc.jobLine, testId="doc-badge-job")
                   if not doc.hasPosting
-                    DocBadge(label=t("materials.applicationProfile"), testId="doc-profile-badge")
+                    DocBadge(label=(doc.kindLabel != "" ? doc.kindLabel : t("materials.applicationProfile")), testId="doc-profile-badge")
                 if doc.hasPosting
                   text t("materials.aiGenerated") class=c1 color="push.t3" testId="doc-ai-generated"
                 column align-items="center" gap=8 margin-top=10 display="flex" flex-direction="column"
@@ -338,7 +340,7 @@ component DocViewer
                       button press=share padding="0 18px" min-height=40 background-color="push.fill" class=radiusPill testId="doc-export"
                         text t("materials.export") class=c1 font-weight=700
                     text t("materials.exportNotice") class=c1 color="push.t3" testId="doc-export-notice"
-                else if not doc.isCopy and not based
+                else if doc.docKind == "HUB_PROFILE" and not doc.isCopy and not based
                   button press=askBase disabled=pending(baseSet) padding="0 18px" min-height=40 margin-top=10 background-color="push.ac" class=radiusPill testId="doc-set-base"
                     text t("materials.setBase") class=c1 font-weight=700 color="push.onFill"
               if doc.making

@@ -21,6 +21,8 @@ pub struct DocView {
     pub kind: String,
     pub id: String,
     pub title: String,
+    pub doc_kind: String,
+    pub kind_label: String,
     pub file_name: String,
     pub delete_body: String,
     pub has_posting: bool,
@@ -96,11 +98,23 @@ pub fn file_view(language: &str, id: &str, file_name: &str) -> DocView {
     }
 }
 
+pub fn kind_label(language: &str, doc_kind: &str) -> Option<String> {
+    let key = match doc_kind {
+        "RESUME" => "materials.docKind.resume",
+        "PORTFOLIO" => "materials.docKind.portfolio",
+        "COVER_LETTER" => "materials.docKind.coverLetter",
+        "CAREER_STATEMENT" => "materials.docKind.careerStatement",
+        _ => return None,
+    };
+    Some(catalog_text(language, key, &[]))
+}
+
 #[allow(clippy::too_many_arguments)]
 pub fn document_view(
     language: &str,
     id: &str,
     title: &str,
+    doc_kind: &str,
     has_posting: bool,
     is_copy: bool,
     posting: Option<&PostingLinks>,
@@ -114,6 +128,8 @@ pub fn document_view(
         kind: "document".into(),
         id: id.into(),
         title: title.into(),
+        doc_kind: doc_kind.into(),
+        kind_label: kind_label(language, doc_kind).unwrap_or_default(),
         file_name: title.into(),
         delete_body: delete_doc_body(language, title),
         has_posting,

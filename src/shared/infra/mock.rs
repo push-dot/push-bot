@@ -1833,7 +1833,7 @@ fn document(id: &str, title: &str, base: Option<&str>, posting: Option<&str>, no
         "kind": "document",
         "id": id,
         "title": title,
-        "docKind": "resume",
+        "docKind": "RESUME",
         "origin": "AI",
         "applicationId": document_application(id),
         "createdBy": { "id": "push", "kind": "push", "displayName": "Push Bot" },

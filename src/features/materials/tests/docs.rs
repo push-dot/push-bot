@@ -588,3 +588,18 @@ fn an_unknown_file_that_becomes_removed_reads_the_new_name_and_type_on_the_next_
     let renamed = view(&mut w, "file", "f1", "");
     assert_eq!((renamed.title.as_str(), renamed.file_name.as_str()), ("이력서", "이력서.txt"));
 }
+
+#[test]
+fn a_document_page_takes_its_kind_from_the_document_answer() {
+    let mut w = world(|_, path, _| match base(path) {
+        "/documents/d1" => {
+            let mut head = head();
+            head["kind"] = json!("COVER_LETTER");
+            data(head)
+        }
+        "/documents/d1/versions" => data(json!([])),
+        _ => data(json!({})),
+    });
+    let v = view(&mut w, "document", "d1", "");
+    assert_eq!((v.doc_kind.as_str(), v.kind_label.as_str()), ("COVER_LETTER", "자기소개서"));
+}
