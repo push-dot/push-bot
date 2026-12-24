@@ -818,14 +818,14 @@ impl ChatFlow for Thread {
                     self.token(false, Then::Send { body, stream, send, local })
                 }
                 Err(f) => {
-                    let unreadable = upload_failure_kind(&f) == UploadFailure::Unreadable;
                     let error = ServerError {
                         code: upload_code(&f).into(),
                         message: f.message.clone(),
                         user_message: f.user_message.clone().unwrap_or_default(),
                         details: f.details.as_ref().map(|d| Json::Object(d.clone())),
                     };
-                    fail_upload(app, &bot, now, error, unreadable);
+                    let refused = matches!(f.status, 400 | 413 | 415 | 422);
+                    fail_upload(app, &bot, now, error, false, refused);
                     self.done(app, now)
                 }
             },
@@ -910,7 +910,7 @@ impl Thread {
             user_message: String::new(),
             details,
         };
-        fail_upload(app, &self.bot, now, error, code == UNREADABLE_SOURCE);
+        fail_upload(app, &self.bot, now, error, code == UNREADABLE_SOURCE, false);
         self.done(app, now)
     }
 
@@ -955,7 +955,7 @@ fn scan_is_gone(got: &Got) -> bool {
     }
 }
 
-fn fail_upload(app: &mut App, bot: &str, now: f64, error: ServerError, unreadable: bool) {
+fn fail_upload(app: &mut App, bot: &str, now: f64, error: ServerError, unreadable: bool, refused: bool) {
     let s = app.chat().sessions.of(bot);
     if unreadable {
         if let Some(sending) = s.sending.as_mut() {
@@ -971,7 +971,11 @@ fn fail_upload(app: &mut App, bot: &str, now: f64, error: ServerError, unreadabl
         }
     }
     s.fail_with(error);
+    let local = s.sending_id.clone();
     s.fail_sending(now, None, Some("upload".into()), false);
+    if refused {
+        app.chat().sessions.give_back(bot, &local);
+    }
     flush_sends(app, bot);
 }
 

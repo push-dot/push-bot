@@ -152,6 +152,8 @@ shape ChatView
   eventSeq: number
   notice: string
   noticeSeq: number
+  returned: string
+  returnedSeq: number
   stoppedUnsent: bool
 
 shape OlderView

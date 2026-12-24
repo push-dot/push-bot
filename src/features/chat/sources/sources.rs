@@ -32,7 +32,7 @@ use crate::shared::infra::secret::{dismiss_transfer_notice, transfer_notice_dism
 use crate::shared::utils::links::posting_links;
 use crate::shared::utils::names::display_name;
 
-pub const SOURCES: [&str; 61] = [
+pub const SOURCES: [&str; 62] = [
     "chatLocal",
     "chatPlaceholder",
     "chatVaultRequest",
@@ -72,6 +72,7 @@ pub const SOURCES: [&str; 61] = [
     "chatStaged",
     "chatUnstage",
     "chatNoticeSeen",
+    "chatReturnedSeen",
     "chatChips",
     "chatQuick",
     "chatQuickCached",
@@ -499,6 +500,11 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
                 })
                 .collect();
             now_value(shapes::Staged { items })
+        }
+        "chatReturnedSeen" => {
+            let seq = args.get(1).and_then(Value::as_number).unwrap_or_default();
+            app.chat().sessions.of(&bot).returned.retain(|(held, _)| *held > seq);
+            now_value(shapes::DoneShapes { ok: true })
         }
         "chatNoticeSeen" => {
             let seq = args.get(1).and_then(Value::as_number).unwrap_or_default();

@@ -93,6 +93,7 @@ pub struct Session {
     errors_before: Vec<String>,
     pub notice: String,
     pub notice_seq: f64,
+    pub returned: Vec<(f64, String)>,
     pub orphans: BTreeSet<String>,
     pub sending: Option<Outgoing>,
     pub unread_file_turn: bool,
@@ -144,6 +145,7 @@ impl Session {
             errors_before: vec![],
             notice: String::new(),
             notice_seq: 0.0,
+            returned: vec![],
             orphans: BTreeSet::new(),
             sending: None,
             unread_file_turn: false,
@@ -247,6 +249,8 @@ impl Session {
         view.event_seq = self.state.liveness.events as f64;
         view.notice = self.notice.clone();
         view.notice_seq = self.notice_seq;
+        view.returned = self.returned.iter().map(|(_, text)| text.as_str()).collect::<Vec<_>>().join("\n");
+        view.returned_seq = self.returned.last().map_or(0.0, |(seq, _)| *seq);
         view
     }
 
@@ -370,6 +374,18 @@ impl Session {
             self.orphan(Some(body));
         }
         self.orphans
+    }
+
+    fn give_back(&mut self, seq: f64, id: &str) {
+        let Some(failed) = self.take_failed(id) else {
+            return;
+        };
+        self.state.items.retain(|item| item.id() != id);
+        self.orphan(Some(&failed.body));
+        if !failed.body.text.trim().is_empty() {
+            self.returned.push((seq, failed.body.text));
+        }
+        self.version += 1.0;
     }
 
     pub fn take_failed(&mut self, id: &str) -> Option<FailedSend> {
@@ -916,6 +932,12 @@ impl Sessions {
         let s = self.of(bot);
         s.notice = text;
         s.notice_seq = seq;
+    }
+
+    pub fn give_back(&mut self, bot: &str, id: &str) {
+        self.notices += 1;
+        let seq = self.notices as f64;
+        self.of(bot).give_back(seq, id);
     }
 
     pub fn take_orphan(&mut self) -> Option<String> {

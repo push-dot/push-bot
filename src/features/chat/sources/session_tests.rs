@@ -226,7 +226,13 @@ fn an_upload_that_fails_ends_the_run_with_its_words_and_sends_nothing() {
         let id = thread(&mut w, "b1", 1.0);
         let v = answered(&w, id);
         assert!(streams(&w).is_empty());
-        assert_eq!(texts(&v), ["failed:봐 줘".to_string(), format!("notice:{text}")]);
+        let notice = format!("notice:{text}");
+        if code == 500 {
+            assert_eq!(texts(&v), ["failed:봐 줘".to_string(), notice]);
+        } else {
+            assert_eq!(texts(&v), [notice]);
+            assert_eq!(v.returned, "봐 줘");
+        }
         assert!(!v.running);
     }
 }
@@ -281,11 +287,9 @@ fn a_storage_quota_upload_says_the_used_and_limit_sizes() {
     assert!(streams(&w).is_empty());
     assert_eq!(
         texts(&v),
-        [
-            "failed:봐 줘".to_string(),
-            "notice:저장 공간이 가득 찼어요. 1.0GB 중 1.0GB를 쓰고 있어요. 파일을 지우고 다시 올려 주세요.".to_string()
-        ]
+        ["notice:저장 공간이 가득 찼어요. 1.0GB 중 1.0GB를 쓰고 있어요. 파일을 지우고 다시 올려 주세요.".to_string()]
     );
+    assert_eq!(v.returned, "봐 줘");
     assert!(!v.running);
 }
 
@@ -2457,7 +2461,7 @@ fn a_failed_upload_keeps_the_turns_known_when_the_message_was_sent() {
 }
 
 #[test]
-fn an_unreadable_upload_leaves_no_chip_on_the_failed_row() {
+fn an_unreadable_upload_gives_the_text_back_and_leaves_no_failed_row() {
     let mut w = world(|r| {
         if r.url.contains("/sources") {
             return reply(
@@ -2472,10 +2476,9 @@ fn an_unreadable_upload_leaves_no_chip_on_the_failed_row() {
     send(&mut w, "b1", "봐 줘");
     let id = thread(&mut w, "b1", 1.0);
     let v = answered(&w, id);
-    let failed = w.app.chat().sessions.of("b1").failed_sends.last().cloned().expect("the upload failed");
-    assert!(failed.body.chips.is_none(), "the failed upload keeps no file chip");
-    assert!(v.rows.iter().any(|r| r.kind == "failed" && r.text == "봐 줘"));
-    assert!(!v.rows.iter().any(|r| r.id == "local-1" && !r.label.is_empty()));
+    assert!(w.app.chat().sessions.of("b1").failed_sends.is_empty());
+    assert!(!v.rows.iter().any(|r| r.id == "local-1"));
+    assert_eq!(v.returned, "봐 줘");
     assert!(v.rows.iter().any(|r| r.kind == "notice" && r.text.contains("글자를 읽을 수 없는 파일")));
 }
 
@@ -3763,4 +3766,92 @@ fn a_refused_attach_deletes_its_picked_copy() {
     let refused: shapes::Uploaded = ask(&mut w, "chatAttach", &[s("b1"), s(PICKED), s("a.heic"), s("image/heic"), n(3.0)]);
     assert!(!refused.ok);
     assert_eq!(w.removed_picks, [PICKED]);
+}
+
+fn refusing(status: u16) -> World {
+    world(move |r| {
+        if r.url.contains("/sources") {
+            reply(status, json!({"error": {"code": "NOPE", "message": "no"}}))
+        } else {
+            empty()
+        }
+    })
+}
+
+fn send_with_file(w: &mut World, bot: &str, text: &str, at: f64) -> shapes::ChatView {
+    stage_file(w, bot);
+    send(w, bot, text);
+    let id = thread(w, bot, at);
+    answered(w, id)
+}
+
+fn seen(w: &mut World, bot: &str, seq: f64) {
+    let _: shapes::DoneShapes = ask(w, "chatReturnedSeen", &[s(bot), n(seq)]);
+}
+
+fn returned(w: &mut World, bot: &str) -> String {
+    let now = w.now;
+    w.app.chat().sessions.of(bot).view("ko", now, "").returned
+}
+
+#[test]
+fn a_file_refused_for_good_takes_the_message_out_and_gives_its_text_back_once() {
+    for status in [400, 413, 415, 422] {
+        let mut w = refusing(status);
+        thread(&mut w, "b1", 0.0);
+        let v = send_with_file(&mut w, "b1", "봐 줘", 1.0);
+        assert!(!v.rows.iter().any(|r| r.id == "local-1" || r.retry), "{status}");
+        assert_eq!(v.rows.iter().filter(|r| r.kind == "notice").count(), 1);
+        assert_eq!(v.returned, "봐 줘");
+        assert!(v.returned_seq > 0.0);
+        assert!(w.app.chat().sessions.of("b1").failed_sends.is_empty());
+        assert!(w.app.library().stage.peek("b1").is_empty());
+        assert_eq!(returned(&mut w, "b2"), "");
+        seen(&mut w, "b1", v.returned_seq);
+        thread(&mut w, "b1", 2.0);
+        assert_eq!(returned(&mut w, "b1"), "");
+        assert_eq!(w.removed_picks, [PICKED]);
+    }
+}
+
+#[test]
+fn a_server_error_or_a_lost_connection_keeps_the_failed_row_and_gives_nothing_back() {
+    for mut w in [
+        refusing(503),
+        refusing(408),
+        refusing(429),
+        world(|r| if r.url.contains("/sources") { cut() } else { empty() }),
+    ] {
+        thread(&mut w, "b1", 0.0);
+        let v = send_with_file(&mut w, "b1", "봐 줘", 1.0);
+        assert!(v.rows.iter().any(|r| r.kind == "failed" && r.retryable));
+        assert_eq!(v.returned, "");
+    }
+}
+
+#[test]
+fn two_refused_texts_join_and_the_one_already_taken_does_not_come_again() {
+    let mut w = refusing(415);
+    thread(&mut w, "b1", 0.0);
+    let first = send_with_file(&mut w, "b1", "첫째", 1.0);
+    let both = send_with_file(&mut w, "b1", "둘째", 2.0);
+    assert_eq!(both.returned, "첫째\n둘째");
+    assert!(both.returned_seq > first.returned_seq);
+    seen(&mut w, "b1", first.returned_seq);
+    assert_eq!(returned(&mut w, "b1"), "둘째");
+}
+
+#[test]
+fn clearing_the_chat_or_changing_the_account_drops_the_returned_text() {
+    let mut w = refusing(415);
+    thread(&mut w, "b1", 0.0);
+    send_with_file(&mut w, "b1", "봐 줘", 1.0);
+    let _: shapes::ChatView = ask(&mut w, "chatClear", &[s("b1")]);
+    assert_eq!(returned(&mut w, "b1"), "");
+    let mut w = refusing(415);
+    thread(&mut w, "b1", 0.0);
+    send_with_file(&mut w, "b1", "봐 줘", 1.0);
+    w.app.auth.sessions.clear(&mut w.store).unwrap();
+    thread(&mut w, "b1", 2.0);
+    assert_eq!(returned(&mut w, "b1"), "");
 }

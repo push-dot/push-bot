@@ -1981,6 +1981,8 @@
         "eventSeq": 0,
         "notice": "",
         "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
         "stoppedUnsent": false
       },
       {
@@ -2067,6 +2069,8 @@
         "eventSeq": 0,
         "notice": "",
         "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
         "stoppedUnsent": false
       },
       {
@@ -2219,6 +2223,8 @@
         "eventSeq": 1,
         "notice": "",
         "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
         "stoppedUnsent": false
       },
       {
@@ -2415,6 +2421,8 @@
         "eventSeq": 2,
         "notice": "",
         "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
         "stoppedUnsent": false
       },
       {
@@ -2611,6 +2619,8 @@
         "eventSeq": 3,
         "notice": "",
         "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
         "stoppedUnsent": false
       },
       {
@@ -2870,6 +2880,8 @@
         "eventSeq": 4,
         "notice": "",
         "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
         "stoppedUnsent": false
       },
       {
@@ -3129,6 +3141,8 @@
         "eventSeq": 4,
         "notice": "",
         "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
         "stoppedUnsent": false
       },
       {
@@ -3391,6 +3405,8 @@
         "eventSeq": 5,
         "notice": "",
         "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
         "stoppedUnsent": false
       }
     ],
@@ -3535,6 +3551,8 @@
         "eventSeq": 0,
         "notice": "",
         "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
         "stoppedUnsent": false
       },
       {
@@ -3621,6 +3639,8 @@
         "eventSeq": 0,
         "notice": "",
         "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
         "stoppedUnsent": false
       },
       {
@@ -3710,6 +3730,8 @@
         "eventSeq": 0,
         "notice": "",
         "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
         "stoppedUnsent": false
       },
       {
@@ -3862,6 +3884,8 @@
         "eventSeq": 1,
         "notice": "",
         "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
         "stoppedUnsent": false
       }
     ],
@@ -4025,6 +4049,8 @@
         "eventSeq": 0,
         "notice": "",
         "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
         "stoppedUnsent": false
       },
       {
@@ -4111,6 +4137,8 @@
         "eventSeq": 0,
         "notice": "",
         "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
         "stoppedUnsent": false
       },
       {
@@ -4263,6 +4291,8 @@
         "eventSeq": 1,
         "notice": "",
         "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
         "stoppedUnsent": false
       },
       {
@@ -4412,6 +4442,8 @@
         "eventSeq": 1,
         "notice": "",
         "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
         "stoppedUnsent": false
       },
       {
@@ -4564,6 +4596,8 @@
         "eventSeq": 1,
         "notice": "",
         "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
         "stoppedUnsent": false
       },
       {
@@ -4600,6 +4634,8 @@
         "eventSeq": 0,
         "notice": "",
         "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
         "stoppedUnsent": false
       }
     ],
@@ -4764,6 +4800,8 @@
         "eventSeq": 0,
         "notice": "",
         "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
         "stoppedUnsent": false
       },
       {
@@ -4850,6 +4888,8 @@
         "eventSeq": 0,
         "notice": "",
         "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
         "stoppedUnsent": false
       },
       {
@@ -4939,6 +4979,8 @@
         "eventSeq": 0,
         "notice": "",
         "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
         "stoppedUnsent": false
       },
       {
@@ -5094,6 +5136,8 @@
         "eventSeq": 1,
         "notice": "",
         "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
         "stoppedUnsent": false
       }
     ],
@@ -5243,6 +5287,8 @@
         "eventSeq": 0,
         "notice": "",
         "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
         "stoppedUnsent": false
       },
       {
@@ -5329,6 +5375,8 @@
         "eventSeq": 0,
         "notice": "",
         "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
         "stoppedUnsent": false
       },
       {
@@ -5368,6 +5416,8 @@
         "eventSeq": 0,
         "notice": "",
         "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
         "stoppedUnsent": false
       },
       {
@@ -5454,6 +5504,8 @@
         "eventSeq": 0,
         "notice": "",
         "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
         "stoppedUnsent": false
       },
       {
@@ -5543,6 +5595,8 @@
         "eventSeq": 0,
         "notice": "",
         "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
         "stoppedUnsent": false
       },
       {
@@ -5692,6 +5746,8 @@
         "eventSeq": 1,
         "notice": "",
         "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
         "stoppedUnsent": false
       }
     ],
@@ -5823,6 +5879,8 @@
         "eventSeq": 0,
         "notice": "",
         "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
         "stoppedUnsent": false
       },
       {
@@ -5909,6 +5967,8 @@
         "eventSeq": 0,
         "notice": "",
         "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
         "stoppedUnsent": false
       },
       {
@@ -6061,6 +6121,8 @@
         "eventSeq": 1,
         "notice": "",
         "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
         "stoppedUnsent": false
       },
       {
@@ -6259,6 +6321,8 @@
         "eventSeq": 1,
         "notice": "",
         "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
         "stoppedUnsent": false
       },
       {
@@ -6457,6 +6521,8 @@
         "eventSeq": 1,
         "notice": "",
         "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
         "stoppedUnsent": false
       }
     ],
@@ -6563,6 +6629,8 @@
         "eventSeq": 0,
         "notice": "",
         "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
         "stoppedUnsent": false
       },
       {
@@ -6657,59 +6725,12 @@
         "eventSeq": 0,
         "notice": "",
         "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
         "stoppedUnsent": false
       },
       {
         "rows": [
-          {
-            "id": "local-1",
-            "messageId": "",
-            "kind": "failed",
-            "text": "봐 줘",
-            "errorCode": "",
-            "retryable": true,
-            "retry": false,
-            "retryTurn": "",
-            "blocks": [],
-            "paragraphs": [],
-            "sources": [],
-            "surfaceKind": "",
-            "url": "",
-            "marked": {
-              "parts": [
-                {
-                  "text": "봐 줘",
-                  "bold": false,
-                  "route": "",
-                  "mark": 0,
-                  "code": false
-                }
-              ]
-            },
-            "live": true,
-            "card": [],
-            "toolAction": null,
-            "handover": null,
-            "tool": null,
-            "evidence": null,
-            "undo": "",
-            "label": "이력서",
-            "files": [],
-            "sessionId": "",
-            "codeStatus": "",
-            "repoLabel": "",
-            "vault": {
-              "flow": "",
-              "kind": "",
-              "requestId": "",
-              "status": "",
-              "title": "",
-              "site": "",
-              "note": "",
-              "refused": false,
-              "identity": false
-            }
-          },
           {
             "id": "err-1",
             "messageId": "",
@@ -6770,7 +6791,7 @@
         "reconnectStartedAt": -1,
         "answerable": "",
         "newestResult": "",
-        "version": 4,
+        "version": 5,
         "sending": false,
         "flushable": false,
         "stopError": "",
@@ -6792,6 +6813,8 @@
         "eventSeq": 0,
         "notice": "",
         "noticeSeq": 0,
+        "returned": "봐 줘",
+        "returnedSeq": 1,
         "stoppedUnsent": false
       }
     ],

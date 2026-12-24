@@ -275,6 +275,8 @@ component ChatScreen
   state noticeSeen = 0
   derive uploadNotice = chat.notice != "" and chat.noticeSeq != noticeSeen ? chat.notice : ""
   mutation noticed as shape Done
+  state returnedSeen = 0
+  mutation returnedNoted as shape Done
   mutation quickSheetSent as shape ChatView then afterQuickSheetSend
   mutation vaulted as shape VaultReply then afterVault
   mutation vaultChecked as shape LocalAuthentication then afterVaultCheck
@@ -364,6 +366,8 @@ component ChatScreen
     after(1, afterSheet)
   task flushQueue when view.flushable key=view.version
     after(1, flushNext)
+  task giveBack when active and chat.returned != "" and chat.returnedSeq != returnedSeen key=chat.returnedSeq
+    after(1, takeReturned)
   task restaged when active key=active
     after(1, reloadStaged)
   state waitedFor = -1
@@ -622,6 +626,12 @@ component ChatScreen
     send flushed = chatFlush(botId)
   action reloadStaged
     refresh staged
+  action takeReturned
+    if chat.returned != "" and chat.returnedSeq != returnedSeen
+      draft = draft.trim() == "" ? chat.returned : `${chat.returned}\n${draft}`
+      returnedSeen = chat.returnedSeq
+      send returnedNoted = chatReturnedSeen(botId, chat.returnedSeq)
+      refresh staged
   action afterTake
     match taken
       case some(m)
