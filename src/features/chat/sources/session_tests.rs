@@ -3855,3 +3855,14 @@ fn clearing_the_chat_or_changing_the_account_drops_the_returned_text() {
     thread(&mut w, "b1", 2.0);
     assert_eq!(returned(&mut w, "b1"), "");
 }
+
+#[test]
+fn a_send_lost_before_any_answer_shows_the_failed_message_alone() {
+    let mut w = world(|_| empty());
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "네");
+    let id = thread(&mut w, "b1", 1.0);
+    let v = push(&mut w, id, cut());
+    assert_eq!(texts(&v), ["failed:네"]);
+    assert!(v.rows[0].retryable);
+}

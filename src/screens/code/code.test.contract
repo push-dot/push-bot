@@ -3093,3 +3093,30 @@ test "a move while the stop is still unanswered keeps the stop call"
   expect tree has "code-session-s1"
   expect tree missing "composer-stop"
   expect tree has "code-line-m1"
+
+test "a Code run without a connection says so until the stream answers"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST with 201 {"data": {"id": "s1", "title": "이어서", "status": "running"}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/active?after=0" method GET with 200
+    event {"type": "token", "text": "하나", "seq": 1, "at": "2026-12-13T00:00:01Z"}
+    fail "connection lost" after 40
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/active?after=1" method GET with 200
+    event {"type": "token", "text": " 둘", "seq": 2, "at": "2026-12-13T00:00:02Z"} after 8000
+    event {"type": "done", "seq": 3, "at": "2026-12-13T00:00:03Z"} after 8100
+  tap "tab-code"
+  clock data
+  tap "new-code-session"
+  clock settle
+  type "composer" "이어서"
+  tap "composer-send"
+  clock data
+  clock +40
+  expect tree missing "code-reconnect"
+  clock +4000
+  clock data
+  expect tree has "code-reconnect"
+  clock +8000
+  clock data
+  expect tree missing "code-reconnect"
+  expect tree has "composer-send"

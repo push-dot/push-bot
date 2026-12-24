@@ -1673,6 +1673,18 @@ test "a send that fails before any frame shows a retry under its bubble and send
   expect text "bot-j1:1" == "네"
   expect tree missing "user-failed-local-1"
 
+test "a send lost before any answer shows only the failed message"
+  locale "ko-KR"
+  at "/bots/b1"
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    fail "connection lost"
+  type "composer" "안녕"
+  tap "composer-send"
+  clock data
+  expect text "user-failed-local-1" == "보내지 못했어요"
+  expect tree missing "answer-error"
+
 test "a Push Bot thread keeps today's neutral user bubble color"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "내 말풍선", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "답변", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": {"messageId": "a1", "text": "답변", "sources": []}}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
   at "/bots/b1"

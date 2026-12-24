@@ -455,6 +455,10 @@ impl Session {
         };
         self.unread_file_turn = false;
         let id = self.sending_id.clone();
+        let before = &self.errors_before;
+        self.state
+            .items
+            .retain(|item| !matches!(item, ChatItem::Error { id, error, .. } if error.code == crate::features::chat::STREAM_LOST && !before.contains(id)));
         let error_rows: Vec<String> = self
             .error_ids()
             .filter(|row| !self.errors_before.iter().any(|old| old == row))

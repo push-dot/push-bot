@@ -145,8 +145,8 @@ component CodeSession
   state sentIds: string[] = []
   state sentFiles: Staged[] = []
   state step = 0
-  state waitedFor = -1
-  state waitStart = 0
+  state reconnectShown = false
+  state dueFor = -1
   state firedFor = -1
   state away = false
   state consentOpen = false
@@ -248,10 +248,14 @@ component CodeSession
   derive target = sessionId == "new" and view.id != "" ? view.id : sessionId
   derive picksWaiting = pickedSeq > 0 and pickedFiles.length > 0
   derive canFollow = active and not consentOpen and not picksWaiting and not view.deleted
-  task resumeNow when view.link == "resume" and view.delayMs <= 0 and not parked key=view.version
+  task resumeNow when view.link == "resume" and (view.delayMs <= 0 or dueFor == view.version) and not parked key=view.version
     after(1, resumeGuarded)
   task resumeLater when view.link == "resume" and view.delayMs > 0 key=view.version
-    every(100, waitTick)
+    after(max(1, round(view.delayMs)), resumeDue)
+  task reconnectLine when view.link == "resume"
+    after(3000, showReconnect)
+  task reconnectLineGone when view.link != "resume" and reconnectShown
+    after(1, hideReconnect)
   task followCreated when sessionId == "new" and view.id != "" and view.id != "new" and (not view.running or stopSettled) and canFollow key=view.id
     after(1, goCreated)
   task followEnd when view.loaded and not away key=view.version
@@ -266,13 +270,12 @@ component CodeSession
     openPlan()
   task planGate when view.planGate key=sessionId
     after(1, goPlan)
-  action waitTick
-    let start = waitedFor == view.version ? waitStart : performanceNow() - 100
-    if not parked and firedFor != view.version and performanceNow() - start >= view.delayMs
-      resume()
-      firedFor = view.version
-    waitStart = start
-    waitedFor = view.version
+  action resumeDue
+    dueFor = view.version
+  action showReconnect
+    reconnectShown = true
+  action hideReconnect
+    reconnectShown = false
   action resumeGuarded
     if view.link == "resume" and not parked and firedFor != view.version
       firedFor = view.version
@@ -587,6 +590,9 @@ component CodeSession
                   if view.errorCode == "STREAM_LOST"
                     button press=retrySession min-height=32 padding="0 10px" border-radius=16 background-color="push.bg" testId="code-session-retry"
                       text t("common.retry") class=c1 font-weight=600 color="push.t1"
+        if reconnectShown and view.link == "resume"
+          row role="status" aria-live="polite" margin="0 16px 7px" align-items="center" gap=10 padding="10px 10px 10px 14px" border-radius=18 background-color="push.bg2" testId="code-reconnect"
+            text t("chat.reconnecting") class=c1 font-size="0.875rem" line-height="1.25rem" color="push.t1" flex=1 min-width=0
         column padding="8px 12px 12px" flex-shrink=0
           if limitBlocked
             column padding="14px 16px" background-color="push.fill" class=radiusLg testId="code-limit-blocked"
