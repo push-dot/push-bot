@@ -248,6 +248,8 @@ pub const RUST_SOURCES: &[&str] = &[
     "codeActionDiscard",
     "codeRetrySession",
     "codeUpload",
+    "codeScanProgress",
+    "codeCancel",
     "codeDraft",
     "codeSaveDraft",
     "codeClearDraft",

@@ -8,7 +8,7 @@ use crate::features::code::constants::{
     UNREADABLE_SOURCE, UPLOAD_EMPTY_BODY, UPLOAD_EMPTY_TITLE, UPLOAD_FAILED_BODY, UPLOAD_FAILED_TITLE, UPLOAD_NO_BODY, UPLOAD_QUOTA_BODY, UPLOAD_QUOTA_TITLE,
     UPLOAD_TOO_BIG_BODY, UPLOAD_TOO_BIG_TITLE, UPLOAD_UNREADABLE_BODY, UPLOAD_UNREADABLE_TITLE, UPLOAD_UNSUPPORTED_BODY, UPLOAD_UNSUPPORTED_TITLE,
 };
-use crate::features::files::{joined_text, native_json, native_op, MAX_SCAN_PAGES, MIN_READABLE_CHARS};
+use crate::features::files::{joined_text, native_json, native_op, MAX_SCAN_PAGES, MIN_READABLE_CHARS, SCAN_TOPIC};
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::ApiFailure;
 use crate::shared::infra::language::app_text;
@@ -119,6 +119,11 @@ impl Upload {
         self.cleanup_with(reply, done)
     }
 
+    pub fn reading(mut self, id: &str) -> Upload {
+        self.id = id.into();
+        self
+    }
+
     fn extension(&self) -> String {
         self.name.rsplit('.').next().unwrap_or_default().to_ascii_lowercase()
     }
@@ -177,13 +182,69 @@ fn utf16_text(bytes: &[u8]) -> Option<String> {
 }
 
 impl Flow for Upload {
-    fn step(&mut self, app: &mut App, _store: &mut Store, now: f64, got: Got) -> Next {
+    fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Next {
+        if matches!(self.at, Step::Start) && !self.id.is_empty() {
+            app.code().begin_reading(&self.id);
+        }
+        let posted = matches!(self.at, Step::Posting | Step::Cleanup);
+        let mut next = self.advance(app, store, now, got);
+        if !posted && app.code().reading_cancelled(&self.id) {
+            let done = self.shape_value(false, String::new(), self.name.clone(), String::new(), self.size, String::new(), String::new());
+            let reply = Reply::Answer(Ok(done.clone().to_value()));
+            next = self.cleanup_with(reply, done);
+        }
+        if matches!(next, Next::Done(_)) {
+            app.code().end_reading(&self.id);
+        }
+        next
+    }
+}
+
+pub struct ReadingProgress {
+    pub id: String,
+}
+
+impl Flow for ReadingProgress {
+    fn step(&mut self, _app: &mut App, store: &mut Store, _now: f64, got: Got) -> Next {
+        if matches!(got, Got::Start) && !self.id.is_empty() {
+            store.observe_topic(SCAN_TOPIC);
+            return Next::Need(native_op(json!({ "op": "scanState", "id": self.id })));
+        }
+        let value = native_json(got).unwrap_or_default();
+        let number = |key: &str| value.get(key).and_then(serde_json::Value::as_f64).unwrap_or_default();
+        let progress = shapes::ScanProgress {
+            id: value.get("id").and_then(serde_json::Value::as_str).unwrap_or_default().to_string(),
+            running: value.get("running").and_then(serde_json::Value::as_bool).unwrap_or_default(),
+            page: number("page"),
+            total: number("total"),
+        };
+        Next::Done(Reply::Answer(Ok(progress.to_value())))
+    }
+}
+
+pub struct CancelReading {
+    pub id: String,
+}
+
+impl Flow for CancelReading {
+    fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
+        if matches!(got, Got::Start) && app.code().cancel_reading(&self.id) {
+            return Next::Need(native_op(json!({ "op": "cancelScan", "id": self.id })));
+        }
+        Next::Done(Reply::Answer(Ok(shapes::Done { ok: true }.to_value())))
+    }
+}
+
+impl Upload {
+    fn advance(&mut self, app: &mut App, _store: &mut Store, now: f64, got: Got) -> Next {
         match (std::mem::replace(&mut self.at, Step::Start), got) {
             (Step::Start, _) => {
                 if self.size > MAX_ATTACHMENT_BYTES {
                     return self.fail_key(app, UPLOAD_TOO_BIG_TITLE, UPLOAD_TOO_BIG_BODY);
                 }
-                self.id = app.library().files.next_id(now);
+                if self.id.is_empty() {
+                    self.id = app.library().files.next_id(now);
+                }
                 if self.is_word() {
                     return self.fail_key(app, UPLOAD_UNSUPPORTED_TITLE, "code.upload.wordBody");
                 }
@@ -1191,6 +1252,76 @@ mod scan_tests {
         let (mut upload, _) = read_photo("a.gif", 3, "회의록");
         send_cover(&mut upload, "png");
         assert_eq!(notice_of(&mut upload), "");
+    }
+
+    fn cancel(app: &mut App, id: &str) -> Next {
+        CancelReading { id: id.into() }.step(app, &mut store(&[]), NOW, Got::Start)
+    }
+
+    fn ends_silently(next: Next) {
+        let Next::Done(Reply::Answer(Ok(value))) = next else {
+            panic!("expected the end without a request")
+        };
+        let shape = shapes::CodeUpload::from_value(&value).unwrap();
+        assert_eq!((shape.ok, shape.error_title.as_str(), shape.error_body.as_str()), (false, "", ""));
+    }
+
+    #[test]
+    fn a_reading_cancelled_during_pdf_text_or_scan_sends_nothing() {
+        let info = json!({"ok": true, "pageCount": 1, "pages": [{"index": 0, "chars": 0, "picture": true, "text": ""}]});
+        for during_scan in [false, true] {
+            let mut app = app();
+            let mut store = store(&[]);
+            let mut upload = Upload::new("app:/tmp/picked/1.pdf", "a.pdf", "application/pdf", 3.0, "B".into()).reading("r1");
+            let _ = upload.step(&mut app, &mut store, NOW, Got::Start);
+            if during_scan {
+                let _ = upload.step(&mut app, &mut store, NOW, native(info.clone()));
+            }
+            let Next::Need(Need::Native(request)) = cancel(&mut app, "r1") else {
+                panic!("expected cancelScan")
+            };
+            let call: serde_json::Value = serde_json::from_slice(&request.body).unwrap();
+            assert_eq!(call, json!({"op": "cancelScan", "id": "r1"}));
+            ends_silently(upload.step(&mut app, &mut store, NOW, native(json!({"ok": false, "error": "cancelled"}))));
+            assert!(matches!(cancel(&mut app, "r1"), Next::Done(_)));
+        }
+    }
+
+    #[test]
+    fn a_cancel_between_reading_and_sending_stops_the_upload() {
+        let mut app = app();
+        let mut store = store(&[]);
+        let mut upload = Upload::new("app:/tmp/picked/1.txt", "a.txt", "text/plain", 2.0, "B".into()).reading("r1");
+        let _ = upload.step(&mut app, &mut store, NOW, Got::Start);
+        let _ = cancel(&mut app, "r1");
+        ends_silently(upload.step(&mut app, &mut store, NOW, storage(b"hi")));
+        assert!(!app.code().reading_cancelled("r1"));
+    }
+
+    #[test]
+    fn a_cancel_after_a_covered_photo_deletes_it_and_sends_nothing() {
+        let mut app = app();
+        let mut store = store(&[]);
+        let mut upload = Upload::new("app:/tmp/picked/1.png", "a.png", "image/png", 3.0, "B".into()).reading("r1");
+        let _ = upload.step(&mut app, &mut store, NOW, Got::Start);
+        let _ = upload.step(
+            &mut app,
+            &mut store,
+            NOW,
+            native(json!({"ok": true, "pieces": [{"index": 0, "text": "900101-1234567", "box": [0.1, 0.6, 0.4, 0.1]}]})),
+        );
+        let _ = cancel(&mut app, "r1");
+        let Next::Need(Need::Native(request)) = upload.step(
+            &mut app,
+            &mut store,
+            NOW,
+            native(json!({"ok": true, "path": "app:/tmp/picked/cover-1.png", "type": "png"})),
+        ) else {
+            panic!("expected deleteTemp")
+        };
+        let call: serde_json::Value = serde_json::from_slice(&request.body).unwrap();
+        assert_eq!(call, json!({"op": "deleteTemp", "path": "app:/tmp/picked/cover-1.png"}));
+        ends_silently(upload.step(&mut app, &mut store, NOW, native(json!({"ok": true}))));
     }
 
     #[test]

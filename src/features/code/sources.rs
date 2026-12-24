@@ -24,9 +24,9 @@ use crate::shared::api::errors::{failure_text, ApiFailure};
 use crate::shared::utils::catalog::catalog_text;
 pub use session::Desk;
 use session::{list_view_counted, ActionDecision, DeleteSession, PublishAction, Retry, Send, Stop, Thread};
-pub use upload::Upload;
+pub use upload::{CancelReading, ReadingProgress, Upload};
 
-pub const SOURCES: [&str; 24] = [
+pub const SOURCES: [&str; 26] = [
     "codePlugins",
     "codePluginInstall",
     "codePluginEnable",
@@ -47,6 +47,8 @@ pub const SOURCES: [&str; 24] = [
     "codeActionDiscard",
     "codeRetrySession",
     "codeUpload",
+    "codeScanProgress",
+    "codeCancel",
     "codeDraft",
     "codeSaveDraft",
     "codeClearDraft",
@@ -379,14 +381,11 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
         "codeRetrySession" => owned(Retry::new(&id)),
         "codeUpload" => {
             let boundary = format!("----pushbot{}", app.auth.key(store));
-            owned(Upload::new(
-                &id,
-                &text_at(1),
-                &text_at(2),
-                args.get(3).and_then(Value::as_number).unwrap_or_default(),
-                boundary,
-            ))
+            let size = args.get(3).and_then(Value::as_number).unwrap_or_default();
+            owned(Upload::new(&id, &text_at(1), &text_at(2), size, boundary).reading(&text_at(4)))
         }
+        "codeScanProgress" => flow(ReadingProgress { id }),
+        "codeCancel" => flow(CancelReading { id }),
         _ => None,
     }
 }

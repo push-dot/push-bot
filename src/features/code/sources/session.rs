@@ -287,9 +287,26 @@ pub struct Desk {
     sign_in: u64,
     language: String,
     slots: HashMap<String, Slot>,
+    readings: HashMap<String, bool>,
 }
 
 impl Desk {
+    pub fn begin_reading(&mut self, id: &str) {
+        self.readings.insert(id.to_string(), false);
+    }
+
+    pub fn cancel_reading(&mut self, id: &str) -> bool {
+        self.readings.get_mut(id).map(|cancelled| *cancelled = true).is_some()
+    }
+
+    pub fn reading_cancelled(&self, id: &str) -> bool {
+        self.readings.get(id).copied().unwrap_or_default()
+    }
+
+    pub fn end_reading(&mut self, id: &str) {
+        self.readings.remove(id);
+    }
+
     pub fn set_language(&mut self, language: &str) {
         self.language = language.into();
     }
