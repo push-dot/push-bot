@@ -581,7 +581,7 @@ component CodeSession
               else if view.note != ""
                 text view.note class=c1 color="push.t3" testId="code-status"
               else if unanswered
-                text t("code.session.status.running") class=c1 color="push.t3" testId="code-status"
+                text t("chat.status.thinking") class=c1 color="push.t3" testId="code-status"
               if view.purchasedCredits
                 text t("code.limit.purchased") class=c1 color="push.t3" testId="code-purchased"
               if shownDeleteError != ""

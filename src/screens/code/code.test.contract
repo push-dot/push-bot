@@ -3197,10 +3197,10 @@ test "a new session says it is working from the send until the first text"
   type "composer" "안녕"
   tap "composer-send"
   clock +500
-  expect text "code-status" == "진행 중"
+  expect text "code-status" == "생각 중"
   clock +2000
   clock data
-  expect text "code-status" == "진행 중"
+  expect text "code-status" == "생각 중"
   clock +1000
   clock data
   expect text "code-live" == "네"
