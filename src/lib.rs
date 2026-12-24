@@ -250,6 +250,7 @@ pub const RUST_SOURCES: &[&str] = &[
     "codeUpload",
     "codeScanProgress",
     "codeCancel",
+    "codeDropFile",
     "codeDraft",
     "codeSaveDraft",
     "codeClearDraft",

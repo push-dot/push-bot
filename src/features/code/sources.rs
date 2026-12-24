@@ -24,9 +24,9 @@ use crate::shared::api::errors::{failure_text, ApiFailure};
 use crate::shared::utils::catalog::catalog_text;
 pub use session::Desk;
 use session::{list_view_counted, ActionDecision, DeleteSession, PublishAction, Retry, Send, Stop, Thread};
-pub use upload::{CancelReading, ReadingProgress, Upload};
+pub use upload::{CancelReading, DropPicked, ReadingProgress, Upload};
 
-pub const SOURCES: [&str; 26] = [
+pub const SOURCES: [&str; 27] = [
     "codePlugins",
     "codePluginInstall",
     "codePluginEnable",
@@ -49,6 +49,7 @@ pub const SOURCES: [&str; 26] = [
     "codeUpload",
     "codeScanProgress",
     "codeCancel",
+    "codeDropFile",
     "codeDraft",
     "codeSaveDraft",
     "codeClearDraft",
@@ -400,10 +401,12 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
         "codeUpload" => {
             let boundary = format!("----pushbot{}", app.auth.key(store));
             let size = args.get(3).and_then(Value::as_number).unwrap_or_default();
-            owned(Upload::new(&id, &text_at(1), &text_at(2), size, boundary).reading(&text_at(4)))
+            let upload = Upload::new(&id, &text_at(1), &text_at(2), size, boundary).reading(&text_at(4));
+            owned(DropPicked::after(upload))
         }
         "codeScanProgress" => flow(ReadingProgress { id }),
         "codeCancel" => flow(CancelReading { id }),
+        "codeDropFile" => flow(DropPicked::only(&id)),
         _ => None,
     }
 }

@@ -1498,7 +1498,7 @@ test "a HEIC file picked as a file asks for the photo row"
   clock settle
   clock data
   expect text "code-staged-IMG_0412.HEIC" == "IMG_0412.HEIC"
-  expect text "code-staged-error-IMG_0412.HEIC" == "IMG_0412.HEIC: HEIC 사진은 '사진'에서 골라 주세요."
+  expect text "code-staged-error-IMG_0412.HEIC" == "IMG_0412.HEIC: HEIC 사⁠진⁠은 '⁠사⁠진⁠'⁠에⁠서 골⁠라 주⁠세⁠요⁠."
   expect sent codeUpload times == 0
 
 test "sending carries uploaded ids and clears the chips"
@@ -1540,7 +1540,7 @@ test "an attachment send error keeps the draft and marks its chip"
   tap "composer-send"
   clock data
   expect text "code-session-error" == "보낼 수 없는 파일이 있어요. 표시된 파일을 빼고 다시 올려 주세요."
-  expect text "code-staged-error-hello.txt" == "hello.txt: 보낼 수 없는 파일이 있어요. 표시된 파일을 빼고 다시 올려 주세요."
+  expect text "code-staged-error-hello.txt" == "hello.txt: 보⁠낼 수 없⁠는 파⁠일⁠이 있⁠어⁠요⁠. 표⁠시⁠된 파⁠일⁠을 빼⁠고 다⁠시 올⁠려 주⁠세⁠요⁠."
   expect text "composer" == "보내기"
   expect tree has "code-staged-hello.txt"
 
@@ -1562,7 +1562,7 @@ test "an attachment already used by another message keeps the draft"
   tap "composer-send"
   clock data
   expect text "code-session-error" == "이미 다른 메시지에 쓴 파일이에요. 파일을 다시 올려 주세요."
-  expect text "code-staged-error-hello.txt" == "hello.txt: 이미 다른 메시지에 쓴 파일이에요. 파일을 다시 올려 주세요."
+  expect text "code-staged-error-hello.txt" == "hello.txt: 이⁠미 다⁠른 메⁠시⁠지⁠에 쓴 파⁠일⁠이⁠에⁠요⁠. 파⁠일⁠을 다⁠시 올⁠려 주⁠세⁠요⁠."
   expect text "composer" == "보내기"
 
 test "an oversized send keeps the draft and chips"
@@ -1605,7 +1605,7 @@ test "an unsupported upload shows its error on the chip"
   pick "code-attach-file-input" "fixtures/hello.txt"
   clock settle
   clock data
-  expect text "code-staged-error-hello.txt" == "hello.txt: 올릴 수 없는 파일이에요. PNG, JPG, GIF, WEBP, PDF, 텍스트 파일만 올릴 수 있어요."
+  expect text "code-staged-error-hello.txt" == "hello.txt: 올⁠릴 수 없⁠는 파⁠일⁠이⁠에⁠요⁠. PNG, JPG, GIF, WEBP, PDF, 텍⁠스⁠트 파⁠일⁠만 올⁠릴 수 있⁠어⁠요⁠."
   expect tree has "code-staged-hello.txt"
 
 test "an unreadable upload shows its error on the chip and a second pick works"
@@ -1620,7 +1620,7 @@ test "an unreadable upload shows its error on the chip and a second pick works"
   pick "code-attach-file-input" "fixtures/hello.txt"
   clock settle
   clock data
-  expect text "code-staged-error-hello.txt" == "hello.txt: 글자를 읽을 수 없는 파일이에요. 글자를 선택할 수 있는 PDF나 텍스트 파일로 올려 주세요."
+  expect text "code-staged-error-hello.txt" == "hello.txt: 글⁠자⁠를 읽⁠을 수 없⁠는 파⁠일⁠이⁠에⁠요⁠. 글⁠자⁠를 선⁠택⁠할 수 있⁠는 PDF⁠나 텍⁠스⁠트 파⁠일⁠로 올⁠려 주⁠세⁠요⁠."
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/attachments" method POST with 201 {"data": {"id": "att-1", "name": "hello.txt", "mediaType": "text/plain", "kind": "text", "sizeBytes": 17, "createdAt": "2026-12-16T00:00:00Z"}}
   tap "composer-attach"
   clock settle
@@ -1642,7 +1642,7 @@ test "a too-large upload shows its error on the chip"
   pick "code-attach-file-input" "fixtures/hello.txt"
   clock settle
   clock data
-  expect text "code-staged-error-hello.txt" == "hello.txt: 10MB까지 올릴 수 있어요. 크기를 줄여서 다시 올려 주세요."
+  expect text "code-staged-error-hello.txt" == "hello.txt: 10MB⁠까⁠지 올⁠릴 수 있⁠어⁠요⁠. 크⁠기⁠를 줄⁠여⁠서 다⁠시 올⁠려 주⁠세⁠요⁠."
 
 test "an upload quota shows its error on the chip"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -1655,7 +1655,7 @@ test "an upload quota shows its error on the chip"
   pick "code-attach-file-input" "fixtures/hello.txt"
   clock settle
   clock data
-  expect text "code-staged-error-hello.txt" == "hello.txt: 파일을 더 올릴 수 없어요. 올릴 수 있는 파일 수나 용량을 다 썼어요."
+  expect text "code-staged-error-hello.txt" == "hello.txt: 파⁠일⁠을 더 올⁠릴 수 없⁠어⁠요⁠. 올⁠릴 수 있⁠는 파⁠일 수⁠나 용⁠량⁠을 다 썼⁠어⁠요⁠."
 
 test "an empty upload shows its error on the chip"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -1668,7 +1668,7 @@ test "an empty upload shows its error on the chip"
   pick "code-attach-file-input" "fixtures/hello.txt"
   clock settle
   clock data
-  expect text "code-staged-error-hello.txt" == "hello.txt: 파일을 올리지 못했어요. 파일을 다시 골라 주세요."
+  expect text "code-staged-error-hello.txt" == "hello.txt: 파⁠일⁠을 올⁠리⁠지 못⁠했⁠어⁠요⁠. 파⁠일⁠을 다⁠시 골⁠라 주⁠세⁠요⁠."
 
 test "an action GITHUB_PERMISSION_REQUIRED error keeps the buttons"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -2741,7 +2741,7 @@ test "an unreadable upload wraps its second sentence at 320 with the largest tex
   type "root" "/code/new"
   clock data
   clock settle
-  expect text "code-staged-error-hello.txt" == "hello.txt: 글자를 읽을 수 없는 파일이에요. 글자를 선택할 수 있는 PDF나 텍스트 파일로 올려 주세요."
+  expect text "code-staged-error-hello.txt" == "hello.txt: 글⁠자⁠를 읽⁠을 수 없⁠는 파⁠일⁠이⁠에⁠요⁠. 글⁠자⁠를 선⁠택⁠할 수 있⁠는 PDF⁠나 텍⁠스⁠트 파⁠일⁠로 올⁠려 주⁠세⁠요⁠."
   expect tree has "code-staged-hello.txt"
   expect tree has "code-unstage-hello.txt"
   expect layout "code-staged-error-hello.txt" height >= 80
@@ -3355,3 +3355,46 @@ test "the GitHub tile of the Code page in the dark look"
   clock settle
   clock data
   expect tree has "code-github-tile-logo-white"
+
+test "taking off a refused HEIC file drops its picked copy"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  at "/code/new"
+  clock data
+  tap "composer-attach"
+  clock settle
+  tap "code-attach-file"
+  pick "code-attach-file-input" "fixtures/IMG_0412.HEIC"
+  clock settle
+  clock data
+  expect text "code-staged-IMG_0412.HEIC" == "IMG_0412.HEIC"
+  expect text "code-staged-error-IMG_0412.HEIC" == "IMG_0412.HEIC: HEIC 사⁠진⁠은 '⁠사⁠진⁠'⁠에⁠서 골⁠라 주⁠세⁠요⁠."
+  expect sent codeUpload times == 0
+  tap "code-unstage-IMG_0412.HEIC"
+  clock data
+  expect sent codeDropFile times == 1
+  expect tree missing "code-staged-IMG_0412.HEIC"
+
+test "taking off the file being read leaves its copy until the reading ends"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/attachments" method POST with 201 {"data": {"id": "att-1", "name": "hello.txt", "mediaType": "text/plain", "kind": "text", "sizeBytes": 17, "createdAt": "2026-12-16T00:00:00Z"}} after 8000
+  answer source codeScanProgress with {"id": "", "running": false, "page": 0, "total": 0}
+  answer source codeCancel with {"ok": true}
+  at "/code/new"
+  clock data
+  tap "composer-attach"
+  clock +1000
+  tap "code-attach-file"
+  pick "code-attach-file-input" "fixtures/hello.txt"
+  clock +1000
+  clock data
+  tap "composer-attach"
+  clock +1000
+  tap "code-attach-file"
+  pick "code-attach-file-input" "fixtures/numbers.txt"
+  clock +1000
+  clock data
+  tap "code-unstage-hello.txt"
+  expect sent codeCancel times == 1
+  expect sent codeDropFile times == 0

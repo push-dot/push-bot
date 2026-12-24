@@ -235,6 +235,73 @@ impl Flow for CancelReading {
     }
 }
 
+pub struct DropPicked {
+    upload: Option<Upload>,
+    path: String,
+    held: Option<shapes::CodeUpload>,
+}
+
+fn dropped() -> Reply {
+    Reply::Answer(Ok(shapes::Done { ok: true }.to_value()))
+}
+
+impl DropPicked {
+    pub fn after(upload: Upload) -> DropPicked {
+        DropPicked {
+            path: upload.path.clone(),
+            upload: Some(upload),
+            held: None,
+        }
+    }
+
+    pub fn only(path: &str) -> DropPicked {
+        DropPicked {
+            upload: None,
+            path: path.into(),
+            held: None,
+        }
+    }
+
+    fn picked(&self) -> bool {
+        self.path.starts_with("app:/tmp/picked/")
+    }
+
+    fn delete(&self) -> Next {
+        Next::Need(native_op(json!({ "op": "deleteTemp", "path": self.path })))
+    }
+}
+
+impl Flow for DropPicked {
+    fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Next {
+        if let Some(done) = self.held.take() {
+            return Next::Done(Reply::Answer(Ok(done.to_value())));
+        }
+        let Some(upload) = self.upload.as_mut() else {
+            return match got {
+                Got::Start if self.picked() => self.delete(),
+                _ => Next::Done(dropped()),
+            };
+        };
+        match upload.step(app, store, now, got) {
+            Next::Done(Reply::Answer(Ok(value))) if self.picked() => match shapes::CodeUpload::from_value(&value) {
+                Some(done) => {
+                    self.held = Some(done);
+                    self.upload = None;
+                    self.delete()
+                }
+                None => Next::Done(Reply::Answer(Ok(value))),
+            },
+            next => next,
+        }
+    }
+
+    fn cancel(&mut self, app: &mut App) {
+        if let Some(upload) = self.upload.as_mut() {
+            upload.cancel(app);
+        }
+    }
+}
+
 impl Upload {
     fn advance(&mut self, app: &mut App, _store: &mut Store, now: f64, got: Got) -> Next {
         match (std::mem::replace(&mut self.at, Step::Start), got) {
@@ -543,6 +610,48 @@ mod tests {
                 development: true,
             },
         )
+    }
+
+    fn delete_of(next: Next) -> serde_json::Value {
+        match next {
+            Next::Need(Need::Native(request)) => serde_json::from_slice(&request.body).unwrap(),
+            _ => panic!("expected deleteTemp"),
+        }
+    }
+
+    #[test]
+    fn the_picked_copy_goes_after_the_upload_ends_and_the_reply_is_kept() {
+        let mut app = app();
+        let mut store = store(&[]);
+        let path = "app:/tmp/picked/1.txt";
+        let results = [Got::Storage(Ok(json!({ "base64": "" }))), Got::Storage(Err("gone".into()))];
+        for result in results {
+            let mut upload = DropPicked::after(Upload::new(path, "a.txt", "text/plain", 2.0, "B".into()));
+            let _ = upload.step(&mut app, &mut store, 0.0, Got::Start);
+            assert_eq!(
+                delete_of(upload.step(&mut app, &mut store, 0.0, result)),
+                json!({ "op": "deleteTemp", "path": path })
+            );
+            let Next::Done(Reply::Answer(Ok(value))) = upload.step(&mut app, &mut store, 0.0, Got::Start) else {
+                panic!("expected the upload reply")
+            };
+            assert!(!shapes::CodeUpload::from_value(&value).unwrap().ok);
+        }
+    }
+
+    #[test]
+    fn only_a_picked_copy_is_dropped() {
+        let mut app = app();
+        let mut store = store(&[]);
+        let picked = "app:/tmp/picked/2.heic";
+        let call = delete_of(DropPicked::only(picked).step(&mut app, &mut store, 0.0, Got::Start));
+        assert_eq!(call, json!({ "op": "deleteTemp", "path": picked }));
+        assert!(matches!(
+            DropPicked::only(picked).step(&mut app, &mut store, 0.0, Got::Storage(Err("x".into()))),
+            Next::Done(_)
+        ));
+        let other = DropPicked::only("app:/data/drafts/a").step(&mut app, &mut store, 0.0, Got::Start);
+        assert!(matches!(other, Next::Done(_)));
     }
 
     #[test]

@@ -220,6 +220,7 @@ component CodeSession
   mutation stopped as shape CodeSessionView then afterStop
   mutation uploaded as shape CodeUpload then afterUpload
   mutation cancelled as shape Done
+  mutation dropped as shape Done
   resource reading = codeScanProgress(readingId) when readingId != "" as shape ScanProgress else empty()
   derive readingPage = readingId != "" and reading.id == readingId ? reading.page : 0
   derive readingTotal = readingId != "" and reading.id == readingId ? reading.total : 0
@@ -373,6 +374,8 @@ component CodeSession
   action unstage(path: string)
     if path == readingPath and pending(uploaded)
       send cancelled = codeCancel(readingId)
+    else
+      send dropped = codeDropFile(path)
     attached = attached.filter(f => f.path != path)
     queue = queue.filter(f => f.path != path)
   action clearSent
