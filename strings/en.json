@@ -793,6 +793,7 @@
   "connections.drive": "Google Drive",
   "connections.driveOpen": "View files",
   "drive.title": "Google Drive files",
+  "drive.about": "About importing",
   "drive.pickedOnly": "Push only reads the files you pick.",
   "drive.pick": "Pick files",
   "drive.pickMore": "Pick more files",

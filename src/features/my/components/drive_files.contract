@@ -1,6 +1,8 @@
 use OffLine from "../../../shared/components/off_line.contract"
 use TermsUpdateLink from "../../auth/index.contract"
 use b1, b2, c1, radiusCard from "../../../theme/tokens.contract"
+use keepWords from "../../../shared/components/text.contract"
+use NoticeSheet from "./legal.contract"
 use Toast from "../../../shared/components/toast.contract"
 use Reply, ConnectionGrant, ConnectionGrantUse, DriveConnection, DriveFile from "./shapes.contract"
 
@@ -51,10 +53,16 @@ component DriveFilesScreen
   mutation disconnected as shape Reply then afterDisconnected
   state toast = ""
   state removeId = ""
+  state aboutSeq = 0
   state consentBlocked = false
   derive importing = integration.files.filter(f => f.status == "IMPORTING").length > 0
   derive ready = current(integration)
   derive settled = ready or failed(integration)
+  action openAbout
+    aboutSeq = aboutSeq + 1
+    showModal(`drive-about-${scope}`)
+  action closeAbout
+    close(`drive-about-${scope}`)
   task poll when active and page.visibilityState == "visible" and importing
     every(1500, reload)
   task importFailure when failed(imported)
@@ -186,8 +194,8 @@ component DriveFilesScreen
               text t("drive.pickedOnly") class=b2 color="push.t2" line-height="1.5rem" testId="drive-picked-only"
               button press=pickFiles disabled=(pending(linked) or not ready) testId="drive-pick" display="flex" align-items="center" justify-content="center" min-height=52 class=radiusCard background-color="push.ac" opacity=(pending(linked) or not ready ? 0.4 : 1)
                 text (integration.files.length == 0 ? t("drive.pick") : t("drive.pickMore")) class=b1 font-weight=700 color="push.onFill"
-              text t("drive.pickerNote") class=c1 color="push.t3" line-height="1.375rem" testId="drive-picker-note"
-              text t("drive.types") class=c1 color="push.t3" line-height="1.375rem" testId="drive-types"
+              button press=openAbout appearance="none" min-height=44 padding=0 background-color="transparent" display="flex" align-items="center" align-self="flex-start" testId="drive-about"
+                text keepWords(t("drive.about")) class=c1 color="push.t2" text-decoration-line="underline"
               if not settled
                 column flex=1 align-items="center" justify-content="center" padding="32px 0" testId="drive-loading"
                   progress aria-label=t("common.loading")
@@ -219,3 +227,4 @@ component DriveFilesScreen
               text t("drive.disconnect.confirm")
             button commandfor=`drive-disconnect-${scope}` command="close" testId="drive-disconnect-cancel"
               text t("common.cancel")
+      NoticeSheet(dialogId=`drive-about-${scope}`, testId="drive-info", title=t("drive.about"), lines=[keepWords(t("drive.pickerNote")), keepWords(t("drive.types"))], docKind="", openSeq=aboutSeq, close=closeAbout)

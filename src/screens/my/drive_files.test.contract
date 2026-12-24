@@ -14,8 +14,12 @@ test "the Drive screen says what it reads and shows the empty state"
   expect text "title-drive-files" == "Google Drive 파일"
   expect text "drive-picked-only" == "Push는 내가 고른 파일만 읽어요."
   expect text "drive-pick" == "파일 고르기"
-  expect text "drive-picker-note" == "방금 만든 파일은 고르는 화면에 아직 안 보일 수 있어요. 안 보이면 잠시 뒤에 다시 열어 주세요."
-  expect text "drive-types" == "Google 문서, 텍스트, Markdown, CSV, JSON 파일을 읽을 수 있어요."
+  expect tree missing "drive-picker-note"
+  expect tree missing "drive-types"
+  tap "drive-about"
+  clock settle
+  expect text "drive-info-line-0" == "방⁠금 만⁠든 파⁠일⁠은 고⁠르⁠는 화⁠면⁠에 아⁠직 안 보⁠일 수 있⁠어⁠요⁠. 안 보⁠이⁠면 잠⁠시 뒤⁠에 다⁠시 열⁠어 주⁠세⁠요⁠."
+  expect text "drive-info-line-1" == "Google 문⁠서⁠, 텍⁠스⁠트⁠, Markdown, CSV, JSON 파⁠일⁠을 읽⁠을 수 있⁠어⁠요⁠."
   expect text "drive-empty-title" == "가져온 파일이 없어요"
   expect text "drive-empty-body" == "파일을 고르면 Bot이 내용을 찾아 답할 수 있어요."
 
@@ -240,7 +244,7 @@ test "the Drive screen fits 320 at the largest text size"
   expect layout "drive-pick" left >= layout "root" left
   expect layout "drive-pick" right <= layout "root" right
   expect layout "drive-picked-only" right <= layout "root" right
-  expect layout "drive-picker-note" right <= layout "root" right
+  expect layout "drive-about" right <= layout "root" right
   expect layout "drive-file-name-f1" right <= layout "root" right
   expect layout "drive-import-f1" right <= layout "root" right
   expect layout "drive-remove-f1" right <= layout "root" right

@@ -794,6 +794,7 @@
   "connections.drive": "Google Drive",
   "connections.driveOpen": "파일 보기",
   "drive.title": "Google Drive 파일",
+  "drive.about": "가져오기 안내",
   "drive.pickedOnly": "Push는 내가 고른 파일만 읽어요.",
   "drive.pick": "파일 고르기",
   "drive.pickMore": "파일 더 고르기",
