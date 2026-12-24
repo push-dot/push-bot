@@ -109,8 +109,8 @@ impl Upload {
         self.fail_key(app, title, body)
     }
 
-    fn refuse_cover(&mut self, app: &App) -> Next {
-        let (title, body) = (app_text(app, UPLOAD_FAILED_TITLE, &[]), app_text(app, UPLOAD_NO_BODY, &[]));
+    fn refuse_cover(&mut self, app: &App, title_key: &str, body_key: &str) -> Next {
+        let (title, body) = (app_text(app, title_key, &[]), app_text(app, body_key, &[]));
         let done = self.shape_value(false, String::new(), self.name.clone(), String::new(), self.size, title, body);
         let reply = Reply::Answer(Ok(done.clone().to_value()));
         self.cleanup_with(reply, done)
@@ -387,7 +387,10 @@ impl Flow for Upload {
                     .and_then(exact_runner::agent::unbase64)
                     .unwrap_or_default();
                 if bytes.is_empty() {
-                    return self.refuse_cover(app);
+                    return self.refuse_cover(app, UPLOAD_FAILED_TITLE, UPLOAD_NO_BODY);
+                }
+                if bytes.len() as f64 > MAX_ATTACHMENT_BYTES {
+                    return self.refuse_cover(app, UPLOAD_TOO_BIG_TITLE, UPLOAD_TOO_BIG_BODY);
                 }
                 self.at = Step::Posting;
                 let name = if self.covered_mime == "image/png" && self.extension() != "png" {
@@ -398,7 +401,7 @@ impl Flow for Upload {
                 Next::Need(upload_need(&self.boundary, &name, &self.covered_mime, &bytes))
             }
             (Step::Reading, Got::Storage(Err(_))) | (Step::ReadingText, Got::Storage(Err(_))) => self.fail_key(app, UPLOAD_FAILED_TITLE, UPLOAD_NO_BODY),
-            (Step::ReadingCover, Got::Storage(Err(_))) => self.refuse_cover(app),
+            (Step::ReadingCover, Got::Storage(Err(_))) => self.refuse_cover(app, UPLOAD_FAILED_TITLE, UPLOAD_NO_BODY),
             (Step::Posting, Got::Api(result)) => match data_of(Got::Api(result)) {
                 Ok(Some(body)) => {
                     let id = body.get("id").and_then(serde_json::Value::as_str).unwrap_or_default().to_string();
@@ -1089,6 +1092,33 @@ mod scan_tests {
             let (mut upload, _) = read_photo(name, 1, "900101-1234567");
             assert!(send_cover(&mut upload, kind).contains(&format!("filename=\"{sent}\"")), "{name}");
         }
+    }
+
+    #[test]
+    fn a_covered_photo_that_is_too_big_is_deleted_and_not_sent() {
+        let mut app = app();
+        let mut store = store(&[]);
+        let (mut upload, _) = read_photo("photo.gif", 1, "900101-1234567");
+        let _ = upload.step(
+            &mut app,
+            &mut store,
+            NOW,
+            native(json!({"ok": true, "path": "app:/tmp/picked/cover-1.png", "type": "png"})),
+        );
+        let big = vec![0; MAX_ATTACHMENT_BYTES as usize + 1];
+        let Next::Need(Need::Native(request)) = upload.step(&mut app, &mut store, NOW, storage(&big)) else {
+            panic!("expected deleteTemp")
+        };
+        let call: serde_json::Value = serde_json::from_slice(&request.body).unwrap();
+        assert_eq!(call, json!({"op": "deleteTemp", "path": "app:/tmp/picked/cover-1.png"}));
+        let Next::Done(Reply::Answer(Ok(value))) = upload.step(&mut app, &mut store, NOW, native(json!({"ok": true}))) else {
+            panic!("expected the refusal")
+        };
+        let shape = shapes::CodeUpload::from_value(&value).unwrap();
+        assert_eq!(
+            (shape.ok, shape.error_title, shape.error_body),
+            (false, app_text(&app, UPLOAD_TOO_BIG_TITLE, &[]), app_text(&app, UPLOAD_TOO_BIG_BODY, &[]))
+        );
     }
 
     #[test]
