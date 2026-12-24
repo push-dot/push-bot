@@ -88,6 +88,8 @@ pub struct Session {
     pub retry_key: Option<String>,
     pub failed_sends: Vec<FailedSend>,
     pub rereading: Option<String>,
+    pub notice: String,
+    pub notice_seq: f64,
     pub orphans: BTreeSet<String>,
     pub sending: Option<Outgoing>,
     pub unread_file_turn: bool,
@@ -135,6 +137,8 @@ impl Session {
             retry_key: None,
             failed_sends: vec![],
             rereading: None,
+            notice: String::new(),
+            notice_seq: 0.0,
             orphans: BTreeSet::new(),
             sending: None,
             unread_file_turn: false,
@@ -236,6 +240,8 @@ impl Session {
         view.last_byte_at = self.state.liveness.last_byte_at;
         view.byte_seq = self.state.liveness.bytes as f64;
         view.event_seq = self.state.liveness.events as f64;
+        view.notice = self.notice.clone();
+        view.notice_seq = self.notice_seq;
         view
     }
 
@@ -841,6 +847,7 @@ pub struct Sessions {
     epochs: u64,
     language: String,
     orphans: BTreeSet<String>,
+    notices: u64,
 }
 
 impl Sessions {
@@ -849,6 +856,7 @@ impl Sessions {
         orphans.extend(self.by_bot.into_values().flat_map(Session::into_orphans));
         Sessions {
             orphans,
+            notices: self.notices,
             by_bot: HashMap::new(),
             epochs: self.epochs,
             language: self.language,
@@ -866,6 +874,14 @@ impl Sessions {
             *epochs += 1;
             Session::fresh(*epochs, &language)
         })
+    }
+
+    pub fn note(&mut self, bot: &str, text: String) {
+        self.notices += 1;
+        let seq = self.notices as f64;
+        let s = self.of(bot);
+        s.notice = text;
+        s.notice_seq = seq;
     }
 
     pub fn take_orphan(&mut self) -> Option<String> {

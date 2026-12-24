@@ -49,7 +49,6 @@ fn view_of(app: &mut App, bot: &str, now: f64, stop_error: &str) -> Reply {
         )
     };
     view.diagnostics_pending = app.startup.send_dirty;
-    view.notice = app.chat().notice.clone();
     view.last_event_at = last_event_at;
     view.last_byte_at = last_byte_at;
     answer(view)
@@ -321,7 +320,6 @@ impl Thread {
             let local = s.pending_local.clone();
             body.chips = None;
             let scan = body.scan.take();
-            app.chat().notice.clear();
             return match body.file.take() {
                 Some(file) => match scan {
                     Some(scan) => {
@@ -769,7 +767,8 @@ impl ChatFlow for Thread {
             ) => match data_of(got) {
                 Ok(made) => {
                     if made.as_ref().and_then(|m| m.get("originalRemovedReason")).and_then(Json::as_str) == Some("RESIDENT_NUMBER") {
-                        app.chat().notice = catalog_text(app_language(app), "files.scan.masked", &[]);
+                        let text = catalog_text(app_language(app), "files.scan.masked", &[]);
+                        app.chat().sessions.note(&bot, text);
                     }
                     let id = made.as_ref().and_then(|m| m.get("id")).and_then(Json::as_str).unwrap_or_default().to_string();
                     body.attachments.push(("file".into(), id));

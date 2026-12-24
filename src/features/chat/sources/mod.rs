@@ -78,7 +78,6 @@ pub struct Chat {
     quick_views: HashMap<String, crate::shapes::QuickView>,
     quick_ready: HashMap<String, Outgoing>,
     bot_names: HashMap<String, String>,
-    pub notice: String,
     mentions: Option<Mentionable>,
     reads: u64,
     sessions: session::Sessions,

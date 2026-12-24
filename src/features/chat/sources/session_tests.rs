@@ -3060,7 +3060,7 @@ fn a_scanned_file_uploads_multipart_and_shows_the_server_notice() {
     assert!(staged[0].scan.is_some(), "staged scan");
     let _ = send(&mut w, "b1", "검토해 줘");
     let _ = thread(&mut w, "b1", 1.0);
-    assert_eq!(w.app.chat().notice, "주민등록번호를 가리고 글자만 저장했어요.");
+    assert_eq!(w.app.chat().sessions.of("b1").notice, "주민등록번호를 가리고 글자만 저장했어요.");
     let requests = seen.borrow();
     let upload = requests.iter().find(|r| r.url.ends_with("/sources")).expect("an upload request");
     assert_eq!(upload.body_from.as_deref(), Some("app:/tmp/picked/upload-chat.multipart"));
@@ -3423,4 +3423,50 @@ fn a_second_reading_puts_the_replaced_path_on_the_list() {
     assert!(deleted(&log.borrow()).is_empty());
     thread(&mut w, "b1", 3.0);
     assert_eq!(deleted(&log.borrow()), [BODY]);
+}
+
+fn masked_send(w: &mut World, at: f64) -> shapes::ChatView {
+    stage_file(w, "b1");
+    send(w, "b1", "봐 줘");
+    let id = thread(w, "b1", at);
+    push(w, id, done_frame(1.0))
+}
+
+fn masked_world() -> World {
+    let mut w = world(|r| {
+        if r.url.contains("/sources") {
+            reply(201, json!({"data": {"id": "s1", "originalRemovedReason": "RESIDENT_NUMBER"}}))
+        } else {
+            empty()
+        }
+    });
+    thread(&mut w, "b1", 0.0);
+    w
+}
+
+#[test]
+fn two_masked_files_show_the_notice_twice_and_only_in_their_own_chat() {
+    let mut w = masked_world();
+    let first = masked_send(&mut w, 1.0);
+    let second = masked_send(&mut w, 2.0);
+    assert!(!first.notice.is_empty() && second.notice == first.notice);
+    assert_eq!(second.notice_seq, first.notice_seq + 1.0);
+    let other: shapes::ChatView = ask(&mut w, "chatReconnectTick", &[s("b2")]);
+    assert_eq!(other.notice, "");
+}
+
+#[test]
+fn a_dismissed_notice_stays_away_and_an_old_dismissal_keeps_a_newer_one() {
+    let mut w = masked_world();
+    let first = masked_send(&mut w, 1.0);
+    let second = masked_send(&mut w, 2.0);
+    let _: shapes::DoneShapes = ask(&mut w, "chatNoticeSeen", &[s("b1"), n(first.notice_seq)]);
+    let kept: shapes::ChatView = ask(&mut w, "chatReconnectTick", &[s("b1")]);
+    assert_eq!(kept.notice, second.notice);
+    let _: shapes::DoneShapes = ask(&mut w, "chatNoticeSeen", &[s("b1"), n(second.notice_seq)]);
+    let gone: shapes::ChatView = ask(&mut w, "chatReconnectTick", &[s("b1")]);
+    assert_eq!((gone.notice.as_str(), gone.notice_seq), ("", second.notice_seq));
+    w.app.chat().sessions.cleared("b1");
+    assert_eq!(w.app.chat().sessions.of("b1").notice, "");
+    assert!(masked_send(&mut w, 3.0).notice_seq > second.notice_seq);
 }

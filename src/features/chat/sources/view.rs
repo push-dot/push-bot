@@ -257,6 +257,7 @@ pub fn chat_view(t: &ThreadView, extra: Extra) -> shapes::ChatView {
         byte_seq: 0.0,
         event_seq: 0.0,
         notice: String::new(),
+        notice_seq: 0.0,
     }
 }
 
