@@ -320,6 +320,7 @@ impl Thread {
             let local = s.pending_local.clone();
             body.chips = None;
             let scan = body.scan.take();
+            s.uploading = body.file.is_some().then(|| local.clone());
             return match body.file.take() {
                 Some(file) => match scan {
                     Some(scan) => {
@@ -401,6 +402,7 @@ impl Thread {
                     if s.sending.is_none() || s.sending_id != local {
                         return self.finish(app, now);
                     }
+                    s.uploading = None;
                     s.retry_key.take()
                 };
                 let stored = {
@@ -736,6 +738,9 @@ impl ChatFlow for Thread {
                 },
                 got,
             ) => {
+                if send_over(app, &bot, stream, send) {
+                    return self.done(app, now);
+                }
                 if !scan_is_gone(&got) {
                     return self.upload_scan(body, stream, send, local, scan);
                 }
@@ -765,6 +770,26 @@ impl ChatFlow for Thread {
                 },
                 got,
             ) => match data_of(got) {
+                Ok(made) if send_over(app, &bot, stream, send) => {
+                    let id = made.as_ref().and_then(|m| m.get("id")).and_then(Json::as_str).unwrap_or_default().to_string();
+                    let s = app.chat().sessions.of(&bot);
+                    let Some(failed) = s.failed_sends.iter_mut().find(|failed| failed.id == local) else {
+                        return self.done(app, now);
+                    };
+                    failed.body.attachments.push(("file".into(), id));
+                    failed.body.file = None;
+                    failed.body.scan = None;
+                    match scan {
+                        Some(scan) => {
+                            self.at = Step::Discarding;
+                            Next::Need(Need::Native(Request::native(
+                                json!({ "op": "deleteTemp", "path": scan.body_path }).to_string().into_bytes(),
+                            )))
+                        }
+                        None => self.done(app, now),
+                    }
+                }
+                Err(_) if send_over(app, &bot, stream, send) => self.done(app, now),
                 Ok(made) => {
                     if made.as_ref().and_then(|m| m.get("originalRemovedReason")).and_then(Json::as_str) == Some("RESIDENT_NUMBER") {
                         let text = catalog_text(app_language(app), "files.scan.masked", &[]);
@@ -887,6 +912,15 @@ impl Thread {
     }
 
     fn cancel_send(&mut self, app: &mut App) {
+        if let Step::Token(Then::Send { stream, send, .. })
+        | Step::CheckingScan { stream, send, .. }
+        | Step::Rereading { stream, send, .. }
+        | Step::Uploading { stream, send, .. } = &self.at
+        {
+            if send_over(app, &self.bot, *stream, *send) {
+                return;
+            }
+        }
         let active = matches!(
             self.at,
             Step::Token(Then::Send { .. })
@@ -903,6 +937,11 @@ impl Thread {
             }
         }
     }
+}
+
+fn send_over(app: &mut App, bot: &str, stream: u64, send: u64) -> bool {
+    let s = app.chat().sessions.of(bot);
+    s.stream != stream || s.send_seq != send
 }
 
 fn scan_is_gone(got: &Got) -> bool {
@@ -1069,7 +1108,10 @@ impl ChatFlow for Resend {
             _ => return self.done(app, now),
         };
         let failed = self.failed.take().expect("a resend waits for its transcript read");
-        if !s.failed_sends.iter().any(|held| held.id == failed.id) || s.sending.is_some() {
+        let Some(failed) = s.failed_sends.iter().find(|held| held.id == failed.id).cloned() else {
+            return self.done(app, now);
+        };
+        if s.sending.is_some() {
             return self.done(app, now);
         }
         match read {
@@ -1277,6 +1319,18 @@ impl Stop {
     }
 }
 
+impl Stop {
+    fn unsent(&mut self, app: &mut App, now: f64) -> Next {
+        if self.server {
+            return post_cancel(&self.bot);
+        }
+        let language = app_language(app).to_string();
+        let mut view = app.chat().sessions.of(&self.bot).view(&language, now, "");
+        view.stopped_unsent = true;
+        Next::Done(answer(view))
+    }
+}
+
 impl ChatFlow for Stop {
     fn bot(&self) -> Option<&str> {
         Some(&self.bot)
@@ -1289,24 +1343,26 @@ impl ChatFlow for Stop {
     fn step(&mut self, app: &mut App, _store: &mut Store, now: f64, got: Got) -> Next {
         if got == Got::Start {
             let s = app.chat().sessions.of(&self.bot);
-            let Some(reading) = s.rereading.take() else {
+            let reading = s.rereading.take();
+            let uploading = s.sending.is_some() && s.uploading.as_ref() == Some(&s.sending_id);
+            if reading.is_none() && !uploading {
                 return post_cancel(&self.bot);
-            };
-            self.dropping = true;
+            }
             self.server = matches!(s.state.link, Link::Open { turn: Some(_), .. });
             s.stream += 1;
             s.fail_sending(now, None, None, false);
-            return Next::Need(Need::Native(Request::native(
-                json!({ "op": "cancelScan", "id": reading }).to_string().into_bytes(),
-            )));
+            if let Some(reading) = reading {
+                self.dropping = true;
+                return Next::Need(Need::Native(Request::native(
+                    json!({ "op": "cancelScan", "id": reading }).to_string().into_bytes(),
+                )));
+            }
+            return self.unsent(app, now);
         }
         let language = app_language(app).to_string();
         let s = app.chat().sessions.of(&self.bot);
         if std::mem::take(&mut self.dropping) {
-            if self.server {
-                return post_cancel(&self.bot);
-            }
-            return Next::Done(answer(s.view(&language, now, "")));
+            return self.unsent(app, now);
         }
         match data_of(got) {
             Ok(done) => {

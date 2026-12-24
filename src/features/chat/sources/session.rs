@@ -88,6 +88,7 @@ pub struct Session {
     pub retry_key: Option<String>,
     pub failed_sends: Vec<FailedSend>,
     pub rereading: Option<String>,
+    pub uploading: Option<String>,
     pub notice: String,
     pub notice_seq: f64,
     pub orphans: BTreeSet<String>,
@@ -137,6 +138,7 @@ impl Session {
             retry_key: None,
             failed_sends: vec![],
             rereading: None,
+            uploading: None,
             notice: String::new(),
             notice_seq: 0.0,
             orphans: BTreeSet::new(),
@@ -247,6 +249,7 @@ impl Session {
 
     fn launch(&mut self, mut body: Outgoing, now: f64) {
         self.retry_key = None;
+        self.uploading = None;
         if let Run::Awaiting {
             surface_id: Some(surface_id), ..
         } = &self.state.run
@@ -427,6 +430,7 @@ impl Session {
         self.sending_accept_at = 0.0;
         self.sending_retry = false;
         self.retry_key = None;
+        self.uploading = None;
         self.inflight = None;
         self.pending = None;
         self.send_interrupted = false;

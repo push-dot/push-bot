@@ -634,7 +634,7 @@ component ChatScreen
   action afterStop
     match stopped
       case some(v)
-        if v.stopError == ""
+        if v.stopError == "" and not v.stoppedUnsent
           step = step + 1
       case none
         step = step

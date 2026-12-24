@@ -152,6 +152,7 @@ shape ChatView
   eventSeq: number
   notice: string
   noticeSeq: number
+  stoppedUnsent: bool
 
 shape OlderView
   rows: ChatRow[]
