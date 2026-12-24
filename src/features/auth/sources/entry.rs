@@ -29,6 +29,14 @@ pub struct Entry {
 }
 
 impl Entry {
+    pub fn agree_to(&mut self, version: &str) {
+        self.terms_version = version.into();
+    }
+
+    pub fn agreed_version(&self) -> &str {
+        &self.terms_version
+    }
+
     fn sync(&mut self, sessions: &Sessions) -> &mut Entry {
         if self.sign_in != sessions.sign_in() {
             *self = Entry {
@@ -364,6 +372,7 @@ impl Flow for AgreeTerms {
             got => match data_of(got) {
                 Ok(_) => {
                     app.gate.clear_terms();
+                    app.auth.entry.agree_to(&self.version);
                     Next::Done(Reply::Agreed {
                         ok: true,
                         message: String::new(),

@@ -24,6 +24,7 @@ use CodeHeader, CodeSessionHeader from "./src/screens/code/header.contract"
 use CodeDeleteResult from "./src/features/code/index.contract"
 use b1, b2, c1, h1, h3, tab, button from "./src/theme/tokens.contract"
 use subscribePush, pushPermissionState, PushSubscription, PushPermissionStatus from "@exact/push"
+use LegalLinks from "./src/features/terms/index.contract"
 
 font "Noto Sans KR"
   400 = "assets/fonts/NotoSansKR-Regular.ttf"
@@ -233,6 +234,7 @@ component PushBot
   resource viewport = exactViewport() as shape AppViewport else empty()
   resource access = access(appVersion, delivery.buildNumber, deviceTime.resolvedLocale) as shape Access
   resource siteActions = siteActions() as shape SiteActions
+  resource links = legalLinks() as shape LegalLinks else empty()
   resource gate = legalGate() as shape LegalGate
   task watchGate when access.kind == "admitted"
     every(500, refreshGate)
@@ -384,7 +386,10 @@ component PushBot
     gateDismissed = true
     refresh gate
   action openGateTerms
-    nav = open(nav, path("terms", "privacyConsent"))
+    if links.privacyConsent != ""
+      openURL(links.privacyConsent)
+    else
+      nav = open(nav, path("terms", "privacyConsent"))
   mutation docSaved as shape SavedFile then afterDocSave
   action shareDoc
     if not pending(docSaved) and top(nav).name == "docView"

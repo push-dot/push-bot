@@ -1,5 +1,6 @@
 use Done from "./shapes.contract"
 use ConsentView from "../../bots/index.contract"
+use LegalLinks, legalUrl from "../../terms/index.contract"
 
 component ConsentSheet
   props
@@ -7,6 +8,7 @@ component ConsentSheet
     updated: bool
     back: action
     open: action
+  resource links = legalLinks() as shape LegalLinks else empty()
   state failed = false
   mutation granted as shape Done then afterGrant
   action agree()
@@ -22,6 +24,9 @@ component ConsentSheet
       case none
         failed = false
   action readMore
-    open(path("terms", "privacyConsent"))
+    if legalUrl(links, "privacyConsent") != ""
+      openURL(legalUrl(links, "privacyConsent"))
+    else
+      open(path("terms", "privacyConsent"))
   view
     ConsentView(failed=failed, busy=pending(granted), updated=updated, agree=agree, decline=back, readMore=readMore, prefix="")

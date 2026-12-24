@@ -12,6 +12,7 @@ use EmptyState from "../../../shared/components/empty_state.contract"
 use CodeDeleteSheet from "./delete_sheet.contract"
 use CodeLimits from "../../../shared/components/code_limits.contract"
 use Toast from "../../../shared/components/toast.contract"
+use LegalLinks, legalUrl from "../../terms/index.contract"
 
 shape SessionPage
   visibilityState: string
@@ -135,6 +136,7 @@ component CodeSession
     reloadCodeSessions: action
     runningHint: bool
     runningKnown: bool
+  resource links = legalLinks() as shape LegalLinks else empty()
   state draft = ""
   state draftRestored = false
   state draftSession = ""
@@ -433,10 +435,13 @@ component CodeSession
     close(`code-consent-${sessionId}-${scope}`)
     consentDismissed = true
   action readConsent
-    reopenConsent = true
-    consentOpen = false
-    close(`code-consent-${sessionId}-${scope}`)
-    open(path("terms", "privacyConsent"))
+    if links.privacyConsent != ""
+      openURL(links.privacyConsent)
+    else
+      reopenConsent = true
+      consentOpen = false
+      close(`code-consent-${sessionId}-${scope}`)
+      open(path("terms", "privacyConsent"))
   action afterSend
     match sent
       case some(v)

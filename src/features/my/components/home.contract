@@ -9,6 +9,7 @@ use SavedFile from "../../files/index.contract"
 use Done from "../../auth/index.contract"
 use NoticeSheet from "./legal.contract"
 use keepWords from "../../../shared/components/text.contract"
+use LegalLinks, legalUrl from "../../terms/index.contract"
 
 shape MyHomeData
   name: string
@@ -48,6 +49,7 @@ component MyHomeLive
     theme: string
     siteActions: bool
     scope: string
+  resource links = legalLinks() as shape LegalLinks else empty()
   resource home = meHome() when active as shape MyHomeData else empty()
   resource settings = meSettings() when active as shape MySettings else empty()
   mutation saved as shape Reply refreshes home
@@ -112,9 +114,12 @@ component MyHomeLive
   action hideToast
     toast = ""
   action openNotice(kind: string)
-    notice = kind
-    noticeSeq = noticeSeq + 1
-    showModal(`my-notice-${scope}`)
+    if legalUrl(links, kind) != ""
+      openURL(legalUrl(links, kind))
+    else
+      notice = kind
+      noticeSeq = noticeSeq + 1
+      showModal(`my-notice-${scope}`)
   action closeNotice
     close(`my-notice-${scope}`)
   derive noticeTitle = notice == "termsOfService" ? t("my.terms") : notice == "paidTerms" ? t("my.paidTerms") : notice == "privacyPolicy" ? t("my.privacy") : ""

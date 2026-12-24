@@ -5,6 +5,7 @@ use MyProfile from "./profile.contract"
 use ConsentView, TransferNoticeBody from "../../bots/index.contract"
 use SheetBody from "../../../shared/components/sheet_body.contract"
 use NoticeSheet from "./legal.contract"
+use LegalLinks, legalUrl from "../../terms/index.contract"
 
 component AiTransferRow
   props
@@ -40,6 +41,7 @@ component MyAccountScreen
     birthDate: string
     country: string
     open: action
+  resource links = legalLinks() as shape LegalLinks else empty()
   state toast = ""
   resource settings = meSettings() as shape MySettings else empty()
   resource profile = meProfile() as shape MyProfile else empty()
@@ -93,9 +95,12 @@ component MyAccountScreen
   action hideToast
     toast = ""
   action openMarketingNotice
-    notice = "marketingConsent"
-    noticeSeq = noticeSeq + 1
-    showModal(`account-notice-${scope}`)
+    if links.marketingConsent != ""
+      openURL(links.marketingConsent)
+    else
+      notice = "marketingConsent"
+      noticeSeq = noticeSeq + 1
+      showModal(`account-notice-${scope}`)
   action closeNotice
     close(`account-notice-${scope}`)
   derive noticeTitle = t("my.marketingTerms")
@@ -147,13 +152,19 @@ component MyAccountScreen
   action closeAiNotice
     close(`ai-transfer-notice-${scope}`)
   action readAiNotice
-    reopenSheet = "notice"
-    close(`ai-transfer-notice-${scope}`)
-    open(path("terms", "privacyConsent"))
+    if legalUrl(links, "privacyConsent") != ""
+      openURL(legalUrl(links, "privacyConsent"))
+    else
+      reopenSheet = "notice"
+      close(`ai-transfer-notice-${scope}`)
+      open(path("terms", "privacyConsent"))
   action readAiAgree
-    reopenSheet = "agree"
-    close(`ai-transfer-agree-${scope}`)
-    open(path("terms", "privacyConsent"))
+    if legalUrl(links, "privacyConsent") != ""
+      openURL(legalUrl(links, "privacyConsent"))
+    else
+      reopenSheet = "agree"
+      close(`ai-transfer-agree-${scope}`)
+      open(path("terms", "privacyConsent"))
   action askLogout
     showModal(`logout-${scope}`)
   action logout

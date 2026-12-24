@@ -4,8 +4,11 @@ use serde_json::Value;
 use crate::app::flow::{data_of, Flow, Got, Next, Reply};
 use crate::app::App;
 use crate::features::auth::api::get_legal;
+use crate::features::auth::picked;
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::malformed_failure;
+use crate::shared::infra::constants::LEGAL_SECRET;
+use crate::shared::infra::secret::kept;
 use crate::shared::utils::catalog::catalog_text;
 
 pub struct Legal {
@@ -78,6 +81,53 @@ fn parse(value: &Value, language: &str) -> Option<shapes::LegalDocuments> {
         },
         previous,
     })
+}
+
+pub const LEGAL_TOPIC: &str = "pushbot:legal";
+const FRESH_MS: f64 = 10.0 * 60.0 * 1000.0;
+
+fn kept_legal(app: &App) -> Option<shapes::LegalDocuments> {
+    parse(&app.auth.legal.as_ref()?.0, "ko")
+}
+
+pub fn legal_links(app: &App) -> shapes::LegalLinks {
+    let Some(legal) = kept_legal(app) else { return shapes::LegalLinks::default() };
+    let url = |kind: &str| picked(&legal, app.auth.entry.agreed_version(), kind).url;
+    shapes::LegalLinks {
+        terms_of_service: url("termsOfService"),
+        privacy_policy: url("privacyPolicy"),
+        privacy_consent: url("privacyConsent"),
+        marketing_consent: url("marketingConsent"),
+        paid_terms: url("paidTerms"),
+    }
+}
+
+#[derive(Default)]
+pub struct Links {
+    asked: bool,
+}
+
+impl Flow for Links {
+    fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Next {
+        if !self.asked {
+            self.asked = true;
+            if app.auth.legal.is_none() {
+                app.auth.legal = kept(store, LEGAL_SECRET)
+                    .and_then(|text| serde_json::from_str(&text).ok())
+                    .map(|value| (value, None));
+            }
+            let fresh = app.auth.legal.as_ref().and_then(|(_, at)| *at).is_some_and(|at| now - at < FRESH_MS);
+            if !fresh {
+                return get_legal();
+            }
+        } else if let Ok(Some(value)) = data_of(got) {
+            if parse(&value, "ko").is_some() {
+                let _ = store.set(LEGAL_SECRET, &value.to_string());
+                app.auth.legal = Some((value, Some(now)));
+            }
+        }
+        Next::Done(Reply::Answer(Ok(legal_links(app).to_value())))
+    }
 }
 
 #[cfg(test)]
@@ -155,6 +205,71 @@ mod tests {
         assert_eq!(parsed.version, "1.4");
         assert_eq!(parsed.date_text, "3/1/2027");
         assert!(world.calls.iter().all(|call| call.path == "/legal"));
+    }
+
+    fn links_after(world: &mut World) -> shapes::LegalLinks {
+        let Reply::Answer(Ok(value)) = world.run(Links::default()) else {
+            panic!("expected links");
+        };
+        shapes::LegalLinks::from_value(&value).expect("links shape")
+    }
+
+    fn url(path: &str) -> String {
+        format!("https://push.devcyjoon.tech/{path}")
+    }
+
+    fn world_answering_legal() -> World {
+        World::new(&signed_in(), |_: &Request| Some(reply(200, json!({ "data": legal() }))))
+    }
+
+    #[test]
+    fn an_account_behind_the_newer_version_opens_the_previous_terms_and_privacy_policy() {
+        let mut world = world_answering_legal();
+        world.app.auth.entry.agree_to("1.3");
+        let links = links_after(&mut world);
+        assert_eq!(links.terms_of_service, url("terms/1.3"));
+        assert_eq!(links.privacy_policy, url("privacy/1.3"));
+        assert_eq!(links.privacy_consent, url("privacy-consent/1.4"));
+        assert_eq!(links.marketing_consent, url("marketing-consent/1.4"));
+        assert_eq!(links.paid_terms, url("paid-terms/1.3"));
+    }
+
+    #[test]
+    fn agreeing_to_the_newer_version_changes_the_links_at_once_without_a_second_read() {
+        let mut world = world_answering_legal();
+        world.app.auth.entry.agree_to("1.3");
+        links_after(&mut world);
+        world.app.auth.entry.agree_to("1.4");
+        let links = links_after(&mut world);
+        assert_eq!(links.terms_of_service, url("terms/1.4"));
+        assert_eq!(links.privacy_policy, url("privacy/1.4"));
+        assert_eq!(world.calls.len(), 1);
+    }
+
+    #[test]
+    fn an_unknown_agreed_version_or_no_previous_opens_the_newest() {
+        let mut world = world_answering_legal();
+        assert_eq!(links_after(&mut world).terms_of_service, url("terms/1.4"));
+        let mut value = legal();
+        value["previous"] = Value::Null;
+        let mut world = World::new(&signed_in(), move |_: &Request| Some(reply(200, json!({ "data": value.clone() }))));
+        world.app.auth.entry.agree_to("1.3");
+        assert_eq!(links_after(&mut world).terms_of_service, url("terms/1.4"));
+    }
+
+    #[test]
+    fn without_an_answer_the_stored_one_is_used_and_without_either_there_is_no_address() {
+        let mut world = World::new(&signed_in(), |_: &Request| Some(reply(500, json!({}))));
+        assert_eq!(links_after(&mut world), shapes::LegalLinks::default());
+        let _ = world.store.set(LEGAL_SECRET, &legal().to_string());
+        assert_eq!(links_after(&mut world).terms_of_service, url("terms/1.4"));
+    }
+
+    #[test]
+    fn a_stored_answer_that_cannot_be_read_counts_as_none() {
+        let mut world = World::new(&signed_in(), |_: &Request| Some(reply(500, json!({}))));
+        let _ = world.store.set(LEGAL_SECRET, "{broken");
+        assert_eq!(links_after(&mut world), shapes::LegalLinks::default());
     }
 }
 

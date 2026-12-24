@@ -24,7 +24,7 @@ use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::{ApiFailure, ErrorKind};
 use crate::shared::infra::secret::Sessions;
 
-pub const SOURCES: [&str; 16] = [
+pub const SOURCES: [&str; 17] = [
     "access",
     "sendCode",
     "verifyCode",
@@ -32,6 +32,7 @@ pub const SOURCES: [&str; 16] = [
     "signInWith",
     "agreeTerms",
     "legalDocuments",
+    "legalLinks",
     "recheck",
     "signOut",
     "openLink",
@@ -99,6 +100,10 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
             retried: args.get(2).and_then(Value::as_bool).unwrap_or_default(),
         })),
         "legalDocuments" => flow(Box::new(Legal { language: text(args, 0) })),
+        "legalLinks" => {
+            store.observe_topic(LEGAL_TOPIC);
+            flow(Box::new(Links::default()))
+        }
         "signOut" => flow(Box::new(SignOut::default())),
         "pushRegister" => {
             let register = Register::new(&mut app.auth, subscription(args.first()));
@@ -199,6 +204,7 @@ pub struct Auth {
     pub sessions: Sessions,
     pub refresher: Refresher,
     pub entry: Entry,
+    pub legal: Option<(serde_json::Value, Option<f64>)>,
     pub push: PushDevices,
     pub base: String,
     pub profile_default_pending: bool,
@@ -211,6 +217,7 @@ impl Auth {
             sessions: Sessions::default(),
             refresher: Refresher::default(),
             entry: Entry::default(),
+            legal: None,
             push: PushDevices::default(),
             base: base.into(),
             profile_default_pending: false,

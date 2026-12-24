@@ -1,5 +1,6 @@
 use b1, b2, c1, h2, radiusCard from "../../../theme/tokens.contract"
 use ConnectionConsentReply from "./shapes.contract"
+use LegalLinks, legalUrl from "../../terms/index.contract"
 
 shape ConsentCopy
   title: string
@@ -50,6 +51,7 @@ component ConnectionConsentScreen
     open: action
     swap: action
     grantConsent: action
+  resource links = legalLinks() as shape LegalLinks else empty()
   state errorText = ""
   state versionBlocked = false
   mutation agreed as shape ConnectionConsentReply then afterAgreed
@@ -83,7 +85,10 @@ component ConnectionConsentScreen
       case none
         errorText = t("connections.consent.failed")
   action openPrivacy
-    open(path("terms", "privacyPolicy"))
+    if legalUrl(links, "privacyPolicy") != ""
+      openURL(legalUrl(links, "privacyPolicy"))
+    else
+      open(path("terms", "privacyPolicy"))
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1"
       scroll flex=1 min-height=0

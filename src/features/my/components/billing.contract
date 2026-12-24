@@ -8,6 +8,7 @@ use purchase, restorePurchases, purchasesStatus, getDetails, PurchaseDetails, Pu
 use Toast from "../../../shared/components/toast.contract"
 use SavedFile from "../../files/index.contract"
 use CodeLimitRow, CodeLimits from "../../../shared/components/code_limits.contract"
+use LegalLinks, legalUrl from "../../terms/index.contract"
 
 shape MyBotUsage
   name: string
@@ -256,6 +257,7 @@ component MyUsage
     scope: string
     back: action
     active: bool
+  resource links = legalLinks() as shape LegalLinks else empty()
   state toast = ""
   state period = "month"
   state notice = ""
@@ -265,9 +267,12 @@ component MyUsage
   action hideToast
     toast = ""
   action openNotice(kind: string)
-    notice = kind
-    noticeSeq = noticeSeq + 1
-    showModal(`usage-notice-${scope}`)
+    if legalUrl(links, kind) != ""
+      openURL(legalUrl(links, kind))
+    else
+      notice = kind
+      noticeSeq = noticeSeq + 1
+      showModal(`usage-notice-${scope}`)
   action closeNotice
     close(`usage-notice-${scope}`)
   resource time = exactTime() as shape UsageTime
@@ -504,6 +509,7 @@ component MyPlan
   props
     scope: string
     back: action
+  resource links = legalLinks() as shape LegalLinks else empty()
   state toast = ""
   state notice = ""
   state noticeSeq = 0
@@ -512,9 +518,12 @@ component MyPlan
   action hideToast
     toast = ""
   action openNotice(kind: string)
-    notice = kind
-    noticeSeq = noticeSeq + 1
-    showModal(`plan-notice-${scope}`)
+    if legalUrl(links, kind) != ""
+      openURL(legalUrl(links, kind))
+    else
+      notice = kind
+      noticeSeq = noticeSeq + 1
+      showModal(`plan-notice-${scope}`)
   action closeNotice
     close(`plan-notice-${scope}`)
   resource items = getDetails(itemIds=["push.bot.ultra.monthly", "push.bot.pro.monthly", "push.bot.credits.topup"]) as shape ItemDetails[] else empty()

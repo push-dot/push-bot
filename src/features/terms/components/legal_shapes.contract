@@ -22,3 +22,12 @@ shape LegalDocuments
   dateText: string
   documents: LegalDocumentSet
   previous: option<LegalPrevious>
+
+shape LegalLinks
+  termsOfService: string
+  privacyPolicy: string
+  privacyConsent: string
+  marketingConsent: string
+  paidTerms: string
+
+fn legalUrl(links: LegalLinks, kind: string): string = kind == "termsOfService" ? links.termsOfService : kind == "privacyPolicy" ? links.privacyPolicy : kind == "privacyConsent" ? links.privacyConsent : kind == "marketingConsent" ? links.marketingConsent : kind == "paidTerms" ? links.paidTerms : ""
