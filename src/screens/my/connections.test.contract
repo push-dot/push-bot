@@ -396,7 +396,7 @@ test "Google connect consent opens the agreement"
   clock data
   tap "connection-google-connect"
   clock data
-  expect text "consent-title" == "Google 캘린더를 연결할까요?"
+  expect text "consent-title" == "Google 캘⁠린⁠더⁠를 연⁠결⁠할⁠까⁠요⁠?"
   expect sent connectionConsent times == 0
 
 test "Google sync consent keeps the text on the row and no retry"
@@ -431,7 +431,7 @@ test "Google sync retry consent opens the agreement"
   expect text "connection-google-sheet-import-failed" == "일정을 가져오지 못했어요"
   tap "connection-google-sync-again"
   clock data
-  expect text "consent-title" == "Google 캘린더를 연결할까요?"
+  expect text "consent-title" == "Google 캘⁠린⁠더⁠를 연⁠결⁠할⁠까⁠요⁠?"
   expect sent connectionConsent times == 0
 
 test "Notion consentRequired shows Review and keeps disconnect"
@@ -484,7 +484,7 @@ test "Notion connect consent opens the agreement"
   clock data
   tap "connection-notion-connect"
   clock data
-  expect text "consent-title" == "Notion을 연결할까요?"
+  expect text "consent-title" == "Notion⁠을 연⁠결⁠할⁠까⁠요⁠?"
   expect sent connectionConsent times == 0
 
 test "the consent review follows the app language"
@@ -661,7 +661,7 @@ test "Drive connect consent opens the agreement before sign-in"
   clock data
   tap "connection-drive-connect"
   clock data
-  expect text "consent-title" == "Google Drive를 연결할까요?"
+  expect text "consent-title" == "Google Drive⁠를 연⁠결⁠할⁠까⁠요⁠?"
   expect sent connectionConsent times == 0
   expect sent driveConnect times == 0
   answer source driveIntegration with {"enabled": true, "connected": false, "needsReauth": false, "files": [], "consentRequired": false, "consentVersion": "1.0", "consentCurrent": false}

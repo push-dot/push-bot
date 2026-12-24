@@ -527,7 +527,7 @@ test "a search consent-needed answer opens the agreement from the picker"
   expect text "notion-consent-review" == "내용 보기"
   tap "notion-consent-review"
   clock data
-  expect text "consent-title" == "Notion을 연결할까요?"
+  expect text "consent-title" == "Notion⁠을 연⁠결⁠할⁠까⁠요⁠?"
   expect sent connectionConsent times == 0
 
 test "an import consent-needed answer shows the way to the agreement"
@@ -546,7 +546,7 @@ test "an import consent-needed answer shows the way to the agreement"
   expect tree has "notion-consent-review"
   tap "notion-consent-review"
   clock data
-  expect text "consent-title" == "Notion을 연결할까요?"
+  expect text "consent-title" == "Notion⁠을 연⁠결⁠할⁠까⁠요⁠?"
 
 test "a page selection consent-needed answer shows the way to the agreement"
   locale "ko-KR"
@@ -563,7 +563,7 @@ test "a page selection consent-needed answer shows the way to the agreement"
   expect text "notion-consent-review" == "내용 보기"
   tap "notion-consent-review"
   clock data
-  expect text "consent-title" == "Notion을 연결할까요?"
+  expect text "consent-title" == "Notion⁠을 연⁠결⁠할⁠까⁠요⁠?"
 
 test "agreeing from the picker returns to a fresh search without OAuth"
   locale "ko-KR"

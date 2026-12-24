@@ -283,7 +283,7 @@ test "Drive import again consent opens the agreement without a toast"
   clock data
   tap "drive-import-f1"
   clock data
-  expect text "consent-title" == "Google Drive를 연결할까요?"
+  expect text "consent-title" == "Google Drive⁠를 연⁠결⁠할⁠까⁠요⁠?"
   expect tree missing "toast"
 
 test "Drive import again consent with a new version shows the update line without a toast"
