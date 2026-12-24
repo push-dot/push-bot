@@ -61,6 +61,7 @@ pub fn pick_doc(v: &Json) -> Option<PickDoc> {
         file_name: text(v, "fileName"),
         size: number(v, "size"),
         created_at: text(v, "createdAt"),
+        original_removed_reason: v.get("originalRemovedReason").and_then(Json::as_str).map(str::to_string),
     })
 }
 
@@ -135,6 +136,7 @@ fn attachment(v: &Json) -> Option<crate::shared::api::contract::Attachment> {
         kind: text(v, "kind"),
         id: text(v, "id"),
         title: text(v, "title"),
+        unread_reason: opt_text(v, "unreadReason"),
     })
 }
 

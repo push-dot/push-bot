@@ -9,15 +9,15 @@ component NewBotHeader
   view
     header display="flex" align-items="center" gap=8
       if organizing
-        button buttonStyle="glass" press=setOrganizing(false) aria-label="뒤로" testId="new-back"
+        button buttonStyle="glass" press=setOrganizing(false) aria-label=t("bot.back") testId="new-back"
           image "symbol:back"
       else
-        button id="close" buttonStyle="glass" press=back aria-label="닫기" testId="new-close"
+        button id="close" buttonStyle="glass" press=back aria-label=t("bot.close") testId="new-close"
           image "symbol:close"
-      text (organizing ? "Bot 삭제" : "Bot 만들기") role="heading" aria-level=2 class=h3 flex=1 text-align="center" testId="new-title"
+      text (organizing ? t("bot.new.deleteTitle") : t("bot.new.title")) role="heading" aria-level=2 class=h3 flex=1 text-align="center" testId="new-title"
 
 component CompaniesHeader
   resource data = bots() as shape BotsData else empty()
   view
     header display="flex" align-items="center" gap=8
-      text `회사 ${data.companyCount == "" ? "0" : data.companyCount}개` role="heading" aria-level=2 class=h3 flex=1 testId="companies-title"
+      text t("bot.companies.count", n=(data.companyCount == "" ? "0" : data.companyCount)) role="heading" aria-level=2 class=h3 flex=1 testId="companies-title"

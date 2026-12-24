@@ -1,5 +1,7 @@
 use exact_data::crypto::{base64url, digest, Sha};
 
+use crate::shared::utils::catalog::catalog_text;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Provider {
     Google,
@@ -35,7 +37,11 @@ impl Provider {
 }
 
 pub fn login_failed(provider: Provider) -> String {
-    format!("{} 로그인에 실패했어요", provider.label())
+    login_failed_in("ko", provider)
+}
+
+pub fn login_failed_in(language: &str, provider: Provider) -> String {
+    catalog_text(language, "auth.loginFailed", &[("provider", provider.label())])
 }
 
 pub fn pkce_challenge(verifier: &str) -> String {
@@ -70,6 +76,14 @@ mod tests {
     #[test]
     fn the_challenge_is_the_unpadded_base64url_s256_of_the_verifier() {
         assert_eq!(pkce_challenge("abc"), "ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0");
+    }
+
+    #[test]
+    fn the_challenge_matches_the_rfc_7636_appendix_b_vector() {
+        assert_eq!(
+            pkce_challenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"),
+            "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
+        );
     }
 
     #[test]

@@ -5,7 +5,7 @@ use super::api::{
     action, action_approve_path, action_discard_path, action_path, actions, approve_path, discard_path, message, messages, pending_action, plugin_action_path,
     plugins, publish, publish_path,
 };
-use crate::app::flow::Flow;
+use crate::app::flow::{Flow, Reply};
 use crate::app::runtime::Start;
 use crate::app::world::{signed_in, World, BASE};
 use crate::shapes::{self, ContractValue};
@@ -21,6 +21,14 @@ fn a_bot_plan_session_has_a_conversation_and_no_approval() {
     assert!(plan.is_bot_plan());
     assert_eq!(plan.conversation_id.as_deref(), Some("c1"));
     assert!(plan.approval_id.is_none());
+}
+
+#[test]
+fn a_session_reads_its_run_outcome_when_the_server_sends_one() {
+    let cancelled = super::api::session(&json!({"id": "s1", "title": "취소", "status": "idle", "outcome": "cancelled"})).unwrap();
+    assert_eq!(cancelled.outcome.as_deref(), Some("cancelled"));
+    let fresh = super::api::session(&json!({"id": "s2", "title": "새 작업", "status": "idle", "outcome": null})).unwrap();
+    assert!(fresh.outcome.is_none());
 }
 
 #[test]
@@ -73,6 +81,29 @@ fn a_plugin_list_keeps_install_and_enable_flags() {
 }
 
 #[test]
+fn a_plugin_that_added_permissions_carries_its_reapproval_state() {
+    let body = json!([{
+        "id": "pstack",
+        "name": "pstack",
+        "description": "skill",
+        "kind": "skill",
+        "installed": true,
+        "enabled": false,
+        "ready": false,
+        "version": "2.0.0",
+        "permissions": ["skills", "hooks"],
+        "addedPermissions": ["hooks"],
+        "reapprovalRequired": true
+    }]);
+    let items = plugins(&body);
+    assert_eq!(items.len(), 1);
+    assert_eq!(items[0].version, "2.0.0");
+    assert_eq!(items[0].permissions, vec!["skills".to_string(), "hooks".to_string()]);
+    assert_eq!(items[0].added_permissions, vec!["hooks".to_string()]);
+    assert!(items[0].reapproval_required);
+}
+
+#[test]
 fn plugin_actions_post_under_the_code_plugins_path() {
     assert_eq!(plugin_action_path("push-app", "install"), "code/plugins/push-app/install");
     assert_eq!(plugin_action_path("pstack", "enable"), "code/plugins/pstack/enable");
@@ -94,6 +125,11 @@ fn start_flow(world: &mut World, source: &str, args: &[Value]) -> Box<dyn Flow> 
         Start::Flow(flow) => flow,
         _ => panic!("not a flow"),
     }
+}
+
+fn spawn_code(world: &mut World, source: &str, args: &[Value]) -> u64 {
+    let flow = start_flow(world, source, args);
+    world.spawn_boxed(flow)
 }
 
 #[test]
@@ -253,4 +289,557 @@ fn an_action_pending_event_reads_its_summary() {
     assert_eq!(parsed.target.number, 13.0);
     assert_eq!(parsed.title, "");
     assert!(pending_action(&json!({ "actionType": "comment" })).is_none());
+}
+
+fn run_draft(world: &mut World, source: &str, args: &[Value]) -> Reply {
+    let flow = crate::app::drafts::start(source, args).expect("a draft source");
+    let id = world.spawn_boxed(flow);
+    world.settle();
+    world.done.remove(&id).expect("the draft flow finished")
+}
+
+#[test]
+fn a_busy_code_session_is_deleted_after_the_wait() {
+    let deletes = std::rc::Rc::new(std::cell::Cell::new(0));
+    let seen = deletes.clone();
+    let mut world = World::new(&signed_in(), move |request: &exact_runner::Request| {
+        let path = request.url.replace(BASE, "");
+        if path == "/code/sessions/s1" && request.method == "DELETE" {
+            seen.set(seen.get() + 1);
+            if seen.get() <= 2 {
+                return Some(reply(409, json!({ "error": { "code": "SESSION_BUSY", "message": "busy" } })));
+            }
+            return Some(reply(204, json!({})));
+        }
+        None
+    });
+    let delete = start_flow(&mut world, "codeDelete", &[Value::str("s1"), Value::Bool(false), Value::Bool(false)]);
+    let id = world.spawn_boxed(delete);
+    world.settle();
+    world.advance(1000.0);
+    world.advance(1000.0);
+    let value = super::shape(world.done.remove(&id).unwrap()).unwrap();
+    let result = shapes::CodeDeleteResult::from_value(&value).unwrap();
+    assert!(result.ok, "{result:?}");
+    assert_eq!(deletes.get(), 3);
+}
+
+#[test]
+fn a_running_code_session_is_cancelled_then_deleted_after_the_wait() {
+    let cancels = std::rc::Rc::new(std::cell::Cell::new(0));
+    let deletes = std::rc::Rc::new(std::cell::Cell::new(0));
+    let seen_cancels = cancels.clone();
+    let seen_deletes = deletes.clone();
+    let mut world = World::new(&signed_in(), move |request: &exact_runner::Request| {
+        let path = request.url.replace(BASE, "");
+        if path == "/code/sessions/s1/stream/cancel" && request.method == "POST" {
+            seen_cancels.set(seen_cancels.get() + 1);
+            return Some(reply(200, json!({ "data": {} })));
+        }
+        if path == "/code/sessions/s1" && request.method == "DELETE" {
+            seen_deletes.set(seen_deletes.get() + 1);
+            if seen_deletes.get() == 1 {
+                return Some(reply(409, json!({ "error": { "code": "SESSION_BUSY", "message": "busy" } })));
+            }
+            return Some(reply(204, json!({})));
+        }
+        None
+    });
+    let delete = start_flow(&mut world, "codeDelete", &[Value::str("s1"), Value::Bool(true), Value::Bool(false)]);
+    let id = world.spawn_boxed(delete);
+    world.settle();
+    assert_eq!(cancels.get(), 1);
+    assert_eq!(deletes.get(), 1);
+    world.advance(1000.0);
+    let value = super::shape(world.done.remove(&id).unwrap()).unwrap();
+    let result = shapes::CodeDeleteResult::from_value(&value).unwrap();
+    assert!(result.ok, "{result:?}");
+    assert_eq!(deletes.get(), 2);
+}
+
+#[test]
+fn a_failed_cancel_is_sent_again_before_the_next_delete() {
+    let cancels = std::rc::Rc::new(std::cell::Cell::new(0));
+    let deletes = std::rc::Rc::new(std::cell::Cell::new(0));
+    let seen_cancels = cancels.clone();
+    let seen_deletes = deletes.clone();
+    let mut world = World::new(&signed_in(), move |request: &exact_runner::Request| {
+        let path = request.url.replace(BASE, "");
+        if path == "/code/sessions/s1/stream/cancel" && request.method == "POST" {
+            seen_cancels.set(seen_cancels.get() + 1);
+            if seen_cancels.get() == 1 {
+                return Some(reply(500, json!({ "error": { "code": "INTERNAL", "message": "down" } })));
+            }
+            return Some(reply(200, json!({ "data": {} })));
+        }
+        if path == "/code/sessions/s1" && request.method == "DELETE" {
+            seen_deletes.set(seen_deletes.get() + 1);
+            if seen_deletes.get() == 1 {
+                return Some(reply(409, json!({ "error": { "code": "SESSION_BUSY", "message": "busy" } })));
+            }
+            return Some(reply(204, json!({})));
+        }
+        None
+    });
+    let delete = start_flow(&mut world, "codeDelete", &[Value::str("s1"), Value::Bool(true), Value::Bool(false)]);
+    let id = world.spawn_boxed(delete);
+    world.settle();
+    let value = super::shape(world.done.remove(&id).unwrap()).unwrap();
+    let result = shapes::CodeDeleteResult::from_value(&value).unwrap();
+    assert!(result.ok, "{result:?}");
+    assert_eq!(cancels.get(), 2);
+    assert_eq!(deletes.get(), 2);
+}
+
+#[test]
+fn a_finished_code_session_cancels_once_then_waits_out_a_busy_answer() {
+    let cancels = std::rc::Rc::new(std::cell::Cell::new(0));
+    let deletes = std::rc::Rc::new(std::cell::Cell::new(0));
+    let seen_cancels = cancels.clone();
+    let seen_deletes = deletes.clone();
+    let mut world = World::new(&signed_in(), move |request: &exact_runner::Request| {
+        let path = request.url.replace(BASE, "");
+        if path == "/code/sessions/s1/stream/cancel" && request.method == "POST" {
+            seen_cancels.set(seen_cancels.get() + 1);
+            return Some(reply(200, json!({ "data": {} })));
+        }
+        if path == "/code/sessions/s1" && request.method == "DELETE" {
+            seen_deletes.set(seen_deletes.get() + 1);
+            if seen_deletes.get() <= 2 {
+                return Some(reply(409, json!({ "error": { "code": "SESSION_BUSY", "message": "busy" } })));
+            }
+            return Some(reply(204, json!({})));
+        }
+        None
+    });
+    let delete = start_flow(&mut world, "codeDelete", &[Value::str("s1"), Value::Bool(false), Value::Bool(true)]);
+    let id = world.spawn_boxed(delete);
+    world.settle();
+    assert_eq!(cancels.get(), 1);
+    assert_eq!(deletes.get(), 2);
+    world.advance(1000.0);
+    let value = super::shape(world.done.remove(&id).unwrap()).unwrap();
+    let result = shapes::CodeDeleteResult::from_value(&value).unwrap();
+    assert!(result.ok, "{result:?}");
+    assert_eq!(deletes.get(), 3);
+}
+
+#[test]
+fn a_code_session_that_stays_busy_stops_after_thirty_retries() {
+    let deletes = std::rc::Rc::new(std::cell::Cell::new(0));
+    let seen = deletes.clone();
+    let mut world = World::new(&signed_in(), move |request: &exact_runner::Request| {
+        let path = request.url.replace(BASE, "");
+        if path == "/code/sessions/s1" && request.method == "DELETE" {
+            seen.set(seen.get() + 1);
+            return Some(reply(409, json!({ "error": { "code": "SESSION_BUSY", "message": "busy" } })));
+        }
+        None
+    });
+    let delete = start_flow(&mut world, "codeDelete", &[Value::str("s1"), Value::Bool(false), Value::Bool(false)]);
+    let id = world.spawn_boxed(delete);
+    world.settle();
+    for _ in 0..30 {
+        world.advance(1000.0);
+    }
+    let value = super::shape(world.done.remove(&id).unwrap()).unwrap();
+    let result = shapes::CodeDeleteResult::from_value(&value).unwrap();
+    assert!(!result.ok, "{result:?}");
+    assert!(result.busy, "{result:?}");
+    assert_eq!(deletes.get(), 31);
+}
+
+#[test]
+fn deleting_a_code_session_clears_its_saved_draft() {
+    let mut world = World::new(&signed_in(), |request: &exact_runner::Request| {
+        let path = request.url.replace(BASE, "");
+        if path == "/code/sessions/s1" && request.method == "DELETE" {
+            return Some(reply(204, json!({})));
+        }
+        None
+    });
+    assert!(matches!(
+        run_draft(&mut world, "codeSaveDraft", &[Value::str("s1"), Value::str("긴 지시")]),
+        Reply::Answer(Ok(_))
+    ));
+    let delete = start_flow(&mut world, "codeDelete", &[Value::str("s1"), Value::Bool(false), Value::Bool(true)]);
+    let id = world.spawn_boxed(delete);
+    world.settle();
+    let value = super::shape(world.done.remove(&id).unwrap()).unwrap();
+    let result = shapes::CodeDeleteResult::from_value(&value).unwrap();
+    assert!(result.ok, "{result:?}");
+    let text = match run_draft(&mut world, "codeDraft", &[Value::str("s1")]) {
+        Reply::Answer(Ok(value)) => shapes::CodeDraft::from_value(&value).unwrap().text,
+        other => panic!("unexpected draft answer: {other:?}"),
+    };
+    assert_eq!(text, "");
+}
+
+fn session_body(status: &str) -> serde_json::Value {
+    json!({ "data": { "id": "s1", "title": "작업", "status": status, "messages": [], "events": [] } })
+}
+
+fn code_view(world: &mut World, id: u64) -> shapes::CodeSessionView {
+    let value = super::shape(world.done.remove(&id).expect("a code answer")).unwrap();
+    shapes::CodeSessionView::from_value(&value).unwrap()
+}
+
+fn stream_failure() -> Outcome {
+    Outcome::Failed {
+        kind: exact_runner::FailureKind::Network,
+        message: "offline".into(),
+    }
+}
+
+fn stream_status(status: u16) -> Outcome {
+    Outcome::Response(Response {
+        status,
+        headers: vec![],
+        body: vec![],
+    })
+}
+
+fn session_route(request: &exact_runner::Request) -> Option<Outcome> {
+    let path = request.url.replace(BASE, "");
+    match path.as_str() {
+        "/code/sessions/s1" => Some(reply(200, session_body("running"))),
+        "/code/sessions/s1/publish" => Some(reply(404, json!({ "error": { "code": "NO_PUBLISH", "message": "none" } }))),
+        "/code/sessions/s1/actions" => Some(reply(200, json!({ "data": [] }))),
+        _ => None,
+    }
+}
+
+#[test]
+fn a_refused_code_send_does_not_resume_and_clears_its_link() {
+    let mut world = World::new(&signed_in(), |request: &exact_runner::Request| {
+        let path = request.url.replace(BASE, "");
+        match path.as_str() {
+            "/code/sessions/s1" => Some(reply(200, session_body("idle"))),
+            "/code/sessions/s1/publish" => Some(reply(404, json!({ "error": { "code": "NO_PUBLISH", "message": "none" } }))),
+            "/code/sessions/s1/actions" => Some(reply(200, json!({ "data": [] }))),
+            _ => None,
+        }
+    });
+    let thread = spawn_code(&mut world, "codeThread", &[Value::str("s1")]);
+    world.settle();
+    code_view(&mut world, thread);
+    let send = spawn_code(&mut world, "codeSend", &[Value::str("s1"), Value::str("안녕"), Value::str("")]);
+    world.settle();
+    code_view(&mut world, send);
+    let id = spawn_code(&mut world, "codeThread", &[Value::str("s1")]);
+    world.settle();
+    assert!(world.streaming(id), "{:?}", world.paths());
+    world.deliver(
+        id,
+        Outcome::Response(Response {
+            status: 403,
+            headers: vec![],
+            body: json!({ "error": { "code": "CONSENT_REQUIRED", "message": "consent" } })
+                .to_string()
+                .into_bytes(),
+        }),
+    );
+    world.settle();
+    let view = code_view(&mut world, id);
+    assert_eq!(view.link, "");
+    assert!(!view.running);
+    assert_eq!(view.error_code, "");
+    assert_eq!(view.error, "");
+    assert!(view.lines.is_empty());
+    assert_eq!(
+        world.paths().iter().filter(|path| *path == "GET /code/sessions/s1").count(),
+        1,
+        "a refused send is not retried"
+    );
+}
+
+#[test]
+fn a_code_run_retries_after_1_2_4_then_8_seconds_for_five_minutes() {
+    let mut world = World::new(&signed_in(), session_route);
+    let first = spawn_code(&mut world, "codeThread", &[Value::str("s1")]);
+    world.settle();
+    assert!(world.streaming(first), "{:?}", world.paths());
+    world.deliver(first, stream_failure());
+    world.settle();
+    let view = code_view(&mut world, first);
+    assert_eq!((view.link.as_str(), view.delay_ms), ("resume", 1_000.0));
+    assert!(view.running);
+    assert_eq!(view.error, "");
+
+    let second = spawn_code(&mut world, "codeThread", &[Value::str("s1")]);
+    world.settle();
+    world.deliver(second, stream_failure());
+    world.settle();
+    let view = code_view(&mut world, second);
+    assert_eq!((view.link.as_str(), view.delay_ms), ("resume", 2_000.0));
+
+    let third = spawn_code(&mut world, "codeThread", &[Value::str("s1")]);
+    world.settle();
+    world.deliver(third, stream_failure());
+    world.settle();
+    let view = code_view(&mut world, third);
+    assert_eq!((view.link.as_str(), view.delay_ms), ("resume", 4_000.0));
+
+    let fourth = spawn_code(&mut world, "codeThread", &[Value::str("s1")]);
+    world.settle();
+    world.deliver(fourth, stream_failure());
+    world.settle();
+    let view = code_view(&mut world, fourth);
+    assert_eq!((view.link.as_str(), view.delay_ms), ("resume", 8_000.0));
+
+    world.advance(60_000.0);
+    let fifth = spawn_code(&mut world, "codeThread", &[Value::str("s1")]);
+    world.settle();
+    world.deliver(fifth, stream_failure());
+    world.settle();
+    let view = code_view(&mut world, fifth);
+    assert_eq!((view.link.as_str(), view.delay_ms), ("resume", 8_000.0));
+    assert_eq!(view.error, "", "a minute away is not an error");
+
+    world.advance(240_000.0);
+    let sixth = spawn_code(&mut world, "codeThread", &[Value::str("s1")]);
+    world.settle();
+    world.deliver(sixth, stream_failure());
+    world.settle();
+    let view = code_view(&mut world, sixth);
+    assert_eq!(view.link, "");
+    assert!(!view.running);
+    assert_eq!(view.error_code, "STREAM_LOST");
+    assert_eq!(view.error, "연결이 끊겼어요.");
+    assert_eq!(
+        world
+            .paths()
+            .iter()
+            .filter(|path| *path == "GET /code/sessions/s1/stream/active?after=0")
+            .count(),
+        6
+    );
+
+    let retry = spawn_code(&mut world, "codeRetrySession", &[Value::str("s1")]);
+    world.settle();
+    let view = code_view(&mut world, retry);
+    assert_eq!((view.link.as_str(), view.delay_ms), ("resume", 0.0));
+    assert_eq!(view.error, "");
+    let retry_thread = spawn_code(&mut world, "codeThread", &[Value::str("s1")]);
+    world.settle();
+    let view = code_view(&mut world, retry_thread);
+    assert_eq!((view.link.as_str(), view.delay_ms), ("resume", 1_000.0));
+    assert_eq!(
+        world.paths().iter().filter(|path| *path == "GET /code/sessions/s1").count(),
+        2,
+        "retry loads the session once"
+    );
+    assert_eq!(world.paths().iter().filter(|path| path.starts_with("POST ")).count(), 0, "retry sends nothing");
+}
+
+#[test]
+fn a_code_run_that_ends_while_the_app_is_away_loads_once_and_shows_no_error() {
+    let status = std::rc::Rc::new(std::cell::RefCell::new("running"));
+    let seen = status.clone();
+    let mut world = World::new(&signed_in(), move |request: &exact_runner::Request| {
+        let path = request.url.replace(BASE, "");
+        match path.as_str() {
+            "/code/sessions/s1" => Some(reply(200, session_body(*seen.borrow()))),
+            "/code/sessions/s1/publish" => Some(reply(404, json!({ "error": { "code": "NO_PUBLISH", "message": "none" } }))),
+            "/code/sessions/s1/actions" => Some(reply(200, json!({ "data": [] }))),
+            _ => None,
+        }
+    });
+    let first = spawn_code(&mut world, "codeThread", &[Value::str("s1")]);
+    world.settle();
+    world.deliver(first, stream_failure());
+    world.settle();
+    assert_eq!(code_view(&mut world, first).link, "resume");
+    *status.borrow_mut() = "idle";
+    let second = spawn_code(&mut world, "codeThread", &[Value::str("s1")]);
+    world.settle();
+    world.deliver(
+        second,
+        Outcome::Response(Response {
+            status: 409,
+            headers: vec![],
+            body: json!({ "error": { "code": "NO_ACTIVE_STREAM", "message": "gone" } }).to_string().into_bytes(),
+        }),
+    );
+    world.settle();
+    let view = code_view(&mut world, second);
+    assert!(!view.running);
+    assert_eq!(view.link, "");
+    assert_eq!(view.error, "");
+    assert_eq!(
+        world.paths().iter().filter(|path| *path == "GET /code/sessions/s1").count(),
+        2,
+        "the session is loaded once when the stream is gone"
+    );
+}
+
+#[test]
+fn a_gone_code_stream_loads_the_session_once_then_retries_with_delays() {
+    let mut world = World::new(&signed_in(), session_route);
+    let first = spawn_code(&mut world, "codeThread", &[Value::str("s1")]);
+    world.settle();
+    world.deliver(first, stream_status(404));
+    world.settle();
+    let view = code_view(&mut world, first);
+    assert_eq!((view.link.as_str(), view.delay_ms), ("resume", 1_000.0));
+    assert_eq!(world.paths().iter().filter(|path| *path == "GET /code/sessions/s1").count(), 2);
+
+    let second = spawn_code(&mut world, "codeThread", &[Value::str("s1")]);
+    world.settle();
+    world.deliver(second, stream_status(404));
+    world.settle();
+    let view = code_view(&mut world, second);
+    assert_eq!((view.link.as_str(), view.delay_ms), ("resume", 2_000.0));
+    assert_eq!(world.paths().iter().filter(|path| *path == "GET /code/sessions/s1").count(), 2);
+
+    let third = spawn_code(&mut world, "codeThread", &[Value::str("s1")]);
+    world.settle();
+    world.deliver(third, stream_status(204));
+    world.settle();
+    let view = code_view(&mut world, third);
+    assert_eq!((view.link.as_str(), view.delay_ms), ("resume", 4_000.0));
+    assert_eq!(world.paths().iter().filter(|path| *path == "GET /code/sessions/s1").count(), 2);
+}
+
+#[test]
+fn an_approval_card_stays_and_an_approval_is_not_sent_twice_by_itself() {
+    let posts = std::rc::Rc::new(std::cell::Cell::new(0));
+    let online = std::rc::Rc::new(std::cell::Cell::new(false));
+    let seen_posts = posts.clone();
+    let seen_online = online.clone();
+    let mut world = World::new(&signed_in(), move |request: &exact_runner::Request| {
+        let path = request.url.replace(BASE, "");
+        if path == "/code/sessions/s1/actions/a1/approve" && request.method == "POST" {
+            seen_posts.set(seen_posts.get() + 1);
+            if !seen_online.get() {
+                return Some(crate::shared::testing::offline("offline"));
+            }
+            return Some(reply(
+                200,
+                json!({ "data": { "id": "a1", "type": "merge", "status": "DONE", "actedAs": "user" } }),
+            ));
+        }
+        match path.as_str() {
+            "/code/sessions/s1" => Some(reply(200, session_body("running"))),
+            "/code/sessions/s1/publish" => Some(reply(404, json!({ "error": { "code": "NO_PUBLISH", "message": "none" } }))),
+            "/code/sessions/s1/actions" => Some(reply(200, json!({ "data": [{ "id": "a1", "type": "merge", "status": "PENDING" }] }))),
+            _ => None,
+        }
+    });
+    let first = spawn_code(&mut world, "codeThread", &[Value::str("s1")]);
+    world.settle();
+    world.deliver(
+        first,
+        Outcome::Message(Message {
+            data: json!({ "type": "action_pending", "actionId": "a1", "actionType": "merge", "seq": 1 }).to_string(),
+            ..Message::default()
+        }),
+    );
+    world.deliver(first, stream_failure());
+    world.settle();
+    let view = code_view(&mut world, first);
+    assert_eq!(view.link, "resume");
+    assert_eq!(view.actions.len(), 1);
+    assert_eq!(view.actions[0].id, "a1");
+
+    let approve = spawn_code(&mut world, "codeActionApprove", &[Value::str("s1"), Value::str("a1")]);
+    world.settle();
+    let view = code_view(&mut world, approve);
+    assert_eq!(posts.get(), 1);
+    assert_eq!(view.actions[0].status, "PENDING");
+    assert!(!view.actions[0].client_error.is_empty());
+    world.advance(5_000.0);
+    assert_eq!(posts.get(), 1, "a failed approval is not sent again by itself");
+
+    let resumed = spawn_code(&mut world, "codeThread", &[Value::str("s1")]);
+    world.settle();
+    world.deliver(resumed, stream_failure());
+    world.settle();
+    let view = code_view(&mut world, resumed);
+    assert_eq!(view.actions.len(), 1, "the card is still there after the resume");
+    assert_eq!(view.actions[0].id, "a1");
+
+    online.set(true);
+    let again = spawn_code(&mut world, "codeActionApprove", &[Value::str("s1"), Value::str("a1")]);
+    world.settle();
+    let view = code_view(&mut world, again);
+    assert_eq!(posts.get(), 2, "the card can be tapped again");
+    assert_eq!(view.actions[0].status, "DONE");
+}
+
+#[test]
+fn code_limits_read_pro_rows_and_null_ends() {
+    let wire = super::api::code_limits(&json!({
+        "limits": [
+            {"limit": "FIVE_HOURS", "usedPercent": 40, "endsAt": "2026-12-23T12:00:00Z"},
+            {"limit": "WEEK", "usedPercent": 0, "endsAt": null}
+        ],
+        "purchasedMicroCredits": 6000,
+        "blocked": null
+    }));
+    assert_eq!(wire.limits.len(), 2);
+    assert_eq!(wire.limits[0].limit, "FIVE_HOURS");
+    assert_eq!(wire.limits[0].used_percent, 40.0);
+    assert_eq!(wire.limits[0].ends_at.as_deref(), Some("2026-12-23T12:00:00Z"));
+    assert_eq!(wire.limits[1].limit, "WEEK");
+    assert_eq!(wire.limits[1].ends_at, None);
+    assert_eq!(wire.purchased_micro_credits, 6000.0);
+    assert!(wire.blocked.is_none());
+}
+
+#[test]
+fn code_limits_read_ultra_and_free() {
+    let ultra = super::api::code_limits(&json!({"limits": [{"limit": "WEEK", "usedPercent": 100, "endsAt": "2026-12-30T00:00:00Z"}]}));
+    assert_eq!(ultra.limits.len(), 1);
+    assert_eq!(ultra.limits[0].limit, "WEEK");
+    assert_eq!(ultra.limits[0].used_percent, 100.0);
+    let free = super::api::code_limits(&json!({"limits": [], "purchasedMicroCredits": 0, "blocked": null}));
+    assert!(free.limits.is_empty());
+    assert!(free.blocked.is_none());
+}
+
+#[test]
+fn an_unknown_limit_name_is_skipped() {
+    let wire = super::api::code_limits(&json!({"limits": [
+        {"limit": "MONTH", "usedPercent": 50, "endsAt": null},
+        {"limit": "WEEK", "usedPercent": 10, "endsAt": null}
+    ]}));
+    assert_eq!(wire.limits.len(), 1);
+    assert_eq!(wire.limits[0].limit, "WEEK");
+}
+
+#[test]
+fn blocked_reads_used_running_and_null() {
+    let used = super::api::code_limits(&json!({"limits": [], "blocked": {
+        "limit": "FIVE_HOURS", "reason": "USED", "opensAt": "2026-12-23T12:00:00Z", "keySource": "CREDITS"
+    }}));
+    let blocked = used.blocked.unwrap();
+    assert_eq!(blocked.limit, "FIVE_HOURS");
+    assert_eq!(blocked.reason, "USED");
+    assert_eq!(blocked.opens_at.as_deref(), Some("2026-12-23T12:00:00Z"));
+    assert_eq!(blocked.key_source, "CREDITS");
+    let running = super::api::code_limits(&json!({"limits": [], "blocked": {
+        "limit": "WEEK", "reason": "RUNNING", "opensAt": null, "keySource": "CREDITS"
+    }}));
+    let blocked = running.blocked.unwrap();
+    assert_eq!(blocked.reason, "RUNNING");
+    assert_eq!(blocked.opens_at, None);
+    let none = super::api::code_limits(&json!({"limits": [], "blocked": null}));
+    assert!(none.blocked.is_none());
+}
+
+#[test]
+fn own_key_limits_are_read_and_kept_apart() {
+    let wire = super::api::code_limits(&json!({
+        "limits": [{"limit": "WEEK", "usedPercent": 1, "endsAt": null}],
+        "ownKey": {
+            "limits": [{"limit": "FIVE_HOURS", "usedPercent": 2, "endsAt": null}],
+            "blocked": {"limit": "FIVE_HOURS", "reason": "USED", "opensAt": "2026-12-23T12:00:00Z", "keySource": "OWN_KEY"}
+        }
+    }));
+    assert_eq!(wire.limits.len(), 1);
+    let own = wire.own_key.unwrap();
+    assert_eq!(own.limits.len(), 1);
+    assert_eq!(own.limits[0].limit, "FIVE_HOURS");
+    assert_eq!(own.blocked.unwrap().key_source, "OWN_KEY");
 }

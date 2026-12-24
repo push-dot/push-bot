@@ -1,0 +1,14 @@
+use b2, c1 from "../../theme/tokens.contract"
+use keepWords from "../../shared/components/text.contract"
+use TermsUpdateLink from "../../features/auth/index.contract"
+
+component CodeUnavailableScreen
+  props
+    termsAgreed: option<string>
+    home: action
+  view
+    column flex=1 min-height=0 align-items="center" justify-content="center" gap=12 padding="0 24px" testId="unavailable-screen"
+      text keepWords(t("code.off")) class=b2 color="push.t3" text-align="center" testId="unavailable-line"
+      TermsUpdateLink(termsAgreed=termsAgreed)
+      button press=home min-height=44 padding="8px 20px" border-radius=22 background-color="push.fill" display="flex" align-items="center" justify-content="center" -exact-press-scale=0.97 testId="unavailable-home"
+        text t("notFound.home") class=c1 font-size="0.875rem" line-height="1.5rem" font-weight=700 color="push.t1"

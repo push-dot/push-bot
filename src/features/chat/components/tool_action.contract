@@ -1,8 +1,8 @@
 use b1, b2, c1, radiusLg from "../../../theme/tokens.contract"
-use ToolActionView, ToolActionRow from "./shapes.contract"
+use ToolActionView, ToolActionRow, HandoverView from "./shapes.contract"
 use A2uiPushButton, A2uiTitle from "../../a2ui/index.contract"
 
-fn answeredText(answered: string): string = answered == "approved" ? "승인했어요" : answered == "rejected" ? "제출하지 않았어요" : answered == "resolved" ? "이미 답한 요청이에요." : ""
+fn answeredText(answered: string, tool: string): string = answered == "approved" ? t("chat.tool.approved") : answered == "rejected" ? (tool == "site_submit" ? t("chat.tool.rejected") : t("a2ui.choice.closed")) : answered == "resolved" ? t("chat.tool.resolved") : ""
 
 component ToolActionRowLine
   props
@@ -13,6 +13,24 @@ component ToolActionRowLine
     column gap=4 testId=`tool-action-row-${cardId}-${index}`
       text row.label class=c1 color="push.t3"
       text row.value class=b2 color="push.t1" testId=`tool-action-row-value-${cardId}-${index}`
+
+component HandoverCard
+  props
+    view: HandoverView
+    busy: bool
+    finish: action
+  view
+    column width="100%" box-sizing="border-box" gap=12 padding=12 background-color="push.bg2" class=radiusLg testId=`handover-${view.id}`
+      text t("chat.handover.prompt") class=b2 color="push.t1" testId=`handover-prompt-${view.id}`
+      if view.status == "done"
+        text t("chat.handover.completed") class=c1 color="push.t3" testId=`handover-state-${view.id}`
+      else if view.status == "expired"
+        text view.error class=c1 color="push.red" role="alert" testId=`handover-error-${view.id}`
+      else
+        if view.error != ""
+          text view.error class=c1 color="push.red" role="alert" testId=`handover-error-${view.id}`
+        button press=finish(view.operationId) disabled=(busy or view.status == "sending") min-height=44 padding="0 16px" border-radius=20 background-color="push.t1" opacity=((busy or view.status == "sending") ? 0.4 : 1) testId=`handover-done-${view.id}`
+          text t("chat.handover.done") class=c1 font-weight=700 color="push.bg"
 
 component ToolActionCard
   props
@@ -29,7 +47,7 @@ component ToolActionCard
     column width="100%" box-sizing="border-box" gap=12 padding=12 background-color="push.bg2" class=radiusLg testId=`tool-action-${view.id}`
       A2uiTitle(text=view.title, testId=`tool-action-title-${view.id}`)
       if view.summary.trim() != "" and view.summary.trim() != view.title.trim()
-        text view.summary class=b2 color="push.t2" testId=`tool-action-summary-${view.id}`
+        text view.summary class=b2 color="push.t2" white-space="pre-wrap" testId=`tool-action-summary-${view.id}`
       if view.hasRows
         column gap=10
           for r, i in view.rows key=r.label
@@ -38,11 +56,13 @@ component ToolActionCard
             if view.fieldCount > 4 and r.fieldIndex == toggleAt
               column testId=`tool-action-more-slot-${view.id}-${r.fieldIndex}`
                 button press=toggle testId=`tool-action-more-${view.id}`
-                  text (expanded ? "접기" : `${view.fieldCount - 4}개 더 보기`) class=c1 font-weight=600 color="push.t1"
+                  text (expanded ? t("chat.tool.collapse") : t("chat.tool.moreCount", n=view.fieldCount - 4)) class=c1 font-weight=600 color="push.t1"
           if view.foot != ""
             text view.foot class=c1 color="push.t3" testId=`tool-action-foot-${view.id}`
+      if view.tool == "site_submit"
+        text t("chat.tool.factCheck") class=c1 color="push.t3" testId=`tool-action-ai-notice-${view.id}`
       if view.answered != ""
-        text answeredText(view.answered) class=c1 color="push.t3" testId=`tool-action-state-${view.id}`
+        text answeredText(view.answered, view.tool) class=c1 color="push.t3" testId=`tool-action-state-${view.id}`
       else
         row gap=8 width="100%" opacity=(view.answerable ? 1 : 0.45)
           for o in view.options key=o.id

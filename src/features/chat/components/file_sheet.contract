@@ -9,7 +9,7 @@ component FileSheet
     back: action
   resource file = chatFile(botId) as shape ChatFileView else empty()
   view
-    SheetBody(title="", description="", titleId="", testId="file-sheet", gap=8, page=true, closeId="file-close", close=back, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="mono")
+    SheetBody(title="", description="", titleId="", testId="file-sheet", gap=8, page=true, scrollBody=false, scrollTitle=true, closeId="file-close", close=back, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="mono")
       scroll flex=1 min-height=0 testId="file-scroll"
         column testId="file-text"
           if file.lines.length > 0

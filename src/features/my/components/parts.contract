@@ -1,5 +1,5 @@
 use MyOption from "./shapes.contract"
-use h1, h2, h3, b1, b2, c1, c2, radiusCard, button from "../../../theme/tokens.contract"
+use h1, h2, h3, b1, b2, c1, c2, headerEdge, radiusCard, button from "../../../theme/tokens.contract"
 use Toast from "../../../shared/components/toast.contract"
 use Chevron from "../../../shared/components/chevron.contract"
 
@@ -12,7 +12,7 @@ component MyPage
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" accent-color="push.ac"
       if toast != ""
         Toast(message=toast, dismiss=dismiss, seq=0)
-      scroll flex=1 min-height=0
+      scroll hatch="edge-ground" flex=1 min-height=0 class=headerEdge
         column padding="0 0 24px 0" display="flex" flex-direction="column"
           children
 
@@ -88,6 +88,13 @@ component MySwitch
     first: bool
     testId: string
     toggle: action
+    learnAction: action
+    loaded: bool
+  state shown = on
+  task syncShown when loaded key=on
+    after(1, syncShownAction)
+  action syncShownAction
+    shown = on
   view
     column display="flex" flex-direction="column"
       if not first
@@ -98,9 +105,27 @@ component MySwitch
           if sub != ""
             text sub color="push.t3" class=c1 testId=`${testId}-sub`
           if learn != ""
-            link href=href testId=`${testId}-learn`
-              text learn color="push.acText" class=c1
-        input type="checkbox" switch checked=on change=toggle aria-label=label testId=testId
+            if href != ""
+              link href=href testId=`${testId}-learn`
+                text learn color="push.acText" class=c1
+            else
+              button press=learnAction appearance="none" padding=0 min-width=0 min-height=44 background-color="transparent" text-align="left" align-self="flex-start" testId=`${testId}-learn`
+                text learn color="push.acText" class=c1
+        input type="checkbox" switch checked=(loaded ? on : shown) change=toggle aria-label=label accent-color="push.ac" testId=testId
+
+component MyRowButton
+  props
+    label: string
+    first: bool
+    testId: string
+    press: action
+  view
+    column display="flex" flex-direction="column"
+      if not first
+        column height=1 background-color="push.line"
+      button press=press appearance="none" display="flex" flex-direction="row" align-items="center" gap=12 min-height=56 width="100%" padding=0 background-color="transparent" testId=testId
+        text label flex=1 class=b1 color="push.t1" text-align="left"
+        Chevron(size=16, color="push.t3")
 
 component MyPick
   props

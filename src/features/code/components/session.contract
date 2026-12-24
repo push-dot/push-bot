@@ -1,16 +1,28 @@
-use b1, b2, c1, radiusLg from "../../../theme/tokens.contract"
+use b1, b2, c1, c2, headerEdge, radiusLg from "../../../theme/tokens.contract"
 use Block, BotBlockView from "../../chat/index.contract"
+use ScanProgress from "../../files/index.contract"
+use ConsentView from "../../bots/index.contract"
+use Done from "../../auth/index.contract"
 use CodeComposer, Staged from "./composer.contract"
-use currentModel, modelId from "./model_picker.contract"
+use currentModel, modelId, CodeModel from "./model_picker.contract"
 use MentionAt, MentionView from "../../chat/index.contract"
 use CodePublish, PublishCard from "./publish.contract"
 use CodeAction, ActionCard from "./actions.contract"
+use EmptyState from "../../../shared/components/empty_state.contract"
+use CodeDeleteSheet from "./delete_sheet.contract"
+use CodeLimits from "../../../shared/components/code_limits.contract"
+use Toast from "../../../shared/components/toast.contract"
+use LegalLinks, legalUrl from "../../terms/index.contract"
+
+shape SessionPage
+  visibilityState: string
 
 shape CodeAttachment
   id: string
   name: string
   kind: string
   size: string
+  notice: string
 
 shape CodeLine
   id: string
@@ -31,16 +43,34 @@ shape CodeUpload
   size: number
   errorTitle: string
   errorBody: string
+  notice: string
+
+shape CodeConsent
+  off: bool
+
+shape CodeDraft
+  text: string
+
+shape CodeClock
+  epochAtZero: number
 
 shape CodeSessionView
   loaded: bool
   id: string
   title: string
   status: string
+  deleted: bool
   error: string
+  errorCode: string
   errorAttachment: string
+  errorLimit: string
+  errorReason: string
+  errorOpensAt: string
+  errorKeySource: string
   running: bool
   note: string
+  purchasedCredits: bool
+  stopping: bool
   lines: CodeLine[]
   live: string
   liveBlocks: Block[]
@@ -65,6 +95,7 @@ fn newer(a: CodeSessionView, b: option<CodeSessionView>): CodeSessionView = matc
 fn attachmentSymbol(kind: string): string = kind == "이미지" ? "symbol:photo" : kind == "PDF" ? "symbol:document" : "symbol:doc.text"
 fn codeParts(line: CodeLine): Block[][] = line.paragraphs.length > 0 ? line.paragraphs : [line.blocks]
 fn liveParts(view: CodeSessionView): Block[][] = view.liveParagraphs.length > 0 ? view.liveParagraphs : [view.liveBlocks]
+fn codeErrorText(code: string, message: string): string = code == "NEEDS_PERSON" and message == "" ? t("error.needsPerson") : message
 
 component PlanCapsule
   props
@@ -78,9 +109,14 @@ component PlanCapsule
 
 component CodeSession
   props
+    termsAgreed: option<string>
+    scope: string
     sessionId: string
+    active: bool
     askPush: action
     swap: action
+    backToList: action
+    open: action
     openPlan: action
     openModel: action
     openAttach: action
@@ -93,39 +129,140 @@ component CodeSession
     pickedFiles: Picked[]
     pickedSeq: number
     clearPicked: action
+    deleteId: string
+    deleting: bool
+    deleteError: string
+    deleteRound: number
+    remove: action
+    clearDeleteError: action
+    reloadCodeSessions: action
+    runningHint: bool
+    runningKnown: bool
+  resource links = legalLinks(termsAgreed) as shape LegalLinks else empty()
   state draft = ""
+  state draftRestored = false
+  state draftSession = ""
+  state draftTouched = false
   state attached: Staged[] = []
   state queue: Picked[] = []
   state sentDraft = ""
   state sentIds: string[] = []
   state sentFiles: Staged[] = []
   state step = 0
-  state waitedFor = -1
-  state waitStart = 0
+  state reconnectShown = false
+  state dueFor = -1
   state firedFor = -1
   state away = false
+  state consentOpen = false
+  state reopenConsent = false
+  state consentFailed = false
+  state consentDismissed = false
+  state consentGranted = false
+  state shownDeleteError = ""
+  state deleteAskedId = ""
+  state seenDeleteRound = 0
+  state limitsRound = 0
+  state readingId = ""
+  state stopSettled = false
+  state readingSeq = 0
+  state readingPath = ""
+  state reportToast = ""
+  state reportToastSeq = 0
+  state wasRunning = false
+  resource clock = exactTime() as shape CodeClock else empty()
   resource thread = codeThread(sessionId, step) as shape CodeSessionView else empty()
+  resource models = codeModels() as shape CodeModel[] else empty()
+  resource page = exactPage() as shape SessionPage else empty()
+  resource limits = codeLimits(clock.epochAtZero, termsAgreed) as shape CodeLimits else empty()
+  resource savedDraft = codeDraft(sessionId) as shape CodeDraft else empty()
+  resource aiConsent = codeConsents(active) when active as shape CodeConsent else empty()
+  derive consentNeeded = not consentGranted and current(aiConsent) and aiConsent.off
+  mutation granted as shape Done then afterGrant
+  mutation storedDraft as shape Done
+  mutation clearedDraft as shape Done
+  task restoreDraft when current(savedDraft) key=`${sessionId}|${savedDraft.text}`
+    after(1, restoreDraftNow)
+  task saveDraft when draftRestored and draftSession == sessionId key=draft
+    after(1000, saveDraftNow)
+  task askConsent when consentNeeded and not consentDismissed and not consentOpen
+    after(1, openConsent)
+  task syncConsent when active and current(aiConsent) and not aiConsent.off key=`${active}:${aiConsent.off}`
+    after(1, syncConsentFlags)
+  task activeLimits when active key=active
+    after(1, reloadLimits)
+  task runLimits when view.loaded key=view.running
+    after(1, runChanged)
+  task refusedLimits when view.errorCode == "CODE_LIMIT_REACHED" key=view.version
+    after(1, reloadLimits)
+  task retryLimits when limitBlocked and limits.retryMs > 0 key=limitsRetryKey
+    after(limits.retryMs, retryLimitsNow)
+  action syncConsentFlags
+    consentGranted = false
+    consentDismissed = false
+  action reloadLimits
+    refresh limits
+  action retryLimitsNow
+    limitsRound = limitsRound + 1
+    refresh limits
+  action runChanged
+    if view.running
+      wasRunning = true
+    else if wasRunning
+      wasRunning = false
+      refresh limits
+  action openConsent
+    consentOpen = true
+    showModal(`code-consent-${sessionId}-${scope}`)
+  task reopenConsentWhenActive when active key=active
+    after(1, reopenConsentAction)
+  action reopenConsentAction
+    if reopenConsent
+      reopenConsent = false
+      consentOpen = true
+      showModal(`code-consent-${sessionId}-${scope}`)
   mutation sent as shape CodeSessionView then afterSend
   mutation stopped as shape CodeSessionView then afterStop
   mutation uploaded as shape CodeUpload then afterUpload
+  mutation cancelled as shape Done
+  mutation dropped as shape Done
+  resource reading = codeScanProgress(readingId) when readingId != "" as shape ScanProgress else empty()
+  derive readingPage = readingId != "" and reading.id == readingId ? reading.page : 0
+  derive readingTotal = readingId != "" and reading.id == readingId ? reading.total : 0
   mutation approved as shape CodeSessionView
   mutation discarded as shape CodeSessionView
   mutation actionApproved as shape CodeSessionView
   mutation actionDiscarded as shape CodeSessionView
-  derive view = newer(newer(newer(newer(newer(newer(thread, sent), stopped), approved), discarded), actionApproved), actionDiscarded)
-  derive canSend = draft.trim() != "" and view.loaded and not view.running and not pending(sent) and not pending(uploaded) and queue.length == 0
-  derive model = currentModel(plan, pickedModel, sessionModel)
-  resource mentionAt = chatMentionAt(draft) as shape MentionAt else empty()
+  mutation retriedSession as shape CodeSessionView
+  derive view = newer(newer(newer(newer(newer(newer(newer(thread, sent), stopped), approved), discarded), actionApproved), actionDiscarded), retriedSession)
+  derive unanswered = view.running and view.live == "" and (match view.lines.at(-1) { case some(l) => l.role == "user", case none => false })
+  derive deleteRunning = view.loaded ? view.running : (runningKnown ? runningHint : true)
+  derive blockedReason = match limits.blocked { case some(b) => b.reason, case none => "" }
+  derive blockedText = match limits.blocked { case some(b) => b.text, case none => "" }
+  derive blockedOpensAt = match limits.blocked { case some(b) => b.opensAt, case none => "" }
+  derive limitBlocked = not failed(limits) and blockedReason == "USED" and not view.running
+  derive limitsRetryKey = `${limitsRound}|${blockedReason}|${limits.retryMs}|${blockedOpensAt}`
+  derive currentDraft = draftSession == sessionId ? draft : ""
+  derive canSend = currentDraft.trim() != "" and view.loaded and not view.running and not pending(sent) and not pending(uploaded) and queue.length == 0
+  derive model = currentModel(plan, pickedModel, sessionModel, models)
+  resource mentionAt = chatMentionAt(currentDraft) as shape MentionAt else empty()
   resource files = codeFiles(sessionId, mentionAt.query) when mentionAt.open as shape MentionView else empty()
   task modelRejected when view.modelRejected key=view.modelRejected
     after(1, useDefaultModel)
   task sessionModel when view.model != "" key=view.model
     after(1, rememberSessionModel)
-  task resumeNow when view.link == "resume" and view.delayMs <= 0 key=view.version
-    after(1, resume)
+  derive parked = sessionId == "new" and not active
+  derive target = sessionId == "new" and view.id != "" ? view.id : sessionId
+  derive picksWaiting = pickedSeq > 0 and pickedFiles.length > 0
+  derive canFollow = active and not consentOpen and not picksWaiting and not view.deleted
+  task resumeNow when view.link == "resume" and (view.delayMs <= 0 or dueFor == view.version) and not parked key=view.version
+    after(1, resumeGuarded)
   task resumeLater when view.link == "resume" and view.delayMs > 0 key=view.version
-    every(100, waitTick)
-  task followCreated when sessionId == "new" and view.id != "" and view.id != "new" and not view.running key=view.id
+    after(max(1, round(view.delayMs)), resumeDue)
+  task reconnectLine when view.link == "resume"
+    after(3000, showReconnect)
+  task reconnectLineGone when view.link != "resume" and reconnectShown
+    after(1, hideReconnect)
+  task followCreated when sessionId == "new" and view.id != "" and view.id != "new" and (not view.running or stopSettled) and canFollow key=view.id
     after(1, goCreated)
   task followEnd when view.loaded and not away key=view.version
     after(1, toEnd)
@@ -139,32 +276,67 @@ component CodeSession
     openPlan()
   task planGate when view.planGate key=sessionId
     after(1, goPlan)
-  action waitTick
-    let start = waitedFor == view.version ? waitStart : performanceNow() - 100
-    if firedFor != view.version and performanceNow() - start >= view.delayMs
-      resume()
+  action resumeDue
+    dueFor = view.version
+  action showReconnect
+    reconnectShown = true
+  action hideReconnect
+    reconnectShown = false
+  action resumeGuarded
+    if view.link == "resume" and not parked and firedFor != view.version
       firedFor = view.version
-    waitStart = start
-    waitedFor = view.version
+      resume()
+  task foreground when page.visibilityState == "visible" key=page.visibilityState
+    after(1, foregrounded)
+  action foregrounded
+    if view.link == "resume"
+      resumeGuarded()
+    else if view.errorCode == "STREAM_LOST" and not view.running
+      retrySession()
   action resume
     if sessionId == "new" and view.id != ""
+      reloadCodeSessions()
       swap(path("session", view.id))
     else
       step = step + 1
   action goCreated
-    swap(path("session", view.id))
+    if canFollow
+      reloadCodeSessions()
+      swap(path("session", view.id))
+  action restoreDraftNow
+    if draftSession != sessionId
+      draftSession = sessionId
+      draft = savedDraft.text
+      draftTouched = false
+    else if not draftTouched
+      draft = savedDraft.text
+    draftRestored = true
+  action saveDraftNow
+    send storedDraft = codeSaveDraft(sessionId, currentDraft)
   action edit(value: string)
     draft = value
+    draftSession = sessionId
+    draftTouched = true
   action startMention
-    draft = (draft == "" or draft.endsWith(" ") or draft.endsWith("\n")) ? `${draft}@` : `${draft} @`
+    draft = (currentDraft == "" or currentDraft.endsWith(" ") or currentDraft.endsWith("\n")) ? `${currentDraft}@` : `${currentDraft} @`
+    draftSession = sessionId
+    draftTouched = true
+    focus("composer")
+  action focusComposer
     focus("composer")
   action pickFile(path: string)
-    draft = `${draft.slice(0, draft.length - mentionAt.query.length)}${path} `
+    draft = `${currentDraft.slice(0, currentDraft.length - mentionAt.query.length)}${path} `
+    draftSession = sessionId
+    draftTouched = true
     focus("composer")
   action attach
     openAttach()
   action startUpload(f: Picked)
-    send uploaded = codeUpload(f.path, f.name, f.type, f.size)
+    let next = `${f.path}#${readingSeq}`
+    readingSeq = readingSeq + 1
+    readingId = next
+    readingPath = f.path
+    send uploaded = codeUpload(f.path, f.name, f.type, f.size, next)
   action enqueue(f: Picked)
     attached = attached.concat([Staged(path=f.path, name=f.name, mime=f.type, size=f.size, status="uploading", id="", kind="", error="")])
     startUpload(f)
@@ -182,7 +354,7 @@ component CodeSession
     let idle = queue.length == 0 and not pending(uploaded)
     let firstList = idle ? ok.slice(0, 1) : []
     let rest = idle ? ok.slice(1) : ok
-    let heicStaged = heic.map(f => Staged(path=f.path, name=f.name, mime=f.type, size=f.size, status="error", id="", kind="", error="HEIC 사진은 '사진'에서 골라 주세요."))
+    let heicStaged = heic.map(f => Staged(path=f.path, name=f.name, mime=f.type, size=f.size, status="error", id="", kind="", error=t("code.attach.heicError")))
     let firstStaged = firstList.map(f => Staged(path=f.path, name=f.name, mime=f.type, size=f.size, status="uploading", id="", kind="", error=""))
     clearPicked(sessionId)
     attached = attached.concat(heicStaged).concat(firstStaged)
@@ -191,18 +363,31 @@ component CodeSession
       case some(f)
         startUpload(f)
       case none
+  action hideReportToast
+    reportToast = ""
   action afterUpload
+    readingId = ""
     match uploaded
       case some(u)
-        attached = attached.map(a => a.path == u.path ? Staged(path=a.path, name=a.name, mime=a.mime, size=a.size, status=(u.ok ? "done" : "error"), id=u.id, kind=u.kind, error=u.errorTitle) : a)
+        if u.notice != "" and attached.filter(a => a.path == u.path).length > 0
+          reportToast = u.notice
+          reportToastSeq = reportToastSeq + 1
+        attached = attached.map(a => a.path == u.path ? Staged(path=a.path, name=a.name, mime=a.mime, size=a.size, status=(u.ok ? "done" : "error"), id=u.id, kind=u.kind, error=(u.errorTitle != "" and u.errorBody != "" ? `${u.errorTitle}${u.errorTitle.endsWith(".") or u.errorTitle.endsWith("?") or u.errorTitle.endsWith("!") ? "" : "."} ${u.errorBody}` : u.errorTitle != "" ? u.errorTitle : u.errorBody)) : a)
       case none
         attached = attached
   action unstage(path: string)
+    if path == readingPath and pending(uploaded)
+      send cancelled = codeCancel(readingId)
+    else
+      send dropped = codeDropFile(path)
     attached = attached.filter(f => f.path != path)
     queue = queue.filter(f => f.path != path)
   action clearSent
-    if draft == sentDraft
+    if currentDraft == sentDraft
       draft = ""
+      send clearedDraft = codeClearDraft(sessionId)
+    else
+      send storedDraft = codeSaveDraft(sessionId, currentDraft)
     attached = attached.filter(a => not sentIds.includes(a.id))
     sentIds = []
     sentFiles = []
@@ -216,13 +401,49 @@ component CodeSession
     scrollIntoView("code-transcript-end", block="end", behavior="instant")
   action send
     if canSend
-      away = false
-      let doneFiles = attached.filter(a => a.status == "done")
-      let doneIds = doneFiles.map(a => a.id)
-      sentDraft = draft
-      sentFiles = doneFiles
-      sentIds = doneIds
-      send sent = codeSend(sessionId, draft.trim(), modelId(model), doneIds, doneFiles.map(a => a.name), doneFiles.map(a => a.kind), doneFiles.map(a => a.size))
+      if consentNeeded
+        consentOpen = true
+        showModal(`code-consent-${sessionId}-${scope}`)
+      else
+        sendNow()
+  action sendNow
+    away = false
+    let doneFiles = attached.filter(a => a.status == "done")
+    let doneIds = doneFiles.map(a => a.id)
+    sentDraft = currentDraft
+    sentFiles = doneFiles
+    sentIds = doneIds
+    send sent = codeSend(sessionId, currentDraft.trim(), modelId(models, model), doneIds, doneFiles.map(a => a.name), doneFiles.map(a => a.kind), doneFiles.map(a => a.size))
+  action agreeConsent()
+    consentFailed = false
+    send granted = agreeConsents()
+  action afterGrant
+    match granted
+      case some(v)
+        if v.ok
+          consentOpen = false
+          close(`code-consent-${sessionId}-${scope}`)
+          consentDismissed = true
+          consentGranted = true
+          refresh aiConsent
+          if currentDraft.trim() != ""
+            sendNow()
+        else
+          consentFailed = true
+      case none
+        consentFailed = false
+  action declineConsent
+    consentOpen = false
+    close(`code-consent-${sessionId}-${scope}`)
+    consentDismissed = true
+  action readConsent
+    if links.privacyConsent != ""
+      openURL(links.privacyConsent)
+    else
+      reopenConsent = true
+      consentOpen = false
+      close(`code-consent-${sessionId}-${scope}`)
+      open(path("terms", "privacyConsent"))
   action afterSend
     match sent
       case some(v)
@@ -233,89 +454,179 @@ component CodeSession
         step = step
   action stop
     if view.running and not pending(stopped)
-      send stopped = codeStop(sessionId)
+      send stopped = codeStop(target)
   action afterStop
     match stopped
       case some(v)
-        if v.error == ""
+        if sessionId != "new"
           step = step + 1
+        else
+          stopSettled = true
       case none
         step = step
   action approve
     if not pending(approved)
-      send approved = codeApprove(sessionId)
+      send approved = codeApprove(target)
   action askDiscard
     showModal(`publish-discard-${sessionId}`)
   action discard
     if not pending(discarded)
-      send discarded = codeDiscard(sessionId)
+      send discarded = codeDiscard(target)
   action openDiff
     openPublish()
+  action retrySession
+    if not pending(retriedSession)
+      send retriedSession = codeRetrySession(target)
   action approveAction(actionId: string)
     if not pending(actionApproved)
-      send actionApproved = codeActionApprove(sessionId, actionId)
+      send actionApproved = codeActionApprove(target, actionId)
   action discardAction(actionId: string)
     if not pending(actionDiscarded)
-      send actionDiscarded = codeActionDiscard(sessionId, actionId)
+      send actionDiscarded = codeActionDiscard(target, actionId)
+  task deleteResult when deleteRound != seenDeleteRound key=`${deleteRound}:${active}`
+    after(1, applyDeleteResult)
+  action applyDeleteResult
+    if active
+      seenDeleteRound = deleteRound
+      if deleteAskedId != ""
+        if deleteAskedId == sessionId
+          if deleteError == ""
+            backToList()
+          else
+            shownDeleteError = deleteError
+            clearDeleteError()
+            step = step + 1
+            close(`code-session-delete-${sessionId}-${scope}`)
+        deleteAskedId = ""
+      else if deleteId == sessionId and deleteError != ""
+        shownDeleteError = deleteError
+        clearDeleteError()
+        step = step + 1
+    else if deleteError == ""
+      seenDeleteRound = deleteRound
+      if deleteAskedId == sessionId
+        step = step + 1
+      deleteAskedId = ""
+    else if deleteAskedId == sessionId
+      step = step + 1
+  task clearShownDeleteError when not active and shownDeleteError != ""
+    after(1, dropShownDeleteError)
+  action dropShownDeleteError
+    shownDeleteError = ""
+  action askDelete
+    if view.deleted
+      reloadCodeSessions()
+      backToList()
+    else if sessionId != "new"
+      shownDeleteError = ""
+      showModal(`code-session-delete-${sessionId}-${scope}`)
+  action cancelDelete
+    close(`code-session-delete-${sessionId}-${scope}`)
+  action confirmDelete
+    if sessionId != "new" and not deleting
+      deleteAskedId = sessionId
+      remove(sessionId, deleteRunning, not deleteRunning)
   view
-    column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" testId=`code-session-${sessionId}`
-      if sessionId != "new" and not view.loaded
+    column flex=1 min-height=0 display="flex" flex-direction="column" position="relative" background-color="push.bg" color="push.t1" testId=`code-session-${sessionId}`
+      if view.deleted
+        column flex=1 align-items="center" justify-content="center" display="flex" flex-direction="column" padding="0 32px" testId="code-session-deleted"
+          text t("code.session.deleted") class=b1 color="push.t2" text-align="center" testId="code-session-deleted-text"
+      else if sessionId != "new" and not view.loaded
         column flex=1 align-items="center" justify-content="center" display="flex" flex-direction="column" testId="code-session-loading"
-          progress aria-label="세션을 불러오는 중이에요"
+          progress aria-label=t("code.sessions.loading")
       else
-        scroll flex=1 min-height=0 testId="code-transcript" scrollFollowEnd=true scroll=moved
-          column display="flex" flex-direction="column" gap=8 padding="16px 16px 8px"
-            for line in view.lines key=line.id
-              if line.plan
-                PlanCapsule(id=line.id, title=line.planTitle)
-              else
-                row display="flex" justify-content=(line.role == "user" ? "flex-end" : "flex-start")
-                  if line.role == "user"
-                    column max-width="85%" box-sizing="border-box" padding="10px 14px" class=radiusLg background-color="push.bubbleFill" color=view.userInk testId=`code-line-${line.id}`
-                      // exact-accept lower-key-position
-                      for b, i in line.blocks key=i
-                        BotBlockView(block=b, xl=false, color=view.userInk, muted=view.userInk, linkColor=view.userInk, mutedOpacity=1)
-                      if line.attachments.length > 0
-                        column gap=4 padding-top=6
-                          for a in line.attachments key=a.id
-                            row align-items="center" gap=6 max-width="100%" padding="4px 10px" border-radius=14 background-color="push.bg"
-                              image attachmentSymbol(a.kind) font-size=14 color=view.chipInk aria-hidden=true
-                              text `${a.name} · ${a.size}` class=c1 color=view.chipInk white-space="nowrap" overflow="hidden" text-overflow="ellipsis" flex-shrink=1 min-width=0 testId=`code-line-${line.id}-att-${a.id}`
-                  else
-                    column max-width="85%" align-items="flex-start" gap=4
-                      for p, pi in codeParts(line) key=pi
-                        column max-width="100%" box-sizing="border-box" padding="10px 14px" class=radiusLg background-color="push.fill" color=view.botInk testId=(pi == 0 ? `code-line-${line.id}` : `code-line-${line.id}-${pi + 1}`)
-                          // exact-accept lower-key-position
-                          for b, i in p key=i
-                            BotBlockView(block=b, xl=false, color=view.botInk, muted=view.botInk, linkColor=view.botInk, mutedOpacity=0.6)
-                          if pi == codeParts(line).length - 1 and line.attachments.length > 0
-                            column gap=4 padding-top=6
-                              for a in line.attachments key=a.id
-                                row align-items="center" gap=6 max-width="100%" padding="4px 10px" border-radius=14 background-color="push.bg"
-                                  image attachmentSymbol(a.kind) font-size=14 color=view.chipInk aria-hidden=true
-                                  text `${a.name} · ${a.size}` class=c1 color=view.chipInk white-space="nowrap" overflow="hidden" text-overflow="ellipsis" flex-shrink=1 min-width=0 testId=`code-line-${line.id}-att-${a.id}`
-            if view.live != ""
-              row display="flex" justify-content="flex-start"
-                column max-width="85%" align-items="flex-start" gap=4
-                  for p, pi in liveParts(view) key=pi
-                    column max-width="100%" box-sizing="border-box" padding="10px 14px" class=radiusLg background-color="push.fill" color=view.botInk testId=(pi == 0 ? "code-live" : `code-live-${pi + 1}`)
-                      // exact-accept lower-key-position
-                      for b, i in p key=i
-                        BotBlockView(block=b, xl=false, color=view.botInk, muted=view.botInk, linkColor=view.botInk, mutedOpacity=0.6)
-            if view.hasPublish
-              PublishCard(publish=view.publish, publishError=view.publishError, busy=pending(approved) or pending(discarded), approve=approve, askDiscard=askDiscard, openDiff=openDiff)
-            for action in view.actions key=action.id
-              ActionCard(action=action, busy=pending(actionApproved) or pending(actionDiscarded), approve=approveAction, discard=discardAction)
-            column id="code-transcript-end"
-            if view.note != ""
-              text view.note class=c1 color="push.t3" testId="code-status"
-            if view.error != ""
-              text view.error class=c1 color="push.red" role="alert" testId="code-session-error"
+        if view.loaded and queue.length == 0 and not pending(sent) and not pending(uploaded) and sessionId != "new" and view.lines.length == 0 and view.live == "" and not view.running and not view.hasPublish and view.actions.length == 0 and view.note == "" and codeErrorText(view.errorCode, view.error) == ""
+          EmptyState(areaId="code-session-empty-area", testId="code-session-empty", title=t("code.session.empty.title"), body=t("code.session.empty.body"), actionLabel="", actionTestId="code-session-empty-action", act=focusComposer)
+        else
+          scroll hatch="edge-ground" flex=1 min-height=0 class=headerEdge testId="code-transcript" scrollFollowEnd=true scroll-restoration="manual" scroll=moved
+            column display="flex" flex-direction="column" gap=8 padding="16px 16px 8px"
+              for line in view.lines key=line.id
+                if line.plan
+                  PlanCapsule(id=line.id, title=line.planTitle)
+                else
+                  row display="flex" justify-content=(line.role == "user" ? "flex-end" : "flex-start")
+                    if line.role == "user"
+                      column max-width="85%" box-sizing="border-box" padding="10px 14px" class=radiusLg background-color="push.bubbleFill" color=view.userInk testId=`code-line-${line.id}`
+                        // exact-accept lower-key-position
+                        for b, i in line.blocks key=i
+                          BotBlockView(block=b, xl=false, color=view.userInk, muted=view.userInk, linkColor=view.userInk, mutedOpacity=1)
+                        if line.attachments.length > 0
+                          column gap=4 padding-top=6
+                            for a in line.attachments key=a.id
+                              row align-items="center" gap=6 max-width="100%" padding="4px 10px" border-radius=14 background-color="push.bg"
+                                image attachmentSymbol(a.kind) font-size=14 color=view.chipInk aria-hidden=true
+                                text `${a.name} · ${a.size}` class=c1 color=view.chipInk white-space="nowrap" overflow="hidden" text-overflow="ellipsis" flex-shrink=1 min-width=0 testId=`code-line-${line.id}-att-${a.id}`
+                                if a.notice != ""
+                                  text a.notice class=c2 color=view.chipInk testId=`code-att-notice-${a.id}`
+                    else
+                      column max-width="85%" align-items="flex-start" gap=4
+                        for p, pi in codeParts(line) key=pi
+                          column max-width="100%" box-sizing="border-box" padding="10px 14px" class=radiusLg background-color="push.fill" color=view.botInk testId=(pi == 0 ? `code-line-${line.id}` : `code-line-${line.id}-${pi + 1}`)
+                            // exact-accept lower-key-position
+                            for b, i in p key=i
+                              BotBlockView(block=b, xl=false, color=view.botInk, muted=view.botInk, linkColor=view.botInk, mutedOpacity=0.6)
+                            if pi == codeParts(line).length - 1 and line.attachments.length > 0
+                              column gap=4 padding-top=6
+                                for a in line.attachments key=a.id
+                                  row align-items="center" gap=6 max-width="100%" padding="4px 10px" border-radius=14 background-color="push.bg"
+                                    image attachmentSymbol(a.kind) font-size=14 color=view.chipInk aria-hidden=true
+                                    text `${a.name} · ${a.size}` class=c1 color=view.chipInk white-space="nowrap" overflow="hidden" text-overflow="ellipsis" flex-shrink=1 min-width=0 testId=`code-line-${line.id}-att-${a.id}`
+                                    if a.notice != ""
+                                      text a.notice class=c2 color=view.chipInk testId=`code-att-notice-${a.id}`
+              if view.live != ""
+                row display="flex" justify-content="flex-start"
+                  column max-width="85%" align-items="flex-start" gap=4
+                    for p, pi in liveParts(view) key=pi
+                      column max-width="100%" box-sizing="border-box" padding="10px 14px" class=radiusLg background-color="push.fill" color=view.botInk testId=(pi == 0 ? "code-live" : `code-live-${pi + 1}`)
+                        // exact-accept lower-key-position
+                        for b, i in p key=i
+                          BotBlockView(block=b, xl=false, color=view.botInk, muted=view.botInk, linkColor=view.botInk, mutedOpacity=0.6)
+              if view.hasPublish
+                PublishCard(publish=view.publish, publishError=view.publishError, busy=pending(approved) or pending(discarded), approve=approve, askDiscard=askDiscard, openDiff=openDiff)
+              for action in view.actions key=action.id
+                ActionCard(action=action, busy=pending(actionApproved) or pending(actionDiscarded), approve=approveAction, discard=discardAction)
+              column id="code-transcript-end"
+              if pending(stopped) or view.stopping
+                text t("chat.status.stopping") class=c1 color="push.t3" testId="code-status"
+              else if view.note != ""
+                text view.note class=c1 color="push.t3" testId="code-status"
+              else if view.status == "cancelled" and not view.running and not pending(sent)
+                text t("code.stopped") class=c1 color="push.t3" testId="code-stopped"
+              else if unanswered
+                text t("chat.status.thinking") class=c1 color="push.t3" testId="code-status"
+              if view.purchasedCredits
+                text t("code.limit.purchased") class=c1 color="push.t3" testId="code-purchased"
+              if shownDeleteError != ""
+                text shownDeleteError class=c1 color="push.red" role="alert" testId="code-session-error"
+              if deleteError != ""
+                text deleteError class=c1 color="push.red" role="alert" testId="code-session-error"
+              else if codeErrorText(view.errorCode, view.error) != ""
+                column gap=8 align-items="flex-start"
+                  text codeErrorText(view.errorCode, view.error) class=c1 color="push.red" role="alert" testId="code-session-error"
+                  if view.errorCode == "STREAM_LOST"
+                    button press=retrySession min-height=32 padding="0 10px" border-radius=16 background-color="push.bg" testId="code-session-retry"
+                      text t("common.retry") class=c1 font-weight=600 color="push.t1"
+        if reconnectShown and view.link == "resume"
+          row role="status" aria-live="polite" margin="0 16px 7px" align-items="center" gap=10 padding="10px 10px 10px 14px" border-radius=18 background-color="push.bg2" testId="code-reconnect"
+            text t("chat.reconnecting") class=c1 font-size="0.875rem" line-height="1.25rem" color="push.t1" flex=1 min-width=0
         column padding="8px 12px 12px" flex-shrink=0
-          CodeComposer(draft=draft, running=view.running, canSend=canSend, model=model, mentionOpen=mentionAt.open, mentionEmpty=files.empty, mentionGroups=files.groups, attached=attached, errorAttachment=view.errorAttachment, errorText=view.error, edit=edit, send=send, stop=stop, startMention=startMention, openModel=openModel, pickFile=pickFile, attach=attach, unstage=unstage)
-      dialog id=`publish-discard-${sessionId}` role="alertdialog" aria-label="변경을 버릴까요?"
-        text "버리면 되돌릴 수 없어요." class=c1 color="push.t2"
+          if limitBlocked
+            column padding="14px 16px" background-color="push.fill" class=radiusLg testId="code-limit-blocked"
+              text blockedText class=b2 color="push.t2" testId="code-limit-blocked-text"
+          else
+            CodeComposer(draft=currentDraft, running=view.running, canSend=canSend, model=model, mentionOpen=mentionAt.open, mentionEmpty=files.empty, mentionGroups=files.groups, attached=attached, errorAttachment=view.errorAttachment, errorText=view.error, edit=edit, send=send, stop=stop, startMention=startMention, openModel=openModel, pickFile=pickFile, attach=attach, unstage=unstage, readingPath=readingPath, readingPage=readingPage, readingTotal=readingTotal)
+      if sessionId != "new"
+        column id=`code-session-menu-${scope}` popover="auto" role="menu" background-color="push.sheet" border-radius=16 padding=8 testId="code-session-menu"
+          button press=askDelete popovertarget=`code-session-menu-${scope}` popovertargetaction="hide" destructive=true testId="code-session-menu-delete" padding="12px 16px"
+            text t("common.delete") class=b1 color="push.red"
+        CodeDeleteSheet(dialogId=`code-session-delete-${sessionId}-${scope}`, titleId="code-session-delete-title", testId="code-session-delete", running=deleteRunning, busy=deleting, confirm=confirmDelete, cancel=cancelDelete, dismiss=cancelDelete)
+      dialog id=`publish-discard-${sessionId}` role="alertdialog" aria-label=t("code.publish.discardTitle")
+        text t("code.publish.discardBody") class=c1 color="push.t2"
         button press=discard destructive=true commandfor=`publish-discard-${sessionId}` command="close" testId="publish-discard-confirm"
-          text "버리기"
+          text t("code.action.discard")
         button commandfor=`publish-discard-${sessionId}` command="close" testId="publish-discard-cancel"
-          text "닫기"
+          text t("common.close")
+      dialog id=`code-consent-${sessionId}-${scope}` testId="code-consent-dialog" width="100%" box-sizing="border-box" cancel=declineConsent max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"
+        ConsentView(failed=consentFailed, busy=pending(granted), updated=false, agree=agreeConsent, decline=declineConsent, readMore=readConsent, prefix="")
+      if reportToast != ""
+        Toast(message=reportToast, dismiss=hideReportToast, seq=reportToastSeq)

@@ -1,9 +1,9 @@
-use h3, b1, c1 from "../../../theme/tokens.contract"
-use PickRow, PickView, Mentioned from "./shapes.contract"
-use Uploaded from "../../files/index.contract"
+use h3, b1, c1, c2 from "../../../theme/tokens.contract"
+use PickRow, PickView, Mentioned, Done from "./shapes.contract"
+use Uploaded, ScanProgress from "../../files/index.contract"
 use SheetBody from "../../../shared/components/sheet_body.contract"
 
-fn addLabel(n: number): string = `${n}개 추가`
+fn addLabel(n: number): string = t("chat.pick.addCount", n=n)
 
 component PickGroupTitle
   props
@@ -25,8 +25,10 @@ component PickToggleRow
       column flex=1 min-width=0 gap=2
         text r.title class=b1 font-weight=600 line-height="1.3125rem"
         text r.meta class=c1 color="push.t3"
+        if r.notice != ""
+          text r.notice class=c2 color="push.t3" testId=`pick-notice-${r.id}`
       row min-height=34 padding="0 13px" border-radius=17 align-items="center" background-color=(picked ? "push.fill2" : "push.fill")
-        text (picked ? "선택됨" : "선택") class=c1 font-weight=700 color="push.t1"
+        text (picked ? t("chat.pick.selected") : t("chat.pick.select")) class=c1 font-weight=700 color="push.t1"
 
 component PickNavRow
   props
@@ -51,6 +53,9 @@ component MaterialPickSheet
   resource lists = chatPickList(botId) as shape PickView else empty()
   mutation added as shape Mentioned then afterAdd
   mutation attached as shape Uploaded then afterAttach
+  mutation cancelledScan as shape Done
+  state attaching = false
+  resource scan = scanProgress() when attaching as shape ScanProgress else empty()
   derive rows = lists.sections.map(s => s.rows).flat()
   derive titles = rows.filter(r => picks.includes(r.id)).map(r => r.title).join(", ")
   derive canGo = not pending(added) and (pasting ? text.trim() != "" : picks.length > 0)
@@ -71,28 +76,32 @@ component MaterialPickSheet
   action picked(files: Picked[])
     match files.at(0)
       case some(f)
+        attaching = true
         send attached = chatAttach(botId, f.path, f.name, f.type, f.size)
       case none
         text = text
   action afterAttach
+    attaching = false
     match attached
       case some(u)
         if u.ok
           back()
-        else
+        else if u.errorTitle != "" or u.errorBody != ""
           alertTitle = u.errorTitle
           alertBody = u.errorBody
           showModal(`pick-alert-${botId}`)
       case none
         text = text
+  action cancelAttach
+    send cancelledScan = cancelScan(scan.id)
   view
-    SheetBody(title="자료 고르기", description="", titleId="pick-title", testId="pick-sheet", gap=12, page=true, closeId="pick-close", close=back, actionLabel=(pasting ? "넣기" : addLabel(picks.length)), action=go, actionId="pick-go", actionDisabled=(not canGo), secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="mono")
+    SheetBody(title=t("chat.pick.title"), description="", titleId="pick-title", testId="pick-sheet", gap=12, page=true, scrollBody=false, scrollTitle=true, closeId="pick-close", close=back, actionLabel=(pasting ? t("chat.pick.insert") : addLabel(picks.length)), action=go, actionId="pick-go", actionDisabled=(not canGo), secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="mono")
       if pasting
         row align-items="center" gap=10 height=52 box-sizing="border-box" padding="0 16px" border-radius=26 backgroundMaterial="glass" box-shadow="push.shadow.glass" testId="pick-url-field"
           image "symbol:link" font-size=17 font-weight=600 color=(text != "" ? "push.t1" : "push.t3") aria-hidden=true
-          input id="pick-url" value=text input=edit submit=go placeholder="https://" aria-label="링크" inputmode="url" autocapitalize="none" autocorrect="off" testId="pick-url" flex=1 min-width=0 border="none" background-color="transparent" class=b1 color="push.t1"
+          input id="pick-url" value=text input=edit submit=go placeholder="https://" aria-label=t("chat.pick.link") inputmode="url" autocapitalize="none" autocorrect="off" testId="pick-url" flex=1 min-width=0 border="none" background-color="transparent" class=b1 color="push.t1"
           if text != ""
-            button press=edit("") aria-label="링크 지우기" testId="pick-clear" width=28 height=28 display="flex" align-items="center" justify-content="center"
+            button press=edit("") aria-label=t("chat.pick.clearLink") testId="pick-clear" width=28 height=28 display="flex" align-items="center" justify-content="center"
               image "symbol:sf/xmark.circle.fill" font-size=18 color="push.t4" aria-hidden=true
         column flex=1 min-height=0
       else
@@ -103,11 +112,20 @@ component MaterialPickSheet
                 PickGroupTitle(label=s.title, count=`${s.rows.length}`)
                 for r in s.rows key=r.id
                   PickToggleRow(r=r, picked=picks.includes(r.id), toggle=toggle(r.id))
-            PickGroupTitle(label="다른 곳에서", count="")
-            PickNavRow(label="파일에서 고르기", go=pickFile, disabled=pending(attached), id="attach-file")
-            PickNavRow(label="링크 붙여넣기", go=paste, disabled=false, id="pick-paste")
-      input type="file" id="attach-input" change=picked display="none" aria-label="첨부할 파일" testId="attach-input"
+            PickGroupTitle(label=t("chat.pick.elsewhere"), count="")
+            PickNavRow(label=t("chat.pick.fromFile"), go=pickFile, disabled=pending(attached), id="attach-file")
+            text t("upload.residentNumberNotice") class=c2 color="push.t3" padding="0 20px" testId="attach-file-notice"
+            PickNavRow(label=t("chat.pick.pasteLink"), go=paste, disabled=false, id="pick-paste")
+      if scan.running
+        row padding="8px 20px" align-items="center" gap=8 testId="attach-scan-progress"
+          if scan.total > 0
+            text t("files.scan.progress", page=scan.page, total=scan.total) class=c1 flex=1 testId="attach-scan-progress-text"
+          else
+            text t("materials.uploading") class=c1 flex=1
+          button press=cancelAttach testId="attach-scan-cancel"
+            text t("common.cancel") class=c1
+      input type="file" id="attach-input" change=picked display="none" aria-label=t("chat.pick.fileAria") testId="attach-input"
       dialog id=`pick-alert-${botId}` role="alertdialog" aria-label=alertTitle
         text alertBody testId="pick-alert-body"
         button commandfor=`pick-alert-${botId}` command="close" testId="pick-alert-ok"
-          text "확인"
+          text t("common.ok")

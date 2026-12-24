@@ -19,6 +19,7 @@ fn input_of(card: CardInput) -> ViewInput {
         interactive: true,
         busy: false,
         newest_result: String::new(),
+        language: "ko".into(),
     }
 }
 
@@ -300,4 +301,34 @@ fn a_field_is_named_by_its_label_else_by_its_placeholder_a_date_or_time_field_wi
         .flat_map(|n| n.field.into_iter().map(|f| f.name))
         .collect();
     assert_eq!(names, ["회사", "메모를 남겨 주세요", "날짜", "시간", "면접일"].map(keep_hangul_words));
+}
+
+#[test]
+fn a_closed_button_choice_shows_its_answer_and_no_buttons() {
+    for version in A2uiVersion::ALL {
+        let approved = choice_of(&input("approval-tool-answered", version));
+        assert!(!approved.open);
+        assert_eq!(approved.answered, "approved");
+        assert_eq!(approved.picked_label, keep_hangul_words("실행"));
+        let edit = choice_of(&input("approval-edit-answered", version));
+        assert!(!edit.open);
+        assert_eq!(edit.answered, "picked");
+        assert_eq!(edit.picked_label, keep_hangul_words("되돌리기"));
+        let open = choice_of(&input("approval-tool", version));
+        assert_eq!(open.answered, "");
+        assert_eq!(open.picked_label, "");
+    }
+}
+
+#[test]
+fn a_button_choice_is_dim_and_ignores_presses_while_it_is_not_interactive() {
+    let still = ViewInput {
+        interactive: false,
+        ..input("approval-tool", V091)
+    };
+    let choice = choice_of(&still);
+    assert!(choice.open);
+    assert!(!choice.live);
+    assert!(choice.buttons.iter().all(|o| o.dim));
+    assert!(choice.buttons.iter().all(|o| o.press.kind == PressKind::Ignore));
 }

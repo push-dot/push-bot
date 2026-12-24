@@ -33,7 +33,7 @@
           "data": {
             "referenceData": false,
             "terms": {
-              "version": "1.2",
+              "version": "1.3",
               "age14At": "x",
               "serviceTermsAt": "x",
               "privacyAt": "x",
@@ -108,6 +108,7 @@
           "data": {
             "terms": {
               "version": "0.9",
+              "termsValid": false,
               "age14At": "x",
               "serviceTermsAt": "x",
               "privacyAt": "x",
@@ -163,7 +164,7 @@
         "body": {
           "data": {
             "terms": {
-              "version": "1.2",
+              "version": "1.3",
               "age14At": "x",
               "serviceTermsAt": "x",
               "privacyAt": "x",
@@ -322,7 +323,7 @@
         "body": {
           "data": {
             "terms": {
-              "version": "1.2",
+              "version": "1.3",
               "age14At": "x",
               "serviceTermsAt": "x",
               "privacyAt": "x",
@@ -685,7 +686,7 @@
         "body": {
           "data": {
             "terms": {
-              "version": "1.2",
+              "version": "1.3",
               "age14At": "x",
               "serviceTermsAt": "x",
               "privacyAt": "x",
@@ -699,11 +700,11 @@
     "calls": [
       {
         "source": "agreeTerms",
-        "args": [true]
+        "args": [true, "1.3"]
       },
       {
         "source": "agreeTerms",
-        "args": [false]
+        "args": [false, "1.3"]
       }
     ],
     "requests": [
@@ -716,7 +717,7 @@
           "serviceTerms": true,
           "privacy": true,
           "marketing": true,
-          "termsVersion": "1.2"
+          "termsVersion": "1.3"
         }
       },
       {
@@ -728,7 +729,7 @@
           "serviceTerms": true,
           "privacy": true,
           "marketing": false,
-          "termsVersion": "1.2"
+          "termsVersion": "1.3"
         }
       }
     ],
@@ -755,10 +756,12 @@
     },
     "routes": [
       {
-        "method": "DELETE",
-        "path": "/me/devices/tok-1",
+        "method": "POST",
+        "path": "/me/devices/unregister",
         "status": 204,
-        "body": null
+        "body": {
+          "token": "tok-1"
+        }
       },
       {
         "method": "POST",
@@ -775,10 +778,12 @@
     ],
     "requests": [
       {
-        "method": "DELETE",
-        "path": "/me/devices/tok-1",
+        "method": "POST",
+        "path": "/me/devices/unregister",
         "authorization": "Bearer a",
-        "body": null
+        "body": {
+          "token": "tok-1"
+        }
       },
       {
         "method": "POST",
@@ -847,10 +852,12 @@
     },
     "routes": [
       {
-        "method": "DELETE",
-        "path": "/me/devices/ExponentPushToken%5Bold%5D",
+        "method": "POST",
+        "path": "/me/devices/unregister",
         "status": 204,
-        "body": null
+        "body": {
+          "token": "ExponentPushToken[old]"
+        }
       },
       {
         "method": "POST",
@@ -882,10 +889,12 @@
     ],
     "requests": [
       {
-        "method": "DELETE",
-        "path": "/me/devices/ExponentPushToken%5Bold%5D",
+        "method": "POST",
+        "path": "/me/devices/unregister",
         "authorization": "Bearer a",
-        "body": null
+        "body": {
+          "token": "ExponentPushToken[old]"
+        }
       },
       {
         "method": "POST",

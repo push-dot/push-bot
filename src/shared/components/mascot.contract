@@ -72,7 +72,7 @@ component Mascot
           circle cx=76 cy=-1 r=4.6 fill="push.t3" animation=dotMotion(1, move, delay) opacity=(move ? 1 : 0.4)
           circle cx=88 cy=-1 r=4.6 fill="push.t3" animation=dotMotion(2, move, delay) opacity=(move ? 1 : 0.4)
         if state == "help"
-          circle cx=90 cy=6 r=13 fill="push.orange"
+          circle cx=90 cy=6 r=13 fill="push.orange" testId="mascot-help-badge"
           path d="M90 0v7.5" stroke="push.onFill" stroke-width=3.4 stroke-linecap="round" fill="none"
           circle cx=90 cy=12.6 r=2 fill="push.onFill"
         if state == "done"

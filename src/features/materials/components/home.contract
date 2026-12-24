@@ -2,7 +2,8 @@ use h1, h3, b1, b2, c1, segLabel, radiusPill, radiusSm from "../../../theme/toke
 use CareerEvidenceList from "./career_list.contract"
 use MaterialsList, MaterialsView from "./materials_list.contract"
 use SearchDock from "../../../shared/components/search_dock.contract"
-use Uploaded from "../../files/index.contract"
+use Uploaded, ScanProgress from "../../files/index.contract"
+use Done from "../../chat/index.contract"
 
 shape Reply
   ok: bool
@@ -49,10 +50,12 @@ component MaterialsHome
   mutation removed as shape Reply then afterRemove
   mutation restored as shape Reply then afterRestore
   mutation uploaded as shape Uploaded then afterUpload
+  mutation cancelled as shape Done
   state uploading = ""
   state waiting: Picked[] = []
   state alertTitle = ""
   state alertBody = ""
+  resource scan = scanProgress() when uploading != "" as shape ScanProgress else empty()
   derive loaded = lib.state != ""
   derive fresh = loaded and lib.tab == tab and lib.q == q
   derive fault = failed(lib) and not fresh
@@ -107,7 +110,7 @@ component MaterialsHome
       case some(f)
         if pending(uploaded) or waiting.length > 0
           waiting = waiting.concat([f])
-          toast = "올리는 중"
+          toast = t("materials.uploading")
         else
           uploading = f.name
           send uploaded = uploadFile("material", f.path, f.name, f.type, f.size)
@@ -119,12 +122,17 @@ component MaterialsHome
       case some(u)
         if u.ok
           epoch = epoch + 1
-        else
+          if u.notice != ""
+            toast = u.notice
+        else if u.errorTitle != "" or u.errorBody != ""
           alertTitle = u.errorTitle
           alertBody = u.errorBody
           showModal(`upload-alert-${scope}`)
       case none
         epoch = epoch + 1
+  action cancelUpload
+    uploading = ""
+    send cancelled = cancelScan(scan.id)
   task upNext when waiting.length > 0 and not pending(uploaded) key=waiting.length
     after(1, startWaiting)
   action startWaiting
@@ -175,55 +183,63 @@ component MaterialsHome
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" --materials-bottom="var(--exact-safe-area-inset-bottom)"
       if searchOpen
-        MaterialsList(view=lib, loading=(not fresh and not failed(lib)), fault=fault, notice=notice, moreBusy=pending(more), moreFailed=moreFailed, open=open, remove=ask, act=emptyAction, retry=retry, more=loadMore)
+        MaterialsList(view=lib, loading=(not fresh and not failed(lib)), fault=fault, notice=notice, moreBusy=pending(more), moreFailed=moreFailed, open=open, remove=ask, act=emptyAction, retry=retry, more=loadMore, chat=false)
       else
         // exact-accept lower-list-beside-fixed
-        row role="radiogroup" aria-label="자료 종류" margin="6px 16px 4px" padding=3 background-color="push.fill" class=radiusPill
-          for t in ["all", "doc", "bookmark", "link", "career"] key=t
-            button role="radio" aria-checked=(tab == t) press=pickTab(t) testId=`tab-${t}` flex=1 padding="8px 0" class=radiusPill
-              background-color=(tab == t ? "push.paper" : "transparent")
-              text (t == "all" ? "전체" : t == "doc" ? "서류" : t == "bookmark" ? "북마크" : t == "link" ? "링크" : "경력") class=segLabel font-size="min(0.9375rem, 17px)" line-height="min(1.375rem, 22px)" color=(tab == t ? "push.t1" : "push.t3") text-align="center"
+        row role="radiogroup" aria-label=t("materials.kindAria") margin="6px 16px 4px" padding=3 background-color="push.fill" class=radiusPill
+          for kind in ["all", "doc", "bookmark", "link", "career"] key=kind
+            button role="radio" aria-checked=(tab == kind) press=pickTab(kind) testId=`tab-${kind}` flex=1 padding="8px 0" class=radiusPill
+              background-color=(tab == kind ? "push.paper" : "transparent")
+              text (kind == "all" ? t("materials.tab.all") : kind == "doc" ? t("materials.tab.doc") : kind == "bookmark" ? t("materials.tab.bookmark") : kind == "link" ? t("materials.tab.link") : t("materials.tab.career")) class=segLabel font-size="min(0.9375rem, 17px)" line-height="min(1.375rem, 22px)" color=(tab == kind ? "push.t1" : "push.t3") text-align="center"
         if tab == "career"
           if failed(evidence)
             column flex=1 min-height=0 align-items="center" justify-content="center" gap=8 padding="40px 24px" testId="career-error"
-              text "경력을 불러오지 못했어요" class=b2 color="push.t3" text-align="center"
+              text t("materials.evidence.loadFailed") class=b2 color="push.t3" text-align="center"
               button press=retry testId="career-retry"
-                text "다시 불러오기" class=c1 font-weight=700
+                text t("materials.evidence.retry") class=c1 font-weight=700
           else if not current(evidence)
             column flex=1 min-height=0 align-items="center" justify-content="center" padding="40px 24px" testId="career-loading"
-              progress aria-label="경력을 불러오는 중이에요"
+              progress aria-label=t("materials.evidence.loading")
           else
             CareerEvidenceList(view=evidence, open=openEvidence)
         else
-          MaterialsList(view=lib, loading=(not fresh and not failed(lib)), fault=fault, notice=notice, moreBusy=pending(more), moreFailed=moreFailed, open=open, remove=ask, act=emptyAction, retry=retry, more=loadMore)
+          MaterialsList(view=lib, loading=(not fresh and not failed(lib)), fault=fault, notice=notice, moreBusy=pending(more), moreFailed=moreFailed, open=open, remove=ask, act=emptyAction, retry=retry, more=loadMore, chat=false)
       if tab != "career"
-        SearchDock(value=text, input=search, focus=openSearch, lostFocus=closeSearch, open=searchOpen, placeholder="자료 이름, 회사, 주소로 검색", label="자료 검색", testId="materials-search", clear=clearSearch, cancel=closeSearch)
+        SearchDock(value=text, input=search, focus=openSearch, lostFocus=closeSearch, open=searchOpen, placeholder=t("materials.search.placeholder"), label=t("materials.search.label"), testId="materials-search", clear=clearSearch, cancel=closeSearch)
       if toast != ""
         row position="absolute" left=16 right=16 bottom="calc(var(--materials-bottom) + 60px)" padding="12px 16px" align-items="center" gap=12 background-color="push.toastBg" color="push.toastText" class=radiusSm animation=(media.prefersReducedMotion ? "none" : "toastIn 250ms cubic-bezier(0.23, 1, 0.32, 1)") -exact-exit-animation=(media.prefersReducedMotion ? "none" : "toastOut 200ms cubic-bezier(0.23, 1, 0.32, 1) both") swipe=hideToast swipe-flick="up" aria-live="polite" testId="toast"
           text toast class=c1 flex=1
           if undoId != "" and removeError == "" and toast == aimedDone
             button press=undo testId="toast-undo"
-              text "되돌리기" class=c1 font-weight=700 color="push.acText"
+              text t("materials.restore.confirm") class=c1 font-weight=700 color="push.acText"
       if uploading != ""
         row position="absolute" left=16 right=16 bottom=(toast != "" ? "calc(var(--materials-bottom) + 120px)" : "calc(var(--materials-bottom) + 60px)") padding="12px 16px" align-items="center" gap=12 background-color="push.toastBg" color="push.toastText" class=radiusSm aria-live="polite" aria-busy=true testId="upload-toast"
-          progress aria-label="올리는 중" width=16 height=16
-          text `${uploading} 올리는 중` class=c1 flex=1 white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
+          progress aria-label=t("materials.uploading") width=16 height=16
+          if scan.running
+            if scan.total > 0
+              text t("files.scan.progress", page=scan.page, total=scan.total) class=c1 flex=1 testId="scan-progress"
+            else
+              text t("materials.uploadingNamed", name=uploading) class=c1 flex=1 white-space="nowrap" overflow="hidden" text-overflow="ellipsis" testId="upload-name"
+            button press=cancelUpload testId="upload-cancel"
+              text t("common.cancel") class=c1
+          else
+            text t("materials.uploadingNamed", name=uploading) class=c1 flex=1 white-space="nowrap" overflow="hidden" text-overflow="ellipsis" testId="upload-name"
       column id="opener" change=opened display="none"
-      input type="file" id="material-input" change=pickedDoc display="none" aria-label="올릴 서류" testId="material-input"
+      input type="file" id="material-input" change=pickedDoc display="none" aria-label=t("materials.uploadAria") testId="material-input"
       dialog id=`upload-alert-${scope}` role="alertdialog" aria-label=alertTitle
         text alertBody testId="upload-alert-body"
         button commandfor=`upload-alert-${scope}` command="close" testId="upload-alert-ok"
-          text "확인"
+          text t("common.ok")
       column id="add-menu" popover="auto" role="menu"
         button role="menuitem" press=open("/materials/link") popovertarget="add-menu" popovertargetaction="hide" testId="add-link"
           image "symbol:link"
-          text "링크 추가"
+          text t("materials.addLink")
         button role="menuitem" press=askImport popovertarget="add-menu" popovertargetaction="hide" testId="add-upload"
           image "symbol:share"
-          text "서류 올리기"
+          text t("materials.uploadDoc")
       dialog id=`remove-${scope}` role="alertdialog" aria-label=aimedAsk
-        text "30일 뒤 완전히 지워져요."
+        text t("materials.deleteBody")
         button press=confirmRemove destructive=true commandfor=`remove-${scope}` command="close" testId="remove-confirm"
-          text "삭제"
+          text t("materials.delete")
         button commandfor=`remove-${scope}` command="close" testId="remove-cancel"
-          text "취소"
+          text t("materials.cancel")

@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use exact_runner::{Answer, DataSource, Dispatch, Outcome, Request, Store, Target};
 use serde_json::{json, Value as Json};
 
@@ -33,10 +35,59 @@ fn ok(body: Json) -> Outcome {
     reply(200, json!({ "data": body }))
 }
 
+#[derive(Default)]
+struct Files(BTreeMap<String, Vec<u8>>);
+
+impl Files {
+    fn answer(&mut self, request: &Request) -> Outcome {
+        let op: Json = serde_json::from_slice(request.storage.as_deref().unwrap_or_default()).unwrap_or_default();
+        let path = op["args"]["path"].as_str().unwrap_or_default().to_string();
+        let reply = match op["op"].as_str() {
+            Some("fs.readFile") => match self.0.get(&path) {
+                Some(bytes) => json!({ "base64": exact_runner::agent::base64(bytes) }),
+                None => json!({ "error": "ENOENT" }),
+            },
+            Some("fs.atomicWriteFile") | Some("fs.writeFile") | Some("fs.appendFile") => {
+                let text = op["args"]["text"].as_str().unwrap_or_default();
+                self.0.insert(path, text.as_bytes().to_vec());
+                Json::Null
+            }
+            Some("fs.rm") => {
+                self.0.remove(&path);
+                Json::Null
+            }
+            _ => Json::Null,
+        };
+        Outcome::Storage(reply.to_string().into_bytes())
+    }
+}
+
+fn finish(
+    bot: &mut PushBot,
+    store: &mut Store,
+    target: Target,
+    source: &str,
+    answer: Result<Option<Answer>, exact_runner::DataError>,
+    files: &mut Files,
+) -> Result<Option<Answer>, exact_runner::DataError> {
+    let mut answer = answer;
+    loop {
+        match answer {
+            Ok(Some(Answer::Later(request))) if request.storage.is_some() => {
+                let outcome = files.answer(&request);
+                answer = bot.parse_fetch_for(target, request.fetch, store, source, &[], outcome);
+            }
+            other => return other,
+        }
+    }
+}
+
 #[test]
 fn the_rust_list_names_the_terms_and_every_source() {
-    let mut expected = vec!["termsDocument"];
+    let mut expected = vec!["termsDocument", "siteActions"];
+    expected.extend(crate::app::crash::SOURCES);
     expected.extend(super::SOURCES);
+    expected.push("updateGate");
     expected.push("setTimeOffset");
     expected.extend(crate::features::bots::SOURCES);
     expected.extend(crate::features::my::SOURCES);
@@ -80,18 +131,18 @@ fn access_asks_consents_and_bot_access_at_once_and_answers_the_access_shape() {
     let rest = bot.more_for(target);
     assert_eq!(rest.len(), 1);
     assert!(rest[0].url.ends_with("/me/bot-access"));
-    let terms = json!({ "terms": { "version": "1.2", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x" } });
+    let terms = json!({ "terms": { "version": "1.3", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x" } });
     assert!(bot.parse_fetch_for(target, consents.fetch, &mut s, "access", &[], ok(terms)).unwrap().is_none());
-    let value = now(bot
-        .parse_fetch_for(target, rest[0].fetch, &mut s, "access", &[], ok(json!({ "status": "ADMITTED" })))
-        .unwrap()
-        .unwrap());
+    let answer = bot.parse_fetch_for(target, rest[0].fetch, &mut s, "access", &[], ok(json!({ "status": "ADMITTED" })));
+    let value = now(finish(&mut bot, &mut s, target, "access", answer, &mut Files::default()).unwrap().unwrap());
     assert_eq!(
         value,
         crate::shapes::ContractValue::to_value(&crate::shapes::Access {
             kind: crate::shapes::AccessKind::Admitted,
             step: String::new(),
-            invite_failed: false
+            invite_failed: false,
+            session_end_reason: None,
+            terms_version: Some("1.3".into()),
         })
     );
 }
@@ -127,7 +178,8 @@ fn a_failed_read_fails_the_resource_as_a_typescript_throw_would() {
     let rest = bot.more_for(target);
     let reply = reply(500, json!({ "error": { "code": "X", "message": "down" } }));
     assert!(bot.parse_fetch_for(target, consents.fetch, &mut s, "access", &[], reply).unwrap().is_none());
-    let error = bot.parse_fetch_for(target, rest[0].fetch, &mut s, "access", &[], ok(json!({}))).unwrap_err();
+    let answer = bot.parse_fetch_for(target, rest[0].fetch, &mut s, "access", &[], ok(json!({})));
+    let error = finish(&mut bot, &mut s, target, "access", answer, &mut Files::default()).unwrap_err();
     assert!(
         matches!(error, exact_runner::DataError::Failed(exact_runner::failure::FailureCode::Error, _, ref m) if m == "down"),
         "{error:?}"
@@ -167,6 +219,44 @@ fn open_link_and_recheck_answer_now_and_a_broken_link_fails() {
 }
 
 #[test]
+fn entering_an_invite_accepts_the_web_link_the_old_link_and_the_code() {
+    for text in ["https://push.devcyjoon.tech/invite/abcd1234", "pushbot://invite/abcd1234", " abcd1234 "] {
+        let mut bot = PushBot::default();
+        let mut s = signed_in();
+        let entered = now(bot
+            .answer_for(Target::Mutation(0), &mut s, "enterInvite", &[exact_runner::Value::str(text)])
+            .unwrap());
+        assert_eq!(entered, crate::shapes::ContractValue::to_value(&crate::shapes::Done { ok: true }));
+        assert_eq!(s.get("invite"), Some("ABCD1234"), "{text}");
+    }
+}
+
+#[test]
+fn a_refused_invite_text_answers_not_ok_and_changes_no_secret() {
+    let mut bot = PushBot::default();
+    let mut s = signed_in();
+    let answer = now(bot
+        .answer_for(
+            Target::Mutation(0),
+            &mut s,
+            "enterInvite",
+            &[exact_runner::Value::str("https://x.dev/invite/ABCD1234")],
+        )
+        .unwrap());
+    assert_eq!(answer, crate::shapes::ContractValue::to_value(&crate::shapes::Done { ok: false }));
+    assert_eq!(s.get("invite"), None);
+}
+
+#[test]
+fn the_waiting_screen_reads_no_clipboard_and_has_no_paste_button() {
+    let gate = include_str!("../components/gate.contract");
+    let waiting = gate.split("component WaitingScreen").nth(1).expect("WaitingScreen");
+    let waiting = waiting.split("component AccessErrorScreen").next().unwrap();
+    assert!(!waiting.to_ascii_lowercase().contains("clipboard"), "{waiting}");
+    assert!(!waiting.to_ascii_lowercase().contains("paste"), "{waiting}");
+}
+
+#[test]
 fn set_time_offset_answers_done_and_refuses_an_offset_no_zone_has() {
     let mut bot = PushBot::default();
     let mut s = signed_in();
@@ -196,7 +286,7 @@ fn a_target_asked_again_while_its_first_call_is_out_answers_each_reply_in_turn()
     let newer = bot.more_for(target);
     assert_eq!((older.len(), newer.len()), (1, 1));
     assert_ne!(older[0].fetch, newer[0].fetch);
-    let terms = json!({ "terms": { "version": "1.2", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x" } });
+    let terms = json!({ "terms": { "version": "1.3", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x" } });
     assert!(bot
         .parse_fetch_for(target, first.fetch, &mut s, "access", &[], ok(terms.clone()))
         .unwrap()
@@ -241,14 +331,41 @@ fn a_native_runner_that_lets_the_first_call_go_answers_the_second_with_the_reply
         },
     ];
     bot.forgotten(&s, &still);
-    let terms = json!({ "terms": { "version": "1.2", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x" } });
+    let terms = json!({ "terms": { "version": "1.3", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x" } });
     assert!(bot.parse_fetch_for(target, second.fetch, &mut s, "access", &[], ok(terms)).unwrap().is_none());
-    let done = bot
-        .parse_fetch_for(target, newer[0].fetch, &mut s, "access", &[], ok(json!({ "status": "ADMITTED" })))
-        .unwrap();
+    let answer = bot.parse_fetch_for(target, newer[0].fetch, &mut s, "access", &[], ok(json!({ "status": "ADMITTED" })));
+    let done = finish(&mut bot, &mut s, target, "access", answer, &mut Files::default()).unwrap();
     assert!(matches!(done, Some(Answer::Now(_))));
     assert!(bot.parse_for(target, &mut s, "access", &[], ok(json!({}))).is_err());
     assert!(bot.parse_fetch_for(target, older[0].fetch, &mut s, "access", &[], ok(json!({}))).is_err());
+}
+
+#[test]
+fn the_social_buttons_follow_apple_and_google_brand_rules() {
+    let gate = include_str!("../components/gate.contract");
+    assert!(!gate.contains("ids.providers.apple.active"));
+    assert!(!gate.contains("getIdentityCapabilities"));
+    assert!(gate.contains("label=t(\"auth.signIn.google\")"));
+    assert!(gate.contains("bg=\"light-dark(#FFFFFF, #131314)\""));
+    assert!(gate.contains("fg=\"light-dark(#1F1F1F, #E3E3E3)\""));
+    assert!(gate.contains("borderColor=\"light-dark(#747775, #8E918F)\""));
+}
+
+#[test]
+fn the_phone_step_explains_identity_and_duplicate_signup_checks() {
+    let gate = include_str!("../components/gate.contract");
+    assert!(gate.contains("t(\"auth.phone.purpose\")"));
+}
+
+#[test]
+fn only_a_successful_contact_link_re_reads_access_after_the_code() {
+    let gate = include_str!("../components/gate.contract");
+    let after = gate.split("action afterVerify").nth(1).expect("afterVerify");
+    let body = after.split("action leave").next().unwrap();
+    assert_eq!(body.matches("sessionChanged()").count(), 1);
+    let (ok, failure) = body.split_once("else if r.kind").unwrap();
+    assert!(ok.contains("if contact\n            sessionChanged()"));
+    assert!(!failure.contains("sessionChanged()"));
 }
 
 #[test]
@@ -271,7 +388,7 @@ fn the_native_runner_calls_forgotten_once_per_let_go_and_the_newer_call_still_ta
     bot.forgotten(&s, std::slice::from_ref(&still));
     assert!(bot.parse_fetch_for(target, first.fetch, &mut s, "access", &[], ok(json!({}))).is_err());
     assert!(bot.parse_fetch_for(target, older[0].fetch, &mut s, "access", &[], ok(json!({}))).is_err());
-    let terms = json!({ "terms": { "version": "1.2", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x" } });
+    let terms = json!({ "terms": { "version": "1.3", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x" } });
     assert!(bot.parse_fetch_for(target, second.fetch, &mut s, "access", &[], ok(terms)).unwrap().is_none());
     assert_ne!(newer[0].fetch, first.fetch);
     assert!(bot

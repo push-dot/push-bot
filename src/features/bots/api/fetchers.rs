@@ -1,7 +1,7 @@
 use serde_json::{json, Value};
 
 use crate::app::steps::Fetch;
-use crate::features::bots::constants::POSTING_SEARCH_LIMIT;
+use crate::features::bots::constants::{AGENDA_PAGE_SIZE, POSTING_SEARCH_LIMIT};
 use crate::shared::infra::http::Method;
 use crate::shared::utils::constants::AI_TRANSFER_VERSION;
 use crate::shared::utils::text::encode_uri_component;
@@ -20,6 +20,14 @@ pub fn search_bots(query: &str) -> Fetch {
 
 pub fn get_bot(id: &str) -> Fetch {
     Fetch::new(Method::Get, bot_path(id))
+}
+
+pub fn get_routines(id: &str) -> Fetch {
+    Fetch::new(Method::Get, format!("{}/routines", bot_path(id)))
+}
+
+pub fn delete_routine(id: &str) -> Fetch {
+    Fetch::new(Method::Delete, format!("routines/{}", encode_uri_component(id)))
 }
 
 pub fn post_bot(posting_id: &str, color: &str) -> Fetch {
@@ -54,10 +62,37 @@ pub fn get_notice() -> Fetch {
     Fetch::new(Method::Get, "me/notice")
 }
 
-pub fn put_reference_consent() -> Fetch {
-    Fetch::new(Method::Put, "me/consents").body(json!({ "referenceData": true, "aiTransferVersion": AI_TRANSFER_VERSION }))
+pub fn put_consents(ai_transfer: bool) -> Fetch {
+    let mut body = json!({ "aiTransfer": ai_transfer });
+    if ai_transfer {
+        body["aiTransferVersion"] = json!(AI_TRANSFER_VERSION);
+    }
+    Fetch::new(Method::Put, "me/consents").body(body)
 }
 
 pub fn allow_read_files() -> Fetch {
     Fetch::new(Method::Patch, "me/settings").body(json!({ "allowAiReadMyFiles": true }))
+}
+
+pub fn get_agenda(tab: &str, cursor: &str) -> Fetch {
+    let mut fetch = Fetch::new(Method::Get, "me/agenda").query("tab", tab).query("limit", AGENDA_PAGE_SIZE);
+    if !cursor.is_empty() {
+        fetch = fetch.query("cursor", cursor);
+    }
+    fetch
+}
+
+pub fn post_task_status(id: &str, status: &str, revision: f64) -> Fetch {
+    Fetch::new(Method::Post, format!("me/tasks/{}/status", encode_uri_component(id))).body(json!({ "status": status, "expectedRevision": revision }))
+}
+
+pub fn post_suggestion_action(id: &str, action: &str) -> Fetch {
+    Fetch::new(Method::Post, format!("me/suggestions/{}/{}", encode_uri_component(id), action)).lenient()
+}
+
+pub fn post_suggestion_outcome(item_key: &str, outcome: &str, key: &str) -> Fetch {
+    Fetch::new(Method::Post, "me/suggestion-outcomes")
+        .header("Idempotency-Key", key)
+        .body(json!({ "itemKey": item_key, "outcome": outcome }))
+        .lenient()
 }

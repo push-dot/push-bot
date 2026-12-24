@@ -1,10 +1,12 @@
 use serde_json::Value as Json;
 
-use super::reducer::{empty_chat, reduce};
+use super::answer::{answered, no_answer, own_action, stopped};
+use super::reducer::{cancel_tools_for_card, empty_chat, reduce_with};
 use super::resume::IDLE;
 use super::sse::event_of;
 use crate::features::a2ui::{is_open_card, surface_of, CardInput};
-use crate::features::chat::types::{ChatAction, ChatItem, ChatState, Frame, Link, Run, StreamEvent};
+use crate::features::chat::constants::{REREAD_DELAYS_MS, REREAD_MAX_MS};
+use crate::features::chat::types::{ChatAction, ChatItem, ChatState, Frame, Link, Liveness, Run, StreamEvent};
 use crate::shared::api::contract::{Live, Turn};
 
 fn as_frame(turn: &Turn, event: &Json) -> Option<StreamEvent> {
@@ -19,11 +21,16 @@ fn is_live(turn: &Turn, live: Option<&Live>) -> bool {
 
 fn replay(s: ChatState, turn: &Turn, live: Option<&Live>) -> ChatState {
     let mut with_user = s;
-    if let Some(user) = turn.user.as_ref().filter(|u| !u.text.is_empty()) {
+    if let Some(user) = turn
+        .user
+        .as_ref()
+        .filter(|u| !u.text.is_empty() || u.attachments.iter().any(|a| a.unread_reason.is_some()))
+    {
         with_user.items.push(ChatItem::User {
             id: user.message_id.clone(),
             text: user.text.clone(),
             chips: None,
+            attachments: user.attachments.clone(),
         });
     }
     let events: Vec<&Json> = match live.filter(|_| is_live(turn, live)) {
@@ -44,11 +51,18 @@ fn replay(s: ChatState, turn: &Turn, live: Option<&Live>) -> ChatState {
         },
         ..with_user
     };
-    let streamed = events
+    let mut streamed = events
         .iter()
         .filter(|e| e.get("type").and_then(Json::as_str) != Some("status"))
         .filter_map(|e| as_frame(turn, e))
-        .fold(opened, |acc, ev| reduce(&acc, &ChatAction::Frame(ev)));
+        .fold(opened, |acc, ev| reduce_with(&acc, &ChatAction::Frame(ev), true));
+    if let Some(assistant) = turn.assistant.as_ref() {
+        for item in &mut streamed.items[user_count..] {
+            if let ChatItem::AgentText { message_id, .. } = item {
+                *message_id = Some(assistant.message_id.clone());
+            }
+        }
+    }
     let spoke = streamed.items[user_count..].iter().any(|i| matches!(i, ChatItem::AgentText { .. }));
     let mut played = streamed;
     if let Some(assistant) = turn.assistant.as_ref().filter(|a| !a.text.is_empty() && !spoke) {
@@ -57,8 +71,10 @@ fn replay(s: ChatState, turn: &Turn, live: Option<&Live>) -> ChatState {
             text: assistant.text.clone(),
             sources: None,
             undo: None,
+            message_id: Some(assistant.message_id.clone()),
         });
     }
+    mark_rejected_tools(turn, &mut played.items);
     let Some(assistant) = turn.assistant.as_ref() else { return played };
     if is_live(turn, live) || !matches!(played.link, Link::Open { .. }) {
         return played;
@@ -74,7 +90,7 @@ fn replay(s: ChatState, turn: &Turn, live: Option<&Live>) -> ChatState {
             sources: Some(assistant.sources.clone()),
         },
     };
-    reduce(&played, &ChatAction::Frame(done))
+    reduce_with(&played, &ChatAction::Frame(done), true)
 }
 
 fn resolved_status(status: &str) -> bool {
@@ -90,6 +106,24 @@ fn answer_status<'a>(turn: &'a Turn, card_id: &str) -> Option<&'a str> {
         return None;
     }
     answer.get("status")?.as_str()
+}
+
+fn mark_rejected_tools(turn: &Turn, items: &mut [ChatItem]) {
+    let cards: Vec<(usize, String, String)> = items
+        .iter()
+        .enumerate()
+        .filter_map(|(at, item)| match item {
+            ChatItem::ToolAction { card, .. } => Some((at, card.id.clone(), card.tool.clone())),
+            _ => None,
+        })
+        .collect();
+    for (_, id, _) in cards {
+        let rejected = answer_status(turn, &id).is_some_and(|status| status.eq_ignore_ascii_case("REJECTED"));
+        if rejected {
+            let updated = cancel_tools_for_card(items, &id);
+            items.clone_from_slice(&updated);
+        }
+    }
 }
 
 fn is_open(turn: &Turn, item: &ChatItem) -> bool {
@@ -126,15 +160,107 @@ fn waiting_run(turn: Option<&Turn>, items: &[ChatItem]) -> Run {
     }
 }
 
+fn running_turn(turn: &Turn) -> Run {
+    Run::Running {
+        started_at: crate::features::chat::types::date_ms(&turn.created_at),
+        status: None,
+        waiting_on: None,
+        after: turn.user.as_ref().map(|user| user.message_id.clone()),
+    }
+}
+
+fn pending(status: &str) -> bool {
+    status.eq_ignore_ascii_case("PENDING") || status.eq_ignore_ascii_case("RUNNING")
+}
+
+fn next_reread(previous: f64) -> f64 {
+    if previous <= 0.0 {
+        REREAD_DELAYS_MS[0]
+    } else if previous < REREAD_DELAYS_MS[1] {
+        REREAD_DELAYS_MS[1]
+    } else if previous < REREAD_DELAYS_MS[2] {
+        REREAD_DELAYS_MS[2]
+    } else {
+        REREAD_MAX_MS
+    }
+}
+
+fn apply_unanswered(items: &mut Vec<ChatItem>, turn: &Turn) {
+    let Some(at) = items.iter().rposition(|item| matches!(item, ChatItem::User { .. })) else {
+        return;
+    };
+    let from = at + 1;
+    if stopped(items, from) {
+        return;
+    }
+    if turn.status.eq_ignore_ascii_case("FAILED") {
+        if items
+            .iter()
+            .skip(from)
+            .any(|item| matches!(item, ChatItem::Error { error, .. } if own_action(error)))
+        {
+            return;
+        }
+        if let Some(ChatItem::Error { retry, retry_turn, .. }) = items.iter_mut().skip(from).rev().find(|item| matches!(item, ChatItem::Error { .. })) {
+            *retry = true;
+            *retry_turn = Some(turn.id.clone());
+            return;
+        }
+        items.push(no_answer(Some(&turn.id)));
+        return;
+    }
+    if !answered(items, from) {
+        items.push(no_answer(Some(&turn.id)));
+    }
+}
+
 pub fn restore_turns(turns: &[Turn], live: Option<&Live>) -> ChatState {
+    restore_turns_with(turns, live, 0.0, Liveness::default())
+}
+
+pub fn restore_turns_with(turns: &[Turn], live: Option<&Live>, previous_reread: f64, previous: Liveness) -> ChatState {
     let Some((newest, rest)) = turns.split_first() else { return empty_chat() };
     let earlier = rest.iter().rev().fold(empty_chat(), |acc, turn| replay(acc, turn, live));
     let earlier_count = earlier.items.len();
     let s = replay(earlier, newest, live);
+    let live_now = is_live(newest, live);
+    let is_pending = pending(&newest.status);
+    let mut run = waiting_run(Some(newest), &s.items[earlier_count..]);
+    let mut reread_ms = 0.0;
+    if live_now || is_pending {
+        run = running_turn(newest);
+    }
+    if is_pending && !live_now {
+        reread_ms = next_reread(previous_reread);
+    }
+    let mut items = s.items;
+    if !live_now && !is_pending {
+        apply_unanswered(&mut items, newest);
+    }
+    let mut liveness = Liveness {
+        turn: Some(newest.id.clone()),
+        reread_ms,
+        reread_key: previous.reread_key + if reread_ms > 0.0 { 1.0 } else { 0.0 },
+        reconnect_since: previous.reconnect_since,
+        stream_gone_turn: previous.stream_gone_turn.clone(),
+        ..Liveness::default()
+    };
+    if previous.slow && matches!(run, Run::Running { .. }) {
+        liveness.slow = true;
+        liveness.last_event_at = previous.last_event_at;
+        liveness.last_lost_read_at = previous.last_lost_read_at;
+        liveness.reread_ms = crate::features::chat::constants::ANSWER_LOST_MS;
+        liveness.reread_key = previous.reread_key + 1.0;
+    }
     ChatState {
-        run: waiting_run(Some(newest), &s.items[earlier_count..]),
-        items: s.items,
+        run,
+        items,
         link: Link::Closed,
+        reconnecting_banner: false,
+        reconnect_failures: 0,
+        reconnect_started_at: None,
+        language: s.language.clone(),
+        liveness,
     }
 }
 

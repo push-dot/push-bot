@@ -1,0 +1,124 @@
+use b1, b2, c1, h3, headerEdge from "../../../theme/tokens.contract"
+use DiffLineRow from "../../../shared/components/diff_line.contract"
+use SheetBody from "../../../shared/components/sheet_body.contract"
+
+shape DocVersionRow
+  id: string
+  number: number
+  note: string
+  createdAt: string
+  latest: bool
+
+shape DocVersionList
+  state: string
+  rows: DocVersionRow[]
+
+shape VersionDiffLine
+  sign: string
+  text: string
+
+shape VersionDiffView
+  state: string
+  fromNumber: number
+  toNumber: number
+  added: number
+  removed: number
+  lines: VersionDiffLine[]
+
+shape RestoreReply
+  ok: bool
+  error: string
+
+component DocVersions
+  props
+    id: string
+    open: action
+  resource list = docVersions(id) as shape DocVersionList
+  derive loaded = list.state != ""
+  derive fault = failed(list) and not loaded
+  action retry
+    refresh list
+  view
+    column flex=1 min-height=0 background-color="push.bg" color="push.t1"
+      if fault
+        column flex=1 align-items="center" justify-content="center" gap=8 padding="0 36px" role="alert" testId="versions-error"
+          text t("materials.versions.loadFailed") class=b2 color="push.t3" text-align="center"
+          button press=retry testId="versions-retry" padding="8px 16px" background-color="push.fill" border-radius=20
+            text t("common.retry") class=c1 font-weight=700
+      else if not loaded
+        column flex=1 align-items="center" justify-content="center" role="progressbar" testId="versions-loading"
+          progress aria-label=t("materials.versions.loading")
+      else if list.rows.length == 0
+        column flex=1 align-items="center" justify-content="center" padding="0 36px" testId="versions-empty"
+          text t("materials.versions.empty") class=b2 color="push.t3" text-align="center"
+      else
+        scroll hatch="edge-ground" flex=1 min-height=0 class=headerEdge
+          column padding="8px 0"
+            for v in list.rows key=v.id
+              button press=open(path("docVersionDiff", id, v.id)) testId=`version-${v.number}` min-height=64 padding="12px 20px" display="flex" flex-direction="column" align-items="flex-start" gap=4 text-align="left"
+                row gap=8 align-items="center"
+                  text t("materials.versions.row", number=v.number) class=b1 font-weight=700
+                  if v.latest
+                    text t("materials.versions.current") class=c1 color="push.acText"
+                if v.note != ""
+                  text v.note class=c1 color="push.t2" line-clamp=2
+                text v.createdAt class=c1 color="push.t3"
+
+component DocVersionCompare
+  props
+    id: string
+    versionId: string
+    open: action
+  resource diff = docVersionDiff(id, versionId) as shape VersionDiffView
+  derive loaded = diff.state != ""
+  derive fault = failed(diff) and not loaded
+  action retry
+    refresh diff
+  action restore
+    open(path("docRestore", id, versionId))
+  view
+    column flex=1 min-height=0 background-color="push.bg" color="push.t1"
+      if fault
+        column flex=1 align-items="center" justify-content="center" gap=8 padding="0 36px" role="alert" testId="diff-error"
+          text t("materials.versions.diffFailed") class=b2 color="push.t3" text-align="center"
+          button press=retry testId="diff-retry" padding="8px 16px" background-color="push.fill" border-radius=20
+            text t("common.retry") class=c1 font-weight=700
+      else if not loaded
+        column flex=1 align-items="center" justify-content="center" role="progressbar" testId="diff-loading"
+          progress aria-label=t("materials.versions.loading")
+      else
+        column flex=1 min-height=0
+          column gap=4 padding="16px 20px"
+            text t("materials.versions.diffRange", from=diff.fromNumber, to=diff.toNumber) class=b1 font-weight=700 testId="diff-range"
+            text t("materials.versions.diffCounts", added=diff.added, removed=diff.removed) class=c1 color="push.t3" testId="diff-counts"
+          if diff.lines.length == 0
+            column flex=1 align-items="center" justify-content="center" testId="diff-empty"
+              text t("materials.versions.diffEmpty") class=b2 color="push.t3"
+          else
+            scroll hatch="edge-ground" flex=1 min-height=0 class=headerEdge
+              column padding="0 0 96px"
+                for line, i in diff.lines key=i
+                  DiffLineRow(sign=line.sign, text=line.text, testId=`diff-line-${i}`, monospace=false)
+          button press=restore margin="12px 16px" min-height=56 background-color="push.ac" border-radius=28 testId="version-restore"
+            text t("materials.versions.restore") class=h3 color="push.onFill" text-align="center"
+
+component DocRestoreSheet
+  props
+    id: string
+    versionId: string
+    back: action
+    open: action
+  mutation restored as shape RestoreReply then afterRestore
+  derive failedRestore = match restored { case some(r) => not r.ok, case none => false }
+  derive errorText = match restored { case some(r) => r.error, case none => "" }
+  action restore
+    if not pending(restored)
+      send restored = restoreVersion(id, versionId)
+  action afterRestore
+    if match restored { case some(r) => r.ok, case none => false }
+      open(path("docView", "document", id))
+  view
+    SheetBody(title=t("materials.restore.title"), description="", titleId="restore-title", testId="restore-sheet", gap=14, page=false, scrollBody=true, scrollTitle=true, closeId="", close=back, actionLabel=t("materials.restore.confirm"), action=restore, actionId="restore-confirm", actionDisabled=pending(restored), secondaryLabel=t("common.cancel"), secondary=back, secondaryId="restore-cancel", secondaryDisabled=false, slimAction=false, actionTone="brand")
+      text t("materials.restore.body") class=b2 color="push.t2" text-align="center" testId="restore-body"
+      if failedRestore
+        text (errorText != "" ? errorText : t("materials.restore.failed")) class=c1 color="push.red" role="alert" text-align="center" testId="restore-error"

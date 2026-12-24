@@ -3,6 +3,7 @@ use serde_json::{json, Value as Json};
 
 use crate::features::my::{BillingLike, PlanKey};
 use crate::shared::api::errors::ApiFailure;
+use crate::shared::utils::catalog::catalog_text;
 
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct BillingSource {
@@ -17,13 +18,6 @@ pub enum PlanOrigin {
     Here,
     OtherAppStore,
     Elsewhere,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct OriginNotice {
-    pub title: &'static str,
-    pub body: &'static str,
-    pub manage: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -43,6 +37,8 @@ pub struct PlanCardView {
     pub buyable: bool,
     pub item_id: String,
     pub features: Vec<String>,
+    pub model_note: String,
+    pub model_note_after: f64,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -57,13 +53,6 @@ pub struct PlanView {
     pub manage_url: String,
     pub subscription_terms: Vec<String>,
     pub credits: CreditsView,
-}
-
-#[derive(Debug, Clone, PartialEq, Default)]
-pub struct StorePrice {
-    pub item_id: String,
-    pub title: String,
-    pub display_price: String,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -90,36 +79,53 @@ pub struct StoreItem {
     pub account: Option<String>,
 }
 
-const PLANS: [(PlanKey, &[&str]); 3] = [
-    (PlanKey::Ultra, &["PRO의 모든 혜택과 4배 사용량"]),
-    (PlanKey::Pro, &["무료 플랜의 모든 혜택", "무료 플랜의 15배 사용량", "Push Code 사용"]),
-    (PlanKey::Free, &["기본 사용량"]),
-];
+const PLANS: [PlanKey; 3] = [PlanKey::Ultra, PlanKey::Pro, PlanKey::Free];
 
-fn store_price<'a>(prices: &'a [StorePrice], item_id: &str) -> Option<&'a StorePrice> {
-    prices.iter().find(|p| p.item_id == item_id && !p.display_price.is_empty())
+fn fallback(item_id: &str) -> Option<&'static FallbackProduct> {
+    FALLBACK_PRODUCTS.iter().find(|p| p.item_id == item_id)
 }
 
-fn plan_price(key: PlanKey, prices: &[StorePrice]) -> (String, bool) {
+fn plan_price_in(language: &str, key: PlanKey) -> (String, bool) {
     match key {
-        PlanKey::Free => (PRICE_FREE.into(), false),
-        _ => store_price(prices, product_of(key)).map_or((PRICE_UNAVAILABLE.into(), true), |p| (format!("{}{PRICE_PER_MONTH}", p.display_price), false)),
+        PlanKey::Free => (catalog_text(language, "billing.free", &[]), false),
+        _ => {
+            let price = fallback(product_of(key)).map(|p| p.display_price).unwrap_or_default();
+            (format!("{price}{}", catalog_text(language, "billing.pricePerMonth", &[])), false)
+        }
     }
 }
 
-pub fn credits_view(prices: &[StorePrice]) -> CreditsView {
-    let price = store_price(prices, PRODUCT_TOPUP);
+fn plan_features_in(language: &str, key: PlanKey) -> (Vec<String>, String, f64) {
+    let (keys, credit): (&[&str], &str) = match key {
+        PlanKey::Ultra => (&["billing.features.proAll", "billing.features.proCredits"], "billing.features.proCredits"),
+        PlanKey::Pro => (
+            &["billing.features.freeAll", "billing.features.freeCredits", "billing.features.code"],
+            "billing.features.freeCredits",
+        ),
+        PlanKey::Free => (&["billing.features.basic"], ""),
+    };
+    let note_after = if credit.is_empty() { -1.0 } else { keys.len() as f64 - 1.0 };
+    let note = if credit.is_empty() {
+        String::new()
+    } else {
+        catalog_text(language, "billing.features.modelNote", &[])
+    };
+    (keys.iter().map(|key| catalog_text(language, key, &[])).collect(), note, note_after)
+}
+
+pub fn credits_view() -> CreditsView {
+    credits_view_in("ko")
+}
+
+pub fn credits_view_in(language: &str) -> CreditsView {
+    let fallback = fallback(PRODUCT_TOPUP).expect("a fallback for the credit pack");
+    let title = catalog_text(language, "billing.fallback.creditsTitle", &[]);
+    let vat = catalog_text(language, "billing.vatIncluded", &[]);
     CreditsView {
-        price_text: price.map_or(PRICE_UNAVAILABLE.into(), |p| {
-            if p.title.is_empty() {
-                p.display_price.clone()
-            } else {
-                format!("{} · {}", p.title, p.display_price)
-            }
-        }),
-        price_unavailable: price.is_none(),
-        buyable: price.is_some(),
-        terms: CREDIT_TERMS.iter().map(|t| t.to_string()).collect(),
+        price_text: format!("{title} · {}{vat}", fallback.display_price),
+        price_unavailable: false,
+        buyable: true,
+        terms: CREDIT_TERMS.iter().map(|key| catalog_text(language, key, &[])).collect(),
     }
 }
 
@@ -142,33 +148,17 @@ pub fn plan_origin(b: &BillingSource) -> PlanOrigin {
     }
 }
 
-pub fn origin_notice(origin: PlanOrigin) -> Option<OriginNotice> {
-    match origin {
-        PlanOrigin::OtherAppStore => Some(OriginNotice {
-            title: "Push 앱에서 구독 중이에요",
-            body: "플랜은 구독 관리에서 바꿀 수 있어요.",
-            manage: true,
-        }),
-        PlanOrigin::Elsewhere => Some(OriginNotice {
-            title: "Push에서 구독 중이에요",
-            body: "플랜은 구독한 곳에서 바꿀 수 있어요.",
-            manage: false,
-        }),
-        PlanOrigin::None | PlanOrigin::Here => None,
-    }
-}
-
 pub fn payments_open(b: &BillingLike) -> bool {
     b.payments_enabled != Some(false)
 }
 
-pub fn plan_badge(key: PlanKey, current: PlanKey) -> &'static str {
+fn plan_badge_in(language: &str, key: PlanKey, current: PlanKey) -> String {
     if key == current {
-        PLAN_CURRENT
+        catalog_text(language, "billing.current", &[])
     } else if key == PlanKey::Ultra {
-        PLAN_RECOMMENDED
+        catalog_text(language, "billing.recommended", &[])
     } else {
-        ""
+        String::new()
     }
 }
 
@@ -180,57 +170,81 @@ fn product_of(key: PlanKey) -> &'static str {
     }
 }
 
-pub fn plan_view(b: &BillingSource, prices: &[StorePrice]) -> PlanView {
+pub fn plan_view(b: &BillingSource) -> PlanView {
+    plan_view_in("ko", b)
+}
+
+fn origin_notice_in(language: &str, origin: PlanOrigin) -> Option<(String, String, bool)> {
+    match origin {
+        PlanOrigin::OtherAppStore => Some((
+            catalog_text(language, "billing.notice.appStoreTitle", &[]),
+            catalog_text(language, "billing.notice.appStoreBody", &[]),
+            true,
+        )),
+        PlanOrigin::Elsewhere => Some((
+            catalog_text(language, "billing.notice.pushTitle", &[]),
+            catalog_text(language, "billing.notice.pushBody", &[]),
+            false,
+        )),
+        PlanOrigin::None | PlanOrigin::Here => None,
+    }
+}
+
+pub fn plan_view_in(language: &str, b: &BillingSource) -> PlanView {
     let plan = plan_of(b);
-    let notice = origin_notice(plan_origin(b));
+    let notice = origin_notice_in(language, plan_origin(b));
     let cards: Vec<PlanCardView> = PLANS
         .iter()
-        .map(|(key, features)| {
-            let (price_text, price_unavailable) = plan_price(*key, prices);
+        .map(|key| {
+            let (price_text, price_unavailable) = plan_price_in(language, *key);
+            let (features, model_note, model_note_after) = plan_features_in(language, *key);
             PlanCardView {
                 key: *key,
                 price_text,
                 price_unavailable,
-                features: features.iter().map(|f| f.to_string()).collect(),
-                badge: plan_badge(*key, plan).into(),
+                features,
+                model_note,
+                model_note_after,
+                badge: plan_badge_in(language, *key, plan),
                 current: *key == plan,
-                buyable: notice.is_none() && *key != PlanKey::Free && *key != plan && store_price(prices, product_of(*key)).is_some(),
+                buyable: notice.is_none() && *key != PlanKey::Free && *key != plan,
                 item_id: product_of(*key).into(),
             }
         })
         .collect();
     PlanView {
-        header: PLAN_HEADER.into(),
+        header: catalog_text(language, "billing.planHeader", &[]),
         plan,
         open: payments_open(&b.billing),
         cards,
-        footer: match (notice, plan) {
+        footer: match (notice.as_ref(), plan) {
             (Some(_), _) => Footer::None,
             (None, PlanKey::Ultra) => Footer::UltraActive,
             (None, _) => Footer::Upgrade,
         },
-        notice_title: notice.map(|n| n.title).unwrap_or_default().into(),
-        notice_body: notice.map(|n| n.body).unwrap_or_default().into(),
-        manage_url: if notice.is_some_and(|n| n.manage) {
+        notice_title: notice.as_ref().map(|(title, _, _)| title.clone()).unwrap_or_default(),
+        notice_body: notice.as_ref().map(|(_, body, _)| body.clone()).unwrap_or_default(),
+        manage_url: if notice.as_ref().is_some_and(|(_, _, manage)| *manage) {
             MANAGE_SUBSCRIPTIONS_URL.into()
         } else {
             String::new()
         },
         subscription_terms: if notice.is_none() {
-            SUBSCRIPTION_TERMS.iter().map(|t| t.to_string()).collect()
+            SUBSCRIPTION_TERMS.iter().map(|key| catalog_text(language, key, &[])).collect()
         } else {
             vec![]
         },
-        credits: credits_view(prices),
+        credits: credits_view_in(language),
     }
 }
 
-pub fn verify_failure_text(failure: Option<&ApiFailure>) -> &'static str {
-    match failure.map(|f| f.code.as_str()) {
-        Some("PAYMENTS_DISABLED") => BILLING_CLOSED,
-        Some("CONFLICT") => BILLING_OTHER_ACCOUNT,
-        _ => BILLING_FAILED,
-    }
+pub fn verify_failure_text_in(language: &str, failure: Option<&ApiFailure>) -> String {
+    let key = match failure.map(|f| f.code.as_str()) {
+        Some("PAYMENTS_DISABLED") => "billing.closed",
+        Some("CONFLICT") => "billing.otherAccount",
+        _ => "billing.failed",
+    };
+    catalog_text(language, key, &[])
 }
 
 pub fn refusal_of(failure: Option<&ApiFailure>, item_id: &str) -> Refusal {
@@ -257,11 +271,11 @@ pub fn reflects(b: &BillingSource, item_id: &str) -> bool {
         && plan_of_product(item_id).is_some_and(|plan| b.billing.plan == Some(plan))
 }
 
-pub fn deferred_notice(item_id: &str, plan: &str) -> &'static str {
+pub fn deferred_notice_in(language: &str, item_id: &str, plan: &str) -> String {
     if item_id == PRODUCT_PRO && plan == "ULTRA" {
-        BILLING_DEFERRED_PRO
+        catalog_text(language, "billing.deferredPro", &[])
     } else {
-        ""
+        String::new()
     }
 }
 
@@ -287,29 +301,17 @@ mod tests {
 
     const PRO: Option<PlanKey> = Some(PlanKey::Pro);
 
-    fn price(item_id: &str, title: &str, display_price: &str) -> StorePrice {
-        StorePrice {
-            item_id: item_id.into(),
-            title: title.into(),
-            display_price: display_price.into(),
-        }
-    }
-
-    fn priced() -> Vec<StorePrice> {
-        vec![
-            price(PRODUCT_ULTRA, "ULTRA", "₩149,000"),
-            price(PRODUCT_PRO, "PRO", "₩44,000"),
-            price(PRODUCT_TOPUP, "크레딧 1,500", "₩14,000"),
-        ]
+    fn has_hangul(text: &str) -> bool {
+        text.chars().any(|c| ('\u{ac00}'..='\u{d7a3}').contains(&c))
     }
 
     #[test]
-    fn plan_prices_are_the_storekit_display_price_for_one_month() {
-        let v = plan_view(&billing(None, None, None), &priced());
+    fn plan_prices_are_the_built_in_display_price_for_one_month() {
+        let v = plan_view(&billing(None, None, None));
         let prices: Vec<&str> = v.cards.iter().map(|c| c.price_text.as_str()).collect();
-        assert_eq!(prices, ["₩149,000 / 1개월", "₩44,000 / 1개월", "무료"]);
+        assert_eq!(prices, ["₩149,000 / 1개월 (부가세 포함)", "₩44,000 / 1개월 (부가세 포함)", "무료"]);
         assert!(v.cards.iter().all(|c| !c.price_unavailable));
-        assert_eq!(v.credits.price_text, "크레딧 1,500 · ₩14,000");
+        assert_eq!(v.credits.price_text, "크레딧 1,500 · ₩14,000 (부가세 포함)");
         assert!(!v.credits.price_unavailable);
         assert!(v.credits.buyable);
         assert_eq!(v.subscription_terms.len(), SUBSCRIPTION_TERMS.len());
@@ -317,37 +319,78 @@ mod tests {
     }
 
     #[test]
-    fn without_a_storekit_price_the_item_says_so_and_cannot_be_bought() {
-        let v = plan_view(
-            &billing(None, None, None),
-            &[price(PRODUCT_PRO, "PRO", "₩44,000"), price(PRODUCT_ULTRA, "ULTRA", "")],
+    fn the_subscription_and_credit_terms_follow_the_app_language() {
+        let en = plan_view_in("en", &billing(None, None, None));
+        let en_lines: Vec<&str> = en.subscription_terms.iter().chain(&en.credits.terms).map(String::as_str).collect();
+        assert_eq!(en_lines.len(), 10);
+        assert!(en_lines.iter().all(|line| !has_hangul(line)), "{en_lines:?}");
+
+        let ko = plan_view_in("ko", &billing(None, None, None));
+        assert_eq!(
+            ko.subscription_terms,
+            [
+                "PRO와 ULTRA는 1개월 구독이에요. 해지하지 않으면 매달 같은 금액이 자동으로 결제돼요.",
+                "해지는 iPhone 설정 › Apple ID › 구독에서 할 수 있어요. 해지해도 결제한 기간이 끝날 때까지 쓸 수 있어요.",
+                "결제한 날부터 7일 안에 청약을 철회할 수 있어요. 다만 이미 쓴 사용량은 디지털 콘텐츠라서 철회할 수 없어요.",
+                "환불은 App Store나 support@push.devcyjoon.tech로 요청해 주세요.",
+                "미성년자가 법정대리인의 동의 없이 결제하면 본인이나 법정대리인이 결제를 취소할 수 있어요.",
+                "크레딧은 Bot이 일한 양에 따라 줄어요. 플랜마다 쓰는 AI 모델이 달라서 같은 크레딧으로 할 수 있는 대화 수는 달라질 수 있어요.",
+            ]
         );
+        assert_eq!(
+            ko.credits.terms,
+            [
+                "크레딧은 한 번만 결제하는 상품이에요. 사용 기한이 없고 플랜이 끝나도 남아 있어요.",
+                "결제한 날부터 7일 안에 쓰지 않은 크레딧은 철회할 수 있어요. 이미 쓴 크레딧은 철회할 수 없어요.",
+                "환불되면 그 결제로 받은 크레딧만큼 잔액에서 회수해요.",
+                "미성년자가 법정대리인의 동의 없이 결제하면 본인이나 법정대리인이 결제를 취소할 수 있어요.",
+            ]
+        );
+    }
+
+    #[test]
+    fn the_built_in_price_shows_and_the_item_can_be_bought() {
+        let v = plan_view(&billing(None, None, None));
         let ultra = &v.cards[0];
         assert_eq!(
             (ultra.price_text.as_str(), ultra.price_unavailable, ultra.buyable),
-            (PRICE_UNAVAILABLE, true, false)
+            ("₩149,000 / 1개월 (부가세 포함)", false, true)
         );
         assert!(v.cards[1].buyable);
         assert_eq!(
             (v.credits.price_text.as_str(), v.credits.price_unavailable, v.credits.buyable),
-            (PRICE_UNAVAILABLE, true, false)
+            ("크레딧 1,500 · ₩14,000 (부가세 포함)", false, true)
         );
-        let none = plan_view(&billing(None, None, None), &[]);
-        assert!(none.cards.iter().all(|c| !c.buyable));
-        assert_eq!(none.subscription_terms.len(), SUBSCRIPTION_TERMS.len());
+        let buyable: Vec<bool> = v.cards.iter().map(|c| c.buyable).collect();
+        assert_eq!(buyable, [true, true, false]);
+        assert_eq!(v.subscription_terms.len(), SUBSCRIPTION_TERMS.len());
     }
 
     #[test]
-    fn a_credit_price_without_a_title_is_the_price_alone() {
-        assert_eq!(credits_view(&[price(PRODUCT_TOPUP, "", "$9.99")]).price_text, "$9.99");
+    fn plan_prices_come_from_the_built_in_catalog() {
+        let v = plan_view(&billing(None, None, None));
+        let shown: Vec<&str> = v.cards.iter().map(|c| c.price_text.as_str()).collect();
+        assert_eq!(shown, ["₩149,000 / 1개월 (부가세 포함)", "₩44,000 / 1개월 (부가세 포함)", "무료"]);
+        assert_eq!(v.credits.price_text, "크레딧 1,500 · ₩14,000 (부가세 포함)");
+    }
+
+    #[test]
+    fn the_credit_price_is_the_built_in_catalog_price() {
+        assert_eq!(credits_view().price_text, "크레딧 1,500 · ₩14,000 (부가세 포함)");
+    }
+
+    #[test]
+    fn the_fallback_catalog_carries_the_credit_pack() {
+        let credit = fallback(PRODUCT_TOPUP).expect("credit fallback");
+        assert_eq!(credit.display_price, "₩14,000");
     }
 
     #[test]
     fn subscribed_elsewhere_drops_the_subscription_terms_but_keeps_the_credit_terms() {
-        let v = plan_view(&billing(PRO, Some("APP_STORE"), Some("app.push.mobile")), &priced());
+        let v = plan_view(&billing(PRO, Some("APP_STORE"), Some("app.push.mobile")));
         assert!(v.subscription_terms.is_empty());
         assert_eq!(v.credits.terms.len(), CREDIT_TERMS.len());
-        let here = plan_view(&billing(Some(PlanKey::Ultra), Some("APP_STORE"), Some(BOT_BUNDLE_ID)), &priced());
+        let here = plan_view(&billing(Some(PlanKey::Ultra), Some("APP_STORE"), Some(BOT_BUNDLE_ID)));
         assert_eq!(here.subscription_terms.len(), SUBSCRIPTION_TERMS.len());
         assert!(!here.cards[0].buyable);
     }
@@ -358,6 +401,7 @@ mod tests {
             status,
             code: code.into(),
             message: code.into(),
+            user_message: None,
             details: None,
         }
     }
@@ -382,15 +426,12 @@ mod tests {
             PlanOrigin::None
         );
         assert_eq!(plan_origin(&billing(None, Some("APP_STORE"), Some("app.push.mobile"))), PlanOrigin::None);
-        assert_eq!(
-            plan_view(&billing(None, Some("APP_STORE"), Some("app.push.mobile")), &priced()).footer,
-            Footer::Upgrade
-        );
+        assert_eq!(plan_view(&billing(None, Some("APP_STORE"), Some("app.push.mobile"))).footer, Footer::Upgrade);
     }
 
     #[test]
     fn free_pro_and_ultra_can_be_bought_ultra_is_recommended_the_foot_upgrades() {
-        let v = plan_view(&billing(None, None, None), &priced());
+        let v = plan_view(&billing(None, None, None));
         assert_eq!(v.plan, PlanKey::Free);
         let cards: Vec<(PlanKey, bool, &str, &str)> = v.cards.iter().map(|c| (c.key, c.buyable, c.badge.as_str(), c.item_id.as_str())).collect();
         assert_eq!(
@@ -403,15 +444,34 @@ mod tests {
         );
         assert_eq!(v.footer, Footer::Upgrade);
         assert!(v.open);
-        assert_eq!(v.header, PLAN_HEADER);
-        assert_eq!(v.cards[0].features, ["PRO의 모든 혜택과 4배 사용량"]);
-        assert_eq!(v.cards[1].features, ["무료 플랜의 모든 혜택", "무료 플랜의 15배 사용량", "Push Code 사용"]);
-        assert_eq!(v.cards[2].features, ["기본 사용량"]);
+        assert_eq!(v.header, catalog_text("ko", "billing.planHeader", &[]));
+        assert_eq!(v.cards[0].features, ["PRO의 모든 혜택", "PRO의 4배 월간 크레딧"]);
+        assert_eq!(v.cards[1].features, ["무료 플랜의 모든 혜택", "무료 플랜의 15배 월간 크레딧", "Push Code 사용"]);
+        assert_eq!(v.cards[2].features, ["기본 크레딧"]);
+    }
+
+    #[test]
+    fn paid_cards_carry_the_model_note_after_the_last_feature_in_both_languages() {
+        let ko = plan_view(&billing(None, None, None));
+        assert_eq!(ko.cards[0].model_note, "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요");
+        assert_eq!(ko.cards[0].model_note_after, 1.0);
+        assert_eq!(ko.cards[1].model_note, "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요");
+        assert_eq!(ko.cards[1].model_note_after, 2.0);
+        assert_eq!(ko.cards[2].model_note, "");
+        assert_eq!(ko.cards[2].model_note_after, -1.0);
+
+        let en = plan_view_in("en", &billing(None, None, None));
+        assert_eq!(en.cards[0].model_note, "A stronger AI model uses more credits per chat");
+        assert_eq!(en.cards[0].model_note_after, 1.0);
+        assert_eq!(en.cards[1].model_note, "A stronger AI model uses more credits per chat");
+        assert_eq!(en.cards[1].model_note_after, 2.0);
+        assert_eq!(en.cards[2].model_note, "");
+        assert_eq!(en.cards[2].model_note_after, -1.0);
     }
 
     #[test]
     fn ultra_the_current_card_is_not_a_buy_and_the_foot_says_ultra_is_in_use() {
-        let v = plan_view(&billing(Some(PlanKey::Ultra), Some("APP_STORE"), Some("app.push.bot")), &priced());
+        let v = plan_view(&billing(Some(PlanKey::Ultra), Some("APP_STORE"), Some("app.push.bot")));
         let card = |key| v.cards.iter().find(|c| c.key == key).unwrap().buyable;
         assert!(!card(PlanKey::Ultra));
         assert!(card(PlanKey::Pro));
@@ -421,7 +481,7 @@ mod tests {
 
     #[test]
     fn a_plan_from_the_push_apps_app_store_subscription_takes_the_buy_buttons_away_and_links_to_subscriptions() {
-        let v = plan_view(&billing(PRO, Some("APP_STORE"), Some("app.push.mobile")), &priced());
+        let v = plan_view(&billing(PRO, Some("APP_STORE"), Some("app.push.mobile")));
         assert!(v.cards.iter().all(|c| !c.buyable));
         assert_eq!(v.footer, Footer::None);
         assert_eq!(v.notice_title, "Push 앱에서 구독 중이에요");
@@ -430,7 +490,7 @@ mod tests {
 
     #[test]
     fn a_plan_bought_on_the_web_says_so_without_a_link() {
-        let v = plan_view(&billing(PRO, Some("STRIPE"), None), &priced());
+        let v = plan_view(&billing(PRO, Some("STRIPE"), None));
         assert_eq!(
             (v.footer, v.notice_title.as_str(), v.manage_url.as_str()),
             (Footer::None, "Push에서 구독 중이에요", "")
@@ -441,22 +501,31 @@ mod tests {
     fn closed_payments_keep_the_buttons_the_press_says_so() {
         let mut closed = billing(PRO, None, None);
         closed.billing.payments_enabled = Some(false);
-        assert!(!plan_view(&closed, &priced()).open);
+        assert!(!plan_view(&closed).open);
     }
 
     #[test]
     fn names_fo_mobiles_refusals_and_says_the_rest_failed() {
-        assert_eq!(verify_failure_text(Some(&refusal(503, "PAYMENTS_DISABLED"))), BILLING_CLOSED);
-        assert_eq!(verify_failure_text(Some(&refusal(409, "CONFLICT"))), BILLING_OTHER_ACCOUNT);
-        assert_eq!(verify_failure_text(Some(&refusal(400, "VALIDATION_ERROR"))), BILLING_FAILED);
-        assert_eq!(verify_failure_text(None), BILLING_FAILED);
+        assert_eq!(
+            verify_failure_text_in("ko", Some(&refusal(503, "PAYMENTS_DISABLED"))),
+            catalog_text("ko", "billing.closed", &[])
+        );
+        assert_eq!(
+            verify_failure_text_in("ko", Some(&refusal(409, "CONFLICT"))),
+            catalog_text("ko", "billing.otherAccount", &[])
+        );
+        assert_eq!(
+            verify_failure_text_in("ko", Some(&refusal(400, "VALIDATION_ERROR"))),
+            catalog_text("ko", "billing.failed", &[])
+        );
+        assert_eq!(verify_failure_text_in("ko", None), catalog_text("ko", "billing.failed", &[]));
     }
 
     #[test]
     fn a_downgrade_to_pro_from_ultra_starts_at_the_next_renewal() {
-        assert_eq!(deferred_notice(PRODUCT_PRO, "ULTRA"), BILLING_DEFERRED_PRO);
-        assert_eq!(deferred_notice(PRODUCT_PRO, "FREE"), "");
-        assert_eq!(deferred_notice(PRODUCT_ULTRA, "PRO"), "");
+        assert_eq!(deferred_notice_in("ko", PRODUCT_PRO, "ULTRA"), catalog_text("ko", "billing.deferredPro", &[]));
+        assert_eq!(deferred_notice_in("ko", PRODUCT_PRO, "FREE"), "");
+        assert_eq!(deferred_notice_in("ko", PRODUCT_ULTRA, "PRO"), "");
     }
 
     fn held() -> BillingSource {

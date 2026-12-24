@@ -3,26 +3,33 @@ use std::collections::HashMap;
 use exact_runner::{Store, Value};
 use serde_json::{json, Value as Json};
 
-use crate::app::flow::{data_of, Got, Need, Next, Reply};
+use crate::app::drafts::SaveDraft;
+use crate::app::flow::{data_of, Flow, Got, Need, Next, Reply};
 use crate::app::App;
-use crate::features::chat::{block_shape, keep_block_words, split_bot_text, split_user_text, Block};
+use crate::features::chat::{block_shape, keep_block_words, split_bot_text, split_user_text, Block, BlockKind, NEEDS_PERSON};
 use crate::features::code::api::{
-    action as read_action, action_approve_need, action_discard_need, actions as read_actions, active_stream, approve_need, discard_need, events as read_events,
-    get_actions_need, get_one, get_publish_need, message_stream, messages as read_messages, outcome_failure, pending_action, post_cancel, post_create,
-    publish as read_publish, publish_files, publish_totals, seq_text, session as read_session, sessions as read_sessions, ActionErrorWire, ActionWire,
-    AttachmentWire, EventWire, MessageWire, PublishErrorWire, PublishFileWire, PublishTotalsWire, PublishWire, SessionWire,
+    action as read_action, action_approve_need, action_discard_need, actions as read_actions, active_stream, approve_need, delete_need, discard_need,
+    events as read_events, get_actions_need, get_one, get_publish_need, message_stream, messages as read_messages, outcome_failure, pending_action,
+    post_cancel, post_create, publish as read_publish, publish_files, publish_totals, seq_text, session as read_session,
+    sessions_counted as read_sessions_counted, ActionErrorWire, ActionWire, AttachmentWire, EventWire, MessageWire, PublishErrorWire, PublishFileWire,
+    PublishTotalsWire, PublishWire, SessionWire,
 };
 use crate::features::code::constants::{
     ACTION_BRANCH_PROTECTED, ACTION_CHECKS_FAILING, ACTION_DISCARD_FAILED, ACTION_FAILED, ACTION_GITHUB_CALL_FAILED, ACTION_GITHUB_NOT_CONNECTED,
     ACTION_GITHUB_PERMISSION_REQUIRED, ACTION_GITHUB_REPO_NOT_ALLOWED, ACTION_NETWORK, ACTION_NOT_PENDING, ACTION_PR_NOT_FROM_SESSION, ACTION_PR_NOT_MERGEABLE,
-    ATTACHMENTS_REJECTED, ATTACHMENTS_TOO_BIG, ATTACHMENT_IN_USE_MESSAGE, BRANCH_PROTECTED, CHECKS_FAILING, GITHUB_CALL_FAILED, GITHUB_NOT_CONNECTED,
-    GITHUB_PERMISSION_REQUIRED, GITHUB_PUSH_FAILED, GITHUB_REPO_NOT_ALLOWED, MODEL_NOT_ALLOWED_MESSAGE, NO_PUBLISH, PR_NOT_FROM_SESSION, PR_NOT_MERGEABLE,
-    PUBLISH_DISCARD_FAILED, PUBLISH_GITHUB_NOT_CONNECTED, PUBLISH_NETWORK, PUBLISH_NOT_PENDING, PUBLISH_PUSH_FAILED, RESUME_DELAYS_MS, SEND_FAILED,
-    SESSIONS_FAILED, STREAM_LOST,
+    ATTACHMENTS_REJECTED, ATTACHMENTS_TOO_BIG, ATTACHMENT_IN_USE_MESSAGE, BRANCH_PROTECTED, CHECKS_FAILING, DELETE_FAILED, GITHUB_CALL_FAILED,
+    GITHUB_NOT_CONNECTED, GITHUB_PERMISSION_REQUIRED, GITHUB_PUSH_FAILED, GITHUB_REPO_NOT_ALLOWED, MODEL_NOT_ALLOWED_MESSAGE, NETWORK_BLOCKED_LINE, NO_PUBLISH,
+    PR_NOT_FROM_SESSION, PR_NOT_MERGEABLE, PUBLISH_DISCARD_FAILED, PUBLISH_GITHUB_NOT_CONNECTED, PUBLISH_NETWORK, PUBLISH_NOT_PENDING, PUBLISH_PUSH_FAILED,
+    SEND_FAILED, SESSIONS_FAILED, STREAM_LOST, STREAM_LOST_CODE,
 };
+use crate::features::code::utils::refusal_text;
 use crate::shapes::{self, ContractValue};
-use crate::shared::api::errors::ApiFailure;
+use crate::shared::api::errors::{failure_text, malformed_failure, ApiFailure};
+use crate::shared::infra::language::app_text;
+use crate::shared::utils::catalog::catalog_text;
+use crate::shared::utils::resume::next_resume_ms;
 use crate::shared::utils::text::split_paragraphs;
+use crate::shared::utils::time::Zone;
 
 #[derive(Debug, Clone, PartialEq)]
 struct Line {
@@ -65,14 +72,23 @@ fn plan_heading(body: &str) -> Option<String> {
 
 #[derive(Debug, Clone, PartialEq)]
 struct View {
+    language: String,
     loaded: bool,
     id: String,
     title: String,
     status: String,
+    deleted: bool,
     error: String,
+    error_code: String,
     error_attachment: String,
+    error_limit: String,
+    error_reason: String,
+    error_opens_at: String,
+    error_key_source: String,
     running: bool,
     note: String,
+    purchased_credits: bool,
+    stopping: bool,
     lines: Vec<Line>,
     live: String,
     seq: f64,
@@ -92,15 +108,32 @@ struct View {
 
 impl View {
     fn fresh(route: &str) -> View {
+        View::fresh_in("ko", route)
+    }
+
+    fn fresh_in(language: &str, route: &str) -> View {
         View {
+            language: language.into(),
             loaded: route == "new",
             id: String::new(),
-            title: if route == "new" { "새 세션".into() } else { String::new() },
+            title: if route == "new" {
+                catalog_text(language, "code.session.new", &[])
+            } else {
+                String::new()
+            },
             status: "idle".into(),
+            deleted: false,
             error: String::new(),
+            error_code: String::new(),
             error_attachment: String::new(),
+            error_limit: String::new(),
+            error_reason: String::new(),
+            error_opens_at: String::new(),
+            error_key_source: String::new(),
             running: false,
             note: String::new(),
+            purchased_credits: false,
+            stopping: false,
             lines: Vec::new(),
             live: String::new(),
             seq: 0.0,
@@ -129,10 +162,18 @@ impl View {
             id: self.id.clone(),
             title: self.title.clone(),
             status: self.status.clone(),
+            deleted: self.deleted,
             error: self.error.clone(),
+            error_code: self.error_code.clone(),
             error_attachment: self.error_attachment.clone(),
+            error_limit: self.error_limit.clone(),
+            error_reason: self.error_reason.clone(),
+            error_opens_at: self.error_opens_at.clone(),
+            error_key_source: self.error_key_source.clone(),
             running: self.running,
             note: self.note.clone(),
+            purchased_credits: self.purchased_credits,
+            stopping: self.stopping,
             lines: self
                 .lines
                 .iter()
@@ -142,7 +183,7 @@ impl View {
                     body: line.body.clone(),
                     blocks: line.blocks.iter().cloned().map(block_shape).collect(),
                     paragraphs: line.paragraphs.iter().map(|p| p.iter().cloned().map(block_shape).collect()).collect(),
-                    attachments: line.attachments.iter().map(attachment_shape).collect(),
+                    attachments: line.attachments.iter().map(|a| attachment_shape_in(&self.language, a)).collect(),
                     plan: line.plan,
                     plan_title: line.plan_title.clone(),
                 })
@@ -187,14 +228,21 @@ struct Slot {
     cancel: bool,
     terminal: bool,
     retries: usize,
+    reconnect_since: Option<f64>,
+    gone_once: bool,
+    reload: bool,
     publish_dirty: bool,
     actions_dirty: bool,
 }
 
 impl Slot {
     fn fresh(route: &str) -> Slot {
+        Slot::fresh_in("ko", route)
+    }
+
+    fn fresh_in(language: &str, route: &str) -> Slot {
         Slot {
-            view: View::fresh(route),
+            view: View::fresh_in(language, route),
             pending: None,
             pending_model: String::new(),
             pending_attachments: Vec::new(),
@@ -203,19 +251,69 @@ impl Slot {
             cancel: false,
             terminal: false,
             retries: 0,
+            reconnect_since: None,
+            gone_once: false,
+            reload: false,
             publish_dirty: false,
             actions_dirty: false,
         }
     }
 }
 
+fn consent_refusal(code: &str) -> bool {
+    matches!(code, "CONSENT_REQUIRED" | "AI_TRANSFER_UPDATE_REQUIRED")
+}
+
+fn clear_consent_send(slot: &mut Slot) {
+    if !slot.accepted && slot.view.lines.last().is_some_and(|line| line.id.starts_with("local-")) {
+        slot.view.lines.pop();
+    }
+    slot.pending = None;
+    slot.pending_model.clear();
+    slot.pending_attachments.clear();
+    slot.view.error.clear();
+    slot.view.error_code.clear();
+    slot.view.error_attachment.clear();
+    slot.view.running = false;
+    slot.view.loaded = true;
+    slot.view.link.clear();
+    slot.resume = false;
+    slot.reload = false;
+    slot.gone_once = false;
+    slot.retries = 0;
+    slot.reconnect_since = None;
+    slot.view.bump();
+}
+
 #[derive(Debug, Default)]
 pub struct Desk {
     sign_in: u64,
+    language: String,
     slots: HashMap<String, Slot>,
+    readings: HashMap<String, bool>,
 }
 
 impl Desk {
+    pub fn begin_reading(&mut self, id: &str) {
+        self.readings.insert(id.to_string(), false);
+    }
+
+    pub fn cancel_reading(&mut self, id: &str) -> bool {
+        self.readings.get_mut(id).map(|cancelled| *cancelled = true).is_some()
+    }
+
+    pub fn reading_cancelled(&self, id: &str) -> bool {
+        self.readings.get(id).copied().unwrap_or_default()
+    }
+
+    pub fn end_reading(&mut self, id: &str) {
+        self.readings.remove(id);
+    }
+
+    pub fn set_language(&mut self, language: &str) {
+        self.language = language.into();
+    }
+
     pub fn sync(&mut self, sign_in: u64) {
         if self.sign_in != sign_in {
             self.slots.clear();
@@ -224,7 +322,7 @@ impl Desk {
     }
 
     fn slot(&mut self, route: &str) -> &mut Slot {
-        self.slots.entry(route.to_string()).or_insert_with(|| Slot::fresh(route))
+        self.slots.entry(route.to_string()).or_insert_with(|| Slot::fresh_in(&self.language, route))
     }
 
     pub fn rename_slot(&mut self, from: &str, to: &str) {
@@ -236,6 +334,14 @@ impl Desk {
         };
         self.slots.insert(to.to_string(), slot);
     }
+
+    pub fn forget_session(&mut self, id: &str) {
+        if id.is_empty() {
+            return;
+        }
+        self.slots.remove(id);
+        self.slots.retain(|_, slot| slot.view.id != id);
+    }
 }
 
 fn answer(view: &View) -> Next {
@@ -244,14 +350,6 @@ fn answer(view: &View) -> Next {
 
 fn emit(view: &View) -> Next {
     Next::Emit(Reply::Answer(Ok(view.value())))
-}
-
-fn failure_text(failure: &ApiFailure, fallback: &str) -> String {
-    if failure.message.is_empty() {
-        fallback.to_string()
-    } else {
-        failure.message.clone()
-    }
 }
 
 fn title_of(text: &str) -> String {
@@ -290,18 +388,21 @@ fn is_attachment_failure(failure: &ApiFailure) -> bool {
     detail(failure, "field") == Some("attachments") || failure.code == "ATTACHMENT_IN_USE"
 }
 
-fn send_failure(failure: &ApiFailure) -> (String, String) {
+fn send_failure(language: &str, failure: &ApiFailure) -> (String, String) {
     let id = detail(failure, "id").unwrap_or_default().to_string();
     if detail(failure, "field") == Some("attachments") {
-        return (ATTACHMENTS_REJECTED.into(), id);
+        return (catalog_text(language, ATTACHMENTS_REJECTED, &[]), id);
     }
     if failure.code == "ATTACHMENT_IN_USE" {
-        return (ATTACHMENT_IN_USE_MESSAGE.into(), id);
+        return (catalog_text(language, ATTACHMENT_IN_USE_MESSAGE, &[]), id);
+    }
+    if failure.code == "CODE_UNAVAILABLE" {
+        return (catalog_text(language, "code.off", &[]), String::new());
     }
     if failure.status == 413 {
-        return (ATTACHMENTS_TOO_BIG.into(), String::new());
+        return (catalog_text(language, ATTACHMENTS_TOO_BIG, &[]), String::new());
     }
-    (failure_text(failure, SEND_FAILED), String::new())
+    (failure_text(language, failure, SEND_FAILED), String::new())
 }
 
 fn model_rejected_outcome(outcome: &exact_runner::Outcome) -> bool {
@@ -322,11 +423,11 @@ fn accept(slot: &mut Slot) {
     }
 }
 
-fn kind_label(kind: &str) -> String {
+fn kind_label(language: &str, kind: &str) -> String {
     match kind {
-        "image" => "이미지".into(),
+        "image" => catalog_text(language, "code.session.kind.image", &[]),
         "pdf" => "PDF".into(),
-        "text" => "텍스트".into(),
+        "text" => catalog_text(language, "code.session.kind.text", &[]),
         other => other.into(),
     }
 }
@@ -341,24 +442,28 @@ fn size_label(bytes: f64) -> String {
     }
 }
 
-fn attachment_shape(attachment: &AttachmentWire) -> shapes::CodeAttachment {
+fn attachment_shape_in(language: &str, attachment: &AttachmentWire) -> shapes::CodeAttachment {
     shapes::CodeAttachment {
         id: attachment.id.clone(),
         name: attachment.name.clone(),
-        kind: kind_label(&attachment.kind),
+        kind: kind_label(language, &attachment.kind),
         size: size_label(attachment.size_bytes),
+        notice: match attachment.original_removed_reason.as_deref() {
+            Some("RESIDENT_NUMBER") => catalog_text(language, "upload.originalRemoved", &[]),
+            _ => String::new(),
+        },
     }
 }
 
-fn note_of(kind: &str, text: &str, name: &str) -> String {
+fn note_of(language: &str, kind: &str, text: &str, name: &str) -> String {
     if !text.is_empty() {
         return text.to_string();
     }
     match kind {
-        "status" if name == "planning" => "계획을 세우는 중".into(),
-        "status" if name == "plugins" => "플러그인을 준비하는 중".into(),
-        "status" if name == "waiting_input" => "입력을 기다리고 있어요".into(),
-        "tool" if !name.is_empty() => format!("도구 {name}"),
+        "status" if name == "planning" => catalog_text(language, "code.session.note.planning", &[]),
+        "status" if name == "plugins" => catalog_text(language, "code.session.note.plugins", &[]),
+        "status" if name == "waiting_input" => catalog_text(language, "code.session.note.waiting", &[]),
+        "tool" if !name.is_empty() => catalog_text(language, "code.session.tool", &[("name", name)]),
         _ => String::new(),
     }
 }
@@ -371,6 +476,10 @@ enum Frame {
     Status {
         seq: f64,
         note: String,
+        purchased: bool,
+    },
+    NetworkBlocked {
+        seq: f64,
     },
     Tool {
         seq: f64,
@@ -392,32 +501,42 @@ enum Frame {
     },
     Done {
         seq: f64,
+        purchased: bool,
     },
     Error {
         seq: f64,
+        code: String,
         message: String,
+        user_message: String,
+        limit: String,
+        reason: String,
+        opens_at: Option<String>,
+        key_source: String,
     },
     Cancelled {
         seq: f64,
     },
 }
 
-fn frame_of(data: &str) -> Option<Frame> {
+fn frame_of(language: &str, data: &str) -> Option<Frame> {
     let v: Json = serde_json::from_str(data).ok()?;
     let kind = v.get("type").and_then(Json::as_str)?;
     let seq = v.get("seq").and_then(Json::as_f64).unwrap_or(0.0);
     let text = v.get("text").and_then(Json::as_str).unwrap_or_default();
     let name = v.get("name").and_then(Json::as_str).unwrap_or_default();
     let phase = v.get("phase").and_then(Json::as_str).unwrap_or_default();
+    let purchased = v.get("purchasedCredits").and_then(Json::as_bool).unwrap_or_default();
     Some(match kind {
         "token" => Frame::Token { seq, text: text.to_string() },
+        "status" if phase == "network_blocked" => Frame::NetworkBlocked { seq },
         "status" => Frame::Status {
             seq,
-            note: note_of("status", text, phase),
+            note: note_of(language, "status", text, phase),
+            purchased,
         },
         "tool" => Frame::Tool {
             seq,
-            note: note_of("tool", text, name),
+            note: note_of(language, "tool", text, name),
         },
         "diff" => Frame::Diff {
             seq,
@@ -439,22 +558,63 @@ fn frame_of(data: &str) -> Option<Frame> {
             seq,
             action: pending_action(&v)?,
         },
-        "done" => Frame::Done { seq },
-        "error" => Frame::Error {
-            seq,
-            message: v
-                .get("message")
-                .and_then(Json::as_str)
-                .or_else(|| v.get("error").and_then(|e| e.get("message")).and_then(Json::as_str))
-                .unwrap_or(SEND_FAILED)
-                .to_string(),
-        },
+        "done" => Frame::Done { seq, purchased },
+        "error" => {
+            let error = v.get("error").filter(|e| e.is_object());
+            let details = v.get("details").or_else(|| error.and_then(|e| e.get("details"))).filter(|d| d.is_object());
+            Frame::Error {
+                seq,
+                code: v
+                    .get("code")
+                    .and_then(Json::as_str)
+                    .or_else(|| error.and_then(|e| e.get("code")).and_then(Json::as_str))
+                    .unwrap_or_default()
+                    .to_string(),
+                message: v
+                    .get("message")
+                    .and_then(Json::as_str)
+                    .or_else(|| error.and_then(|e| e.get("message")).and_then(Json::as_str))
+                    .map_or_else(|| catalog_text(language, SEND_FAILED, &[]), str::to_string),
+                user_message: v
+                    .get("userMessage")
+                    .and_then(Json::as_str)
+                    .or_else(|| error.and_then(|e| e.get("userMessage")).and_then(Json::as_str))
+                    .unwrap_or_default()
+                    .to_string(),
+                limit: details.and_then(|d| d.get("limit")).and_then(Json::as_str).unwrap_or_default().to_string(),
+                reason: details.and_then(|d| d.get("reason")).and_then(Json::as_str).unwrap_or_default().to_string(),
+                opens_at: details
+                    .and_then(|d| d.get("opensAt"))
+                    .and_then(Json::as_str)
+                    .map(str::to_string)
+                    .filter(|at| !at.is_empty()),
+                key_source: details.and_then(|d| d.get("keySource")).and_then(Json::as_str).unwrap_or_default().to_string(),
+            }
+        }
         "cancelled" => Frame::Cancelled { seq },
         _ => return None,
     })
 }
 
-fn apply_saved(view: &mut View, messages: Vec<MessageWire>, events: Vec<EventWire>) {
+fn push_network_blocked(language: &str, lines: &mut Vec<Line>, seq: f64) {
+    let id = format!("network-blocked-{}", seq_text(seq));
+    if lines.iter().any(|line| line.id == id) {
+        return;
+    }
+    let body = catalog_text(language, NETWORK_BLOCKED_LINE, &[]);
+    lines.push(Line {
+        id,
+        role: "assistant".into(),
+        body: body.clone(),
+        blocks: md_blocks(&body),
+        paragraphs: Vec::new(),
+        attachments: Vec::new(),
+        plan: false,
+        plan_title: String::new(),
+    });
+}
+
+fn apply_saved(language: &str, now: f64, zone: Zone, view: &mut View, messages: Vec<MessageWire>, events: Vec<EventWire>) {
     let from_bot_plan = view.from_bot_plan;
     let mut first_user = true;
     view.lines = messages
@@ -489,15 +649,51 @@ fn apply_saved(view: &mut View, messages: Vec<MessageWire>, events: Vec<EventWir
         .collect();
     view.live.clear();
     view.seq = 0.0;
+    let mut next_run = false;
+    let mut done = false;
     for event in events {
+        done = event.kind == "done";
+        if next_run {
+            view.live.clear();
+            view.error.clear();
+            view.error_code.clear();
+            view.error_limit.clear();
+            view.error_reason.clear();
+            view.error_opens_at.clear();
+            view.error_key_source.clear();
+            view.purchased_credits = false;
+            next_run = false;
+        }
         view.seq = view.seq.max(event.seq);
-        if event.kind == "token" {
+        if event.kind == "status" && event.phase == "network_blocked" {
+            push_network_blocked(language, &mut view.lines, event.seq);
+        } else if event.kind == "token" {
             view.live.push_str(&event.text);
         } else if (event.kind == "status" || event.kind == "tool") && !event.text.is_empty() {
             view.note = event.text;
         }
+        if event.purchased_credits && (event.kind == "status" || event.kind == "done") {
+            view.purchased_credits = true;
+        }
+        if event.kind == "error" && event.error_code == "CODE_LIMIT_REACHED" {
+            view.error_code = event.error_code.clone();
+            view.error_limit = event.error_limit.clone();
+            view.error_reason = event.error_reason.clone();
+            view.error_opens_at = event.error_opens_at.clone().unwrap_or_default();
+            view.error_key_source = event.error_key_source.clone();
+            view.error = refusal_text(language, &event.error_reason, &event.error_limit, event.error_opens_at.as_deref(), now, zone);
+        }
+        if event.kind == "done" || event.kind == "error" || event.kind == "cancelled" {
+            next_run = true;
+        }
     }
-    if view.lines.last().is_some_and(|line| line.role == "assistant" && line.body == view.live) {
+    let bare = |text: &str| text.split_whitespace().collect::<String>();
+    if next_run
+        && view
+            .lines
+            .last()
+            .is_some_and(|line| line.role == "assistant" && (done || bare(&line.body) == bare(&view.live)))
+    {
         view.live.clear();
     }
 }
@@ -522,7 +718,7 @@ fn fold_live(view: &mut View) {
     });
 }
 
-fn apply_frame(view: &mut View, frame: Frame) -> bool {
+fn apply_frame(language: &str, now: f64, zone: Zone, view: &mut View, frame: Frame) -> bool {
     match frame {
         Frame::Token { seq, text } => {
             view.seq = view.seq.max(seq);
@@ -530,11 +726,28 @@ fn apply_frame(view: &mut View, frame: Frame) -> bool {
             view.running = true;
             false
         }
-        Frame::Status { seq, note } | Frame::Tool { seq, note } | Frame::Diff { seq, note } => {
+        Frame::Status { seq, note, purchased } => {
             view.seq = view.seq.max(seq);
             if !note.is_empty() {
                 view.note = note;
             }
+            if purchased {
+                view.purchased_credits = true;
+            }
+            view.running = true;
+            false
+        }
+        Frame::Tool { seq, note } | Frame::Diff { seq, note } => {
+            view.seq = view.seq.max(seq);
+            if !note.is_empty() {
+                view.note = note;
+            }
+            view.running = true;
+            false
+        }
+        Frame::NetworkBlocked { seq } => {
+            view.seq = view.seq.max(seq);
+            push_network_blocked(language, &mut view.lines, seq);
             view.running = true;
             false
         }
@@ -564,20 +777,43 @@ fn apply_frame(view: &mut View, frame: Frame) -> bool {
             view.running = true;
             false
         }
-        Frame::Done { seq } => {
+        Frame::Done { seq, purchased } => {
             view.seq = view.seq.max(seq);
             fold_live(view);
             view.running = false;
-            view.status = "completed".into();
+            view.status = "succeeded".into();
             view.note.clear();
             view.link.clear();
+            if purchased {
+                view.purchased_credits = true;
+            }
             true
         }
-        Frame::Error { seq, message } => {
+        Frame::Error {
+            seq,
+            code,
+            message,
+            user_message,
+            limit,
+            reason,
+            opens_at,
+            key_source,
+        } => {
             view.seq = view.seq.max(seq);
             view.running = false;
             view.status = "failed".into();
-            view.error = message;
+            view.error_code = code;
+            view.error_limit = limit;
+            view.error_reason = reason;
+            view.error_opens_at = opens_at.clone().unwrap_or_default();
+            view.error_key_source = key_source;
+            view.error = if view.error_code == "CODE_LIMIT_REACHED" {
+                refusal_text(language, &view.error_reason, &view.error_limit, opens_at.as_deref(), now, zone)
+            } else if view.error_code == NEEDS_PERSON {
+                user_message
+            } else {
+                message
+            };
             view.link.clear();
             true
         }
@@ -585,7 +821,7 @@ fn apply_frame(view: &mut View, frame: Frame) -> bool {
             view.seq = view.seq.max(seq);
             fold_live(view);
             view.running = false;
-            view.status = "idle".into();
+            view.status = "cancelled".into();
             view.note.clear();
             view.link.clear();
             true
@@ -651,6 +887,7 @@ enum Step {
 pub struct Thread {
     route: String,
     at: Step,
+    following: bool,
 }
 
 impl Thread {
@@ -658,6 +895,7 @@ impl Thread {
         Thread {
             route: route.into(),
             at: Step::Start,
+            following: false,
         }
     }
 
@@ -692,13 +930,15 @@ impl Thread {
     }
 
     fn follow(&mut self, app: &mut App, token: Option<&str>) -> Next {
+        self.following = true;
         let slot = app.code().slot(&self.route);
         let id = slot.view.id.clone();
         slot.resume = false;
+        slot.reload = false;
         slot.view.link.clear();
         slot.view.running = true;
         if id.is_empty() {
-            slot.view.error = SEND_FAILED.into();
+            slot.view.error = catalog_text(&slot.view.language, SEND_FAILED, &[]);
             slot.view.running = false;
             return self.done(app);
         }
@@ -707,13 +947,26 @@ impl Thread {
     }
 
     fn begin_send(&mut self, app: &mut App, store: &Store, token: Option<&str>, text: String) -> Next {
+        self.following = false;
+        let default_title = app_text(app, "code.session.new", &[]);
         let slot = app.code().slot(&self.route);
         slot.terminal = false;
         slot.cancel = false;
         slot.retries = 0;
+        slot.reconnect_since = None;
+        slot.gone_once = false;
+        slot.reload = false;
         slot.view.error.clear();
+        slot.view.error_code.clear();
+        slot.view.error_limit.clear();
+        slot.view.error_reason.clear();
+        slot.view.error_opens_at.clear();
+        slot.view.error_key_source.clear();
         slot.view.model_rejected = false;
         slot.view.publish_error.clear();
+        slot.view.purchased_credits = false;
+        slot.view.stopping = false;
+        slot.view.status.clear();
         slot.publish_dirty = false;
         slot.actions_dirty = false;
         slot.view.running = true;
@@ -731,7 +984,7 @@ impl Thread {
         self.open_stream(message_stream(app, &id, &body, token))
     }
 
-    fn lost(&mut self, app: &mut App) -> Next {
+    fn retry(&mut self, app: &mut App, now: f64, reload: bool) -> Next {
         let route = self.route.clone();
         let stop = {
             let slot = app.code().slot(&route);
@@ -739,43 +992,82 @@ impl Thread {
         };
         if stop {
             let slot = app.code().slot(&route);
+            slot.resume = false;
+            slot.reload = false;
             slot.view.running = false;
             slot.view.link.clear();
             return self.done(app);
         }
         let slot = app.code().slot(&route);
-        slot.retries += 1;
-        let delay = RESUME_DELAYS_MS.get(slot.retries - 1).copied();
-        if let Some(delay) = delay {
-            slot.resume = true;
-            slot.view.running = true;
-            slot.view.link = "resume".into();
-            slot.view.delay_ms = delay;
+        let since = slot.reconnect_since.unwrap_or(now);
+        let Some(delay) = next_resume_ms(slot.retries, (now - since).max(0.0)) else {
+            slot.resume = false;
+            slot.reload = false;
+            slot.retries = 0;
+            slot.reconnect_since = None;
+            slot.gone_once = false;
+            slot.view.running = false;
+            slot.view.link.clear();
+            slot.view.error_code = STREAM_LOST_CODE.into();
+            slot.view.error = catalog_text(&slot.view.language, STREAM_LOST, &[]);
             slot.view.bump();
             return answer(&slot.view.clone());
-        }
-        slot.view.running = false;
-        slot.view.link.clear();
-        slot.view.error = STREAM_LOST.into();
+        };
+        slot.retries += 1;
+        slot.reconnect_since = Some(since);
+        slot.resume = true;
+        slot.reload = reload;
+        slot.view.running = true;
+        slot.view.link = "resume".into();
+        slot.view.delay_ms = delay;
         slot.view.bump();
         answer(&slot.view.clone())
     }
 
-    fn fail_send(&mut self, app: &mut App, message: String) -> Next {
+    fn lost(&mut self, app: &mut App, now: f64) -> Next {
+        self.retry(app, now, false)
+    }
+
+    fn retry_load(&mut self, app: &mut App, now: f64) -> Next {
+        self.retry(app, now, true)
+    }
+
+    fn fail_send(&mut self, app: &mut App, code: &str, message: String, user_message: Option<String>) -> Next {
         let slot = app.code().slot(&self.route);
-        slot.view.error = message;
+        if consent_refusal(code) {
+            clear_consent_send(slot);
+            return self.done(app);
+        }
+        slot.view.error_code = code.into();
+        slot.view.error_limit.clear();
+        slot.view.error_reason.clear();
+        slot.view.error_opens_at.clear();
+        slot.view.error_key_source.clear();
+        slot.view.error = if code == NEEDS_PERSON { user_message.unwrap_or_default() } else { message };
         slot.view.running = false;
+        slot.view.stopping = false;
         slot.view.loaded = true;
         slot.view.link.clear();
         slot.view.bump();
         self.done(app)
     }
 
-    fn finish_open(&mut self, app: &mut App) -> Next {
-        if app.code().slot(&self.route).view.running {
+    fn finish_open(&mut self, app: &mut App, now: f64) -> Next {
+        let (running, gone_once) = {
+            let slot = app.code().slot(&self.route);
+            (slot.view.running, slot.gone_once)
+        };
+        if running {
+            if gone_once {
+                return self.lost(app, now);
+            }
             return self.token(Then::Follow);
         }
         let slot = app.code().slot(&self.route);
+        slot.gone_once = false;
+        slot.reload = false;
+        slot.reconnect_since = None;
+        slot.retries = 0;
         fold_live(&mut slot.view);
         slot.view.live.clear();
         slot.view.running = false;
@@ -791,7 +1083,7 @@ impl Thread {
 }
 
 impl crate::app::flow::Flow for Thread {
-    fn step(&mut self, app: &mut App, store: &mut Store, _now: f64, got: Got) -> Next {
+    fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Next {
         let route = self.route.clone();
         match (std::mem::replace(&mut self.at, Step::Start), got) {
             (Step::Start, _) => {
@@ -800,6 +1092,12 @@ impl crate::app::flow::Flow for Thread {
                     return self.token(Then::Send(text));
                 }
                 if slot.resume && !slot.view.id.is_empty() {
+                    if slot.reload {
+                        slot.resume = false;
+                        slot.reload = false;
+                        let id = slot.view.id.clone();
+                        return self.load(&id);
+                    }
                     return self.token(Then::Follow);
                 }
                 if route == "new" && slot.view.id.is_empty() {
@@ -816,13 +1114,14 @@ impl crate::app::flow::Flow for Thread {
             (Step::Creating, Got::Api(result)) => match data_of(Got::Api(result)) {
                 Ok(Some(body)) => match read_session(&body) {
                     Some(session) => {
+                        let default_title = app_text(app, "code.session.new", &[]);
                         let (cancel, session_id) = {
                             let slot = app.code().slot(&route);
                             slot.view.id = session.id.clone();
-                            if slot.view.title.is_empty() || slot.view.title == "새 세션" {
+                            if slot.view.title.is_empty() || slot.view.title == default_title {
                                 slot.view.title = session.title.clone();
                             }
-                            slot.view.status = session.status.clone();
+                            slot.view.status = session.outcome.clone().unwrap_or_else(|| session.status.clone());
                             slot.view.model = session.model.clone().unwrap_or_default();
                             slot.view.loaded = true;
                             accept(slot);
@@ -835,21 +1134,22 @@ impl crate::app::flow::Flow for Thread {
                         }
                         self.token(Then::Follow)
                     }
-                    None => self.fail_send(app, SEND_FAILED.into()),
+                    None => self.fail_send(app, "", app_text(app, SEND_FAILED, &[]), None),
                 },
-                Ok(None) => self.fail_send(app, SEND_FAILED.into()),
+                Ok(None) => self.fail_send(app, "", app_text(app, SEND_FAILED, &[]), None),
                 Err(failure) => {
                     if is_attachment_failure(&failure) || failure.status == 413 {
-                        let (message, id) = send_failure(&failure);
+                        let (message, id) = send_failure(&app.language, &failure);
                         let slot = app.code().slot(&route);
                         slot.view.error_attachment = id;
-                        self.fail_send(app, message)
+                        self.fail_send(app, "", message, None)
                     } else if model_rejection(&failure.code) {
+                        let message = app_text(app, MODEL_NOT_ALLOWED_MESSAGE, &[]);
                         let slot = app.code().slot(&route);
                         slot.view.model_rejected = true;
-                        self.fail_send(app, MODEL_NOT_ALLOWED_MESSAGE.into())
+                        self.fail_send(app, "", message, None)
                     } else {
-                        self.fail_send(app, failure_text(&failure, SEND_FAILED))
+                        self.fail_send(app, &failure.code, send_failure(&app.language, &failure).0, failure.user_message.clone())
                     }
                 }
             },
@@ -858,14 +1158,22 @@ impl crate::app::flow::Flow for Thread {
                     let session = read_session(&body);
                     let messages = read_messages(&body);
                     let events = read_events(&body);
+                    let zone = app.time_zone(store);
                     let running = {
                         let slot = app.code().slot(&route);
                         if let Some(session) = session.as_ref() {
                             fill_session(&mut slot.view, session);
                         }
-                        apply_saved(&mut slot.view, messages, events);
-                        slot.view.loaded = true;
+                        let language = slot.view.language.clone();
                         slot.view.error.clear();
+                        slot.view.error_code.clear();
+                        slot.view.error_limit.clear();
+                        slot.view.error_reason.clear();
+                        slot.view.error_opens_at.clear();
+                        slot.view.error_key_source.clear();
+                        apply_saved(&language, now, zone, &mut slot.view, messages, events);
+                        slot.view.loaded = true;
+                        slot.view.deleted = false;
                         slot.view.status == "running"
                     };
                     self.adopt_session_route(app);
@@ -891,18 +1199,42 @@ impl crate::app::flow::Flow for Thread {
                 Ok(None) => {
                     let slot = app.code().slot(&route);
                     slot.view.loaded = true;
-                    slot.view.error = SESSIONS_FAILED.into();
+                    slot.view.error = catalog_text(&slot.view.language, SESSIONS_FAILED, &[]);
                     self.done(app)
                 }
                 Err(failure) => {
-                    let slot = app.code().slot(&route);
-                    slot.view.loaded = true;
-                    slot.view.plan_gate = failure.code == "CODE_PLAN_REQUIRED";
-                    slot.view.error = if slot.view.plan_gate {
-                        String::new()
-                    } else {
-                        failure_text(&failure, SESSIONS_FAILED)
+                    let retry = {
+                        let slot = app.code().slot(&route);
+                        slot.view.loaded = true;
+                        if failure.status == 404 {
+                            slot.resume = false;
+                            slot.reload = false;
+                            slot.gone_once = false;
+                            slot.reconnect_since = None;
+                            slot.retries = 0;
+                            slot.view.deleted = true;
+                            slot.view.error.clear();
+                            slot.view.error_code.clear();
+                            slot.view.plan_gate = false;
+                            slot.view.running = false;
+                            slot.view.link.clear();
+                            slot.view.note.clear();
+                            false
+                        } else if slot.gone_once {
+                            true
+                        } else {
+                            slot.view.plan_gate = failure.code == "CODE_PLAN_REQUIRED";
+                            slot.view.error = if slot.view.plan_gate {
+                                String::new()
+                            } else {
+                                failure_text(&slot.view.language, &failure, SESSIONS_FAILED)
+                            };
+                            false
+                        }
                     };
+                    if retry {
+                        return self.retry_load(app, now);
+                    }
                     self.done(app)
                 }
             },
@@ -919,7 +1251,7 @@ impl crate::app::flow::Flow for Thread {
                             self.at = Step::Actions(AfterActions::Open);
                             return get_actions_need(&id);
                         }
-                        self.finish_open(app)
+                        self.finish_open(app, now)
                     }
                     AfterPublish::Stream => {
                         let (id, dirty) = {
@@ -946,7 +1278,7 @@ impl crate::app::flow::Flow for Thread {
                     slot.view.bump();
                 }
                 match after {
-                    AfterActions::Open => self.finish_open(app),
+                    AfterActions::Open => self.finish_open(app, now),
                     AfterActions::Stream => {
                         let slot = app.code().slot(&route);
                         slot.view.running = false;
@@ -961,9 +1293,10 @@ impl crate::app::flow::Flow for Thread {
                     app.code().slot(&route).view.running = false;
                     return self.show(app);
                 }
-                if let Some(frame) = frame_of(&message.data) {
+                if let Some(frame) = frame_of(&app.language, &message.data) {
                     let pending = matches!(&frame, Frame::PublishPending { .. });
                     let action_pending = matches!(&frame, Frame::ActionPending { .. });
+                    let zone = app.time_zone(store);
                     let slot = app.code().slot(&route);
                     if pending {
                         slot.publish_dirty = true;
@@ -972,7 +1305,12 @@ impl crate::app::flow::Flow for Thread {
                         slot.actions_dirty = true;
                     }
                     accept(slot);
-                    slot.terminal = apply_frame(&mut slot.view, frame);
+                    slot.retries = 0;
+                    slot.reconnect_since = None;
+                    slot.gone_once = false;
+                    slot.reload = false;
+                    let language = slot.view.language.clone();
+                    slot.terminal = apply_frame(&language, now, zone, &mut slot.view, frame);
                 }
                 self.at = Step::Streaming;
                 self.show(app)
@@ -980,7 +1318,8 @@ impl crate::app::flow::Flow for Thread {
             (Step::Cancelling, _) => {
                 let slot = app.code().slot(&route);
                 slot.view.running = false;
-                slot.view.status = "idle".into();
+                slot.view.stopping = false;
+                slot.view.status = "cancelled".into();
                 slot.view.link.clear();
                 self.done(app)
             }
@@ -1003,10 +1342,14 @@ impl crate::app::flow::Flow for Thread {
                     return self.done(app);
                 }
                 if let Some(failure) = outcome_failure(&outcome) {
+                    if consent_refusal(&failure.code) && !slot.accepted {
+                        let message = failure_text(&slot.view.language, &failure, SEND_FAILED);
+                        return self.fail_send(app, &failure.code, message, failure.user_message.clone());
+                    }
                     if is_attachment_failure(&failure) || failure.status == 413 {
-                        let (message, id) = send_failure(&failure);
+                        let (message, id) = send_failure(&slot.view.language, &failure);
                         slot.view.error_attachment = id;
-                        return self.fail_send(app, message);
+                        return self.fail_send(app, "", message, None);
                     }
                 }
                 if matches!(&outcome, exact_runner::Outcome::Response(response) if (200..300).contains(&response.status)) {
@@ -1014,19 +1357,26 @@ impl crate::app::flow::Flow for Thread {
                 }
                 if model_rejected_outcome(&outcome) {
                     slot.view.model_rejected = true;
-                    slot.view.error = MODEL_NOT_ALLOWED_MESSAGE.into();
+                    slot.view.error = catalog_text(&slot.view.language, MODEL_NOT_ALLOWED_MESSAGE, &[]);
                     slot.view.running = false;
                     slot.view.link.clear();
                     slot.view.bump();
                     return self.done(app);
                 }
-                if ended_no_active_stream(&outcome) {
-                    let id = slot.view.id.clone();
-                    if !id.is_empty() {
-                        return self.load(&id);
+                if self.following && stream_gone(&outcome) {
+                    if !slot.gone_once {
+                        slot.gone_once = true;
+                        slot.reconnect_since = Some(now);
+                        slot.retries = 0;
+                        slot.resume = false;
+                        let id = slot.view.id.clone();
+                        if !id.is_empty() {
+                            return self.load(&id);
+                        }
                     }
+                    return self.lost(app, now);
                 }
-                self.lost(app)
+                self.lost(app, now)
             }
             _ => self.done(app),
         }
@@ -1043,12 +1393,52 @@ fn ended_no_active_stream(outcome: &exact_runner::Outcome) -> bool {
     }
 }
 
+fn stream_gone(outcome: &exact_runner::Outcome) -> bool {
+    ended_no_active_stream(outcome)
+        || matches!(outcome, exact_runner::Outcome::Response(response) if response.status == 204 || response.status == 404)
+        || matches!(
+            outcome,
+            exact_runner::Outcome::Failed {
+                kind: exact_runner::FailureKind::NotFound,
+                ..
+            }
+        )
+}
+
 fn fill_session(view: &mut View, session: &SessionWire) {
     view.id = session.id.clone();
     view.title = session.title.clone();
-    view.status = session.status.clone();
+    view.status = session.outcome.clone().unwrap_or_else(|| session.status.clone());
     view.model = session.model.clone().unwrap_or_default();
     view.from_bot_plan = session.is_bot_plan();
+}
+
+pub struct Retry {
+    route: String,
+}
+
+impl Retry {
+    pub fn new(route: &str) -> Retry {
+        Retry { route: route.into() }
+    }
+}
+
+impl crate::app::flow::Flow for Retry {
+    fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, _got: Got) -> Next {
+        let slot = app.code().slot(&self.route);
+        slot.resume = true;
+        slot.reload = true;
+        slot.gone_once = true;
+        slot.retries = 0;
+        slot.reconnect_since = None;
+        slot.view.error.clear();
+        slot.view.error_code.clear();
+        slot.view.link = "resume".into();
+        slot.view.delay_ms = 0.0;
+        slot.view.running = true;
+        slot.view.bump();
+        answer(&slot.view.clone())
+    }
 }
 
 pub struct Send {
@@ -1073,6 +1463,7 @@ impl Send {
 
 impl crate::app::flow::Flow for Send {
     fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, _got: Got) -> Next {
+        let default_title = app_text(app, "code.session.new", &[]);
         let slot = app.code().slot(&self.route);
         slot.view.lines.push(Line {
             id: format!("local-{}", slot.view.lines.len() + 1),
@@ -1084,7 +1475,7 @@ impl crate::app::flow::Flow for Send {
             plan: false,
             plan_title: String::new(),
         });
-        if slot.view.title.is_empty() || slot.view.title == "새 세션" {
+        if slot.view.title.is_empty() || slot.view.title == default_title {
             slot.view.title = title_of(&self.text);
         }
         slot.pending = Some(self.text.clone());
@@ -1092,7 +1483,13 @@ impl crate::app::flow::Flow for Send {
         slot.pending_attachments = self.attachments.clone();
         slot.accepted = false;
         slot.view.error.clear();
+        slot.view.error_code.clear();
         slot.view.error_attachment.clear();
+        slot.view.error_limit.clear();
+        slot.view.error_reason.clear();
+        slot.view.error_opens_at.clear();
+        slot.view.error_key_source.clear();
+        slot.view.purchased_credits = false;
         slot.view.running = true;
         slot.view.loaded = true;
         slot.view.link = "send".into();
@@ -1100,6 +1497,10 @@ impl crate::app::flow::Flow for Send {
         slot.resume = false;
         slot.cancel = false;
         slot.terminal = false;
+        slot.retries = 0;
+        slot.reconnect_since = None;
+        slot.gone_once = false;
+        slot.reload = false;
         slot.publish_dirty = false;
         slot.actions_dirty = false;
         slot.view.publish_error.clear();
@@ -1130,6 +1531,8 @@ impl crate::app::flow::Flow for Stop {
                 let slot = app.code().slot(&route);
                 slot.cancel = true;
                 slot.view.running = false;
+                slot.view.stopping = true;
+                slot.view.note.clear();
                 slot.view.link.clear();
                 slot.view.bump();
                 let id = slot.view.id.clone();
@@ -1141,12 +1544,27 @@ impl crate::app::flow::Flow for Stop {
             }
             (_, Got::Api(result)) => {
                 let slot = app.code().slot(&route);
-                if let Err(failure) = data_of(Got::Api(result)) {
-                    if failure.status != 409 {
-                        slot.view.error = failure_text(&failure, SEND_FAILED);
+                let mut refused = false;
+                match data_of(Got::Api(result)) {
+                    Ok(_) => slot.view.status = "cancelled".into(),
+                    Err(failure) => {
+                        if failure.status != 409 {
+                            refused = true;
+                            slot.view.error_code = failure.code.clone();
+                            slot.view.error = if failure.code == NEEDS_PERSON {
+                                failure.user_message.clone().unwrap_or_default()
+                            } else {
+                                failure_text(&slot.view.language, &failure, SEND_FAILED)
+                            };
+                        }
                     }
                 }
-                slot.view.running = false;
+                slot.view.running = refused;
+                slot.view.stopping = false;
+                if refused {
+                    slot.cancel = false;
+                    slot.resume = true;
+                }
                 slot.view.bump();
                 answer(&slot.view.clone())
             }
@@ -1154,6 +1572,140 @@ impl crate::app::flow::Flow for Stop {
                 let view = app.code().slot(&route).view.clone();
                 answer(&view)
             }
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum DeleteStep {
+    Start,
+    Cancel,
+    Delete,
+    Wait,
+    Clear,
+    Done,
+}
+
+pub struct DeleteSession {
+    id: String,
+    stop_first: bool,
+    cancel_on_busy: bool,
+    cancel_ok: bool,
+    tries: u32,
+    at: DeleteStep,
+    clear: Option<SaveDraft>,
+}
+
+impl DeleteSession {
+    pub fn new(id: &str, stop_first: bool, cancel_on_busy: bool) -> DeleteSession {
+        DeleteSession {
+            id: id.into(),
+            stop_first,
+            cancel_on_busy,
+            cancel_ok: true,
+            tries: 0,
+            at: DeleteStep::Start,
+            clear: None,
+        }
+    }
+
+    fn answer(&self, ok: bool, error: String, busy: bool) -> Next {
+        Next::Done(Reply::Answer(Ok(shapes::CodeDeleteResult { ok, error, busy }.to_value())))
+    }
+
+    fn fail(&mut self, app: &mut App, failure: &ApiFailure) -> Next {
+        self.at = DeleteStep::Done;
+        let error = failure_text(&app.language, failure, DELETE_FAILED);
+        self.answer(false, error, false)
+    }
+
+    fn after_clear(&mut self, next: Next) -> Next {
+        match next {
+            Next::Done(_) | Next::Halt(_) => {
+                self.at = DeleteStep::Done;
+                self.answer(true, String::new(), false)
+            }
+            other => other,
+        }
+    }
+
+    fn succeed(&mut self, app: &mut App, store: &mut Store, now: f64) -> Next {
+        app.code().forget_session(&self.id);
+        let mut clear = SaveDraft::new(&self.id, "");
+        let next = clear.step(app, store, now, Got::Start);
+        self.clear = Some(clear);
+        self.at = DeleteStep::Clear;
+        self.after_clear(next)
+    }
+}
+
+impl crate::app::flow::Flow for DeleteSession {
+    fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Next {
+        match self.at {
+            DeleteStep::Start => {
+                if self.id.is_empty() {
+                    self.at = DeleteStep::Done;
+                    return self.answer(false, catalog_text(&app.language, DELETE_FAILED, &[]), false);
+                }
+                if self.stop_first {
+                    self.at = DeleteStep::Cancel;
+                    return post_cancel(&self.id);
+                }
+                self.at = DeleteStep::Delete;
+                delete_need(&self.id)
+            }
+            DeleteStep::Cancel => {
+                self.cancel_ok = data_of(got).is_ok();
+                self.at = DeleteStep::Delete;
+                delete_need(&self.id)
+            }
+            DeleteStep::Delete => {
+                let failure = match data_of(got) {
+                    Ok(_) => None,
+                    Err(failure) => Some(failure),
+                };
+                match failure {
+                    None => self.succeed(app, store, now),
+                    Some(failure) if failure.status == 404 => self.succeed(app, store, now),
+                    Some(failure) if failure.status == 409 && failure.code == "SESSION_BUSY" => {
+                        if self.cancel_on_busy {
+                            self.cancel_on_busy = false;
+                            self.tries += 1;
+                            self.at = DeleteStep::Cancel;
+                            post_cancel(&self.id)
+                        } else if !self.cancel_ok && self.tries < 30 {
+                            self.tries += 1;
+                            self.at = DeleteStep::Cancel;
+                            post_cancel(&self.id)
+                        } else if self.tries < 30 {
+                            self.tries += 1;
+                            #[cfg(not(target_arch = "wasm32"))]
+                            {
+                                self.at = DeleteStep::Wait;
+                                Next::Need(Need::After(1000.0))
+                            }
+                            #[cfg(target_arch = "wasm32")]
+                            {
+                                self.at = DeleteStep::Done;
+                                self.answer(false, String::new(), true)
+                            }
+                        } else {
+                            self.at = DeleteStep::Done;
+                            self.answer(false, String::new(), true)
+                        }
+                    }
+                    Some(failure) => self.fail(app, &failure),
+                }
+            }
+            DeleteStep::Wait => {
+                self.at = DeleteStep::Delete;
+                delete_need(&self.id)
+            }
+            DeleteStep::Clear => {
+                let next = self.clear.as_mut().expect("clear flow").step(app, store, now, got);
+                self.after_clear(next)
+            }
+            DeleteStep::Done => self.answer(false, String::new(), false),
         }
     }
 }
@@ -1194,30 +1746,28 @@ impl PublishAction {
     }
 
     fn fail(&self, app: &mut App, failure: &ApiFailure) -> Next {
+        let not_connected = app_text(app, PUBLISH_GITHUB_NOT_CONNECTED, &[]);
+        let push_failed = app_text(app, PUBLISH_PUSH_FAILED, &[]);
+        let network = app_text(app, PUBLISH_NETWORK, &[]);
+        let language = app.language.clone();
         let slot = app.code().slot(&self.route);
         if failure.code == GITHUB_NOT_CONNECTED {
-            slot.view.publish_error = PUBLISH_GITHUB_NOT_CONNECTED.into();
+            slot.view.publish_error = not_connected;
         } else if failure.code == GITHUB_PUSH_FAILED || (self.approve && failure.status == 502) {
             if slot.view.has_publish {
                 slot.view.publish.status = "FAILED".into();
                 slot.view.publish.error = PublishErrorWire {
                     code: GITHUB_PUSH_FAILED.into(),
-                    message: PUBLISH_PUSH_FAILED.into(),
+                    message: push_failed,
                 };
                 slot.view.publish_error.clear();
             } else {
-                slot.view.publish_error = PUBLISH_PUSH_FAILED.into();
+                slot.view.publish_error = push_failed;
             }
         } else if failure.status == 0 {
-            slot.view.publish_error = PUBLISH_NETWORK.into();
-        } else if !failure.message.is_empty() {
-            slot.view.publish_error = failure.message.clone();
+            slot.view.publish_error = network;
         } else {
-            slot.view.publish_error = if self.approve {
-                PUBLISH_PUSH_FAILED.into()
-            } else {
-                PUBLISH_DISCARD_FAILED.into()
-            };
+            slot.view.publish_error = failure_text(&language, &failure, if self.approve { PUBLISH_PUSH_FAILED } else { PUBLISH_DISCARD_FAILED });
         }
         slot.view.bump();
         self.done(app)
@@ -1252,9 +1802,9 @@ impl crate::app::flow::Flow for PublishAction {
                         }
                         None => {
                             slot.view.publish_error = if self.approve {
-                                PUBLISH_PUSH_FAILED.into()
+                                catalog_text(&slot.view.language, PUBLISH_PUSH_FAILED, &[])
                             } else {
-                                PUBLISH_DISCARD_FAILED.into()
+                                catalog_text(&slot.view.language, PUBLISH_DISCARD_FAILED, &[])
                             };
                         }
                     }
@@ -1262,12 +1812,13 @@ impl crate::app::flow::Flow for PublishAction {
                     self.done(app)
                 }
                 Ok(None) => {
-                    let slot = app.code().slot(&route);
-                    slot.view.publish_error = if self.approve {
-                        PUBLISH_PUSH_FAILED.into()
+                    let text = if self.approve {
+                        app_text(app, PUBLISH_PUSH_FAILED, &[])
                     } else {
-                        PUBLISH_DISCARD_FAILED.into()
+                        app_text(app, PUBLISH_DISCARD_FAILED, &[])
                     };
+                    let slot = app.code().slot(&route);
+                    slot.view.publish_error = text;
                     slot.view.bump();
                     self.done(app)
                 }
@@ -1302,35 +1853,39 @@ fn set_action_client_error(view: &mut View, id: &str, text: String) {
     }
 }
 
-fn set_action_failure(view: &mut View, id: &str, approve: bool, failure: &ApiFailure) {
+fn set_action_failure(language: &str, view: &mut View, id: &str, approve: bool, failure: &ApiFailure) {
     let Some(action) = action_mut(view, id) else {
         return;
     };
     if failure.code == GITHUB_NOT_CONNECTED {
-        action.client_error = ACTION_GITHUB_NOT_CONNECTED.into();
+        action.client_error = catalog_text(language, ACTION_GITHUB_NOT_CONNECTED, &[]);
     } else if failure.code == PR_NOT_FROM_SESSION {
-        action.client_error = ACTION_PR_NOT_FROM_SESSION.into();
+        action.client_error = catalog_text(language, ACTION_PR_NOT_FROM_SESSION, &[]);
     } else if failure.code == PR_NOT_MERGEABLE {
-        action.client_error = ACTION_PR_NOT_MERGEABLE.into();
+        action.client_error = catalog_text(language, ACTION_PR_NOT_MERGEABLE, &[]);
     } else if failure.code == CHECKS_FAILING {
-        action.client_error = ACTION_CHECKS_FAILING.into();
+        action.client_error = catalog_text(language, ACTION_CHECKS_FAILING, &[]);
     } else if failure.code == BRANCH_PROTECTED {
-        action.client_error = ACTION_BRANCH_PROTECTED.into();
+        action.client_error = catalog_text(language, ACTION_BRANCH_PROTECTED, &[]);
     } else if failure.code == GITHUB_PERMISSION_REQUIRED {
-        action.client_error = ACTION_GITHUB_PERMISSION_REQUIRED.into();
+        action.client_error = catalog_text(language, ACTION_GITHUB_PERMISSION_REQUIRED, &[]);
     } else if failure.code == GITHUB_REPO_NOT_ALLOWED {
-        action.client_error = ACTION_GITHUB_REPO_NOT_ALLOWED.into();
+        action.client_error = catalog_text(language, ACTION_GITHUB_REPO_NOT_ALLOWED, &[]);
     } else if failure.code == GITHUB_CALL_FAILED || failure.status == 502 {
         action.status = "FAILED".into();
         action.error = ActionErrorWire {
             code: GITHUB_CALL_FAILED.into(),
-            message: ACTION_GITHUB_CALL_FAILED.into(),
+            message: catalog_text(language, ACTION_GITHUB_CALL_FAILED, &[]),
         };
         action.client_error.clear();
     } else if failure.status == 0 {
-        action.client_error = ACTION_NETWORK.into();
+        action.client_error = catalog_text(language, ACTION_NETWORK, &[]);
     } else {
-        action.client_error = if approve { ACTION_FAILED.into() } else { ACTION_DISCARD_FAILED.into() };
+        action.client_error = if approve {
+            catalog_text(language, ACTION_FAILED, &[])
+        } else {
+            catalog_text(language, ACTION_DISCARD_FAILED, &[])
+        };
     }
 }
 
@@ -1366,8 +1921,9 @@ impl ActionDecision {
     }
 
     fn fail(&self, app: &mut App, failure: &ApiFailure) -> Next {
+        let language = app.language.clone();
         let slot = app.code().slot(&self.route);
-        set_action_failure(&mut slot.view, &self.action_id, self.approve, failure);
+        set_action_failure(&language, &mut slot.view, &self.action_id, self.approve, failure);
         slot.view.bump();
         self.done(app)
     }
@@ -1402,7 +1958,11 @@ impl crate::app::flow::Flow for ActionDecision {
                             }
                         }
                         None => {
-                            let text = if self.approve { ACTION_FAILED.into() } else { ACTION_DISCARD_FAILED.into() };
+                            let text = if self.approve {
+                                catalog_text(&slot.view.language, ACTION_FAILED, &[])
+                            } else {
+                                catalog_text(&slot.view.language, ACTION_DISCARD_FAILED, &[])
+                            };
                             set_action_client_error(&mut slot.view, &self.action_id, text);
                         }
                     }
@@ -1410,8 +1970,12 @@ impl crate::app::flow::Flow for ActionDecision {
                     self.done(app)
                 }
                 Ok(None) => {
+                    let text = if self.approve {
+                        app_text(app, ACTION_FAILED, &[])
+                    } else {
+                        app_text(app, ACTION_DISCARD_FAILED, &[])
+                    };
                     let slot = app.code().slot(&route);
-                    let text = if self.approve { ACTION_FAILED.into() } else { ACTION_DISCARD_FAILED.into() };
                     set_action_client_error(&mut slot.view, &self.action_id, text);
                     slot.view.bump();
                     self.done(app)
@@ -1437,28 +2001,109 @@ impl crate::app::flow::Flow for ActionDecision {
     }
 }
 
-pub fn list_view(body: Result<Option<Json>, ApiFailure>) -> Result<Value, ApiFailure> {
-    let (items, error) = match body {
-        Ok(Some(body)) => (
-            read_sessions(&body)
+pub fn list_view_counted(language: &str, body: Result<Option<Json>, ApiFailure>) -> Result<(Value, usize), ApiFailure> {
+    let (items, error, dropped) = match body {
+        Ok(Some(body)) => {
+            if !body.is_array() {
+                return Err(malformed_failure(200));
+            }
+            let (sessions, dropped) = read_sessions_counted(&body);
+            let rows = sessions
                 .into_iter()
                 .map(|session| shapes::CodeSessionRow {
                     id: session.id,
                     title: session.title,
-                    status: session.status,
+                    status: session.outcome.unwrap_or(session.status),
                 })
-                .collect(),
-            String::new(),
-        ),
-        Ok(None) => (Vec::new(), String::new()),
-        Err(failure) => (Vec::new(), failure_text(&failure, SESSIONS_FAILED)),
+                .collect();
+            (rows, String::new(), dropped)
+        }
+        Ok(None) => return Err(malformed_failure(200)),
+        Err(failure) => (Vec::new(), failure_text(language, &failure, SESSIONS_FAILED), 0),
     };
-    Ok(shapes::CodeSessions { loaded: true, items, error }.to_value())
+    Ok((shapes::CodeSessions { loaded: true, items, error }.to_value(), dropped))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const FENCED: &str = "```text\nNPM_INSTALL_EXIT=0 left-pad\nPIP_INSTALL_EXIT=0\nCURL_EXAMPLE_COM_EXIT=0\nBODY=Push Code blocked network access to example.com: this host is not on the allowlist.\nCURL_HTTP_EXIT=0 BODY=Push Code blocked network access to neverssl.com: this host is not on the allowlist.\nGIT_GITHUB_EXIT=0\nKEY_IS_DUMMY=yes\nALLOWLIST_ENV=/etc/ssl/certs/ca-certificates.crt\n```";
+
+    const FENCED_BODY: [&str; 8] = [
+        "NPM_INSTALL_EXIT=0 left-pad",
+        "PIP_INSTALL_EXIT=0",
+        "CURL_EXAMPLE_COM_EXIT=0",
+        "BODY=Push Code blocked network access to example.com: this host is not on the allowlist.",
+        "CURL_HTTP_EXIT=0 BODY=Push Code blocked network access to neverssl.com: this host is not on the allowlist.",
+        "GIT_GITHUB_EXIT=0",
+        "KEY_IS_DUMMY=yes",
+        "ALLOWLIST_ENV=/etc/ssl/certs/ca-certificates.crt",
+    ];
+
+    fn line_texts(blocks: &[Block]) -> Vec<String> {
+        blocks
+            .iter()
+            .flat_map(|b| b.lines.iter())
+            .map(|l| l.parts.iter().map(|p| p.text.as_str()).collect())
+            .collect()
+    }
+
+    #[test]
+    fn forgetting_a_session_drops_its_slot() {
+        let mut desk = Desk::default();
+        desk.slot("s1").view.id = "s1".into();
+        desk.slot("s2").view.id = "s2".into();
+        desk.forget_session("s1");
+        assert!(!desk.slots.contains_key("s1"));
+        assert!(desk.slots.contains_key("s2"));
+    }
+
+    #[test]
+    fn a_fenced_code_reply_is_one_code_block_on_the_finished_line_path() {
+        let message = MessageWire {
+            id: "m1".into(),
+            role: "assistant".into(),
+            body: FENCED.into(),
+            attachments: Vec::new(),
+        };
+        let mut view = View::fresh("s1");
+        apply_saved("ko", 0.0, crate::shared::utils::time::KOREA, &mut view, vec![message], Vec::new());
+        assert_eq!(view.lines[0].blocks.len(), 1);
+        assert_eq!(view.lines[0].blocks[0].kind, BlockKind::Code);
+        assert_eq!(line_texts(&view.lines[0].blocks), FENCED_BODY);
+        assert!(view.lines[0].paragraphs.is_empty());
+    }
+
+    #[test]
+    fn a_fenced_code_reply_is_one_code_block_on_the_live_path() {
+        let mut view = View::fresh("s1");
+        for (seq, text) in ["```text\n", "NPM_INSTALL_EXIT=0 left-pad\n", "```"].into_iter().enumerate() {
+            apply_frame(
+                "ko",
+                0.0,
+                crate::shared::utils::time::KOREA,
+                &mut view,
+                Frame::Token {
+                    seq: seq as f64 + 1.0,
+                    text: text.into(),
+                },
+            );
+        }
+        let live = md_blocks(&view.live);
+        assert_eq!(live.len(), 1);
+        assert_eq!(live[0].kind, BlockKind::Code);
+        assert_eq!(line_texts(&live), ["NPM_INSTALL_EXIT=0 left-pad"]);
+    }
+
+    #[test]
+    fn a_fenced_code_reply_with_a_blank_line_stays_one_code_block_in_paragraphs() {
+        let parts = md_paragraphs("앞\n\n```text\nfirst\n\nsecond\n```");
+        assert_eq!(parts.len(), 2);
+        assert_eq!(parts[1].len(), 1);
+        assert_eq!(parts[1][0].kind, BlockKind::Code);
+        assert_eq!(line_texts(&parts[1]), ["first", "", "second"]);
+    }
 
     #[test]
     fn a_plan_title_is_the_first_hash_heading() {
@@ -1479,14 +2124,28 @@ mod tests {
         let mut view = View::fresh("s1");
         view.from_bot_plan = true;
         view.title = "세션 제목".into();
-        apply_saved(&mut view, vec![message("본문만 있어요")], Vec::new());
+        apply_saved(
+            "ko",
+            0.0,
+            crate::shared::utils::time::KOREA,
+            &mut view,
+            vec![message("본문만 있어요")],
+            Vec::new(),
+        );
         assert!(!view.lines[0].plan);
         assert_eq!(view.lines[0].plan_title, "");
 
         let mut view = View::fresh("s1");
         view.from_bot_plan = true;
         view.title = "세션 제목".into();
-        apply_saved(&mut view, vec![message("# 포트폴리오\n\n본문")], Vec::new());
+        apply_saved(
+            "ko",
+            0.0,
+            crate::shared::utils::time::KOREA,
+            &mut view,
+            vec![message("# 포트폴리오\n\n본문")],
+            Vec::new(),
+        );
         assert!(view.lines[0].plan);
         assert_eq!(view.lines[0].plan_title, "포트폴리오");
     }
@@ -1500,9 +2159,174 @@ mod tests {
         assert!(with_model(json!({ "text": "x" }), "").get("model").is_none());
     }
 
+    fn reopened(messages: &[(&str, &str)], events: &[(&str, &str)]) -> View {
+        let messages = messages
+            .iter()
+            .enumerate()
+            .map(|(at, (role, body))| MessageWire {
+                id: format!("m{at}"),
+                role: (*role).into(),
+                body: (*body).into(),
+                attachments: Vec::new(),
+            })
+            .collect();
+        let events = events
+            .iter()
+            .enumerate()
+            .map(|(at, (kind, text))| EventWire {
+                seq: at as f64 + 1.0,
+                kind: (*kind).into(),
+                text: (*text).into(),
+                ..EventWire::default()
+            })
+            .collect();
+        let mut view = View::fresh("s1");
+        apply_saved("ko", 0.0, crate::shared::utils::time::KOREA, &mut view, messages, events);
+        view
+    }
+
+    const TWO_TURNS: [(&str, &str); 4] = [("user", "q1"), ("assistant", "a1"), ("user", "q2"), ("assistant", "a2")];
+
+    #[test]
+    fn three_finished_runs_show_each_answer_once() {
+        let mut messages = TWO_TURNS.to_vec();
+        messages.extend([("user", "q3"), ("assistant", "a3")]);
+        let view = reopened(
+            &messages,
+            &[("token", "a1"), ("done", ""), ("token", "a2"), ("done", ""), ("token", "a3"), ("done", "")],
+        );
+        assert_eq!((view.lines.len(), view.live.as_str()), (6, ""));
+    }
+
+    #[test]
+    fn a_working_run_shows_only_its_own_text() {
+        let view = reopened(
+            &TWO_TURNS,
+            &[("token", "a1"), ("done", ""), ("token", "a2"), ("done", ""), ("token", "a3 so far")],
+        );
+        assert_eq!(view.live, "a3 so far");
+    }
+
+    #[test]
+    fn a_cancelled_run_keeps_no_step_text() {
+        let mut view = View::fresh_in("ko", "s1");
+        let status = frame_of("ko", r#"{"type":"status","phase":"plugins","seq":1}"#).unwrap();
+        apply_frame("ko", limit_now(), crate::shared::utils::time::KOREA, &mut view, status);
+        assert!(!view.note.is_empty());
+        let cancelled = frame_of("ko", r#"{"type":"cancelled","seq":2}"#).unwrap();
+        apply_frame("ko", limit_now(), crate::shared::utils::time::KOREA, &mut view, cancelled);
+        assert_eq!((view.status.as_str(), view.note.as_str()), ("cancelled", ""));
+    }
+
+    #[test]
+    fn a_cancelled_last_run_keeps_its_partial_text() {
+        let view = reopened(
+            &[("user", "q1"), ("assistant", "a1"), ("user", "q2")],
+            &[("token", "a1"), ("done", ""), ("token", "part"), ("cancelled", "")],
+        );
+        assert_eq!(view.live, "part");
+    }
+
+    #[test]
+    fn a_cancelled_last_run_saved_as_the_last_answer_stands_once() {
+        let view = reopened(
+            &[("user", "q1"), ("assistant", "part one\npart two")],
+            &[("token", "part one"), ("token", "part two"), ("cancelled", "")],
+        );
+        assert_eq!((view.lines.len(), view.live.as_str()), (2, ""));
+    }
+
+    #[test]
+    fn a_failed_last_run_keeps_its_partial_text() {
+        let view = reopened(
+            &[("user", "q1"), ("assistant", "a1"), ("user", "q2")],
+            &[("token", "a1"), ("done", ""), ("token", "part"), ("error", "")],
+        );
+        assert_eq!(view.live, "part");
+    }
+
+    #[test]
+    fn an_answer_that_differs_from_its_tokens_by_a_line_break_stands_once() {
+        let view = reopened(
+            &[("user", "q1"), ("assistant", "one\ntwo")],
+            &[("token", "one"), ("token", "two"), ("done", "")],
+        );
+        assert_eq!((view.lines.len(), view.live.as_str()), (2, ""));
+    }
+
+    #[test]
+    fn a_network_blocked_status_adds_a_log_line_and_does_not_replace_the_status_note() {
+        let mut view = View::fresh("s1");
+        assert!(!apply_frame(
+            "ko",
+            0.0,
+            crate::shared::utils::time::KOREA,
+            &mut view,
+            Frame::NetworkBlocked { seq: 1.0 }
+        ));
+        assert_eq!(view.lines.len(), 1);
+        assert_eq!(view.lines[0].body, "허용되지 않은 주소라 막았어요");
+        assert_eq!(view.lines[0].id, "network-blocked-1");
+        assert!(view.note.is_empty());
+
+        assert!(!apply_frame(
+            "ko",
+            0.0,
+            crate::shared::utils::time::KOREA,
+            &mut view,
+            Frame::Status {
+                seq: 2.0,
+                note: "계획을 세우는 중".into(),
+                purchased: false,
+            }
+        ));
+        assert_eq!(view.note, "계획을 세우는 중");
+        assert_eq!(view.lines.len(), 1);
+        assert_eq!(view.lines[0].body, "허용되지 않은 주소라 막았어요");
+
+        apply_frame("ko", 0.0, crate::shared::utils::time::KOREA, &mut view, Frame::NetworkBlocked { seq: 1.0 });
+        assert_eq!(view.lines.len(), 1);
+    }
+
+    #[test]
+    fn a_saved_network_blocked_event_adds_the_same_log_line() {
+        let mut view = View::fresh("s1");
+        let events = vec![EventWire {
+            seq: 3.0,
+            kind: "status".into(),
+            text: String::new(),
+            phase: "network_blocked".into(),
+            ..EventWire::default()
+        }];
+        apply_saved("ko", 0.0, crate::shared::utils::time::KOREA, &mut view, Vec::new(), events);
+        assert_eq!(view.lines.len(), 1);
+        assert_eq!(view.lines[0].body, "허용되지 않은 주소라 막았어요");
+        assert_eq!(view.lines[0].id, "network-blocked-3");
+        assert!(view.note.is_empty());
+    }
+
+    #[test]
+    fn the_session_list_prefers_the_run_outcome_over_the_legacy_status() {
+        let body = json!([
+            { "id": "s1", "title": "취소한 작업", "status": "idle", "outcome": "cancelled" },
+            { "id": "s2", "title": "새 작업", "status": "idle", "outcome": null }
+        ]);
+        let value = list_view_counted("ko", Ok(Some(body))).unwrap().0;
+        let parsed = shapes::CodeSessions::from_value(&value).unwrap();
+        assert_eq!(parsed.items[0].status, "cancelled");
+        assert_eq!(parsed.items[1].status, "idle");
+    }
+
+    #[test]
+    fn a_session_list_body_that_is_not_an_array_is_malformed() {
+        assert_eq!(list_view_counted("ko", Ok(Some(json!({ "items": [] })))).unwrap_err().code, "INVALID_RESPONSE");
+        assert_eq!(list_view_counted("ko", Ok(None)).unwrap_err().code, "INVALID_RESPONSE");
+    }
+
     #[test]
     fn a_publish_pending_frame_parses_its_id_files_and_totals() {
         let frame = frame_of(
+            "ko",
             r#"{"type":"publish_pending","publishId":"p1","seq":2,"files":[{"path":"src/a.rs","status":"modified","added":2,"removed":1}],"totals":{"files":1,"added":2,"removed":1}}"#,
         );
         match frame {
@@ -1540,7 +2364,7 @@ mod tests {
                 removed: 1.0,
             },
         };
-        assert!(!apply_frame(&mut view, frame));
+        assert!(!apply_frame("ko", 0.0, crate::shared::utils::time::KOREA, &mut view, frame));
         assert_eq!(view.publish.status, "PENDING");
         assert_eq!(view.publish.title, "기존 제목");
         assert_eq!(view.publish.files.len(), 1);
@@ -1572,7 +2396,7 @@ mod tests {
                 ..ActionWire::default()
             },
         };
-        assert!(!apply_frame(&mut view, first));
+        assert!(!apply_frame("ko", 0.0, crate::shared::utils::time::KOREA, &mut view, first));
         assert_eq!(view.actions.len(), 1);
         let duplicate = Frame::ActionPending {
             seq: 2.0,
@@ -1584,7 +2408,7 @@ mod tests {
                 ..ActionWire::default()
             },
         };
-        apply_frame(&mut view, duplicate);
+        apply_frame("ko", 0.0, crate::shared::utils::time::KOREA, &mut view, duplicate);
         assert_eq!(view.actions.len(), 1);
         assert_eq!(view.actions[0].title, "첫 제안");
         assert_eq!(view.seq, 2.0);
@@ -1615,17 +2439,17 @@ mod tests {
             ..ActionWire::default()
         });
         let conflict = crate::shared::api::errors::failure_from(409, Some(&json!({ "error": { "code": "CHECKS_FAILING", "message": "checks failed" } })), "");
-        set_action_failure(&mut view, "a1", true, &conflict);
-        assert_eq!(view.actions[0].client_error, ACTION_CHECKS_FAILING);
+        set_action_failure("ko", &mut view, "a1", true, &conflict);
+        assert_eq!(view.actions[0].client_error, "체크가 끝나야 머지할 수 있어요.");
         assert_eq!(view.actions[0].status, "PENDING");
         let failed = crate::shared::api::errors::failure_from(
             502,
             Some(&json!({ "error": { "code": "GITHUB_CALL_FAILED", "message": "GitHub call failed" } })),
             "",
         );
-        set_action_failure(&mut view, "a1", true, &failed);
+        set_action_failure("ko", &mut view, "a1", true, &failed);
         assert_eq!(view.actions[0].status, "FAILED");
-        assert_eq!(view.actions[0].error.message, ACTION_GITHUB_CALL_FAILED);
+        assert_eq!(view.actions[0].error.message, "GitHub에서 처리하지 못했어요.");
         assert_eq!(view.actions[0].client_error, "");
     }
 
@@ -1649,8 +2473,8 @@ mod tests {
         });
         assert!(!model_rejected_outcome(&outcome));
         let failure = outcome_failure(&outcome).unwrap();
-        let (message, id) = send_failure(&failure);
-        assert_eq!(message, ATTACHMENTS_REJECTED);
+        let (message, id) = send_failure("ko", &failure);
+        assert_eq!(message, "보낼 수 없는 파일이 있어요. 표시된 파일을 빼고 다시 올려 주세요.");
         assert_eq!(id, "att-1");
     }
 
@@ -1664,8 +2488,8 @@ mod tests {
         });
         assert!(!ended_no_active_stream(&outcome));
         let failure = outcome_failure(&outcome).unwrap();
-        let (message, id) = send_failure(&failure);
-        assert_eq!(message, ATTACHMENT_IN_USE_MESSAGE);
+        let (message, id) = send_failure("ko", &failure);
+        assert_eq!(message, "이미 다른 메시지에 쓴 파일이에요. 파일을 다시 올려 주세요.");
         assert_eq!(id, "att-1");
     }
 
@@ -1689,16 +2513,20 @@ mod tests {
             status: 413,
             code: "PAYLOAD_TOO_LARGE".into(),
             message: String::new(),
+            user_message: None,
             details: None,
         };
-        assert_eq!(send_failure(&failure).0, ATTACHMENTS_TOO_BIG);
+        assert_eq!(
+            send_failure("ko", &failure).0,
+            "한 번에 25MB까지 보낼 수 있어요. 파일을 줄여서 다시 보내 주세요."
+        );
     }
 
     #[test]
     fn attachment_labels_are_short_korean_sizes() {
-        assert_eq!(kind_label("image"), "이미지");
-        assert_eq!(kind_label("pdf"), "PDF");
-        assert_eq!(kind_label("text"), "텍스트");
+        assert_eq!(kind_label("ko", "image"), "이미지");
+        assert_eq!(kind_label("ko", "pdf"), "PDF");
+        assert_eq!(kind_label("ko", "text"), "텍스트");
         assert_eq!(size_label(500.0), "500B");
         assert_eq!(size_label(2048.0), "2KB");
         assert_eq!(size_label(5.0 * 1024.0 * 1024.0), "5.0MB");
@@ -1725,5 +2553,120 @@ mod tests {
             body: serde_json::to_vec(&json!({ "error": { "code": "NOPE" } })).unwrap(),
         });
         assert!(!model_rejected_outcome(&other));
+    }
+
+    fn limit_now() -> f64 {
+        crate::shared::utils::time::KOREA.date(2026, 12, 23).ms + 20.0 * 3_600_000.0
+    }
+
+    #[test]
+    fn a_live_code_limit_error_uses_the_approved_text_not_the_server_message() {
+        let frame = frame_of(
+            "ko",
+            r#"{"type":"error","code":"CODE_LIMIT_REACHED","message":"server says no","details":{"limit":"FIVE_HOURS","reason":"USED","opensAt":"2026-12-23T11:20:00Z","keySource":"CREDITS"}}"#,
+        )
+        .unwrap();
+        let mut view = View::fresh_in("ko", "s1");
+        apply_frame("ko", limit_now(), crate::shared::utils::time::KOREA, &mut view, frame);
+        assert_eq!(view.error_code, "CODE_LIMIT_REACHED");
+        assert_eq!(view.error_limit, "FIVE_HOURS");
+        assert_eq!(view.error_reason, "USED");
+        assert_eq!(view.error_opens_at, "2026-12-23T11:20:00Z");
+        assert_eq!(view.error_key_source, "CREDITS");
+        assert_eq!(view.error, "5시간 한도를 다 썼어요. 오후 8:20에 다시 쓸 수 있어요.");
+        assert!(!view.error.contains("server says no"));
+    }
+
+    #[test]
+    fn a_live_running_refusal_uses_text_7_and_an_unknown_limit_uses_text_9() {
+        let running = frame_of(
+            "en",
+            r#"{"type":"error","code":"CODE_LIMIT_REACHED","message":"no","details":{"limit":"WEEK","reason":"RUNNING","opensAt":null,"keySource":"CREDITS"}}"#,
+        )
+        .unwrap();
+        let mut view = View::fresh_in("en", "s1");
+        apply_frame("en", limit_now(), crate::shared::utils::time::KOREA, &mut view, running);
+        assert_eq!(view.error, "Send this again when your other Code run finishes.");
+        let unknown = frame_of(
+            "en",
+            r#"{"type":"error","code":"CODE_LIMIT_REACHED","message":"no","details":{"limit":"MONTH","reason":"USED","opensAt":"2026-12-23T11:20:00Z","keySource":"CREDITS"}}"#,
+        )
+        .unwrap();
+        let mut view = View::fresh_in("en", "s1");
+        apply_frame("en", limit_now(), crate::shared::utils::time::KOREA, &mut view, unknown);
+        assert_eq!(view.error, "You've reached your Code limit. You can continue when it resets.");
+    }
+
+    #[test]
+    fn purchased_credits_are_kept_from_running_status_and_done() {
+        let status = frame_of("ko", r#"{"type":"status","phase":"running","purchasedCredits":true,"seq":1}"#).unwrap();
+        let mut view = View::fresh_in("ko", "s1");
+        apply_frame("ko", limit_now(), crate::shared::utils::time::KOREA, &mut view, status);
+        assert!(view.purchased_credits);
+        let done = frame_of("ko", r#"{"type":"done","purchasedCredits":true,"seq":2}"#).unwrap();
+        let mut view = View::fresh_in("ko", "s1");
+        apply_frame("ko", limit_now(), crate::shared::utils::time::KOREA, &mut view, done);
+        assert!(view.purchased_credits);
+    }
+
+    #[test]
+    fn a_stored_session_keeps_the_limit_error_and_purchased_credits() {
+        let body = json!({"events": [
+            {"seq": 1, "kind": "status", "payload": {"type": "status", "phase": "running", "purchasedCredits": true}},
+            {"seq": 2, "kind": "error", "payload": {"type": "error", "code": "CODE_LIMIT_REACHED", "message": "server says no", "details": {"limit": "WEEK", "reason": "USED", "opensAt": "2026-12-30T06:20:00Z", "keySource": "CREDITS"}}}
+        ]});
+        let events = read_events(&body);
+        let mut view = View::fresh_in("ko", "s1");
+        apply_saved("ko", limit_now(), crate::shared::utils::time::KOREA, &mut view, vec![], events);
+        assert!(view.purchased_credits);
+        assert_eq!(view.error_code, "CODE_LIMIT_REACHED");
+        assert_eq!(view.error_limit, "WEEK");
+        assert_eq!(view.error, "주간 한도를 다 썼어요. 12월 30일 오후 3:20에 다시 쓸 수 있어요.");
+        assert!(!view.error.contains("server says no"));
+    }
+
+    fn stored(events: serde_json::Value) -> Vec<EventWire> {
+        read_events(&json!({ "events": events }))
+    }
+
+    #[test]
+    fn a_limit_refusal_before_a_later_run_does_not_stay_on_the_session() {
+        let events = stored(json!([
+            {"seq": 1, "kind": "error", "payload": {"type": "error", "code": "CODE_LIMIT_REACHED", "message": "no", "details": {"limit": "FIVE_HOURS", "reason": "USED", "opensAt": "2026-12-23T11:20:00Z", "keySource": "CREDITS"}}},
+            {"seq": 2, "kind": "status", "payload": {"type": "status", "phase": "running"}},
+            {"seq": 3, "kind": "done", "payload": {"type": "done"}}
+        ]));
+        let mut view = View::fresh_in("ko", "s1");
+        apply_saved("ko", limit_now(), crate::shared::utils::time::KOREA, &mut view, vec![], events);
+        assert_eq!(view.error_code, "");
+        assert_eq!(view.error, "");
+        assert_eq!(view.error_limit, "");
+        assert!(!view.purchased_credits);
+    }
+
+    #[test]
+    fn purchased_credits_of_an_old_run_do_not_mark_a_later_run() {
+        let events = stored(json!([
+            {"seq": 1, "kind": "status", "payload": {"type": "status", "phase": "running", "purchasedCredits": true}},
+            {"seq": 2, "kind": "done", "payload": {"type": "done", "purchasedCredits": true}},
+            {"seq": 3, "kind": "status", "payload": {"type": "status", "phase": "running"}},
+            {"seq": 4, "kind": "done", "payload": {"type": "done"}}
+        ]));
+        let mut view = View::fresh_in("ko", "s1");
+        apply_saved("ko", limit_now(), crate::shared::utils::time::KOREA, &mut view, vec![], events);
+        assert!(!view.purchased_credits);
+    }
+
+    #[test]
+    fn a_refusal_in_the_last_run_still_shows_its_error() {
+        let events = stored(json!([
+            {"seq": 1, "kind": "status", "payload": {"type": "status", "phase": "running"}},
+            {"seq": 2, "kind": "done", "payload": {"type": "done"}},
+            {"seq": 3, "kind": "error", "payload": {"type": "error", "code": "CODE_LIMIT_REACHED", "message": "no", "details": {"limit": "WEEK", "reason": "USED", "opensAt": "2026-12-30T06:20:00Z", "keySource": "CREDITS"}}}
+        ]));
+        let mut view = View::fresh_in("ko", "s1");
+        apply_saved("ko", limit_now(), crate::shared::utils::time::KOREA, &mut view, vec![], events);
+        assert_eq!(view.error_code, "CODE_LIMIT_REACHED");
+        assert_eq!(view.error, "주간 한도를 다 썼어요. 12월 30일 오후 3:20에 다시 쓸 수 있어요.");
     }
 }

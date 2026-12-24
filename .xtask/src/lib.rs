@@ -5,6 +5,7 @@ pub mod exact;
 pub mod gate_proxy;
 pub mod js_literal;
 pub mod json_out;
+pub mod licenses;
 pub mod lint;
 pub mod lock;
 pub mod rustup;

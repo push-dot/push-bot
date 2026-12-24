@@ -1,8 +1,9 @@
 use serde_json::Value as Json;
 
 use crate::features::materials::constants::{
-    CAREERS_ALIASES, DONE_JOB, HEADLINE_ALIASES, INTRO_ALIASES, PRESENT, PROJECTS_ALIASES, PROJECT_SPLIT, SKILLS_ALIASES, STOPPED_JOB,
+    CAREERS_ALIASES, DONE_JOB, HEADLINE_ALIASES, INTRO_ALIASES, PROJECTS_ALIASES, PROJECT_SPLIT, SKILLS_ALIASES, STOPPED_JOB,
 };
+use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::number::js_number;
 use crate::shared::utils::text::{is_js_space, js_trim};
 
@@ -120,15 +121,15 @@ fn is_iso_date(s: &str) -> bool {
             .all(|(i, c)| if i == 4 || i == 7 { *c == b'-' } else { c.is_ascii_digit() })
 }
 
-fn ym_label(ym: &str) -> String {
+fn ym_label(language: &str, ym: &str) -> String {
     let mut parts = ym.split('-');
     let year = parts.next().unwrap_or_default();
     let month = parts.next().map_or(f64::NAN, js_number);
     let month = if month.is_nan() { "NaN".to_string() } else { month.to_string() };
-    format!("{year}년 {month}월")
+    catalog_text(language, "materials.period.yearMonth", &[("year", year), ("month", &month)])
 }
 
-fn career_of(line: &str) -> ProfileCareer {
+fn career_of(language: &str, line: &str) -> ProfileCareer {
     let parts: Vec<&str> = line.split('|').map(js_trim).collect();
     let part = |i: usize| parts.get(i).copied().unwrap_or_default();
     let (company, role, start, end, description) = (part(0), part(1), part(2), part(3), part(4));
@@ -145,8 +146,8 @@ fn career_of(line: &str) -> ProfileCareer {
     let to = if is_iso_date(end) { end } else { "" };
     let period = match (from, to) {
         ("", _) => String::new(),
-        (from, "") => format!("{} – {PRESENT}", ym_label(from)),
-        (from, to) => format!("{} – {}", ym_label(from), ym_label(to)),
+        (from, "") => format!("{} – {}", ym_label(language, from), catalog_text(language, "materials.period.present", &[])),
+        (from, to) => format!("{} – {}", ym_label(language, from), ym_label(language, to)),
     };
     ProfileCareer {
         company: company.into(),
@@ -161,7 +162,7 @@ fn without_bullet(text: &str) -> &str {
     text.strip_prefix('•').map_or(text, |rest| rest.trim_start_matches(is_js_space))
 }
 
-pub fn body_of(content: &Json, blocks: &[String]) -> DocBody {
+pub fn body_of(language: &str, content: &Json, blocks: &[String]) -> DocBody {
     let parsed = content.as_str().and_then(|s| serde_json::from_str::<Json>(s).ok());
     let mut lines = vec![];
     visit(parsed.as_ref().unwrap_or(content), &mut lines);
@@ -192,7 +193,7 @@ pub fn body_of(content: &Json, blocks: &[String]) -> DocBody {
     DocBody {
         headline: headline.join("\n"),
         intro,
-        careers: careers.iter().map(|c| career_of(c)).collect(),
+        careers: careers.iter().map(|c| career_of(language, c)).collect(),
         projects: projects.iter().map(|p| project_of(p)).collect(),
         skills: skills
             .iter()
@@ -223,7 +224,7 @@ mod tests {
             line("paragraph", "카트메이트 — 장보기 MVP"),
             line("paragraph", "카페 앱"),
         ] });
-        let body = body_of(&content, &[]);
+        let body = body_of("ko", &content, &[]);
         assert_eq!(body.careers[0].description, "태깅 도입");
         let projects: Vec<(&str, &str)> = body.projects.iter().map(|p| (p.name.as_str(), p.description.as_str())).collect();
         assert_eq!(projects, [("카트메이트", "장보기 MVP"), ("카페 앱", "")]);
@@ -232,7 +233,7 @@ mod tests {
     #[test]
     fn a_version_whose_content_is_a_json_string_reads_like_the_document_inside_it() {
         let doc = json!({ "type": "doc", "content": [line("paragraph", "한서윤 소개")] });
-        let body = body_of(&Json::String(doc.to_string()), &[]);
+        let body = body_of("ko", &Json::String(doc.to_string()), &[]);
         assert_eq!(body.intro, "한서윤 소개");
     }
 
@@ -253,7 +254,7 @@ mod tests {
             line("heading", "취미"),
             line("paragraph", "등산"),
         ]});
-        let body = body_of(&content, &[]);
+        let body = body_of("ko", &content, &[]);
         assert_eq!(body.headline, "백엔드 개발자");
         assert_eq!(body.intro, "첫 줄 소개");
         assert_eq!(body.skills, ["Go", "SQL", "Rust", "TS"]);
@@ -276,9 +277,9 @@ mod tests {
 
     #[test]
     fn a_document_with_no_intro_section_reads_its_blocks_as_the_intro() {
-        let body = body_of(&json!(null), &["가".into(), String::new(), "나".into()]);
+        let body = body_of("ko", &json!(null), &["가".into(), String::new(), "나".into()]);
         assert_eq!(body.intro, "가\n나");
-        assert_eq!(body_of(&json!([line("paragraph", "소개 있음")]), &["가".into()]).intro, "소개 있음");
+        assert_eq!(body_of("ko", &json!([line("paragraph", "소개 있음")]), &["가".into()]).intro, "소개 있음");
     }
 
     #[test]

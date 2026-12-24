@@ -131,7 +131,10 @@ pub fn send(w: &mut World, bot: &str, text: &str) -> shapes::ChatView {
 }
 
 pub fn texts(v: &shapes::ChatView) -> Vec<String> {
-    v.rows.iter().map(|r| format!("{}:{}", r.kind, r.text)).collect()
+    v.rows
+        .iter()
+        .map(|r| format!("{}:{}", if r.kind == "sending" { "user" } else { r.kind.as_str() }, r.text))
+        .collect()
 }
 
 pub fn streams(w: &World) -> Vec<&Call> {
@@ -150,6 +153,7 @@ pub fn stage(w: &mut World, bot: &str, kind: &str, id: &str, title: &str) {
             id: id.into(),
             title: title.into(),
             file: None,
+            scan: None,
         },
     );
 }
@@ -172,6 +176,7 @@ pub fn stage_file(w: &mut World, bot: &str) {
             id: "file".into(),
             title: file.name.clone(),
             file: Some(file),
+            scan: None,
         },
     );
 }
@@ -221,9 +226,45 @@ fn an_upload_that_fails_ends_the_run_with_its_words_and_sends_nothing() {
         let id = thread(&mut w, "b1", 1.0);
         let v = answered(&w, id);
         assert!(streams(&w).is_empty());
-        assert_eq!(texts(&v), ["user:봐 줘".to_string(), format!("notice:{text}")]);
+        let notice = format!("notice:{text}");
+        if code == 500 {
+            assert_eq!(texts(&v), ["failed:봐 줘".to_string(), notice]);
+        } else {
+            assert_eq!(texts(&v), [notice]);
+            assert_eq!(v.returned, "봐 줘");
+        }
         assert!(!v.running);
     }
+}
+
+#[test]
+fn an_upload_that_takes_a_minute_does_not_fail_the_send_before_it_starts() {
+    let session = json!({ "accessToken": "old", "refreshToken": "r1", "accessExpiresAt": NOW + 600_000.0 }).to_string();
+    let uploaded = Rc::new(RefCell::new(false));
+    let done = uploaded.clone();
+    let mut w = World::new(&[("session", session)], move |r| {
+        if r.url.contains("/sources") {
+            if *done.borrow() {
+                Some(reply(201, json!({ "data": { "id": "s9" } })))
+            } else {
+                None
+            }
+        } else {
+            Some(empty())
+        }
+    });
+    thread(&mut w, "b1", 0.0);
+    stage_file(&mut w, "b1");
+    send(&mut w, "b1", "봐 줘");
+    let _id = thread(&mut w, "b1", 1.0);
+    w.now += 60_000.0;
+    let v: shapes::ChatView = ask(&mut w, "chatReconnectTick", &[s("b1")]);
+    assert!(v.rows.iter().any(|r| r.kind == "sending" && r.text == "봐 줘"));
+    assert!(v.running);
+    *uploaded.borrow_mut() = true;
+    w.settle();
+    assert_eq!(streams(&w).len(), 1);
+    assert_eq!(streams(&w)[0].body, json!({ "text": "봐 줘", "attachments": [{ "kind": "file", "id": "s9" }] }));
 }
 
 #[test]
@@ -246,11 +287,9 @@ fn a_storage_quota_upload_says_the_used_and_limit_sizes() {
     assert!(streams(&w).is_empty());
     assert_eq!(
         texts(&v),
-        [
-            "user:봐 줘".to_string(),
-            "notice:저장 공간이 가득 찼어요. 1.0GB 중 1.0GB를 쓰고 있어요. 파일을 지우고 다시 올려 주세요.".to_string()
-        ]
+        ["notice:저장 공간이 가득 찼어요. 1.0GB 중 1.0GB를 쓰고 있어요. 파일을 지우고 다시 올려 주세요.".to_string()]
     );
+    assert_eq!(v.returned, "봐 줘");
     assert!(!v.running);
 }
 
@@ -317,6 +356,7 @@ fn a_send_posts_the_text_with_staged_materials_folds_tokens_and_resumes_after_a_
     for (name, value) in [
         ("Authorization", "Bearer old"),
         ("X-Client-App", "push-bot"),
+        ("X-Client-Version", "1.0.0"),
         ("A2UI-Version", "1.0"),
         ("Content-Type", "application/json"),
         ("Accept", "text/event-stream"),
@@ -345,7 +385,7 @@ fn a_send_posts_the_text_with_staged_materials_folds_tokens_and_resumes_after_a_
 fn quick(w: &mut World, bot: &str, text: &str, intent: &str, document: &str) -> shapes::ChatView {
     let body = super::core::outgoing(&mut w.app, bot, text, Some((intent.into(), document.into())));
     w.app.chat().sessions.of(bot).send(body, w.now);
-    w.app.chat().sessions.of(bot).view(w.now, "")
+    w.app.chat().sessions.of(bot).view("ko", w.now, "")
 }
 
 #[test]
@@ -378,7 +418,7 @@ fn a_quick_start_with_a_full_stage_still_sends_its_document_within_push_bes_10_a
         .collect();
     assert_eq!(ids, ["p4", "p5", "p6", "p7", "p8", "p9", "p10", "p11", "p12", "d1"]);
     let label = (4..=12).map(|n| format!("공고 {n}")).collect::<Vec<_>>().join(", ");
-    assert_eq!(sent.rows.iter().find(|r| r.kind == "user").unwrap().label, label);
+    assert_eq!(sent.rows.iter().find(|r| r.kind == "sending").unwrap().label, label);
 }
 
 #[test]
@@ -493,6 +533,60 @@ fn a_401_renews_the_session_before_reattaching_and_a_204_rereads_the_transcript(
     assert_eq!(push(&mut w, second, status(204)).link, "reload");
     let reread = thread(&mut w, "b1", 3.0);
     assert_eq!(texts(&answered(&w, reread)), ["user:안녕", "bot:끝났어요"]);
+}
+
+#[test]
+fn a_status_run_silent_for_45_seconds_resumes_and_a_failed_resume_plans_the_next() {
+    let mut w = world(|_| empty());
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "해 줘");
+    let id = thread(&mut w, "b1", 1.0);
+    let v = push(
+        &mut w,
+        id,
+        frame(json!({ "type": "status", "text": "읽는 중", "phase": "working", "since": AT }), 1.0, "job-1"),
+    );
+    assert!(v.running);
+    let started_at = match &w.app.chat().sessions.of("b1").state.run {
+        crate::features::chat::Run::Running { started_at, .. } => *started_at,
+        other => panic!("running: {other:?}"),
+    };
+    w.now += 45_000.0;
+    let v: shapes::ChatView = ask(&mut w, "chatReconnectTick", &[s("b1")]);
+    assert_eq!(v.link, "resume");
+    assert!(v.running);
+    let again = thread(&mut w, "b1", 2.0);
+    let v = push(&mut w, again, cut());
+    assert_eq!((v.link.as_str(), v.delay_ms, v.running), ("resume", 2_000.0, true));
+    let after = match &w.app.chat().sessions.of("b1").state.run {
+        crate::features::chat::Run::Running { started_at, .. } => *started_at,
+        other => panic!("running: {other:?}"),
+    };
+    assert_eq!(after, started_at);
+}
+
+#[test]
+fn a_stream_silent_for_45_seconds_resumes_from_the_last_seq_and_joins_the_text() {
+    let mut w = world(|_| empty());
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "안녕");
+    let id = thread(&mut w, "b1", 1.0);
+    let _ = push(
+        &mut w,
+        id,
+        raw(json!({ "type": "user_message", "id": "server-1", "text": "안녕", "masked": false })),
+    );
+    let v = push(&mut w, id, token("첫 답", 1.0));
+    assert_eq!(texts(&v), ["user:안녕", "bot:첫 답"]);
+    w.now += 45_000.0;
+    let v: shapes::ChatView = ask(&mut w, "chatReconnectTick", &[s("b1")]);
+    assert_eq!(v.link, "resume");
+    let again = thread(&mut w, "b1", 2.0);
+    assert_eq!(streams(&w).last().unwrap().path, "/bots/b1/stream?after=1");
+    let _ = push(&mut w, again, token(" 이어서", 2.0));
+    let v = push(&mut w, again, done_frame(3.0));
+    assert_eq!(texts(&v), ["user:안녕", "bot:첫 답 이어서"]);
+    assert!(!v.running);
 }
 
 pub fn gated(open: Rc<RefCell<bool>>, fail: Rc<RefCell<bool>>, rest: impl Fn(&Request) -> Outcome + 'static) -> World {
@@ -621,6 +715,37 @@ fn a_401_after_a_frame_without_a_seq_is_not_a_refused_send_and_ends_without_post
     assert_eq!((ended.link.as_str(), ended.running), ("closed", false));
     thread(&mut w, "b1", 2.0);
     assert_eq!(streams(&w).len(), 1);
+}
+
+#[test]
+fn a_frame_with_a_turn_on_its_own_post_stream_accepts_the_send() {
+    let mut w = world(|_| empty());
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "해 줘");
+    let id = thread(&mut w, "b1", 1.0);
+    let v = push(
+        &mut w,
+        id,
+        frame(json!({ "type": "status", "text": "읽는 중", "phase": "working", "since": AT }), 1.0, "job-1"),
+    );
+    assert!(v.rows.iter().any(|r| r.kind == "user" && r.text == "해 줘"));
+    assert!(!v.rows.iter().any(|r| r.kind == "sending"));
+}
+
+#[test]
+fn a_keepalive_or_a_frame_without_a_turn_does_not_accept_the_send() {
+    let mut w = world(|_| empty());
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "해 줘");
+    let id = thread(&mut w, "b1", 1.0);
+    let keepalive = push(&mut w, id, frame(json!({ "type": "notice", "text": "" }), 1.0, "job-1"));
+    assert!(keepalive.rows.iter().any(|r| r.kind == "sending" && r.text == "해 줘"));
+    let no_turn = push(
+        &mut w,
+        id,
+        raw(json!({ "type": "status", "text": "읽는 중", "phase": "working", "since": AT, "seq": 2.0, "at": AT })),
+    );
+    assert!(no_turn.rows.iter().any(|r| r.kind == "sending" && r.text == "해 줘"));
 }
 
 fn sending_while_renewing(rest: impl Fn(&Request) -> Outcome + 'static) -> (World, u64, Rc<RefCell<bool>>) {
@@ -915,7 +1040,7 @@ fn refusal(code: &str, details: Json, status: u16) -> Outcome {
 
 fn granting(r: &Request) -> Outcome {
     match (r.method.as_str(), r.url.replace(BASE, "").as_str()) {
-        ("PUT", "/me/consents") => reply(200, json!({ "data": { "referenceData": true } })),
+        ("PUT", "/me/consents") => reply(200, json!({ "data": {} })),
         ("PATCH", "/me/settings") => reply(200, json!({ "data": {} })),
         _ => empty(),
     }
@@ -936,7 +1061,7 @@ fn a_send_with_a_material_held_behind_a_run_keeps_its_chip_queued_plain_then_nam
     let last = next.rows.last().unwrap();
     assert_eq!(
         (last.kind.as_str(), last.text.as_str(), last.label.as_str()),
-        ("user", "이것도 봐 줘", "이력서")
+        ("sending", "이것도 봐 줘", "이력서")
     );
     thread(&mut w, "b1", 2.0);
     assert_eq!(
@@ -958,7 +1083,7 @@ fn a_send_with_a_material_refused_for_the_consent_keeps_its_chip_and_posts_again
             .iter()
             .map(|r| (r.kind.as_str(), r.text.as_str(), r.label.as_str()))
             .collect::<Vec<_>>(),
-        [("user", "서류 봐 줘", "이력서")]
+        [("sending", "서류 봐 줘", "이력서")]
     );
     assert!(ask::<shapes::DoneShapes>(&mut w, "chatGrant", &[s("b1")]).ok);
     let second = thread(&mut w, "b1", 2.0);
@@ -976,7 +1101,7 @@ fn a_send_refused_for_the_consent_is_held_and_posts_again_once_the_person_agrees
     send(&mut w, "b1", "서류 봐 줘");
     let first = thread(&mut w, "b1", 1.0);
     let held = push(&mut w, first, refusal("CONSENT_REQUIRED", json!({}), 403));
-    assert_eq!((held.consent, held.running, held.link.as_str(), held.flushable), (true, false, "closed", false));
+    assert_eq!((held.consent, held.running, held.link.as_str(), held.flushable), (true, true, "closed", false));
     assert_eq!(texts(&held), ["user:서류 봐 줘"]);
     assert!(ask::<shapes::DoneShapes>(&mut w, "chatGrant", &[s("b1")]).ok);
     let tail: Vec<(String, String, Json)> = w
@@ -993,7 +1118,7 @@ fn a_send_refused_for_the_consent_is_held_and_posts_again_once_the_person_agrees
             (
                 "PUT".to_string(),
                 "/me/consents".to_string(),
-                json!({ "referenceData": true, "aiTransferVersion": "1.0" })
+                json!({ "aiTransfer": true, "aiTransferVersion": "2.0" })
             ),
             ("PATCH".to_string(), "/me/settings".to_string(), json!({ "allowAiReadMyFiles": true })),
         ]
@@ -1060,14 +1185,14 @@ fn a_consent_that_cannot_be_saved_keeps_the_message_held_for_another_try() {
     push(&mut w, first, refusal("CONSENT_REQUIRED", json!({}), 403));
     assert!(!ask::<shapes::DoneShapes>(&mut w, "chatGrant", &[s("b1")]).ok);
     let v: shapes::ChatView = ask(&mut w, "chatFlush", &[s("b1")]);
-    assert_eq!((v.consent, v.running), (true, false));
+    assert_eq!((v.consent, v.running), (true, true));
 }
 
 #[test]
 fn a_busy_queue_says_how_long_to_wait_and_the_consent_read_says_whether_it_is_off() {
     let mut w = world(|r| {
         if r.url.ends_with("/me/consents") {
-            reply(200, json!({ "data": { "referenceData": false } }))
+            reply(200, json!({ "data": {} }))
         } else {
             empty()
         }
@@ -1538,14 +1663,14 @@ fn a_clear_while_the_answer_is_out_keeps_the_cleared_chat_and_the_late_reply_cha
     }
 }
 
-fn tool_action_body(id: &str) -> Json {
+pub fn tool_action_body(id: &str) -> Json {
     json!({
         "type": "approval",
         "id": id,
         "kind": "TOOL_ACTION",
         "title": "사이트에서 제출해요",
         "summary": "사이트에서 제출해요",
-        "toolName": "site_submit",
+        "toolName": "update_application_stage",
         "args": {
             "i": 3,
             "label": "지원하기",
@@ -2033,4 +2158,1711 @@ fn a_generic_mock_bot_keeps_each_sent_message_and_its_reply() {
     let after_second_reload = answered(&w, reload);
     assert_eq!(texts(&after_second_reload), rows);
     assert_eq!(texts(&reopen_with_transcript(&mut w, "musinsa")), rows);
+}
+
+#[test]
+fn an_old_turn_with_the_same_text_does_not_accept_a_failed_send_and_try_again_posts_it() {
+    let transcript = Rc::new(RefCell::new(vec![turn("t1", "네", "이전 답", 1.0)]));
+    let seen = transcript.clone();
+    let mut w = world(move |r| {
+        if r.url.contains("/transcript") {
+            return page(seen.borrow().clone(), None, Json::Null);
+        }
+        empty()
+    });
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "네");
+    let id = thread(&mut w, "b1", 1.0);
+    let failed = push(&mut w, id, cut());
+    assert!(failed.rows.iter().any(|r| r.kind == "failed" && r.text == "네"));
+
+    let reread = thread(&mut w, "b1", 0.0);
+    let v = answered(&w, reread);
+    assert!(
+        v.rows.iter().any(|r| r.kind == "failed" && r.text == "네"),
+        "the old turn must not accept the failed send: {:?}",
+        texts(&v)
+    );
+
+    let before = streams(&w).len();
+    let retried: shapes::ChatView = ask(&mut w, "chatResend", &[s("b1")]);
+    assert!(retried.rows.iter().any(|r| r.kind == "sending" && r.text == "네"));
+    thread(&mut w, "b1", 2.0);
+    let calls = streams(&w);
+    assert_eq!(calls.len(), before + 1, "Try again posts the message");
+    assert_eq!(calls.last().unwrap().body, json!({ "text": "네" }));
+}
+
+#[test]
+fn two_equal_unsent_messages_and_one_new_turn_accept_one_and_leave_the_other_failed() {
+    let transcript = Rc::new(RefCell::new(Vec::<Json>::new()));
+    let seen = transcript.clone();
+    let mut w = world(move |r| {
+        if r.url.contains("/transcript") {
+            return page(seen.borrow().clone(), None, Json::Null);
+        }
+        empty()
+    });
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "네");
+    let first = thread(&mut w, "b1", 1.0);
+    assert!(push(&mut w, first, cut()).rows.iter().any(|r| r.kind == "failed"));
+    send(&mut w, "b1", "네");
+    let second = thread(&mut w, "b1", 2.0);
+    assert_eq!(push(&mut w, second, cut()).rows.iter().filter(|r| r.kind == "failed").count(), 2);
+
+    *transcript.borrow_mut() = vec![turn("t1", "네", "답", 1.0)];
+    let reread = thread(&mut w, "b1", 0.0);
+    let v = answered(&w, reread);
+    assert_eq!(
+        v.rows.iter().filter(|r| r.kind == "failed" && r.text == "네").count(),
+        1,
+        "one local message stays failed: {:?}",
+        texts(&v)
+    );
+    assert_eq!(
+        v.rows.iter().filter(|r| r.kind == "user" && r.text == "네").count(),
+        1,
+        "one turn accepts one local message: {:?}",
+        texts(&v)
+    );
+    assert_eq!(w.app.chat().sessions.of("b1").failed_sends.len(), 1);
+}
+
+#[test]
+fn a_429_does_not_accept_the_send_from_an_old_turn_with_the_same_text() {
+    let mut w = world(|r| {
+        if r.url.contains("/transcript") {
+            return page(vec![turn("t1", "네", "이전 답", 1.0)], None, Json::Null);
+        }
+        empty()
+    });
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "네");
+    let id = thread(&mut w, "b1", 1.0);
+    let v = push(&mut w, id, refusal("RATE_LIMITED", json!({}), 429));
+    assert!(
+        v.rows.iter().any(|r| r.kind == "failed" && r.text == "네"),
+        "the old turn must not accept the 429 send: {:?}",
+        texts(&v)
+    );
+}
+
+#[test]
+fn a_masked_user_message_event_leaves_one_bubble_with_the_masked_text() {
+    let transcript = Rc::new(RefCell::new(Vec::<Json>::new()));
+    let seen = transcript.clone();
+    let mut w = world(move |r| {
+        if r.url.contains("/transcript") {
+            return page(seen.borrow().clone(), None, Json::Null);
+        }
+        empty()
+    });
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "900101-1234567");
+    let id = thread(&mut w, "b1", 1.0);
+    let v = push(
+        &mut w,
+        id,
+        raw(json!({ "type": "user_message", "id": "server-1", "text": "900101-1******", "masked": true })),
+    );
+    assert_eq!(texts(&v), ["user:900101-1******"]);
+
+    *transcript.borrow_mut() = vec![turn("t1", "900101-1******", "확인했어요", 1.0)];
+    let reread = thread(&mut w, "b1", 0.0);
+    let v = answered(&w, reread);
+    assert_eq!(texts(&v), ["user:900101-1******", "bot:확인했어요"]);
+}
+
+#[test]
+fn a_transcript_turn_with_masked_text_accepts_the_failed_send_and_leaves_one_bubble() {
+    let transcript = Rc::new(RefCell::new(Vec::<Json>::new()));
+    let seen = transcript.clone();
+    let mut w = world(move |r| {
+        if r.url.contains("/transcript") {
+            return page(seen.borrow().clone(), None, Json::Null);
+        }
+        empty()
+    });
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "900101-1234567");
+    let id = thread(&mut w, "b1", 1.0);
+    assert!(push(&mut w, id, cut()).rows.iter().any(|r| r.kind == "failed"));
+
+    *transcript.borrow_mut() = vec![turn("t1", "900101-1******", "확인했어요", 1.0)];
+    let reread = thread(&mut w, "b1", 0.0);
+    let v = answered(&w, reread);
+    assert_eq!(texts(&v), ["user:900101-1******", "bot:확인했어요"]);
+    assert!(!v.rows.iter().any(|r| r.kind == "failed"));
+}
+
+#[test]
+fn a_message_sent_before_the_history_is_read_is_posted_even_when_an_old_turn_has_the_same_text() {
+    let mut w = world(|r| {
+        if r.url.contains("/transcript") {
+            return page(vec![turn("t1", "네", "이전 답", 1.0)], None, Json::Null);
+        }
+        empty()
+    });
+    send(&mut w, "b1", "네");
+    let _ = thread(&mut w, "b1", 0.0);
+    thread(&mut w, "b1", 1.0);
+    assert!(
+        streams(&w).iter().any(|call| call.path.ends_with("/messages/stream")),
+        "the message is posted: {:?}",
+        w.paths()
+    );
+}
+
+#[test]
+fn a_message_that_failed_before_posting_stays_failed_with_an_old_turn_of_the_same_text_and_try_again_posts() {
+    let transcript = Rc::new(RefCell::new(vec![turn("t1", "네", "이전 답", 1.0)]));
+    let seen = transcript.clone();
+    let open = Rc::new(RefCell::new(false));
+    let mut w = gated(open.clone(), Rc::new(RefCell::new(false)), move |r| {
+        if r.url.contains("/transcript") {
+            return page(seen.borrow().clone(), None, Json::Null);
+        }
+        empty()
+    });
+    thread(&mut w, "b1", 0.0);
+    w.now = NOW + 600_000.0;
+    send(&mut w, "b1", "네");
+    let id = thread(&mut w, "b1", 1.0);
+    w.abandon(id);
+    w.now += 15_000.0;
+    let failed: shapes::ChatView = ask(&mut w, "chatReconnectTick", &[s("b1")]);
+    assert!(failed.rows.iter().any(|r| r.kind == "failed" && r.text == "네"));
+
+    *open.borrow_mut() = true;
+    let retried: shapes::ChatView = ask(&mut w, "chatResend", &[s("b1")]);
+    assert!(retried.rows.iter().any(|r| r.kind == "sending" && r.text == "네"));
+    thread(&mut w, "b1", 2.0);
+    assert!(
+        streams(&w).iter().any(|call| call.path.ends_with("/messages/stream")),
+        "Try again posts the message: {:?}",
+        w.paths()
+    );
+}
+
+#[test]
+fn two_retries_of_the_same_failed_message_post_it_once() {
+    let mut w = world(|_| empty());
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "네");
+    let id = thread(&mut w, "b1", 1.0);
+    let failed = push(&mut w, id, cut());
+    assert!(failed.rows.iter().any(|r| r.kind == "failed" && r.text == "네"));
+
+    let Start::Flow(first) = start(&mut w.app, &mut w.store, "chatResend", &[s("b1"), s("local-1")]).unwrap().unwrap() else {
+        panic!("chatResend is a flow")
+    };
+    let _first = w.spawn_boxed(first);
+    let Start::Flow(second) = start(&mut w.app, &mut w.store, "chatResend", &[s("b1"), s("local-1")]).unwrap().unwrap() else {
+        panic!("chatResend is a flow")
+    };
+    let _second = w.spawn_boxed(second);
+    w.settle();
+
+    let before = streams(&w).len();
+    thread(&mut w, "b1", 2.0);
+    let calls = streams(&w);
+    assert_eq!(calls.len(), before + 1, "two retries post the message once");
+    assert_eq!(calls.last().unwrap().body, json!({ "text": "네" }));
+    assert!(w.app.chat().sessions.of("b1").failed_sends.is_empty());
+}
+
+#[test]
+fn a_replaced_streams_failed_message_keeps_the_turns_it_knew() {
+    let transcript = Rc::new(RefCell::new(Vec::<Json>::new()));
+    let seen = transcript.clone();
+    let mut w = world(move |r| {
+        if r.url.contains("/transcript") {
+            return page(seen.borrow().clone(), None, Json::Null);
+        }
+        empty()
+    });
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "네");
+    let first = thread(&mut w, "b1", 1.0);
+    push(
+        &mut w,
+        first,
+        raw(json!({ "type": "user_message", "id": "server-1", "text": "네", "masked": false })),
+    );
+    push(&mut w, first, frame(json!({ "type": "token", "text": "첫 답" }), 1.0, "t1"));
+    push(&mut w, first, frame(json!({ "type": "done", "operation": null }), 2.0, "t1"));
+    push(&mut w, first, status(204));
+
+    *transcript.borrow_mut() = vec![turn("t1", "네", "첫 답", 1.0)];
+    send(&mut w, "b1", "네");
+    let second = thread(&mut w, "b1", 2.0);
+    w.app.chat().sessions.of("b1").send_seq += 1;
+    let failed = push(&mut w, second, status(500));
+    assert!(failed.rows.iter().any(|r| r.kind == "failed" && r.text == "네"));
+    let known = w.app.chat().sessions.of("b1").failed_sends.last().unwrap().body.known_turns.clone().unwrap();
+    assert!(known.contains("t1"), "the failed body keeps the turns known at send time");
+
+    let before = streams(&w).len();
+    let retried: shapes::ChatView = ask(&mut w, "chatResend", &[s("b1")]);
+    assert!(retried.rows.iter().any(|r| r.kind == "sending" && r.text == "네"));
+    thread(&mut w, "b1", 3.0);
+    assert_eq!(streams(&w).len(), before + 1, "the retry posts the second message");
+}
+
+#[test]
+fn a_failed_upload_keeps_the_turns_known_when_the_message_was_sent() {
+    let transcript = Rc::new(RefCell::new(Vec::<Json>::new()));
+    let seen = transcript.clone();
+    let uploads = Rc::new(RefCell::new(0));
+    let attempts = uploads.clone();
+    let mut w = world(move |r| {
+        if r.url.contains("/sources") {
+            *attempts.borrow_mut() += 1;
+            if *attempts.borrow() == 1 {
+                return reply(500, json!({ "error": { "code": "INTERNAL", "message": "down" } }));
+            }
+            return reply(201, json!({ "data": { "id": "s9" } }));
+        }
+        if r.url.contains("/transcript") {
+            return page(seen.borrow().clone(), None, Json::Null);
+        }
+        empty()
+    });
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "네");
+    let first = thread(&mut w, "b1", 1.0);
+    push(
+        &mut w,
+        first,
+        raw(json!({ "type": "user_message", "id": "server-1", "text": "네", "masked": false })),
+    );
+    push(&mut w, first, frame(json!({ "type": "token", "text": "첫 답" }), 1.0, "t1"));
+    push(&mut w, first, frame(json!({ "type": "done", "operation": null }), 2.0, "t1"));
+    push(&mut w, first, status(204));
+
+    *transcript.borrow_mut() = vec![turn("t1", "네", "첫 답", 1.0)];
+    stage_file(&mut w, "b1");
+    send(&mut w, "b1", "네");
+    let _upload = thread(&mut w, "b1", 2.0);
+    let failed = w.app.chat().sessions.of("b1").failed_sends.last().cloned().expect("the upload failed");
+    assert!(failed.body.known_turns.is_none(), "an upload that never posted has no known set");
+
+    let before = streams(&w).len();
+    let retried: shapes::ChatView = ask(&mut w, "chatResend", &[s("b1")]);
+    assert!(retried.rows.iter().any(|r| r.kind == "sending" && r.text == "네"));
+    thread(&mut w, "b1", 3.0);
+    let calls = streams(&w);
+    assert_eq!(calls.len(), before + 1, "the retry uploads and posts the message");
+    assert_eq!(
+        calls.last().unwrap().body,
+        json!({ "text": "네", "attachments": [{ "kind": "file", "id": "s9" }] })
+    );
+}
+
+#[test]
+fn an_unreadable_upload_gives_the_text_back_and_leaves_no_failed_row() {
+    let mut w = world(|r| {
+        if r.url.contains("/sources") {
+            return reply(
+                422,
+                json!({ "error": { "code": "UNREADABLE_SOURCE", "message": "no text", "details": { "field": "file", "textQuality": "UNREADABLE" } } }),
+            );
+        }
+        empty()
+    });
+    thread(&mut w, "b1", 0.0);
+    stage_file(&mut w, "b1");
+    send(&mut w, "b1", "봐 줘");
+    let id = thread(&mut w, "b1", 1.0);
+    let v = answered(&w, id);
+    assert!(w.app.chat().sessions.of("b1").failed_sends.is_empty());
+    assert!(!v.rows.iter().any(|r| r.id == "local-1"));
+    assert_eq!(v.returned, "봐 줘");
+    assert!(v.rows.iter().any(|r| r.kind == "notice" && r.text.contains("글자를 읽을 수 없는 파일")));
+}
+
+#[test]
+fn a_cancelled_send_keeps_its_known_turns_and_posts_when_the_chat_opens_again() {
+    let mut w = world(|_| empty());
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "네");
+    let first = thread(&mut w, "b1", 1.0);
+    push(
+        &mut w,
+        first,
+        raw(json!({ "type": "user_message", "id": "server-1", "text": "네", "masked": false })),
+    );
+    push(&mut w, first, frame(json!({ "type": "token", "text": "첫 답" }), 1.0, "t1"));
+    push(&mut w, first, frame(json!({ "type": "done", "operation": null }), 2.0, "t1"));
+    push(&mut w, first, status(204));
+
+    send(&mut w, "b1", "네");
+    let second = thread(&mut w, "b1", 2.0);
+    w.abandon(second);
+    let session = w.app.chat().sessions.of("b1");
+    assert!(session.send_interrupted);
+    let known = session.sending.as_ref().unwrap().known_turns.clone().unwrap();
+    assert!(known.contains("t1"));
+
+    let before = streams(&w).len();
+    thread(&mut w, "b1", 3.0);
+    let calls = streams(&w);
+    assert_eq!(calls.len(), before + 1, "the reopened chat posts the interrupted message");
+    assert_eq!(calls.last().unwrap().body, json!({ "text": "네" }));
+}
+
+#[test]
+fn a_retry_cancelled_while_it_reads_keeps_the_failed_row() {
+    let mut w = world(|_| empty());
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "네");
+    let id = thread(&mut w, "b1", 1.0);
+    let failed = push(&mut w, id, cut());
+    assert!(failed.rows.iter().any(|r| r.kind == "failed" && r.text == "네"));
+
+    let Start::Flow(flow) = start(&mut w.app, &mut w.store, "chatResend", &[s("b1"), s("local-1")]).unwrap().unwrap() else {
+        panic!("chatResend is a flow")
+    };
+    let retry = w.spawn_boxed(flow);
+    w.abandon(retry);
+
+    let session = w.app.chat().sessions.of("b1");
+    assert_eq!(session.failed_sends.len(), 1, "the cancelled retry leaves the failed row");
+    let view = session.view("ko", w.now, "");
+    assert!(view.rows.iter().any(|r| r.kind == "failed" && r.text == "네"));
+}
+
+#[test]
+fn a_retry_flow_that_goes_stale_does_not_put_the_message_into_a_cleared_chat() {
+    let mut w = world(|_| empty());
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "네");
+    let id = thread(&mut w, "b1", 1.0);
+    let failed = push(&mut w, id, cut());
+    assert!(failed.rows.iter().any(|r| r.kind == "failed" && r.text == "네"));
+
+    let Start::Flow(flow) = start(&mut w.app, &mut w.store, "chatResend", &[s("b1"), s("local-1")]).unwrap().unwrap() else {
+        panic!("chatResend is a flow")
+    };
+    let retry = w.spawn_boxed(flow);
+    w.app.chat().sessions.cleared("b1");
+    w.deliver(retry, status(200));
+    w.settle();
+
+    let session = w.app.chat().sessions.of("b1");
+    assert!(session.failed_sends.is_empty(), "the cleared chat stays empty");
+    assert!(!session.view("ko", w.now, "").rows.iter().any(|r| r.text == "네"));
+}
+
+#[test]
+fn a_failed_message_without_known_turns_is_posted_again_not_dropped() {
+    let transcript = Rc::new(RefCell::new(vec![turn("t1", "네", "첫 답", 1.0)]));
+    let seen = transcript.clone();
+    let mut w = world(move |r| {
+        if r.url.contains("/transcript") {
+            return page(seen.borrow().clone(), None, Json::Null);
+        }
+        empty()
+    });
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "네");
+    let id = thread(&mut w, "b1", 1.0);
+    let failed = push(&mut w, id, cut());
+    assert!(failed.rows.iter().any(|r| r.kind == "failed" && r.text == "네"));
+    w.app.chat().sessions.of("b1").failed_sends[0].body.known_turns = None;
+
+    let before = streams(&w).len();
+    let retried: shapes::ChatView = ask(&mut w, "chatResend", &[s("b1")]);
+    assert!(retried.rows.iter().any(|r| r.kind == "sending" && r.text == "네"));
+    thread(&mut w, "b1", 2.0);
+    assert_eq!(streams(&w).len(), before + 1, "an unknown set never means the old turn is the message");
+}
+
+#[test]
+fn a_retry_does_not_take_an_earlier_turn_with_the_same_text_answered_in_this_visit() {
+    let transcript = Rc::new(RefCell::new(Vec::<Json>::new()));
+    let seen = transcript.clone();
+    let mut w = world(move |r| {
+        if r.url.contains("/transcript") {
+            return page(seen.borrow().clone(), None, Json::Null);
+        }
+        empty()
+    });
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "네");
+    let first = thread(&mut w, "b1", 1.0);
+    push(
+        &mut w,
+        first,
+        raw(json!({ "type": "user_message", "id": "server-1", "text": "네", "masked": false })),
+    );
+    push(&mut w, first, frame(json!({ "type": "token", "text": "첫 답" }), 1.0, "t1"));
+    push(&mut w, first, frame(json!({ "type": "done", "operation": null }), 2.0, "t1"));
+    let answered_first = push(&mut w, first, status(204));
+    assert!(answered_first.rows.iter().any(|r| r.kind == "user" && r.text == "네"));
+
+    *transcript.borrow_mut() = vec![turn("t1", "네", "첫 답", 1.0)];
+    send(&mut w, "b1", "네");
+    let second = thread(&mut w, "b1", 2.0);
+    let failed = push(&mut w, second, cut());
+    assert!(failed.rows.iter().any(|r| r.kind == "failed" && r.text == "네"));
+    let key = header(streams(&w)[1], "Idempotency-Key").unwrap();
+    let before = streams(&w).len();
+
+    let retried: shapes::ChatView = ask(&mut w, "chatResend", &[s("b1")]);
+    assert!(
+        retried.rows.iter().any(|r| r.kind == "sending" && r.text == "네"),
+        "the retry must post the second message, not accept the first turn: {:?}",
+        texts(&retried)
+    );
+    thread(&mut w, "b1", 3.0);
+    let calls = streams(&w);
+    assert_eq!(calls.len(), before + 1, "exactly one new POST");
+    assert_eq!(calls.last().unwrap().body, json!({ "text": "네" }));
+    assert_eq!(header(calls.last().unwrap(), "Idempotency-Key").as_deref(), Some(key.as_str()));
+}
+
+#[test]
+fn a_retry_after_an_offline_reopen_does_not_take_the_first_turn_of_the_same_text() {
+    let transcript = Rc::new(RefCell::new(Vec::<Json>::new()));
+    let online = Rc::new(RefCell::new(true));
+    let seen = transcript.clone();
+    let connected = online.clone();
+    let mut w = world(move |r| {
+        if r.url.contains("/transcript") {
+            if !*connected.borrow() {
+                return crate::shared::testing::offline("offline");
+            }
+            return page(seen.borrow().clone(), None, Json::Null);
+        }
+        empty()
+    });
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "네");
+    let first = thread(&mut w, "b1", 1.0);
+    push(
+        &mut w,
+        first,
+        raw(json!({ "type": "user_message", "id": "server-1", "text": "네", "masked": false })),
+    );
+    push(&mut w, first, frame(json!({ "type": "token", "text": "첫 답" }), 1.0, "t1"));
+    push(&mut w, first, frame(json!({ "type": "done", "operation": null }), 2.0, "t1"));
+    push(&mut w, first, status(204));
+
+    *transcript.borrow_mut() = vec![turn("t1", "네", "첫 답", 1.0)];
+    send(&mut w, "b1", "네");
+    let second = thread(&mut w, "b1", 2.0);
+    let failed = push(&mut w, second, cut());
+    assert!(failed.rows.iter().any(|r| r.kind == "failed" && r.text == "네"));
+    let key = header(streams(&w)[1], "Idempotency-Key").unwrap();
+
+    *online.borrow_mut() = false;
+    let _offline = thread(&mut w, "b1", 0.0);
+    assert_eq!(
+        w.app.chat().sessions.of("b1").failed_sends.len(),
+        1,
+        "the failed message survives an offline reopen"
+    );
+
+    *online.borrow_mut() = true;
+    let reopened = thread(&mut w, "b1", 0.0);
+    let v = answered(&w, reopened);
+    assert!(
+        v.rows.iter().any(|r| r.kind == "failed" && r.text == "네"),
+        "the first turn must not accept the failed message: {:?}",
+        texts(&v)
+    );
+
+    let before = streams(&w).len();
+    let retried: shapes::ChatView = ask(&mut w, "chatResend", &[s("b1")]);
+    assert!(retried.rows.iter().any(|r| r.kind == "sending" && r.text == "네"));
+    thread(&mut w, "b1", 3.0);
+    let calls = streams(&w);
+    assert_eq!(calls.len(), before + 1, "exactly one new POST");
+    assert_eq!(calls.last().unwrap().body, json!({ "text": "네" }));
+    assert_eq!(header(calls.last().unwrap(), "Idempotency-Key").as_deref(), Some(key.as_str()));
+}
+
+#[test]
+fn a_retry_accepts_the_second_turn_when_the_transcript_already_holds_it() {
+    let transcript = Rc::new(RefCell::new(Vec::<Json>::new()));
+    let seen = transcript.clone();
+    let mut w = world(move |r| {
+        if r.url.contains("/transcript") {
+            return page(seen.borrow().clone(), None, Json::Null);
+        }
+        empty()
+    });
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "네");
+    let first = thread(&mut w, "b1", 1.0);
+    push(
+        &mut w,
+        first,
+        raw(json!({ "type": "user_message", "id": "server-1", "text": "네", "masked": false })),
+    );
+    push(&mut w, first, frame(json!({ "type": "token", "text": "첫 답" }), 1.0, "t1"));
+    push(&mut w, first, frame(json!({ "type": "done", "operation": null }), 2.0, "t1"));
+    push(&mut w, first, status(204));
+
+    *transcript.borrow_mut() = vec![turn("t1", "네", "첫 답", 1.0)];
+    send(&mut w, "b1", "네");
+    let second = thread(&mut w, "b1", 2.0);
+    let failed = push(&mut w, second, cut());
+    assert!(failed.rows.iter().any(|r| r.kind == "failed" && r.text == "네"));
+
+    *transcript.borrow_mut() = vec![turn("t1", "네", "첫 답", 1.0), turn("t2", "네", "둘째 답", 2.0)];
+    let before = streams(&w).len();
+    let retried: shapes::ChatView = ask(&mut w, "chatResend", &[s("b1")]);
+    assert_eq!(streams(&w).len(), before, "no second POST when the server has it");
+    assert!(
+        !retried.rows.iter().any(|r| r.kind == "failed" && r.text == "네"),
+        "the stored second turn accepts the row: {:?}",
+        texts(&retried)
+    );
+    assert!(
+        w.app.chat().sessions.of("b1").claimed_turns.contains("t2"),
+        "the second turn, not the first, is the one claimed"
+    );
+}
+
+fn unread_turn() -> Json {
+    json!({
+        "id": "t1", "status": "DONE", "createdAt": AT,
+        "user": { "messageId": "m1", "text": "봐 줘", "attachments": [
+            { "kind": "file", "id": "s9", "title": "이력서.pdf", "unreadReason": "CONSENT_REQUIRED" }
+        ] },
+        "answer": null,
+        "events": [{ "type": "token", "text": "읽을 수 없어요", "seq": 1, "at": AT }],
+        "assistant": { "messageId": "a1", "text": "읽을 수 없어요", "sources": [] }
+    })
+}
+
+#[test]
+fn a_turn_with_a_file_reads_the_transcript_once_after_it_ends() {
+    let reads = Rc::new(RefCell::new(0));
+    let seen = reads.clone();
+    let mut w = world(move |r| {
+        if r.url.contains("/sources") {
+            reply(201, json!({ "data": { "id": "s9" } }))
+        } else if r.url.contains("/transcript") {
+            *seen.borrow_mut() += 1;
+            if *seen.borrow() == 1 {
+                page(vec![], None, Json::Null)
+            } else {
+                page(vec![unread_turn()], None, Json::Null)
+            }
+        } else {
+            empty()
+        }
+    });
+    thread(&mut w, "b1", 0.0);
+    stage_file(&mut w, "b1");
+    send(&mut w, "b1", "봐 줘");
+    let id = thread(&mut w, "b1", 1.0);
+    assert_eq!(streams(&w).len(), 1);
+    push(&mut w, id, frame(json!({ "type": "token", "text": "읽을 수 없어요" }), 1.0, "j1"));
+    push(&mut w, id, frame(json!({ "type": "done", "operation": null }), 2.0, "j1"));
+    let v = push(&mut w, id, status(204));
+    assert_eq!(*reads.borrow(), 2, "one read after the file turn");
+    let row = v.rows.iter().find(|r| r.kind == "user").expect("the user's row");
+    assert_eq!(row.files.len(), 1);
+    assert_eq!(row.files[0].reason, "CONSENT_REQUIRED");
+    assert!(row.files[0].notice);
+}
+
+#[test]
+fn a_turn_without_a_file_does_not_read_the_transcript_again() {
+    let mut w = world(|_| empty());
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "안녕");
+    let id = thread(&mut w, "b1", 1.0);
+    push(&mut w, id, frame(json!({ "type": "token", "text": "네" }), 1.0, "j1"));
+    push(&mut w, id, frame(json!({ "type": "done", "operation": null }), 2.0, "j1"));
+    push(&mut w, id, status(204));
+    assert_eq!(w.paths().iter().filter(|p| p.contains("/transcript")).count(), 1, "only the first read");
+}
+
+#[test]
+fn an_older_unread_turn_does_not_mark_a_newer_bubble_with_the_same_text() {
+    let mut w = world(|_| empty());
+    thread(&mut w, "b1", 0.0);
+    let s = w.app.chat().sessions.of("b1");
+    for id in ["local-1", "local-2"] {
+        s.state.items.push(crate::features::chat::ChatItem::User {
+            id: id.into(),
+            text: "같은 말".into(),
+            chips: None,
+            attachments: vec![],
+        });
+    }
+    let page = crate::features::chat::api::transcript(&json!({
+        "data": [
+            { "id": "t2", "status": "DONE", "createdAt": AT, "user": { "messageId": "m2", "text": "같은 말", "attachments": [] }, "answer": null, "events": [], "assistant": null },
+            { "id": "t1", "status": "DONE", "createdAt": AT, "user": { "messageId": "m1", "text": "같은 말", "attachments": [{ "kind": "file", "id": "f1", "title": "이력서.pdf", "unreadReason": "CONSENT_REQUIRED" }] }, "answer": null, "events": [], "assistant": null }
+        ],
+        "page": { "nextCursor": null, "hasMore": false },
+        "live": null
+    }))
+    .expect("a transcript");
+    s.apply_unread(&page.turns);
+    let reason = |item: &crate::features::chat::ChatItem| match item {
+        crate::features::chat::ChatItem::User { attachments, .. } => attachments.first().and_then(|a| a.unread_reason.clone()),
+        _ => None,
+    };
+    assert_eq!(reason(&s.state.items[0]).as_deref(), Some("CONSENT_REQUIRED"), "the older bubble");
+    assert_eq!(reason(&s.state.items[1]), None, "the newer bubble");
+}
+
+#[test]
+fn a_resumed_file_turn_reads_the_transcript_once() {
+    let reads = Rc::new(RefCell::new(0));
+    let seen = reads.clone();
+    let mut w = world(move |r| {
+        if r.url.contains("/sources") {
+            reply(201, json!({ "data": { "id": "s9" } }))
+        } else if r.url.contains("/transcript") {
+            *seen.borrow_mut() += 1;
+            if *seen.borrow() == 1 {
+                page(vec![], None, Json::Null)
+            } else {
+                page(vec![unread_turn()], None, Json::Null)
+            }
+        } else {
+            empty()
+        }
+    });
+    thread(&mut w, "b1", 0.0);
+    stage_file(&mut w, "b1");
+    send(&mut w, "b1", "봐 줘");
+    let id = thread(&mut w, "b1", 1.0);
+    assert_eq!(streams(&w).len(), 1);
+    push(&mut w, id, frame(json!({ "type": "token", "text": "읽는 중" }), 1.0, "j1"));
+    assert!(w.app.chat().sessions.of("b1").unread_file_turn);
+    push(&mut w, id, cut());
+    assert_eq!(*reads.borrow(), 1, "no read while the turn reconnects");
+    assert!(w.app.chat().sessions.of("b1").unread_file_turn, "the read waits for the end");
+    let id = thread(&mut w, "b1", 2.0);
+    assert_eq!(streams(&w).len(), 2, "the stream resumes");
+    push(&mut w, id, frame(json!({ "type": "done", "operation": null }), 2.0, "j1"));
+    push(&mut w, id, status(204));
+    assert_eq!(*reads.borrow(), 2, "one read when the resumed turn ends");
+    assert!(!w.app.chat().sessions.of("b1").unread_file_turn);
+}
+
+#[test]
+fn a_file_send_refused_before_acceptance_reads_nothing_more() {
+    let mut w = world(|r| {
+        if r.url.contains("/sources") {
+            reply(201, json!({ "data": { "id": "s9" } }))
+        } else {
+            empty()
+        }
+    });
+    thread(&mut w, "b1", 0.0);
+    stage_file(&mut w, "b1");
+    send(&mut w, "b1", "봐 줘");
+    let id = thread(&mut w, "b1", 1.0);
+    assert_eq!(streams(&w).len(), 1);
+    push(
+        &mut w,
+        id,
+        reply(403, json!({ "error": { "code": "CONSENT_REQUIRED", "message": "consent", "details": {} } })),
+    );
+    assert_eq!(w.paths().iter().filter(|p| p.contains("/transcript")).count(), 1, "only the first read");
+    assert!(!w.app.chat().sessions.of("b1").unread_file_turn);
+}
+
+#[test]
+fn a_follow_stream_404_reloads_the_finished_answer_once() {
+    let mut w = world(|_| page(vec![turn("t2", "계속", "끝났어요", 2.0)], None, Json::Null));
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "계속");
+    let id = thread(&mut w, "b1", 1.0);
+    let _ = push(
+        &mut w,
+        id,
+        raw(json!({ "type": "user_message", "id": "server-1", "text": "계속", "masked": false })),
+    );
+    push(&mut w, id, token("하는 중", 1.0));
+    let v = push(&mut w, id, cut());
+    assert_eq!(v.link, "resume");
+    let follow = thread(&mut w, "b1", 2.0);
+    let v = push(&mut w, follow, status(404));
+    assert_eq!(v.link, "reload");
+    let reread = thread(&mut w, "b1", 3.0);
+    let v = answered(&w, reread);
+    assert_eq!(texts(&v), ["user:계속", "bot:끝났어요"]);
+    assert!(!v.running);
+    assert_eq!(streams(&w).len(), 2);
+}
+
+#[test]
+fn a_retry_after_five_minutes_loads_the_finished_chat_without_sending() {
+    let mode = Rc::new(RefCell::new("empty"));
+    let seen = mode.clone();
+    let mut w = world(move |_| {
+        if *seen.borrow() == "finished" {
+            page(vec![turn("job-1", "계속", "끝났어요", 2.0)], None, Json::Null)
+        } else {
+            empty()
+        }
+    });
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "계속");
+    let id = thread(&mut w, "b1", 1.0);
+    let _ = push(
+        &mut w,
+        id,
+        raw(json!({ "type": "user_message", "id": "server-1", "text": "계속", "masked": false })),
+    );
+    push(&mut w, id, token("하는 중", 1.0));
+    let session = w.app.chat().sessions.of("b1");
+    session.dispatch(&crate::features::chat::ChatAction::Closed {
+        reason: crate::features::chat::CloseReason::Ended,
+        at: NOW,
+    });
+    session.dispatch(&crate::features::chat::ChatAction::Closed {
+        reason: crate::features::chat::CloseReason::Ended,
+        at: NOW + 300_000.0,
+    });
+    let v = session.view("ko", NOW + 300_000.0, "");
+    assert!(v.rows.iter().any(|r| r.retry && r.error_code == "STREAM_LOST"));
+    *mode.borrow_mut() = "finished";
+    let before = streams(&w).len();
+    let v: shapes::ChatView = ask(&mut w, "chatRetryAnswer", &[s("b1"), s("job-1")]);
+    assert!(!v.rows.iter().any(|r| r.retry));
+    assert_eq!(texts(&v), ["user:계속", "bot:끝났어요"]);
+    assert_eq!(streams(&w).len(), before, "retry loads the chat and sends nothing");
+}
+
+#[test]
+fn a_taken_message_without_a_numbered_frame_retries_the_chat_read_with_the_same_delays() {
+    let mode = Rc::new(RefCell::new("online"));
+    let seen = mode.clone();
+    let mut w = world(move |r| {
+        if r.url.contains("/transcript") && *seen.borrow() == "offline" {
+            return reply(500, json!({ "error": { "code": "INTERNAL", "message": "down" } }));
+        }
+        empty()
+    });
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "계속");
+    let id = thread(&mut w, "b1", 1.0);
+    let _ = push(
+        &mut w,
+        id,
+        raw(json!({ "type": "user_message", "id": "server-1", "text": "계속", "masked": false })),
+    );
+    let v = push(&mut w, id, cut());
+    assert_eq!((v.link.as_str(), v.delay_ms), ("resume", 1_000.0));
+    assert_eq!(texts(&v), ["user:계속"]);
+    *mode.borrow_mut() = "offline";
+    let retry = thread(&mut w, "b1", 2.0);
+    let v = answered(&w, retry);
+    assert_eq!((v.link.as_str(), v.delay_ms), ("resume", 2_000.0));
+    assert_eq!(texts(&v), ["user:계속"]);
+    let retry = thread(&mut w, "b1", 3.0);
+    let v = answered(&w, retry);
+    assert_eq!((v.link.as_str(), v.delay_ms), ("resume", 4_000.0));
+    let retry = thread(&mut w, "b1", 4.0);
+    let v = answered(&w, retry);
+    assert_eq!((v.link.as_str(), v.delay_ms), ("resume", 8_000.0));
+    assert_eq!(streams(&w).len(), 1, "a taken message is not sent again");
+    w.now += 300_000.0;
+    let retry = thread(&mut w, "b1", 5.0);
+    let v = answered(&w, retry);
+    assert_eq!(v.link, "closed");
+    assert!(v.rows.iter().any(|r| r.retry && r.error_code == "STREAM_LOST"));
+    assert!(v.rows.iter().any(|r| r.kind == "user" && r.text == "계속"));
+    assert!(!v.rows.iter().any(|r| r.text.contains("down")), "no load error over the chat");
+    assert_eq!(streams(&w).len(), 1);
+}
+
+#[test]
+fn a_stream_gone_after_a_reload_uses_the_delays_instead_of_loading_again() {
+    let mut w = world(|_| page(vec![turn("t1", "안녕", "", 1.0)], None, json!({ "turnId": "t1", "lastSeq": 2 })));
+    let first = thread(&mut w, "b1", 0.0);
+    assert_eq!(streams(&w).len(), 1);
+    let v = push(&mut w, first, status(404));
+    assert_eq!(v.link, "reload");
+    let second = thread(&mut w, "b1", 1.0);
+    assert_eq!(streams(&w).len(), 2);
+    let v = push(&mut w, second, status(404));
+    assert_eq!((v.link.as_str(), v.delay_ms), ("resume", 1_000.0));
+    let third = thread(&mut w, "b1", 2.0);
+    assert_eq!(streams(&w).len(), 3);
+    let v = push(&mut w, third, status(204));
+    assert_eq!((v.link.as_str(), v.delay_ms), ("resume", 2_000.0));
+    assert_eq!(
+        w.paths().iter().filter(|p| p.contains("/transcript")).count(),
+        2,
+        "the chat is loaded once, then only the stream is retried"
+    );
+    w.now += 300_000.0;
+    let fourth = thread(&mut w, "b1", 3.0);
+    let v = push(&mut w, fourth, status(404));
+    assert_eq!(v.link, "closed");
+    assert!(v.rows.iter().any(|r| r.retry && r.error_code == "STREAM_LOST"));
+}
+
+#[test]
+fn a_scanned_file_uploads_multipart_and_shows_the_server_notice() {
+    let seen = Rc::new(RefCell::new(Vec::new()));
+    let route_seen = seen.clone();
+    let mut w = world(move |r| {
+        route_seen.borrow_mut().push(r.clone());
+        if r.url.ends_with("/sources") {
+            reply(
+                201,
+                json!({"data": {"id": "s1", "fileName": "scan.txt", "originalRemovedReason": "RESIDENT_NUMBER"}}),
+            )
+        } else {
+            empty()
+        }
+    });
+    w.now = 1_797_916_800_000.0;
+    w.native = Box::new(|r| {
+        let call: Json = serde_json::from_slice(&r.body).unwrap_or_default();
+        let body = match call["op"].as_str().unwrap_or_default() {
+            "pdfText" => json!({
+                "ok": true,
+                "pageCount": 1,
+                "pages": [{"index": 0, "chars": 0, "picture": true}],
+            }),
+            "readScan" => json!({
+                "ok": true,
+                "scan": true,
+                "pageCount": 1,
+                "pages": [{"index": 0, "chars": 0, "picture": true, "scanned": true, "blank": false, "text": "회의록"}],
+            }),
+            "writeUpload" => json!({
+                "ok": true,
+                "path": "app:/tmp/picked/upload-chat.multipart",
+                "contentType": "multipart/form-data; boundary=B",
+            }),
+            "deleteTemp" => json!({"ok": true}),
+            other => panic!("unexpected native op {other}"),
+        };
+        Some(Outcome::Response(exact_runner::Response {
+            status: 200,
+            headers: vec![],
+            body: body.to_string().into_bytes(),
+        }))
+    });
+    let attached: shapes::Uploaded = ask(
+        &mut w,
+        "chatAttach",
+        &[s("b1"), s("app:/tmp/picked/1.pdf"), s("이력서.pdf"), s("application/pdf"), n(3.0)],
+    );
+    assert!(attached.ok);
+    let staged = w.app.library().stage.peek("b1").to_vec();
+    assert_eq!(staged.len(), 1, "staged count");
+    assert!(staged[0].file.is_some(), "staged file");
+    assert!(staged[0].scan.is_some(), "staged scan");
+    let _ = send(&mut w, "b1", "검토해 줘");
+    let _ = thread(&mut w, "b1", 1.0);
+    assert_eq!(w.app.chat().sessions.of("b1").notice, "주민등록번호를 가리고 글자만 저장했어요.");
+    let requests = seen.borrow();
+    let upload = requests.iter().find(|r| r.url.ends_with("/sources")).expect("an upload request");
+    assert_eq!(upload.body_from.as_deref(), Some("app:/tmp/picked/upload-chat.multipart"));
+    assert_eq!(
+        upload.headers.iter().find(|(name, _)| name == "Content-Type").map(|(_, value)| value.as_str()),
+        Some("multipart/form-data; boundary=B")
+    );
+}
+
+#[test]
+fn the_accept_time_of_a_scan_message_starts_when_the_upload_answers() {
+    let mut w = world(|r| {
+        if r.url.ends_with("/sources") {
+            reply(201, json!({"data": {"id": "s1", "fileName": "scan.txt"}}))
+        } else {
+            empty()
+        }
+    });
+    w.native = Box::new(|r| {
+        let call: Json = serde_json::from_slice(&r.body).unwrap_or_default();
+        let body = match call["op"].as_str().unwrap_or_default() {
+            "pdfText" => json!({"ok": true, "pageCount": 1, "pages": [{"index": 0, "chars": 0, "picture": true}]}),
+            "readScan" => json!({"ok": true, "scan": true, "pageCount": 1, "pages": [{"index": 0, "chars": 0, "text": "회의록"}]}),
+            "writeUpload" => json!({"ok": true, "path": "app:/tmp/picked/upload-chat.multipart", "contentType": "multipart/form-data; boundary=B"}),
+            "deleteTemp" => return None,
+            other => panic!("unexpected native op {other}"),
+        };
+        Some(Outcome::Response(exact_runner::Response {
+            status: 200,
+            headers: vec![],
+            body: body.to_string().into_bytes(),
+        }))
+    });
+    let attached: shapes::Uploaded = ask(
+        &mut w,
+        "chatAttach",
+        &[s("b1"), s("app:/tmp/picked/1.pdf"), s("이력서.pdf"), s("application/pdf"), n(3.0)],
+    );
+    assert!(attached.ok);
+    let _ = send(&mut w, "b1", "검토해 줘");
+    let _ = thread(&mut w, "b1", 1.0);
+    let now = w.now;
+    assert_eq!(
+        w.app.chat().sessions.of("b1").sending_accept_at,
+        now + crate::features::chat::constants::SEND_ACCEPT_MS
+    );
+    assert!(streams(&w).is_empty());
+}
+
+#[test]
+fn an_upload_whose_body_file_is_refused_asks_to_try_again() {
+    let mut w = world(|r| {
+        if r.url.contains("/sources") {
+            exact_runner::Outcome::Failed {
+                kind: exact_runner::FailureKind::Refused,
+                message: "exactBodyFrom app:/tmp/picked/1.pdf: denied".into(),
+            }
+        } else {
+            empty()
+        }
+    });
+    thread(&mut w, "b1", 0.0);
+    stage_file(&mut w, "b1");
+    send(&mut w, "b1", "봐 줘");
+    let id = thread(&mut w, "b1", 1.0);
+    let v = answered(&w, id);
+    assert_eq!(
+        texts(&v),
+        ["failed:봐 줘".to_string(), "notice:파일을 올리지 못했어요. 다시 시도해 주세요.".into()]
+    );
+}
+
+const BODY: &str = "app:/tmp/picked/upload-1.multipart";
+const NEW_BODY: &str = "app:/tmp/picked/upload-2.multipart";
+
+#[derive(Default)]
+struct ScanLog {
+    ops: Vec<Json>,
+    uploads: Vec<Option<String>>,
+    second_text: Option<&'static str>,
+    held: Option<&'static str>,
+}
+
+impl ScanLog {
+    fn count(&self, op: &str) -> usize {
+        self.ops.iter().filter(|call| call["op"] == op).count()
+    }
+}
+
+fn scan_send(upload_statuses: &'static [u16]) -> (World, Rc<RefCell<ScanLog>>, u64) {
+    let log = Rc::new(RefCell::new(ScanLog::default()));
+    let seen = log.clone();
+    let mut w = world(move |r| {
+        if r.url.contains("/sources") {
+            let mut log = seen.borrow_mut();
+            log.uploads.push(r.body_from.clone());
+            match upload_statuses.get(log.uploads.len() - 1) {
+                Some(status) => reply(*status, json!({"error": {"code": "INTERNAL", "message": "down"}})),
+                None => reply(201, json!({"data": {"id": "s1", "fileName": "scan.txt"}})),
+            }
+        } else {
+            empty()
+        }
+    });
+    w.now = 1_797_916_800_000.0;
+    let native = log.clone();
+    w.native = Box::new(move |r| {
+        let call: Json = serde_json::from_slice(&r.body).unwrap_or_default();
+        let mut log = native.borrow_mut();
+        if log.held.is_some_and(|op| call["op"] == op) {
+            return None;
+        }
+        log.ops.push(call.clone());
+        let written = log.count("writeUpload");
+        let text = match log.second_text {
+            Some(text) if log.count("readScan") > 1 => text,
+            _ => "회의록",
+        };
+        let body = match call["op"].as_str().unwrap_or_default() {
+            "pdfText" => json!({"ok": true, "pageCount": 1, "pages": [{"index": 0, "chars": 0, "picture": true}]}),
+            "readScan" if text.is_empty() => json!({"ok": false, "error": "read"}),
+            "readScan" => json!({"ok": true, "scan": true, "pageCount": 1, "pages": [{"index": 0, "chars": 0, "text": text}]}),
+            "writeUpload" => json!({"ok": true, "path": if written == 1 { BODY } else { NEW_BODY }, "contentType": "multipart/form-data; boundary=B"}),
+            "deleteTemp" | "cancelScan" => json!({"ok": true}),
+            other => panic!("unexpected native op {other}"),
+        };
+        Some(Outcome::Response(exact_runner::Response {
+            status: 200,
+            headers: vec![],
+            body: body.to_string().into_bytes(),
+        }))
+    });
+    let attached: shapes::Uploaded = ask(
+        &mut w,
+        "chatAttach",
+        &[s("b1"), s("app:/tmp/picked/1.pdf"), s("이력서.pdf"), s("application/pdf"), n(3.0)],
+    );
+    assert!(attached.ok);
+    w.stored.insert(BODY.into(), b"body".to_vec());
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "검토해 줘");
+    let id = thread(&mut w, "b1", 1.0);
+    (w, log, id)
+}
+
+fn resend(w: &mut World) -> u64 {
+    let _: shapes::ChatView = ask(w, "chatResend", &[s("b1")]);
+    thread(w, "b1", 2.0)
+}
+
+#[test]
+fn a_retry_after_a_failed_scan_upload_sends_the_same_body_and_deletes_it_once() {
+    let (mut w, log, _) = scan_send(&[503]);
+    assert_eq!(log.borrow().count("deleteTemp"), 0);
+    resend(&mut w);
+    let log = log.borrow();
+    assert_eq!(log.uploads, [Some(BODY.to_string()), Some(BODY.to_string())]);
+    assert_eq!((log.count("deleteTemp"), log.count("readScan"), log.count("writeUpload")), (1, 1, 1));
+}
+
+#[test]
+fn a_body_file_gone_at_retry_is_read_again_once_and_the_message_goes_out_once() {
+    let (mut w, log, _) = scan_send(&[503]);
+    w.stored.remove(BODY);
+    resend(&mut w);
+    let log = log.borrow();
+    assert_eq!(log.uploads, [Some(BODY.to_string()), Some(NEW_BODY.to_string())]);
+    assert_eq!((log.count("pdfText"), log.count("readScan"), log.count("writeUpload")), (2, 2, 2));
+    assert_eq!(streams(&w).len(), 1);
+}
+
+#[test]
+fn a_second_reading_that_fails_leaves_the_message_failed_without_another_try() {
+    let (mut w, log, _) = scan_send(&[503]);
+    w.stored.remove(BODY);
+    log.borrow_mut().second_text = Some("");
+    let id = resend(&mut w);
+    let v = answered(&w, id);
+    assert!(v.rows.iter().any(|r| r.kind == "failed" && r.retryable));
+    assert!(texts(&v).iter().any(|t| t.starts_with("failed:")), "{:?}", texts(&v));
+    let log = log.borrow();
+    assert_eq!((log.count("readScan"), log.uploads.len()), (2, 1));
+    assert!(streams(&w).is_empty());
+}
+
+#[test]
+fn a_number_found_only_in_the_second_reading_sends_the_masked_text_without_the_pdf() {
+    let (mut w, log, _) = scan_send(&[503]);
+    w.stored.remove(BODY);
+    log.borrow_mut().second_text = Some("주민 900101-1234567");
+    resend(&mut w);
+    let log = log.borrow();
+    let written: Vec<&Json> = log.ops.iter().filter(|call| call["op"] == "writeUpload").collect();
+    assert!(written[0].get("filePath").is_some());
+    assert!(written[1].get("filePath").is_none());
+    assert!(!written[1]["text"].as_str().unwrap().contains("1234567"));
+    assert!(log.uploads.iter().all(|from| from.as_deref() != Some("app:/tmp/picked/1.pdf")));
+}
+
+#[test]
+fn a_message_that_fails_after_its_upload_is_retried_without_a_second_upload() {
+    let (mut w, log, id) = scan_send(&[]);
+    let v = push(&mut w, id, cut());
+    assert!(v.rows.iter().any(|r| r.kind == "failed"), "{:?}", texts(&v));
+    resend(&mut w);
+    assert_eq!(log.borrow().uploads.len(), 1);
+    let calls = streams(&w);
+    assert_eq!(calls.len(), 2);
+    assert_eq!(calls[0].body, calls[1].body);
+    assert_eq!(calls[0].body["attachments"], json!([{"kind": "file", "id": "s1"}]));
+    assert_eq!(header(calls[0], "Idempotency-Key"), header(calls[1], "Idempotency-Key"));
+}
+
+fn stopped_during_the_second_reading(held: &'static str) -> (World, Rc<RefCell<ScanLog>>) {
+    let (mut w, log, _) = scan_send(&[503]);
+    w.stored.remove(BODY);
+    log.borrow_mut().held = Some(held);
+    resend(&mut w);
+    let v: shapes::ChatView = ask(&mut w, "chatStop", &[s("b1")]);
+    assert!(v.rows.iter().any(|r| r.kind == "failed" && r.retryable), "{:?}", texts(&v));
+    assert!(!v.running);
+    assert!(w.app.chat().sessions.of("b1").sending.is_none());
+    (w, log)
+}
+
+#[test]
+fn a_stop_during_the_second_reading_cancels_it_and_sends_nothing() {
+    let (w, log) = stopped_during_the_second_reading("readScan");
+    let log = log.borrow();
+    assert_eq!((log.count("cancelScan"), log.uploads.len()), (1, 1));
+    assert!(w.calls.iter().all(|c| !c.path.ends_with("/stream/cancel")));
+    assert!(streams(&w).is_empty());
+}
+
+#[test]
+fn a_late_body_file_after_a_stop_is_deleted_and_changes_nothing() {
+    let (mut w, log) = stopped_during_the_second_reading("writeUpload");
+    let version = w.app.chat().sessions.of("b1").version;
+    log.borrow_mut().held = None;
+    w.settle();
+    assert_eq!(w.app.chat().sessions.of("b1").version, version);
+    let log = log.borrow();
+    let deleted: Vec<&Json> = log.ops.iter().filter(|call| call["op"] == "deleteTemp").collect();
+    assert_eq!((deleted.len(), log.uploads.len()), (1, 1));
+    assert_eq!(deleted[0]["path"], NEW_BODY);
+}
+
+#[test]
+fn a_retry_after_a_stop_reads_once_more_and_sends_one_masked_message() {
+    let (mut w, log) = stopped_during_the_second_reading("readScan");
+    {
+        let mut log = log.borrow_mut();
+        log.held = None;
+        log.second_text = Some("주민 900101-1234567");
+    }
+    resend(&mut w);
+    let log = log.borrow();
+    let written = log.ops.iter().rev().find(|call| call["op"] == "writeUpload").unwrap();
+    assert!(written.get("filePath").is_none());
+    assert!(!written["text"].as_str().unwrap().contains("1234567"));
+    assert_eq!((log.uploads.len(), streams(&w).len()), (2, 1));
+}
+
+#[test]
+fn a_second_failed_upload_can_be_retried_again() {
+    let (mut w, log, _) = scan_send(&[503, 503]);
+    resend(&mut w);
+    resend(&mut w);
+    assert_eq!(log.borrow().uploads.len(), 3);
+    assert_eq!(streams(&w).len(), 1);
+}
+
+fn staged_scan() -> (World, Rc<RefCell<ScanLog>>) {
+    let (w, log, _) = scan_send(&[]);
+    log.borrow_mut().ops.clear();
+    let mut w = w;
+    attach_scan(&mut w);
+    (w, log)
+}
+
+fn attach_scan(w: &mut World) {
+    let attached: shapes::Uploaded = ask(
+        w,
+        "chatAttach",
+        &[s("b1"), s("app:/tmp/picked/1.pdf"), s("이력서.pdf"), s("application/pdf"), n(3.0)],
+    );
+    assert!(attached.ok);
+}
+
+fn deleted(log: &ScanLog) -> Vec<String> {
+    log.ops
+        .iter()
+        .filter(|call| call["op"] == "deleteTemp")
+        .map(|call| call["path"].as_str().unwrap().to_string())
+        .collect()
+}
+
+#[test]
+fn taking_the_chip_off_deletes_its_body_file() {
+    let (mut w, log) = staged_scan();
+    let staged: shapes::Staged = ask(&mut w, "chatStaged", &[s("b1")]);
+    let done: shapes::DoneShapes = ask(&mut w, "chatUnstage", &[s("b1"), s(&staged.items[0].key)]);
+    assert!(done.ok);
+    assert_eq!(deleted(&log.borrow()), [BODY]);
+}
+
+#[test]
+fn a_second_scan_deletes_only_the_body_file_of_the_first() {
+    let (mut w, log) = staged_scan();
+    attach_scan(&mut w);
+    assert_eq!(deleted(&log.borrow()), [BODY]);
+    assert_eq!(w.app.library().stage.peek("b1").len(), 1);
+}
+
+#[test]
+fn a_sent_scan_is_deleted_only_after_its_upload() {
+    let (_, log, _) = scan_send(&[]);
+    let log = log.borrow();
+    assert_eq!((deleted(&log), log.uploads.len()), (vec![BODY.to_string()], 1));
+    let (_, log, _) = scan_send(&[503]);
+    assert!(deleted(&log.borrow()).is_empty());
+}
+
+#[test]
+fn a_change_of_account_deletes_a_staged_body_file_and_a_failed_one() {
+    let (mut w, log, _) = scan_send(&[503]);
+    attach_scan(&mut w);
+    w.app.library().sync(7);
+    let sessions = std::mem::take(&mut w.app.chat().sessions).forgotten();
+    w.app.chat().sessions = sessions;
+    thread(&mut w, "b1", 3.0);
+    let mut paths = deleted(&log.borrow());
+    paths.sort();
+    assert_eq!(paths, [BODY, NEW_BODY]);
+}
+
+#[test]
+fn clearing_the_chat_deletes_the_body_file_of_a_failed_message() {
+    let (mut w, log, _) = scan_send(&[503]);
+    w.app.chat().sessions.cleared("b1");
+    thread(&mut w, "b1", 3.0);
+    assert_eq!(deleted(&log.borrow()), [BODY]);
+}
+
+#[test]
+fn a_failed_message_found_in_the_transcript_deletes_its_body_file() {
+    let (mut w, log, _) = scan_send(&[503]);
+    let session = w.app.chat().sessions.of("b1");
+    let local = session.failed_sends[0].id.clone();
+    session.accept_sending(&local, 2.0, Some(200));
+    thread(&mut w, "b1", 3.0);
+    assert_eq!(deleted(&log.borrow()), [BODY]);
+}
+
+#[test]
+fn a_second_reading_puts_the_replaced_path_on_the_list() {
+    let (mut w, log, _) = scan_send(&[503, 503]);
+    w.stored.remove(BODY);
+    resend(&mut w);
+    assert!(deleted(&log.borrow()).is_empty());
+    thread(&mut w, "b1", 3.0);
+    assert_eq!(deleted(&log.borrow()), [BODY]);
+}
+
+fn masked_send(w: &mut World, at: f64) -> shapes::ChatView {
+    stage_file(w, "b1");
+    send(w, "b1", "봐 줘");
+    let id = thread(w, "b1", at);
+    push(w, id, done_frame(1.0))
+}
+
+fn masked_world() -> World {
+    let mut w = world(|r| {
+        if r.url.contains("/sources") {
+            reply(201, json!({"data": {"id": "s1", "originalRemovedReason": "RESIDENT_NUMBER"}}))
+        } else {
+            empty()
+        }
+    });
+    thread(&mut w, "b1", 0.0);
+    w
+}
+
+#[test]
+fn two_masked_files_show_the_notice_twice_and_only_in_their_own_chat() {
+    let mut w = masked_world();
+    let first = masked_send(&mut w, 1.0);
+    let second = masked_send(&mut w, 2.0);
+    assert!(!first.notice.is_empty() && second.notice == first.notice);
+    assert_eq!(second.notice_seq, first.notice_seq + 1.0);
+    let other: shapes::ChatView = ask(&mut w, "chatReconnectTick", &[s("b2")]);
+    assert_eq!(other.notice, "");
+}
+
+#[test]
+fn a_dismissed_notice_stays_away_and_an_old_dismissal_keeps_a_newer_one() {
+    let mut w = masked_world();
+    let first = masked_send(&mut w, 1.0);
+    let second = masked_send(&mut w, 2.0);
+    let _: shapes::DoneShapes = ask(&mut w, "chatNoticeSeen", &[s("b1"), n(first.notice_seq)]);
+    let kept: shapes::ChatView = ask(&mut w, "chatReconnectTick", &[s("b1")]);
+    assert_eq!(kept.notice, second.notice);
+    let _: shapes::DoneShapes = ask(&mut w, "chatNoticeSeen", &[s("b1"), n(second.notice_seq)]);
+    let gone: shapes::ChatView = ask(&mut w, "chatReconnectTick", &[s("b1")]);
+    assert_eq!((gone.notice.as_str(), gone.notice_seq), ("", second.notice_seq));
+    w.app.chat().sessions.cleared("b1");
+    assert_eq!(w.app.chat().sessions.of("b1").notice, "");
+    assert!(masked_send(&mut w, 3.0).notice_seq > second.notice_seq);
+}
+
+fn upload_held() -> (World, u64, Rc<std::cell::Cell<bool>>) {
+    let mut w = world(|r| {
+        if r.url.contains("/sources") {
+            reply(201, json!({"data": {"id": "s1"}}))
+        } else {
+            empty()
+        }
+    });
+    thread(&mut w, "b1", 0.0);
+    stage_file(&mut w, "b1");
+    let holding = Rc::new(std::cell::Cell::new(true));
+    let flag = holding.clone();
+    let at = w.calls.len();
+    w.hold = Box::new(move |i| flag.get() && i == at);
+    send(&mut w, "b1", "봐 줘");
+    let id = thread(&mut w, "b1", 1.0);
+    (w, id, holding)
+}
+
+fn uploads(w: &World) -> usize {
+    w.calls.iter().filter(|c| c.path.starts_with("/sources")).count()
+}
+
+#[test]
+fn a_stopped_upload_is_not_taken_up_again_when_the_read_is_replaced() {
+    let (mut w, old, holding) = upload_held();
+    let _: shapes::ChatView = ask(&mut w, "chatStop", &[s("b1")]);
+    w.abandon(old);
+    holding.set(false);
+    thread(&mut w, "b1", 2.0);
+    assert_eq!((uploads(&w), streams(&w).len()), (1, 0));
+}
+
+fn stopped_upload() -> (World, u64, Rc<std::cell::Cell<bool>>) {
+    let (mut w, old, holding) = upload_held();
+    let v: shapes::ChatView = ask(&mut w, "chatStop", &[s("b1")]);
+    assert!(v.stopped_unsent && !v.running);
+    assert!(v.rows.iter().any(|r| r.kind == "failed" && r.retryable), "{:?}", texts(&v));
+    assert_eq!(v.rows.len(), 1, "{:?}", texts(&v));
+    assert!(w.calls.iter().all(|c| !c.path.ends_with("/stream/cancel")));
+    (w, old, holding)
+}
+
+fn let_the_upload_answer(w: &mut World, holding: &Rc<std::cell::Cell<bool>>) {
+    holding.set(false);
+    w.settle();
+}
+
+#[test]
+fn a_stop_during_an_upload_without_a_scan_fails_the_row_and_a_late_answer_sends_nothing() {
+    let (mut w, _, holding) = stopped_upload();
+    let_the_upload_answer(&mut w, &holding);
+    let session = w.app.chat().sessions.of("b1");
+    assert_eq!(session.failed_sends.len(), 1);
+    assert_eq!(session.failed_sends[0].body.attachments, [("file".to_string(), "s1".to_string())]);
+    assert!(session.failed_sends[0].body.file.is_none() && session.sending.is_none());
+    assert!(streams(&w).is_empty());
+}
+
+#[test]
+fn a_retry_after_the_late_answer_sends_one_message_without_a_second_upload() {
+    let (mut w, _, holding) = stopped_upload();
+    let local = w.app.chat().sessions.of("b1").failed_sends[0].id.clone();
+    let_the_upload_answer(&mut w, &holding);
+    resend(&mut w);
+    let calls = streams(&w);
+    assert_eq!((uploads(&w), calls.len()), (1, 1));
+    assert_eq!(calls[0].body["attachments"], json!([{"kind": "file", "id": "s1"}]));
+    assert!(header(calls[0], "Idempotency-Key").is_some());
+    assert_eq!(w.app.chat().sessions.of("b1").sending_id, local);
+}
+
+#[test]
+fn a_retry_before_the_late_answer_sends_one_message_only() {
+    let (mut w, old, holding) = stopped_upload();
+    w.abandon(old);
+    holding.set(false);
+    resend(&mut w);
+    assert_eq!((uploads(&w), streams(&w).len()), (2, 1));
+}
+
+#[test]
+fn a_new_send_after_a_stop_is_not_changed_by_the_old_uploads_late_answer() {
+    let (mut w, _, holding) = stopped_upload();
+    send(&mut w, "b1", "다음");
+    thread(&mut w, "b1", 2.0);
+    let_the_upload_answer(&mut w, &holding);
+    let session = w.app.chat().sessions.of("b1");
+    assert_eq!(session.failed_sends.len(), 1);
+    assert_eq!(session.failed_sends[0].body.text, "봐 줘");
+    let calls = streams(&w);
+    assert_eq!(calls.len(), 1);
+    assert_eq!(calls[0].body["text"], "다음");
+    assert!(calls[0].body["attachments"].as_array().is_none_or(Vec::is_empty), "{}", calls[0].body);
+}
+
+#[test]
+fn a_stop_during_a_scan_upload_keeps_the_body_until_the_late_201_and_a_late_503_keeps_it() {
+    for status in [201u16, 503] {
+        let mut w = world(move |r| {
+            if r.url.contains("/sources") {
+                reply(status, json!({"data": {"id": "s1"}, "error": {"code": "INTERNAL", "message": "down"}}))
+            } else {
+                empty()
+            }
+        });
+        let deletes = Rc::new(RefCell::new(0));
+        let seen = deletes.clone();
+        w.native = Box::new(move |r| {
+            let call: Json = serde_json::from_slice(&r.body).unwrap_or_default();
+            if call["op"] == "deleteTemp" {
+                *seen.borrow_mut() += 1;
+            }
+            Some(Outcome::Response(exact_runner::Response {
+                status: 200,
+                headers: vec![],
+                body: json!({"ok": true}).to_string().into_bytes(),
+            }))
+        });
+        thread(&mut w, "b1", 0.0);
+        w.app.library().stage.stage(
+            "b1",
+            Staged {
+                kind: "picked".into(),
+                id: "file".into(),
+                title: "a.pdf".into(),
+                file: Some(crate::features::files::Picked {
+                    path: "app:/tmp/picked/1.pdf".into(),
+                    name: "a.pdf".into(),
+                    mime_type: "application/pdf".into(),
+                    size: 3.0,
+                }),
+                scan: Some(crate::features::files::ScannedUpload {
+                    body_path: BODY.into(),
+                    content_type: "multipart/form-data; boundary=B".into(),
+                }),
+            },
+        );
+        w.stored.insert(BODY.into(), b"body".to_vec());
+        let holding = Rc::new(std::cell::Cell::new(true));
+        let flag = holding.clone();
+        let at = w.calls.len();
+        w.hold = Box::new(move |i| flag.get() && i == at);
+        send(&mut w, "b1", "봐 줘");
+        thread(&mut w, "b1", 1.0);
+        let _: shapes::ChatView = ask(&mut w, "chatStop", &[s("b1")]);
+        assert_eq!(*deletes.borrow(), 0);
+        let_the_upload_answer(&mut w, &holding);
+        assert_eq!(*deletes.borrow(), usize::from(status == 201), "status {status}");
+        assert_eq!(w.app.chat().sessions.of("b1").failed_sends[0].body.scan.is_some(), status == 503);
+        assert!(streams(&w).is_empty());
+    }
+}
+
+#[test]
+fn a_late_answer_after_the_chat_was_cleared_changes_nothing() {
+    let (mut w, _, holding) = stopped_upload();
+    w.app.chat().sessions.cleared("b1");
+    let_the_upload_answer(&mut w, &holding);
+    let session = w.app.chat().sessions.of("b1");
+    assert!(session.failed_sends.is_empty() && session.sending.is_none() && session.state.items.is_empty());
+}
+
+#[test]
+fn a_stop_of_a_server_run_still_asks_the_chat_again() {
+    let mut w = world(|r| {
+        if r.url.ends_with("/stream/cancel") {
+            reply(200, json!({"data": {"status": "CANCELLED", "resumable": false}}))
+        } else {
+            empty()
+        }
+    });
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "오래 걸리는 일");
+    let id = thread(&mut w, "b1", 1.0);
+    push(&mut w, id, token("네", 1.0));
+    let v: shapes::ChatView = ask(&mut w, "chatStop", &[s("b1")]);
+    assert!(!v.stopped_unsent && !v.running);
+}
+
+fn error_lines(v: &shapes::ChatView) -> Vec<String> {
+    v.rows.iter().filter(|r| r.kind == "notice").map(|r| r.text.clone()).collect()
+}
+
+fn failing_uploads(statuses: &'static [u16]) -> (World, Rc<RefCell<usize>>) {
+    let count = Rc::new(RefCell::new(0));
+    let seen = count.clone();
+    let mut w = world(move |r| {
+        if r.url.contains("/sources") {
+            *seen.borrow_mut() += 1;
+            match statuses.get(*seen.borrow() - 1) {
+                Some(status) if *status != 201 => reply(*status, json!({"error": {"code": "INTERNAL", "message": "down"}})),
+                _ => reply(201, json!({"data": {"id": "s1"}})),
+            }
+        } else {
+            empty()
+        }
+    });
+    thread(&mut w, "b1", 0.0);
+    (w, count)
+}
+
+fn send_file(w: &mut World, text: &str, step: f64) -> shapes::ChatView {
+    stage_file(w, "b1");
+    send(w, "b1", text);
+    let id = thread(w, "b1", step);
+    answered(w, id)
+}
+
+#[test]
+fn a_retry_that_fails_too_shows_only_the_line_of_the_second_failure() {
+    let (mut w, _) = failing_uploads(&[503, 413]);
+    let first = error_lines(&send_file(&mut w, "봐 줘", 1.0));
+    assert_eq!(first.len(), 1);
+    let id = resend(&mut w);
+    let second = error_lines(&answered(&w, id));
+    assert_eq!(second.len(), 1, "{second:?}");
+    assert_ne!(second, first);
+}
+
+#[test]
+fn a_retry_that_works_takes_the_line_of_the_first_try_away() {
+    let (mut w, _) = failing_uploads(&[503]);
+    let first = error_lines(&send_file(&mut w, "봐 줘", 1.0));
+    assert_eq!(first.len(), 1);
+    let id = resend(&mut w);
+    push(&mut w, id, token("네", 1.0));
+    let lines = error_lines(&push(&mut w, id, done_frame(2.0)));
+    assert!(!lines.contains(&first[0]), "{lines:?}");
+    assert_eq!(streams(&w).len(), 1);
+}
+
+#[test]
+fn a_retry_of_one_failed_message_keeps_the_line_of_the_other() {
+    let (mut w, _) = failing_uploads(&[503, 413, 503]);
+    send_file(&mut w, "첫째", 1.0);
+    let both = error_lines(&send_file(&mut w, "둘째", 2.0));
+    assert_eq!(both.len(), 2, "{both:?}");
+    let first = w.app.chat().sessions.of("b1").failed_sends[0].id.clone();
+    let _: shapes::ChatView = ask(&mut w, "chatResend", &[s("b1"), s(&first)]);
+    let id = thread(&mut w, "b1", 3.0);
+    let after = answered(&w, id);
+    let lines = error_lines(&after);
+    assert_eq!(lines.len(), 2, "{lines:?}");
+    assert!(lines.contains(&both[1]));
+    let ids: std::collections::HashSet<&str> = after.rows.iter().map(|r| r.id.as_str()).collect();
+    assert_eq!(ids.len(), after.rows.len());
+}
+
+const PICKED: &str = "app:/tmp/picked/1.pdf";
+
+#[test]
+fn a_sent_files_picked_copy_goes_only_after_its_upload() {
+    let (mut w, _, holding) = upload_held();
+    assert!(w.removed_picks.is_empty());
+    holding.set(false);
+    w.settle();
+    thread(&mut w, "b1", 2.0);
+    assert_eq!(w.removed_picks, [picked().path]);
+}
+
+#[test]
+fn a_picked_copy_goes_when_its_chip_is_taken_off_or_replaced() {
+    let (mut w, _) = staged_scan();
+    w.removed_picks.clear();
+    attach_scan(&mut w);
+    assert_eq!(w.removed_picks, [PICKED]);
+    let staged: shapes::Staged = ask(&mut w, "chatStaged", &[s("b1")]);
+    let _: shapes::DoneShapes = ask(&mut w, "chatUnstage", &[s("b1"), s(&staged.items[0].key)]);
+    assert_eq!(w.removed_picks, [PICKED, PICKED]);
+}
+
+#[test]
+fn a_failed_message_keeps_its_picked_copy_until_it_is_sent_or_cleared() {
+    let (mut w, _, _) = scan_send(&[503]);
+    thread(&mut w, "b1", 3.0);
+    assert!(w.removed_picks.is_empty());
+    resend(&mut w);
+    thread(&mut w, "b1", 4.0);
+    assert_eq!(w.removed_picks, [PICKED]);
+    let (mut w, _, _) = scan_send(&[503]);
+    w.app.chat().sessions.cleared("b1");
+    thread(&mut w, "b1", 3.0);
+    assert_eq!(w.removed_picks, [PICKED]);
+}
+
+#[test]
+fn a_refused_attach_deletes_its_picked_copy() {
+    let mut w = world(|_| empty());
+    let refused: shapes::Uploaded = ask(&mut w, "chatAttach", &[s("b1"), s(PICKED), s("a.heic"), s("image/heic"), n(3.0)]);
+    assert!(!refused.ok);
+    assert_eq!(w.removed_picks, [PICKED]);
+}
+
+fn refusing(status: u16) -> World {
+    world(move |r| {
+        if r.url.contains("/sources") {
+            reply(status, json!({"error": {"code": "NOPE", "message": "no"}}))
+        } else {
+            empty()
+        }
+    })
+}
+
+fn send_with_file(w: &mut World, bot: &str, text: &str, at: f64) -> shapes::ChatView {
+    stage_file(w, bot);
+    send(w, bot, text);
+    let id = thread(w, bot, at);
+    answered(w, id)
+}
+
+fn seen(w: &mut World, bot: &str, seq: f64) {
+    let _: shapes::DoneShapes = ask(w, "chatReturnedSeen", &[s(bot), n(seq)]);
+}
+
+fn returned(w: &mut World, bot: &str) -> String {
+    let now = w.now;
+    w.app.chat().sessions.of(bot).view("ko", now, "").returned
+}
+
+#[test]
+fn a_file_refused_for_good_takes_the_message_out_and_gives_its_text_back_once() {
+    for status in [400, 413, 415, 422] {
+        let mut w = refusing(status);
+        thread(&mut w, "b1", 0.0);
+        let v = send_with_file(&mut w, "b1", "봐 줘", 1.0);
+        assert!(!v.rows.iter().any(|r| r.id == "local-1" || r.retry), "{status}");
+        assert_eq!(v.rows.iter().filter(|r| r.kind == "notice").count(), 1);
+        assert_eq!(v.returned, "봐 줘");
+        assert!(v.returned_seq > 0.0);
+        assert!(w.app.chat().sessions.of("b1").failed_sends.is_empty());
+        assert!(w.app.library().stage.peek("b1").is_empty());
+        assert_eq!(returned(&mut w, "b2"), "");
+        seen(&mut w, "b1", v.returned_seq);
+        thread(&mut w, "b1", 2.0);
+        assert_eq!(returned(&mut w, "b1"), "");
+        assert_eq!(w.removed_picks, [PICKED]);
+    }
+}
+
+#[test]
+fn a_server_error_or_a_lost_connection_keeps_the_failed_row_and_gives_nothing_back() {
+    for mut w in [
+        refusing(503),
+        refusing(408),
+        refusing(429),
+        world(|r| if r.url.contains("/sources") { cut() } else { empty() }),
+    ] {
+        thread(&mut w, "b1", 0.0);
+        let v = send_with_file(&mut w, "b1", "봐 줘", 1.0);
+        assert!(v.rows.iter().any(|r| r.kind == "failed" && r.retryable));
+        assert_eq!(v.returned, "");
+    }
+}
+
+#[test]
+fn two_refused_texts_join_and_the_one_already_taken_does_not_come_again() {
+    let mut w = refusing(415);
+    thread(&mut w, "b1", 0.0);
+    let first = send_with_file(&mut w, "b1", "첫째", 1.0);
+    let both = send_with_file(&mut w, "b1", "둘째", 2.0);
+    assert_eq!(both.returned, "첫째\n둘째");
+    assert!(both.returned_seq > first.returned_seq);
+    seen(&mut w, "b1", first.returned_seq);
+    assert_eq!(returned(&mut w, "b1"), "둘째");
+}
+
+#[test]
+fn clearing_the_chat_or_changing_the_account_drops_the_returned_text() {
+    let mut w = refusing(415);
+    thread(&mut w, "b1", 0.0);
+    send_with_file(&mut w, "b1", "봐 줘", 1.0);
+    let _: shapes::ChatView = ask(&mut w, "chatClear", &[s("b1")]);
+    assert_eq!(returned(&mut w, "b1"), "");
+    let mut w = refusing(415);
+    thread(&mut w, "b1", 0.0);
+    send_with_file(&mut w, "b1", "봐 줘", 1.0);
+    w.app.auth.sessions.clear(&mut w.store).unwrap();
+    thread(&mut w, "b1", 2.0);
+    assert_eq!(returned(&mut w, "b1"), "");
+}
+
+#[test]
+fn a_send_lost_before_any_answer_shows_the_failed_message_alone() {
+    let mut w = world(|_| empty());
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "네");
+    let id = thread(&mut w, "b1", 1.0);
+    let v = push(&mut w, id, cut());
+    assert_eq!(texts(&v), ["failed:네"]);
+    assert!(v.rows[0].retryable);
 }

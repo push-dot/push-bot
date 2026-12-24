@@ -15,6 +15,28 @@ build:
           export EXACT_BUILD_NUMBER="${ eas.job.version.buildNumber }"
           . .ci/sign-ios.sh
           bun exact.mjs ios --device --archive out.ipa --json > artifact.json
+          CHECK=$(mktemp -d)
+          trap 'rm -rf "$CHECK"' EXIT
+          unzip -q out.ipa -d "$CHECK"
+          APP=$(echo "$CHECK"/Payload/*.app)
+          if ! codesign -d --entitlements :- "$APP" 2>/dev/null | grep -q 'com.apple.developer.applesignin'; then
+            echo 'IPA 에 Sign in with Apple 권한이 없어요' >&2
+            exit 1
+          fi
+          ENTITLEMENTS=$(codesign -d --entitlements :- "$APP" 2>/dev/null || true)
+          if ! printf '%s' "$ENTITLEMENTS" | grep -q 'com.apple.developer.associated-domains' || ! printf '%s' "$ENTITLEMENTS" | grep -q 'applinks:push.devcyjoon.tech'; then
+            echo 'IPA 에 초대 링크 associated domain 권한이 없어요' >&2
+            exit 1
+          fi
+          PROFILE_ENTITLEMENTS=$(security cms -D -i "$APP/embedded.mobileprovision" 2>/dev/null | plutil -extract Entitlements xml1 -o - - 2>/dev/null || true)
+          if ! printf '%s' "$PROFILE_ENTITLEMENTS" | grep -q 'com.apple.developer.associated-domains'; then
+            echo 'provisioning profile 이 associated domains 를 허용하지 않아요' >&2
+            exit 1
+          fi
+          if ! printf '%s' "$PROFILE_ENTITLEMENTS" | grep -q 'applinks:push.devcyjoon.tech' && ! printf '%s' "$PROFILE_ENTITLEMENTS" | grep -A4 'com.apple.developer.associated-domains' | grep -q '<string>\*</string>'; then
+            echo 'provisioning profile 이 초대 링크 associated domain 을 허용하지 않아요' >&2
+            exit 1
+          fi
     - eas/upload_artifact:
         inputs:
           type: application-archive

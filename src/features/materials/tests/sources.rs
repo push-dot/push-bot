@@ -50,6 +50,14 @@ fn cursors(w: &World) -> Vec<Option<String>> {
 }
 
 #[test]
+fn chat_materials_asks_only_for_that_bots_chat() {
+    let mut w = world(|_, _, _| data(docs(&["a"], None)));
+    let v: shapes::MaterialsView = ask(&mut w, "chatMaterials", &[s("b1")]);
+    assert_eq!(ids(&v), ["a"]);
+    assert_eq!(w.paths(), ["GET /materials?bot=b1"]);
+}
+
+#[test]
 fn career_evidence_maps_pending_to_the_review_label() {
     let mut w = world(|_, _, _| {
         data(json!([
@@ -309,7 +317,7 @@ fn a_cited_material_answers_the_cited_words_and_other_failures_the_delete_copy()
     let r: shapes::ReplyHome = ask(&mut world(|_, _, _| error(500, "X")), "removeMaterial", &[s("file"), s("f1"), s("이력서")]);
     assert_eq!(
         r.error,
-        crate::features::materials::delete_copy(crate::shared::api::contract::MaterialKind::File, "이력서").failed
+        crate::features::materials::delete_copy("ko", crate::shared::api::contract::MaterialKind::File, "이력서").failed
     );
     let r: shapes::ReplyHome = ask(&mut world(|_, _, _| error(500, "X")), "restoreMaterial", &[s("file"), s("f1")]);
     assert_eq!((r.ok, r.error.as_str()), (false, "되돌리지 못했어요"));
@@ -382,6 +390,29 @@ fn an_unknown_kind_or_tab_is_refused_without_a_request() {
 }
 
 #[test]
+fn a_document_share_link_reads_its_expiry_and_can_be_revoked() {
+    let mut w = world(|_, path, _| {
+        assert!(path.starts_with("/documents/d1/share"), "{path}");
+        data(json!({
+            "token": "t",
+            "path": "/api/v1/documents/shared/t",
+            "versionId": "v1",
+            "createdAt": "2026-12-21T06:00:00Z",
+            "expiresAt": "2026-12-28T06:00:00Z"
+        }))
+    });
+    let link: shapes::DocShareLink = ask(&mut w, "docShareLink", &[s("d1")]);
+    assert!(link.ok);
+    assert_eq!(link.path, "/api/v1/documents/shared/t");
+    assert_eq!(link.expires_at, "12월 28일 오후 3:00");
+
+    let mut w = world(|_, _, _| data(json!({ "revoked": true })));
+    let revoked: shapes::DocShareRevoke = ask(&mut w, "docShareRevoke", &[s("d1")]);
+    assert!(revoked.ok);
+    assert!(revoked.revoked);
+}
+
+#[test]
 fn dated_rows_and_facts_read_the_device_zone_and_korea_when_it_is_unknown() {
     let at = "2026-11-09T03:00:00Z";
     let mut item = file("f1");
@@ -407,4 +438,90 @@ fn dated_rows_and_facts_read_the_device_zone_and_korea_when_it_is_unknown() {
     w.app.zone = crate::shared::utils::time::Zone::new(-300);
     assert!(sub(&mut w).starts_with("11월 8일"));
     assert_eq!(edited(&mut w), "11월 8일 오후 10:00");
+}
+
+fn cache_keys(w: &World) -> Vec<String> {
+    w.stored.keys().filter(|k| k.starts_with(crate::app::cache::DIR)).cloned().collect()
+}
+
+#[test]
+fn offline_shows_the_last_list_and_when_it_was_saved() {
+    let online = Rc::new(Cell::new(true));
+    let flag = online.clone();
+    let mut w = world(move |_, _, _| if flag.get() { data(docs(&["a"], None)) } else { offline("net") });
+    w.app.user_id = "u1".into();
+    let first = load(&mut w, "doc", "", 1.0);
+    assert_eq!(ids(&first), ["a"]);
+    assert_eq!(first.updated_at, "");
+    assert!(!cache_keys(&w).is_empty());
+
+    w.app.library().materials.clear();
+    w.app.user_id.clear();
+    online.set(false);
+    let cached = load(&mut w, "doc", "", 1.0);
+    assert_eq!(ids(&cached), ["a"]);
+    assert_eq!(cached.updated_at, crate::app::cache::updated_line(w.now, crate::shared::utils::time::KOREA));
+}
+
+#[test]
+fn a_cache_older_than_seven_days_or_from_another_version_is_not_used() {
+    let online = Rc::new(Cell::new(true));
+    let flag = online.clone();
+    let mut w = world(move |_, _, _| if flag.get() { data(docs(&["a"], None)) } else { offline("net") });
+    w.app.user_id = "u1".into();
+    load(&mut w, "doc", "", 1.0);
+
+    w.app.library().materials.clear();
+    online.set(false);
+    w.advance(8.0 * crate::shared::utils::constants::DAY_MS);
+    assert_eq!(fails(&mut w, "materials", &[s("doc"), s(""), n(1.0)]).kind, ErrorKind::Network);
+
+    let online_again = Rc::new(Cell::new(true));
+    let flag_again = online_again.clone();
+    let mut w = world(move |_, _, _| if flag_again.get() { data(docs(&["a"], None)) } else { offline("net") });
+    w.app.user_id = "u1".into();
+    load(&mut w, "doc", "", 1.0);
+    w.app.version = "2.0.0".into();
+    w.app.library().materials.clear();
+    online_again.set(false);
+    assert_eq!(fails(&mut w, "materials", &[s("doc"), s(""), n(1.0)]).kind, ErrorKind::Network);
+}
+
+#[test]
+fn signing_out_clears_the_saved_lists() {
+    let mut w = world(|_, _, _| data(docs(&["a"], None)));
+    w.app.user_id = "u1".into();
+    load(&mut w, "doc", "", 1.0);
+    assert!(!cache_keys(&w).is_empty());
+    w.run(crate::features::auth::SignOut::default());
+    assert!(cache_keys(&w).is_empty());
+}
+
+#[test]
+fn a_session_ending_clears_the_saved_lists_before_the_next_read() {
+    let online = Rc::new(Cell::new(true));
+    let flag = online.clone();
+    let mut w = world(move |_, _, _| if flag.get() { data(docs(&["a"], None)) } else { offline("net") });
+    w.app.user_id = "u1".into();
+    load(&mut w, "doc", "", 1.0);
+    w.app.auth.sessions.clear(&mut w.store).unwrap();
+    w.app.library().materials.clear();
+    online.set(false);
+    assert_eq!(fails(&mut w, "materials", &[s("doc"), s(""), n(1.0)]).kind, ErrorKind::Network);
+    assert!(cache_keys(&w).is_empty());
+}
+
+#[test]
+fn another_user_signing_in_drops_the_previous_users_cache() {
+    let mut w = world(|_, _, _| data(docs(&["a"], None)));
+    w.app.user_id = "u1".into();
+    load(&mut w, "doc", "", 1.0);
+    assert!(cache_keys(&w).iter().any(|k| k.contains("u1")));
+
+    w.app.user_id = "u2".into();
+    w.app.library().materials.clear();
+    load(&mut w, "doc", "", 2.0);
+    let keys = cache_keys(&w);
+    assert!(!keys.iter().any(|k| k.contains("u1")), "{keys:?}");
+    assert!(keys.iter().any(|k| k.contains("u2")), "{keys:?}");
 }

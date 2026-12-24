@@ -1,0 +1,13 @@
+use b1, c1 from "../../theme/tokens.contract"
+
+component ScreenError
+  props
+    testId: string
+    titleTestId: string
+    retryTestId: string
+    retry: action
+  view
+    column flex=1 align-items="center" justify-content="center" gap=8 padding="0 36px" role="alert" testId=testId
+      text t("common.screenLoadFailed") class=b1 color="push.t2" text-align="center" testId=titleTestId
+      button press=retry testId=retryTestId padding="8px 16px" background-color="push.fill" border-radius=18
+        text t("common.retry") class=c1 font-weight=700

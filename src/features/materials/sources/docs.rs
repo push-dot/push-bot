@@ -8,19 +8,22 @@ use crate::app::App;
 use crate::features::applications::application;
 use crate::features::applications::{posting_id_of, source_url_of};
 use crate::features::materials::api::{
-    archive_document, first_of, first_version, first_version_of, get_application, get_document, get_file_material, get_first_version, get_job, get_profile,
-    get_source, get_source_head, patch_document_title, patch_source_name, post_base_profile, post_document, post_profile, post_version,
+    archive_document, delete_document_share, first_of, first_version, first_version_of, get_application, get_document, get_file_material, get_first_version,
+    get_job, get_profile, get_source, get_source_head, patch_document_title, patch_source_name, post_base_profile, post_document, post_document_share,
+    post_profile, post_version,
 };
 use crate::features::materials::constants::{ARCHIVED, REVISION_CONFLICT};
 use crate::features::materials::{
     avatar_src, body_of, copy_body, copy_version_body, document_view, file_size, file_view, job_settled, job_stopped, job_tenure_line, missing_doc,
-    renamed_file_name, CopyBlock, CopySource, CopyVersion, DocBody, DocView, DocWho, PostingLinks, DOC_COPY_FAILED, DOC_RENAME_FAILED, DOC_TO_PROFILE_FAILED,
-    DOC_UNREADABLE, SET_BASE_FAILED, UNREADABLE_SOURCE,
+    removed_original_notice, renamed_file_name, CopyBlock, CopySource, CopyVersion, DocBody, DocView, DocWho, PostingLinks, UNREADABLE_SOURCE,
 };
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::{ApiFailure, ErrorKind};
+use crate::shared::infra::language::{app_language, app_text};
+use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::links::posting_links;
 use crate::shared::utils::number::js_number;
+use crate::shared::utils::time::{clock_text, month_day, Zone};
 
 fn is_missing(f: &ApiFailure) -> bool {
     matches!(f.kind, ErrorKind::NotFound | ErrorKind::Forbidden | ErrorKind::Invalid)
@@ -168,12 +171,13 @@ fn parts(app: &App, id: &str, job_id: &str, doc: &Value, got: Vec<Fetched>, job:
     let status = job.as_ref().map(|j| text(j, "status"));
     let making = !job_id.is_empty() && status.as_deref().is_some_and(|s| !job_settled(s));
     let make_failed = !job_id.is_empty() && status.as_deref().is_some_and(job_stopped);
-    let body = version.as_ref().map(|v| body_of(&v["content"], &blocks_text(v))).unwrap_or_default();
+    let language = app_language(app);
+    let body = version.as_ref().map(|v| body_of(language, &v["content"], &blocks_text(v))).unwrap_or_default();
     let me = me.unwrap_or(Value::Null);
     let who = DocWho {
         name: text(&me, "displayName"),
         avatar: avatar_src(opt_text(&me, "avatarUrl"), &format!("{}/", app.auth.base)),
-        job_line: job_tenure_line(opt_text(&me, "jobCategory"), me.get("tenureYears").and_then(Value::as_f64)),
+        job_line: job_tenure_line(language, opt_text(&me, "jobCategory"), me.get("tenureYears").and_then(Value::as_f64)),
     };
     let headline = if body.headline.is_empty() {
         text(&me, "headline")
@@ -183,6 +187,7 @@ fn parts(app: &App, id: &str, job_id: &str, doc: &Value, got: Vec<Fetched>, job:
     let has_posting = truthy(doc.get("applicationId"));
     let is_copy = opt_text(doc, "baseDocumentId").is_some_and(|id| !id.is_empty());
     Ok(shape(document_view(
+        language,
         id,
         &text(doc, "title"),
         has_posting,
@@ -208,7 +213,7 @@ impl Flow for View {
                 get_document(&self.id)
             }
             ViewStep::File => match data_of(got) {
-                Ok(source) => view(file_view(&self.id, &text(&source.unwrap_or_default(), "fileName"))),
+                Ok(source) => view(file_view(app_language(app), &self.id, &text(&source.unwrap_or_default(), "fileName"))),
                 Err(f) if is_missing(&f) => self.missing(),
                 Err(f) => failed(f),
             },
@@ -274,7 +279,7 @@ impl Flow for Name {
             Ok(v) => {
                 let v = v.unwrap_or_default();
                 if file {
-                    name(true, file_view(&self.id, &text(&v, "fileName")).title)
+                    name(true, file_view(app_language(_app), &self.id, &text(&v, "fileName")).title)
                 } else if text(&v, "status") == ARCHIVED {
                     name(false, String::new())
                 } else {
@@ -287,29 +292,40 @@ impl Flow for Name {
     }
 }
 
-fn original(state: &str, mime_type: &str, size: f64) -> Result<exact_runner::Value, ApiFailure> {
+fn original(state: &str, mime_type: &str, size: f64, notice: String) -> Result<exact_runner::Value, ApiFailure> {
     Ok(shapes::DocPreview {
         state: state.into(),
         mime_type: mime_type.into(),
         size_label: if size > 0.0 { file_size(size) } else { String::new() },
+        notice,
     }
     .to_value())
 }
 
 pub fn paper(kind: &str, id: &str) -> Steps {
     if kind != "file" {
-        return Steps::new(vec![], |_, _, _, _| original("none", "", 0.0));
+        return Steps::new(vec![], |_, _, _, _| original("none", "", 0.0, String::new()));
     }
-    Steps::new(vec![get_source_head(id), get_file_material(id)], |_, _, _, got| {
+    Steps::new(vec![get_source_head(id), get_file_material(id)], |app, _, _, got| {
         let mut got = got.into_iter();
         let head = got.next().unwrap_or(Ok(None));
         let facts = got.next().and_then(Result::ok).flatten().unwrap_or_default();
-        let state = match head {
-            Ok(head) if head.as_ref().and_then(|h| opt_text(h, "textQuality")) == Some("UNREADABLE") => "unreadable",
+        let state = match &head {
+            Ok(Some(h)) if opt_text(h, "textQuality") == Some("UNREADABLE") => "unreadable",
             Ok(_) => "ready",
             Err(_) => "failed",
         };
-        original(state, &text(&facts, "mimeType"), facts.get("size").and_then(Value::as_f64).unwrap_or_default())
+        let mime_type = text(&facts, "mimeType");
+        let notice = match &head {
+            Ok(Some(h)) => removed_original_notice(
+                app_language(app),
+                opt_text(h, "originalRemovedReason"),
+                &mime_type,
+                opt_text(h, "fileName").unwrap_or_default(),
+            ),
+            _ => String::new(),
+        };
+        original(state, &mime_type, facts.get("size").and_then(Value::as_f64).unwrap_or_default(), notice)
     })
     .parallel()
 }
@@ -343,25 +359,72 @@ pub fn set_base(id: &str) -> Steps {
                 app.library().materials.clear();
                 value(true, "", "", "")
             }
-            Err(_) => value(false, SET_BASE_FAILED, "", ""),
+            Err(_) => value(false, &app_text(app, "materials.setBase.failed", &[]), "", ""),
         })
+    })
+}
+
+fn share_expiry(iso: &str, zone: Zone) -> String {
+    zone.parse(iso).map(|at| format!("{} {}", month_day(&at), clock_text(&at))).unwrap_or_default()
+}
+
+pub fn share_link(id: &str) -> Steps {
+    Steps::new(vec![post_document_share(id)], move |app, _, _, got| {
+        let zone = app.zone;
+        Ok(match one(got) {
+            Ok(Some(body)) => shapes::DocShareLink {
+                ok: true,
+                error: String::new(),
+                path: text(&body, "path"),
+                token: text(&body, "token"),
+                expires_at: share_expiry(&text(&body, "expiresAt"), zone),
+            },
+            _ => shapes::DocShareLink {
+                ok: false,
+                error: app_text(app, "materials.share.linkFailed", &[]),
+                path: String::new(),
+                token: String::new(),
+                expires_at: String::new(),
+            },
+        }
+        .to_value())
+    })
+}
+
+pub fn revoke_share(id: &str) -> Steps {
+    Steps::new(vec![delete_document_share(id)], move |app, _, _, got| {
+        Ok(match one(got) {
+            Ok(body) => shapes::DocShareRevoke {
+                ok: true,
+                error: String::new(),
+                revoked: body.as_ref().and_then(|b| b.get("revoked")).and_then(Value::as_bool).unwrap_or(true),
+            },
+            Err(_) => shapes::DocShareRevoke {
+                ok: false,
+                error: app_text(app, "materials.share.revokeFailed", &[]),
+                revoked: false,
+            },
+        }
+        .to_value())
     })
 }
 
 pub fn convert(id: &str) -> Steps {
-    Steps::new(vec![post_profile(id)], |_, _, _, got| {
+    Steps::new(vec![post_profile(id)], |app, _, _, got| {
         let made = match one(got) {
-            Err(f) if f.code == UNREADABLE_SOURCE => return Ok(value(false, DOC_UNREADABLE, "", "")),
+            Err(f) if f.code == UNREADABLE_SOURCE => {
+                return Ok(value(false, &app_text(app, "materials.docUnreadable", &[]), "", ""));
+            }
             made => made.ok().flatten().unwrap_or_default(),
         };
         Ok(match opt_text(&made, "documentId").filter(|d| !d.is_empty()) {
             Some(document_id) => value(true, "", document_id, opt_text(&made, "jobId").unwrap_or_default()),
-            None => value(false, DOC_TO_PROFILE_FAILED, "", ""),
+            None => value(false, &app_text(app, "materials.makeFailed", &[]), "", ""),
         })
     })
 }
 
-fn current_revision(f: &ApiFailure) -> f64 {
+pub(super) fn current_revision(f: &ApiFailure) -> f64 {
     if f.code != REVISION_CONFLICT {
         return f64::NAN;
     }
@@ -427,13 +490,13 @@ impl Flow for Rename {
             (RenameStep::Write(revision), Err(f)) => {
                 let current = current_revision(&f);
                 if current.fract() != 0.0 || !current.is_finite() || current == *revision {
-                    return refused(DOC_RENAME_FAILED);
+                    return refused(&app_text(_app, "materials.rename.failed", &[]));
                 }
                 self.step = RenameStep::Again;
                 self.write(current)
             }
             (RenameStep::Write(_) | RenameStep::Again, Ok(_)) => done("", ""),
-            _ => refused(DOC_RENAME_FAILED),
+            _ => refused(&app_text(_app, "materials.rename.failed", &[])),
         }
     }
 }
@@ -499,14 +562,14 @@ impl Flow for Duplicate {
                     self.step = DuplicateStep::Version(doc.unwrap_or_default());
                     get_first_version(&self.id)
                 }
-                Err(_) => refused(DOC_COPY_FAILED),
+                Err(_) => refused(&app_text(_app, "materials.copy.failed", &[])),
             },
             DuplicateStep::Version(doc) => match first_version_of(got) {
                 Ok(version) => {
                     self.step = DuplicateStep::Made(version);
-                    post_document(copy_body(&copy_source(&doc)))
+                    post_document(copy_body(app_language(_app), &copy_source(&doc)))
                 }
-                Err(_) => refused(DOC_COPY_FAILED),
+                Err(_) => refused(&app_text(_app, "materials.copy.failed", &[])),
             },
             DuplicateStep::Made(version) => match data_of(got) {
                 Ok(made) => {
@@ -521,7 +584,7 @@ impl Flow for Duplicate {
                         None => done(&made_id, ""),
                     }
                 }
-                Err(_) => refused(DOC_COPY_FAILED),
+                Err(_) => refused(&app_text(_app, "materials.copy.failed", &[])),
             },
             DuplicateStep::Copied { id: made_id, revision } => match data_of(got) {
                 Ok(_) => done(&made_id, ""),
@@ -530,7 +593,7 @@ impl Flow for Duplicate {
                     archive_document(&made_id, revision)
                 }
             },
-            DuplicateStep::Archived => refused(DOC_COPY_FAILED),
+            DuplicateStep::Archived => refused(&app_text(_app, "materials.copy.failed", &[])),
         }
     }
 }

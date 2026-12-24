@@ -24,6 +24,6 @@ component MyThemeScreen
   view
     MyPage(toast="", dismiss=pickTheme(theme))
       MyGroup()
-        ThemeRow(label="시스템", value="system", theme=theme, first=true, pickTheme=pickTheme)
-        ThemeRow(label="라이트", value="light", theme=theme, first=false, pickTheme=pickTheme)
-        ThemeRow(label="다크", value="dark", theme=theme, first=false, pickTheme=pickTheme)
+        ThemeRow(label=t("my.theme.system"), value="system", theme=theme, first=true, pickTheme=pickTheme)
+        ThemeRow(label=t("my.theme.light"), value="light", theme=theme, first=false, pickTheme=pickTheme)
+        ThemeRow(label=t("my.theme.dark"), value="dark", theme=theme, first=false, pickTheme=pickTheme)

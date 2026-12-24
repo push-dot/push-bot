@@ -1,3 +1,7 @@
+pub mod cache;
+pub mod crash;
+pub mod diagnostics;
+pub mod drafts;
 pub mod flow;
 #[cfg(test)]
 pub mod kit;
@@ -17,16 +21,30 @@ pub mod world;
 
 use exact_runner::{Native, Store};
 
+use crate::app::crash::Crash;
+use crate::app::diagnostics::Startup;
 use crate::features::auth::Auth;
 use crate::features::billing::Billing;
 use crate::features::bots::Bots;
 use crate::features::chat::Chat;
 use crate::features::code::Desk;
 use crate::shared::infra::expo::Expo;
+use crate::shared::infra::gate::RequiredGate;
+use crate::shared::infra::update::UpdateGate;
 use crate::shared::utils::time::{Zone, KOREA, MAX_OFFSET_MIN};
+use crate::shared::utils::version::DEFAULT_APP_VERSION;
 use library::Library;
 
 pub const ZONE_TOPIC: &str = "pushbot:zone";
+pub const UPDATE_TOPIC: &str = "pushbot:update";
+pub const GATE_TOPIC: &str = "pushbot:gate";
+
+pub struct ConnectionGrant {
+    pub user_id: String,
+    pub service: String,
+    pub origin: String,
+    pub seq: u64,
+}
 
 pub struct App {
     pub auth: Auth,
@@ -37,6 +55,20 @@ pub struct App {
     pub expo: Expo,
     pub zone: Zone,
     pub library: Library,
+    pub user_id: String,
+    pub version: String,
+    pub language: String,
+    pub build: String,
+    pub startup: Startup,
+    pub crash: Crash,
+    pub update: UpdateGate,
+    pub gate: RequiredGate,
+    pub notion_search_seq: u64,
+    pub notion_importing: Vec<(String, f64)>,
+    pub connection_grant: Option<ConnectionGrant>,
+    pub connection_grant_seq: u64,
+    pub ai_transfer_off_at: f64,
+    pub logs: Vec<String>,
 }
 
 impl App {
@@ -50,11 +82,58 @@ impl App {
             expo,
             zone: KOREA,
             library: Library::default(),
+            user_id: String::new(),
+            version: DEFAULT_APP_VERSION.into(),
+            language: "ko".into(),
+            build: String::new(),
+            startup: Startup::default(),
+            crash: Crash::default(),
+            update: UpdateGate::default(),
+            gate: RequiredGate::default(),
+            notion_search_seq: 0,
+            notion_importing: Vec::new(),
+            connection_grant: None,
+            connection_grant_seq: 0,
+            ai_transfer_off_at: 0.0,
+            logs: Vec::new(),
+        }
+    }
+
+    pub fn log(&mut self, line: impl Into<String>) {
+        self.logs.push(line.into());
+    }
+
+    pub fn set_client_version(&mut self, version: &str) {
+        if version.is_empty() || self.version == version {
+            return;
+        }
+        self.version = version.into();
+        self.auth.refresher.set_client_version(version);
+        crash::set_version(&self.version, &self.build);
+    }
+
+    pub fn set_language(&mut self, language: &str) {
+        let language = language.trim();
+        let normalized = if language.get(..2).is_some_and(|prefix| prefix.eq_ignore_ascii_case("en")) {
+            "en"
+        } else {
+            "ko"
+        };
+        self.language = normalized.into();
+        self.code.set_language(normalized);
+        self.auth.refresher.set_language(normalized);
+    }
+
+    pub fn set_build(&mut self, build: &str) {
+        if !build.is_empty() {
+            self.build = build.into();
+            crash::set_version(&self.version, &self.build);
         }
     }
 
     pub fn chat(&mut self) -> &mut Chat {
         self.chat.sync(self.auth.sessions.sign_in());
+        self.chat.set_language(&self.language);
         &mut self.chat
     }
 

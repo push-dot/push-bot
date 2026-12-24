@@ -28,24 +28,23 @@ component BotPickList
   action noop
     refresh bots
   view
-    SheetBody(title=title, description=subtitle, titleId="bot-pick-title", testId="bot-pick-sheet", gap=8, page=false, closeId="", close=noop, actionLabel="", action=noop, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
-      scroll max-height="60vh" min-height=0 testId="bot-pick-scroll"
-        column display="flex" flex-direction="column"
-          if failed(bots)
-            column align-items="center" gap=8 padding="32px 24px" role="alert" testId="bot-pick-error"
-              text "Bot 목록을 불러오지 못했어요" class=h2 text-align="center"
-              text "인터넷 연결을 확인하고 다시 시도해 주세요." class=b2 color="push.t3" text-align="center"
-              button press=reload testId="bot-pick-retry"
-                text "다시 시도" class=c1 font-weight=700
-          else if pending(bots) and bots.length == 0
-            column align-items="center" padding="32px 24px" testId="bot-pick-loading"
-              progress aria-label="Bot 목록을 불러오는 중이에요"
-          for b in bots key=b.id
-            row testId=`bot-${b.id}`
-              button press=pick(b.id) text-align="left" flex=1 display="flex" align-items="center" gap=12 padding="10px 8px" aria-label=b.name testId=`pick-${b.id}`
-                Mascot(size=40, state="idle", body=b.body, foldDark=b.foldDark, foldLight=b.foldLight, unread=false, move=false, delay=0, eyes="auto")
-                text b.name font-size="1rem" line-height="1.5rem" font-weight=700 text-align="left" flex=1 min-width=0 line-clamp=1
-                image "symbol:forward-chevron" font-size="1rem" color="push.t3" aria-hidden=true
+    SheetBody(title=title, description=subtitle, titleId="bot-pick-title", testId="bot-pick-sheet", gap=8, page=false, scrollBody=true, scrollTitle=true, closeId="", close=noop, actionLabel="", action=noop, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
+      column display="flex" flex-direction="column"
+        if failed(bots)
+          column align-items="center" gap=8 padding="32px 24px" role="alert" testId="bot-pick-error"
+            text t("bot.listLoadFailed") class=h2 text-align="center"
+            text t("bot.networkError") class=b2 color="push.t3" text-align="center"
+            button press=reload testId="bot-pick-retry"
+              text t("common.retry") class=c1 font-weight=700
+        else if pending(bots) and bots.length == 0
+          column align-items="center" padding="32px 24px" testId="bot-pick-loading"
+            progress aria-label=t("bot.home.loading")
+        for b in bots key=b.id
+          row testId=`bot-${b.id}`
+            button press=pick(b.id) text-align="left" flex=1 display="flex" align-items="center" gap=12 padding="10px 8px" aria-label=b.name testId=`pick-${b.id}`
+              Mascot(size=40, state="idle", body=b.body, foldDark=b.foldDark, foldLight=b.foldLight, unread=false, move=false, delay=0, eyes="auto")
+              text b.name font-size="1rem" line-height="1.5rem" font-weight=700 text-align="left" flex=1 min-width=0 line-clamp=1
+              image "symbol:forward-chevron" font-size="1rem" color="push.t3" aria-hidden=true
 
 component SendBotSheet
   props
@@ -68,18 +67,18 @@ component SendBotSheet
     open(`/bots/${botId}`)
   view
     if head.found
-      BotPickList(title="어느 Bot한테 보낼까요?", subtitle=head.title, pick=pick, back=back)
+      BotPickList(title=t("materials.send.title"), subtitle=head.title, pick=pick, back=back)
     else
-      SheetBody(title="어느 Bot한테 보낼까요?", description="", titleId="bot-pick-title", testId="bot-pick-sheet", gap=8, page=false, closeId="", close=noop, actionLabel="", action=noop, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
+      SheetBody(title=t("materials.send.title"), description="", titleId="bot-pick-title", testId="bot-pick-sheet", gap=8, page=false, scrollBody=true, scrollTitle=true, closeId="", close=noop, actionLabel="", action=noop, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
         if pending(head)
           column align-items="center" padding="32px 24px" testId="bot-pick-loading"
-            progress aria-label="자료를 불러오는 중이에요"
+            progress aria-label=t("materials.loadingAria")
         else
           column align-items="center" gap=8 padding="32px 24px" role="alert" testId="bot-pick-material-error"
-            text "자료를 불러오지 못했어요" class=h2 text-align="center"
-            text "인터넷 연결을 확인하고 다시 시도해 주세요." class=b2 color="push.t3" text-align="center"
+            text t("materials.loadFailed") class=h2 text-align="center"
+            text t("bot.networkError") class=b2 color="push.t3" text-align="center"
             button press=retry testId="bot-pick-material-retry"
-              text "다시 시도" class=c1 font-weight=700
+              text t("common.retry") class=c1 font-weight=700
 
 component CreateBotSheet
   props
@@ -88,4 +87,4 @@ component CreateBotSheet
   action pick(chosen: string)
     open(`/bots/${chosen}`)
   view
-    BotPickList(title="어느 Bot에서 만들까요?", subtitle="", pick=pick, back=back)
+    BotPickList(title=t("materials.createBot.title"), subtitle="", pick=pick, back=back)

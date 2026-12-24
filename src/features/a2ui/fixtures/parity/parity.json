@@ -138,6 +138,8 @@
               "form": "buttons",
               "open": true,
               "live": true,
+              "answered": "",
+              "pickedLabel": "",
               "questions": [
                 {
                   "id": "q",
@@ -404,6 +406,8 @@
               "form": "buttons",
               "open": false,
               "live": false,
+              "answered": "resolved",
+              "pickedLabel": "",
               "questions": [
                 {
                   "id": "q",
@@ -677,6 +681,8 @@
               "form": "buttons",
               "open": false,
               "live": false,
+              "answered": "picked",
+              "pickedLabel": "되⁠돌⁠리⁠기",
               "questions": [
                 {
                   "id": "q",
@@ -742,7 +748,7 @@
                   "recommended": false,
                   "change": false,
                   "on": true,
-                  "dim": false,
+                  "dim": true,
                   "primary": false,
                   "press": {
                     "kind": "ignore",
@@ -943,6 +949,8 @@
               "form": "buttons",
               "open": false,
               "live": false,
+              "answered": "resolved",
+              "pickedLabel": "",
               "questions": [
                 {
                   "id": "q",
@@ -1184,6 +1192,8 @@
               "form": "list",
               "open": true,
               "live": true,
+              "answered": "",
+              "pickedLabel": "",
               "questions": [
                 {
                   "id": "q",
@@ -1393,6 +1403,8 @@
               "form": "list",
               "open": false,
               "live": false,
+              "answered": "",
+              "pickedLabel": "",
               "questions": [
                 {
                   "id": "q",
@@ -1609,6 +1621,8 @@
               "form": "buttons",
               "open": true,
               "live": true,
+              "answered": "",
+              "pickedLabel": "",
               "questions": [
                 {
                   "id": "q",
@@ -1843,6 +1857,8 @@
               "form": "buttons",
               "open": false,
               "live": false,
+              "answered": "resolved",
+              "pickedLabel": "",
               "questions": [
                 {
                   "id": "q",
@@ -2084,6 +2100,8 @@
               "form": "buttons",
               "open": false,
               "live": false,
+              "answered": "approved",
+              "pickedLabel": "실⁠행",
               "questions": [
                 {
                   "id": "q",
@@ -2173,7 +2191,7 @@
                   "recommended": false,
                   "change": false,
                   "on": true,
-                  "dim": false,
+                  "dim": true,
                   "primary": true,
                   "press": {
                     "kind": "ignore",
@@ -2318,6 +2336,8 @@
               "form": "buttons",
               "open": false,
               "live": false,
+              "answered": "resolved",
+              "pickedLabel": "",
               "questions": [
                 {
                   "id": "q",
@@ -2490,6 +2510,8 @@
               "form": "list",
               "open": true,
               "live": true,
+              "answered": "",
+              "pickedLabel": "",
               "questions": [
                 {
                   "id": "q",
@@ -2654,6 +2676,8 @@
               "form": "list",
               "open": false,
               "live": false,
+              "answered": "",
+              "pickedLabel": "",
               "questions": [
                 {
                   "id": "q",
@@ -2825,6 +2849,8 @@
               "form": "list",
               "open": false,
               "live": false,
+              "answered": "",
+              "pickedLabel": "",
               "questions": [
                 {
                   "id": "q",
@@ -2989,6 +3015,8 @@
               "form": "list",
               "open": false,
               "live": false,
+              "answered": "",
+              "pickedLabel": "",
               "questions": [
                 {
                   "id": "q",
@@ -3160,6 +3188,8 @@
               "form": "list",
               "open": true,
               "live": true,
+              "answered": "",
+              "pickedLabel": "",
               "questions": [
                 {
                   "id": "targets",
@@ -3584,6 +3614,8 @@
               "form": "list",
               "open": false,
               "live": false,
+              "answered": "",
+              "pickedLabel": "",
               "questions": [
                 {
                   "id": "targets",
@@ -3961,6 +3993,8 @@
               "form": "list",
               "open": false,
               "live": false,
+              "answered": "",
+              "pickedLabel": "",
               "questions": [
                 {
                   "id": "targets",
@@ -4331,6 +4365,8 @@
               "form": "list",
               "open": false,
               "live": false,
+              "answered": "",
+              "pickedLabel": "",
               "questions": [
                 {
                   "id": "targets",
@@ -4708,6 +4744,8 @@
               "form": "list",
               "open": true,
               "live": true,
+              "answered": "",
+              "pickedLabel": "",
               "questions": [
                 {
                   "id": "q",
@@ -4824,6 +4862,8 @@
               "form": "list",
               "open": false,
               "live": false,
+              "answered": "",
+              "pickedLabel": "",
               "questions": [
                 {
                   "id": "q",
@@ -4947,6 +4987,8 @@
               "form": "list",
               "open": false,
               "live": false,
+              "answered": "",
+              "pickedLabel": "",
               "questions": [
                 {
                   "id": "q",
@@ -5063,6 +5105,8 @@
               "form": "list",
               "open": false,
               "live": false,
+              "answered": "",
+              "pickedLabel": "",
               "questions": [
                 {
                   "id": "q",
@@ -5186,6 +5230,8 @@
               "form": "list",
               "open": true,
               "live": true,
+              "answered": "",
+              "pickedLabel": "",
               "questions": [
                 {
                   "id": "template",
@@ -5374,6 +5420,8 @@
               "form": "list",
               "open": false,
               "live": false,
+              "answered": "",
+              "pickedLabel": "",
               "questions": [
                 {
                   "id": "template",
@@ -7777,6 +7825,8 @@
               "form": "buttons",
               "open": true,
               "live": true,
+              "answered": "",
+              "pickedLabel": "",
               "questions": [
                 {
                   "id": "q",
@@ -8043,6 +8093,8 @@
               "form": "buttons",
               "open": false,
               "live": false,
+              "answered": "resolved",
+              "pickedLabel": "",
               "questions": [
                 {
                   "id": "q",
@@ -8316,6 +8368,8 @@
               "form": "buttons",
               "open": false,
               "live": false,
+              "answered": "picked",
+              "pickedLabel": "되⁠돌⁠리⁠기",
               "questions": [
                 {
                   "id": "q",
@@ -8381,7 +8435,7 @@
                   "recommended": false,
                   "change": false,
                   "on": true,
-                  "dim": false,
+                  "dim": true,
                   "primary": false,
                   "press": {
                     "kind": "ignore",
@@ -8582,6 +8636,8 @@
               "form": "buttons",
               "open": false,
               "live": false,
+              "answered": "resolved",
+              "pickedLabel": "",
               "questions": [
                 {
                   "id": "q",
@@ -8823,6 +8879,8 @@
               "form": "list",
               "open": true,
               "live": true,
+              "answered": "",
+              "pickedLabel": "",
               "questions": [
                 {
                   "id": "q",
@@ -9032,6 +9090,8 @@
               "form": "list",
               "open": false,
               "live": false,
+              "answered": "",
+              "pickedLabel": "",
               "questions": [
                 {
                   "id": "q",
@@ -9248,6 +9308,8 @@
               "form": "buttons",
               "open": true,
               "live": true,
+              "answered": "",
+              "pickedLabel": "",
               "questions": [
                 {
                   "id": "q",
@@ -9482,6 +9544,8 @@
               "form": "buttons",
               "open": false,
               "live": false,
+              "answered": "resolved",
+              "pickedLabel": "",
               "questions": [
                 {
                   "id": "q",
@@ -9723,6 +9787,8 @@
               "form": "buttons",
               "open": false,
               "live": false,
+              "answered": "approved",
+              "pickedLabel": "실⁠행",
               "questions": [
                 {
                   "id": "q",
@@ -9812,7 +9878,7 @@
                   "recommended": false,
                   "change": false,
                   "on": true,
-                  "dim": false,
+                  "dim": true,
                   "primary": true,
                   "press": {
                     "kind": "ignore",
@@ -9957,6 +10023,8 @@
               "form": "buttons",
               "open": false,
               "live": false,
+              "answered": "resolved",
+              "pickedLabel": "",
               "questions": [
                 {
                   "id": "q",
@@ -10129,6 +10197,8 @@
               "form": "list",
               "open": true,
               "live": true,
+              "answered": "",
+              "pickedLabel": "",
               "questions": [
                 {
                   "id": "q",
@@ -10293,6 +10363,8 @@
               "form": "list",
               "open": false,
               "live": false,
+              "answered": "",
+              "pickedLabel": "",
               "questions": [
                 {
                   "id": "q",
@@ -10464,6 +10536,8 @@
               "form": "list",
               "open": false,
               "live": false,
+              "answered": "",
+              "pickedLabel": "",
               "questions": [
                 {
                   "id": "q",
@@ -10628,6 +10702,8 @@
               "form": "list",
               "open": false,
               "live": false,
+              "answered": "",
+              "pickedLabel": "",
               "questions": [
                 {
                   "id": "q",
@@ -10799,6 +10875,8 @@
               "form": "list",
               "open": true,
               "live": true,
+              "answered": "",
+              "pickedLabel": "",
               "questions": [
                 {
                   "id": "targets",
@@ -11223,6 +11301,8 @@
               "form": "list",
               "open": false,
               "live": false,
+              "answered": "",
+              "pickedLabel": "",
               "questions": [
                 {
                   "id": "targets",
@@ -11600,6 +11680,8 @@
               "form": "list",
               "open": false,
               "live": false,
+              "answered": "",
+              "pickedLabel": "",
               "questions": [
                 {
                   "id": "targets",
@@ -11970,6 +12052,8 @@
               "form": "list",
               "open": false,
               "live": false,
+              "answered": "",
+              "pickedLabel": "",
               "questions": [
                 {
                   "id": "targets",
@@ -12347,6 +12431,8 @@
               "form": "list",
               "open": true,
               "live": true,
+              "answered": "",
+              "pickedLabel": "",
               "questions": [
                 {
                   "id": "q",
@@ -12463,6 +12549,8 @@
               "form": "list",
               "open": false,
               "live": false,
+              "answered": "",
+              "pickedLabel": "",
               "questions": [
                 {
                   "id": "q",
@@ -12586,6 +12674,8 @@
               "form": "list",
               "open": false,
               "live": false,
+              "answered": "",
+              "pickedLabel": "",
               "questions": [
                 {
                   "id": "q",
@@ -12702,6 +12792,8 @@
               "form": "list",
               "open": false,
               "live": false,
+              "answered": "",
+              "pickedLabel": "",
               "questions": [
                 {
                   "id": "q",
@@ -12825,6 +12917,8 @@
               "form": "list",
               "open": true,
               "live": true,
+              "answered": "",
+              "pickedLabel": "",
               "questions": [
                 {
                   "id": "template",
@@ -13013,6 +13107,8 @@
               "form": "list",
               "open": false,
               "live": false,
+              "answered": "",
+              "pickedLabel": "",
               "questions": [
                 {
                   "id": "template",

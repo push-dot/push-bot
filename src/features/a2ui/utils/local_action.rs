@@ -1,6 +1,7 @@
-use crate::features::a2ui::constants::{APPLY_PLAIN, APPLY_SUFFIX, APPLY_TO, SAVE_RETRY_TEXT};
+use crate::features::a2ui::constants::APPLY_SUFFIX;
 use crate::features::a2ui::types::{DiffLine, NodeKind, PushDocument, Surface};
 use crate::shared::api::contract::A2uiResultActionId;
+use crate::shared::utils::catalog::catalog_text;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LocalAction {
@@ -77,14 +78,14 @@ pub fn apply_company(label: Option<&str>) -> Option<String> {
     label?.strip_suffix(APPLY_SUFFIX).filter(|company| !company.is_empty()).map(str::to_string)
 }
 
-pub fn apply_text(company: Option<&str>) -> String {
+pub fn apply_text(language: &str, company: Option<&str>) -> String {
     match company.filter(|c| !c.is_empty()) {
-        Some(company) => format!("{company}{APPLY_TO}"),
-        None => APPLY_PLAIN.into(),
+        Some(company) => catalog_text(language, "a2ui.apply.to", &[("company", company)]),
+        None => catalog_text(language, "a2ui.apply.plain", &[]),
     }
 }
 
-fn result_effect(surface: &Surface, id: A2uiResultActionId, ctx: &LocalContext) -> LocalEffect {
+fn result_effect(language: &str, surface: &Surface, id: A2uiResultActionId, ctx: &LocalContext) -> LocalEffect {
     let doc = document_of(surface);
     let document_id = doc.and_then(|d| d.document_id.clone()).filter(|d| !d.is_empty());
     match id {
@@ -94,14 +95,16 @@ fn result_effect(surface: &Surface, id: A2uiResultActionId, ctx: &LocalContext) 
                 .and_then(|d| d.actions.iter().find(|a| a.id == A2uiResultActionId::Apply))
                 .map(|a| a.label.as_str());
             LocalEffect::Send {
-                text: apply_text(apply_company(label).as_deref()),
+                text: apply_text(language, apply_company(label).as_deref()),
             }
         }
         A2uiResultActionId::Convert => document_id.map_or(LocalEffect::None, |document_id| LocalEffect::Convert { document_id }),
         A2uiResultActionId::View => document_id.map_or(LocalEffect::None, |document_id| LocalEffect::OpenDocument { document_id }),
         A2uiResultActionId::RetrySave => {
             if !ctx.busy && ctx.newest_result_surface_id.as_deref() == Some(surface.surface_id.as_str()) {
-                LocalEffect::Send { text: SAVE_RETRY_TEXT.into() }
+                LocalEffect::Send {
+                    text: catalog_text(language, "a2ui.saveRetry", &[]),
+                }
             } else {
                 LocalEffect::None
             }
@@ -109,7 +112,7 @@ fn result_effect(surface: &Surface, id: A2uiResultActionId, ctx: &LocalContext) 
     }
 }
 
-pub fn local_effect(surface: &Surface, action: &LocalAction, ctx: &LocalContext) -> LocalEffect {
+pub fn local_effect(language: &str, surface: &Surface, action: &LocalAction, ctx: &LocalContext) -> LocalEffect {
     match action {
         LocalAction::OpenReview { document_id } => match diff_lines(surface, document_id) {
             Some(lines) => LocalEffect::OpenReview { lines },
@@ -129,6 +132,6 @@ pub fn local_effect(surface: &Surface, action: &LocalAction, ctx: &LocalContext)
             Some(label) => LocalEffect::Change { label },
             None => LocalEffect::None,
         },
-        LocalAction::ResultAction { id } => result_effect(surface, *id, ctx),
+        LocalAction::ResultAction { id } => result_effect(language, surface, *id, ctx),
     }
 }

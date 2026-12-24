@@ -7,7 +7,9 @@ use crate::features::code::api::{
     action_approve_path, action_discard_path, actions_path, active_stream_path, approve_path, cancel_path, discard_path, message_stream_path, publish_path,
     seq_text, session_path, sessions_path,
 };
-use crate::shared::infra::constants::{ACCEPT_HEADER, AUTHORIZATION_HEADER, CLIENT_APP, CLIENT_APP_HEADER, CONTENT_TYPE_HEADER, JSON_TYPE};
+use crate::shared::infra::constants::{
+    ACCEPT_HEADER, ACCEPT_LANGUAGE_HEADER, AUTHORIZATION_HEADER, CLIENT_APP, CLIENT_APP_HEADER, CLIENT_VERSION_HEADER, CONTENT_TYPE_HEADER, JSON_TYPE,
+};
 use crate::shared::infra::http::{url_of, Method, Options};
 
 const EVENT_STREAM: &str = "text/event-stream";
@@ -36,6 +38,10 @@ pub fn post_cancel(id: &str) -> Next {
             ..Options::default()
         },
     ))
+}
+
+pub fn delete_need(id: &str) -> Next {
+    Next::Need(Need::Api(Method::Delete, session_path(id), Options::default()))
 }
 
 pub fn get_publish_need(id: &str) -> Next {
@@ -104,6 +110,8 @@ fn stream_request(app: &App, path: &str, query: Vec<(String, String)>, body: Opt
     let mut headers = vec![
         (ACCEPT_HEADER.to_string(), EVENT_STREAM.to_string()),
         (CLIENT_APP_HEADER.to_string(), CLIENT_APP.to_string()),
+        (CLIENT_VERSION_HEADER.to_string(), app.version.clone()),
+        (ACCEPT_LANGUAGE_HEADER.to_string(), app.language.clone()),
     ];
     if let Some(body) = body {
         request.method = "POST".into();
@@ -118,4 +126,21 @@ fn stream_request(app: &App, path: &str, query: Vec<(String, String)>, body: Opt
     }
     request.headers = headers;
     request
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::shared::testing::header;
+
+    #[test]
+    fn a_code_stream_carries_the_client_version() {
+        let mut app = App::new("https://api.test/api/v1", |_| "key".into(), Default::default());
+        app.set_client_version("1.10.0");
+        app.set_language("en");
+        let request = message_stream(&app, "s1", &Json::Object(Default::default()), Some("t"));
+        assert_eq!(header(&request, "X-Client-Version"), Some("1.10.0"));
+        assert_eq!(header(&request, "X-Client-App"), Some("push-bot"));
+        assert_eq!(header(&request, "Accept-Language"), Some("en"));
+    }
 }

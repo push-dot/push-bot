@@ -1,4 +1,4 @@
-use h1, h3, b1, b2, c1, c2, radiusButtonIos, radiusPill, radiusXs from "../../../theme/tokens.contract"
+use h1, h3, b1, b2, c1, c2, headerEdge, radiusButtonIos, radiusPill, radiusXs from "../../../theme/tokens.contract"
 use Reply from "./home.contract"
 use SavedFile from "../../files/index.contract"
 use keepWords from "../../../shared/components/text.contract"
@@ -41,6 +41,7 @@ shape DocPreview
   state: string
   mimeType: string
   sizeLabel: string
+  notice: string
 
 shape DocView
   found: bool
@@ -70,6 +71,18 @@ shape DocReply
   id: string
   jobId: string
 
+shape DocShareLink
+  ok: bool
+  error: string
+  path: string
+  token: string
+  expiresAt: string
+
+shape DocShareRevoke
+  ok: bool
+  error: string
+  revoked: bool
+
 shape Media
   prefersReducedMotion: bool
 
@@ -91,7 +104,7 @@ component ProfileSection
       row align-items="center" justify-content="space-between" display="flex"
         text title role="heading" aria-level=3 class=h3
         if editPath != ""
-          button press=open(editPath) appearance="none" aria-label=`${title} 고치기` testId=`doc-edit-${title}` width=44 height=44 margin="-6px" display="flex" align-items="center" justify-content="center"
+          button press=open(editPath) appearance="none" aria-label=t("materials.editAria", title=title) testId=`doc-edit-${title}` width=44 height=44 margin="-6px" display="flex" align-items="center" justify-content="center"
             image "symbol:pencil"
       children
 
@@ -119,6 +132,11 @@ component DocViewer
   mutation restored as shape Reply then afterRestore
   mutation duplicated as shape DocReply then afterDuplicate
   mutation baseSet as shape DocReply then afterBase
+  mutation shareLink as shape DocShareLink then afterShareLink
+  mutation shareRevoked as shape DocShareRevoke then afterShareRevoke
+  state sharePath = ""
+  state shareExpiresAt = ""
+  state shareLinkError = ""
   derive file = kind == "file"
   derive menu = file or doc.hasPosting
   derive removeError = match removed { case some(r) => r.error, case none => "" }
@@ -126,6 +144,7 @@ component DocViewer
     after(1, reload)
   action reload
     refresh doc
+    refresh pv
   task poll when doc.making
     every(1500, reload)
   action retryPreview
@@ -160,6 +179,37 @@ component DocViewer
           toast = r.error
       case none
         based = based
+  action createShareLink
+    if not pending(shareLink)
+      send shareLink = docShareLink(id)
+  action afterShareLink
+    match shareLink
+      case some(r)
+        if r.ok
+          sharePath = r.path
+          shareExpiresAt = r.expiresAt
+          shareLinkError = ""
+        else
+          shareLinkError = r.error
+      case none
+        shareLinkError = shareLinkError
+  action askRevokeShareLink
+    showModal(`revoke-share-${id}`)
+  action revokeShareLink
+    if not pending(shareRevoked)
+      send shareRevoked = docShareRevoke(id)
+  action afterShareRevoke
+    match shareRevoked
+      case some(r)
+        if r.ok
+          sharePath = ""
+          shareExpiresAt = ""
+          shareLinkError = ""
+          toast = t("materials.shareRevoked")
+        else
+          toast = r.error
+      case none
+        toast = toast
   action openPosting
     webUrl = doc.postingWeb
     if doc.postingApp == ""
@@ -177,7 +227,7 @@ component DocViewer
   action afterRemove
     if removeError == ""
       gone = true
-      toast = "서류를 삭제했어요"
+      toast = t("materials.deleted")
     else
       toast = removeError
   action undo
@@ -207,7 +257,7 @@ component DocViewer
   action afterDuplicate
     match duplicated
       case some(r)
-        toast = r.ok ? "서류를 복제했어요" : r.error
+        toast = r.ok ? t("materials.duplicated") : r.error
       case none
         toast = ""
   view
@@ -217,15 +267,17 @@ component DocViewer
           text shareError class=c1 color="push.red" role="alert" text-align="center" padding="0 20px 8px" testId="doc-share-error"
         if file
           column flex=1 min-height=0 padding="0 0 112px 0" display="flex" flex-direction="column"
+            if pv.notice != ""
+              text pv.notice class=c2 color="push.t3" padding="0 20px 8px" testId="doc-original-removed"
             if pending(pv)
-              column width="100%" height=420 background-color="push.fill2" animation=(media.prefersReducedMotion ? "none" : "breathe 1.6s ease-in-out infinite") opacity=(media.prefersReducedMotion ? 0.6 : 1) role="progressbar" aria-label="불러오는 중" testId="doc-paper-loading"
+              column width="100%" height=420 background-color="push.fill2" animation=(media.prefersReducedMotion ? "none" : "breathe 1.6s ease-in-out infinite") opacity=(media.prefersReducedMotion ? 0.6 : 1) role="progressbar" aria-label=t("materials.loading") testId="doc-paper-loading"
             else if pv.state == "failed"
               column align-items="center" gap=12 margin-top=80 display="flex" flex-direction="column"
-                text "미리보기를 불러오지 못했어요" class=b2 color="push.t3" testId="doc-preview-failed"
+                text t("materials.previewFailed") class=b2 color="push.t3" testId="doc-preview-failed"
                 button press=retryPreview min-height=44 padding="0 16px" background-color="push.fill" class=radiusPill testId="doc-preview-retry"
-                  text "다시 시도" class=c1 font-weight=700
+                  text t("common.retry") class=c1 font-weight=700
             else if originalPath == ""
-              progress aria-label="불러오는 중" testId="doc-original-loading"
+              progress aria-label=t("materials.loading") testId="doc-original-loading"
             else if pv.mimeType == "application/pdf"
               iframe originalPath flex=1 min-height=0 width="100%" border="none" testId="doc-original"
             else
@@ -236,9 +288,9 @@ component DocViewer
                 if pv.sizeLabel != ""
                   text pv.sizeLabel class=c1 color="push.t3"
                 button press=showOriginal min-height=48 padding="0 22px" background-color="push.fill" class=radiusPill testId="doc-original-open"
-                  text "원본 보기" class=b1 font-weight=700
+                  text t("materials.viewOriginal") class=b1 font-weight=700
         else
-          scroll flex=1 min-height=0
+          scroll hatch="edge-ground" data-ground=(file ? "push.bg2" : "push.bg") flex=1 min-height=0 class=headerEdge
             column padding="0 0 120px 0" display="flex" flex-direction="column"
               column align-items="center" gap=8 padding=(doc.hasPosting ? "0 20px 0" : "4px 20px 0") display="flex" flex-direction="column" testId="doc-profile"
                 DocAvatar(url=doc.avatar, name=doc.name, size=84)
@@ -249,30 +301,47 @@ component DocViewer
                   if doc.jobLine != ""
                     DocBadge(label=doc.jobLine, testId="doc-badge-job")
                   if not doc.hasPosting
-                    DocBadge(label="지원용 프로필", testId="doc-profile-badge")
+                    DocBadge(label=t("materials.applicationProfile"), testId="doc-profile-badge")
                 if doc.hasPosting
-                  row gap=8 margin-top=10 display="flex"
-                    button press=open("/my/profile/basic") padding="0 18px" min-height=40 background-color="push.fill" class=radiusPill testId="doc-edit-basic"
-                      text "기본 정보 편집" class=c1 font-weight=700
-                    button press=share padding="0 18px" min-height=40 background-color="push.fill" class=radiusPill testId="doc-export"
-                      text "내보내기" class=c1 font-weight=700
+                  text t("materials.aiGenerated") class=c1 color="push.t3" testId="doc-ai-generated"
+                column align-items="center" gap=8 margin-top=10 display="flex" flex-direction="column"
+                  if sharePath != ""
+                    if shareExpiresAt != ""
+                      text t("materials.shareExpiry", date=shareExpiresAt) class=c1 color="push.t3" testId="doc-share-expiry"
+                    else
+                      text t("materials.shareCreated") class=c1 color="push.t3" testId="doc-share-expiry"
+                    button press=askRevokeShareLink padding="0 18px" min-height=40 background-color="push.fill" class=radiusPill testId="doc-share-revoke"
+                      text t("materials.revokeLink") class=c1 font-weight=700 color="push.red"
+                  else
+                    button press=createShareLink disabled=pending(shareLink) padding="0 18px" min-height=40 background-color="push.fill" class=radiusPill testId="doc-share-link"
+                      text t("materials.createShareLink") class=c1 font-weight=700
+                  if shareLinkError != ""
+                    text shareLinkError class=c1 color="push.red" role="alert" testId="doc-share-link-error"
+                if doc.hasPosting
+                  column gap=6 align-items="center" margin-top=10 display="flex" flex-direction="column"
+                    row gap=8 display="flex"
+                      button press=open("/my/profile/basic") padding="0 18px" min-height=40 background-color="push.fill" class=radiusPill testId="doc-edit-basic"
+                        text t("materials.editBasic") class=c1 font-weight=700
+                      button press=share padding="0 18px" min-height=40 background-color="push.fill" class=radiusPill testId="doc-export"
+                        text t("materials.export") class=c1 font-weight=700
+                    text t("materials.exportNotice") class=c1 color="push.t3" testId="doc-export-notice"
                 else if not doc.isCopy and not based
                   button press=askBase disabled=pending(baseSet) padding="0 18px" min-height=40 margin-top=10 background-color="push.ac" class=radiusPill testId="doc-set-base"
-                    text "기본 프로필로 설정" class=c1 font-weight=700 color="push.onFill"
+                    text t("materials.setBase") class=c1 font-weight=700 color="push.onFill"
               if doc.making
                 row align-items="center" justify-content="center" gap=8 padding-top=20 testId="doc-making"
-                  progress aria-label="만드는 중" width=16 height=16
-                  text "만드는 중" class=b2 color="push.t3"
+                  progress aria-label=t("materials.creating") width=16 height=16
+                  text t("materials.creating") class=b2 color="push.t3"
               else if doc.makeFailed and doc.intro == "" and doc.careers.length == 0 and doc.projects.length == 0 and doc.skills.length == 0
-                text "지원용 프로필을 만들지 못했어요" class=b2 color="push.t3" text-align="center" margin-top=40 role="alert" testId="doc-make-failed"
+                text t("materials.makeFailed") class=b2 color="push.t3" text-align="center" margin-top=40 role="alert" testId="doc-make-failed"
               else if doc.intro == "" and doc.careers.length == 0 and doc.projects.length == 0 and doc.skills.length == 0
-                text "아직 보여줄 내용이 없어요" class=b2 color="push.t3" text-align="center" margin-top=40 testId="doc-empty"
+                text t("materials.emptyProfile") class=b2 color="push.t3" text-align="center" margin-top=40 testId="doc-empty"
               column gap=24 padding-top=24 display="flex" flex-direction="column"
                 if doc.intro != "" and not doc.making
-                  ProfileSection(title="소개", editPath=(doc.hasPosting ? "/my/profile/intro" : ""), open=open)
+                  ProfileSection(title=t("materials.section.intro"), editPath=(doc.hasPosting ? "/my/profile/intro" : ""), open=open)
                     text keepWords(doc.intro) class=b2 color="push.t2" testId="doc-intro"
                 if doc.careers.length > 0
-                  ProfileSection(title="경력", editPath=(doc.hasPosting ? "/my/profile/career" : ""), open=open)
+                  ProfileSection(title=t("materials.section.career"), editPath=(doc.hasPosting ? "/my/profile/career" : ""), open=open)
                     for c in doc.careers key=`${c.company}-${c.role}-${c.period}`
                       row gap=16 testId="doc-career"
                         column align-items="center" padding-top=8 display="flex" flex-direction="column"
@@ -287,77 +356,86 @@ component DocViewer
                               for line in c.description.split("\n") key=line
                                 text keepWords(line) class=b2 color="push.t2"
                 if doc.projects.length > 0
-                  ProfileSection(title="프로젝트", editPath="", open=open)
+                  ProfileSection(title=t("materials.section.projects"), editPath="", open=open)
                     for p in doc.projects key=p.name
                       column gap=4 padding-bottom=12 display="flex" flex-direction="column" testId="doc-project"
                         text p.name class=b1 font-weight=700
                         if p.description != ""
                           text keepWords(p.description) class=b2 color="push.t2"
                 if doc.skills.length > 0
-                  ProfileSection(title="기술 스택", editPath=(doc.hasPosting ? "/my/profile/skills" : ""), open=open)
+                  ProfileSection(title=t("materials.section.skills"), editPath=(doc.hasPosting ? "/my/profile/skills" : ""), open=open)
                     row flex-wrap="wrap" gap=8
                       for k in doc.skills key=k
                         text k class=c1 font-weight=600 padding="6px 12px" background-color="push.fill" border-radius=999
         if menu
           column position="absolute" left=0 right=0 bottom=0 padding="14px 16px 6px" gap=8 testId="doc-bar"
             if file and pv.state == "unreadable"
-              text "글자를 읽지 못해 프로필로 바꿀 수 없어요. 텍스트가 있는 PDF로 다시 올려 주세요." class=c1 color="push.t3" text-align="center" testId="doc-unreadable"
+              text t("materials.unreadable") class=c1 color="push.t3" text-align="center" testId="doc-unreadable"
             row gap=8
               button press=open(`/materials/send/${kind}/${id}`) disabled=gone min-height=56 padding="0 20px" background-color="push.iosSheetButtonFill" class=radiusButtonIos testId="doc-send"
-                text "Bot한테 보내기" class=h3
+                text t("materials.sendToBot") class=h3
               if file
                 button press=open(`/docs/${id}/to-profile`) disabled=(gone or pv.state == "unreadable") flex=1 min-height=56 background-color="push.ac" class=radiusButtonIos testId="doc-to-profile"
-                  text "프로필로 전환" class=h3 color="push.onFill" text-align="center"
+                  text t("materials.toProfile") class=h3 color="push.onFill" text-align="center"
       else if pending(doc)
-        progress aria-label="불러오는 중" testId="doc-loading"
+        progress aria-label=t("materials.loading") testId="doc-loading"
       else
         column align-items="center" gap=12 margin-top=80 role="alert" testId="doc-error"
-          text "서류를 불러오지 못했어요" class=b2 color="push.t3"
+          text t("materials.docLoadFailed") class=b2 color="push.t3"
           if failed(doc)
             button press=reload testId="doc-retry"
-              text "다시 시도" class=c1 font-weight=700
+              text t("common.retry") class=c1 font-weight=700
           button press=back
-            text "닫기" class=c1 font-weight=700
+            text t("materials.close") class=c1 font-weight=700
       column id="doc-menu" popover="auto" role="menu"
         if file
           button role="menuitem" press=open(`/materials/rename/${kind}/${id}`) popovertarget="doc-menu" popovertargetaction="hide" testId="doc-rename"
             image "symbol:pencil"
-            text "이름 변경"
+            text t("materials.rename.menu")
           button role="menuitem" press=askRemove popovertarget="doc-menu" popovertargetaction="hide" testId="doc-remove"
             image "symbol:delete"
-            text "서류 삭제하기"
+            text t("materials.deleteDoc")
         else
           if doc.postingApp != "" or doc.postingWeb != ""
             button role="menuitem" press=openPosting popovertarget="doc-menu" popovertargetaction="hide" testId="doc-posting"
               image "symbol:link"
-              text "공고 보기"
+              text t("materials.viewPosting")
           button role="menuitem" press=open(`/materials/rename/${kind}/${id}`) popovertarget="doc-menu" popovertargetaction="hide" testId="doc-rename"
             image "symbol:pencil"
-            text "이름 바꾸기"
+            text t("materials.rename.menuAlt")
           button role="menuitem" press=duplicate popovertarget="doc-menu" popovertargetaction="hide" testId="doc-duplicate"
             image "symbol:copy"
-            text "복제하기"
+            text t("materials.duplicate")
+          button role="menuitem" press=open(path("docVersions", id)) popovertarget="doc-menu" popovertargetaction="hide" testId="doc-versions"
+            image "symbol:sf/clock"
+            text t("materials.versions.menu")
           button role="menuitem" press=askRemove popovertarget="doc-menu" popovertargetaction="hide" testId="doc-remove"
             image "symbol:delete"
-            text "삭제하기"
+            text t("materials.deleteAction")
       if toast != ""
         row position="absolute" left=16 right=16 bottom=88 padding="12px 16px" align-items="center" gap=12 background-color="push.toastBg" color="push.toastText" border-radius=12 animation=(media.prefersReducedMotion ? "none" : "toastIn 250ms cubic-bezier(0.23, 1, 0.32, 1)") -exact-exit-animation=(media.prefersReducedMotion ? "none" : "toastOut 200ms cubic-bezier(0.23, 1, 0.32, 1) both") swipe=clearToast swipe-flick="up" aria-live="polite" testId="toast"
           text toast class=c1 flex=1
-          if gone and removeError == "" and toast == "서류를 삭제했어요"
+          if gone and removeError == "" and toast == t("materials.deleted")
             button press=undo testId="toast-undo"
-              text "되돌리기" class=c1 font-weight=700 color="push.acText"
-      dialog id=`remove-doc-${id}` role="alertdialog" aria-label="이 서류를 삭제할까요?"
-        text "이 서류를 삭제할까요?" role="heading" aria-level=2 class=h3
+              text t("materials.restore.confirm") class=c1 font-weight=700 color="push.acText"
+      dialog id=`remove-doc-${id}` role="alertdialog" aria-label=t("materials.deleteTitle")
+        text t("materials.deleteTitle") role="heading" aria-level=2 class=h3
         text doc.deleteBody testId="remove-body"
         button press=confirmRemove destructive=true commandfor=`remove-doc-${id}` command="close" testId="remove-confirm"
-          text "삭제"
+          text t("materials.delete")
         button commandfor=`remove-doc-${id}` command="close" testId="remove-cancel"
-          text "취소"
-      dialog id=`set-base-${id}` role="alertdialog" aria-label="기본 프로필로 설정"
-        text "기본 프로필로 설정" role="heading" aria-level=2 class=h3
-        text "허브에 보이는 내 프로필(기본)이 이 지원용 프로필의 내용으로 바뀌어요." testId="set-base-body"
+          text t("materials.cancel")
+      dialog id=`revoke-share-${id}` role="alertdialog" aria-label=t("materials.revokeTitle")
+        text t("materials.revokeBody") testId="doc-share-revoke-body"
+        button press=revokeShareLink destructive=true commandfor=`revoke-share-${id}` command="close" testId="doc-share-revoke-confirm"
+          text t("materials.revokeLink")
+        button commandfor=`revoke-share-${id}` command="close" testId="doc-share-revoke-cancel"
+          text t("materials.cancel")
+      dialog id=`set-base-${id}` role="alertdialog" aria-label=t("materials.setBase")
+        text t("materials.setBase") role="heading" aria-level=2 class=h3
+        text t("materials.setBaseBody") testId="set-base-body"
         button press=confirmBase commandfor=`set-base-${id}` command="close" testId="set-base-confirm"
-          text "적용"
+          text t("materials.apply")
         button commandfor=`set-base-${id}` command="close" testId="set-base-cancel"
-          text "닫기"
+          text t("materials.close")
       column id="opener" change=opened display="none"

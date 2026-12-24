@@ -1,0 +1,169 @@
+fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
+time-zone "Asia/Seoul"
+epoch "2026-01-01T00:00:00Z"
+answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "PRO", "usage": "", "toneKey": "as_is", "toneOptions": [{"key": "as_is", "label": "그대로"}], "accessKey": "AUTO", "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": ""}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
+answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [], "careerDrafts": []}
+answer source githubIntegration with {"loaded": true, "enabled": true, "connected": false, "accountLogin": "", "userAuthorized": false, "userLogin": "", "error": ""}
+answer source mePlans with {"loaded": true, "header": "Push 업그레이드하기", "plan": "FREE", "open": true, "footer": "upgrade", "noticeTitle": "", "noticeBody": "", "manageUrl": "", "subscriptionTerms": ["PRO와 ULTRA는 1개월 구독이에요."], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}, "cards": [{"key": "ULTRA", "priceText": "₩149,000 / 1개월", "priceUnavailable": false, "badge": "추천", "current": false, "buyable": true, "itemId": "push.bot.ultra.monthly", "features": ["PRO의 4배 사용량", "역량 보완 프로젝트 무제한"], "modelNote": "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요", "modelNoteAfter": 1}, {"key": "PRO", "priceText": "₩44,000 / 1개월", "priceUnavailable": false, "badge": "", "current": false, "buyable": true, "itemId": "push.bot.pro.monthly", "features": ["FREE의 15배 사용량"], "modelNote": "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요", "modelNoteAfter": 1}, {"key": "FREE", "priceText": "무료", "priceUnavailable": false, "badge": "지금 쓰는 중", "current": true, "buyable": false, "itemId": "", "features": ["기본 사용량"], "modelNote": "", "modelNoteAfter": -1}]}
+answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+answer source meBilling with {"loaded": true, "plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "1월 5일에 다시 채워져요.", "topupText": "", "open": true, "bots": [], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
+answer source codeSessions with {"loaded": true, "error": "", "items": []}
+answer source codeConsents with {"off": false}
+answer source codeLimits with {"limits": [], "blocked": null, "purchasedCredits": 0, "retryMs": 0}
+answer source getDetails with []
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/publish" method GET with 404 {"error": {"code": "NO_PUBLISH", "message": "none"}}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions" method GET with 200 {"data": []}
+answer source codeFlag with {"known": true, "enabled": true}
+
+
+test "a USED five-hour block puts text 5 where the composer stands"
+  locale "ko-KR"
+  answer source codeLimits with {"limits": [], "blocked": {"limit": "FIVE_HOURS", "reason": "USED", "opensAt": "2026-01-01T11:20:00Z", "keySource": "CREDITS", "text": "5시간 한도를 다 썼어요. 오후 8:20에 다시 쓸 수 있어요."}, "purchasedCredits": 0, "retryMs": 0}
+  tap "tab-code"
+  clock data
+  tap "new-code-session"
+  clock settle
+  expect tree missing "composer"
+  expect text "code-limit-blocked-text" == "5시간 한도를 다 썼어요. 오후 8:20에 다시 쓸 수 있어요."
+
+test "a USED week block puts text 6 and an unknown limit puts text 9"
+  locale "ko-KR"
+  answer source codeLimits with {"limits": [], "blocked": {"limit": "WEEK", "reason": "USED", "opensAt": "2026-01-01T11:20:00Z", "keySource": "CREDITS", "text": "주간 한도를 다 썼어요. 오후 8:20에 다시 쓸 수 있어요."}, "purchasedCredits": 0, "retryMs": 0}
+  tap "tab-code"
+  clock data
+  tap "new-code-session"
+  clock settle
+  expect text "code-limit-blocked-text" == "주간 한도를 다 썼어요. 오후 8:20에 다시 쓸 수 있어요."
+  answer source codeLimits with {"limits": [], "blocked": {"limit": "MONTH", "reason": "USED", "opensAt": "2026-01-01T11:20:00Z", "keySource": "CREDITS", "text": "Code를 쓸 수 있는 만큼 다 썼어요. 한도가 다시 채워지면 이어서 할 수 있어요."}, "purchasedCredits": 0, "retryMs": 0}
+  clock data
+  expect text "code-limit-blocked-text" == "Code를 쓸 수 있는 만큼 다 썼어요. 한도가 다시 채워지면 이어서 할 수 있어요."
+
+test "a RUNNING block keeps the input"
+  locale "ko-KR"
+  answer source codeLimits with {"limits": [], "blocked": {"limit": "WEEK", "reason": "RUNNING", "opensAt": "", "keySource": "CREDITS", "text": "다른 Code 작업이 끝나면 다시 보내 주세요."}, "purchasedCredits": 0, "retryMs": 0}
+  tap "tab-code"
+  clock data
+  tap "new-code-session"
+  clock settle
+  expect tree has "composer"
+  expect tree missing "code-limit-blocked"
+
+test "the typed draft returns when the input comes back"
+  locale "ko-KR"
+  tap "tab-code"
+  clock data
+  tap "new-code-session"
+  clock settle
+  type "composer" "hello"
+  expect text "composer" == "hello"
+  answer source codeLimits with {"limits": [], "blocked": {"limit": "FIVE_HOURS", "reason": "USED", "opensAt": "2026-01-01T11:20:00Z", "keySource": "CREDITS", "text": "5시간 한도를 다 썼어요. 오후 8:20에 다시 쓸 수 있어요."}, "purchasedCredits": 0, "retryMs": 0}
+  clock data
+  expect tree missing "composer"
+  expect text "code-limit-blocked-text" == "5시간 한도를 다 썼어요. 오후 8:20에 다시 쓸 수 있어요."
+  answer source codeLimits with {"limits": [], "blocked": null, "purchasedCredits": 0, "retryMs": 0}
+  clock data
+  expect tree has "composer"
+  expect text "composer" == "hello"
+
+test "a running run keeps its stop button and the sentence comes when it ends"
+  locale "ko-KR"
+  answer source codeLimits with {"limits": [], "blocked": {"limit": "FIVE_HOURS", "reason": "USED", "opensAt": "2026-01-01T11:20:00Z", "keySource": "CREDITS", "text": "5시간 한도를 다 썼어요. 오후 8:20에 다시 쓸 수 있어요."}, "purchasedCredits": 0, "retryMs": 0}
+  answer source codeThread with {"loaded": true, "stopping": false, "id": "new", "title": "새 세션", "status": "running", "deleted": false, "error": "", "errorCode": "", "errorAttachment": "", "errorLimit": "", "errorReason": "", "errorOpensAt": "", "errorKeySource": "", "running": true, "note": "", "purchasedCredits": false, "lines": [], "live": "", "liveBlocks": [], "liveParagraphs": [], "seq": 0, "sent": 0, "version": 1, "link": "", "delayMs": 0, "planGate": false, "modelRejected": false, "model": "", "publish": {"id": "", "status": "", "repo": "", "branch": "", "baseBranch": "", "commitSha": "", "title": "", "summary": "", "summaryLines": [], "files": [], "totals": {"files": 0, "added": 0, "removed": 0}, "diff": "", "diffTruncated": false, "pullRequest": {"number": 0, "url": ""}, "publishedAs": "", "error": {"code": "", "message": ""}, "createdAt": "", "publishedAt": ""}, "hasPublish": false, "publishError": "", "actions": [], "userInk": "", "botInk": "", "chipInk": ""}
+  tap "tab-code"
+  clock data
+  tap "new-code-session"
+  clock settle
+  expect tree has "composer"
+  expect tree has "composer-stop"
+  expect tree missing "code-limit-blocked"
+  answer source codeThread with {"loaded": true, "stopping": false, "id": "new", "title": "새 세션", "status": "idle", "deleted": false, "error": "", "errorCode": "", "errorAttachment": "", "errorLimit": "", "errorReason": "", "errorOpensAt": "", "errorKeySource": "", "running": false, "note": "", "purchasedCredits": false, "lines": [], "live": "", "liveBlocks": [], "liveParagraphs": [], "seq": 0, "sent": 0, "version": 2, "link": "", "delayMs": 0, "planGate": false, "modelRejected": false, "model": "", "publish": {"id": "", "status": "", "repo": "", "branch": "", "baseBranch": "", "commitSha": "", "title": "", "summary": "", "summaryLines": [], "files": [], "totals": {"files": 0, "added": 0, "removed": 0}, "diff": "", "diffTruncated": false, "pullRequest": {"number": 0, "url": ""}, "publishedAs": "", "error": {"code": "", "message": ""}, "createdAt": "", "publishedAt": ""}, "hasPublish": false, "publishError": "", "actions": [], "userInk": "", "botInk": "", "chipInk": ""}
+  clock data
+  expect tree missing "composer"
+  expect text "code-limit-blocked-text" == "5시간 한도를 다 썼어요. 오후 8:20에 다시 쓸 수 있어요."
+
+test "blocked null at 100 percent keeps the input and shows the purchased credits line"
+  locale "ko-KR"
+  answer source codeLimits with {"limits": [{"limit": "FIVE_HOURS", "percent": 100, "label": "5시간 한도 100% 사용", "resetText": "2시간 뒤 다시 채워져요", "started": true, "endsAt": "2026-01-01T02:00:00Z"}], "blocked": null, "purchasedCredits": 6000, "retryMs": 0}
+  answer source codeThread with {"loaded": true, "stopping": false, "id": "new", "title": "새 세션", "status": "idle", "deleted": false, "error": "", "errorCode": "", "errorAttachment": "", "errorLimit": "", "errorReason": "", "errorOpensAt": "", "errorKeySource": "", "running": false, "note": "", "purchasedCredits": true, "lines": [], "live": "", "liveBlocks": [], "liveParagraphs": [], "seq": 0, "sent": 0, "version": 1, "link": "", "delayMs": 0, "planGate": false, "modelRejected": false, "model": "", "publish": {"id": "", "status": "", "repo": "", "branch": "", "baseBranch": "", "commitSha": "", "title": "", "summary": "", "summaryLines": [], "files": [], "totals": {"files": 0, "added": 0, "removed": 0}, "diff": "", "diffTruncated": false, "pullRequest": {"number": 0, "url": ""}, "publishedAs": "", "error": {"code": "", "message": ""}, "createdAt": "", "publishedAt": ""}, "hasPublish": false, "publishError": "", "actions": [], "userInk": "", "botInk": "", "chipInk": ""}
+  tap "tab-code"
+  clock data
+  tap "new-code-session"
+  clock settle
+  expect tree has "composer"
+  expect tree missing "code-limit-blocked"
+  expect text "code-purchased" == "구매한 크레딧으로 이어서 쓰고 있어요."
+
+test "a stored CODE_LIMIT_REACHED shows text 5 and never the server message"
+  locale "ko-KR"
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "failed"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "failed", "messages": [], "events": [{"seq": 1, "kind": "error", "payload": {"type": "error", "code": "CODE_LIMIT_REACHED", "message": "server says no", "details": {"limit": "FIVE_HOURS", "reason": "USED", "opensAt": "2026-01-02T06:20:00Z", "keySource": "CREDITS"}}}]}}
+  tap "tab-code"
+  clock data
+  clock settle
+  tap "code-session-row-s1"
+  clock settle
+  clock data
+  expect text "code-session-error" == "5시간 한도를 다 썼어요. 1월 2일 오후 3:20에 다시 쓸 수 있어요."
+
+test "a stored RUNNING refusal shows text 7"
+  locale "ko-KR"
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "failed"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "failed", "messages": [], "events": [{"seq": 1, "kind": "error", "payload": {"type": "error", "code": "CODE_LIMIT_REACHED", "message": "server says no", "details": {"limit": "WEEK", "reason": "RUNNING", "opensAt": null, "keySource": "CREDITS"}}}]}}
+  tap "tab-code"
+  clock data
+  tap "code-session-row-s1"
+  clock settle
+  clock data
+  expect text "code-session-error" == "다른 Code 작업이 끝나면 다시 보내 주세요."
+
+test "a live CODE_LIMIT_REACHED shows text 6"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 200
+    event {"type": "error", "code": "CODE_LIMIT_REACHED", "message": "server says no", "details": {"limit": "WEEK", "reason": "USED", "opensAt": "2026-01-02T06:20:00Z", "keySource": "CREDITS"}, "seq": 1}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
+  tap "tab-code"
+  clock data
+  tap "code-session-row-s1"
+  clock data
+  type "composer" "hello"
+  tap "composer-send"
+  clock data
+  expect text "code-session-error" == "주간 한도를 다 썼어요. 1월 2일 오후 3:20에 다시 쓸 수 있어요."
+
+test "a live run on purchased credits shows text 8 once"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 200
+    event {"type": "status", "phase": "running", "purchasedCredits": true, "seq": 1}
+    event {"type": "token", "text": "done", "seq": 2}
+    event {"type": "done", "purchasedCredits": true, "seq": 3}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
+  tap "tab-code"
+  clock data
+  tap "code-session-row-s1"
+  clock data
+  type "composer" "hello"
+  tap "composer-send"
+  clock data
+  expect text "code-purchased" == "구매한 크레딧으로 이어서 쓰고 있어요."
+test "English blocked and purchased credit texts"
+  locale "en-US"
+  answer source codeLimits with {"limits": [], "blocked": {"limit": "FIVE_HOURS", "reason": "USED", "opensAt": "2026-01-01T11:20:00Z", "keySource": "CREDITS", "text": "You've reached your 5-hour limit. You can use Code again at 8:20 PM."}, "purchasedCredits": 6000, "retryMs": 0}
+  answer source codeThread with {"loaded": true, "stopping": false, "id": "new", "title": "New session", "status": "idle", "deleted": false, "error": "", "errorCode": "", "errorAttachment": "", "errorLimit": "", "errorReason": "", "errorOpensAt": "", "errorKeySource": "", "running": false, "note": "", "purchasedCredits": true, "lines": [], "live": "", "liveBlocks": [], "liveParagraphs": [], "seq": 0, "sent": 0, "version": 1, "link": "", "delayMs": 0, "planGate": false, "modelRejected": false, "model": "", "publish": {"id": "", "status": "", "repo": "", "branch": "", "baseBranch": "", "commitSha": "", "title": "", "summary": "", "summaryLines": [], "files": [], "totals": {"files": 0, "added": 0, "removed": 0}, "diff": "", "diffTruncated": false, "pullRequest": {"number": 0, "url": ""}, "publishedAs": "", "error": {"code": "", "message": ""}, "createdAt": "", "publishedAt": ""}, "hasPublish": false, "publishError": "", "actions": [], "userInk": "", "botInk": "", "chipInk": ""}
+  tap "tab-code"
+  clock data
+  tap "new-code-session"
+  clock settle
+  expect text "code-limit-blocked-text" == "You've reached your 5-hour limit. You can use Code again at 8:20 PM."
+  expect text "code-purchased" == "Using your purchased credits."
+
+test "English refusal lines"
+  locale "en-US"
+  answer source codeThread with {"loaded": true, "stopping": false, "id": "new", "title": "New session", "status": "failed", "deleted": false, "error": "Send this again when your other Code run finishes.", "errorCode": "CODE_LIMIT_REACHED", "errorAttachment": "", "errorLimit": "WEEK", "errorReason": "RUNNING", "errorOpensAt": "", "errorKeySource": "CREDITS", "running": false, "note": "", "purchasedCredits": false, "lines": [], "live": "", "liveBlocks": [], "liveParagraphs": [], "seq": 0, "sent": 0, "version": 1, "link": "", "delayMs": 0, "planGate": false, "modelRejected": false, "model": "", "publish": {"id": "", "status": "", "repo": "", "branch": "", "baseBranch": "", "commitSha": "", "title": "", "summary": "", "summaryLines": [], "files": [], "totals": {"files": 0, "added": 0, "removed": 0}, "diff": "", "diffTruncated": false, "pullRequest": {"number": 0, "url": ""}, "publishedAs": "", "error": {"code": "", "message": ""}, "createdAt": "", "publishedAt": ""}, "hasPublish": false, "publishError": "", "actions": [], "userInk": "", "botInk": "", "chipInk": ""}
+  tap "tab-code"
+  clock data
+  tap "new-code-session"
+  clock settle
+  expect text "code-session-error" == "Send this again when your other Code run finishes."

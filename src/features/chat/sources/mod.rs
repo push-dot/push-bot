@@ -1,5 +1,8 @@
+mod attach;
 mod card;
 mod core;
+#[cfg(test)]
+mod gap_tests;
 mod owned;
 #[cfg(test)]
 mod parity;
@@ -7,6 +10,7 @@ mod session;
 #[cfg(test)]
 mod session_tests;
 mod sources;
+mod sweep;
 #[cfg(test)]
 mod switch_tests;
 #[cfg(test)]
@@ -24,8 +28,7 @@ use std::collections::HashMap;
 use crate::features::chat::ReviewLine;
 use crate::features::chat::{MentionGroup, QsData};
 use crate::features::my::BillingLike;
-use session::Outgoing;
-
+pub use session::{Outgoing, SendDiag};
 pub use sources::{shape, SOURCES};
 
 pub fn start(
@@ -72,13 +75,19 @@ pub struct Chat {
     drafts: HashMap<String, Vec<String>>,
     copied: HashMap<String, Copied>,
     quick: HashMap<String, QsData>,
+    quick_views: HashMap<String, crate::shapes::QuickView>,
     quick_ready: HashMap<String, Outgoing>,
+    bot_names: HashMap<String, String>,
     mentions: Option<Mentionable>,
     reads: u64,
     sessions: session::Sessions,
 }
 
 impl Chat {
+    pub fn set_language(&mut self, language: &str) {
+        self.sessions.set_language(language);
+    }
+
     pub fn read_settled(&self, read: u64) -> bool {
         let mentions = matches!(self.mentions, Some(Mentionable::Reading { id, .. }) if id == read);
         !mentions && !self.copied.values().any(|c| *c == Copied::Reading(read))
@@ -94,5 +103,15 @@ impl Chat {
                 ..Chat::default()
             };
         }
+    }
+
+    pub(crate) fn remember_bot(&mut self, id: &str, name: &str) {
+        if !id.is_empty() && !name.is_empty() {
+            self.bot_names.insert(id.into(), name.into());
+        }
+    }
+
+    pub(crate) fn bot_name(&self, id: &str) -> Option<&str> {
+        self.bot_names.get(id).map(String::as_str)
     }
 }

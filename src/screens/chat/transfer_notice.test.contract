@@ -1,0 +1,98 @@
+fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
+stored pushPrompted true
+answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [], "careerDrafts": []}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true, "source": null, "sourceBundleId": null}}
+answer source getDetails with [{"itemId": "push.bot.ultra.monthly", "title": "ULTRA", "price": {"currency": "KRW", "value": "149000"}, "type": "subscription", "description": "", "iconURLs": [], "subscriptionPeriod": "P1M", "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "₩149,000", "familyShareable": false, "apple": null, "android": null}]
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1" with 200 {"data": {"id": "b1", "kind": "push", "displayName": "Push Bot", "companyName": "", "color": null, "postingId": null, "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": null, "unread": false, "activity": null, "outcome": null, "posting": null, "fit": null}}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [], "page": {"nextCursor": null, "hasMore": false}, "live": null}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method PUT with 200 {"data": {}}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/settings" method PATCH with 200 {"data": {}}
+answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+  event {"type": "token", "text": "도와드릴게요", "seq": 1, "at": "2026-12-03T00:00:01Z", "turn": "j1"}
+  event {"type": "done", "operation": null, "seq": 2, "at": "2026-12-03T00:00:02Z", "turn": "j1"}
+
+test "a version 1.0 user sees the updated notice once, can close it, keep using the Bot, and is not asked after a reload"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method GET with 200 {"data": {"aiTransfer": {"version": "1.0", "aiTransferValid": false}}}
+  at "/bots/b1"
+  clock data
+  clock +1
+  clock +400
+  clock data
+  expect text "consent-title" == "Bot⁠이 내 정⁠보⁠를 해⁠외 AI 회⁠사⁠로 보⁠내⁠요"
+  expect text "consent-updated" == "정⁠보⁠를 받⁠는 회⁠사⁠와 하⁠는 일⁠이 바⁠뀌⁠어⁠서 다⁠시 알⁠려 드⁠려⁠요⁠."
+  expect tree has "consent-recipients"
+  tap "consent-decline"
+  clock data
+  clock +1
+  expect tree missing "consent-sheet"
+  type "composer" "안녕"
+  tap "composer-send"
+  clock data
+  clock settle
+  expect text "bot-j1:1" == "도⁠와⁠드⁠릴⁠게⁠요"
+  reload
+  clock data
+  clock +1
+  expect tree missing "consent-sheet"
+
+test "a version 1.0 user sees the updated line in English"
+  locale "en-US"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method GET with 200 {"data": {"aiTransfer": {"version": "1.0", "aiTransferValid": false}}}
+  at "/bots/b1"
+  clock data
+  clock +1
+  clock +400
+  clock data
+  expect text "consent-updated" == "We've updated the list of companies that receive your information and what they do, so we're showing this again."
+  expect tree missing "consent-reference-toggle"
+
+test "a user who never agreed sees the notice without the updated line"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method GET with 200 {"data": {"aiTransfer": {"aiTransferValid": false}}}
+  at "/bots/b1"
+  clock data
+  clock +1
+  expect tree has "consent-sheet"
+  expect tree missing "consent-updated"
+
+test "a user who never agreed sees the notice without the updated line in English"
+  locale "en-US"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method GET with 200 {"data": {"aiTransfer": {"aiTransferValid": false}}}
+  at "/bots/b1"
+  clock data
+  clock +1
+  expect tree has "consent-sheet"
+  expect tree missing "consent-updated"
+
+test "a valid transfer shows no notice"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method GET with 200 {"data": {"aiTransfer": {"version": "2.0", "aiTransferValid": true}}}
+  at "/bots/b1"
+  clock data
+  clock +1
+  expect tree missing "consent-sheet"
+
+test "a valid transfer shows no notice in English"
+  locale "en-US"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method GET with 200 {"data": {"aiTransfer": {"version": "2.0", "aiTransferValid": true}}}
+  at "/bots/b1"
+  clock data
+  clock +1
+  expect tree missing "consent-sheet"
+
+test "a failed save keeps the updated notice open with the error"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method GET with 200 {"data": {"aiTransfer": {"version": "1.0", "aiTransferValid": false}}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method PUT with 500 {"error": {"code": "INTERNAL", "message": "down"}}
+  at "/bots/b1"
+  clock data
+  clock +1
+  clock +400
+  clock data
+  tap "consent-agree"
+  clock data
+  clock +1
+  expect text "consent-error" == "동의를 바꾸지 못했어요. 잠시 뒤에 다시 해 주세요."
+  expect tree has "consent-sheet"

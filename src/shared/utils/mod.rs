@@ -1,3 +1,4 @@
+pub mod catalog;
 pub mod constants;
 pub mod evidence;
 pub mod hangul;
@@ -6,5 +7,8 @@ pub mod links;
 pub mod names;
 pub mod number;
 pub mod push_be;
+pub mod resident_number;
+pub mod resume;
 pub mod text;
 pub mod time;
+pub mod version;

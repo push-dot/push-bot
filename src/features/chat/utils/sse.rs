@@ -143,6 +143,7 @@ fn parse_error() -> StreamEvent {
             error: ServerError {
                 code: STREAM_PARSE.into(),
                 message: "malformed stream frame".into(),
+                user_message: String::new(),
                 details: None,
             },
         },
@@ -171,6 +172,7 @@ pub fn attachment_of(value: &Json) -> Option<Attachment> {
         kind: text(v, "kind"),
         id: text(v, "id"),
         title: text(v, "title"),
+        unread_reason: None,
     })
 }
 
@@ -180,6 +182,7 @@ pub fn server_error_of(value: &Json) -> ServerError {
     ServerError {
         code: text(v, "code"),
         message: text(v, "message"),
+        user_message: text(v, "userMessage"),
         details: v.get("details").cloned(),
     }
 }
@@ -288,6 +291,10 @@ fn frame_of(v: &Map<String, Json>, kind: &str) -> Option<Frame> {
             extra: strings(v.get("extra")),
             warning: opt_text(v, "warning"),
             result: v.get("result").and_then(Json::as_object).cloned(),
+            label: opt_text(v, "label"),
+            status: opt_text(v, "status"),
+            started_at: opt_text(v, "startedAt"),
+            ended_at: opt_text(v, "endedAt"),
         }),
         "approval" => Frame::ToolAction(tool_action(v)?),
         "choice" => Frame::EvidenceDraft(evidence_draft(v)?),
@@ -439,6 +446,10 @@ mod tests {
                     extra: None,
                     warning: None,
                     result: json!({ "draft": { "id": "p1" } }).as_object().cloned(),
+                    label: None,
+                    status: None,
+                    started_at: None,
+                    ended_at: None,
                 }),
             ),
             (
@@ -780,6 +791,7 @@ mod tests {
                     error: ServerError {
                         code: "FEATURE_DISABLED".into(),
                         message: String::new(),
+                        user_message: String::new(),
                         details: None
                     }
                 },

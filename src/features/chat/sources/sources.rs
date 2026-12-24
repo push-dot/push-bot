@@ -1,9 +1,11 @@
 use exact_runner::{DataError, Store, Value};
 use serde_json::Value as Json;
 
+use super::attach::Attach;
 use super::owned::{owned, ChatFlow};
+use super::sweep::next_delete;
 use super::{FileLine, FilePreview};
-use crate::app::flow::Reply;
+use crate::app::flow::{Got, Next, Reply};
 use crate::app::steps::{Fetch, Fetched, Steps};
 use crate::app::App;
 use crate::features::auth::failed as data_failed;
@@ -12,23 +14,27 @@ use crate::features::chat::api::{
     bookmarks, documents, get_billing, get_bot, get_change, get_consents, get_hub_profile, get_links, get_matches, need_fetch, post_profile, post_undo,
     read_change,
 };
-use crate::features::chat::constants::{LIST_LIMIT, MENTION_BOOKMARK_LIMIT, MENTION_FRESH_MS, OPTIONAL_KEYS};
+use crate::features::chat::constants::{LIST_LIMIT, MENTION_BOOKMARK_LIMIT, MENTION_FRESH_MS, OPTIONAL_KEYS, REPORT_NOTE_LIMIT};
 use crate::features::chat::{
     change_view, copied_link, doc_choices, filter_mentions, first_mention, insert_mention, items_of, mention_empty, mention_groups, mention_query,
     pick_sections, picked_of, quick_start_of, quick_starts_for, start_of, with_material, MentionGroup, MentionKind, MentionSources, QsInput, QsItem, QsSources,
-    HUB_DOC_ID, NEEDS,
+    ReportReason, HUB_DOC_ID, NEEDS,
 };
-use crate::features::chat::{credit_banner, header_of, refusal_cleared, review_view, ReviewKind, ReviewLine, ReviewSign, REVIEW_TITLE};
-use crate::features::files::{refusal_of, Picked, UploadPurpose, TRY_LATER};
+use crate::features::chat::{credit_banner, header_of, refusal_cleared, review_view, spoken_name, ReviewKind, ReviewLine, ReviewSign};
+use crate::features::files::{refusal_of, Picked, UploadPurpose};
 use crate::features::materials::Staged;
 use crate::shapes::{self, ContractValue};
-use crate::shared::api::contract::read::{list, number, text as read_text};
+use crate::shared::api::contract::read::{list, number, text as read_text, transfer_notice, TransferNotice};
 use crate::shared::api::contract::BotKind;
 use crate::shared::api::errors::{ApiFailure, ErrorKind};
+use crate::shared::infra::language::{app_language, app_text};
+use crate::shared::infra::secret::{dismiss_transfer_notice, transfer_notice_dismissed};
 use crate::shared::utils::links::posting_links;
 use crate::shared::utils::names::display_name;
 
-pub const SOURCES: [&str; 48] = [
+pub const SOURCES: [&str; 62] = [
+    "chatLocal",
+    "chatPlaceholder",
     "chatVaultRequest",
     "chatVaultFetchRequest",
     "chatVaultSubmit",
@@ -42,7 +48,14 @@ pub const SOURCES: [&str; 48] = [
     "chatThread",
     "chatSend",
     "chatResend",
+    "chatConsentDeclined",
+    "dismissTransferNotice",
+    "chatRetryAnswer",
+    "chatReconnectTick",
+    "chatReread",
+    "chatWriteDiagnostics",
     "chatAnswer",
+    "chatHandover",
     "chatEvidenceAnswer",
     "chatCardEdit",
     "chatFlush",
@@ -58,8 +71,12 @@ pub const SOURCES: [&str; 48] = [
     "chatMatches",
     "chatStaged",
     "chatUnstage",
+    "chatNoticeSeen",
+    "chatReturnedSeen",
     "chatChips",
     "chatQuick",
+    "chatQuickCached",
+    "chatQuickWarm",
     "chatCopiedLink",
     "chatMentions",
     "chatMention",
@@ -69,6 +86,7 @@ pub const SOURCES: [&str; 48] = [
     "chatConvert",
     "chatChangeOpen",
     "chatChange",
+    "chatReport",
     "chatDraftAdd",
     "chatDraftTake",
     "chatOpenReview",
@@ -89,12 +107,26 @@ fn flag(args: &[Value], at: usize) -> bool {
     args.get(at).and_then(Value::as_bool).unwrap_or_default()
 }
 
+struct Unstage {
+    bot: String,
+    key: String,
+}
+
+impl ChatFlow for Unstage {
+    fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
+        if got == Got::Start {
+            app.library().stage.unstage(&self.bot, |a| staged_key(a) == self.key);
+        }
+        next_delete(app).unwrap_or_else(|| Next::Done(Reply::Answer(Ok(shapes::DoneShapes { ok: true }.to_value()))))
+    }
+}
+
 fn now_value(value: impl ContractValue) -> Started {
     super::owned::now(value.to_value())
 }
 
 fn flow(f: impl ChatFlow + 'static) -> Started {
-    owned(f)
+    super::owned::owned(f)
 }
 
 fn needs_of(key: &str) -> &'static [&'static str] {
@@ -141,20 +173,21 @@ fn qs_item(i: &QsItem) -> shapes::QsItem {
 }
 
 fn quick(app: &mut App, store: &Store, now: f64, bot: &str, key: &str, got: Vec<Fetched>) -> Result<Value, ApiFailure> {
-    let qs = quick_start_of(key).expect("a sheet");
+    let language = app_language(app).to_string();
+    let qs = quick_start_of(&language, key).expect("a sheet");
     let needs = needs_of(key).len();
     let (lists, docs) = got.split_at(needs.min(got.len()));
     let s = sources_of(key, lists)?;
     let docs = match docs.first() {
         Some(fetched) => {
             let v = fetched.clone()?.unwrap_or_default();
-            doc_choices(&list(Some(&v), wire::doc))
+            doc_choices(&language, &list(Some(&v), wire::doc))
         }
         None => vec![],
     };
-    let data = items_of(key, &s, &app.time_zone(store).at(now));
+    let data = items_of(&language, key, &s, &app.time_zone(store).at(now));
     app.chat().quick.insert(format!("{bot}/{key}"), data.clone());
-    Ok(shapes::QuickView {
+    let view = shapes::QuickView {
         loaded: true,
         failed: false,
         key: qs.key.into(),
@@ -170,8 +203,9 @@ fn quick(app: &mut App, store: &Store, now: f64, bot: &str, key: &str, got: Vec<
         empties: data.empties,
         items: data.items.iter().map(qs_item).collect(),
         docs: docs.into_iter().map(|(id, name)| shapes::QsDoc { id, name }).collect(),
-    }
-    .to_value())
+    };
+    app.chat().quick_views.insert(format!("{bot}/{key}"), view.clone());
+    Ok(view.to_value())
 }
 
 pub fn quick_fetches(key: &str, with_docs: bool) -> Vec<Fetch> {
@@ -236,11 +270,11 @@ fn groups_of(groups: &[shapes::MentionGroup]) -> Vec<MentionGroup> {
         .collect()
 }
 
-fn mention_view(groups: &[MentionGroup], query: &str) -> shapes::MentionView {
+fn mention_view(language: &str, groups: &[MentionGroup], query: &str) -> shapes::MentionView {
     let groups = filter_mentions(groups, query);
     shapes::MentionView {
         open: true,
-        empty: if groups.is_empty() { mention_empty(query) } else { String::new() },
+        empty: if groups.is_empty() { mention_empty(language, query) } else { String::new() },
         first_id: first_mention(&groups, query).map(|m| m.id).unwrap_or_default(),
         groups: groups_shape(&groups),
     }
@@ -276,10 +310,10 @@ fn review_kind(kind: ReviewKind) -> &'static str {
     }
 }
 
-fn review_page(lines: &[ReviewLine]) -> shapes::ReviewPage {
+fn review_page(language: &str, lines: &[ReviewLine]) -> shapes::ReviewPage {
     shapes::ReviewPage {
-        title: REVIEW_TITLE.into(),
-        rows: review_view(lines)
+        title: crate::shared::utils::catalog::catalog_text(language, "chat.review.title", &[]),
+        rows: review_view(language, lines)
             .into_iter()
             .map(|r| shapes::ReviewRow {
                 key: r.key,
@@ -332,10 +366,32 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
     }
     let bot = text(args, 0);
     match source {
-        "chatBot" => flow(Steps::new(vec![get_bot(&bot)], |_, _, _, mut got| {
+        "chatLocal" => {
+            let language = app_language(app).to_string();
+            let now = crate::app::runtime::now(_store);
+            let diagnostics_pending = app.startup.send_dirty;
+            let s = app.chat().sessions.of(&bot);
+            let mut view = s.view(&language, now, "");
+            view.diagnostics_pending = diagnostics_pending;
+            view.last_event_at = s.state.liveness.last_event_at;
+            view.last_byte_at = s.state.liveness.last_byte_at;
+            now_value(view)
+        }
+        "chatPlaceholder" => {
+            let name = app.chat().bot_name(&bot).unwrap_or("").to_string();
+            let text = if name.is_empty() {
+                String::new()
+            } else {
+                app_text(app, "chat.header.placeholder", &[("name", &spoken_name(&name))])
+            };
+            now_value(shapes::ChatPlaceholder { text })
+        }
+        "chatBot" => flow(Steps::new(vec![get_bot(&bot)], move |app, _, _, mut got| {
+            let bot_id = bot.clone();
             let detail = got.remove(0)?.unwrap_or_default();
             let bot = crate::shared::api::contract::read::bot_detail(&detail).ok_or_else(|| crate::shared::api::errors::malformed_failure(200))?;
-            let h = header_of(&bot);
+            app.chat().remember_bot(&bot_id, &bot.bot.display_name);
+            let h = header_of(app_language(app), &bot);
             answer(shapes::ChatHeader {
                 name: h.name,
                 kind: if h.kind == BotKind::Push { "push" } else { "company" }.into(),
@@ -356,6 +412,7 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
             let refused = flag(args, 1);
             flow(Steps::new(vec![get_billing()], move |app, store, _, mut got| {
                 let billing = wire::billing(&got.remove(0)?.unwrap_or_default());
+                let language = app_language(app).to_string();
                 let zone = app.time_zone(store);
                 let chat = app.chat();
                 if !refused {
@@ -364,7 +421,7 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
                     chat.refused_at.insert(bot.clone(), billing.clone());
                 }
                 let cleared = chat.refused_at.get(&bot).is_some_and(|at| refusal_cleared(at, &billing));
-                let banner = credit_banner(&billing, zone);
+                let banner = credit_banner(&language, &billing, zone);
                 answer(shapes::CreditBanner {
                     spent: banner.spent,
                     text: banner.text,
@@ -373,12 +430,21 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
                 })
             }))
         }
-        "chatConsent" => flow(Steps::new(vec![get_consents()], |_, _, _, mut got| {
+        "chatConsent" => flow(Steps::new(vec![get_consents()], |app, store, _, mut got| {
             let consents = got.remove(0)?.unwrap_or_default();
-            answer(shapes::ConsentState {
-                off: consents.get("referenceData") == Some(&Json::Bool(false)),
-            })
+            let notice = transfer_notice(&consents);
+            let updated = notice == TransferNotice::Updated;
+            let off = match notice {
+                TransferNotice::None => false,
+                TransferNotice::Required => true,
+                TransferNotice::Updated => !transfer_notice_dismissed(store, &app.user_id),
+            };
+            answer(shapes::ConsentState { off, updated })
         })),
+        "dismissTransferNotice" => {
+            dismiss_transfer_notice(_store, &app.user_id);
+            now_value(shapes::DoneShapes { ok: true })
+        }
         "chatMatches" => flow(Steps::new(vec![get_matches(&bot, &text(args, 1))], |_, _, _, mut got| {
             let m = got.remove(0)?.unwrap_or_default();
             answer(shapes::Matches {
@@ -392,6 +458,36 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
                 }),
             })
         })),
+        "chatReport" => {
+            let message_id = text(args, 1);
+            let reason = text(args, 2);
+            let note = text(args, 3);
+            match ReportReason::of(&reason) {
+                Some(reason) if note.chars().count() <= REPORT_NOTE_LIMIT => {
+                    let reason = reason.as_str();
+                    flow(Steps::new(vec![wire::report_message(&message_id, &bot, reason, &note)], |_, _, _, got| {
+                        Ok(match got.into_iter().next().unwrap_or(Ok(None)) {
+                            Ok(v) => shapes::ReportReply {
+                                ok: true,
+                                error: String::new(),
+                                id: v.as_ref().and_then(|v| v.get("id")).and_then(Json::as_str).unwrap_or_default().into(),
+                            },
+                            Err(_) => shapes::ReportReply {
+                                ok: false,
+                                error: String::new(),
+                                id: String::new(),
+                            },
+                        }
+                        .to_value())
+                    }))
+                }
+                _ => now_value(shapes::ReportReply {
+                    ok: false,
+                    error: String::new(),
+                    id: String::new(),
+                }),
+            }
+        }
         "chatStaged" => {
             let items = app
                 .library()
@@ -405,16 +501,25 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
                 .collect();
             now_value(shapes::Staged { items })
         }
-        "chatUnstage" => {
-            let key = text(args, 1);
-            let stage = &mut app.library().stage;
-            for a in stage.take(&bot).into_iter().filter(|a| staged_key(a) != key) {
-                stage.stage(&bot, a);
+        "chatReturnedSeen" => {
+            let seq = args.get(1).and_then(Value::as_number).unwrap_or_default();
+            app.chat().sessions.of(&bot).returned.retain(|(held, _)| *held > seq);
+            now_value(shapes::DoneShapes { ok: true })
+        }
+        "chatNoticeSeen" => {
+            let seq = args.get(1).and_then(Value::as_number).unwrap_or_default();
+            let s = app.chat().sessions.of(&bot);
+            if s.notice_seq == seq {
+                s.notice.clear();
             }
             now_value(shapes::DoneShapes { ok: true })
         }
+        "chatUnstage" => {
+            let key = text(args, 1);
+            flow(Unstage { bot: bot.clone(), key })
+        }
         "chatChips" => now_value(shapes::Chips {
-            items: quick_starts_for(&bot)
+            items: quick_starts_for(app_language(app), &bot)
                 .into_iter()
                 .map(|q| shapes::Chip {
                     key: q.key.into(),
@@ -426,7 +531,7 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
         }),
         "chatQuick" => {
             let key = text(args, 1);
-            match quick_start_of(&key).filter(|q| !q.instant) {
+            match quick_start_of(app_language(app), &key).filter(|q| !q.instant) {
                 None => now_value(shapes::QuickView {
                     failed: true,
                     ..Default::default()
@@ -439,9 +544,43 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
                 ),
             }
         }
+        "chatQuickCached" => {
+            let key = text(args, 1);
+            match app.chat().quick_views.get(&format!("{bot}/{key}")).cloned() {
+                Some(view) => now_value(view),
+                None => match quick_start_of(app_language(app), &key).filter(|q| !q.instant) {
+                    None => now_value(shapes::QuickView {
+                        failed: true,
+                        ..Default::default()
+                    }),
+                    Some(qs) => flow(
+                        Steps::new(quick_fetches(&key, !qs.doc_label.is_empty()), move |app, store, now, got| {
+                            quick(app, store, now, &bot, &key, got)
+                        })
+                        .parallel(),
+                    ),
+                },
+            }
+        }
+        "chatQuickWarm" => {
+            let key = text(args, 1);
+            match quick_start_of(app_language(app), &key).filter(|q| !q.instant) {
+                None => now_value(shapes::DoneShapes { ok: false }),
+                Some(qs) => {
+                    let warm_key = key.clone();
+                    flow(
+                        Steps::new(quick_fetches(&key, !qs.doc_label.is_empty()), move |app, store, now, got| {
+                            let ok = quick(app, store, now, &bot, &warm_key, got).is_ok();
+                            Ok(shapes::DoneShapes { ok }.to_value())
+                        })
+                        .parallel(),
+                    )
+                }
+            }
+        }
         "chatReadClipboard" => flow(ReadClipboard {
             bot,
-            link: quick_start_of(&text(args, 1)).is_some_and(|q| q.layout == "link"),
+            link: quick_start_of(app_language(app), &text(args, 1)).is_some_and(|q| q.layout == "link"),
             id: 0,
             pasted: args.get(2).and_then(Value::as_str).map(str::to_string),
         }),
@@ -461,7 +600,7 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
         "chatMentions" => {
             let lists = args.get(1).and_then(shapes::MentionView::from_value).unwrap_or_default();
             now_value(if lists.open {
-                mention_view(&groups_of(&lists.groups), &bot)
+                mention_view(app_language(app), &groups_of(&lists.groups), &bot)
             } else {
                 closed_mentions()
             })
@@ -476,6 +615,7 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
                         id,
                         title: title.clone(),
                         file: None,
+                        scan: None,
                     },
                 );
             }
@@ -490,27 +630,7 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
                 mime_type: text(args, 3),
                 size: args.get(4).and_then(Value::as_number).unwrap_or_default(),
             };
-            let refusal = refusal_of(&picked, UploadPurpose::Chat);
-            let reply = shapes::Uploaded {
-                ok: refusal.is_none(),
-                id: String::new(),
-                name: picked.name.clone(),
-                error_title: refusal.as_ref().map(|r| r.title.clone()).unwrap_or_default(),
-                error_body: refusal.as_ref().map(|r| r.body.clone()).unwrap_or_default(),
-            };
-            if refusal.is_none() {
-                let title = picked.name.clone();
-                app.library().stage.stage(
-                    &bot,
-                    Staged {
-                        kind: "picked".into(),
-                        id: "file".into(),
-                        title,
-                        file: Some(picked),
-                    },
-                );
-            }
-            now_value(reply)
+            flow(Attach::new(bot.clone(), picked))
         }
         "chatPostingLink" => {
             let links = posting_links(&bot);
@@ -523,6 +643,7 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
             Steps::new(vec![documents(), bookmarks(LIST_LIMIT)], |app, store, now, got| {
                 let ok = |i: usize| got.get(i).and_then(|g| g.clone().ok()).flatten().unwrap_or_default();
                 let sections = pick_sections(
+                    app_language(app),
                     &list(Some(&ok(0)), wire::pick_doc),
                     &list(Some(&ok(1)), wire::pick_posting),
                     &app.time_zone(store).at(now),
@@ -539,6 +660,7 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
                                     id: r.id,
                                     title: r.title,
                                     meta: r.meta,
+                                    notice: r.notice,
                                 })
                                 .collect(),
                         })
@@ -577,9 +699,10 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
                     "bookmarks" => (vec![], list(Some(&ok), wire::pick_posting)),
                     _ => (vec![], vec![]),
                 };
+                let language = app_language(app).to_string();
                 let local = app.time_zone(store).at(now);
                 let label = app.chat().changing.get(&bot).cloned().unwrap_or_default();
-                let v = change_view(&step, &label, &docs, &postings, &local);
+                let v = change_view(&language, &step, &label, &docs, &postings, &local);
                 answer(shapes::ChangeSheetView {
                     title: v.title,
                     message: v.message,
@@ -616,7 +739,7 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
         }
         "chatReview" => {
             let lines = app.chat().reviews.get(&bot).cloned().unwrap_or_default();
-            now_value(review_page(&lines))
+            now_value(review_page(app_language(app), &lines))
         }
         "chatOpenFile" => {
             let body = text(args, 1);
@@ -713,7 +836,8 @@ impl ChatFlow for Mentions {
                             docs: list(Some(&ok(1)), wire::mention_doc),
                             links: list(Some(&ok(2)), wire::mention_link),
                         };
-                        let groups = mention_groups(&src, now, app.time_zone(store));
+                        let language = app_language(app).to_string();
+                        let groups = mention_groups(&language, &src, now, app.time_zone(store));
                         if ours {
                             app.chat().mentions = Some(super::Mentionable::Ready {
                                 at: started,
@@ -840,7 +964,7 @@ impl ChatFlow for Undo {
                 self.reading = true;
                 read_change(&self.id)
             }
-            Err(_) => view("open", TRY_LATER),
+            Err(_) => view("open", &app_text(_app, "chat.error.tryLater", &[])),
         }
     }
 }
@@ -874,7 +998,7 @@ fn split_list(text: &str) -> Vec<String> {
 fn quick_start_send(app: &mut App, args: &[Value]) -> QuickStartSend {
     let go_seq = args.get(9).and_then(Value::as_number).map(|n| n as u64).unwrap_or(0);
     let (bot, key) = (text(args, 0), text(args, 1));
-    let reads_hub = quick_start_of(&key).is_some_and(|q| q.reads_hub);
+    let reads_hub = quick_start_of(app_language(app), &key).is_some_and(|q| q.reads_hub);
     let doc_id = Some(text(args, 6))
         .filter(|d| !d.is_empty())
         .unwrap_or_else(|| if reads_hub { HUB_DOC_ID.into() } else { String::new() });
@@ -925,7 +1049,7 @@ impl ChatFlow for QuickStartSend {
                 let data = match known {
                     true => app.chat().quick.get(&format!("{bot}/{key}")).cloned().unwrap_or_default(),
                     false => match sources_of(&key, lists) {
-                        Ok(s) => items_of(&key, &s, &app.time_zone(store).at(now)),
+                        Ok(s) => items_of(app_language(app), &key, &s, &app.time_zone(store).at(now)),
                         Err(_) => return refused(),
                     },
                 };
@@ -936,16 +1060,20 @@ impl ChatFlow for QuickStartSend {
                         .and_then(|d| d.clone().ok().flatten())
                         .and_then(|v| v.get(0).and_then(|d| d.get("id")).and_then(Json::as_str).map(str::to_string))
                         .unwrap_or_default();
-                    input.doc = crate::features::chat::HUB_DOC.into();
+                    input.doc = app_text(app, "chat.quickStart.hubDoc", &[]);
                 } else if !doc_id.is_empty() {
                     let Ok(listed) = docs.first().cloned().unwrap_or(Ok(None)) else {
                         return refused();
                     };
-                    let found = doc_choices(&list(listed.as_ref(), wire::doc)).into_iter().find(|(id, _)| *id == doc_id);
+                    let found = doc_choices(app_language(app), &list(listed.as_ref(), wire::doc))
+                        .into_iter()
+                        .find(|(id, _)| *id == doc_id);
                     input.doc = found.as_ref().map(|(_, name)| name.clone()).unwrap_or_default();
                     input.document_id = found.map(|(id, _)| id).unwrap_or_default();
                 }
-                let Some(sent) = start_of(&key, &input) else { return refused() };
+                let Some(sent) = start_of(app_language(app), &key, &input) else {
+                    return refused();
+                };
                 let body = super::core::outgoing(app, &bot, &sent.message, Some((sent.intent, sent.document_id)));
                 let ready_key = format!("{bot}/{key}/{refresh}");
                 app.chat().quick_ready.insert(ready_key, body);

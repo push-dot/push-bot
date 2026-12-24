@@ -1,7 +1,7 @@
 fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
 
 answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-answer source applications with {"epoch": 1, "total": 0, "hasMore": false, "jobsAppUrl": "push://jobs", "jobsWebUrl": "https://push-fo-web.youngjoon568.workers.dev/jobs", "rows": []}
+answer source applications with {"epoch": 1, "updatedAt": "", "total": 0, "hasMore": false, "jobsAppUrl": "push://jobs", "jobsWebUrl": "https://push-fo-web.youngjoon568.workers.dev/jobs", "rows": []}
 answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "FREE", "usage": "", "toneKey": "as_is", "toneOptions": [{"key": "as_is", "label": "그대로"}], "accessKey": "AUTO", "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": ""}
 answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "", "tenure": "", "tenureYears": "", "intro": "", "skills": [], "skillsText": "", "careers": [], "careerDrafts": []}
 fail source bots
@@ -78,9 +78,52 @@ test "서류 올리기 refuses a file that is not PDF or Word, and a refused upl
   pick "material-input" "../chat/fixtures/resume.pdf"
   clock data
 
+test "서류 올리기 says what to upload when the file has no readable text"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
+  answer source uploadFile with {"ok": false, "id": "", "name": "이력서.pdf", "errorTitle": "글자를 읽을 수 없는 파일이에요", "errorBody": "글자를 선택할 수 있는 PDF나 Word 파일로 올려 주세요.", "notice": ""}
+  tap "tab-materials"
+  clock +10
+  clock data
+  clock settle
+  tap "materials-empty-action"
+  clock settle
+  tap "import-file"
+  pick "material-input" "../chat/fixtures/resume.pdf"
+  clock data
+  expect text "upload-alert-body" == "글자를 선택할 수 있는 PDF나 Word 파일로 올려 주세요."
+  expect tree missing "open-file-s9"
+  tap "upload-alert-ok"
+  clock settle
+  answer source uploadFile with {"ok": true, "id": "s9", "name": "이력서.pdf", "errorTitle": "", "errorBody": "", "notice": ""}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "file", "id": "s9", "title": "이력서.pdf", "mimeType": "application/pdf", "size": 45, "pageCount": 1, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-12-03T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
+  tap "materials-empty-action"
+  clock settle
+  tap "import-file"
+  pick "material-input" "../chat/fixtures/resume.pdf"
+  clock data
+  clock settle
+  expect tree has "open-file-s9"
+  expect tree missing "upload-toast"
+
+test "an unreadable upload says what to upload in English"
+  locale "en-US"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
+  answer source uploadFile with {"ok": false, "id": "", "name": "resume.pdf", "errorTitle": "We can't read the text in this file", "errorBody": "Upload a PDF or Word file with text you can select.", "notice": ""}
+  tap "tab-materials"
+  clock +10
+  clock data
+  clock settle
+  tap "materials-empty-action"
+  clock settle
+  tap "import-file"
+  pick "material-input" "../chat/fixtures/resume.pdf"
+  clock data
+  expect text "upload-alert-body" == "Upload a PDF or Word file with text you can select."
+
 test "서류 올리기 storage quota alert shows only the size detail"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
-  answer source uploadFile with {"ok": false, "id": "", "name": "이력서.pdf", "errorTitle": "저장 공간이 가득 찼어요", "errorBody": "1.0GB 중 1.0GB를 쓰고 있어요. 파일을 지우고 다시 올려 주세요."}
+  answer source uploadFile with {"ok": false, "id": "", "name": "이력서.pdf", "errorTitle": "저장 공간이 가득 찼어요", "errorBody": "1.0GB 중 1.0GB를 쓰고 있어요. 파일을 지우고 다시 올려 주세요.", "notice": ""}
   tap "tab-materials"
   clock +10
   clock data
@@ -96,7 +139,7 @@ test "an uploaded file's viewer shares it; a share that fails says why"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "file", "id": "s9", "title": "이력서.pdf", "mimeType": "application/pdf", "size": 45, "pageCount": 1, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-12-03T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/file/s9" with 200 {"data": {"kind": "file", "id": "s9", "title": "이력서.pdf", "mimeType": "application/pdf", "size": 45, "pageCount": 1, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-12-03T06:00:00Z", "usedBy": []}}
   answer source docView with {"found": true, "kind": "file", "id": "s9", "title": "이력서", "fileName": "이력서.pdf", "deleteBody": "", "hasPosting": false, "makeFailed": false, "making": false, "name": "", "avatar": "", "jobLine": "", "headline": "", "intro": "", "careers": [], "projects": [], "skills": [], "postingApp": "", "postingWeb": "","isCopy": false}
-  answer source docPreview with {"state": "none", "mimeType": "", "sizeLabel": ""}
+  answer source docPreview with {"state": "none", "mimeType": "", "sizeLabel": "", "notice": ""}
   answer source saveFile with {"ok": false, "path": "", "name": "이력서.pdf", "errorTitle": "", "errorBody": "파일을 공유하지 못했어요. 잠시 뒤에 다시 해 주세요."}
   tap "tab-materials"
   clock +10
@@ -128,3 +171,58 @@ test "the + menu offers 서류 올리기 on a list that has materials; a type pu
   pick "material-input" "../chat/fixtures/resume.pdf"
   clock data
   expect text "upload-alert-body" == "PDF, Word 파일만 올릴 수 있어요."
+
+test "the import sheet shows the upload notice before the picker"
+  size 320x568
+  locale "ko-KR"
+  prefer root-font-size "53"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
+  tap "tab-materials"
+  clock +10
+  clock data
+  clock settle
+  tap "add-material"
+  clock settle
+  tap "add-upload"
+  clock settle
+  expect text "import-notice" == "주민등록번호는 가리고 올려 주세요."
+  scroll "import-notice"
+  expect layout "import-notice" left >= layout "import-sheet" left
+  expect layout "import-notice" right <= layout "import-sheet" right
+  expect layout "import-notice" bottom <= layout "import-sheet" bottom
+  expect tree has "import-file"
+  expect tree has "import-bot"
+
+test "the import sheet shows the upload notice in English"
+  locale "en-US"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
+  tap "tab-materials"
+  clock +10
+  clock data
+  clock settle
+  tap "materials-empty-action"
+  clock settle
+  expect text "import-notice" == "Hide your resident registration number before you upload."
+
+test "scan progress shows the file name until the page count is known"
+  locale "ko-KR"
+  answer source scanProgress with {"id": "", "running": false, "page": 0, "total": 0}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/sources" method POST with 201 {"data": {"id": "s9", "fileName": "이력서.pdf", "mimeType": "application/pdf", "size": 45, "status": "STORED", "jobId": "j9"}} after 60000
+  tap "tab-materials"
+  clock +10
+  clock data
+  clock settle
+  tap "materials-empty-action"
+  clock settle
+  tap "import-file"
+  pick "material-input" "../chat/fixtures/resume.pdf"
+  clock data
+  answer source scanProgress with {"id": "u1", "running": true, "page": 0, "total": 0}
+  clock data
+  expect text "upload-name" == "resume.pdf 올리는 중"
+  expect tree has "upload-cancel"
+  answer source scanProgress with {"id": "u1", "running": true, "page": 3, "total": 3}
+  clock data
+  expect text "scan-progress" == "3쪽 중 3쪽을 읽고 있어요"
+  expect tree has "upload-cancel"

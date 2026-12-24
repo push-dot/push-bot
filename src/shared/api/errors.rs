@@ -1,11 +1,14 @@
 use serde_json::{Map, Value};
 
+use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::constants::{HTTP_ERROR, INVALID_RESPONSE, MALFORMED_BODY, NETWORK_ERROR};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ErrorKind {
     Unauthorized,
     Forbidden,
+    ConsentRequired,
+    TermsRequired,
     NotFound,
     Conflict,
     Invalid,
@@ -20,6 +23,8 @@ impl ErrorKind {
         match self {
             ErrorKind::Unauthorized => "unauthorized",
             ErrorKind::Forbidden => "forbidden",
+            ErrorKind::ConsentRequired => "consentRequired",
+            ErrorKind::TermsRequired => "termsRequired",
             ErrorKind::NotFound => "notFound",
             ErrorKind::Conflict => "conflict",
             ErrorKind::Invalid => "invalid",
@@ -37,10 +42,13 @@ pub struct ApiFailure {
     pub status: u16,
     pub code: String,
     pub message: String,
+    pub user_message: Option<String>,
     pub details: Option<Map<String, Value>>,
 }
 
 pub const ABORTED: &str = "ABORTED";
+pub const CONSENT_REQUIRED: &str = "CONSENT_REQUIRED";
+pub const TERMS_REQUIRED: &str = "TERMS_REQUIRED";
 
 pub fn aborted_failure() -> ApiFailure {
     ApiFailure {
@@ -48,6 +56,7 @@ pub fn aborted_failure() -> ApiFailure {
         status: 0,
         code: ABORTED.into(),
         message: String::new(),
+        user_message: None,
         details: None,
     }
 }
@@ -70,17 +79,40 @@ pub fn kind_of_status(status: u16) -> ErrorKind {
     }
 }
 
+pub fn user_message_of(body: Option<&Value>) -> Option<String> {
+    body.and_then(|b| b.get("error"))
+        .and_then(|e| e.get("userMessage"))
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+}
+
+pub fn failure_text(language: &str, failure: &ApiFailure, fallback_key: &str) -> String {
+    failure
+        .user_message
+        .clone()
+        .filter(|message| !message.is_empty())
+        .unwrap_or_else(|| catalog_text(language, fallback_key, &[]))
+}
+
 pub fn failure_from(status: u16, body: Option<&Value>, fallback_message: &str) -> ApiFailure {
     let error = body.and_then(|b| b.get("error")).filter(|e| e.is_object());
     let field = |name: &str| error.and_then(|e| e.get(name));
+    let code = field("code")
+        .and_then(Value::as_str)
+        .map(str::to_string)
+        .unwrap_or_else(|| (if status == 0 { NETWORK_ERROR } else { HTTP_ERROR }).to_string());
+    let kind = match (status, code.as_str()) {
+        (403, CONSENT_REQUIRED) => ErrorKind::ConsentRequired,
+        (403, TERMS_REQUIRED) => ErrorKind::TermsRequired,
+        _ => kind_of_status(status),
+    };
     ApiFailure {
-        kind: kind_of_status(status),
+        kind,
         status,
-        code: field("code")
-            .and_then(Value::as_str)
-            .map(str::to_string)
-            .unwrap_or_else(|| (if status == 0 { NETWORK_ERROR } else { HTTP_ERROR }).to_string()),
+        code,
         message: field("message").and_then(Value::as_str).unwrap_or(fallback_message).to_string(),
+        user_message: user_message_of(body),
         details: field("details").and_then(Value::as_object).cloned(),
     }
 }
@@ -146,8 +178,12 @@ fn redact_tokens(text: &str) -> String {
     out
 }
 
+pub fn redact_secrets(text: &str) -> String {
+    redact_tokens(text)
+}
+
 pub fn redact(text: &str) -> String {
-    let redacted = redact_tokens(text);
+    let redacted = redact_secrets(text);
     if redacted.chars().count() > REASON_MAX_CHARS {
         redacted.chars().take(REASON_MAX_CHARS).collect()
     } else {
@@ -156,6 +192,14 @@ pub fn redact(text: &str) -> String {
 }
 
 impl ApiFailure {
+    pub fn is_consent_required(&self) -> bool {
+        self.kind == ErrorKind::ConsentRequired
+    }
+
+    pub fn is_terms_required(&self) -> bool {
+        self.kind == ErrorKind::TermsRequired
+    }
+
     pub fn log_reason(&self) -> String {
         let mut parts = Vec::new();
         if self.status != 0 {
@@ -177,6 +221,7 @@ pub fn malformed_failure(status: u16) -> ApiFailure {
         status,
         code: INVALID_RESPONSE.into(),
         message: MALFORMED_BODY.into(),
+        user_message: None,
         details: None,
     }
 }
@@ -220,8 +265,25 @@ mod tests {
                 status: 409,
                 code: "REVISION_CONFLICT".into(),
                 message: "stale".into(),
+                user_message: None,
                 details: json!({ "revision": 3 }).as_object().cloned(),
             }
+        );
+    }
+
+    #[test]
+    fn the_two_required_403_codes_are_classified_apart_from_other_forbidden_and_401() {
+        let consent = failure_from(403, Some(&json!({ "error": { "code": "CONSENT_REQUIRED" } })), "");
+        assert_eq!(consent.kind, ErrorKind::ConsentRequired);
+        assert!(consent.is_consent_required());
+        assert!(!consent.is_terms_required());
+        let terms = failure_from(403, Some(&json!({ "error": { "code": "TERMS_REQUIRED" } })), "");
+        assert_eq!(terms.kind, ErrorKind::TermsRequired);
+        assert!(terms.is_terms_required());
+        assert_eq!(failure_from(403, Some(&json!({ "error": { "code": "OTHER" } })), "").kind, ErrorKind::Forbidden);
+        assert_eq!(
+            failure_from(401, Some(&json!({ "error": { "code": "CONSENT_REQUIRED" } })), "").kind,
+            ErrorKind::Unauthorized
         );
     }
 
@@ -240,6 +302,7 @@ mod tests {
             status: 422,
             code: "BAD_DEVICE".into(),
             message: format!("echo ExponentPushToken[secret] and {apns}"),
+            user_message: None,
             details: None,
         };
         let reason = failure.log_reason();
@@ -257,6 +320,7 @@ mod tests {
             status: 0,
             code: NETWORK_ERROR.into(),
             message: "x".repeat(500),
+            user_message: None,
             details: None,
         };
         assert_eq!(failure.log_reason().chars().count(), 200);
@@ -271,6 +335,7 @@ mod tests {
                 status: 502,
                 code: "HTTP_ERROR".into(),
                 message: "Bad Gateway".into(),
+                user_message: None,
                 details: None,
             }
         );

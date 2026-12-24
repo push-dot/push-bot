@@ -1,0 +1,332 @@
+fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
+answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "PRO", "usage": "크레딧 42% 사용", "toneKey": "friendly", "accessKey": "AUTO", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": "2개"}
+answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [], "marketing": false, "conversationMemory": false, "memoryCoversSaved": false, "memoryConsentVersion": "", "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": []}
+answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": [], "skillsText": "", "careers": [], "careerDrafts": []}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"limits": [], "blocked": null, "purchasedMicroCredits": 0}}
+
+
+test "the Drive screen says what it reads and shows the empty state"
+  locale "ko-KR"
+  answer source driveIntegration with {"enabled": true, "connected": true, "needsReauth": false, "files": [], "consentRequired": false, "consentVersion": "", "consentCurrent": false}
+  at "/my/connections/drive"
+  clock data
+  expect text "title-drive-files" == "Google Drive 파일"
+  expect text "drive-picked-only" == "Push는 내가 고른 파일만 읽어요."
+  expect text "drive-pick" == "파일 고르기"
+  expect tree missing "drive-picker-note"
+  expect tree missing "drive-types"
+  tap "drive-about"
+  clock settle
+  expect text "drive-info-line-0" == "방⁠금 만⁠든 파⁠일⁠은 고⁠르⁠는 화⁠면⁠에 아⁠직 안 보⁠일 수 있⁠어⁠요⁠. 안 보⁠이⁠면 잠⁠시 뒤⁠에 다⁠시 열⁠어 주⁠세⁠요⁠."
+  expect text "drive-info-line-1" == "Google 문⁠서⁠, 텍⁠스⁠트⁠, Markdown, CSV, JSON 파⁠일⁠을 읽⁠을 수 있⁠어⁠요⁠."
+  expect text "drive-empty-title" == "가져온 파일이 없어요"
+  expect text "drive-empty-body" == "파일을 고르면 Bot이 내용을 찾아 답할 수 있어요."
+
+test "the Drive screen is English on an English device"
+  locale "en-US"
+  answer source driveIntegration with {"enabled": true, "connected": true, "needsReauth": false, "files": [], "consentRequired": false, "consentVersion": "", "consentCurrent": false}
+  at "/my/connections/drive"
+  clock data
+  expect text "title-drive-files" == "Google Drive files"
+  expect text "drive-picked-only" == "Push only reads the files you pick."
+  expect text "drive-pick" == "Pick files"
+  expect text "drive-empty-title" == "No imported files"
+  expect text "drive-empty-body" == "Pick files and the Bot can use what's in them to answer."
+
+test "Drive files show their import state"
+  locale "ko-KR"
+  answer source driveIntegration with {"enabled": true, "connected": true, "needsReauth": false, "files": [{"id": "f1", "name": "가져오는 중 파일", "mimeType": "text/plain", "status": "IMPORTING", "sourceId": "", "pickedAt": "2026-12-23T00:00:00Z"}, {"id": "f2", "name": "다 된 파일", "mimeType": "text/plain", "status": "READY", "sourceId": "s2", "pickedAt": "2026-12-23T00:00:00Z"}, {"id": "f3", "name": "실패한 파일", "mimeType": "text/plain", "status": "FAILED", "sourceId": "", "pickedAt": "2026-12-23T00:00:00Z"}], "consentRequired": false, "consentVersion": "", "consentCurrent": false}
+  at "/my/connections/drive"
+  clock data
+  expect text "drive-pick" == "파일 더 고르기"
+  expect text "drive-file-status-f1" == "가져오는 중"
+  expect text "drive-file-status-f2" == "가져옴"
+  expect text "drive-file-status-f3" == "가져오지 못했어요"
+  expect tree missing "drive-import-f1"
+  expect tree missing "drive-import-f2"
+  expect text "drive-import-f3" == "다시 가져오기"
+
+test "Drive reads the list again while a file imports and stops when none is importing"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive" method GET with 200 {"data": {"enabled": true, "connected": true, "needsReauth": false, "files": [{"id": "f1", "name": "가져오는 중 파일", "mimeType": "text/plain", "status": "IMPORTING", "sourceId": null, "pickedAt": "2026-12-23T00:00:00Z"}], "consentRequired": false, "consentVersion": ""}}
+  at "/my/connections/drive"
+  clock +1
+  clock data
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive" method GET times == 1
+  clock +1500
+  clock data
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive" method GET times == 2
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive" method GET with 200 {"data": {"enabled": true, "connected": true, "needsReauth": false, "files": [{"id": "f1", "name": "가져오는 중 파일", "mimeType": "text/plain", "status": "READY", "sourceId": "s1", "pickedAt": "2026-12-23T00:00:00Z"}], "consentRequired": false, "consentVersion": ""}}
+  clock +1500
+  clock data
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive" method GET times == 3
+  clock +1500
+  clock data
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive" method GET times == 3
+
+test "Drive picking files starts the connection flow and reads the list again"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive" method GET with 200 {"data": {"enabled": true, "connected": true, "needsReauth": false, "files": [], "consentRequired": false, "consentVersion": ""}}
+  answer source driveConnect with {"ok": true, "error": ""}
+  at "/my/connections/drive"
+  clock +1
+  clock data
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive" method GET times == 1
+  tap "drive-pick"
+  clock data
+  expect sent driveConnect times == 1
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive" method GET times == 2
+
+test "Drive picker error shows the B3 text"
+  locale "ko-KR"
+  answer source driveIntegration with {"enabled": true, "connected": true, "needsReauth": false, "files": [], "consentRequired": false, "consentVersion": "", "consentCurrent": false}
+  answer source driveConnect with {"ok": false, "error": "파일은 한 번에 20개, 모두 100개까지 고를 수 있어요. 고른 파일은 가져오지 않았어요."}
+  at "/my/connections/drive"
+  clock data
+  tap "drive-pick"
+  clock data
+  expect text "toast" == "파일은 한 번에 20개, 모두 100개까지 고를 수 있어요. 고른 파일은 가져오지 않았어요."
+
+test "Drive closing the picker shows no error"
+  locale "ko-KR"
+  answer source driveIntegration with {"enabled": true, "connected": true, "needsReauth": false, "files": [], "consentRequired": false, "consentVersion": "", "consentCurrent": false}
+  answer source driveConnect with {"ok": false, "error": ""}
+  at "/my/connections/drive"
+  clock data
+  tap "drive-pick"
+  clock data
+  expect tree missing "toast"
+
+test "Drive import again posts the file id and reads the list again"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive" method GET with 200 {"data": {"enabled": true, "connected": true, "needsReauth": false, "files": [{"id": "f1", "name": "실패한 파일", "mimeType": "text/plain", "status": "FAILED", "sourceId": null, "pickedAt": "2026-12-23T00:00:00Z"}], "consentRequired": false, "consentVersion": ""}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive/import" method POST with 200 {"data": {"sourceId": "s1", "title": "실패한 파일", "text": "본문"}}
+  at "/my/connections/drive"
+  clock +1
+  clock data
+  tap "drive-import-f1"
+  clock data
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive/import" method POST times == 1
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive/import" method POST body.fileId == "f1"
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive" method GET times == 2
+
+test "Drive import again shows the 415 and 404 texts"
+  locale "ko-KR"
+  answer source driveIntegration with {"enabled": true, "connected": true, "needsReauth": false, "files": [{"id": "f1", "name": "실패한 파일", "mimeType": "application/pdf", "status": "FAILED", "sourceId": "", "pickedAt": "2026-12-23T00:00:00Z"}], "consentRequired": false, "consentVersion": "", "consentCurrent": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive/import" method POST with 415 {"error": {"code": "UNSUPPORTED_FILE", "message": "x"}}
+  at "/my/connections/drive"
+  clock data
+  tap "drive-import-f1"
+  clock data
+  expect text "toast" == "읽을 수 없는 종류의 파일이에요."
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive/import" method POST with 404 {"error": {"code": "NOT_FOUND", "message": "x"}}
+  tap "drive-import-f1"
+  clock data
+  expect text "toast" == "Google Drive에서 이 파일을 열 수 없어요. 파일을 다시 골라 주세요."
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive/import" method POST with 500 {"error": {"code": "INTERNAL", "message": "x"}}
+  tap "drive-import-f1"
+  clock data
+  expect text "toast" == "파일을 가져오지 못했어요. 잠시 뒤에 다시 해 주세요."
+
+test "Drive removing a file asks first, cancel sends nothing, confirm removes it"
+  locale "ko-KR"
+  answer source driveIntegration with {"enabled": true, "connected": true, "needsReauth": false, "files": [{"id": "f1", "name": "이력서", "mimeType": "text/plain", "status": "READY", "sourceId": "s1", "pickedAt": "2026-12-23T00:00:00Z"}], "consentRequired": false, "consentVersion": "", "consentCurrent": false}
+  answer source driveRemoveFile with {"ok": true, "error": ""}
+  at "/my/connections/drive"
+  clock data
+  tap "drive-remove-f1"
+  clock settle
+  expect text "drive-remove-body" == "Push로 가져온 내용이 지워져요. Google Drive에 있는 원본은 그대로예요. 대화와 기억에 이미 들어간 내용은 남아요."
+  tap "drive-remove-cancel"
+  clock data
+  expect sent driveRemoveFile times == 0
+  tap "drive-remove-f1"
+  clock settle
+  answer source driveIntegration with {"enabled": true, "connected": true, "needsReauth": false, "files": [], "consentRequired": false, "consentVersion": "", "consentCurrent": false}
+  tap "drive-remove-confirm"
+  clock data
+  expect sent driveRemoveFile times == 1
+  expect sent driveRemoveFile.0 == "f1"
+  expect text "toast" == "파일을 뺐어요"
+  expect text "drive-empty-title" == "가져온 파일이 없어요"
+
+test "Drive failed removal shows the failure text"
+  locale "ko-KR"
+  answer source driveIntegration with {"enabled": true, "connected": true, "needsReauth": false, "files": [{"id": "f1", "name": "이력서", "mimeType": "text/plain", "status": "READY", "sourceId": "s1", "pickedAt": "2026-12-23T00:00:00Z"}], "consentRequired": false, "consentVersion": "", "consentCurrent": false}
+  fail source driveRemoveFile
+  at "/my/connections/drive"
+  clock data
+  tap "drive-remove-f1"
+  clock settle
+  tap "drive-remove-confirm"
+  clock data
+  expect text "toast" == "파일을 빼지 못했어요. 잠시 뒤에 다시 해 주세요."
+
+test "Drive disconnect asks first, cancel sends nothing, confirm disconnects"
+  locale "ko-KR"
+  answer source driveIntegration with {"enabled": true, "connected": true, "needsReauth": false, "files": [{"id": "f1", "name": "이력서", "mimeType": "text/plain", "status": "READY", "sourceId": "s1", "pickedAt": "2026-12-23T00:00:00Z"}], "consentRequired": false, "consentVersion": "", "consentCurrent": false}
+  answer source driveDisconnect with {"ok": true, "error": ""}
+  at "/my/connections/drive"
+  clock data
+  tap "drive-disconnect"
+  clock settle
+  expect text "drive-disconnect-body" == "Push로 가져온 파일 내용이 모두 지워져요. Google Drive에 있는 원본은 그대로예요. 대화와 기억에 이미 들어간 내용은 남아요."
+  tap "drive-disconnect-cancel"
+  clock data
+  expect sent driveDisconnect times == 0
+  tap "drive-disconnect"
+  clock settle
+  answer source driveIntegration with {"enabled": true, "connected": false, "needsReauth": false, "files": [], "consentRequired": false, "consentVersion": "", "consentCurrent": false}
+  tap "drive-disconnect-confirm"
+  clock data
+  expect sent driveDisconnect times == 1
+  expect text "toast" == "Google Drive 연결을 끊었어요"
+
+test "Drive failed disconnect shows the failure text"
+  locale "ko-KR"
+  answer source driveIntegration with {"enabled": true, "connected": true, "needsReauth": false, "files": [], "consentRequired": false, "consentVersion": "", "consentCurrent": false}
+  fail source driveDisconnect
+  at "/my/connections/drive"
+  clock data
+  tap "drive-disconnect"
+  clock settle
+  tap "drive-disconnect-confirm"
+  clock data
+  expect text "toast" == "Google Drive 연결을 끊지 못했어요. 잠시 뒤에 다시 해 주세요."
+
+test "Drive needs reauth keeps the files and offers reconnect"
+  locale "ko-KR"
+  answer source driveIntegration with {"enabled": true, "connected": false, "needsReauth": true, "files": [{"id": "f1", "name": "이력서", "mimeType": "text/plain", "status": "READY", "sourceId": "s1", "pickedAt": "2026-12-23T00:00:00Z"}], "consentRequired": false, "consentVersion": "", "consentCurrent": false}
+  answer source driveConnect with {"ok": true, "error": ""}
+  at "/my/connections/drive"
+  clock data
+  expect text "drive-reauth" == "다시 연결이 필요해요"
+  expect text "drive-reconnect" == "다시 연결"
+  expect text "drive-file-name-f1" == "이력서"
+  tap "drive-reconnect"
+  clock data
+  expect sent driveConnect times == 1
+
+test "Drive double tap on pick files sends one request"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive" method GET with 200 {"data": {"enabled": true, "connected": true, "needsReauth": false, "files": [], "consentRequired": false, "consentVersion": ""}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive/connect" method POST with 200 {"data": {"authorizationUrl": "https://accounts.google.com/o/oauth2/v2/auth?client_id=g", "state": "s1", "expiresAt": "x"}}
+  hold fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive/connect" method POST
+  at "/my/connections/drive"
+  clock data
+  tap "drive-pick"
+  expect disabled "drive-pick"
+  release fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive/connect" method POST
+  clock data
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive/connect" method POST times == 1
+
+test "Drive double tap on import again sends one request"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive" method GET with 200 {"data": {"enabled": true, "connected": true, "needsReauth": false, "files": [{"id": "f1", "name": "실패한 파일", "mimeType": "text/plain", "status": "FAILED", "sourceId": null, "pickedAt": "2026-12-23T00:00:00Z"}], "consentRequired": false, "consentVersion": ""}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive/import" method POST with 200 {"data": {"sourceId": "s1", "title": "실패한 파일", "text": "본문"}}
+  hold fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive/import" method POST
+  at "/my/connections/drive"
+  clock data
+  tap "drive-import-f1"
+  expect disabled "drive-import-f1"
+  release fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive/import" method POST
+  clock data
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive/import" method POST times == 1
+
+test "the Drive screen fits 320 at the largest text size"
+  size 320x568
+  locale "ko-KR"
+  prefer root-font-size "53"
+  answer source driveIntegration with {"enabled": true, "connected": true, "needsReauth": false, "files": [{"id": "f1", "name": "아주 긴 파일 이름이라도 화면 안에 있어야 해요", "mimeType": "text/plain", "status": "FAILED", "sourceId": "", "pickedAt": "2026-12-23T00:00:00Z"}], "consentRequired": false, "consentVersion": "", "consentCurrent": false}
+  at "/my/connections/drive"
+  clock data
+  expect layout "drive-pick" left >= layout "root" left
+  expect layout "drive-pick" right <= layout "root" right
+  expect layout "drive-picked-only" right <= layout "root" right
+  expect layout "drive-about" right <= layout "root" right
+  expect layout "drive-file-name-f1" right <= layout "root" right
+  expect layout "drive-import-f1" right <= layout "root" right
+  expect layout "drive-remove-f1" right <= layout "root" right
+test "Drive first answer shows loading, no empty text, and a disabled button"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive" method GET with 200 {"data": {"enabled": true, "connected": true, "needsReauth": false, "files": [{"id": "f1", "name": "이력서", "mimeType": "text/plain", "status": "READY", "sourceId": "s1", "pickedAt": "2026-12-23T00:00:00Z"}], "consentRequired": false, "consentVersion": ""}} after 200
+  at "/my/connections/drive"
+  clock data
+  expect tree has "drive-loading"
+  expect tree missing "drive-empty"
+  expect disabled "drive-pick"
+  clock +200
+  clock data
+  expect tree missing "drive-loading"
+  expect tree has "drive-file-name-f1"
+  expect enabled "drive-pick"
+
+test "Drive failed first read keeps pick disabled and retry works"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive" method GET with 500 {"error": {"code": "INTERNAL", "message": "x"}}
+  at "/my/connections/drive"
+  clock data
+  expect tree has "drive-load-error"
+  expect disabled "drive-pick"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive" method GET with 200 {"data": {"enabled": true, "connected": true, "needsReauth": false, "files": [{"id": "f1", "name": "이력서", "mimeType": "text/plain", "status": "READY", "sourceId": "s1", "pickedAt": "2026-12-23T00:00:00Z"}], "consentRequired": false, "consentVersion": ""}}
+  tap "drive-retry"
+  clock data
+  expect tree has "drive-file-name-f1"
+  expect enabled "drive-pick"
+
+test "Drive import again consent opens the agreement without a toast"
+  locale "ko-KR"
+  answer source driveIntegration with {"enabled": true, "connected": true, "needsReauth": false, "files": [{"id": "f1", "name": "실패한 파일", "mimeType": "text/plain", "status": "FAILED", "sourceId": "", "pickedAt": "2026-12-23T00:00:00Z"}], "consentRequired": false, "consentVersion": "", "consentCurrent": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive/import" method POST with 403 {"error": {"code": "CONNECTION_CONSENT_REQUIRED", "message": "agree", "details": {"service": "drive", "version": "1.0"}}}
+  at "/my/connections/drive"
+  clock data
+  tap "drive-import-f1"
+  clock data
+  expect text "consent-title" == "Google Drive⁠를 연⁠결⁠할⁠까⁠요⁠?"
+  expect tree missing "toast"
+
+test "Drive import again consent with a new version shows the update line without a toast"
+  locale "ko-KR"
+  answer source driveIntegration with {"enabled": true, "connected": true, "needsReauth": false, "files": [{"id": "f1", "name": "실패한 파일", "mimeType": "text/plain", "status": "FAILED", "sourceId": "", "pickedAt": "2026-12-23T00:00:00Z"}], "consentRequired": false, "consentVersion": "", "consentCurrent": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive/import" method POST with 403 {"error": {"code": "CONNECTION_CONSENT_REQUIRED", "message": "agree", "details": {"service": "drive", "version": "2.0"}}}
+  at "/my/connections/drive"
+  clock data
+  tap "drive-import-f1"
+  clock data
+  expect text "drive-consent-blocked" == "이 연결을 쓰려면 동의가 필요해요. 앱을 최신 버전으로 업데이트해 주세요."
+  expect tree missing "toast"
+
+test "Drive import again needs reauth shows the generic error and the reconnect line"
+  locale "ko-KR"
+  answer source driveIntegration with {"enabled": true, "connected": true, "needsReauth": false, "files": [{"id": "f1", "name": "실패한 파일", "mimeType": "text/plain", "status": "FAILED", "sourceId": "", "pickedAt": "2026-12-23T00:00:00Z"}], "consentRequired": false, "consentVersion": "", "consentCurrent": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive/import" method POST with 409 {"error": {"code": "NEEDS_REAUTH", "message": "x"}}
+  at "/my/connections/drive"
+  clock data
+  answer source driveIntegration with {"enabled": true, "connected": false, "needsReauth": true, "files": [{"id": "f1", "name": "실패한 파일", "mimeType": "text/plain", "status": "FAILED", "sourceId": "", "pickedAt": "2026-12-23T00:00:00Z"}], "consentRequired": false, "consentVersion": "", "consentCurrent": false}
+  tap "drive-import-f1"
+  clock data
+  expect text "toast" == "파일을 가져오지 못했어요. 잠시 뒤에 다시 해 주세요."
+  expect text "drive-reauth" == "다시 연결이 필요해요"
+
+test "Drive removing an already missing file counts as removed"
+  locale "ko-KR"
+  answer source driveIntegration with {"enabled": true, "connected": true, "needsReauth": false, "files": [{"id": "f1", "name": "이력서", "mimeType": "text/plain", "status": "READY", "sourceId": "s1", "pickedAt": "2026-12-23T00:00:00Z"}], "consentRequired": false, "consentVersion": "", "consentCurrent": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive/files/f1" method DELETE with 404 {"error": {"code": "NOT_FOUND", "message": "x"}}
+  at "/my/connections/drive"
+  clock data
+  tap "drive-remove-f1"
+  clock settle
+  answer source driveIntegration with {"enabled": true, "connected": true, "needsReauth": false, "files": [], "consentRequired": false, "consentVersion": "", "consentCurrent": false}
+  tap "drive-remove-confirm"
+  clock data
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive/files/f1" method DELETE times == 1
+  expect text "toast" == "파일을 뺐어요"
+  expect tree has "drive-empty"
+
+test "the drive page of a service that is off shows one line"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive" method GET with 200 {"data": {"enabled": false, "connected": true, "needsReauth": false, "files": [], "pageIds": []}}
+  at "/my/connections/drive"
+  clock data
+  expect text "off-line" == "지⁠금⁠은 쓸 수 없⁠어⁠요⁠."

@@ -1,5 +1,6 @@
 use serde_json::{Map, Value as Json};
 
+use crate::features::chat::constants::MS_PER_SECOND;
 use crate::shared::utils::time::Zone;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -14,6 +15,34 @@ impl Awaiting {
             "approval" => Some(Awaiting::Approval),
             "choice" => Some(Awaiting::Choice),
             _ => None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReportReason {
+    Harmful,
+    Wrong,
+    Other,
+}
+
+impl ReportReason {
+    pub const ALL: [ReportReason; 3] = [ReportReason::Harmful, ReportReason::Wrong, ReportReason::Other];
+
+    pub fn of(value: &str) -> Option<ReportReason> {
+        match value {
+            "harmful" => Some(ReportReason::Harmful),
+            "wrong" => Some(ReportReason::Wrong),
+            "other" => Some(ReportReason::Other),
+            _ => None,
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            ReportReason::Harmful => "harmful",
+            ReportReason::Wrong => "wrong",
+            ReportReason::Other => "other",
         }
     }
 }
@@ -44,7 +73,42 @@ pub use crate::shared::api::contract::Attachment;
 pub struct ServerError {
     pub code: String,
     pub message: String,
+    pub user_message: String,
     pub details: Option<Json>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HandoverStatus {
+    Waiting,
+    Sending,
+    Done,
+    Expired,
+}
+
+impl HandoverStatus {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            HandoverStatus::Waiting => "waiting",
+            HandoverStatus::Sending => "sending",
+            HandoverStatus::Done => "done",
+            HandoverStatus::Expired => "expired",
+        }
+    }
+}
+
+pub fn handover_operation(operation: &Json) -> Option<String> {
+    let operation = operation.as_object()?;
+    if operation.get("status")?.as_str()? != "NEEDS_INPUT" {
+        return None;
+    }
+    if operation.get("type")?.as_str()? != "BROWSER_HANDOVER" {
+        return None;
+    }
+    let request = operation.get("inputRequest")?.as_object()?;
+    if request.get("code")?.as_str()? != "HANDOVER" {
+        return None;
+    }
+    Some(operation.get("id")?.as_str()?.to_string())
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -65,6 +129,10 @@ pub struct ToolFrame {
     pub extra: Option<Vec<String>>,
     pub warning: Option<String>,
     pub result: Option<Map<String, Json>>,
+    pub label: Option<String>,
+    pub status: Option<String>,
+    pub started_at: Option<String>,
+    pub ended_at: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -227,6 +295,7 @@ pub struct ToolActionView {
     pub id: String,
     pub title: String,
     pub summary: String,
+    pub tool: String,
     pub rows: Vec<ToolActionRowView>,
     pub has_rows: bool,
     pub field_count: i64,
@@ -234,6 +303,23 @@ pub struct ToolActionView {
     pub options: Vec<ToolActionOption>,
     pub answered: String,
     pub answerable: bool,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct HandoverView {
+    pub id: String,
+    pub operation_id: String,
+    pub status: String,
+    pub error: String,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ToolRowView {
+    pub label: String,
+    pub status: String,
+    pub elapsed: String,
+    pub summary: String,
+    pub line: String,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -342,17 +428,25 @@ pub enum ChatItem {
         id: String,
         text: String,
         chips: Option<Vec<String>>,
+        attachments: Vec<crate::shared::api::contract::Attachment>,
     },
     AgentText {
         id: String,
         text: String,
         sources: Option<Vec<Attachment>>,
         undo: Option<String>,
+        message_id: Option<String>,
     },
     Tool(ToolItem),
     ToolAction {
         card: ToolActionCard,
         answer: Option<ToolAnswer>,
+    },
+    Handover {
+        id: String,
+        operation_id: String,
+        status: HandoverStatus,
+        error: String,
     },
     EvidenceDraft {
         card: EvidenceDraftCard,
@@ -394,6 +488,8 @@ pub enum ChatItem {
     Error {
         id: String,
         error: ServerError,
+        retry: bool,
+        retry_turn: Option<String>,
     },
 }
 
@@ -408,6 +504,23 @@ pub struct ToolItem {
     pub extra: Option<Vec<String>>,
     pub warning: Option<String>,
     pub error: Option<String>,
+    pub label: Option<String>,
+    pub status: String,
+    pub status_explicit: bool,
+    pub summary: String,
+    pub started_at: Option<String>,
+    pub ended_at: Option<String>,
+}
+
+impl ToolItem {
+    pub fn elapsed_seconds(&self) -> Option<f64> {
+        let start = date_ms(self.started_at.as_deref()?);
+        let end = date_ms(self.ended_at.as_deref()?);
+        if start.is_nan() || end.is_nan() {
+            return None;
+        }
+        Some((end - start) / MS_PER_SECOND)
+    }
 }
 
 impl ChatItem {
@@ -425,6 +538,7 @@ impl ChatItem {
             ChatItem::Tool(tool) => &tool.id,
             ChatItem::Vault(card) => &card.id,
             ChatItem::ToolAction { card, .. } => &card.id,
+            ChatItem::Handover { id, .. } => id,
             ChatItem::EvidenceDraft { card, .. } => &card.id,
         }
     }
@@ -435,6 +549,7 @@ impl ChatItem {
             ChatItem::AgentText { .. } => "agentText",
             ChatItem::Tool(_) => "tool",
             ChatItem::ToolAction { .. } => "toolAction",
+            ChatItem::Handover { .. } => "handover",
             ChatItem::EvidenceDraft { .. } => "evidenceDraft",
             ChatItem::Surface { .. } => "surface",
             ChatItem::Think { .. } => "think",
@@ -488,6 +603,7 @@ pub enum Link {
         retries: usize,
         delay_ms: f64,
         refresh: bool,
+        reload: bool,
     },
 }
 
@@ -503,11 +619,33 @@ impl Link {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Liveness {
+    pub last_byte_at: f64,
+    pub last_event_at: f64,
+    pub last_lost_read_at: f64,
+    pub reconnect_since: Option<f64>,
+    pub server_user: bool,
+    pub stream_gone_turn: Option<String>,
+    pub slow: bool,
+    pub reread_ms: f64,
+    pub reread_key: f64,
+    pub turn: Option<String>,
+    pub previous_turn: Option<String>,
+    pub bytes: u64,
+    pub events: u64,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct ChatState {
     pub items: Vec<ChatItem>,
     pub run: Run,
     pub link: Link,
+    pub reconnecting_banner: bool,
+    pub reconnect_failures: usize,
+    pub reconnect_started_at: Option<f64>,
+    pub language: String,
+    pub liveness: Liveness,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -539,7 +677,14 @@ pub enum ChatAction {
         text: String,
         masked: bool,
     },
-    Closed(CloseReason),
+    Closed {
+        reason: CloseReason,
+        at: f64,
+    },
+    Tick {
+        at: f64,
+        now: f64,
+    },
     Stopped {
         resumable: bool,
     },
@@ -560,6 +705,17 @@ pub enum ChatAction {
     AnswerStatus {
         id: String,
         status: String,
+    },
+    HandoverSend {
+        operation_id: String,
+    },
+    HandoverDone {
+        operation_id: String,
+    },
+    HandoverFailed {
+        operation_id: String,
+        message: String,
+        expired: bool,
     },
     EvidenceAnswered {
         id: String,

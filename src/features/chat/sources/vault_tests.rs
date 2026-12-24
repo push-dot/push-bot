@@ -7,6 +7,7 @@ use crate::app::world::{signed_in, World, BASE};
 use crate::features::chat::{ChatAction, ChatItem, VaultCard};
 use crate::shapes::{self, ContractValue};
 use crate::shared::testing::reply;
+use crate::shared::utils::catalog::catalog_text;
 
 const SECRET: &str = "hunter2-very-secret";
 
@@ -64,12 +65,8 @@ fn ask<T: ContractValue>(w: &mut World, source: &str, args: &[Value]) -> T {
     T::from_value(&value).expect("the source's shape")
 }
 
-fn submit(w: &mut World, request: &str, consent: bool) -> shapes::VaultSubmit {
-    ask(
-        w,
-        "chatVaultSubmit",
-        &[s("b1"), s(request), s("me@x.kr"), s(SECRET), s(""), s(""), Value::Bool(consent)],
-    )
+fn submit(w: &mut World, request: &str) -> shapes::VaultSubmit {
+    ask(w, "chatVaultSubmit", &[s("b1"), s(request), s("me@x.kr"), s(SECRET), s(""), s("")])
 }
 
 fn saved() -> Outcome {
@@ -81,7 +78,7 @@ fn failing(status: u16, code: &str) -> Outcome {
 }
 
 fn everything_kept(w: &mut World) -> String {
-    let view = w.app.chat().sessions.of("b1").view(0.0, "");
+    let view = w.app.chat().sessions.of("b1").view("ko", 0.0, "");
     format!("{:?} {:?}", w.app.chat().sessions.of("b1").state, view.to_value())
 }
 
@@ -95,7 +92,7 @@ fn a_login_goes_to_the_vault_once_and_no_chat_state_keeps_the_value() {
         }
     });
     seed(&mut w, vec![card("r1", "secureInput", "login", "사람인 로그인")]);
-    let out = submit(&mut w, "r1", false);
+    let out = submit(&mut w, "r1");
     assert!(out.ok && !out.refused);
     assert_eq!(status_of(&mut w, "r1"), "done");
     let posts: Vec<_> = w.calls.iter().filter(|c| c.path == "/vault/secrets").collect();
@@ -110,32 +107,39 @@ fn a_login_goes_to_the_vault_once_and_no_chat_state_keeps_the_value() {
 }
 
 #[test]
-fn identity_consent_is_sent_only_when_given_for_an_identity_request() {
+fn identity_documents_are_refused_and_send_nothing() {
     let mut w = world(|_, _| saved());
     let mut passport = card("r2", "secureInput", "secret", "여권번호");
     passport.identity = true;
-    seed(&mut w, vec![passport, card("r3", "secureInput", "secret", "API 키")]);
-    ask::<shapes::VaultSubmit>(
+    seed(
         &mut w,
-        "chatVaultSubmit",
-        &[s("b1"), s("r2"), s(""), s(""), s(""), s("M12345678"), Value::Bool(true)],
+        vec![
+            passport,
+            card("r3", "secureInput", "secret", "운전면허번호"),
+            card("r4", "secureInput", "secret", "외국인등록번호"),
+            card("r5", "secureInput", "secret", "API 키"),
+        ],
     );
-    ask::<shapes::VaultSubmit>(
-        &mut w,
-        "chatVaultSubmit",
-        &[s("b1"), s("r3"), s(""), s(""), s(""), s("key-1"), Value::Bool(true)],
-    );
-    let bodies: Vec<_> = w.calls.iter().map(|c| c.body.clone()).collect();
-    assert_eq!(bodies[0]["identityConsent"], json!(true));
-    assert_eq!(bodies[0]["fields"], json!({ "value": "M12345678" }));
-    assert!(bodies[1].get("identityConsent").is_none());
+    for id in ["r2", "r3", "r4"] {
+        assert!(!submit(&mut w, id).ok);
+        let view: shapes::VaultRequest = ask(&mut w, "chatVaultRequest", &[s("b1"), s(id)]);
+        assert!(view.refused && view.found);
+        assert_eq!(
+            catalog_text("ko", "vault.note.identityRefusedBody", &[]),
+            "여권, 운전면허, 외국인등록번호는 받지 않아요. 여기에 입력하지 마세요."
+        );
+    }
+    assert!(w.calls.is_empty());
+    assert!(submit(&mut w, "r5").ok);
+    let body = &w.calls[0].body;
+    assert!(body.get("identityConsent").is_none());
 }
 
 #[test]
 fn a_value_the_server_refuses_keeps_the_card_pending_and_says_so() {
     let mut w = world(|_, _| failing(400, "SECRET_KIND_REFUSED"));
     seed(&mut w, vec![card("r1", "secureInput", "secret", "메모")]);
-    let out = submit(&mut w, "r1", false);
+    let out = submit(&mut w, "r1");
     assert!(!out.ok && out.refused);
     assert_eq!(out.error, "주민등록번호와 카드 번호는 받지 않아요. 여기에 입력하지 마세요.");
     assert_eq!(status_of(&mut w, "r1"), "pending");
@@ -146,7 +150,7 @@ fn a_value_the_server_refuses_keeps_the_card_pending_and_says_so() {
 fn an_expired_request_closes_the_card() {
     let mut w = world(|_, _| failing(410, "REQUEST_EXPIRED"));
     seed(&mut w, vec![card("r1", "secureInput", "login", "로그인")]);
-    let out = submit(&mut w, "r1", false);
+    let out = submit(&mut w, "r1");
     assert!(!out.ok);
     assert_eq!(out.error, "요청 시간이 지났어요");
     assert_eq!(status_of(&mut w, "r1"), "expired");
@@ -162,8 +166,8 @@ fn a_card_for_a_resident_number_or_a_card_number_sends_nothing() {
             card("r2", "secureInput", "secret", "카드 번호"),
         ],
     );
-    assert!(!submit(&mut w, "r1", false).ok);
-    assert!(!submit(&mut w, "r2", false).ok);
+    assert!(!submit(&mut w, "r1").ok);
+    assert!(!submit(&mut w, "r2").ok);
     assert!(w.calls.is_empty());
     let view: shapes::VaultRequest = ask(&mut w, "chatVaultRequest", &[s("b1"), s("r1")]);
     assert!(view.refused && view.found);
@@ -207,7 +211,7 @@ fn open_requests_come_back_as_cards_after_a_reload() {
     assert!(ask::<shapes::VaultReply>(&mut w, "chatVaultPending", &[s("b1"), s("e")]).ok);
     assert_eq!(status_of(&mut w, "r9"), "pending".to_string());
     assert_eq!(w.calls[0].path, "/vault/requests?status=pending");
-    assert!(!w.app.chat().sessions.of("b1").view(0.0, "").running);
+    assert!(!w.app.chat().sessions.of("b1").view("ko", 0.0, "").running);
 }
 
 #[test]
@@ -310,4 +314,26 @@ fn a_failed_pending_list_leaves_the_card_pending() {
     seed(&mut w, vec![card("r1", "secureInput", "login", "로그인")]);
     ask::<shapes::VaultReply>(&mut w, "chatVaultPending", &[s("b1"), s("e")]);
     assert_eq!(status_of(&mut w, "r1"), "pending");
+}
+
+fn later(w: &mut World, source: &str, args: &[Value]) -> u64 {
+    let Start::Flow(flow) = start(&mut w.app, &mut w.store, source, args).expect("a vault source").expect("started") else {
+        panic!("{source} is a flow")
+    };
+    let id = w.spawn_boxed(flow);
+    w.settle();
+    id
+}
+
+#[test]
+fn a_pending_list_asked_before_a_card_arrived_leaves_the_card_pending() {
+    let mut w = world(|_, _| reply(200, json!({ "data": { "items": [] } })));
+    w.hold = Box::new(|_| true);
+    let read = later(&mut w, "chatVaultPending", &[s("b1")]);
+    assert!(!w.done.contains_key(&read));
+    seed(&mut w, vec![card("r9", "secureInput", "secret", "메모")]);
+    w.hold = Box::new(|_| false);
+    w.settle();
+    assert!(w.done.contains_key(&read));
+    assert_eq!(status_of(&mut w, "r9"), "pending");
 }

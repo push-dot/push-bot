@@ -1,2 +1,3 @@
 use AccessErrorScreen, Done, SignedOutScreen, WaitingScreen from "./components/gate.contract"
 use PushDevice from "./components/push_device.contract"
+use TermsStep, TermsUpdateSheet, TermsUpdateLink from "./components/terms_step.contract"

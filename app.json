@@ -24,6 +24,9 @@
   },
   "display": "standalone",
   "quiet_push_when_shown": true,
+  "strings": {
+    "base": "ko"
+  },
   "forma": "src/theme/app.forma",
   "app": {
     "id": "app.push.bot",
@@ -37,6 +40,9 @@
       ],
       "urlSchemes": [
         "pushbot"
+      ],
+      "associatedDomains": [
+        "applinks:push.devcyjoon.tech"
       ]
     },
     "linux": {}
@@ -70,5 +76,10 @@
         "@exact/local-auth"
       ]
     }
+  },
+  "data": ["drawer", "ground", "home"],
+  "hatches": {
+    "edge-ground": ["ios"],
+    "home-drawer": ["ios"]
   }
 }
