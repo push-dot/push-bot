@@ -170,6 +170,8 @@ test "leaving during an import does not send the same page twice"
   hold fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion/import" method POST
   at "/my/connections"
   clock data
+  tap "connection-notion-row"
+  clock settle
   tap "connection-notion-pages"
   clock data
   clock +300
@@ -180,6 +182,8 @@ test "leaving during an import does not send the same page twice"
   back
   clock settle
   clock data
+  tap "connection-notion-row"
+  clock settle
   tap "connection-notion-pages"
   clock data
   clock +300
@@ -291,7 +295,7 @@ test "a disabled Notion feature points back to connections"
   expect tree has "notion-back-connections"
   tap "notion-back-connections"
   clock data
-  expect text "title-my-connections" == "연결"
+  expect text "title-my-connections" == "앱 연결"
 
 test "picks stay across searches and are imported together"
   locale "ko-KR"
@@ -430,6 +434,8 @@ test "back to connections pops the picker instead of stacking connections"
   answer source notionSearch with {"ok": false, "error": "Notion을 먼저 연결해 주세요", "reconnect": false, "toConnections": true, "seq": 1, "stale": false, "append": false, "pages": [], "hasMore": false, "nextCursor": ""}
   at "/my/connections"
   clock data
+  tap "connection-notion-row"
+  clock settle
   tap "connection-notion-pages"
   clock data
   clock +300
