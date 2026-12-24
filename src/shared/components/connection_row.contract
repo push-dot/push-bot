@@ -18,6 +18,10 @@ shape ConnectionRow
 
 fn connectionKind(failed: bool, consentOld: bool, consentNeeded: bool, busy: bool, reauth: bool, partial: bool, importFailed: bool, unknown: bool, connected: bool): string = failed ? "failed" : consentOld ? "consentOld" : consentNeeded ? "consentNeeded" : busy ? "busy" : reauth ? "reauth" : partial ? "partial" : importFailed ? "importFailed" : unknown ? "unknown" : connected ? "connected" : "off"
 
+fn connectionLine(kind: string): string = kind == "failed" ? t("common.loadFailed") : kind == "consentOld" ? t("connections.consentRequired") : kind == "consentNeeded" ? t("connections.consentNeeded") : kind == "reauth" ? t("connections.reauthNeeded") : ""
+
+fn connectionLineId(kind: string): string = kind == "failed" ? "error" : kind == "consentOld" ? "consent" : kind == "consentNeeded" ? "consent-needed" : kind == "busy" ? "syncing" : kind == "reauth" ? "reauth" : kind == "importFailed" ? "import-failed" : "status"
+
 fn connectedPill(): ConnectionPill = ConnectionPill(label=t("common.connected"), tone="dim")
 
 fn connectionPill(kind: string, connected: bool): ConnectionPill = kind == "failed" or kind == "importFailed" ? ConnectionPill(label=t("common.retry"), tone="plain") : kind == "consentOld" ? (connected ? connectedPill() : ConnectionPill(label="", tone="plain")) : kind == "consentNeeded" ? ConnectionPill(label=t("connections.pill.review"), tone="accent") : kind == "busy" ? (connected ? connectedPill() : ConnectionPill(label=t("connections.pill.connect"), tone="plain")) : kind == "reauth" or kind == "partial" ? ConnectionPill(label=t("connections.reconnect"), tone="accent") : kind == "unknown" ? (connected ? connectedPill() : ConnectionPill(label=t("common.retry"), tone="plain")) : kind == "connected" ? connectedPill() : ConnectionPill(label=t("connections.pill.connect"), tone="plain")

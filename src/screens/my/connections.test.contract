@@ -924,3 +924,28 @@ test "a GitHub connection shows while the server has GitHub off"
   at "/my/connections"
   clock data
   expect text "connection-github-open" == "연결됨"
+
+test "the sheet of a service that is not connected connects it"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer source githubInstall with {"ok": false, "error": "x", "configured": true, "needsInstall": false}
+  at "/my/connections"
+  clock data
+  tap "connection-github-row"
+  clock settle
+  expect text "connection-github-sheet-connect" == "연결"
+  expect tree missing "connection-github-disconnect"
+  tap "connection-github-sheet-connect"
+  clock data
+  expect text "toast" == "x"
+
+test "the sheet offers no connect while the consent text is newer"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null, "consentRequired": true, "consentVersion": "9.0", "consentCurrent": false}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  at "/my/connections"
+  clock data
+  tap "connection-google-row"
+  clock settle
+  expect tree missing "connection-google-sheet-connect"
