@@ -234,7 +234,7 @@ component PushBot
   resource viewport = exactViewport() as shape AppViewport else empty()
   resource access = access(appVersion, delivery.buildNumber, deviceTime.resolvedLocale) as shape Access
   resource siteActions = siteActions() as shape SiteActions
-  resource links = legalLinks() as shape LegalLinks else empty()
+  resource links = legalLinks() when access.kind == "admitted" as shape LegalLinks else empty()
   resource gate = legalGate() as shape LegalGate
   task watchGate when access.kind == "admitted"
     every(500, refreshGate)

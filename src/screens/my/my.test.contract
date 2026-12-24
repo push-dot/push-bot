@@ -2959,6 +2959,7 @@ test "with the server's address the home rows open no sheet inside"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/legal" method GET with 200 {"data": {"version": "1.4", "effectiveOn": "2027-03-01", "documents": {"termsOfService": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/terms/1.4"}, "privacyPolicy": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/privacy/1.4"}, "privacyConsent": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/privacy-consent/1.4"}, "marketingConsent": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/marketing-consent/1.4"}, "paidTerms": {"version": "1.3", "effectiveOn": "2027-01-20", "url": "https://push.devcyjoon.tech/paid-terms/1.3"}}, "previous": null}}
   tap "tab-my"
   clock data
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/legal" method GET times == 1
   tap "my-privacy"
   clock settle
   clock data
