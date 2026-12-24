@@ -1103,3 +1103,135 @@ test "a sheet the person never touched comes again at the next start"
   clock +1500
   clock settle
   expect closed "terms-update-dialog"
+
+test "a sheet the person put off stays away from a kept session"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/legal" method GET with 200 {"data": {"version": "1.4", "effectiveOn": "2027-01-24", "documents": {"termsOfService": {"version": "1.4", "effectiveOn": "2027-01-24", "url": "https://push.devcyjoon.tech/terms/1.4"}, "privacyPolicy": {"version": "1.4", "effectiveOn": "2027-01-24", "url": "https://push.devcyjoon.tech/privacy/1.4"}, "privacyConsent": {"version": "1.4", "effectiveOn": "2027-01-24", "url": "https://push.devcyjoon.tech/privacy-consent/1.4"}, "marketingConsent": {"version": "1.4", "effectiveOn": "2027-01-24", "url": "https://push.devcyjoon.tech/marketing-consent/1.4"}, "paidTerms": {"version": "1.3", "effectiveOn": "2027-01-20", "url": "https://push.devcyjoon.tech/paid-terms/1.3"}}, "previous": {"version": "1.3", "effectiveOn": "2027-01-20", "termsOfServiceUrl": "https://push.devcyjoon.tech/terms/1.3", "privacyPolicyUrl": "https://push.devcyjoon.tech/privacy/1.3"}}} after 3000
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/verify" method POST with 200 {"data": {"accessToken": "a", "refreshToken": "r", "expiresIn": 900, "created": false, "user": {"id": "u", "displayName": "u", "locale": "ko"}}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method GET with 200 {"data": {"updatedAt": null, "terms": {"version": "1.3", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x", "marketing": false, "marketingAt": null}}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/bot-access" method GET with 200 {"data": {"status": "ADMITTED", "source": "OPEN", "invitesLeft": 2, "phoneVerified": true, "joinedAt": "x", "admittedAt": "x"}}
+  answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "PRO", "usage": "크레딧 42% 사용", "toneKey": "friendly", "accessKey": "AUTO", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": "2개"}
+  answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [{"key": "notifyAiDone", "label": "Bot 작업 완료", "sub": "앱을 닫아도 끝나면 알려드려요", "on": true}, {"key": "notifyOffer", "label": "제안 받음", "sub": "", "on": false}], "marketing": false, "conversationMemory": false, "memoryCoversSaved": false, "memoryConsentVersion": "", "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [{"key": "ko", "label": "한국어"}, {"key": "en", "label": "English"}], "themeOptions": [{"key": "light", "label": "라이트"}, {"key": "dark", "label": "다크"}, {"key": "system", "label": "시스템"}], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": ["상호 데브씨와이준", "대표자 채영준"]}
+  answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [{"role": "개발자", "company": "푸시", "period": "2020.03 – 현재"}], "careerDrafts": [{"key": "saved-0", "company": "푸시", "role": "개발자", "start": "2020.03", "end": "", "current": true, "description": ""}]}
+  answer source meProfiles with {"items": [{"id": "base", "name": "김푸시", "initial": "김", "role": "백엔드 개발자", "detail": "3년차", "kind": "base"}]}
+  tap "start-phone"
+  type "phone-input" "01012345678"
+  tap "send-code"
+  clock data
+  type "otp-input" "123456"
+  tap "otp-confirm"
+  clock data
+  clock settle
+  clock data
+  clock +1500
+  clock settle
+  expect open "terms-update-dialog"
+  tap "terms-update-later"
+  clock settle
+  reload
+  clock data
+  clock +4000
+  clock settle
+  clock data
+  clock +1500
+  clock settle
+  expect closed "terms-update-dialog"
+
+test "a connected service that is off offers the new terms until agreed"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/legal" method GET with 200 {"data": {"version": "1.4", "effectiveOn": "2027-01-24", "documents": {"termsOfService": {"version": "1.4", "effectiveOn": "2027-01-24", "url": "https://push.devcyjoon.tech/terms/1.4"}, "privacyPolicy": {"version": "1.4", "effectiveOn": "2027-01-24", "url": "https://push.devcyjoon.tech/privacy/1.4"}, "privacyConsent": {"version": "1.4", "effectiveOn": "2027-01-24", "url": "https://push.devcyjoon.tech/privacy-consent/1.4"}, "marketingConsent": {"version": "1.4", "effectiveOn": "2027-01-24", "url": "https://push.devcyjoon.tech/marketing-consent/1.4"}, "paidTerms": {"version": "1.3", "effectiveOn": "2027-01-20", "url": "https://push.devcyjoon.tech/paid-terms/1.3"}}, "previous": {"version": "1.3", "effectiveOn": "2027-01-20", "termsOfServiceUrl": "https://push.devcyjoon.tech/terms/1.3", "privacyPolicyUrl": "https://push.devcyjoon.tech/privacy/1.3"}}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"codeEnabled": false, "limits": [], "blocked": null, "purchasedMicroCredits": 0}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/verify" method POST with 200 {"data": {"accessToken": "a", "refreshToken": "r", "expiresIn": 900, "created": false, "user": {"id": "u", "displayName": "u", "locale": "ko"}}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method GET with 200 {"data": {"updatedAt": null, "terms": {"version": "1.3", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x", "marketing": false, "marketingAt": null}}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/bot-access" method GET with 200 {"data": {"status": "ADMITTED", "source": "OPEN", "invitesLeft": 2, "phoneVerified": true, "joinedAt": "x", "admittedAt": "x"}}
+  answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "PRO", "usage": "크레딧 42% 사용", "toneKey": "friendly", "accessKey": "AUTO", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": "2개"}
+  answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [{"key": "notifyAiDone", "label": "Bot 작업 완료", "sub": "앱을 닫아도 끝나면 알려드려요", "on": true}, {"key": "notifyOffer", "label": "제안 받음", "sub": "", "on": false}], "marketing": false, "conversationMemory": false, "memoryCoversSaved": false, "memoryConsentVersion": "", "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [{"key": "ko", "label": "한국어"}, {"key": "en", "label": "English"}], "themeOptions": [{"key": "light", "label": "라이트"}, {"key": "dark", "label": "다크"}, {"key": "system", "label": "시스템"}], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": ["상호 데브씨와이준", "대표자 채영준"]}
+  answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [{"role": "개발자", "company": "푸시", "period": "2020.03 – 현재"}], "careerDrafts": [{"key": "saved-0", "company": "푸시", "role": "개발자", "start": "2020.03", "end": "", "current": true, "description": ""}]}
+  answer source meProfiles with {"items": [{"id": "base", "name": "김푸시", "initial": "김", "role": "백엔드 개발자", "detail": "3년차", "kind": "base"}]}
+  tap "start-phone"
+  type "phone-input" "01012345678"
+  tap "send-code"
+  clock data
+  type "otp-input" "123456"
+  tap "otp-confirm"
+  clock data
+  clock settle
+  clock data
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": false, "connected": false, "needsReauth": false, "scopes": [], "files": [], "pageIds": [], "gmailStatus": "DISABLED", "calendarStatus": "DISCONNECTED", "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive" method GET with 200 {"data": {"enabled": false, "connected": false, "needsReauth": false, "scopes": [], "files": [], "pageIds": [], "gmailStatus": "DISABLED", "calendarStatus": "DISCONNECTED", "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": true, "needsReauth": false, "scopes": [], "files": [], "pageIds": [], "gmailStatus": "DISABLED", "calendarStatus": "DISCONNECTED", "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion" method GET with 200 {"data": {"enabled": false, "connected": false, "needsReauth": false, "scopes": [], "files": [], "pageIds": [], "gmailStatus": "DISABLED", "calendarStatus": "DISCONNECTED", "lastSyncedAt": null}}
+  clock +1500
+  clock settle
+  tap "terms-update-later"
+  clock settle
+  type "root" "/my/connections"
+  clock data
+  clock settle
+  expect tree has "connection-github-status"
+  expect tree has "off-terms-update"
+  tap "off-terms-update"
+  clock settle
+  clock data
+  clock +100
+  clock settle
+  clock data
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "needsReauth": false, "scopes": [], "files": [], "pageIds": [], "gmailStatus": "CONNECTED", "calendarStatus": "CONNECTED", "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive" method GET with 200 {"data": {"enabled": true, "connected": true, "needsReauth": false, "scopes": [], "files": [], "pageIds": [], "gmailStatus": "CONNECTED", "calendarStatus": "CONNECTED", "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": true, "needsReauth": false, "scopes": [], "files": [], "pageIds": [], "gmailStatus": "CONNECTED", "calendarStatus": "CONNECTED", "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion" method GET with 200 {"data": {"enabled": true, "connected": true, "needsReauth": false, "scopes": [], "files": [], "pageIds": [], "gmailStatus": "CONNECTED", "calendarStatus": "CONNECTED", "lastSyncedAt": null}}
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET times == 2
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/terms" method PUT with 200 {"data": {"updatedAt": null}}
+  tap "terms-all"
+  tap "terms-start"
+  clock data
+  clock settle
+  clock data
+  clock +500
+  clock settle
+  clock data
+  clock +3000
+  clock settle
+  clock data
+  clock +100
+  clock settle
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET times == 4
+  expect tree has "connections-apps"
+  expect tree missing "connections-loading"
+  expect tree missing "connections-none"
+  expect tree missing "off-terms-update"
+
+test "a connected service that is off shows no link when there is no update"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/legal" method GET with 200 {"data": {"version": "1.4", "effectiveOn": "2027-01-24", "documents": {"termsOfService": {"version": "1.4", "effectiveOn": "2027-01-24", "url": "https://push.devcyjoon.tech/terms/1.4"}, "privacyPolicy": {"version": "1.4", "effectiveOn": "2027-01-24", "url": "https://push.devcyjoon.tech/privacy/1.4"}, "privacyConsent": {"version": "1.4", "effectiveOn": "2027-01-24", "url": "https://push.devcyjoon.tech/privacy-consent/1.4"}, "marketingConsent": {"version": "1.4", "effectiveOn": "2027-01-24", "url": "https://push.devcyjoon.tech/marketing-consent/1.4"}, "paidTerms": {"version": "1.3", "effectiveOn": "2027-01-20", "url": "https://push.devcyjoon.tech/paid-terms/1.3"}}, "previous": {"version": "1.3", "effectiveOn": "2027-01-20", "termsOfServiceUrl": "https://push.devcyjoon.tech/terms/1.3", "privacyPolicyUrl": "https://push.devcyjoon.tech/privacy/1.3"}}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"codeEnabled": false, "limits": [], "blocked": null, "purchasedMicroCredits": 0}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/verify" method POST with 200 {"data": {"accessToken": "a", "refreshToken": "r", "expiresIn": 900, "created": false, "user": {"id": "u", "displayName": "u", "locale": "ko"}}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method GET with 200 {"data": {"updatedAt": null, "terms": {"version": "1.4", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x", "marketing": false, "marketingAt": null}}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/bot-access" method GET with 200 {"data": {"status": "ADMITTED", "source": "OPEN", "invitesLeft": 2, "phoneVerified": true, "joinedAt": "x", "admittedAt": "x"}}
+  answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "PRO", "usage": "크레딧 42% 사용", "toneKey": "friendly", "accessKey": "AUTO", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": "2개"}
+  answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [{"key": "notifyAiDone", "label": "Bot 작업 완료", "sub": "앱을 닫아도 끝나면 알려드려요", "on": true}, {"key": "notifyOffer", "label": "제안 받음", "sub": "", "on": false}], "marketing": false, "conversationMemory": false, "memoryCoversSaved": false, "memoryConsentVersion": "", "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [{"key": "ko", "label": "한국어"}, {"key": "en", "label": "English"}], "themeOptions": [{"key": "light", "label": "라이트"}, {"key": "dark", "label": "다크"}, {"key": "system", "label": "시스템"}], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": ["상호 데브씨와이준", "대표자 채영준"]}
+  answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [{"role": "개발자", "company": "푸시", "period": "2020.03 – 현재"}], "careerDrafts": [{"key": "saved-0", "company": "푸시", "role": "개발자", "start": "2020.03", "end": "", "current": true, "description": ""}]}
+  answer source meProfiles with {"items": [{"id": "base", "name": "김푸시", "initial": "김", "role": "백엔드 개발자", "detail": "3년차", "kind": "base"}]}
+  tap "start-phone"
+  type "phone-input" "01012345678"
+  tap "send-code"
+  clock data
+  type "otp-input" "123456"
+  tap "otp-confirm"
+  clock data
+  clock settle
+  clock data
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": false, "connected": false, "needsReauth": false, "scopes": [], "files": [], "pageIds": [], "gmailStatus": "DISABLED", "calendarStatus": "DISCONNECTED", "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive" method GET with 200 {"data": {"enabled": false, "connected": false, "needsReauth": false, "scopes": [], "files": [], "pageIds": [], "gmailStatus": "DISABLED", "calendarStatus": "DISCONNECTED", "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": true, "needsReauth": false, "scopes": [], "files": [], "pageIds": [], "gmailStatus": "DISABLED", "calendarStatus": "DISCONNECTED", "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion" method GET with 200 {"data": {"enabled": false, "connected": false, "needsReauth": false, "scopes": [], "files": [], "pageIds": [], "gmailStatus": "DISABLED", "calendarStatus": "DISCONNECTED", "lastSyncedAt": null}}
+  clock +1500
+  clock settle
+  type "root" "/my/connections"
+  clock data
+  clock settle
+  expect tree has "connection-github-status"
+  expect tree missing "off-terms-update"

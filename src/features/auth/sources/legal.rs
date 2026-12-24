@@ -89,16 +89,16 @@ fn kept_legal(app: &App) -> Option<shapes::LegalDocuments> {
     parse(&app.auth.legal.as_ref()?.0, "ko")
 }
 
-pub fn mark_terms_seen(store: &mut Store, user: &str, version: &str) {
-    let _ = store.set(TERMS_SEEN_SECRET, &format!("{user}:{version}"));
+pub fn mark_terms_seen(store: &mut Store, version: &str) {
+    let _ = store.set(TERMS_SEEN_SECRET, version);
 }
 
-pub fn legal_links(app: &App, store: &Store) -> shapes::LegalLinks {
+pub fn legal_links(app: &App, store: &Store, known: &str) -> shapes::LegalLinks {
     let Some(legal) = kept_legal(app) else { return shapes::LegalLinks::default() };
-    let agreed = app.auth.entry.agreed_version();
+    let agreed = if known.is_empty() { app.auth.entry.agreed_version() } else { known };
     let url = |kind: &str| picked(&legal, agreed, kind).url;
     let update = !agreed.is_empty() && newer(&legal.version, agreed);
-    let seen = kept(store, TERMS_SEEN_SECRET).is_some_and(|mark| mark == format!("{}:{}", app.user_id, legal.version));
+    let seen = kept(store, TERMS_SEEN_SECRET).is_some_and(|mark| mark == legal.version);
     shapes::LegalLinks {
         terms_of_service: url("termsOfService"),
         privacy_policy: url("privacyPolicy"),
@@ -124,7 +124,8 @@ pub fn shown_version(app: &App, kind: &str) -> (String, Option<String>) {
 
 #[derive(Default)]
 pub struct Links {
-    asked: bool,
+    pub version: String,
+    pub asked: bool,
 }
 
 impl Flow for Links {
@@ -146,7 +147,7 @@ impl Flow for Links {
                 app.auth.legal = Some((value, Some(now)));
             }
         }
-        Next::Done(Reply::Answer(Ok(legal_links(app, store).to_value())))
+        Next::Done(Reply::Answer(Ok(legal_links(app, store, &self.version).to_value())))
     }
 }
 
@@ -156,6 +157,7 @@ mod tests {
     use serde_json::{json, Value};
 
     use super::*;
+    use crate::app::runtime::Start;
     use crate::app::world::{signed_in, World, BASE};
     use crate::shared::testing::reply;
 
@@ -305,18 +307,41 @@ mod tests {
     }
 
     #[test]
-    fn a_seen_sheet_is_kept_per_account_and_version() {
+    fn a_seen_sheet_is_kept_per_version_without_the_user_id() {
         let mut world = world_answering_legal();
         world.app.auth.entry.agree_to("1.3");
-        world.app.user_id = "u1".into();
-        mark_terms_seen(&mut world.store, "u1", "1.4");
+        mark_terms_seen(&mut world.store, "1.4");
         let links = links_after(&mut world);
         assert!(links.update && !links.update_sheet);
-        world.app.user_id = "u2".into();
+        mark_terms_seen(&mut world.store, "1.3");
         assert!(links_after(&mut world).update_sheet);
-        world.app.user_id = "u1".into();
-        mark_terms_seen(&mut world.store, "u1", "1.3");
-        assert!(links_after(&mut world).update_sheet);
+    }
+
+    fn links_asked(world: &mut World, version: Option<&str>) -> shapes::LegalLinks {
+        let args = [exact_runner::Value::Option(version.map(|v| std::rc::Rc::new(exact_runner::Value::str(v))))];
+        let start = crate::features::auth::start(&mut world.app, &mut world.store, "legalLinks", &args);
+        let Some(Ok(Start::Flow(flow))) = start else {
+            panic!("expected a links flow")
+        };
+        let id = world.spawn_boxed(flow);
+        world.settle();
+        let Some(Reply::Answer(Ok(value))) = world.done.remove(&id) else {
+            panic!("expected links");
+        };
+        shapes::LegalLinks::from_value(&value).expect("links shape")
+    }
+
+    #[test]
+    fn a_kept_agreed_version_counts_before_the_consents_are_read() {
+        let mut world = world_answering_legal();
+        let links = links_asked(&mut world, Some("1.3"));
+        assert!(links.update && links.update_sheet);
+        assert_eq!(links.terms_of_service, url("terms/1.3"));
+        assert_eq!(links.privacy_policy, url("privacy/1.3"));
+        world.app.auth.entry.agree_to("1.4");
+        let links = links_asked(&mut world, None);
+        assert!(!links.update);
+        assert_eq!(links.terms_of_service, url("terms/1.4"));
     }
 
     #[test]

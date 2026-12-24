@@ -51,7 +51,11 @@ pub fn failed(message: &str) -> DataError {
 }
 
 fn text(args: &[Value], at: usize) -> String {
-    args.get(at).and_then(Value::as_str).unwrap_or_default().to_string()
+    let value = match args.get(at) {
+        Some(Value::Option(inner)) => inner.as_deref(),
+        other => other,
+    };
+    value.and_then(Value::as_str).unwrap_or_default().to_string()
 }
 
 fn done() -> Value {
@@ -108,11 +112,14 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
         }))),
         "termsUpdateSeen" => {
             let version = text(args, 0);
-            mark_terms_seen(store, &app.user_id, &version);
+            mark_terms_seen(store, &version);
             Some(Ok(Start::Now(shapes::Done { ok: true }.to_value())))
         }
         "legalDocuments" => flow(Box::new(Legal { language: text(args, 0) })),
-        "legalLinks" => flow(Box::new(Links::default())),
+        "legalLinks" => flow(Box::new(Links {
+            version: text(args, 0),
+            asked: false,
+        })),
         "signOut" => flow(Box::new(SignOut::default())),
         "pushRegister" => {
             let register = Register::new(&mut app.auth, subscription(args.first()));

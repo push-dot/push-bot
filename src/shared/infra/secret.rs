@@ -1,6 +1,6 @@
 use exact_runner::{Store, StoreError};
 
-use super::constants::{SESSION_SECRET, TRANSFER_NOTICE_SECRET};
+use super::constants::{SESSION_SECRET, TERMS_SEEN_SECRET, TRANSFER_NOTICE_SECRET};
 use crate::shared::api::session::{parse_session, session_json, Session};
 use crate::shared::utils::constants::AI_TRANSFER_VERSION;
 
@@ -18,6 +18,10 @@ pub fn transfer_notice_dismissed(store: &Store, user: &str) -> bool {
 
 pub fn dismiss_transfer_notice(store: &mut Store, user: &str) {
     let _ = store.set(TRANSFER_NOTICE_SECRET, &transfer_notice_mark(user));
+}
+
+pub fn forget_terms_seen(store: &mut Store) {
+    let _ = store.forget(TERMS_SEEN_SECRET);
 }
 
 #[derive(Debug, Default)]
@@ -48,6 +52,7 @@ impl Sessions {
     pub fn clear(&mut self, store: &mut Store) -> Result<(), StoreError> {
         let signing_out = !matches!(Sessions::read(store), Ok(None));
         store.forget(SESSION_SECRET)?;
+        forget_terms_seen(store);
         self.sign_in += u64::from(signing_out);
         Ok(())
     }

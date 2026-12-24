@@ -944,3 +944,29 @@ fn a_refused_early_agreement_keeps_the_old_version() {
     assert!(matches!(reply, Reply::Agreed { ok: false, .. }));
     assert_eq!(world.app.auth.entry.agreed_version(), "1.3");
 }
+
+#[test]
+fn every_way_out_forgets_the_seen_terms_sheet() {
+    let seen = || with(&[("terms-seen", "1.4")]);
+    let mut world = World::new(&seen(), router(vec![]));
+    world.run(SignOut::default());
+    assert_eq!(world.store.get("terms-seen"), None, "sign out");
+    let mut world = World::new(&seen(), router(vec![]));
+    world.run(AccountDeleted::default());
+    assert_eq!(world.store.get("terms-seen"), None, "deleted account");
+    for refresh in [
+        error_with(401, "SESSION_REPLACED", "invalid refresh token", Value::Null),
+        reply(200, json!({ "data": { "accessToken": "a2", "refreshToken": "r2", "expiresIn": 900 } })),
+    ] {
+        let mut world = World::new(
+            &seen(),
+            router(vec![
+                ("GET /me/consents", error(401, "UNAUTHORIZED")),
+                ("GET /me/bot-access", error(401, "UNAUTHORIZED")),
+                ("POST /auth/refresh", refresh),
+            ]),
+        );
+        assert_eq!(read_access(&mut world).unwrap().kind, AccessKind::SignedOut);
+        assert_eq!(world.store.get("terms-seen"), None, "unauthorized");
+    }
+}
