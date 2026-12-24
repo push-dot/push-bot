@@ -23,6 +23,7 @@ use crate::shared::infra::language::{app_language, app_text};
 use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::links::posting_links;
 use crate::shared::utils::number::js_number;
+use crate::shared::utils::text::keep_hangul_words;
 use crate::shared::utils::time::{clock_text, month_day, Zone};
 
 fn is_missing(f: &ApiFailure) -> bool {
@@ -316,7 +317,9 @@ pub fn paper(kind: &str, id: &str) -> Steps {
             Err(_) => "failed",
         };
         let notice = match &head {
-            Ok(Some(h)) if opt_text(h, "originalRemovedReason") == Some("RESIDENT_NUMBER") => catalog_text(app_language(app), "upload.originalRemoved", &[]),
+            Ok(Some(h)) if opt_text(h, "originalRemovedReason") == Some("RESIDENT_NUMBER") => {
+                keep_hangul_words(&catalog_text(app_language(app), "upload.originalRemoved", &[]))
+            }
             _ => String::new(),
         };
         original(

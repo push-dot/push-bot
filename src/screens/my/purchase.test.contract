@@ -660,8 +660,8 @@ test "the plan price stays clear of the badge (320 en largest)"
   clock data
   expect layout "plan-badge-ULTRA" bottom <= layout "plan-name-ULTRA" top within 0.5
   expect layout "plan-badge-PRO" bottom <= layout "plan-name-PRO" top within 0.5
-  expect layout "plan-price-ULTRA" left >= layout "plan-name-ULTRA" right
-  expect layout "plan-price-PRO" left >= layout "plan-name-PRO" right
+  expect layout "plan-price-ULTRA" top >= layout "plan-name-ULTRA" bottom
+  expect layout "plan-price-PRO" top >= layout "plan-name-PRO" bottom
   expect layout "plan-price-ULTRA" right <= layout "plan-card-ULTRA" right
   expect layout "plan-price-PRO" right <= layout "plan-card-PRO" right
   expect layout "plan-price-ULTRA" bottom <= layout "plan-card-ULTRA" bottom
@@ -676,8 +676,8 @@ test "the plan price stays clear of the badge (320 ko largest)"
   clock data
   expect layout "plan-badge-ULTRA" bottom <= layout "plan-name-ULTRA" top within 0.5
   expect layout "plan-badge-PRO" bottom <= layout "plan-name-PRO" top within 0.5
-  expect layout "plan-price-ULTRA" left >= layout "plan-name-ULTRA" right
-  expect layout "plan-price-PRO" left >= layout "plan-name-PRO" right
+  expect layout "plan-price-ULTRA" top >= layout "plan-name-ULTRA" bottom
+  expect layout "plan-price-PRO" top >= layout "plan-name-PRO" bottom
   expect layout "plan-price-ULTRA" right <= layout "plan-card-ULTRA" right
   expect layout "plan-price-PRO" right <= layout "plan-card-PRO" right
   expect layout "plan-price-ULTRA" bottom <= layout "plan-card-ULTRA" bottom

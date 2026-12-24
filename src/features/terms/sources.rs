@@ -58,8 +58,8 @@ fn article_shape(article: &TermsArticle) -> shapes::TermsArticle {
 fn text_of(kind: &str, doc: &Document) -> shapes::TermsText {
     let s = structure(&doc.blocks);
     shapes::TermsText {
-        title: doc.title.clone(),
-        effective: legal_subtitle(kind, &doc.effective, operator()),
+        title: whole(&doc.title),
+        effective: whole(&legal_subtitle(kind, &doc.effective, operator())),
         intro: s.intro.iter().map(block_shape).collect(),
         articles: s.articles.iter().map(article_shape).collect(),
     }
@@ -103,14 +103,14 @@ mod tests {
         let article = &doc.articles[0];
         assert_eq!(article.heading, "제1조 (목적)");
         assert!(article.blocks[0].text.contains(WORD_JOINER));
-        assert!(!doc.title.contains(WORD_JOINER));
+        assert!(doc.title.contains(WORD_JOINER));
     }
 
     #[test]
     fn the_subtitle_is_the_effective_line_for_a_business_operator() {
         assert_eq!(
             shape("privacyPolicy").effective,
-            documents().iter().find(|d| d.kind == "privacyPolicy").unwrap().effective
+            keep_hangul_words(&documents().iter().find(|d| d.kind == "privacyPolicy").unwrap().effective)
         );
     }
 }

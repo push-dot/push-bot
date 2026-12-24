@@ -50,7 +50,7 @@ test "the 마이 tab shows the account card, usage and subscription"
   expect tree missing "my-profile-public"
   expect text "my-tone" == "말투친근한 말투"
   expect text "my-access" == "권한자동"
-  expect text "my-memory-sub" == "Push가 채팅에서 메모리를 만들도록 허용해요"
+  expect text "my-memory-sub" == "Push⁠가 채⁠팅⁠에⁠서 메⁠모⁠리⁠를 만⁠들⁠도⁠록 허⁠용⁠해⁠요"
   expect text "my-theme" == "테마시스템"
   expect text "my-notifications" == "알림 설정"
   expect text "my-language" == "언어"
@@ -72,7 +72,7 @@ test "open source licenses are reachable from my and name the MPL and IJG crates
   clock settle
   clock data
   expect text "title-my-legal" == "오픈소스 라이선스"
-  expect text "terms-title" == "오픈소스 라이선스"
+  expect text "terms-title" == "오⁠픈⁠소⁠스 라⁠이⁠선⁠스"
   expect text "terms-block-1" == "jpeg-encoder 0.7.1: This software is based in part on the work of the Independent JPEG Group."
   expect text "terms-block-2" == "cssparser 0.38.0, dtoa-short 0.3.5 (MPL-2.0): https://github.com/servo/rust-cssparser https://github.com/servo/rust-cssparser/tree/main/dtoa-short"
 test "usage shows the percent, the bar and the per-Bot split"
@@ -656,7 +656,7 @@ test "legal sheets show one document each, with the business lines under the pol
   tap "my-privacy"
   clock settle
   expect text "my-notice-title" == "개인정보 처리방침"
-  expect text "terms-effective" == "시행일 2027년 1월 20일 · 버전 1.3"
+  expect text "terms-effective" == "시⁠행⁠일 2027⁠년 1⁠월 20⁠일 · 버⁠전 1.3"
   expect tree missing "terms-agree"
   expect text "terms-block-0" == "Push 서⁠비⁠스⁠의 운⁠영⁠자⁠(⁠이⁠하 \"⁠운⁠영⁠자⁠\")⁠는 「⁠개⁠인⁠정⁠보 보⁠호⁠법⁠」 제⁠30⁠조⁠에 따⁠라⁠, 이⁠용⁠자⁠의 개⁠인⁠정⁠보⁠를 어⁠떻⁠게 처⁠리⁠하⁠고 보⁠호⁠하⁠는⁠지⁠와 이⁠용⁠자⁠가 권⁠리⁠를 어⁠떻⁠게 행⁠사⁠하⁠는⁠지 알⁠리⁠려⁠고 이 처⁠리⁠방⁠침⁠을 공⁠개⁠합⁠니⁠다⁠. 이 처⁠리⁠방⁠침⁠에⁠서 쓰⁠는 \"⁠이⁠용⁠자⁠\", \"⁠서⁠비⁠스⁠\", \"Bot\" 같⁠은 말⁠의 뜻⁠은 서⁠비⁠스 이⁠용⁠약⁠관⁠과 같⁠습⁠니⁠다⁠."
   expect text "legal-business" == "사업자 정보상호 데브씨와이준대표자 채영준사업자등록번호 488-29-02010통신판매업 신고번호 제2026-서울강서-3512호주소 서울특별시 강서구 초록마을로 9-8 401호대표전화 010-5913-6475이메일 support@push.devcyjoon.tech호스팅서비스 제공자 Cloudflare, Inc., HOSTINGER PTE LTD"
@@ -666,7 +666,7 @@ test "legal sheets show one document each, with the business lines under the pol
   tap "my-terms"
   clock settle
   expect text "my-notice-title" == "서비스 이용약관"
-  expect text "terms-effective" == "시행일 2027년 1월 20일 · 버전 1.3"
+  expect text "terms-effective" == "시⁠행⁠일 2027⁠년 1⁠월 20⁠일 · 버⁠전 1.3"
   expect text "terms-article-0" == "제1조 (목적)"
   expect tree has "legal-business"
   tap "my-notice-close"
@@ -797,12 +797,12 @@ test "home: turning memory off asks first and sends only the flag"
   answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"conversationMemory":true,"memoryCoversSaved":true,"memoryConsentVersion":"2.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
   tap "tab-my"
   clock data
-  expect text "my-memory-sub" == "Bot이 대화한 내용을 기억하고 다음 답변에 써요."
+  expect text "my-memory-sub" == "Bot⁠이 대⁠화⁠한 내⁠용⁠을 기⁠억⁠하⁠고 다⁠음 답⁠변⁠에 써⁠요⁠."
   type "my-memory" "false"
   clock settle
   expect open "memory-off-dialog"
-  expect text "memory-off-title" == "메모리를 끌까요?"
-  expect text "memory-off-body" == "지난 대화를 찾아보던 대화 기억은 바로 지워지고 되돌릴 수 없어요. Bot이 저장한 기억은 지울 때까지 남지만 답변에 쓰지 않아요. 대화는 그대로 있어요."
+  expect text "memory-off-title" == "메⁠모⁠리⁠를 끌⁠까⁠요⁠?"
+  expect text "memory-off-body" == "지⁠난 대⁠화⁠를 찾⁠아⁠보⁠던 대⁠화 기⁠억⁠은 바⁠로 지⁠워⁠지⁠고 되⁠돌⁠릴 수 없⁠어⁠요⁠. Bot⁠이 저⁠장⁠한 기⁠억⁠은 지⁠울 때⁠까⁠지 남⁠지⁠만 답⁠변⁠에 쓰⁠지 않⁠아⁠요⁠. 대⁠화⁠는 그⁠대⁠로 있⁠어⁠요⁠."
   expect sent meSetConversationMemory times == 0
   answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"conversationMemory":false,"memoryCoversSaved":true,"memoryConsentVersion":"2.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
   tap "memory-off-confirm"
@@ -810,21 +810,21 @@ test "home: turning memory off asks first and sends only the flag"
   clock settle
   expect sent meSetConversationMemory.0 == false
   expect sent meSetConversationMemory.1 == ""
-  expect text "my-memory-sub" == "새로 기억하지 않아요. 저장된 기억은 직접 지울 때까지 남아 있어요."
+  expect text "my-memory-sub" == "새⁠로 기⁠억⁠하⁠지 않⁠아⁠요⁠. 저⁠장⁠된 기⁠억⁠은 직⁠접 지⁠울 때⁠까⁠지 남⁠아 있⁠어⁠요⁠."
 test "home: turning memory on shows the full text and sends its version"
   locale "ko-KR"
   answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"conversationMemory":false,"memoryCoversSaved":true,"memoryConsentVersion":"2.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
   tap "tab-my"
   clock data
-  expect text "my-memory-sub" == "새로 기억하지 않아요. 저장된 기억은 직접 지울 때까지 남아 있어요."
+  expect text "my-memory-sub" == "새⁠로 기⁠억⁠하⁠지 않⁠아⁠요⁠. 저⁠장⁠된 기⁠억⁠은 직⁠접 지⁠울 때⁠까⁠지 남⁠아 있⁠어⁠요⁠."
   type "my-memory" "true"
   clock settle
   expect open "memory-on-dialog"
-  expect text "memory-on-title" == "메모리를 켤까요?"
-  expect text "memory-on-body-1" == "Bot과 나눈 대화를 저장해 두고, 다음 답변에 필요한 내용을 찾아 써요."
-  expect text "memory-on-body-2" == "저장하는 정보: 대화 내용과 검색에 쓰는 숫자 값, Bot이 기억한 내용"
-  expect text "memory-on-body-3" == "보관 기간: 대화 기억은 저장한 날부터 365일이에요. 메모리를 끄거나 그 대화를 지우면 바로 지워요. Bot이 기억한 내용은 직접 지울 때까지 남아요."
-  expect text "memory-on-body-4" == "켜지 않아도 Bot을 그대로 쓸 수 있어요."
+  expect text "memory-on-title" == "메⁠모⁠리⁠를 켤⁠까⁠요⁠?"
+  expect text "memory-on-body-1" == "Bot⁠과 나⁠눈 대⁠화⁠를 저⁠장⁠해 두⁠고⁠, 다⁠음 답⁠변⁠에 필⁠요⁠한 내⁠용⁠을 찾⁠아 써⁠요⁠."
+  expect text "memory-on-body-2" == "저⁠장⁠하⁠는 정⁠보⁠: 대⁠화 내⁠용⁠과 검⁠색⁠에 쓰⁠는 숫⁠자 값⁠, Bot⁠이 기⁠억⁠한 내⁠용"
+  expect text "memory-on-body-3" == "보⁠관 기⁠간⁠: 대⁠화 기⁠억⁠은 저⁠장⁠한 날⁠부⁠터 365⁠일⁠이⁠에⁠요⁠. 메⁠모⁠리⁠를 끄⁠거⁠나 그 대⁠화⁠를 지⁠우⁠면 바⁠로 지⁠워⁠요⁠. Bot⁠이 기⁠억⁠한 내⁠용⁠은 직⁠접 지⁠울 때⁠까⁠지 남⁠아⁠요⁠."
+  expect text "memory-on-body-4" == "켜⁠지 않⁠아⁠도 Bot⁠을 그⁠대⁠로 쓸 수 있⁠어⁠요⁠."
   expect sent meSetConversationMemory times == 0
   answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"conversationMemory":true,"memoryCoversSaved":true,"memoryConsentVersion":"2.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
   tap "memory-on-confirm"
@@ -832,24 +832,24 @@ test "home: turning memory on shows the full text and sends its version"
   clock settle
   expect sent meSetConversationMemory.0 == true
   expect sent meSetConversationMemory.1 == "2.0"
-  expect text "my-memory-sub" == "Bot이 대화한 내용을 기억하고 다음 답변에 써요."
+  expect text "my-memory-sub" == "Bot⁠이 대⁠화⁠한 내⁠용⁠을 기⁠억⁠하⁠고 다⁠음 답⁠변⁠에 써⁠요⁠."
 test "home: without saved memories the shorter text is shown and 1.1 is sent"
   locale "ko-KR"
   answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"conversationMemory":false,"memoryCoversSaved":false,"memoryConsentVersion":"1.1","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
   tap "tab-my"
   clock data
-  expect text "my-memory-sub" == "Push가 채팅에서 메모리를 만들도록 허용해요"
+  expect text "my-memory-sub" == "Push⁠가 채⁠팅⁠에⁠서 메⁠모⁠리⁠를 만⁠들⁠도⁠록 허⁠용⁠해⁠요"
   type "my-memory" "true"
   clock settle
-  expect text "memory-on-body-2" == "저장하는 정보: 대화 내용과 검색에 쓰는 숫자 값"
-  expect text "memory-on-body-3" == "보관 기간: 대화 기억은 저장한 날부터 365일이에요. 메모리를 끄거나 그 대화를 지우면 바로 지워요."
+  expect text "memory-on-body-2" == "저⁠장⁠하⁠는 정⁠보⁠: 대⁠화 내⁠용⁠과 검⁠색⁠에 쓰⁠는 숫⁠자 값"
+  expect text "memory-on-body-3" == "보⁠관 기⁠간⁠: 대⁠화 기⁠억⁠은 저⁠장⁠한 날⁠부⁠터 365⁠일⁠이⁠에⁠요⁠. 메⁠모⁠리⁠를 끄⁠거⁠나 그 대⁠화⁠를 지⁠우⁠면 바⁠로 지⁠워⁠요⁠."
   answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"conversationMemory":true,"memoryCoversSaved":false,"memoryConsentVersion":"1.1","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
   tap "memory-on-confirm"
   clock data
   clock settle
   expect sent meSetConversationMemory.0 == true
   expect sent meSetConversationMemory.1 == "1.1"
-  expect text "my-memory-sub" == "Push가 채팅에서 메모리를 만들도록 허용해요"
+  expect text "my-memory-sub" == "Push⁠가 채⁠팅⁠에⁠서 메⁠모⁠리⁠를 만⁠들⁠도⁠록 허⁠용⁠해⁠요"
 test "home: a missing consent version sends no version"
   locale "ko-KR"
   answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"conversationMemory":false,"memoryCoversSaved":false,"memoryConsentVersion":"","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
@@ -857,7 +857,7 @@ test "home: a missing consent version sends no version"
   clock data
   type "my-memory" "true"
   clock settle
-  expect text "memory-on-body-2" == "저장하는 정보: 대화 내용과 검색에 쓰는 숫자 값"
+  expect text "memory-on-body-2" == "저⁠장⁠하⁠는 정⁠보⁠: 대⁠화 내⁠용⁠과 검⁠색⁠에 쓰⁠는 숫⁠자 값"
   answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"conversationMemory":true,"memoryCoversSaved":false,"memoryConsentVersion":"","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
   tap "memory-on-confirm"
   clock data
@@ -971,7 +971,7 @@ test "home: a failed memory switch keeps the old state and shows the error"
   tap "memory-on-confirm"
   clock data
   expect text "toast" == "동의를 바꾸지 못했어요"
-  expect text "my-memory-sub" == "Push가 채팅에서 메모리를 만들도록 허용해요"
+  expect text "my-memory-sub" == "Push⁠가 채⁠팅⁠에⁠서 메⁠모⁠리⁠를 만⁠들⁠도⁠록 허⁠용⁠해⁠요"
   expect sent meSetConversationMemory.0 == true
   expect sent meSetConversationMemory.1 == "1.1"
 test "home: a version the app did not show does not switch memory on"
@@ -985,7 +985,7 @@ test "home: a version the app did not show does not switch memory on"
   clock data
   expect sent meSetConversationMemory times == 0
   expect text "toast" == "동의를 바꾸지 못했어요"
-  expect text "my-memory-sub" == "새로 기억하지 않아요. 저장된 기억은 직접 지울 때까지 남아 있어요."
+  expect text "my-memory-sub" == "새⁠로 기⁠억⁠하⁠지 않⁠아⁠요⁠. 저⁠장⁠된 기⁠억⁠은 직⁠접 지⁠울 때⁠까⁠지 남⁠아 있⁠어⁠요⁠."
 test "home: a consent version for another text does not switch memory on"
   locale "ko-KR"
   answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"conversationMemory":false,"memoryCoversSaved":true,"memoryConsentVersion":"1.1","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
@@ -1302,7 +1302,7 @@ test "the paid terms row is a link, and the direct route still lists the payment
   clock settle
   clock data
   expect text "title-my-legal" == "유료 서비스 이용약관"
-  expect text "terms-effective" == "시행일 2027년 1월 20일 · 버전 1.3"
+  expect text "terms-effective" == "시⁠행⁠일 2027⁠년 1⁠월 20⁠일 · 버⁠전 1.3"
   expect text "terms-article-0" == "제1조 (목적과 적용)"
   expect tree has "legal-business"
   expect tree missing "paid-terms-0"
@@ -2101,7 +2101,7 @@ test "account: a 1.0 agreement link opens the 2.0 notice with the agree button"
   clock settle
   expect open "ai-transfer-agree-dialog"
   expect tree has "consent-agree"
-  expect text "consent-updated" == "정보를 받는 회사와 하는 일이 바뀌어서 다시 알려 드려요."
+  expect text "consent-updated" == "정⁠보⁠를 받⁠는 회⁠사⁠와 하⁠는 일⁠이 바⁠뀌⁠어⁠서 다⁠시 알⁠려 드⁠려⁠요⁠."
 
 test "account: the AI transfer confirmation is in English and cancel sends nothing"
   locale "en-US"
@@ -2188,7 +2188,7 @@ test "home: a failed memory switch keeps the rows when the reads fail too"
   answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"conversationMemory":true,"memoryCoversSaved":true,"memoryConsentVersion":"2.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
   tap "tab-my"
   clock data
-  expect text "my-memory-sub" == "Bot이 대화한 내용을 기억하고 다음 답변에 써요."
+  expect text "my-memory-sub" == "Bot⁠이 대⁠화⁠한 내⁠용⁠을 기⁠억⁠하⁠고 다⁠음 답⁠변⁠에 써⁠요⁠."
   fail source meHome
   fail source meSettings
   answer source meSetConversationMemory with {"ok": false, "error": "동의를 바꾸지 못했어요"}
@@ -2200,7 +2200,7 @@ test "home: a failed memory switch keeps the rows when the reads fail too"
   expect text "toast" == "동의를 바꾸지 못했어요"
   expect tree has "my-account"
   expect tree has "my-memory"
-  expect text "my-memory-sub" == "Bot이 대화한 내용을 기억하고 다음 답변에 써요."
+  expect text "my-memory-sub" == "Bot⁠이 대⁠화⁠한 내⁠용⁠을 기⁠억⁠하⁠고 다⁠음 답⁠변⁠에 써⁠요⁠."
   expect tree missing "home-error"
 
 test "home: rows come back after failed reads when the reads recover"

@@ -491,7 +491,7 @@ test "a file whose original was removed shows the notice on its row"
   clock +10
   clock data
   clock settle
-  expect text "material-notice-file-f1" == "주민등록번호가 있어서 원본 파일을 지웠어요. 번호를 가린 파일을 다시 올려 주세요."
+  expect text "material-notice-file-f1" == "주⁠민⁠등⁠록⁠번⁠호⁠가 있⁠어⁠서 원⁠본 파⁠일⁠을 지⁠웠⁠어⁠요⁠. 번⁠호⁠를 가⁠린 파⁠일⁠을 다⁠시 올⁠려 주⁠세⁠요⁠."
 
 test "a removed original's row notice is English on an English device"
   locale "en-US"

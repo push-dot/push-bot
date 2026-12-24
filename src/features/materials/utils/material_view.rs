@@ -6,6 +6,7 @@ use crate::shared::api::contract::{
 use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::names::{display_name, has_batchim};
 use crate::shared::utils::number::{js_round, to_fixed};
+use crate::shared::utils::text::keep_hangul_words;
 use crate::shared::utils::time::{clock_text, month_day, Local};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -339,7 +340,7 @@ fn original_removed_notice(language: &str, m: &Material) -> String {
         Material::File {
             original_removed_reason: Some(reason),
             ..
-        } if reason == "RESIDENT_NUMBER" => catalog_text(language, "upload.originalRemoved", &[]),
+        } if reason == "RESIDENT_NUMBER" => keep_hangul_words(&catalog_text(language, "upload.originalRemoved", &[])),
         _ => String::new(),
     }
 }

@@ -322,10 +322,10 @@ component SignedOutScreen
             button press=leave appearance="none" aria-label=t("common.back") testId="terms-back" width=44 height=44 border-radius=22 display="flex" align-items="center" justify-content="center" backgroundMaterial="glass"
               image "symbol:back" font-size="1.375rem"
         column flex=1 min-height=0 padding="12px 24px 0"
-          text t("auth.terms.title") role="heading" aria-level=1 class=h1 font-size="1.5rem" letter-spacing=-0.72 line-height="2rem" testId="title-terms"
+          text keepWords(t("auth.terms.title")) role="heading" aria-level=1 class=h1 font-size="1.5rem" letter-spacing=-0.72 line-height="2rem" testId="title-terms"
           text keepWords(t("auth.terms.subtitle")) class=b2 color="push.t2" margin-top=8
           if legalOk
-            text t("auth.terms.effective", date=legal.dateText, version=legal.version) class=c1 color="push.t3" margin-top=8 testId="terms-version"
+            text keepWords(t("auth.terms.effective", date=legal.dateText, version=legal.version)) class=c1 color="push.t3" margin-top=8 testId="terms-version"
           else if legalFailed
             text bundled.effective class=c1 color="push.t3" margin-top=8 testId="terms-version"
           if legalFailed

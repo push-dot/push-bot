@@ -2,6 +2,7 @@ use crate::features::materials::*;
 use crate::shared::api::contract::{
     BotColor, BotKind, BotRef, LinkKind, Material, MaterialCounts, MaterialDetail, MaterialKind, MaterialSection, MaterialsPage, MaterialsSectionPage, Origin,
 };
+use crate::shared::utils::text::keep_hangul_words;
 use crate::shared::utils::time::{Local, Zone};
 
 #[test]
@@ -484,7 +485,10 @@ fn a_removed_original_marks_its_row_in_both_languages_and_nothing_else() {
     let page_of = |items| page(vec![items, vec![], vec![]]);
     let ko = materials_view("ko", &page_of(vec![removed.clone()]), ALL, "", &now());
     let row = ko.rows.iter().find(|r| r.id == "f1").expect("the file row");
-    assert_eq!(row.notice, "주민등록번호가 있어서 원본 파일을 지웠어요. 번호를 가린 파일을 다시 올려 주세요.");
+    assert_eq!(
+        row.notice,
+        keep_hangul_words("주민등록번호가 있어서 원본 파일을 지웠어요. 번호를 가린 파일을 다시 올려 주세요.")
+    );
     let en = materials_view("en", &page_of(vec![removed]), ALL, "", &now());
     assert_eq!(
         en.rows.iter().find(|r| r.id == "f1").expect("the file row").notice,

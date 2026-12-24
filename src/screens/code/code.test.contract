@@ -365,8 +365,8 @@ test "a new Code session waits for the AI transfer notice and creates once after
   expect open "code-consent-dialog"
   expect tree has "consent-code"
   expect tree has "consent-gmail"
-  expect text "consent-code-data" == "보내는 항목: 요청, 고른 저장소의 코드, 첨부한 파일과 이미지"
-  expect text "consent-gmail-data" == "보내는 항목: 메일 메타데이터(보낸 사람, 제목, 본문 일부, 받은 시각)"
+  expect text "consent-code-data" == "보⁠내⁠는 항⁠목⁠: 요⁠청⁠, 고⁠른 저⁠장⁠소⁠의 코⁠드⁠, 첨⁠부⁠한 파⁠일⁠과 이⁠미⁠지"
+  expect text "consent-gmail-data" == "보⁠내⁠는 항⁠목⁠: 메⁠일 메⁠타⁠데⁠이⁠터⁠(⁠보⁠낸 사⁠람⁠, 제⁠목⁠, 본⁠문 일⁠부⁠, 받⁠은 시⁠각⁠)"
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST times == 0
   tap "consent-agree"
   clock data
@@ -429,7 +429,7 @@ test "a Code create refused for the transfer update opens the notice, keeps the 
   clock +600
   clock settle
   expect tree has "consent-gate"
-  expect text "gate-consent-updated" == "정보를 받는 회사와 하는 일이 바뀌어서 다시 알려 드려요."
+  expect text "gate-consent-updated" == "정⁠보⁠를 받⁠는 회⁠사⁠와 하⁠는 일⁠이 바⁠뀌⁠어⁠서 다⁠시 알⁠려 드⁠려⁠요⁠."
   expect text "composer" == "안녕"
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST times == 1
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST with 201 {"data": {"id": "s1", "title": "안녕", "status": "running"}}
@@ -1600,7 +1600,7 @@ test "an unsupported upload shows its error on the chip"
   pick "code-attach-file-input" "fixtures/hello.txt"
   clock settle
   clock data
-  expect text "code-staged-error-hello.txt" == "hello.txt: 올릴 수 없는 파일이에요 PNG, JPG, GIF, WEBP, PDF, 텍스트 파일만 올릴 수 있어요."
+  expect text "code-staged-error-hello.txt" == "hello.txt: 올릴 수 없는 파일이에요. PNG, JPG, GIF, WEBP, PDF, 텍스트 파일만 올릴 수 있어요."
   expect tree has "code-staged-hello.txt"
 
 test "an unreadable upload shows its error on the chip and a second pick works"
@@ -1615,7 +1615,7 @@ test "an unreadable upload shows its error on the chip and a second pick works"
   pick "code-attach-file-input" "fixtures/hello.txt"
   clock settle
   clock data
-  expect text "code-staged-error-hello.txt" == "hello.txt: 글자를 읽을 수 없는 파일이에요 글자를 선택할 수 있는 PDF나 텍스트 파일로 올려 주세요."
+  expect text "code-staged-error-hello.txt" == "hello.txt: 글자를 읽을 수 없는 파일이에요. 글자를 선택할 수 있는 PDF나 텍스트 파일로 올려 주세요."
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/attachments" method POST with 201 {"data": {"id": "att-1", "name": "hello.txt", "mediaType": "text/plain", "kind": "text", "sizeBytes": 17, "createdAt": "2026-12-16T00:00:00Z"}}
   tap "composer-attach"
   clock settle
@@ -1637,7 +1637,7 @@ test "a too-large upload shows its error on the chip"
   pick "code-attach-file-input" "fixtures/hello.txt"
   clock settle
   clock data
-  expect text "code-staged-error-hello.txt" == "hello.txt: 10MB까지 올릴 수 있어요 크기를 줄여서 다시 올려 주세요."
+  expect text "code-staged-error-hello.txt" == "hello.txt: 10MB까지 올릴 수 있어요. 크기를 줄여서 다시 올려 주세요."
 
 test "an upload quota shows its error on the chip"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -1650,7 +1650,7 @@ test "an upload quota shows its error on the chip"
   pick "code-attach-file-input" "fixtures/hello.txt"
   clock settle
   clock data
-  expect text "code-staged-error-hello.txt" == "hello.txt: 파일을 더 올릴 수 없어요 올릴 수 있는 파일 수나 용량을 다 썼어요."
+  expect text "code-staged-error-hello.txt" == "hello.txt: 파일을 더 올릴 수 없어요. 올릴 수 있는 파일 수나 용량을 다 썼어요."
 
 test "an empty upload shows its error on the chip"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -1663,7 +1663,7 @@ test "an empty upload shows its error on the chip"
   pick "code-attach-file-input" "fixtures/hello.txt"
   clock settle
   clock data
-  expect text "code-staged-error-hello.txt" == "hello.txt: 파일을 올리지 못했어요 파일을 다시 골라 주세요."
+  expect text "code-staged-error-hello.txt" == "hello.txt: 파일을 올리지 못했어요. 파일을 다시 골라 주세요."
 
 test "an action GITHUB_PERMISSION_REQUIRED error keeps the buttons"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -2735,7 +2735,7 @@ test "an unreadable upload wraps its second sentence at 320 with the largest tex
   type "root" "/code/new"
   clock data
   clock settle
-  expect text "code-staged-error-hello.txt" == "hello.txt: 글자를 읽을 수 없는 파일이에요 글자를 선택할 수 있는 PDF나 텍스트 파일로 올려 주세요."
+  expect text "code-staged-error-hello.txt" == "hello.txt: 글자를 읽을 수 없는 파일이에요. 글자를 선택할 수 있는 PDF나 텍스트 파일로 올려 주세요."
   expect tree has "code-staged-hello.txt"
   expect tree has "code-unstage-hello.txt"
   expect layout "code-staged-error-hello.txt" height >= 80

@@ -20,8 +20,8 @@ test "a version 1.0 user sees the updated notice once, can close it, keep using 
   clock +1
   clock +400
   clock data
-  expect text "consent-title" == "Bot이 내 정보를 해외 AI 회사로 보내요"
-  expect text "consent-updated" == "정보를 받는 회사와 하는 일이 바뀌어서 다시 알려 드려요."
+  expect text "consent-title" == "Bot⁠이 내 정⁠보⁠를 해⁠외 AI 회⁠사⁠로 보⁠내⁠요"
+  expect text "consent-updated" == "정⁠보⁠를 받⁠는 회⁠사⁠와 하⁠는 일⁠이 바⁠뀌⁠어⁠서 다⁠시 알⁠려 드⁠려⁠요⁠."
   expect tree has "consent-recipients"
   tap "consent-decline"
   clock data
