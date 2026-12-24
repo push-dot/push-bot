@@ -1,36 +1,19 @@
 use exact_runner::Store;
-use serde_json::json;
-use unicode_normalization::UnicodeNormalization;
 
 use super::owned::ChatFlow;
 use crate::app::flow::{Got, Next, Reply};
 use crate::app::App;
-use crate::features::files::{
-    is_pdf, joined_text, native_json, native_op, refusal_of, scan_page_count, upload_name, Picked, ScannedUpload, UploadPurpose, MAX_DEVICE_TEXT_CHARS,
-    MAX_SCAN_PAGES, SOURCE_UPLOAD_KIND,
-};
+use crate::features::files::{refusal_of, Picked, Read, ScanReader, ScannedUpload, UploadPurpose};
 use crate::features::materials::Staged;
 use crate::shapes::{self, ContractValue};
 use crate::shared::infra::language::app_language;
 use crate::shared::utils::catalog::catalog_text;
-use crate::shared::utils::resident_number::mask_resident_numbers;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum AttachStep {
-    Start,
-    Info,
-    Scan,
-    Write,
-}
 
 pub struct Attach {
     bot: String,
     picked: Picked,
     id: String,
-    step: AttachStep,
-    found: bool,
-    page_count: usize,
-    text: String,
+    reader: Option<ScanReader>,
 }
 
 impl Attach {
@@ -39,10 +22,7 @@ impl Attach {
             bot,
             picked,
             id: String::new(),
-            step: AttachStep::Start,
-            found: false,
-            page_count: 1,
-            text: String::new(),
+            reader: None,
         }
     }
 
@@ -116,7 +96,7 @@ impl Attach {
         );
     }
 
-    fn stage_scan(&self, app: &mut App, body_path: String, content_type: String) {
+    fn stage_scan(&self, app: &mut App, scan: ScannedUpload) {
         app.library().stage.stage(
             &self.bot,
             Staged {
@@ -124,7 +104,7 @@ impl Attach {
                 id: "file".into(),
                 title: self.picked.name.clone(),
                 file: Some(self.picked.clone()),
-                scan: Some(ScannedUpload { body_path, content_type }),
+                scan: Some(scan),
             },
         );
     }
@@ -136,120 +116,28 @@ impl ChatFlow for Attach {
     }
 
     fn step(&mut self, app: &mut App, _store: &mut Store, now: f64, got: Got) -> Next {
-        match self.step {
-            AttachStep::Start => {
-                self.id = app.library().files.next_id(now);
-                if let Some(refusal) = refusal_of(app_language(app), &self.picked, UploadPurpose::Chat) {
-                    return self.answer(false, refusal.title, refusal.body, String::new());
-                }
-                if is_pdf(&self.picked) {
-                    self.step = AttachStep::Info;
-                    return Next::Need(native_op(json!({
-                        "op": "pdfText",
-                        "path": self.picked.path,
-                        "id": self.id,
-                    })));
-                }
+        if self.reader.is_none() {
+            self.id = app.library().files.next_id(now);
+            if let Some(refusal) = refusal_of(app_language(app), &self.picked, UploadPurpose::Chat) {
+                return self.answer(false, refusal.title, refusal.body, String::new());
+            }
+        }
+        let reader = self.reader.get_or_insert_with(|| ScanReader::new(self.picked.clone(), self.id.clone()));
+        match reader.step(now, got) {
+            Read::Need(need) => Next::Need(need),
+            Read::Raw => {
                 self.stage_raw(app);
                 self.answer(true, String::new(), String::new(), String::new())
             }
-            AttachStep::Info => {
-                let Some(value) = native_json(got) else {
-                    self.stage_raw(app);
-                    return self.answer(true, String::new(), String::new(), String::new());
-                };
-                if value.get("ok").and_then(serde_json::Value::as_bool) != Some(true) {
-                    return match value.get("error").and_then(serde_json::Value::as_str) {
-                        Some("cancelled") => self.cancelled(),
-                        _ => self.unreadable(app),
-                    };
-                }
-                let Some(pages) = value.get("pages").and_then(serde_json::Value::as_array) else {
-                    return self.unreadable(app);
-                };
-                let candidates = scan_page_count(pages);
-                if candidates > MAX_SCAN_PAGES {
-                    return self.page_limit(app, candidates);
-                }
-                if candidates == 0 {
-                    self.stage_raw(app);
-                    return self.answer(true, String::new(), String::new(), String::new());
-                }
-                self.page_count = candidates;
-                self.step = AttachStep::Scan;
-                Next::Need(native_op(json!({
-                    "op": "readScan",
-                    "path": self.picked.path,
-                    "id": self.id,
-                })))
-            }
-            AttachStep::Scan => {
-                let Some(value) = native_json(got) else {
-                    self.stage_raw(app);
-                    return self.answer(true, String::new(), String::new(), String::new());
-                };
-                if value.get("ok").and_then(serde_json::Value::as_bool) != Some(true) {
-                    return match value.get("error").and_then(serde_json::Value::as_str) {
-                        Some("pageLimit") => {
-                            let count = value.get("candidates").and_then(serde_json::Value::as_u64).unwrap_or(21) as usize;
-                            self.page_limit(app, count)
-                        }
-                        Some("cancelled") => self.cancelled(),
-                        _ => self.unreadable(app),
-                    };
-                }
-                if value.get("scan").and_then(serde_json::Value::as_bool) != Some(true) {
-                    self.stage_raw(app);
-                    return self.answer(true, String::new(), String::new(), String::new());
-                }
-                let Some(pages) = value.get("pages").and_then(serde_json::Value::as_array) else {
-                    return self.unreadable(app);
-                };
-                let text = joined_text(pages);
-                if text.chars().count() > MAX_DEVICE_TEXT_CHARS {
-                    return self.too_long(app);
-                }
-                let masked = mask_resident_numbers(&text, now);
-                self.found = masked.found;
-                self.text = masked.text;
-                self.page_count = scan_page_count(pages).max(1);
-                self.step = AttachStep::Write;
-                let name = upload_name(&self.picked.name.nfc().collect::<String>());
-                let mut body = json!({
-                    "op": "writeUpload",
-                    "id": self.id,
-                    "kind": SOURCE_UPLOAD_KIND,
-                    "fileName": name,
-                    "text": self.text,
-                    "textSource": "DEVICE",
-                    "residentNumberFound": if self.found { "true" } else { "false" },
-                    "pageCount": self.page_count,
-                });
-                if !self.found {
-                    body["filePath"] = json!(self.picked.path);
-                }
-                Next::Need(native_op(body))
-            }
-            AttachStep::Write => {
-                let Some(value) = native_json(got) else {
-                    return self.write_failed(app);
-                };
-                if value.get("ok").and_then(serde_json::Value::as_bool) != Some(true) {
-                    return match value.get("error").and_then(serde_json::Value::as_str) {
-                        Some("cancelled") => self.cancelled(),
-                        Some("write") => self.write_failed(app),
-                        _ => self.unreadable(app),
-                    };
-                }
-                let (Some(path), Some(content_type)) = (
-                    value.get("path").and_then(serde_json::Value::as_str),
-                    value.get("contentType").and_then(serde_json::Value::as_str),
-                ) else {
-                    return self.write_failed(app);
-                };
-                self.stage_scan(app, path.to_string(), content_type.to_string());
+            Read::Body(scan) => {
+                self.stage_scan(app, scan);
                 self.answer(true, String::new(), String::new(), String::new())
             }
+            Read::PageLimit(count) => self.page_limit(app, count),
+            Read::TooLong => self.too_long(app),
+            Read::Unreadable => self.unreadable(app),
+            Read::Cancelled => self.cancelled(),
+            Read::WriteFailed => self.write_failed(app),
         }
     }
 }

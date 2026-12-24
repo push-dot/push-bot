@@ -725,3 +725,32 @@ fn a_refused_body_file_asks_to_try_again_and_a_lost_network_names_the_network() 
         );
     }
 }
+
+#[test]
+fn a_written_answer_without_a_path_is_a_write_failure_in_the_library() {
+    let (mut w, seen) = world(|_| reply(201, json!({ "data": { "id": "s1" } })));
+    w.native = Box::new(|r| {
+        let call: Json = serde_json::from_slice(&r.body).unwrap_or_default();
+        match call["op"].as_str().unwrap_or_default() {
+            "pdfText" => Some(native_reply(json!({
+                "ok": true,
+                "pageCount": 1,
+                "pages": [{"index": 0, "chars": 0, "picture": true}],
+            }))),
+            "readScan" => Some(native_reply(json!({
+                "ok": true,
+                "scan": true,
+                "pageCount": 1,
+                "pages": [{"index": 0, "chars": 0, "picture": true, "scanned": true, "blank": false, "text": "회의록"}],
+            }))),
+            "writeUpload" => Some(native_reply(json!({"ok": true}))),
+            other => panic!("unexpected native op {other}"),
+        }
+    });
+    let up = upload_unmocked(&mut w, "material", "scan.pdf", "application/pdf", 3.0);
+    assert_eq!(
+        (up.ok, up.error_title.as_str(), up.error_body.as_str()),
+        (false, "파일을 올리지 못했어요", "다시 시도해 주세요.")
+    );
+    assert!(seen.borrow().is_empty());
+}
