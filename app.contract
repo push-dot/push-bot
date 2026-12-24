@@ -37,10 +37,6 @@ enum AccessKind
   "waiting"
   "admitted"
 
-fn isModalRoute(route: string): bool = isCrashReport(route) or isBotsSheet(route) or isChatSheet(route) or isMaterialsSheet(route) or isMySheet(route) or isCodeSheet(route)
-
-fn sheetScheme(route: string, dark: bool): string = isModalRoute(route) ? (dark ? "dark" : "light") : "normal"
-
 shape Opened
   path: string
 
@@ -600,7 +596,7 @@ component PushBot
             for t in nav.tabs key=t.name
               column role="tabpanel" id=`panel-${t.name}` position="absolute" inset=0
                 for e in t.stack key=e.id
-                  column navigationKey=`${e.id}` navigationPresentation=(isModalRoute(e.name) ? "modal" : "push") color-scheme=sheetScheme(e.name, darkLook) navigationSizing="page" navigationBar=(((e.name == "bots" or e.name == "materials") and searching) ? "none" : (e.name == "bots" or e.name == "chat" ? "transparent" : (e.name == "notfound" or (e.name == "connectionConsent" and not isConnectionService(e.params.service))) ? "none" : "auto")) navigationDetent=(isCrashReport(e.name) ? "fit-content" : ownsMaterials(e.name) ? materialsDetent(e.name) : ownsChat(e.name) ? chatDetent(e.name, e.params.qs) : ownsMy(e.name) ? myDetent(e.name) : ownsCode(e.name) ? codeDetent(e.name) : botsDetent(e.name)) navigationGrabber="visible" position="absolute" inset=0 display="flex" flex-direction="column"
+                  column navigationKey=`${e.id}` navigationPresentation=(isCrashReport(e.name) or isBotsSheet(e.name) or isChatSheet(e.name) or isMaterialsSheet(e.name) or isMySheet(e.name) or isCodeSheet(e.name) ? "modal" : "push") navigationSizing="page" navigationBar=(((e.name == "bots" or e.name == "materials") and searching) ? "none" : (e.name == "bots" or e.name == "chat" ? "transparent" : (e.name == "notfound" or (e.name == "connectionConsent" and not isConnectionService(e.params.service))) ? "none" : "auto")) navigationDetent=(isCrashReport(e.name) ? "fit-content" : ownsMaterials(e.name) ? materialsDetent(e.name) : ownsChat(e.name) ? chatDetent(e.name, e.params.qs) : ownsMy(e.name) ? myDetent(e.name) : ownsCode(e.name) ? codeDetent(e.name) : botsDetent(e.name)) navigationGrabber="visible" position="absolute" inset=0 display="flex" flex-direction="column"
                     if e.name == "materials" and not searching
                       MaterialsHeader()
                     else if e.name == "bots" and not searching
