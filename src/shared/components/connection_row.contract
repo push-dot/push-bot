@@ -1,0 +1,46 @@
+use b1, c1, h3 from "../../theme/tokens.contract"
+use keepWords from "./text.contract"
+
+shape ConnectionPill
+  label: string
+  tone: string
+
+shape ConnectionRow
+  key: string
+  name: string
+  description: string
+  line: string
+  lineId: string
+  label: string
+  tone: string
+  pillId: string
+  busy: bool
+
+fn connectionKind(failed: bool, consentOld: bool, consentNeeded: bool, busy: bool, reauth: bool, partial: bool, importFailed: bool, unknown: bool, connected: bool): string = failed ? "failed" : consentOld ? "consentOld" : consentNeeded ? "consentNeeded" : busy ? "busy" : reauth ? "reauth" : partial ? "partial" : importFailed ? "importFailed" : unknown ? "unknown" : connected ? "connected" : "off"
+
+fn connectedPill(): ConnectionPill = ConnectionPill(label=t("common.connected"), tone="dim")
+
+fn connectionPill(kind: string, connected: bool): ConnectionPill = kind == "failed" or kind == "importFailed" ? ConnectionPill(label=t("common.retry"), tone="plain") : kind == "consentOld" ? (connected ? connectedPill() : ConnectionPill(label="", tone="plain")) : kind == "consentNeeded" ? ConnectionPill(label=t("connections.pill.review"), tone="accent") : kind == "busy" ? (connected ? connectedPill() : ConnectionPill(label=t("connections.pill.connect"), tone="plain")) : kind == "reauth" or kind == "partial" ? ConnectionPill(label=t("connections.reconnect"), tone="accent") : kind == "unknown" ? (connected ? connectedPill() : ConnectionPill(label=t("common.retry"), tone="plain")) : kind == "connected" ? connectedPill() : ConnectionPill(label=t("connections.pill.connect"), tone="plain")
+
+fn connectionPillId(kind: string, connected: bool): string = kind == "failed" ? "retry" : kind == "importFailed" ? "sync-retry" : kind == "consentNeeded" ? "consent-review" : kind == "reauth" or kind == "partial" ? "reconnect" : kind == "unknown" and not connected ? "retry" : kind == "off" or (kind == "busy" and not connected) ? "connect" : "open"
+
+component ConnectionRowView
+  props
+    row: ConnectionRow
+    press: action
+    open: action
+  view
+    row display="flex" align-items="center" gap=12 flex-wrap="wrap"
+      button press=open appearance="none" flex-grow=1 flex-shrink=1 flex-basis="8rem" min-width=0 min-height=44 display="flex" align-items="center" gap=12 padding=0 background-color="transparent" text-align="left" aria-label=`${row.name}, ${row.label}, ${row.description} ${row.line}` testId=`connection-${row.key}-row`
+        column width=44 height=44 border-radius=12 flex-shrink=0 display="flex" align-items="center" justify-content="center" background-color="push.fill" aria-hidden=true
+          text row.name.slice(0, 1) class=h3 color="push.t1"
+        column flex=1 min-width=0 display="flex" flex-direction="column" gap=2
+          text row.name class=b1 color="push.t1" testId=`connection-${row.key}-name`
+          text keepWords(row.description) class=c1 color="push.t3" line-clamp=2 testId=`connection-${row.key}-description`
+          if row.line != ""
+            text keepWords(row.line) class=c1 color="push.t2" testId=`connection-${row.key}-${row.lineId}`
+      if row.busy
+        progress aria-label=t("connections.loading")
+      if row.label != ""
+        button press=press disabled=row.busy appearance="none" flex-shrink=0 min-height=44 display="flex" align-items="center" justify-content="center" padding=0 background-color="transparent" aria-label=`${row.name} ${row.label}` testId=`connection-${row.key}-${row.pillId}`
+          text row.label class=c1 font-weight=700 white-space="nowrap" padding="9px 14px" border-radius=18 background-color=(row.tone == "accent" ? "push.ac" : "push.fill") color=(row.tone == "accent" ? "push.onFill" : row.tone == "dim" ? "push.t3" : "push.t1")

@@ -143,7 +143,7 @@ test "calendar Not now sends nothing and returns to the row"
   expect text "consent-title" == "Google 캘린더를 연결할까요?"
   tap "consent-not-now"
   clock data
-  expect text "title-my-connections" == "연결"
+  expect text "title-my-connections" == "앱 연결"
   expect sent connectionConsent times == 0
   expect sent meGoogleReconnect times == 0
 
@@ -157,7 +157,7 @@ test "calendar back from the consent screen sends nothing"
   clock data
   back
   clock data
-  expect text "title-my-connections" == "연결"
+  expect text "title-my-connections" == "앱 연결"
   expect sent connectionConsent times == 0
   expect sent meGoogleReconnect times == 0
 
@@ -180,7 +180,7 @@ test "calendar agreement sends the consent and opens OAuth after the page closes
   clock data
   expect sent connectionConsent times == 1
   expect sent meGoogleReconnect times == 1
-  expect text "title-my-connections" == "연결"
+  expect text "title-my-connections" == "앱 연결"
 
 test "a failed consent PUT stays on the screen and can be retried"
   locale "ko-KR"
@@ -249,7 +249,7 @@ test "a deep link to the consent page goes to connections and starts nothing"
   clock data
   tap "consent-agree"
   clock data
-  expect text "title-my-connections" == "연결"
+  expect text "title-my-connections" == "앱 연결"
   expect sent connectionConsent times == 1
   expect sent meGoogleReconnect times == 0
 
@@ -266,8 +266,10 @@ test "a consent-required status shows Review and does not open the screen"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
   at "/my/connections"
   clock data
-  expect text "connection-google-consent-needed" == "계속 쓰려면 동의가 필요해요"
-  expect text "connection-google-consent-review" == "내용 보기"
+  expect text "connection-google-consent-needed" == "계⁠속 쓰⁠려⁠면 동⁠의⁠가 필⁠요⁠해⁠요"
+  expect text "connection-google-consent-review" == "확인하기"
+  tap "connection-google-row"
+  clock settle
   expect tree has "connection-google-disconnect"
   expect tree missing "consent-title"
 
@@ -299,7 +301,7 @@ test "a connect 403 with a new version shows the update text and sends nothing"
   clock data
   tap "connection-google-connect"
   clock data
-  expect text "connection-google-consent" == "이 연결을 쓰려면 동의가 필요해요. 앱을 최신 버전으로 업데이트해 주세요."
+  expect text "connection-google-consent" == "이 연⁠결⁠을 쓰⁠려⁠면 동⁠의⁠가 필⁠요⁠해⁠요⁠. 앱⁠을 최⁠신 버⁠전⁠으⁠로 업⁠데⁠이⁠트⁠해 주⁠세⁠요⁠."
   expect tree missing "consent-title"
   expect sent connectionConsent times == 0
 
@@ -313,8 +315,10 @@ test "a retry sync 403 with the current version opens the agreement"
   clock data
   tap "connection-google-reconnect"
   clock data
-  expect text "connection-google-import-failed" == "일정을 가져오지 못했어요"
-  tap "connection-google-sync-retry"
+  tap "connection-google-row"
+  clock settle
+  expect text "connection-google-sheet-import-failed" == "일정을 가져오지 못했어요"
+  tap "connection-google-sync-again"
   clock data
   expect text "consent-title" == "Google 캘린더를 연결할까요?"
 
@@ -388,7 +392,7 @@ test "Notion Not now sends nothing and returns to the row"
   expect text "consent-title" == "Notion을 연결할까요?"
   tap "consent-not-now"
   clock data
-  expect text "title-my-connections" == "연결"
+  expect text "title-my-connections" == "앱 연결"
   expect sent connectionConsent times == 0
   expect sent notionConnect times == 0
 
@@ -418,15 +422,15 @@ test "a connected Notion agreement refreshes without OAuth"
   answer source connectionConsent with {"ok": true, "error": "", "versionBlocked": false}
   at "/my/connections"
   clock data
-  expect text "connection-notion-consent-needed" == "계속 쓰려면 동의가 필요해요"
-  expect text "connection-notion-consent-review" == "내용 보기"
+  expect text "connection-notion-consent-needed" == "계⁠속 쓰⁠려⁠면 동⁠의⁠가 필⁠요⁠해⁠요"
+  expect text "connection-notion-consent-review" == "확인하기"
   tap "connection-notion-consent-review"
   clock data
   answer source notionIntegration with {"enabled": true, "connected": true, "needsReauth": false, "pageIds": ["p1"], "consentRequired": false, "consentVersion": "1.0", "consentCurrent": false}
   tap "consent-agree"
   clock data
   expect sent notionConnect times == 0
-  expect text "connection-notion-status" == "연결됨"
+  expect text "connection-notion-open" == "연결됨"
 
 test "a Notion connect 403 with the current version opens the agreement"
   locale "ko-KR"
@@ -450,7 +454,7 @@ test "a Notion connect 403 with a new version shows the update text and sends no
   clock data
   tap "connection-notion-connect"
   clock data
-  expect text "connection-notion-consent" == "이 연결을 쓰려면 동의가 필요해요. 앱을 최신 버전으로 업데이트해 주세요."
+  expect text "connection-notion-consent" == "이 연⁠결⁠을 쓰⁠려⁠면 동⁠의⁠가 필⁠요⁠해⁠요⁠. 앱⁠을 최⁠신 버⁠전⁠으⁠로 업⁠데⁠이⁠트⁠해 주⁠세⁠요⁠."
   expect tree missing "consent-title"
   expect sent connectionConsent times == 0
 

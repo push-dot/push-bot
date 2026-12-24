@@ -12,9 +12,9 @@ test "Google NEEDS_REAUTH shows the reauth line"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
   at "/my/connections"
   clock data
-  expect text "title-my-connections" == "연결"
-  expect text "connection-google-reauth" == "다시 연결이 필요해요"
-  expect tree missing "connection-google-status"
+  expect text "title-my-connections" == "앱 연결"
+  expect text "connection-google-reauth" == "다⁠시 연⁠결⁠이 필⁠요⁠해⁠요"
+  expect tree missing "connection-google-open"
   expect text "connection-google-reconnect" == "다시 연결"
 
 test "Google CONNECTED shows 연결됨"
@@ -22,7 +22,9 @@ test "Google CONNECTED shows 연결됨"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
   at "/my/connections"
   clock data
-  expect text "connection-google-status" == "연결됨"
+  expect text "connection-google-open" == "Connected"
+  tap "connection-google-open"
+  clock settle
   expect tree has "connection-google-synced"
   expect tree missing "connection-google-reauth"
 
@@ -32,8 +34,8 @@ test "Google DISCONNECTED shows 연결 안 됨"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
   at "/my/connections"
   clock data
-  expect text "connection-google-status" == "연결 안 됨"
-  expect text "connection-google-connect" == "연결하기"
+  expect text "connection-google-connect" == "연결"
+  expect text "connection-google-connect" == "연결"
 
 test "GitHub connected shows the account login"
   locale "ko-KR"
@@ -41,6 +43,9 @@ test "GitHub connected shows the account login"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": true, "installationId": 7, "accountLogin": "octocat", "connectedAt": "2026-12-01T00:00:00Z", "userAuthorized": true, "userLogin": "mona"}}
   at "/my/connections"
   clock data
+  expect text "connection-github-open" == "연결됨"
+  tap "connection-github-open"
+  clock settle
   expect text "connection-github-status" == "연결됨 (octocat)"
 
 test "services the server disabled are hidden and the empty line shows"
@@ -49,9 +54,9 @@ test "services the server disabled are hidden and the empty line shows"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
   at "/my/connections"
   clock data
-  expect tree missing "connection-google-status"
-  expect tree missing "connection-github-status"
-  expect tree missing "connection-notion-status"
+  expect tree missing "connection-google-row"
+  expect tree missing "connection-github-row"
+  expect tree missing "connection-notion-row"
   expect text "connections-none" == "지금 연결할 수 있는 서비스가 없어요"
 
 test "a disabled GitHub row is hidden while Google stays"
@@ -60,8 +65,8 @@ test "a disabled GitHub row is hidden while Google stays"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
   at "/my/connections"
   clock data
-  expect tree has "connection-google-status"
-  expect tree missing "connection-github-status"
+  expect tree has "connection-google-row"
+  expect tree missing "connection-github-row"
 
 test "Google with Gmail disabled shows no second line repeating the calendar name"
   locale "ko-KR"
@@ -70,8 +75,8 @@ test "Google with Gmail disabled shows no second line repeating the calendar nam
   at "/my/connections"
   clock data
   expect text "connection-google-name" == "Google 캘린더"
-  expect tree missing "connection-google-description"
-  expect text "connection-google-status" == "연결됨"
+  expect text "connection-google-description" == "일⁠정⁠을 읽⁠고⁠, 확⁠인⁠을 받⁠은 뒤 새 일⁠정⁠을 넣⁠어⁠요⁠."
+  expect text "connection-google-open" == "연결됨"
   expect tree missing "connection-google-connect"
 
 test "Google with only Calendar granted shows calendar-only and both actions"
@@ -80,8 +85,10 @@ test "Google with only Calendar granted shows calendar-only and both actions"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
   at "/my/connections"
   clock data
-  expect text "connection-google-status" == "캘린더만 연결됨"
+  expect text "connection-google-status" == "캘⁠린⁠더⁠만 연⁠결⁠됨"
   expect tree has "connection-google-reconnect"
+  tap "connection-google-row"
+  clock settle
   expect tree has "connection-google-disconnect"
 
 test "Google with only Gmail granted shows gmail-only and both actions"
@@ -90,8 +97,10 @@ test "Google with only Gmail granted shows gmail-only and both actions"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
   at "/my/connections"
   clock data
-  expect text "connection-google-status" == "Gmail만 연결됨"
+  expect text "connection-google-status" == "Gmail⁠만 연⁠결⁠됨"
   expect tree has "connection-google-reconnect"
+  tap "connection-google-row"
+  clock settle
   expect tree has "connection-google-disconnect"
 
 test "a failed first sync shows the import failure and retry"
@@ -105,11 +114,13 @@ test "a failed first sync shows the import failure and retry"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "scopes": [], "gmailStatus": "CONNECTED", "calendarStatus": "CONNECTED", "needsReauth": false, "lastSyncedAt": "2026-12-20T09:00:00+09:00"}}
   tap "connection-google-reconnect"
   clock data
-  expect text "connection-google-import-failed" == "일정을 가져오지 못했어요"
+  expect text "connection-google-import-failed" == "일⁠정⁠을 가⁠져⁠오⁠지 못⁠했⁠어⁠요"
   expect tree has "connection-google-sync-retry"
   tap "connection-google-sync-retry"
   clock data
   expect tree missing "connection-google-import-failed"
+  tap "connection-google-open"
+  clock settle
   expect tree has "connection-google-synced"
 
 test "Google disconnect cancel sends nothing"
@@ -118,6 +129,8 @@ test "Google disconnect cancel sends nothing"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
   at "/my/connections"
   clock data
+  tap "connection-google-open"
+  clock settle
   tap "connection-google-disconnect"
   clock settle
   expect tree has "google-disconnect-body"
@@ -132,6 +145,8 @@ test "Google disconnect clears the connection"
   answer source meGoogleDisconnect with {"ok": true, "error": ""}
   at "/my/connections"
   clock data
+  tap "connection-google-open"
+  clock settle
   tap "connection-google-disconnect"
   clock settle
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
@@ -147,12 +162,14 @@ test "a failed Google disconnect shows the failure toast"
   answer source meGoogleDisconnect with {"ok": false, "error": "Google 연결을 해제하지 못했어요."}
   at "/my/connections"
   clock data
+  tap "connection-google-open"
+  clock settle
   tap "connection-google-disconnect"
   clock settle
   tap "google-disconnect-confirm"
   clock data
   expect text "toast" == "Google 연결을 해제하지 못했어요."
-  expect tree has "connection-google-disconnect"
+  expect text "connection-google-open" == "연결됨"
 
 test "the Google disconnect dialog is English on an English device"
   locale "en-US"
@@ -160,6 +177,8 @@ test "the Google disconnect dialog is English on an English device"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
   at "/my/connections"
   clock data
+  tap "connection-google-open"
+  clock settle
   tap "connection-google-disconnect"
   clock settle
   expect text "google-disconnect-body" == "Imported events will also be deleted. Anything already in your chats or Bot's memory stays."
@@ -174,7 +193,7 @@ test "a failed status read shows its row with the error and Try again"
   expect tree has "connection-github-retry"
   expect tree missing "connection-notion-error"
   expect tree missing "connections-failed"
-  expect text "connection-google-error" == "불러오지 못했어요"
+  expect text "connection-google-error" == "불⁠러⁠오⁠지 못⁠했⁠어⁠요"
   expect text "connection-google-retry" == "다시 시도"
 
 test "a successful Google reconnect clears the reauth line"
@@ -189,7 +208,7 @@ test "a successful Google reconnect clears the reauth line"
   clock data
   expect tree missing "connection-google-reconnect"
   expect tree missing "connection-google-reauth"
-  expect text "connection-google-status" == "연결됨"
+  expect text "connection-google-open" == "Connected"
 
 test "a failed Google reconnect keeps the reauth line and shows the retry toast"
   locale "ko-KR"
@@ -201,7 +220,7 @@ test "a failed Google reconnect keeps the reauth line and shows the retry toast"
   tap "connection-google-reconnect"
   clock data
   expect text "toast" == "연결하지 못했어요. 다시 시도해 주세요."
-  expect text "connection-google-reauth" == "다시 연결이 필요해요"
+  expect text "connection-google-reauth" == "다⁠시 연⁠결⁠이 필⁠요⁠해⁠요"
   expect tree has "connection-google-reconnect"
 
 test "GitHub 연결하기 starts the install flow and shows the connected account"
@@ -211,10 +230,13 @@ test "GitHub 연결하기 starts the install flow and shows the connected accoun
   answer source githubInstall with {"ok": true, "error": "", "configured": true, "needsInstall": false}
   at "/my/connections"
   clock data
-  expect text "connection-github-connect" == "연결하기"
+  expect text "connection-github-connect" == "연결"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": true, "installationId": 7, "accountLogin": "octocat", "connectedAt": "2026-12-01T00:00:00Z", "userAuthorized": true, "userLogin": "mona"}}
   tap "connection-github-connect"
   clock data
+  expect text "connection-github-open" == "연결됨"
+  tap "connection-github-open"
+  clock settle
   expect text "connection-github-status" == "연결됨 (octocat)"
   expect tree missing "connection-github-connect"
 
@@ -224,7 +246,7 @@ test "Notion stays hidden until the server offers it"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion" method GET with 200 {"data": {"enabled": false, "connected": false, "pageIds": []}}
   at "/my/connections"
   clock data
-  expect tree missing "connection-notion-status"
+  expect tree missing "connection-notion-row"
   expect tree missing "connection-notion-connect"
 
 test "Notion connects and shows the connected state"
@@ -235,15 +257,18 @@ test "Notion connects and shows the connected state"
   answer source notionConnect with {"ok": true, "error": ""}
   at "/my/connections"
   clock data
-  expect text "connection-notion-status" == "연결 안 됨"
+  expect text "connection-notion-connect" == "연결"
   tap "connection-notion-connect"
   answer source notionIntegration with {"enabled": true, "connected": true, "needsReauth": false, "pageIds": ["p1"], "consentRequired": false, "consentVersion": "", "consentCurrent": false}
   clock data
   expect text "title-notion-pages" == "Notion 페이지"
   back
   clock data
-  expect text "connection-notion-status" == "연결됨"
+  clock settle
+  expect text "connection-notion-open" == "연결됨"
   expect tree missing "connection-notion-connect"
+  tap "connection-notion-open"
+  clock settle
   expect text "connection-notion-picked" == "페이지 1개"
   expect tree has "connection-notion-pages"
 
@@ -255,13 +280,15 @@ test "Notion disconnect asks first and clears the connection"
   answer source notionDisconnect with {"ok": true, "error": ""}
   at "/my/connections"
   clock data
+  tap "connection-notion-open"
+  clock settle
   tap "connection-notion-disconnect"
   clock settle
   expect text "notion-disconnect-body" == "가져온 자료도 지워져요"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion" method GET with 200 {"data": {"enabled": true, "connected": false, "pageIds": []}}
   tap "notion-disconnect-confirm"
   clock data
-  expect text "connection-notion-status" == "연결 안 됨"
+  expect text "connection-notion-connect" == "연결"
   expect tree has "connection-notion-connect"
 
 test "Notion needs reauth shows reconnect"
@@ -271,7 +298,7 @@ test "Notion needs reauth shows reconnect"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion" method GET with 200 {"data": {"enabled": true, "connected": false, "needsReauth": true, "pageIds": []}}
   at "/my/connections"
   clock data
-  expect text "connection-notion-reauth" == "다시 연결이 필요해요"
+  expect text "connection-notion-reauth" == "다⁠시 연⁠결⁠이 필⁠요⁠해⁠요"
   expect text "connection-notion-reconnect" == "다시 연결"
   expect tree missing "connection-notion-connect"
 
@@ -285,18 +312,18 @@ test "a failed Notion status read shows its row with the error and Try again"
   expect tree has "connection-notion-error"
   expect tree has "connection-notion-retry"
   expect tree missing "connections-failed"
-  expect text "connection-notion-error" == "불러오지 못했어요"
+  expect text "connection-notion-error" == "불⁠러⁠오⁠지 못⁠했⁠어⁠요"
   expect text "connection-notion-retry" == "다시 시도"
 
 test "the 연결 row opens the connections screen"
   locale "ko-KR"
   at "/my"
   clock data
-  expect text "my-connections" == "연결"
+  expect text "my-connections" == "앱 연결"
   tap "my-connections"
   clock settle
   clock data
-  expect text "title-my-connections" == "연결"
+  expect text "title-my-connections" == "앱 연결"
 
 test "Notion connect cancel shows the cancel text"
   locale "ko-KR"
@@ -328,12 +355,13 @@ test "Google consentRequired shows Review and keeps disconnect"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
   at "/my/connections"
   clock data
-  expect text "connection-google-consent-needed" == "계속 쓰려면 동의가 필요해요"
-  expect text "connection-google-consent-review" == "내용 보기"
+  expect text "connection-google-consent-needed" == "계⁠속 쓰⁠려⁠면 동⁠의⁠가 필⁠요⁠해⁠요"
+  expect text "connection-google-consent-review" == "확인하기"
+  tap "connection-google-row"
+  clock settle
   expect tree has "connection-google-disconnect"
   expect tree missing "connection-google-reconnect"
   expect tree missing "connection-google-connect"
-  expect tree missing "connection-google-status"
 
 test "Google consentRequired false keeps the normal row"
   locale "ko-KR"
@@ -342,7 +370,7 @@ test "Google consentRequired false keeps the normal row"
   at "/my/connections"
   clock data
   expect tree missing "connection-google-consent"
-  expect text "connection-google-status" == "연결됨"
+  expect text "connection-google-open" == "연결됨"
 
 test "Google consentRequired missing keeps the normal row"
   locale "ko-KR"
@@ -351,7 +379,7 @@ test "Google consentRequired missing keeps the normal row"
   at "/my/connections"
   clock data
   expect tree missing "connection-google-consent"
-  expect text "connection-google-status" == "연결됨"
+  expect text "connection-google-open" == "연결됨"
 
 test "Google connect consent opens the agreement"
   locale "ko-KR"
@@ -375,7 +403,9 @@ test "Google sync consent keeps the text on the row and no retry"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "scopes": [], "gmailStatus": "CONNECTED", "calendarStatus": "CONNECTED", "needsReauth": false, "lastSyncedAt": null}}
   tap "connection-google-reconnect"
   clock data
-  expect text "connection-google-consent" == "이 연결을 쓰려면 동의가 필요해요. 앱을 최신 버전으로 업데이트해 주세요."
+  expect text "connection-google-consent" == "이 연⁠결⁠을 쓰⁠려⁠면 동⁠의⁠가 필⁠요⁠해⁠요⁠. 앱⁠을 최⁠신 버⁠전⁠으⁠로 업⁠데⁠이⁠트⁠해 주⁠세⁠요⁠."
+  tap "connection-google-row"
+  clock settle
   expect tree has "connection-google-disconnect"
   expect tree missing "connection-google-import-failed"
   expect tree missing "connection-google-sync-retry"
@@ -390,8 +420,10 @@ test "Google sync retry consent opens the agreement"
   clock data
   tap "connection-google-reconnect"
   clock data
-  expect text "connection-google-import-failed" == "일정을 가져오지 못했어요"
-  tap "connection-google-sync-retry"
+  tap "connection-google-row"
+  clock settle
+  expect text "connection-google-sheet-import-failed" == "일정을 가져오지 못했어요"
+  tap "connection-google-sync-again"
   clock data
   expect text "consent-title" == "Google 캘린더를 연결할까요?"
   expect sent connectionConsent times == 0
@@ -403,8 +435,10 @@ test "Notion consentRequired shows Review and keeps disconnect"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion" method GET with 200 {"data": {"enabled": true, "connected": true, "needsReauth": false, "pageIds": ["p1"], "consentRequired": true, "consentVersion": "1.0", "consentCurrent": true}}
   at "/my/connections"
   clock data
-  expect text "connection-notion-consent-needed" == "계속 쓰려면 동의가 필요해요"
-  expect text "connection-notion-consent-review" == "내용 보기"
+  expect text "connection-notion-consent-needed" == "계⁠속 쓰⁠려⁠면 동⁠의⁠가 필⁠요⁠해⁠요"
+  expect text "connection-notion-consent-review" == "확인하기"
+  tap "connection-notion-row"
+  clock settle
   expect tree has "connection-notion-disconnect"
   expect tree missing "connection-notion-pages"
   expect tree missing "connection-notion-connect"
@@ -418,6 +452,8 @@ test "Notion consentRequired false keeps the normal row"
   at "/my/connections"
   clock data
   expect tree missing "connection-notion-consent"
+  tap "connection-notion-open"
+  clock settle
   expect tree has "connection-notion-pages"
 
 test "Notion consentRequired missing keeps the normal row"
@@ -428,6 +464,8 @@ test "Notion consentRequired missing keeps the normal row"
   at "/my/connections"
   clock data
   expect tree missing "connection-notion-consent"
+  tap "connection-notion-open"
+  clock settle
   expect tree has "connection-notion-pages"
 
 test "Notion connect consent opens the agreement"
@@ -460,7 +498,7 @@ test "the Google row uses the calendar service name in English"
   at "/my/connections"
   clock data
   expect text "connection-google-name" == "Google Calendar"
-  expect text "connection-google-description" == "Gmail & Calendar"
+  expect text "connection-google-description" == "Reads your events and adds new ones after you confirm."
 
 test "opening and returning to connections reads Google, GitHub and Notion again"
   locale "ko-KR"
@@ -491,9 +529,9 @@ test "a refresh keeps the old answers until the new ones arrive"
   at "/my/connections"
   clock +1
   clock data
-  expect text "connection-google-status" == "연결됨"
-  expect text "connection-github-status" == "연결됨 (octocat)"
-  expect text "connection-notion-status" == "연결됨"
+  expect text "connection-google-open" == "연결됨"
+  expect text "connection-github-open" == "연결됨"
+  expect text "connection-notion-open" == "연결됨"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}} after 200
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": true, "installationId": 8, "accountLogin": "hubot", "connectedAt": "2026-12-01T00:00:00Z", "userAuthorized": true, "userLogin": "hubot"}} after 200
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion" method GET with 200 {"data": {"enabled": true, "connected": true, "needsReauth": false, "pageIds": ["p1", "p2"]}} after 200
@@ -501,13 +539,15 @@ test "a refresh keeps the old answers until the new ones arrive"
   clock +1
   prefer visibility-state visible
   clock +1
-  expect text "connection-google-status" == "연결됨"
-  expect text "connection-github-status" == "연결됨 (octocat)"
-  expect text "connection-notion-status" == "연결됨"
+  expect text "connection-google-open" == "연결됨"
+  expect text "connection-github-open" == "연결됨"
+  expect text "connection-notion-open" == "연결됨"
   expect tree missing "connections-loading"
   clock +200
   clock data
-  expect text "connection-google-status" == "연결 안 됨"
+  expect text "connection-google-connect" == "연결"
+  tap "connection-github-open"
+  clock settle
   expect text "connection-github-status" == "연결됨 (hubot)"
 
 test "a failed refresh shows each row with Try again and retries it"
@@ -536,8 +576,7 @@ test "a failed refresh shows each row with Try again and retries it"
   tap "connection-google-retry"
   clock data
   expect tree missing "connection-google-error"
-  expect text "connection-google-status" == "연결됨"
-
+  expect text "connection-google-open" == "연결됨"
 
 test "Drive stays hidden until the server offers it"
   locale "ko-KR"
@@ -546,7 +585,7 @@ test "Drive stays hidden until the server offers it"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive" method GET with 200 {"data": {"enabled": false, "connected": false, "needsReauth": false, "files": []}}
   at "/my/connections"
   clock data
-  expect tree missing "connection-drive-status"
+  expect tree missing "connection-drive-row"
   expect tree missing "connection-drive-connect"
 
 test "Drive connects and opens the file screen"
@@ -558,7 +597,7 @@ test "Drive connects and opens the file screen"
   at "/my/connections"
   clock data
   expect text "connection-drive-name" == "Google Drive"
-  expect text "connection-drive-status" == "연결 안 됨"
+  expect text "connection-drive-connect" == "연결"
   tap "connection-drive-connect"
   answer source driveIntegration with {"enabled": true, "connected": true, "needsReauth": false, "files": [], "consentRequired": false, "consentVersion": "", "consentCurrent": false}
   clock data
@@ -571,7 +610,9 @@ test "a connected Drive row opens the file screen"
   answer source driveIntegration with {"enabled": true, "connected": true, "needsReauth": false, "files": [], "consentRequired": false, "consentVersion": "", "consentCurrent": false}
   at "/my/connections"
   clock data
-  expect text "connection-drive-status" == "연결됨"
+  expect text "connection-drive-open" == "연결됨"
+  tap "connection-drive-open"
+  clock settle
   tap "connection-drive-files"
   clock data
   expect text "title-drive-files" == "Google Drive 파일"
@@ -583,7 +624,7 @@ test "Drive needs reauth shows reconnect"
   answer source driveIntegration with {"enabled": true, "connected": false, "needsReauth": true, "files": [{"id": "f1", "name": "이력서", "mimeType": "text/plain", "status": "READY", "sourceId": "s1", "pickedAt": "2026-12-23T00:00:00Z"}], "consentRequired": false, "consentVersion": "", "consentCurrent": false}
   at "/my/connections"
   clock data
-  expect text "connection-drive-reauth" == "다시 연결이 필요해요"
+  expect text "connection-drive-reauth" == "다⁠시 연⁠결⁠이 필⁠요⁠해⁠요"
   expect text "connection-drive-reconnect" == "다시 연결"
   expect tree missing "connection-drive-connect"
 
@@ -595,13 +636,13 @@ test "a failed Drive status read shows its row with the error and Try again"
   at "/my/connections"
   clock data
   expect tree has "connection-drive-error"
-  expect text "connection-drive-error" == "불러오지 못했어요"
+  expect text "connection-drive-error" == "불⁠러⁠오⁠지 못⁠했⁠어⁠요"
   expect text "connection-drive-retry" == "다시 시도"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive" method GET with 200 {"data": {"enabled": true, "connected": false, "needsReauth": false, "files": []}}
   tap "connection-drive-retry"
   clock data
   expect tree missing "connection-drive-error"
-  expect text "connection-drive-status" == "연결 안 됨"
+  expect text "connection-drive-connect" == "연결"
 
 test "Drive connect consent opens the agreement before sign-in"
   locale "ko-KR"
@@ -631,15 +672,15 @@ test "a connected Drive agreement refreshes without a new sign-in"
   answer source connectionConsent with {"ok": true, "error": "", "versionBlocked": false}
   at "/my/connections"
   clock data
-  expect text "connection-drive-consent-needed" == "계속 쓰려면 동의가 필요해요"
-  expect text "connection-drive-consent-review" == "내용 보기"
+  expect text "connection-drive-consent-needed" == "계⁠속 쓰⁠려⁠면 동⁠의⁠가 필⁠요⁠해⁠요"
+  expect text "connection-drive-consent-review" == "확인하기"
   tap "connection-drive-consent-review"
   clock data
   answer source driveIntegration with {"enabled": true, "connected": true, "needsReauth": false, "files": [], "consentRequired": false, "consentVersion": "1.0", "consentCurrent": false}
   tap "consent-agree"
   clock data
   expect sent driveConnect times == 0
-  expect text "connection-drive-status" == "연결됨"
+  expect text "connection-drive-open" == "연결됨"
 
 test "a Drive consent version the app does not have shows the update line"
   locale "ko-KR"
@@ -648,7 +689,7 @@ test "a Drive consent version the app does not have shows the update line"
   answer source driveIntegration with {"enabled": true, "connected": false, "needsReauth": false, "files": [], "consentRequired": true, "consentVersion": "2.0", "consentCurrent": false}
   at "/my/connections"
   clock data
-  expect text "connection-drive-consent" == "이 연결을 쓰려면 동의가 필요해요. 앱을 최신 버전으로 업데이트해 주세요."
+  expect text "connection-drive-consent" == "이 연⁠결⁠을 쓰⁠려⁠면 동⁠의⁠가 필⁠요⁠해⁠요⁠. 앱⁠을 최⁠신 버⁠전⁠으⁠로 업⁠데⁠이⁠트⁠해 주⁠세⁠요⁠."
   expect sent driveConnect times == 0
 
 test "Drive connect cancel shows no error"
@@ -683,7 +724,9 @@ test "Drive row labels are English on an English device"
   at "/my/connections"
   clock data
   expect text "connection-drive-name" == "Google Drive"
-  expect text "connection-drive-status" == "Connected"
+  expect text "connection-drive-open" == "Connected"
+  tap "connection-drive-open"
+  clock settle
   expect text "connection-drive-files" == "View files"
   expect text "connection-drive-disconnect" == "Disconnect"
 
@@ -696,18 +739,18 @@ test "Notion and Drive consent rows keep their name, buttons, page count and sta
   answer source driveIntegration with {"enabled": true, "connected": true, "needsReauth": false, "files": [], "consentRequired": true, "consentVersion": "1.0", "consentCurrent": true}
   at "/my/connections"
   clock data
-  expect layout "connection-notion-name" height <= 24
-  expect layout "connection-notion-name" left == layout "connection-notion-picked" left
-  expect layout "connection-notion-picked" top >= layout "connection-notion-name" bottom within 0.5
-  expect layout "connection-notion-picked" left == layout "connection-notion-consent-needed" left
-  expect layout "connection-notion-consent-needed" top >= layout "connection-notion-picked" bottom within 0.5
-  expect layout "connection-notion-consent-review" top <= layout "connection-notion-name" bottom
-  expect layout "connection-notion-disconnect" right <= layout "root" right
-  expect layout "connection-drive-name" height <= 24
-  expect layout "connection-drive-name" left == layout "connection-drive-consent-needed" left
-  expect layout "connection-drive-consent-needed" top >= layout "connection-drive-name" bottom within 0.5
-  expect layout "connection-drive-consent-review" top <= layout "connection-drive-name" bottom
-  expect layout "connection-drive-disconnect" right <= layout "root" right
+  expect layout "connection-notion-name" left == layout "connection-notion-description" left
+  expect layout "connection-notion-description" top >= layout "connection-notion-name" bottom within 0.5
+  expect layout "connection-notion-consent-needed" left == layout "connection-notion-name" left
+  expect layout "connection-notion-consent-needed" top >= layout "connection-notion-description" bottom within 0.5
+  expect layout "connection-notion-consent-review" right <= layout "root" right
+  expect layout "connection-notion-consent-review" left >= layout "connection-notion-name" right within 0.5
+  expect layout "connection-drive-name" left == layout "connection-drive-description" left
+  expect layout "connection-drive-description" top >= layout "connection-drive-name" bottom within 0.5
+  expect layout "connection-drive-consent-needed" left == layout "connection-drive-name" left
+  expect layout "connection-drive-consent-needed" top >= layout "connection-drive-description" bottom within 0.5
+  expect layout "connection-drive-consent-review" right <= layout "root" right
+  expect layout "connection-drive-consent-review" left >= layout "connection-drive-name" right within 0.5
 
 test "Notion and Drive consent rows keep their frames at the largest text size"
   size 320x568
@@ -719,19 +762,18 @@ test "Notion and Drive consent rows keep their frames at the largest text size"
   answer source driveIntegration with {"enabled": true, "connected": true, "needsReauth": false, "files": [], "consentRequired": true, "consentVersion": "1.0", "consentCurrent": true}
   at "/my/connections"
   clock data
-  expect layout "connection-notion-name" height <= 80
-  expect layout "connection-notion-name" width == layout "connection-notion-picked" width within 0.5
-  expect layout "connection-notion-name" left == layout "connection-notion-picked" left
-  expect layout "connection-notion-picked" top >= layout "connection-notion-name" bottom within 0.5
-  expect layout "connection-notion-picked" left == layout "connection-notion-consent-needed" left
-  expect layout "connection-notion-consent-needed" top >= layout "connection-notion-picked" bottom within 0.5
-  expect layout "connection-notion-consent-review" top >= layout "connection-notion-name" bottom within 0.5
-  expect layout "connection-notion-disconnect" right <= layout "root" right
-  expect layout "connection-drive-name" width == layout "connection-drive-consent-needed" width within 0.5
-  expect layout "connection-drive-name" left == layout "connection-drive-consent-needed" left
-  expect layout "connection-drive-consent-needed" top >= layout "connection-drive-name" bottom within 0.5
-  expect layout "connection-drive-consent-review" top >= layout "connection-drive-name" bottom within 0.5
-  expect layout "connection-drive-disconnect" right <= layout "root" right
+  expect layout "connection-notion-name" left == layout "connection-notion-description" left
+  expect layout "connection-notion-description" top >= layout "connection-notion-name" bottom within 0.5
+  expect layout "connection-notion-consent-needed" left == layout "connection-notion-name" left
+  expect layout "connection-notion-consent-needed" top >= layout "connection-notion-description" bottom within 0.5
+  expect layout "connection-notion-consent-review" right <= layout "root" right
+  expect layout "connection-notion-consent-review" top >= layout "connection-notion-consent-needed" bottom within 0.5
+  expect layout "connection-drive-name" left == layout "connection-drive-description" left
+  expect layout "connection-drive-description" top >= layout "connection-drive-name" bottom within 0.5
+  expect layout "connection-drive-consent-needed" left == layout "connection-drive-name" left
+  expect layout "connection-drive-consent-needed" top >= layout "connection-drive-description" bottom within 0.5
+  expect layout "connection-drive-consent-review" right <= layout "root" right
+  expect layout "connection-drive-consent-review" top >= layout "connection-drive-consent-needed" bottom within 0.5
 
 test "Notion and Drive consent rows keep their order in English"
   size 390x844
@@ -742,18 +784,18 @@ test "Notion and Drive consent rows keep their order in English"
   answer source driveIntegration with {"enabled": true, "connected": true, "needsReauth": false, "files": [], "consentRequired": true, "consentVersion": "1.0", "consentCurrent": true}
   at "/my/connections"
   clock data
-  expect layout "connection-notion-name" height <= 24
-  expect layout "connection-notion-name" left == layout "connection-notion-picked" left
-  expect layout "connection-notion-picked" top >= layout "connection-notion-name" bottom within 0.5
-  expect layout "connection-notion-picked" left == layout "connection-notion-consent-needed" left
-  expect layout "connection-notion-consent-needed" top >= layout "connection-notion-picked" bottom within 0.5
-  expect layout "connection-notion-consent-review" top <= layout "connection-notion-name" bottom
-  expect layout "connection-notion-disconnect" right <= layout "root" right
-  expect layout "connection-drive-name" height <= 24
-  expect layout "connection-drive-name" left == layout "connection-drive-consent-needed" left
-  expect layout "connection-drive-consent-needed" top >= layout "connection-drive-name" bottom within 0.5
-  expect layout "connection-drive-consent-review" top <= layout "connection-drive-name" bottom
-  expect layout "connection-drive-disconnect" right <= layout "root" right
+  expect layout "connection-notion-name" left == layout "connection-notion-description" left
+  expect layout "connection-notion-description" top >= layout "connection-notion-name" bottom within 0.5
+  expect layout "connection-notion-consent-needed" left == layout "connection-notion-name" left
+  expect layout "connection-notion-consent-needed" top >= layout "connection-notion-description" bottom within 0.5
+  expect layout "connection-notion-consent-review" right <= layout "root" right
+  expect layout "connection-notion-consent-review" left >= layout "connection-notion-name" right within 0.5
+  expect layout "connection-drive-name" left == layout "connection-drive-description" left
+  expect layout "connection-drive-description" top >= layout "connection-drive-name" bottom within 0.5
+  expect layout "connection-drive-consent-needed" left == layout "connection-drive-name" left
+  expect layout "connection-drive-consent-needed" top >= layout "connection-drive-description" bottom within 0.5
+  expect layout "connection-drive-consent-review" right <= layout "root" right
+  expect layout "connection-drive-consent-review" left >= layout "connection-drive-name" right within 0.5
 
 test "Notion and Drive consent rows keep their order in English at the largest text size"
   size 320x568
@@ -765,19 +807,18 @@ test "Notion and Drive consent rows keep their order in English at the largest t
   answer source driveIntegration with {"enabled": true, "connected": true, "needsReauth": false, "files": [], "consentRequired": true, "consentVersion": "1.0", "consentCurrent": true}
   at "/my/connections"
   clock data
-  expect layout "connection-notion-name" height <= 80
-  expect layout "connection-notion-name" width == layout "connection-notion-picked" width within 0.5
-  expect layout "connection-notion-name" left == layout "connection-notion-picked" left
-  expect layout "connection-notion-picked" top >= layout "connection-notion-name" bottom within 0.5
-  expect layout "connection-notion-picked" left == layout "connection-notion-consent-needed" left
-  expect layout "connection-notion-consent-needed" top >= layout "connection-notion-picked" bottom within 0.5
-  expect layout "connection-notion-consent-review" top >= layout "connection-notion-name" bottom within 0.5
-  expect layout "connection-notion-disconnect" right <= layout "root" right
-  expect layout "connection-drive-name" width == layout "connection-drive-consent-needed" width within 0.5
-  expect layout "connection-drive-name" left == layout "connection-drive-consent-needed" left
-  expect layout "connection-drive-consent-needed" top >= layout "connection-drive-name" bottom within 0.5
-  expect layout "connection-drive-consent-review" top >= layout "connection-drive-name" bottom within 0.5
-  expect layout "connection-drive-disconnect" right <= layout "root" right
+  expect layout "connection-notion-name" left == layout "connection-notion-description" left
+  expect layout "connection-notion-description" top >= layout "connection-notion-name" bottom within 0.5
+  expect layout "connection-notion-consent-needed" left == layout "connection-notion-name" left
+  expect layout "connection-notion-consent-needed" top >= layout "connection-notion-description" bottom within 0.5
+  expect layout "connection-notion-consent-review" right <= layout "root" right
+  expect layout "connection-notion-consent-review" top >= layout "connection-notion-consent-needed" bottom within 0.5
+  expect layout "connection-drive-name" left == layout "connection-drive-description" left
+  expect layout "connection-drive-description" top >= layout "connection-drive-name" bottom within 0.5
+  expect layout "connection-drive-consent-needed" left == layout "connection-drive-name" left
+  expect layout "connection-drive-consent-needed" top >= layout "connection-drive-description" bottom within 0.5
+  expect layout "connection-drive-consent-review" right <= layout "root" right
+  expect layout "connection-drive-consent-review" top >= layout "connection-drive-consent-needed" bottom within 0.5
 
 test "Google and GitHub rows keep their names and buttons inside a narrow largest-text screen"
   size 320x568
@@ -787,9 +828,99 @@ test "Google and GitHub rows keep their names and buttons inside a narrow larges
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
   at "/my/connections"
   clock data
-  expect layout "connection-google-name" width == layout "connection-google-consent-needed" width within 0.5
-  expect layout "connection-google-consent-review" top >= layout "connection-google-name" bottom within 0.5
-  expect layout "connection-google-disconnect" right <= layout "root" right
-  expect layout "connection-github-name" height <= 80
+  expect layout "connection-google-name" left == layout "connection-google-description" left
+  expect layout "connection-google-description" top >= layout "connection-google-name" bottom within 0.5
+  expect layout "connection-google-consent-needed" left == layout "connection-google-name" left
+  expect layout "connection-google-consent-needed" top >= layout "connection-google-description" bottom within 0.5
+  expect layout "connection-google-consent-review" right <= layout "root" right
+  expect layout "connection-google-consent-review" top >= layout "connection-google-consent-needed" bottom within 0.5
   expect layout "connection-github-connect" right <= layout "root" right
-  expect layout "connection-github-connect" top >= layout "connection-github-name" bottom within 0.5
+  expect layout "connection-github-connect" top >= layout "connection-github-description" bottom within 0.5
+
+test "a newer consent text on a connected row shows 연결됨 and keeps disconnect"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "scopes": [], "gmailStatus": "CONNECTED", "calendarStatus": "CONNECTED", "needsReauth": false, "lastSyncedAt": null, "consentRequired": true, "consentVersion": "9.0", "consentCurrent": false}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  at "/my/connections"
+  clock data
+  expect text "connection-google-open" == "연결됨"
+  expect text "connection-google-consent" == "이 연⁠결⁠을 쓰⁠려⁠면 동⁠의⁠가 필⁠요⁠해⁠요⁠. 앱⁠을 최⁠신 버⁠전⁠으⁠로 업⁠데⁠이⁠트⁠해 주⁠세⁠요⁠."
+  tap "connection-google-open"
+  clock settle
+  expect tree has "connection-google-disconnect"
+
+test "a newer consent text on a row that is not connected shows no pill"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null, "consentRequired": true, "consentVersion": "9.0", "consentCurrent": false}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  at "/my/connections"
+  clock data
+  expect text "connection-google-consent" == "이 연⁠결⁠을 쓰⁠려⁠면 동⁠의⁠가 필⁠요⁠해⁠요⁠. 앱⁠을 최⁠신 버⁠전⁠으⁠로 업⁠데⁠이⁠트⁠해 주⁠세⁠요⁠."
+  expect tree missing "connection-google-connect"
+  expect tree missing "connection-google-open"
+  tap "connection-google-row"
+  clock settle
+  expect tree missing "connection-google-disconnect"
+
+test "an unknown Google status that is connected shows 연결됨 with the line"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "scopes": [], "gmailStatus": "LATER", "calendarStatus": "CONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  at "/my/connections"
+  clock data
+  expect text "connection-google-open" == "연결됨"
+  expect text "connection-google-status" == "확⁠인⁠할 수 없⁠어⁠요"
+  tap "connection-google-open"
+  clock settle
+  expect tree has "connection-google-disconnect"
+
+test "an unknown Google status that is not connected offers to try again"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "LATER", "calendarStatus": "CONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  at "/my/connections"
+  clock data
+  expect text "connection-google-retry" == "다시 시도"
+  expect text "connection-google-status" == "확⁠인⁠할 수 없⁠어⁠요"
+
+test "Google connected with both parts off shows 연결 and still offers disconnect"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  at "/my/connections"
+  clock data
+  expect text "connection-google-connect" == "연결"
+  tap "connection-google-row"
+  clock settle
+  expect tree has "connection-google-disconnect"
+
+test "Google sign in again still offers disconnect in the sheet"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "scopes": [], "gmailStatus": "NEEDS_REAUTH", "calendarStatus": "CONNECTED", "needsReauth": true, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  at "/my/connections"
+  clock data
+  expect text "connection-google-reconnect" == "다시 연결"
+  tap "connection-google-row"
+  clock settle
+  expect tree has "connection-google-disconnect"
+
+test "the pill connects without opening the sheet"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer source githubInstall with {"ok": false, "error": "x", "configured": true, "needsInstall": false}
+  at "/my/connections"
+  clock data
+  tap "connection-github-connect"
+  clock data
+  expect text "toast" == "x"
+  expect text "connection-sheet-title" == "Google 캘린더"
+
+test "a GitHub connection shows while the server has GitHub off"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": true, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  at "/my/connections"
+  clock data
+  expect text "connection-github-open" == "연결됨"

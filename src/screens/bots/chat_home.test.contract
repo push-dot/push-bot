@@ -360,7 +360,7 @@ test "the home drawer labels are Korean on a Korean device"
   expect text "home-drawer-chat" == "채팅"
   expect text "home-drawer-code" == "Code"
   expect text "home-drawer-library" == "보관함"
-  expect text "home-drawer-connections" == "연결"
+  expect text "home-drawer-connections" == "앱 연결"
 
 test "the home drawer labels are English on an English device"
   locale "en-US"
@@ -372,7 +372,7 @@ test "the home drawer labels are English on an English device"
   expect text "home-drawer-chat" == "Chats"
   expect text "home-drawer-code" == "Code"
   expect text "home-drawer-library" == "Library"
-  expect text "home-drawer-connections" == "Connections"
+  expect text "home-drawer-connections" == "App connections"
   expect text "home-drawer-my" == "My"
   expect text "home-drawer-new-bot" == "Add bot"
 
@@ -439,7 +439,7 @@ test "the drawer Connections row opens connections and closes"
   tap "home-drawer-connections"
   clock settle
   expect state drawerOpen == false
-  expect text "title-my-connections" == "연결"
+  expect text "title-my-connections" == "앱 연결"
   expect layout "home-drawer" width == 0
 
 test "the drawer My footer button switches to My and closes"
