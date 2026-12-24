@@ -247,6 +247,7 @@ test "the refusal sentence carries the effective day in Korean"
   clock data
   clock +100
   clock settle
+  expect text "title-terms" == "바⁠뀐 약⁠관⁠을 확⁠인⁠해 주⁠세⁠요"
   expect text "terms-refusal" == "2027⁠년 1⁠월 24⁠일⁠까⁠지 거⁠부 의⁠사⁠를 밝⁠히⁠지 않⁠으⁠면 바⁠뀐 이⁠용⁠약⁠관⁠에 동⁠의⁠한 것⁠으⁠로 봐⁠요⁠. 거⁠부⁠하⁠려⁠면 support@push.devcyjoon.tech⁠로 알⁠려 주⁠세⁠요⁠. 개⁠인⁠정⁠보 처⁠리⁠에 대⁠한 동⁠의⁠는 이⁠렇⁠게 보⁠지 않⁠아⁠요⁠."
 
 test "the refusal sentence carries the effective day in English"
@@ -276,6 +277,7 @@ test "the refusal sentence carries the effective day in English"
   clock data
   clock +100
   clock settle
+  expect text "title-terms" == "Check the updated terms"
   expect tree has "terms-refusal"
 
 test "without a previous version the page has no refusal sentence"

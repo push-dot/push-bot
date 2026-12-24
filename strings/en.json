@@ -515,6 +515,7 @@
   "auth.country.gb": "United Kingdom",
   "auth.country.vn": "Vietnam",
   "auth.terms.title": "Agree to the Terms of Service",
+  "auth.terms.changedTitle": "Check the updated terms",
   "auth.terms.subtitle": "Agree to the required items to get started.",
   "auth.terms.effective": "Effective {date} · Version {version}",
   "auth.terms.reconsent": "The new Terms and Privacy Policy (version {version}) apply from {date}. Until then, version {previous} applies.",

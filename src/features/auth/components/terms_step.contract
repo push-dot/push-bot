@@ -127,7 +127,7 @@ component TermsStep
               image "symbol:back" font-size="1.375rem"
         TermsBody(scrolls=early)
           column flex=(early ? "none" : "1") min-height=0 padding="12px 24px 0"
-            text keepWords(t("auth.terms.title")) role="heading" aria-level=1 class=h1 font-size="1.5rem" letter-spacing=-0.72 line-height="2rem" testId="title-terms"
+            text keepWords(agreedVersion != "" ? t("auth.terms.changedTitle") : t("auth.terms.title")) role="heading" aria-level=1 class=h1 font-size="1.5rem" letter-spacing=-0.72 line-height="2rem" testId="title-terms"
             if not early
               text keepWords(t("auth.terms.subtitle")) class=b2 color="push.t2" margin-top=8
             if legalOk
