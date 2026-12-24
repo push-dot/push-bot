@@ -80,7 +80,7 @@ test "a PRO person who taps add opens a safe draft session"
 test "연결 opens the plugin list and install, enable, and disable post to code-api"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "items": [{"id": "push-app", "name": "Push App", "description": "Push 기능", "kind": "tools", "installed": true, "enabled": true, "ready": true, "version": "1", "permissions": ["tools:push-app"], "addedPermissions": [], "reapprovalRequired": false}, {"id": "pstack", "name": "pstack", "description": "더 깊게", "kind": "skill", "installed": false, "enabled": false, "ready": false, "version": "0", "permissions": ["skills"], "addedPermissions": [], "reapprovalRequired": false}, {"id": "superpowers", "name": "superpowers", "description": "", "kind": "skill", "installed": true, "enabled": false, "ready": false, "version": "0", "permissions": ["skills"], "addedPermissions": [], "reapprovalRequired": false}]}
+  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "planRequired": false, "items": [{"id": "push-app", "name": "Push App", "description": "Push 기능", "kind": "tools", "installed": true, "enabled": true, "ready": true, "version": "1", "permissions": ["tools:push-app"], "addedPermissions": [], "reapprovalRequired": false}, {"id": "pstack", "name": "pstack", "description": "더 깊게", "kind": "skill", "installed": false, "enabled": false, "ready": false, "version": "0", "permissions": ["skills"], "addedPermissions": [], "reapprovalRequired": false}, {"id": "superpowers", "name": "superpowers", "description": "", "kind": "skill", "installed": true, "enabled": false, "ready": false, "version": "0", "permissions": ["skills"], "addedPermissions": [], "reapprovalRequired": false}]}
   answer source codePluginInstall with {"ok": true, "error": ""}
   answer source codePluginDisable with {"ok": true, "error": ""}
   answer source codePluginEnable with {"ok": true, "error": ""}
@@ -110,7 +110,7 @@ test "연결 opens the plugin list and install, enable, and disable post to code
 test "a plugin that added permissions is approved from its re-approval sheet"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "items": [{"id": "pstack", "name": "pstack", "description": "더 깊게", "kind": "skill", "installed": true, "enabled": false, "ready": false, "version": "2.0.0", "permissions": ["skills", "hooks"], "addedPermissions": ["hooks"], "reapprovalRequired": true}]}
+  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "planRequired": false, "items": [{"id": "pstack", "name": "pstack", "description": "더 깊게", "kind": "skill", "installed": true, "enabled": false, "ready": false, "version": "2.0.0", "permissions": ["skills", "hooks"], "addedPermissions": ["hooks"], "reapprovalRequired": true}]}
   answer source codePluginEnable with {"ok": true, "error": ""}
   tap "tab-code"
   clock data
@@ -123,7 +123,7 @@ test "a plugin that added permissions is approved from its re-approval sheet"
   clock data
   expect open "code-plugin-reapprove-sheet"
   expect text "code-plugin-reapprove-permission-0" == "hooks"
-  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "items": [{"id": "pstack", "name": "pstack", "description": "더 깊게", "kind": "skill", "installed": true, "enabled": true, "ready": true, "version": "2.0.0", "permissions": ["skills", "hooks"], "addedPermissions": [], "reapprovalRequired": false}]}
+  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "planRequired": false, "items": [{"id": "pstack", "name": "pstack", "description": "더 깊게", "kind": "skill", "installed": true, "enabled": true, "ready": true, "version": "2.0.0", "permissions": ["skills", "hooks"], "addedPermissions": [], "reapprovalRequired": false}]}
   tap "code-plugin-reapprove-approve"
   clock data
   expect sent codePluginEnable times == 1
@@ -134,7 +134,7 @@ test "a plugin that added permissions is approved from its re-approval sheet"
 test "a failed re-approval keeps the sheet and shows the server message"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "items": [{"id": "pstack", "name": "pstack", "description": "더 깊게", "kind": "skill", "installed": true, "enabled": false, "ready": false, "version": "2.0.0", "permissions": ["skills", "hooks"], "addedPermissions": ["hooks"], "reapprovalRequired": true}]}
+  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "planRequired": false, "items": [{"id": "pstack", "name": "pstack", "description": "더 깊게", "kind": "skill", "installed": true, "enabled": false, "ready": false, "version": "2.0.0", "permissions": ["skills", "hooks"], "addedPermissions": ["hooks"], "reapprovalRequired": true}]}
   answer source codePluginEnable with {"ok": false, "error": "권한을 승인하지 못했어요."}
   tap "tab-code"
   clock data
@@ -143,7 +143,7 @@ test "a failed re-approval keeps the sheet and shows the server message"
   clock data
   tap "plugin-pstack-reapprove"
   clock data
-  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "items": [{"id": "pstack", "name": "pstack", "description": "더 깊게", "kind": "skill", "installed": true, "enabled": false, "ready": false, "version": "2.0.0", "permissions": ["skills", "hooks"], "addedPermissions": ["hooks"], "reapprovalRequired": true}]}
+  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "planRequired": false, "items": [{"id": "pstack", "name": "pstack", "description": "더 깊게", "kind": "skill", "installed": true, "enabled": false, "ready": false, "version": "2.0.0", "permissions": ["skills", "hooks"], "addedPermissions": ["hooks"], "reapprovalRequired": true}]}
   tap "code-plugin-reapprove-approve"
   clock data
   expect sent codePluginEnable times == 1
@@ -154,7 +154,7 @@ test "a failed re-approval keeps the sheet and shows the server message"
 test "a plugin list error names the failure and a retry"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-  answer source codePlugins with {"loaded": true, "error": "플러그인을 불러오지 못했어요.", "unavailable": false, "items": []}
+  answer source codePlugins with {"loaded": true, "error": "플러그인을 불러오지 못했어요.", "unavailable": false, "planRequired": false, "items": []}
   tap "tab-code"
   clock data
   tap "connect-code"
@@ -162,14 +162,14 @@ test "a plugin list error names the failure and a retry"
   clock data
   expect text "code-plugins-error" == "플러그인을 불러오지 못했어요.다시 시도"
   tap "code-plugins-retry"
-  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "items": []}
+  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "planRequired": false, "items": []}
   clock data
   expect tree has "code-plugins-empty"
 
 test "GitHub: connecting shows the account and the repositories the user authorized"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "items": []}
+  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "planRequired": false, "items": []}
   answer source githubInstall with {"ok": true, "error": "", "configured": true, "needsInstall": false}
   tap "tab-code"
   clock data
@@ -189,7 +189,7 @@ test "GitHub: connecting shows the account and the repositories the user authori
 
 test "GitHub: the same account and user login shows the name once"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "items": []}
+  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "planRequired": false, "items": []}
   answer source githubIntegration with {"loaded": true, "enabled": true, "connected": true, "accountLogin": "mock-user", "userAuthorized": true, "userLogin": "mock-user", "error": ""}
   answer source githubRepos with {"loaded": true, "connected": true, "items": [], "error": ""}
   tap "tab-code"
@@ -203,7 +203,7 @@ test "GitHub: the same account and user login shows the name once"
 test "GitHub: an installed account without user authorization asks to authorize"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "items": []}
+  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "planRequired": false, "items": []}
   answer source githubIntegration with {"loaded": true, "enabled": true, "connected": true, "accountLogin": "acme", "userAuthorized": false, "userLogin": "", "error": ""}
   answer source githubAuthorize with {"ok": true, "error": "", "configured": true, "needsInstall": false}
   tap "tab-code"
@@ -223,7 +223,7 @@ test "GitHub: an installed account without user authorization asks to authorize"
 
 test "GitHub: authorize without an installation returns to the install step"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "items": []}
+  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "planRequired": false, "items": []}
   answer source githubIntegration with {"loaded": true, "enabled": true, "connected": true, "accountLogin": "acme", "userAuthorized": false, "userLogin": "", "error": ""}
   answer source githubAuthorize with {"ok": false, "error": "", "configured": true, "needsInstall": true}
   tap "tab-code"
@@ -239,7 +239,7 @@ test "GitHub: authorize without an installation returns to the install step"
 test "GitHub: a server without a GitHub App hides the action"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "items": []}
+  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "planRequired": false, "items": []}
   answer source githubIntegration with {"loaded": true, "enabled": false, "connected": false, "accountLogin": "", "userAuthorized": false, "userLogin": "", "error": ""}
   tap "tab-code"
   clock data
@@ -251,7 +251,7 @@ test "GitHub: a server without a GitHub App hides the action"
 
 test "GitHub: disconnect asks, deletes, and returns to the connect action"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "items": []}
+  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "planRequired": false, "items": []}
   answer source githubIntegration with {"loaded": true, "enabled": true, "connected": true, "accountLogin": "acme", "userAuthorized": true, "userLogin": "mona", "error": ""}
   answer source githubRepos with {"loaded": true, "connected": true, "items": [], "error": ""}
   answer source githubDisconnect with {"ok": true, "error": "", "configured": true, "needsInstall": false}
@@ -3252,8 +3252,12 @@ test "PLAN_REQUIRED shows its message on the Code plugins page without a retry"
   tap "connect-code"
   clock settle
   clock data
-  expect tree has "code-plugins-error"
+  expect text "code-plugins-plan-title" == "Code는 Pro 전용이에요"
+  expect text "code-plugins-plan-body" == "업그레이드하면 쓸 수 있어요"
   expect tree missing "code-plugins-retry"
+  tap "code-plugins-plan-action"
+  clock settle
+  expect tree has "title-my-plan"
 
 test "CODE_UNAVAILABLE shows its message on the Code plugins page without a retry"
   locale "ko-KR"
@@ -3264,7 +3268,7 @@ test "CODE_UNAVAILABLE shows its message on the Code plugins page without a retr
   tap "connect-code"
   clock settle
   clock data
-  expect tree has "code-plugins-error"
+  expect text "code-plugins-error-text" == "지금은 쓸 수 없어요"
   expect tree missing "code-plugins-retry"
 
 test "another plugin failure keeps the retry on the Code plugins page"
@@ -3283,7 +3287,7 @@ test "the sheet of a plugin to enable carries the action"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   tap "tab-code"
   clock data
-  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "items": [{"id": "a", "name": "A", "description": "d", "kind": "tools", "installed": true, "enabled": false, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}, {"id": "b", "name": "B", "description": "d", "kind": "skill", "installed": false, "enabled": false, "ready": false, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}]}
+  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "planRequired": false, "items": [{"id": "a", "name": "A", "description": "d", "kind": "tools", "installed": true, "enabled": false, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}, {"id": "b", "name": "B", "description": "d", "kind": "skill", "installed": false, "enabled": false, "ready": false, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}]}
   answer source codePluginEnable with {"ok": true, "error": ""}
   tap "connect-code"
   clock settle
@@ -3299,7 +3303,7 @@ test "the sheet of a plugin to install carries the action"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   tap "tab-code"
   clock data
-  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "items": [{"id": "a", "name": "A", "description": "d", "kind": "tools", "installed": true, "enabled": false, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}, {"id": "b", "name": "B", "description": "d", "kind": "skill", "installed": false, "enabled": false, "ready": false, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}]}
+  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "planRequired": false, "items": [{"id": "a", "name": "A", "description": "d", "kind": "tools", "installed": true, "enabled": false, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}, {"id": "b", "name": "B", "description": "d", "kind": "skill", "installed": false, "enabled": false, "ready": false, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}]}
   answer source codePluginInstall with {"ok": true, "error": ""}
   tap "connect-code"
   clock settle

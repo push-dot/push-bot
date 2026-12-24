@@ -21,6 +21,7 @@ shape CodePlugins
   items: CodePlugin[]
   error: string
   unavailable: bool
+  planRequired: bool
 
 shape CodePluginReply
   ok: bool
@@ -134,11 +135,11 @@ component PluginList
         if not current(plugins)
           column align-items="center" padding="24px" display="flex" flex-direction="column" testId="code-plugins-loading"
             progress aria-label=t("code.plugins.loading")
-        else if plugins.error != "" and not (plugins.unavailable and heading != "")
+        else if plugins.error != "" and not plugins.planRequired and not (plugins.unavailable and heading != "")
           column display="flex" flex-direction="column" align-items="center" gap=8 padding="20px 36px" role="alert" testId="code-plugins-error"
             if heading != ""
               text heading role="heading" aria-level=2 class=h3 color="push.t1" align-self="flex-start"
-            text plugins.error class=b2 text-align="center"
+            text plugins.error class=b2 text-align="center" testId="code-plugins-error-text"
             if not plugins.unavailable
               button press=reload pointerdown=keepFocus testId="code-plugins-retry" padding="8px 16px" background-color="push.fill" border-radius=18
                 text t("common.retry") class=c1 font-weight=700

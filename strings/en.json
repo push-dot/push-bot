@@ -617,6 +617,7 @@
   "code.session.status.failed": "Failed",
   "code.session.status.idle": "Idle",
   "code.session.status.unknown": "Unknown",
+  "code.unavailable": "Not available right now",
   "code.pro.title": "Code is Pro only",
   "code.pro.body": "Upgrade to use Code",
   "code.pro.action": "Upgrade to Pro",

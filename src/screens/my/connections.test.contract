@@ -52,7 +52,7 @@ test "services the server disabled are hidden and the empty line shows"
   locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": false, "connected": false, "scopes": [], "gmailStatus": "DISABLED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
-  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "items": []}
+  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "planRequired": false, "items": []}
   at "/my/connections"
   clock data
   expect tree missing "connection-google-row"
@@ -1067,7 +1067,7 @@ test "the connected filter with a chip without a connected app says so"
 
 test "Code plugins are rows of the page, counted, filtered, searched and removed from their sheet"
   locale "ko-KR"
-  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "items": [{"id": "push-app", "name": "Push App", "description": "Push 기능", "kind": "tools", "installed": true, "enabled": true, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}, {"id": "pstack", "name": "pstack", "description": "더 깊게", "kind": "skill", "installed": false, "enabled": false, "ready": false, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}]}
+  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "planRequired": false, "items": [{"id": "push-app", "name": "Push App", "description": "Push 기능", "kind": "tools", "installed": true, "enabled": true, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}, {"id": "pstack", "name": "pstack", "description": "더 깊게", "kind": "skill", "installed": false, "enabled": false, "ready": false, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}]}
   answer source codePluginUninstall with {"ok": true, "error": ""}
   at "/my/connections"
   clock data
@@ -1099,7 +1099,7 @@ test "Code plugins are rows of the page, counted, filtered, searched and removed
 
 test "a plugin list error stays under its heading with a retry"
   locale "ko-KR"
-  answer source codePlugins with {"loaded": true, "error": "플러그인을 불러오지 못했어요.", "unavailable": false, "items": []}
+  answer source codePlugins with {"loaded": true, "error": "플러그인을 불러오지 못했어요.", "unavailable": false, "planRequired": false, "items": []}
   at "/my/connections"
   clock data
   clock settle
@@ -1109,7 +1109,7 @@ test "a plugin list error stays under its heading with a retry"
 
 test "no plugins leaves no plugin section"
   locale "ko-KR"
-  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "items": []}
+  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "planRequired": false, "items": []}
   at "/my/connections"
   clock data
   clock settle

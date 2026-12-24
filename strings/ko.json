@@ -618,6 +618,7 @@
   "code.session.status.failed": "실패",
   "code.session.status.idle": "대기 중",
   "code.session.status.unknown": "알 수 없음",
+  "code.unavailable": "지금은 쓸 수 없어요",
   "code.pro.title": "Code는 Pro 전용이에요",
   "code.pro.body": "업그레이드하면 쓸 수 있어요",
   "code.pro.action": "Pro로 업그레이드",

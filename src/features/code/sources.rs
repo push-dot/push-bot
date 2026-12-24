@@ -85,12 +85,19 @@ fn plugin_shape(plugin: crate::features::code::api::PluginWire) -> shapes::CodeP
 
 fn plugins_view(language: &str, got: Fetched) -> Result<Value, ApiFailure> {
     let mut unavailable = false;
+    let mut plan_required = false;
     let (items, error) = match got {
         Ok(Some(body)) => (read_plugins(&body).into_iter().map(plugin_shape).collect(), String::new()),
         Ok(None) => (Vec::new(), String::new()),
         Err(failure) => {
-            unavailable = matches!(failure.code.as_str(), "PLAN_REQUIRED" | "CODE_UNAVAILABLE");
-            (Vec::new(), failure_text(language, &failure, PLUGINS_FAILED))
+            plan_required = failure.code == "PLAN_REQUIRED";
+            unavailable = plan_required || failure.code == "CODE_UNAVAILABLE";
+            let fallback = if failure.code == "CODE_UNAVAILABLE" {
+                "code.unavailable"
+            } else {
+                PLUGINS_FAILED
+            };
+            (Vec::new(), failure_text(language, &failure, fallback))
         }
     };
     Ok(shapes::CodePlugins {
@@ -98,6 +105,7 @@ fn plugins_view(language: &str, got: Fetched) -> Result<Value, ApiFailure> {
         items,
         error,
         unavailable,
+        plan_required,
     }
     .to_value())
 }

@@ -1,17 +1,19 @@
 use b1, b2, c1, h3, headerEdge, radiusPill from "../../../theme/tokens.contract"
 use ConnectionRow, ConnectionRowView from "../../../shared/components/connection_row.contract"
-use PluginList from "../../../shared/components/plugin_list.contract"
+use PluginList, CodePlugins from "../../../shared/components/plugin_list.contract"
 use GitHubStatus, GitHubReply, GitHubRepos, githubUserLine from "../../github/index.contract"
 use SheetBody from "../../../shared/components/sheet_body.contract"
 
 component CodePlugins
   props
     scope: string
+    openPlan: action
   state connectError = ""
   state authorizeError = ""
   state disconnectError = ""
   state unavailable = false
   state installStep = false
+  resource plugins = codePlugins() as shape CodePlugins else empty()
   resource github = githubIntegration() as shape GitHubStatus else empty()
   resource repos = githubRepos() when github.connected and github.userAuthorized as shape GitHubRepos else empty()
   derive showInstall = not github.connected or installStep or (github.userAuthorized and current(repos) and not repos.connected)
@@ -95,7 +97,7 @@ component CodePlugins
         disconnectError = disconnectError
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" testId="code-plugins"
-      column display="flex" flex-direction="column" gap=8 padding="16px 16px 12px" testId="code-github"
+      column display="flex" flex-direction="column" gap=8 padding="16px 20px 12px" testId="code-github"
         if failed(github)
           text t("github.statusFailed") class=c1 color="push.t3" testId="code-github-error"
           button press=reloadGithub testId="code-github-retry" padding="8px 16px" background-color="push.fill" class=radiusPill
@@ -123,6 +125,12 @@ component CodePlugins
       column height=1 background-color="push.line"
       scroll hatch="edge-ground" flex=1 min-height=0 class=headerEdge
         column display="flex" flex-direction="column" padding-bottom=24
+          if plugins.planRequired
+            column display="flex" flex-direction="column" align-items="center" gap=8 padding="24px 20px" testId="code-plugins-plan"
+              text t("code.pro.title") class=b1 font-weight=700 color="push.t1" text-align="center" testId="code-plugins-plan-title"
+              text t("code.pro.body") class=b2 color="push.t2" text-align="center" testId="code-plugins-plan-body"
+              button press=openPlan appearance="none" min-height=56 padding="0 24px" border-radius=28 background-color="push.ac" testId="code-plugins-plan-action"
+                text t("code.pro.action") class=b1 font-weight=700 color="push.onFill"
           PluginList(scope=scope, shown=true, only=false, query="", heading="", emptyText=t("code.plugins.empty"))
       dialog id=`code-github-sheet-${scope}` testId="code-github-sheet" width="100%" box-sizing="border-box" cancel=closeGithubSheet max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"
         SheetBody(title="GitHub", description="", titleId="code-github-sheet-title", testId="code-github-sheet-body", gap=12, page=false, scrollBody=true, scrollTitle=true, closeId="", close=closeGithubSheet, actionLabel="", action=closeGithubSheet, actionId="", actionDisabled=false, secondaryLabel=t("common.close"), secondary=closeGithubSheet, secondaryId="code-github-sheet-close", secondaryDisabled=false, slimAction=false, actionTone="brand")
