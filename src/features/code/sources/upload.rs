@@ -109,6 +109,13 @@ impl Upload {
         self.fail_key(app, title, body)
     }
 
+    fn refuse_cover(&mut self, app: &App) -> Next {
+        let (title, body) = (app_text(app, UPLOAD_FAILED_TITLE, &[]), app_text(app, UPLOAD_NO_BODY, &[]));
+        let done = self.shape_value(false, String::new(), self.name.clone(), String::new(), self.size, title, body);
+        let reply = Reply::Answer(Ok(done.clone().to_value()));
+        self.cleanup_with(reply, done)
+    }
+
     fn extension(&self) -> String {
         self.name.rsplit('.').next().unwrap_or_default().to_ascii_lowercase()
     }
@@ -378,14 +385,13 @@ impl Flow for Upload {
                     .and_then(exact_runner::agent::unbase64)
                     .unwrap_or_default();
                 if bytes.is_empty() {
-                    return self.fail_key(app, UPLOAD_FAILED_TITLE, UPLOAD_NO_BODY);
+                    return self.refuse_cover(app);
                 }
                 self.at = Step::Posting;
                 Next::Need(upload_need(&self.boundary, &self.name, &self.covered_mime, &bytes))
             }
-            (Step::Reading, Got::Storage(Err(_))) | (Step::ReadingText, Got::Storage(Err(_))) | (Step::ReadingCover, Got::Storage(Err(_))) => {
-                self.fail_key(app, UPLOAD_FAILED_TITLE, UPLOAD_NO_BODY)
-            }
+            (Step::Reading, Got::Storage(Err(_))) | (Step::ReadingText, Got::Storage(Err(_))) => self.fail_key(app, UPLOAD_FAILED_TITLE, UPLOAD_NO_BODY),
+            (Step::ReadingCover, Got::Storage(Err(_))) => self.refuse_cover(app),
             (Step::Posting, Got::Api(result)) => match data_of(Got::Api(result)) {
                 Ok(Some(body)) => {
                     let id = body.get("id").and_then(serde_json::Value::as_str).unwrap_or_default().to_string();
@@ -961,6 +967,41 @@ mod scan_tests {
         let next = upload.step(&mut app, &mut store, 1_797_916_800_000.0, storage(covered));
         let (_, body) = api_bytes(next);
         assert!(body.windows(covered.len()).any(|window| window == covered));
+    }
+
+    #[test]
+    fn a_covered_photo_that_cannot_be_read_is_deleted_before_the_refusal() {
+        for read in [Got::Storage(Err("gone".into())), storage(b"")] {
+            let mut app = app();
+            let mut store = store(&[]);
+            let mut upload = Upload::new("app:/tmp/picked/1.png", "a.png", "image/png", 3.0, "B".into());
+            let _ = upload.step(&mut app, &mut store, NOW, Got::Start);
+            let _ = upload.step(
+                &mut app,
+                &mut store,
+                NOW,
+                native(json!({"ok": true, "pieces": [{"index": 0, "text": "900101-1234567", "box": [0.1, 0.6, 0.4, 0.1]}]})),
+            );
+            let _ = upload.step(
+                &mut app,
+                &mut store,
+                NOW,
+                native(json!({"ok": true, "path": "app:/tmp/picked/cover-1.png", "type": "png"})),
+            );
+            let Next::Need(Need::Native(request)) = upload.step(&mut app, &mut store, NOW, read) else {
+                panic!("expected deleteTemp")
+            };
+            let call: serde_json::Value = serde_json::from_slice(&request.body).unwrap();
+            assert_eq!(call, json!({"op": "deleteTemp", "path": "app:/tmp/picked/cover-1.png"}));
+            let Next::Done(Reply::Answer(Ok(value))) = upload.step(&mut app, &mut store, NOW, native(json!({"ok": true}))) else {
+                panic!("expected the refusal")
+            };
+            let shape = shapes::CodeUpload::from_value(&value).unwrap();
+            assert_eq!(
+                (shape.ok, shape.error_title.as_str(), shape.error_body.as_str()),
+                (false, "파일을 올리지 못했어요", "다시 시도해 주세요.")
+            );
+        }
     }
 
     #[test]
