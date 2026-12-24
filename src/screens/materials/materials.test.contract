@@ -517,3 +517,58 @@ test "a file with no removed original shows no notice"
   expect tree has "open-file-f2"
   expect tree missing "material-notice-file-f1"
   expect tree missing "material-notice-file-f2"
+
+test "an open small sheet follows a change of the system look"
+  prefer color-scheme light
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  fail source bots
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "file", "id": "f1", "title": "서준_이력서.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/file/f1" with 200 {"data": {"kind": "file", "id": "f1", "title": "서준_이력서.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z", "usedBy": []}}
+  answer source botChoices with [{"id": "push", "name": "Push Bot", "kind": "push", "color": "", "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2"}, {"id": "b1", "name": "모아페이 Bot", "kind": "company", "color": "teal", "body": "#2BB5A0", "foldDark": "#1B7063", "foldLight": "#95DAD0"}]
+  answer source stageAttachment with {"ok": true, "error": ""}
+  tap "tab-materials"
+  clock +10
+  clock data
+  clock settle
+  tap "open-file-f1"
+  clock data
+  clock settle
+  expect sample "material-facts" at 8 8 == "#F4F5F7" within 2
+  prefer color-scheme dark
+  clock settle
+  expect sample "material-facts" at 8 8 == "#17181B" within 2
+
+test "an open small sheet keeps a theme chosen by hand"
+  prefer color-scheme light
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  fail source bots
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "file", "id": "f1", "title": "서준_이력서.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/file/f1" with 200 {"data": {"kind": "file", "id": "f1", "title": "서준_이력서.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z", "usedBy": []}}
+  answer source botChoices with [{"id": "push", "name": "Push Bot", "kind": "push", "color": "", "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2"}, {"id": "b1", "name": "모아페이 Bot", "kind": "company", "color": "teal", "body": "#2BB5A0", "foldDark": "#1B7063", "foldLight": "#95DAD0"}]
+  answer source stageAttachment with {"ok": true, "error": ""}
+  answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "PRO", "usage": "크레딧 42% 사용", "toneKey": "friendly", "accessKey": "AUTO", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": "2개"}
+  answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [{"key": "notifyAiDone", "label": "Bot 작업 완료", "sub": "앱을 닫아도 끝나면 알려드려요", "on": true}, {"key": "notifyOffer", "label": "제안 받음", "sub": "", "on": false}], "marketing": false, "conversationMemory": false, "memoryCoversSaved": false, "memoryConsentVersion": "", "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [{"key": "ko", "label": "한국어"}, {"key": "en", "label": "English"}], "themeOptions": [{"key": "light", "label": "라이트"}, {"key": "dark", "label": "다크"}, {"key": "system", "label": "시스템"}], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": ["상호 데브씨와이준", "대표자 채영준"]}
+  tap "tab-my"
+  clock data
+  tap "my-theme"
+  clock data
+  tap "theme-dark"
+  clock data
+  clock settle
+  back
+  clock settle
+  tap "tab-materials"
+  clock +10
+  clock data
+  clock settle
+  tap "open-file-f1"
+  clock data
+  clock settle
+  expect sample "material-facts" at 8 8 == "#17181B" within 2
+  prefer color-scheme dark
+  clock settle
+  prefer color-scheme light
+  clock settle
+  expect sample "material-facts" at 8 8 == "#17181B" within 2
