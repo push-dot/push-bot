@@ -243,11 +243,14 @@ component CodeSession
     after(1, useDefaultModel)
   task sessionModel when view.model != "" key=view.model
     after(1, rememberSessionModel)
-  task resumeNow when view.link == "resume" and view.delayMs <= 0 key=view.version
+  derive parked = sessionId == "new" and not active
+  derive picksWaiting = pickedSeq > 0 and pickedFiles.length > 0
+  derive canFollow = active and not consentOpen and not picksWaiting and not view.deleted
+  task resumeNow when view.link == "resume" and view.delayMs <= 0 and not parked key=view.version
     after(1, resumeGuarded)
   task resumeLater when view.link == "resume" and view.delayMs > 0 key=view.version
     every(100, waitTick)
-  task followCreated when sessionId == "new" and view.id != "" and view.id != "new" and not view.running key=view.id
+  task followCreated when sessionId == "new" and view.id != "" and view.id != "new" and not view.running and canFollow key=view.id
     after(1, goCreated)
   task followEnd when view.loaded and not away key=view.version
     after(1, toEnd)
@@ -263,13 +266,13 @@ component CodeSession
     after(1, goPlan)
   action waitTick
     let start = waitedFor == view.version ? waitStart : performanceNow() - 100
-    if firedFor != view.version and performanceNow() - start >= view.delayMs
+    if not parked and firedFor != view.version and performanceNow() - start >= view.delayMs
       resume()
       firedFor = view.version
     waitStart = start
     waitedFor = view.version
   action resumeGuarded
-    if view.link == "resume" and firedFor != view.version
+    if view.link == "resume" and not parked and firedFor != view.version
       firedFor = view.version
       resume()
   task foreground when page.visibilityState == "visible" key=page.visibilityState
@@ -286,8 +289,9 @@ component CodeSession
     else
       step = step + 1
   action goCreated
-    reloadCodeSessions()
-    swap(path("session", view.id))
+    if canFollow
+      reloadCodeSessions()
+      swap(path("session", view.id))
   action restoreDraftNow
     if draftSession != sessionId
       draftSession = sessionId

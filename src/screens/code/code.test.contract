@@ -2892,3 +2892,72 @@ test "a file that was taken off shows no toast"
   clock data
   expect tree missing "toast"
   expect tree missing "code-staged"
+
+test "a sheet open at the end of the first run stays, and the picked file is staged in the new session"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST with 201 {"data": {"id": "s1", "title": "첨부", "status": "running"}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/active?after=0" method GET with 200
+    event {"type": "done", "seq": 1, "at": "2026-12-13T00:00:01Z"} after 100
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/attachments" method POST with 201 {"data": {"id": "att-1", "name": "hello.txt", "mediaType": "text/plain", "kind": "text", "sizeBytes": 17, "createdAt": "2026-12-16T00:00:00Z"}} after 300
+  tap "tab-code"
+  clock data
+  tap "new-code-session"
+  clock settle
+  type "composer" "첨부"
+  tap "composer-send"
+  clock data
+  tap "composer-attach"
+  clock +1000
+  clock data
+  clock settle
+  expect tree has "attach-sheet"
+  tap "code-attach-file"
+  pick "code-attach-file-input" "fixtures/hello.txt"
+  clock +1
+  clock +1
+  clock +1
+  expect tree has "code-session-s1"
+  expect text "code-staged-hello.txt" == "hello.txt"
+  expect tree has "code-staged-uploading-hello.txt"
+  clock +1000
+  clock data
+  clock settle
+  expect sent codeUpload times == 1
+  expect tree missing "code-staged-uploading-hello.txt"
+  expect tree missing "code-staged-error-hello.txt"
+  expect text "code-staged-hello.txt" == "hello.txt"
+  tap "code-session-back"
+  clock settle
+  expect tree has "new-code-session"
+  expect tree missing "code-session-new"
+
+test "a stream lost while a sheet is open on a new session resumes once after the sheet closes"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST with 201 {"data": {"id": "s1", "title": "이어서", "status": "running"}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/active?after=0" method GET with 200
+    event {"type": "token", "text": "하나", "seq": 1, "at": "2026-12-13T00:00:01Z"}
+    fail "connection lost" after 100
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/active?after=1" method GET with 200
+    event {"type": "done", "seq": 2, "at": "2026-12-13T00:00:02Z"} after 100
+  tap "tab-code"
+  clock data
+  tap "new-code-session"
+  clock settle
+  type "composer" "이어서"
+  tap "composer-send"
+  clock data
+  tap "composer-attach"
+  clock +5000
+  clock data
+  expect tree has "attach-sheet"
+  expect tree missing "code-session-s1"
+  tap "code-attach-close"
+  clock +1000
+  clock data
+  clock settle
+  expect tree has "code-session-s1"
+  expect tree missing "composer-stop"
+  tap "code-session-back"
+  clock settle
+  expect tree has "new-code-session"
+  expect tree missing "code-session-new"
