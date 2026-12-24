@@ -245,6 +245,9 @@ impl Flow for Upload {
                 };
                 let text = joined_text(pages);
                 let scan = value.get("scan").and_then(serde_json::Value::as_bool).unwrap_or_default();
+                if scan && (text.chars().filter(|c| !c.is_whitespace()).count() as f64) < MIN_READABLE_CHARS {
+                    return self.unreadable(app);
+                }
                 let masked = mask_resident_numbers(&text, now);
                 if scan || masked.found {
                     let name = self.text_name();
@@ -762,13 +765,45 @@ mod scan_tests {
                 "ok": true,
                 "scan": true,
                 "pageCount": 1,
-                "pages": [{"index": 0, "chars": 0, "picture": true, "scanned": true, "blank": false, "text": "회의록"}],
+                "pages": [{"index": 0, "chars": 0, "picture": true, "scanned": true, "blank": false, "text": "지난주 회의에서 정한 일정과 담당자를 정리한 기록"}],
             })),
         );
         let (_, body) = api_bytes(next);
         let text = body_text(&body);
         assert!(text.contains("a.txt"));
         assert!(!text.contains("%PDF"));
+    }
+
+    #[test]
+    fn a_scan_with_fewer_than_20_readable_characters_is_refused_without_a_request() {
+        for (count, uploads) in [(0, false), (19, false), (20, true)] {
+            let mut app = app();
+            let mut store = store(&[]);
+            let mut upload = Upload::new("app:/tmp/picked/1.pdf", "a.pdf", "application/pdf", 3.0, "B".into());
+            let _ = upload.step(&mut app, &mut store, 0.0, Got::Start);
+            let _ = upload.step(
+                &mut app,
+                &mut store,
+                0.0,
+                native(json!({"ok": true, "pageCount": 1, "pages": [{"index": 0, "chars": 0, "picture": true, "text": ""}]})),
+            );
+            let text = format!(" \n{}", "가".repeat(count));
+            let next = upload.step(
+                &mut app,
+                &mut store,
+                0.0,
+                native(json!({"ok": true, "scan": true, "pageCount": 1, "pages": [{"index": 0, "text": text}]})),
+            );
+            if uploads {
+                assert_eq!(api_bytes(next).0, "code/attachments");
+                continue;
+            }
+            let Next::Done(Reply::Answer(Ok(value))) = next else {
+                panic!("{count} characters: expected a refusal")
+            };
+            let shape = shapes::CodeUpload::from_value(&value).unwrap();
+            assert_eq!((shape.ok, shape.error_title.as_str()), (false, "글자를 읽을 수 없는 파일이에요"));
+        }
     }
 
     #[test]
