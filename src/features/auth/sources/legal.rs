@@ -102,6 +102,16 @@ pub fn legal_links(app: &App) -> shapes::LegalLinks {
     }
 }
 
+pub fn shown_version(app: &App, kind: &str) -> (String, Option<String>) {
+    match kept_legal(app) {
+        Some(legal) => {
+            let shown = picked(&legal, app.auth.entry.agreed_version(), kind);
+            (shown.version, Some(shown.effective_on))
+        }
+        None => (app.auth.entry.agreed_version().to_string(), None),
+    }
+}
+
 #[derive(Default)]
 pub struct Links {
     asked: bool,

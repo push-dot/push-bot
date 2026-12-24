@@ -349,7 +349,11 @@ impl DataSource for PushBot {
 
     fn query(&mut self, source: &str, args: &[Value]) -> Result<Value, DataError> {
         match source {
-            "termsDocument" => Ok(features::terms::terms_document(args)),
+            "termsDocument" => {
+                let kind = args.first().and_then(Value::as_str).unwrap_or_default();
+                let (version, effective_on) = features::auth::shown_version(&self.0.app, kind);
+                Ok(features::terms::terms_document(args, &version, effective_on.as_deref()))
+            }
             "siteActions" => Ok(shapes::ContractValue::to_value(&shapes::SiteActions { enabled: SITE_ACTIONS_ENABLED })),
             _ => features::a2ui::answer(shared::infra::language::app_language(&self.0.app), source, args)
                 .unwrap_or_else(|| Err(DataError::UnknownSource(source.into()))),

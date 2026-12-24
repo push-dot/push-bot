@@ -1501,6 +1501,7 @@
   "shared.evidence.repo": "Repo {repo}",
   "shared.evidence.files": "{count} files changed",
   "shared.evidence.noFiles": "No files changed",
+  "terms.effective": "Effective {year}-{month}-{day} · version {version}",
   "my.date.ymd": "{month}/{day}/{year}",
   "my.reply.later": "Please try again later.",
   "billing.info.subscription": "Subscription info",

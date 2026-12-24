@@ -1502,6 +1502,7 @@
   "shared.evidence.repo": "저장소 {repo}",
   "shared.evidence.files": "바뀐 파일 {count}",
   "shared.evidence.noFiles": "바뀐 파일 없음",
+  "terms.effective": "시행일 {year}년 {month}월 {day}일 · 버전 {version}",
   "my.date.ymd": "{year}년 {month}월 {day}일",
   "my.reply.later": "잠시 뒤에 다시 시도해 주세요.",
   "billing.info.subscription": "구독 안내",
