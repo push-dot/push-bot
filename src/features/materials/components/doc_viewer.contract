@@ -26,16 +26,28 @@ component DocBadge
 keyframes breathe
   50% opacity=0.4
 
+shape DocLine
+  id: string
+  text: string
+
 shape ProfileProject
+  id: string
   name: string
   description: string
 
 shape ProfileCareer
+  id: string
   company: string
   role: string
   period: string
-  description: string
+  lines: DocLine[]
   ended: bool
+
+shape DocSection
+  id: string
+  kind: string
+  heading: string
+  lines: DocLine[]
 
 shape DocPreview
   state: string
@@ -58,11 +70,12 @@ shape DocView
   name: string
   avatar: string
   jobLine: string
-  headline: string
+  headline: DocLine[]
   intro: string
   careers: ProfileCareer[]
   projects: ProfileProject[]
-  skills: string[]
+  skills: DocLine[]
+  sections: DocSection[]
   isCopy: bool
 
 shape DocReply
@@ -295,8 +308,8 @@ component DocViewer
               column align-items="center" gap=8 padding=(doc.hasPosting ? "0 20px 0" : "4px 20px 0") display="flex" flex-direction="column" testId="doc-profile"
                 DocAvatar(url=doc.avatar, name=doc.name, size=84)
                 text doc.name class=h1 text-align="center" margin-top=6 testId="doc-profile-name"
-                if doc.headline != ""
-                  text doc.headline class=b2 color="push.t2" text-align="center" testId="doc-profile-headline"
+                for l in doc.headline key=l.id
+                  text keepWords(l.text) class=b2 color="push.t2" text-align="center" testId=(l.id == "0" ? "doc-profile-headline" : `doc-profile-headline-${l.id}`)
                 row gap=8 margin-top=4 display="flex" testId="doc-badges"
                   if doc.jobLine != ""
                     DocBadge(label=doc.jobLine, testId="doc-badge-job")
@@ -332,41 +345,50 @@ component DocViewer
                 row align-items="center" justify-content="center" gap=8 padding-top=20 testId="doc-making"
                   progress aria-label=t("materials.creating") width=16 height=16
                   text t("materials.creating") class=b2 color="push.t3"
-              else if doc.makeFailed and doc.intro == "" and doc.careers.length == 0 and doc.projects.length == 0 and doc.skills.length == 0
+              else if doc.makeFailed and doc.intro == "" and doc.careers.length == 0 and doc.projects.length == 0 and doc.skills.length == 0 and doc.sections.filter(s => s.kind == "other").length == 0
                 text t("materials.makeFailed") class=b2 color="push.t3" text-align="center" margin-top=40 role="alert" testId="doc-make-failed"
-              else if doc.intro == "" and doc.careers.length == 0 and doc.projects.length == 0 and doc.skills.length == 0
+              else if doc.intro == "" and doc.careers.length == 0 and doc.projects.length == 0 and doc.skills.length == 0 and doc.sections.filter(s => s.kind == "other").length == 0
                 text t("materials.emptyProfile") class=b2 color="push.t3" text-align="center" margin-top=40 testId="doc-empty"
               column gap=24 padding-top=24 display="flex" flex-direction="column"
-                if doc.intro != "" and not doc.making
-                  ProfileSection(title=t("materials.section.intro"), editPath=(doc.hasPosting ? "/my/profile/intro" : ""), open=open)
-                    text keepWords(doc.intro) class=b2 color="push.t2" testId="doc-intro"
-                if doc.careers.length > 0
-                  ProfileSection(title=t("materials.section.career"), editPath=(doc.hasPosting ? "/my/profile/career" : ""), open=open)
-                    for c in doc.careers key=`${c.company}-${c.role}-${c.period}`
-                      row gap=16 testId="doc-career"
-                        column align-items="center" padding-top=8 display="flex" flex-direction="column"
-                          column width=10 height=10 border-radius=5 background-color=(c.ended ? "push.t4" : "push.ac")
-                          column flex=1 width=2 margin-top=4 background-color="push.line"
-                        column flex=1 min-width=0 gap=4 padding-bottom=12 display="flex" flex-direction="column"
-                          text `${c.company} · ${c.role}` class=b1 font-weight=700
-                          if c.period != ""
-                            text c.period class=c1 color="push.t3"
-                          if c.description != ""
-                            column gap=2 display="flex" flex-direction="column" testId="doc-career-lines"
-                              for line in c.description.split("\n") key=line
-                                text keepWords(line) class=b2 color="push.t2"
-                if doc.projects.length > 0
-                  ProfileSection(title=t("materials.section.projects"), editPath="", open=open)
-                    for p in doc.projects key=p.name
-                      column gap=4 padding-bottom=12 display="flex" flex-direction="column" testId="doc-project"
-                        text p.name class=b1 font-weight=700
-                        if p.description != ""
-                          text keepWords(p.description) class=b2 color="push.t2"
-                if doc.skills.length > 0
-                  ProfileSection(title=t("materials.section.skills"), editPath=(doc.hasPosting ? "/my/profile/skills" : ""), open=open)
-                    row flex-wrap="wrap" gap=8
-                      for k in doc.skills key=k
-                        text k class=c1 font-weight=600 padding="6px 12px" background-color="push.fill" border-radius=999
+                for s in doc.sections key=s.id
+                  if s.kind == "intro" and doc.intro != "" and not doc.making
+                    ProfileSection(title=t("materials.section.intro"), editPath=(doc.hasPosting ? "/my/profile/intro" : ""), open=open)
+                      column gap=8 display="flex" flex-direction="column"
+                        for l in s.lines key=l.id
+                          text keepWords(l.text) class=b2 color="push.t2" testId=(l.id == "0" ? "doc-intro" : `doc-intro-${l.id}`)
+                  if s.kind == "career" and doc.careers.length > 0
+                    ProfileSection(title=t("materials.section.career"), editPath=(doc.hasPosting ? "/my/profile/career" : ""), open=open)
+                      for c in doc.careers key=c.id
+                        row gap=16 testId="doc-career"
+                          column align-items="center" padding-top=8 display="flex" flex-direction="column"
+                            column width=10 height=10 border-radius=5 background-color=(c.ended ? "push.t4" : "push.ac")
+                            column flex=1 width=2 margin-top=4 background-color="push.line"
+                          column flex=1 min-width=0 gap=4 padding-bottom=12 display="flex" flex-direction="column"
+                            text (c.role == "" ? c.company : `${c.company} · ${c.role}`) class=b1 font-weight=700 testId=`doc-career-title-${c.id}`
+                            if c.period != ""
+                              text c.period class=c1 color="push.t3"
+                            if c.lines.length > 0
+                              column gap=2 display="flex" flex-direction="column" testId="doc-career-lines"
+                                for l in c.lines key=l.id
+                                  text keepWords(l.text) class=b2 color="push.t2" testId=`doc-career-line-${c.id}-${l.id}`
+                  if s.kind == "projects" and doc.projects.length > 0
+                    ProfileSection(title=t("materials.section.projects"), editPath="", open=open)
+                      for p in doc.projects key=p.id
+                        column gap=4 padding-bottom=12 display="flex" flex-direction="column" testId="doc-project"
+                          text p.name class=b1 font-weight=700
+                          if p.description != ""
+                            text keepWords(p.description) class=b2 color="push.t2"
+                  if s.kind == "skills" and doc.skills.length > 0
+                    ProfileSection(title=t("materials.section.skills"), editPath=(doc.hasPosting ? "/my/profile/skills" : ""), open=open)
+                      row flex-wrap="wrap" gap=8
+                        for k in doc.skills key=k.id
+                          text k.text testId=`doc-skill-${k.id}` class=c1 font-weight=600 padding="6px 12px" background-color="push.fill" border-radius=999
+                  if s.kind == "other"
+                    column padding="0 20px" gap=8 display="flex" flex-direction="column" testId="doc-section"
+                      if s.heading != ""
+                        text keepWords(s.heading) role="heading" aria-level=3 class=h3 testId=`doc-section-${s.id}`
+                      for l in s.lines key=l.id
+                        text keepWords(l.text) class=b2 color="push.t2" testId=`doc-section-${s.id}-${l.id}`
         if menu
           column position="absolute" left=0 right=0 bottom=0 padding="14px 16px 6px" gap=8 testId="doc-bar"
             if file and pv.state == "unreadable"

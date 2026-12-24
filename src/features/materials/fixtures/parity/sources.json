@@ -1721,11 +1721,12 @@
         "name": "",
         "avatar": "",
         "jobLine": "",
-        "headline": "",
+        "headline": [],
         "intro": "",
         "careers": [],
         "projects": [],
         "skills": [],
+        "sections": [],
         "isCopy": false
       },
       {
@@ -1743,19 +1744,49 @@
         "name": "김서준",
         "avatar": "https://api.test/files/me.png",
         "jobLine": "개발 · 3년차",
-        "headline": "서버 개발자",
+        "headline": [
+          {
+            "id": "0",
+            "text": "서버 개발자"
+          }
+        ],
         "intro": "백엔드 개발자예요",
         "careers": [
           {
+            "id": "0",
             "company": "모아페이",
             "role": "백엔드",
             "period": "2021년 3월 – 현재",
-            "description": "결제",
+            "lines": [
+              {
+                "id": "0",
+                "text": "결제"
+              }
+            ],
             "ended": false
           }
         ],
         "projects": [],
         "skills": [],
+        "sections": [
+          {
+            "id": "0",
+            "kind": "intro",
+            "heading": "",
+            "lines": [
+              {
+                "id": "0",
+                "text": "백엔드 개발자예요"
+              }
+            ]
+          },
+          {
+            "id": "1",
+            "kind": "career",
+            "heading": "",
+            "lines": []
+          }
+        ],
         "isCopy": false
       },
       {
@@ -1773,11 +1804,12 @@
         "name": "",
         "avatar": "",
         "jobLine": "",
-        "headline": "",
+        "headline": [],
         "intro": "",
         "careers": [],
         "projects": [],
         "skills": [],
+        "sections": [],
         "isCopy": false
       },
       {

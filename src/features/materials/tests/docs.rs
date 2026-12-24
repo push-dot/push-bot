@@ -74,18 +74,22 @@ fn a_push_document_reads_its_body_its_name_and_whether_its_job_is_still_running(
         (v.name.as_str(), v.avatar.as_str(), v.job_line.as_str()),
         ("김서준", "https://api.test/files/me.png", "개발 · 3년차")
     );
-    assert_eq!((v.headline.as_str(), v.intro.as_str()), ("서버 개발자", "백엔드 개발자예요"));
+    assert_eq!((v.headline[0].text.as_str(), v.intro.as_str()), ("서버 개발자", "백엔드 개발자예요"));
     assert_eq!(
         v.careers,
         [shapes::ProfileCareer {
+            id: "0".into(),
             company: "모아페이".into(),
             role: "백엔드".into(),
             period: "2021년 3월 – 현재".into(),
-            description: "결제".into(),
+            lines: vec![shapes::DocLine {
+                id: "0".into(),
+                text: "결제".into()
+            }],
             ended: false
         }]
     );
-    assert_eq!(v.skills, ["Go", "SQL"]);
+    assert_eq!(v.skills.iter().map(|k| k.text.as_str()).collect::<Vec<_>>(), ["Go", "SQL"]);
     assert_eq!(
         w.paths(),
         [

@@ -1,6 +1,6 @@
 use url::Url;
 
-use super::doc_body::{DocBody, ProfileCareer, ProfileProject};
+use super::doc_body::{numbered, DocBody, DocLine, DocSection, ProfileCareer, ProfileProject};
 use super::doc_copy::delete_doc_body;
 use crate::features::materials::constants::JOINER;
 use crate::shared::utils::catalog::catalog_text;
@@ -31,11 +31,12 @@ pub struct DocView {
     pub name: String,
     pub avatar: String,
     pub job_line: String,
-    pub headline: String,
+    pub headline: Vec<DocLine>,
     pub intro: String,
     pub careers: Vec<ProfileCareer>,
     pub projects: Vec<ProfileProject>,
-    pub skills: Vec<String>,
+    pub skills: Vec<DocLine>,
+    pub sections: Vec<DocSection>,
     pub is_copy: bool,
 }
 
@@ -123,11 +124,12 @@ pub fn document_view(
         name: who.name.clone(),
         avatar: who.avatar.clone(),
         job_line: who.job_line.clone(),
-        headline: body.headline.clone(),
+        headline: numbered(body.headline.split('\n').filter(|l| !l.is_empty()).map(str::to_string)),
         intro: body.intro.clone(),
         careers: body.careers.clone(),
         projects: body.projects.clone(),
         skills: body.skills.clone(),
+        sections: body.sections.clone(),
         is_copy,
     }
 }
