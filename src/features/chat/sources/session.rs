@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 
 use serde_json::{json, Value as Json};
 
@@ -88,6 +88,7 @@ pub struct Session {
     pub retry_key: Option<String>,
     pub failed_sends: Vec<FailedSend>,
     pub rereading: Option<String>,
+    pub orphans: BTreeSet<String>,
     pub sending: Option<Outgoing>,
     pub unread_file_turn: bool,
     pub sending_id: String,
@@ -134,6 +135,7 @@ impl Session {
             retry_key: None,
             failed_sends: vec![],
             rereading: None,
+            orphans: BTreeSet::new(),
             sending: None,
             unread_file_turn: false,
             sending_id: String::new(),
@@ -317,6 +319,36 @@ impl Session {
         }
     }
 
+    fn orphan(&mut self, body: Option<&Outgoing>) {
+        if let Some(scan) = body.and_then(|body| body.scan.as_ref()) {
+            self.orphans.insert(scan.body_path.clone());
+        }
+    }
+
+    pub fn remove_failed(&mut self, removed: impl Fn(&str) -> bool) {
+        let (gone, kept): (Vec<FailedSend>, Vec<FailedSend>) = std::mem::take(&mut self.failed_sends).into_iter().partition(|failed| removed(&failed.id));
+        self.failed_sends = kept;
+        for failed in gone {
+            self.orphan(Some(&failed.body));
+        }
+    }
+
+    fn into_orphans(mut self) -> BTreeSet<String> {
+        let bodies: Vec<Outgoing> = std::mem::take(&mut self.failed_sends)
+            .into_iter()
+            .map(|failed| failed.body)
+            .chain(self.sending.take())
+            .chain(self.pending.take())
+            .chain(self.consent.take())
+            .chain(self.inflight.take())
+            .chain(std::mem::take(&mut self.held))
+            .collect();
+        for body in &bodies {
+            self.orphan(Some(body));
+        }
+        self.orphans
+    }
+
     pub fn take_failed(&mut self, id: &str) -> Option<FailedSend> {
         let at = if id.is_empty() {
             self.failed_sends.len().checked_sub(1)?
@@ -348,12 +380,12 @@ impl Session {
 
     pub fn accept_sending(&mut self, local: &str, now: f64, status: Option<u16>) {
         self.accepted.insert(local.into());
-        self.failed_sends.retain(|failed| failed.id != local);
+        self.remove_failed(|id| id == local);
         if self.sending_id == local {
-            if let Some(body) = &self.sending {
+            if let Some(body) = self.sending.take() {
                 self.unread_file_turn = body.file.is_some() || body.attachments.iter().any(|(kind, _)| kind == "file");
+                self.orphan(Some(&body));
             }
-            self.sending = None;
             self.sending_accept_at = 0.0;
             self.sending_retry = false;
             self.send_interrupted = false;
@@ -593,7 +625,7 @@ impl Session {
             }
         }
         self.claimed_turns = used;
-        self.failed_sends.retain(|failed| !accepted_now.contains(&failed.id));
+        self.remove_failed(|id| accepted_now.contains(id));
         let mut local_items: Vec<ChatItem> = old_items
             .into_iter()
             .filter(|item| matches!(item, ChatItem::User { id, .. } if id.starts_with("local-") && !self.accepted.contains(id)))
@@ -808,11 +840,15 @@ pub struct Sessions {
     by_bot: HashMap<String, Session>,
     epochs: u64,
     language: String,
+    orphans: BTreeSet<String>,
 }
 
 impl Sessions {
     pub fn forgotten(self) -> Sessions {
+        let mut orphans = self.orphans;
+        orphans.extend(self.by_bot.into_values().flat_map(Session::into_orphans));
         Sessions {
+            orphans,
             by_bot: HashMap::new(),
             epochs: self.epochs,
             language: self.language,
@@ -832,12 +868,21 @@ impl Sessions {
         })
     }
 
+    pub fn take_orphan(&mut self) -> Option<String> {
+        self.orphans
+            .pop_first()
+            .or_else(|| self.by_bot.values_mut().find_map(|s| s.orphans.pop_first()))
+    }
+
     pub fn is(&self, bot: &str, epoch: u64) -> bool {
         self.by_bot.get(bot).is_some_and(|s| s.epoch == epoch)
     }
 
     pub fn cleared(&mut self, bot: &str) -> &mut Session {
         let version = self.of(bot).version;
+        if let Some(old) = self.by_bot.remove(bot) {
+            self.orphans.extend(old.into_orphans());
+        }
         self.epochs += 1;
         let mut s = Session::fresh(self.epochs, &self.language);
         s.version = version + 1.0;

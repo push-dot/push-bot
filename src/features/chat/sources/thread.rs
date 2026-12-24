@@ -864,11 +864,11 @@ impl Thread {
                 let s = app.chat().sessions.of(&self.bot);
                 if s.sending_id == local {
                     if let Some(sending) = s.sending.as_mut() {
-                        sending.scan = Some(scan.clone());
+                        s.orphans.extend(sending.scan.replace(scan.clone()).map(|old| old.body_path));
                     }
                 }
                 if let Some(failed) = s.failed_sends.iter_mut().find(|failed| failed.id == local) {
-                    failed.body.scan = Some(scan.clone());
+                    s.orphans.extend(failed.body.scan.replace(scan.clone()).map(|old| old.body_path));
                 }
                 return self.upload_scan(body, stream, send, local, scan);
             }
@@ -1077,7 +1077,7 @@ impl ChatFlow for Resend {
             Ok(page) => {
                 let mut used = s.claimed_turns.clone();
                 if super::session::claim_turn(&page.turns, &failed.body, &mut used).is_some() {
-                    s.failed_sends.retain(|held| held.id != failed.id);
+                    s.remove_failed(|held| held == failed.id);
                     s.claimed_turns = used;
                     s.accept_sending(&failed.id, now, Some(200));
                     s.opened(page.turns, page.next_cursor, page.live.as_ref(), now);

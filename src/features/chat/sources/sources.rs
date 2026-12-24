@@ -3,8 +3,9 @@ use serde_json::Value as Json;
 
 use super::attach::Attach;
 use super::owned::{owned, ChatFlow};
+use super::sweep::next_delete;
 use super::{FileLine, FilePreview};
-use crate::app::flow::Reply;
+use crate::app::flow::{Got, Next, Reply};
 use crate::app::steps::{Fetch, Fetched, Steps};
 use crate::app::App;
 use crate::features::auth::failed as data_failed;
@@ -102,6 +103,20 @@ fn text(args: &[Value], at: usize) -> String {
 
 fn flag(args: &[Value], at: usize) -> bool {
     args.get(at).and_then(Value::as_bool).unwrap_or_default()
+}
+
+struct Unstage {
+    bot: String,
+    key: String,
+}
+
+impl ChatFlow for Unstage {
+    fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
+        if got == Got::Start {
+            app.library().stage.unstage(&self.bot, |a| staged_key(a) == self.key);
+        }
+        next_delete(app).unwrap_or_else(|| Next::Done(Reply::Answer(Ok(shapes::DoneShapes { ok: true }.to_value()))))
+    }
 }
 
 fn now_value(value: impl ContractValue) -> Started {
@@ -486,11 +501,7 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
         }
         "chatUnstage" => {
             let key = text(args, 1);
-            let stage = &mut app.library().stage;
-            for a in stage.take(&bot).into_iter().filter(|a| staged_key(a) != key) {
-                stage.stage(&bot, a);
-            }
-            now_value(shapes::DoneShapes { ok: true })
+            flow(Unstage { bot: bot.clone(), key })
         }
         "chatChips" => now_value(shapes::Chips {
             items: quick_starts_for(app_language(app), &bot)

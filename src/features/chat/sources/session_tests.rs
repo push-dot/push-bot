@@ -3332,3 +3332,95 @@ fn a_second_failed_upload_can_be_retried_again() {
     assert_eq!(log.borrow().uploads.len(), 3);
     assert_eq!(streams(&w).len(), 1);
 }
+
+fn staged_scan() -> (World, Rc<RefCell<ScanLog>>) {
+    let (w, log, _) = scan_send(&[]);
+    log.borrow_mut().ops.clear();
+    let mut w = w;
+    attach_scan(&mut w);
+    (w, log)
+}
+
+fn attach_scan(w: &mut World) {
+    let attached: shapes::Uploaded = ask(
+        w,
+        "chatAttach",
+        &[s("b1"), s("app:/tmp/picked/1.pdf"), s("이력서.pdf"), s("application/pdf"), n(3.0)],
+    );
+    assert!(attached.ok);
+}
+
+fn deleted(log: &ScanLog) -> Vec<String> {
+    log.ops
+        .iter()
+        .filter(|call| call["op"] == "deleteTemp")
+        .map(|call| call["path"].as_str().unwrap().to_string())
+        .collect()
+}
+
+#[test]
+fn taking_the_chip_off_deletes_its_body_file() {
+    let (mut w, log) = staged_scan();
+    let staged: shapes::Staged = ask(&mut w, "chatStaged", &[s("b1")]);
+    let done: shapes::DoneShapes = ask(&mut w, "chatUnstage", &[s("b1"), s(&staged.items[0].key)]);
+    assert!(done.ok);
+    assert_eq!(deleted(&log.borrow()), [BODY]);
+}
+
+#[test]
+fn a_second_scan_deletes_only_the_body_file_of_the_first() {
+    let (mut w, log) = staged_scan();
+    attach_scan(&mut w);
+    assert_eq!(deleted(&log.borrow()), [BODY]);
+    assert_eq!(w.app.library().stage.peek("b1").len(), 1);
+}
+
+#[test]
+fn a_sent_scan_is_deleted_only_after_its_upload() {
+    let (_, log, _) = scan_send(&[]);
+    let log = log.borrow();
+    assert_eq!((deleted(&log), log.uploads.len()), (vec![BODY.to_string()], 1));
+    let (_, log, _) = scan_send(&[503]);
+    assert!(deleted(&log.borrow()).is_empty());
+}
+
+#[test]
+fn a_change_of_account_deletes_a_staged_body_file_and_a_failed_one() {
+    let (mut w, log, _) = scan_send(&[503]);
+    attach_scan(&mut w);
+    w.app.library().sync(7);
+    let sessions = std::mem::take(&mut w.app.chat().sessions).forgotten();
+    w.app.chat().sessions = sessions;
+    thread(&mut w, "b1", 3.0);
+    let mut paths = deleted(&log.borrow());
+    paths.sort();
+    assert_eq!(paths, [BODY, NEW_BODY]);
+}
+
+#[test]
+fn clearing_the_chat_deletes_the_body_file_of_a_failed_message() {
+    let (mut w, log, _) = scan_send(&[503]);
+    w.app.chat().sessions.cleared("b1");
+    thread(&mut w, "b1", 3.0);
+    assert_eq!(deleted(&log.borrow()), [BODY]);
+}
+
+#[test]
+fn a_failed_message_found_in_the_transcript_deletes_its_body_file() {
+    let (mut w, log, _) = scan_send(&[503]);
+    let session = w.app.chat().sessions.of("b1");
+    let local = session.failed_sends[0].id.clone();
+    session.accept_sending(&local, 2.0, Some(200));
+    thread(&mut w, "b1", 3.0);
+    assert_eq!(deleted(&log.borrow()), [BODY]);
+}
+
+#[test]
+fn a_second_reading_puts_the_replaced_path_on_the_list() {
+    let (mut w, log, _) = scan_send(&[503, 503]);
+    w.stored.remove(BODY);
+    resend(&mut w);
+    assert!(deleted(&log.borrow()).is_empty());
+    thread(&mut w, "b1", 3.0);
+    assert_eq!(deleted(&log.borrow()), [BODY]);
+}

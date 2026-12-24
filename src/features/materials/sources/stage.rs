@@ -15,24 +15,33 @@ pub struct Staged {
 #[derive(Debug, Default)]
 pub struct Stage {
     by_bot: HashMap<String, Vec<Staged>>,
+    pub leftover: Vec<String>,
 }
 
 impl Stage {
     pub fn stage(&mut self, bot_id: &str, attachment: Staged) {
-        let mut kept: Vec<Staged> = match attachment.file {
-            Some(_) => vec![],
-            None => self
-                .by_bot
-                .remove(bot_id)
-                .unwrap_or_default()
-                .into_iter()
-                .filter(|a| a.file.is_none() && !(a.kind == attachment.kind && a.id == attachment.id))
-                .collect(),
-        };
+        let (mut kept, replaced): (Vec<Staged>, Vec<Staged>) = self
+            .take(bot_id)
+            .into_iter()
+            .partition(|a| attachment.file.is_none() && a.file.is_none() && !(a.kind == attachment.kind && a.id == attachment.id));
+        self.discard(replaced);
         kept.push(attachment);
         let drop = kept.len().saturating_sub(MAX_ATTACHMENTS);
-        kept.drain(..drop);
+        let pushed_out: Vec<Staged> = kept.drain(..drop).collect();
+        self.discard(pushed_out);
         self.by_bot.insert(bot_id.into(), kept);
+    }
+
+    pub fn discard(&mut self, items: impl IntoIterator<Item = Staged>) {
+        self.leftover.extend(items.into_iter().filter_map(|a| a.scan.map(|scan| scan.body_path)));
+    }
+
+    pub fn unstage(&mut self, bot_id: &str, removed: impl Fn(&Staged) -> bool) {
+        let (gone, kept): (Vec<Staged>, Vec<Staged>) = self.take(bot_id).into_iter().partition(removed);
+        self.discard(gone);
+        if !kept.is_empty() {
+            self.by_bot.insert(bot_id.into(), kept);
+        }
     }
 
     pub fn peek(&self, bot_id: &str) -> &[Staged] {
@@ -44,7 +53,8 @@ impl Stage {
     }
 
     pub fn clear(&mut self) {
-        self.by_bot.clear();
+        let staged = std::mem::take(&mut self.by_bot);
+        self.discard(staged.into_values().flatten());
     }
 }
 

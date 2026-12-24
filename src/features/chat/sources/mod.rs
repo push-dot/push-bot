@@ -10,6 +10,7 @@ mod session;
 #[cfg(test)]
 mod session_tests;
 mod sources;
+mod sweep;
 #[cfg(test)]
 mod switch_tests;
 #[cfg(test)]

@@ -1,6 +1,7 @@
 use exact_runner::Store;
 
 use super::owned::ChatFlow;
+use super::sweep::next_delete;
 use crate::app::flow::{Got, Next, Reply};
 use crate::app::App;
 use crate::features::files::{refusal_of, Picked, Read, ScanReader, ScannedUpload, UploadPurpose};
@@ -14,6 +15,7 @@ pub struct Attach {
     picked: Picked,
     id: String,
     reader: Option<ScanReader>,
+    staged: bool,
 }
 
 impl Attach {
@@ -23,6 +25,7 @@ impl Attach {
             picked,
             id: String::new(),
             reader: None,
+            staged: false,
         }
     }
 
@@ -83,6 +86,11 @@ impl Attach {
         self.answer(false, String::new(), String::new(), String::new())
     }
 
+    fn finish(&mut self, app: &mut App) -> Next {
+        self.staged = true;
+        next_delete(app).unwrap_or_else(|| self.answer(true, String::new(), String::new(), String::new()))
+    }
+
     fn stage_raw(&self, app: &mut App) {
         app.library().stage.stage(
             &self.bot,
@@ -116,6 +124,9 @@ impl ChatFlow for Attach {
     }
 
     fn step(&mut self, app: &mut App, _store: &mut Store, now: f64, got: Got) -> Next {
+        if self.staged {
+            return self.finish(app);
+        }
         if self.reader.is_none() {
             self.id = app.library().files.next_id(now);
             if let Some(refusal) = refusal_of(app_language(app), &self.picked, UploadPurpose::Chat) {
@@ -127,11 +138,11 @@ impl ChatFlow for Attach {
             Read::Need(need) => Next::Need(need),
             Read::Raw => {
                 self.stage_raw(app);
-                self.answer(true, String::new(), String::new(), String::new())
+                self.finish(app)
             }
             Read::Body(scan) => {
                 self.stage_scan(app, scan);
-                self.answer(true, String::new(), String::new(), String::new())
+                self.finish(app)
             }
             Read::PageLimit(count) => self.page_limit(app, count),
             Read::TooLong => self.too_long(app),
