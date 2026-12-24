@@ -10,6 +10,7 @@ use CodeAction, ActionCard from "./actions.contract"
 use EmptyState from "../../../shared/components/empty_state.contract"
 use CodeDeleteSheet from "./delete_sheet.contract"
 use CodeLimits from "../../../shared/components/code_limits.contract"
+use Toast from "../../../shared/components/toast.contract"
 
 shape SessionPage
   visibilityState: string
@@ -40,6 +41,7 @@ shape CodeUpload
   size: number
   errorTitle: string
   errorBody: string
+  notice: string
 
 shape CodeConsent
   off: bool
@@ -155,6 +157,8 @@ component CodeSession
   state deleteAskedId = ""
   state seenDeleteRound = 0
   state limitsRound = 0
+  state reportToast = ""
+  state reportToastSeq = 0
   state wasRunning = false
   resource clock = exactTime() as shape CodeClock else empty()
   resource thread = codeThread(sessionId, step) as shape CodeSessionView else empty()
@@ -332,9 +336,14 @@ component CodeSession
       case some(f)
         startUpload(f)
       case none
+  action hideReportToast
+    reportToast = ""
   action afterUpload
     match uploaded
       case some(u)
+        if u.notice != ""
+          reportToast = u.notice
+          reportToastSeq = reportToastSeq + 1
         attached = attached.map(a => a.path == u.path ? Staged(path=a.path, name=a.name, mime=a.mime, size=a.size, status=(u.ok ? "done" : "error"), id=u.id, kind=u.kind, error=(u.errorTitle != "" and u.errorBody != "" ? `${u.errorTitle}${u.errorTitle.endsWith(".") or u.errorTitle.endsWith("?") or u.errorTitle.endsWith("!") ? "" : "."} ${u.errorBody}` : u.errorTitle != "" ? u.errorTitle : u.errorBody)) : a)
       case none
         attached = attached
@@ -573,3 +582,5 @@ component CodeSession
           text t("common.close")
       dialog id=`code-consent-${sessionId}-${scope}` testId="code-consent-dialog" width="100%" box-sizing="border-box" cancel=declineConsent max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"
         ConsentView(failed=consentFailed, busy=pending(granted), updated=false, agree=agreeConsent, decline=declineConsent, readMore=readConsent, prefix="")
+      if reportToast != ""
+        Toast(message=reportToast, dismiss=hideReportToast, seq=reportToastSeq)

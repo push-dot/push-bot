@@ -2756,3 +2756,67 @@ test "the Code list does not poll while another tab is in front"
   clock data
   clock settle
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method GET times == 2
+
+test "a file with a hidden number shows the toast"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/attachments" method POST with 201 {"data": {"id": "att-1", "name": "a.txt", "mediaType": "text/plain", "kind": "text", "sizeBytes": 17, "createdAt": "2026-12-16T00:00:00Z"}}
+  at "/code/new"
+  clock data
+  tap "composer-attach"
+  clock settle
+  tap "code-attach-file"
+  pick "code-attach-file-input" "fixtures/numbers.txt"
+  clock settle
+  clock data
+  expect tree has "toast"
+
+test "two files with hidden numbers show the toast twice"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/attachments" method POST with 201 {"data": {"id": "att-1", "name": "a.txt", "mediaType": "text/plain", "kind": "text", "sizeBytes": 17, "createdAt": "2026-12-16T00:00:00Z"}}
+  at "/code/new"
+  clock data
+  tap "composer-attach"
+  clock settle
+  tap "code-attach-file"
+  pick "code-attach-file-input" "fixtures/numbers.txt"
+  clock settle
+  clock data
+  expect tree has "toast"
+  clock +5000
+  expect tree missing "toast"
+  tap "composer-attach"
+  clock settle
+  tap "code-attach-file"
+  pick "code-attach-file-input" "fixtures/numbers.txt"
+  clock settle
+  clock data
+  expect tree has "toast"
+
+test "a file without a number shows no toast and keeps the one before it"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/attachments" method POST with 201 {"data": {"id": "att-1", "name": "a.txt", "mediaType": "text/plain", "kind": "text", "sizeBytes": 17, "createdAt": "2026-12-16T00:00:00Z"}}
+  at "/code/new"
+  clock data
+  tap "composer-attach"
+  clock settle
+  tap "code-attach-file"
+  pick "code-attach-file-input" "fixtures/hello.txt"
+  clock settle
+  clock data
+  expect tree missing "toast"
+  tap "composer-attach"
+  clock settle
+  tap "code-attach-file"
+  pick "code-attach-file-input" "fixtures/numbers.txt"
+  clock settle
+  clock data
+  tap "composer-attach"
+  clock settle
+  tap "code-attach-file"
+  pick "code-attach-file-input" "fixtures/hello.txt"
+  clock settle
+  clock data
+  expect tree has "toast"

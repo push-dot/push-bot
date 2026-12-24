@@ -39,6 +39,7 @@ pub struct Upload {
     covered_mime: String,
     covered_path: String,
     final_reply: Option<shapes::CodeUpload>,
+    notice: String,
 }
 
 impl Upload {
@@ -54,6 +55,7 @@ impl Upload {
             covered_mime: String::new(),
             covered_path: String::new(),
             final_reply: None,
+            notice: String::new(),
         }
     }
 
@@ -67,6 +69,7 @@ impl Upload {
             size,
             error_title: title,
             error_body: body,
+            notice: if ok { self.notice.clone() } else { String::new() },
         }
     }
 
@@ -271,6 +274,9 @@ impl Flow for Upload {
                     return self.unreadable(app);
                 }
                 let masked = mask_resident_numbers(&text, now);
+                if masked.found {
+                    self.notice = app_text(app, "files.scan.masked", &[]);
+                }
                 if scan || masked.found {
                     let name = self.text_name();
                     self.at = Step::Posting;
@@ -318,6 +324,7 @@ impl Flow for Upload {
                     request["firstFrame"] = json!(true);
                 } else {
                     request["cover"] = json!(indexes);
+                    self.notice = app_text(app, "code.upload.photoMasked", &[]);
                 }
                 Next::Need(native_op(request))
             }
@@ -375,6 +382,7 @@ impl Flow for Upload {
                 }
                 self.at = Step::Posting;
                 if masked.found {
+                    self.notice = app_text(app, "files.scan.masked", &[]);
                     Next::Need(upload_need(&self.boundary, &self.name, &self.mime, masked.text.as_bytes()))
                 } else {
                     Next::Need(upload_need(&self.boundary, &self.name, &self.mime, &bytes))
@@ -1119,6 +1127,70 @@ mod scan_tests {
             (shape.ok, shape.error_title, shape.error_body),
             (false, app_text(&app, UPLOAD_TOO_BIG_TITLE, &[]), app_text(&app, UPLOAD_TOO_BIG_BODY, &[]))
         );
+    }
+
+    fn notice_of(upload: &mut Upload) -> String {
+        let mut app = app();
+        let mut store = store(&[]);
+        let body = json!({ "data": { "id": "att-1", "name": "a", "mediaType": "text/plain", "kind": "text", "sizeBytes": 2, "createdAt": "now" } });
+        let exact_runner::Outcome::Response(response) = reply(201, body) else {
+            unreachable!()
+        };
+        let mut next = upload.step(&mut app, &mut store, NOW, Got::Api(Ok(response)));
+        if matches!(next, Next::Need(Need::Native(_))) {
+            next = upload.step(&mut app, &mut store, NOW, native(json!({"ok": true})));
+        }
+        let Next::Done(Reply::Answer(Ok(value))) = next else {
+            panic!("expected an upload reply")
+        };
+        shapes::CodeUpload::from_value(&value).unwrap().notice
+    }
+
+    fn scanned_pdf(text: &str) -> Upload {
+        let mut app = app();
+        let mut store = store(&[]);
+        let mut upload = Upload::new("app:/tmp/picked/1.pdf", "a.pdf", "application/pdf", 3.0, "B".into());
+        let _ = upload.step(&mut app, &mut store, NOW, Got::Start);
+        let pages = json!({"ok": true, "scan": true, "pageCount": 1, "pages": [{"index": 0, "chars": 0, "picture": true, "text": text}]});
+        let _ = upload.step(&mut app, &mut store, NOW, native(pages.clone()));
+        let _ = upload.step(&mut app, &mut store, NOW, native(pages));
+        upload
+    }
+
+    #[test]
+    fn a_covered_photo_says_that_a_number_was_hidden() {
+        let (mut upload, _) = read_photo("a.png", 1, "900101-1234567");
+        send_cover(&mut upload, "png");
+        assert_eq!(notice_of(&mut upload), "사진에서 주민등록번호를 가렸어요.");
+    }
+
+    #[test]
+    fn a_pdf_with_a_number_says_that_it_was_hidden() {
+        let mut upload = scanned_pdf("주민번호 900101-1234567 확인 바랍니다 오늘 회의");
+        assert_eq!(notice_of(&mut upload), "주민등록번호를 가리고 글자만 저장했어요.");
+    }
+
+    #[test]
+    fn a_text_file_with_a_number_says_that_it_was_hidden() {
+        let mut app = app();
+        let mut store = store(&[]);
+        let mut upload = Upload::new("app:/tmp/picked/1.txt", "a.txt", "text/plain", 2.0, "B".into());
+        let _ = upload.step(&mut app, &mut store, NOW, Got::Start);
+        let _ = upload.step(&mut app, &mut store, NOW, storage("900101-1234567".as_bytes()));
+        assert_eq!(notice_of(&mut upload), "주민등록번호를 가리고 글자만 저장했어요.");
+    }
+
+    #[test]
+    fn a_scan_without_a_number_says_nothing() {
+        let mut upload = scanned_pdf("회의록 정리본입니다 다음 주 일정과 담당자를 확인해 주세요");
+        assert_eq!(notice_of(&mut upload), "");
+    }
+
+    #[test]
+    fn a_first_frame_without_a_number_says_nothing() {
+        let (mut upload, _) = read_photo("a.gif", 3, "회의록");
+        send_cover(&mut upload, "png");
+        assert_eq!(notice_of(&mut upload), "");
     }
 
     #[test]
