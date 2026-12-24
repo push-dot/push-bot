@@ -2,6 +2,8 @@
 
 채용 준비를 Bot과의 대화로 하는 iPhone 앱이에요.
 
+<p align="center"><img src="docs/screens/promo/home.png" alt="홈" width="220"> <img src="docs/screens/promo/analysis.png" alt="공고 정리" width="220"> <img src="docs/screens/promo/resume.png" alt="자기소개서 첨삭" width="220"></p>
+
 공고마다 요구 사항이 달라 무엇부터 준비할지 판단하기 어려워요. Push Bot은 공고를 보내면 요구 사항과 준비할 점을 정리해 주고, 그 대화로 서류를 쓰고 다듬으며 지원 현황을 관리해요. 화면은 [Exact](https://github.com/expo/exact)의 `.contract`, 데이터는 Rust data crate가 답해요.
 
 ## 요구 사항

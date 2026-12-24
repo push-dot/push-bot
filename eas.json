@@ -28,6 +28,13 @@
         "config": "eas-ios-simulator.yml"
       }
     },
+    "agent-testers": {
+      "extends": "development",
+      "env": {
+        "PUSH_BOT_API_ORIGIN": "http://127.0.0.1:4801",
+        "APNS_SANDBOX": "1"
+      }
+    },
     "preview": {
       "extends": "base",
       "environment": "preview",
@@ -54,6 +61,11 @@
   },
   "submit": {
     "production": {
+      "ios": {
+        "ascAppId": "6843635252"
+      }
+    },
+    "internal": {
       "ios": {
         "ascAppId": "6843635252"
       }

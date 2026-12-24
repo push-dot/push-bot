@@ -1,5 +1,8 @@
 fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
+answer source botRoutines with {"loaded": true, "error": "", "items": []}
 answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [], "careerDrafts": []}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"limits": [], "blocked": null, "purchasedMicroCredits": 0}}
+
 
 test "before the first list answer a one second wait does not mark the list failed"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -19,8 +22,9 @@ test "the home lists the Push Bot hero and company rows, and a row opens its cha
   answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "토스 Bot"}, "companies": [{"id": "b1", "name": "토스", "push": false, "mascot": "idle", "unreadDot": false, "line": "서류 마감이 내일이에요", "time": "30분 전", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "idle", "readA11y": "토스 Bot"}, {"id": "b2", "name": "당근", "push": false, "mascot": "work", "unreadDot": false, "line": "공고 읽는 중", "time": "30분 전", "a11y": "토스 Bot", "muted": true, "revision": 1, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "work", "readA11y": "토스 Bot"}], "pollMs": 0, "hasLimit": true, "limitTitle": "Bot을 3개까지 만들 수 있어요", "limitBody": "지금 플랜의 Bot 3개를 모두 쓰고 있어요.", "limitRows": [{"plan": "FREE", "value": "3개", "current": true}, {"plan": "PRO", "value": "10개", "current": false}], "companyNames": ["토스", "당근"], "existing": [{"postingId": "p-old", "botId": "b9"}], "companyCount": "2"}
   clock data
   expect tree has "bot-hero"
-  expect tree has "home-account"
-  expect tree has "home-avatar"
+  expect tree missing "home-account"
+  expect tree missing "home-avatar"
+  expect tree has "home-drawer-open"
   expect tree has "home-new-bot"
   expect text "bot-row-b1" == "토스30분 전서류 마감이 내일이에요"
   expect layout "bot-row-b1" height >= 76
@@ -61,6 +65,7 @@ test "a tab switch keeps the Bot list, and a failed refresh keeps it"
   expect tree missing "bots-error"
 
 test "the row menu: a company Bot gets five actions and the Push Bot two"
+  locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "토스 Bot"}, "companies": [{"id": "b1", "name": "토스", "push": false, "mascot": "idle", "unreadDot": false, "line": "서류 마감이 내일이에요", "time": "30분 전", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "idle", "readA11y": "토스 Bot"}, {"id": "b2", "name": "당근", "push": false, "mascot": "work", "unreadDot": false, "line": "공고 읽는 중", "time": "30분 전", "a11y": "토스 Bot", "muted": true, "revision": 1, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "work", "readA11y": "토스 Bot"}], "pollMs": 0, "hasLimit": true, "limitTitle": "Bot을 3개까지 만들 수 있어요", "limitBody": "지금 플랜의 Bot 3개를 모두 쓰고 있어요.", "limitRows": [{"plan": "FREE", "value": "3개", "current": true}, {"plan": "PRO", "value": "10개", "current": false}], "companyNames": ["토스", "당근"], "existing": [{"postingId": "p-old", "botId": "b9"}], "companyCount": "2"}
   answer source markBotRead with {"ok": true, "code": "", "title": "", "body": ""}
@@ -157,6 +162,7 @@ test "search opens from the bar and shows bot and message hits"
   expect text "search-message-title" == "대화 1"
 
 test "an empty search says so, and closing the search brings the home back"
+  locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "토스 Bot"}, "companies": [{"id": "b1", "name": "토스", "push": false, "mascot": "idle", "unreadDot": false, "line": "서류 마감이 내일이에요", "time": "30분 전", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "idle", "readA11y": "토스 Bot"}, {"id": "b2", "name": "당근", "push": false, "mascot": "work", "unreadDot": false, "line": "공고 읽는 중", "time": "30분 전", "a11y": "토스 Bot", "muted": true, "revision": 1, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "work", "readA11y": "토스 Bot"}], "pollMs": 0, "hasLimit": true, "limitTitle": "Bot을 3개까지 만들 수 있어요", "limitBody": "지금 플랜의 Bot 3개를 모두 쓰고 있어요.", "limitRows": [{"plan": "FREE", "value": "3개", "current": true}, {"plan": "PRO", "value": "10개", "current": false}], "companyNames": ["토스", "당근"], "existing": [{"postingId": "p-old", "botId": "b9"}], "companyCount": "2"}
   answer source botSearch with {"loaded": true, "failed": false, "botTitle": "", "messageTitle": "", "bots": [], "messages": [], "empty": true}
@@ -228,6 +234,7 @@ test "a search result opens its chat while the field has focus"
   expect tree has "chat"
 
 test "a failed search keeps the field and shows no hits"
+  locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "토스 Bot"}, "companies": [{"id": "b1", "name": "토스", "push": false, "mascot": "idle", "unreadDot": false, "line": "서류 마감이 내일이에요", "time": "30분 전", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "idle", "readA11y": "토스 Bot"}, {"id": "b2", "name": "당근", "push": false, "mascot": "work", "unreadDot": false, "line": "공고 읽는 중", "time": "30분 전", "a11y": "토스 Bot", "muted": true, "revision": 1, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "work", "readA11y": "토스 Bot"}], "pollMs": 0, "hasLimit": true, "limitTitle": "Bot을 3개까지 만들 수 있어요", "limitBody": "지금 플랜의 Bot 3개를 모두 쓰고 있어요.", "limitRows": [{"plan": "FREE", "value": "3개", "current": true}, {"plan": "PRO", "value": "10개", "current": false}], "companyNames": ["토스", "당근"], "existing": [{"postingId": "p-old", "botId": "b9"}], "companyCount": "2"}
   answer source botSearch with {"loaded": false, "failed": true, "botTitle": "", "messageTitle": "", "bots": [], "messages": [], "empty": false}
@@ -244,6 +251,7 @@ test "a failed search keeps the field and shows no hits"
   expect tree has "bot-search-retry"
 
 test "a search shows pending before its failure" on macos, ios, linux, android, windows
+  locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "토스 Bot"}, "companies": [{"id": "b1", "name": "토스", "push": false, "mascot": "idle", "unreadDot": false, "line": "서류 마감이 내일이에요", "time": "30분 전", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "idle", "readA11y": "토스 Bot"}, {"id": "b2", "name": "당근", "push": false, "mascot": "work", "unreadDot": false, "line": "공고 읽는 중", "time": "30분 전", "a11y": "토스 Bot", "muted": true, "revision": 1, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "work", "readA11y": "토스 Bot"}], "pollMs": 0, "hasLimit": true, "limitTitle": "Bot을 3개까지 만들 수 있어요", "limitBody": "지금 플랜의 Bot 3개를 모두 쓰고 있어요.", "limitRows": [{"plan": "FREE", "value": "3개", "current": true}, {"plan": "PRO", "value": "10개", "current": false}], "companyNames": ["토스", "당근"], "existing": [{"postingId": "p-old", "botId": "b9"}], "companyCount": "2"}
   answer source botSearch with {"loaded": false, "failed": true, "botTitle": "", "messageTitle": "", "bots": [], "messages": [], "empty": false}
@@ -296,3 +304,398 @@ test "at the largest text size the Push Bot name scales with the type ramp"
   clock data
   expect tree has "bot-hero-name"
   expect layout "bot-hero-name" height >= 40
+
+test "the tab bar shows icons only and keeps each tab's accessible name"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "b1", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "Push Bot", "muted": false, "revision": 1, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "Push Bot"}, "companies": [], "pollMs": 0, "hasLimit": false, "limitTitle": "", "limitBody": "", "limitRows": [], "companyNames": [], "existing": [], "companyCount": "0"}
+  clock data
+  expect tree has "tabs"
+  expect tree has "tab-bots-icon"
+  expect tree has "tab-code-icon"
+  expect tree has "tab-materials-icon"
+  expect tree has "tab-my-icon"
+  expect tree missing "tab-bots-label"
+  expect tree missing "tab-code-label"
+  expect tree missing "tab-materials-label"
+  expect tree missing "tab-my-label"
+  tap "tab-code"
+  expect state nav.tab == "code"
+  tap "tab-materials"
+  expect state nav.tab == "materials"
+  tap "tab-my"
+  expect state nav.tab == "my"
+  tap "tab-bots"
+  expect state nav.tab == "bots"
+
+test "the bot list error and retry use the English catalog on an English device"
+  locale "en-US"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source bots with {"loaded": false, "failed": true, "hasPush": false, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "Push Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "Push Bot"}, "companies": [], "pollMs": 0, "hasLimit": false, "limitTitle": "", "limitBody": "", "limitRows": [], "companyNames": [], "existing": [], "companyCount": "0"}
+  clock data
+  expect tree has "bots-error"
+  expect text "bots-error-retry" == "Try again"
+
+test "the home drawer opens from the header button and closes from the dim"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "Push Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "Push Bot"}, "companies": [], "pollMs": 0, "hasLimit": false, "limitTitle": "", "limitBody": "", "limitRows": [], "companyNames": [], "existing": [], "companyCount": "0"}
+  clock data
+  expect layout "home-drawer" width == 0
+  expect layout "home-drawer" right <= 0
+  tap "home-drawer-open"
+  clock settle
+  expect layout "home-drawer" width >= 1
+  expect layout "home-drawer" x == 0
+  expect layout "home-drawer-dim" width >= 1
+  tap "home-drawer-dim" at 380 450
+  clock settle
+  expect layout "home-drawer" width == 0
+  expect layout "home-drawer-dim" width == 0
+
+test "the home drawer labels are Korean on a Korean device"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "Push Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "Push Bot"}, "companies": [], "pollMs": 0, "hasLimit": false, "limitTitle": "", "limitBody": "", "limitRows": [], "companyNames": [], "existing": [], "companyCount": "0"}
+  clock data
+  tap "메뉴 열기"
+  clock settle
+  expect text "home-drawer-chat" == "채팅"
+  expect text "home-drawer-code" == "Code"
+  expect text "home-drawer-library" == "보관함"
+  expect text "home-drawer-connections" == "앱 연결"
+
+test "the home drawer labels are English on an English device"
+  locale "en-US"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "Push Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "Push Bot"}, "companies": [], "pollMs": 0, "hasLimit": false, "limitTitle": "", "limitBody": "", "limitRows": [], "companyNames": [], "existing": [], "companyCount": "0"}
+  clock data
+  tap "Open menu"
+  clock settle
+  expect text "home-drawer-chat" == "Chats"
+  expect text "home-drawer-code" == "Code"
+  expect text "home-drawer-library" == "Library"
+  expect text "home-drawer-connections" == "App connections"
+  expect text "home-drawer-my" == "My"
+  expect text "home-drawer-new-bot" == "Add bot"
+
+test "the drawer shows the tab icons and no visible close X"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "Push Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "Push Bot"}, "companies": [], "pollMs": 0, "hasLimit": false, "limitTitle": "", "limitBody": "", "limitRows": [], "companyNames": [], "existing": [], "companyCount": "0"}
+  clock data
+  tap "home-drawer-open"
+  clock settle
+  expect tree has "home-drawer-chat-icon"
+  expect tree has "home-drawer-code-icon"
+  expect tree has "home-drawer-library-icon"
+  expect tree has "home-drawer-connections-icon"
+  expect layout "home-drawer-close" width <= 1
+  expect layout "home-drawer-close" height <= 1
+
+test "the drawer Chat row only closes the drawer"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "Push Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "Push Bot"}, "companies": [], "pollMs": 0, "hasLimit": false, "limitTitle": "", "limitBody": "", "limitRows": [], "companyNames": [], "existing": [], "companyCount": "0"}
+  clock data
+  tap "home-drawer-open"
+  clock settle
+  tap "home-drawer-chat"
+  clock settle
+  expect state drawerOpen == false
+  expect state nav.tab == "bots"
+  expect tree has "bot-hero"
+  expect layout "home-drawer" width == 0
+
+test "the drawer Code row switches to Code and closes"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "Push Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "Push Bot"}, "companies": [], "pollMs": 0, "hasLimit": false, "limitTitle": "", "limitBody": "", "limitRows": [], "companyNames": [], "existing": [], "companyCount": "0"}
+  answer source codeSessions with {"loaded": true, "error": "", "items": []}
+  clock data
+  tap "home-drawer-open"
+  clock settle
+  tap "home-drawer-code"
+  clock settle
+  expect state nav.tab == "code"
+  expect state drawerOpen == false
+  expect tree has "code-empty"
+  expect layout "home-drawer" width == 0
+
+test "the drawer Library row switches to Library and closes"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "Push Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "Push Bot"}, "companies": [], "pollMs": 0, "hasLimit": false, "limitTitle": "", "limitBody": "", "limitRows": [], "companyNames": [], "existing": [], "companyCount": "0"}
+  clock data
+  tap "home-drawer-open"
+  clock settle
+  tap "home-drawer-library"
+  clock settle
+  expect state nav.tab == "materials"
+  expect state drawerOpen == false
+  expect tree has "tab-all"
+  expect layout "home-drawer" width == 0
+
+test "the drawer Connections row opens connections and closes"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "Push Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "Push Bot"}, "companies": [], "pollMs": 0, "hasLimit": false, "limitTitle": "", "limitBody": "", "limitRows": [], "companyNames": [], "existing": [], "companyCount": "0"}
+  clock data
+  tap "home-drawer-open"
+  clock settle
+  tap "home-drawer-connections"
+  clock settle
+  expect state drawerOpen == false
+  expect text "title-my-connections" == "앱 연결"
+  expect layout "home-drawer" width == 0
+
+test "the drawer My footer button switches to My and closes"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "Push Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "Push Bot"}, "companies": [], "pollMs": 0, "hasLimit": false, "limitTitle": "", "limitBody": "", "limitRows": [], "companyNames": [], "existing": [], "companyCount": "0"}
+  clock data
+  tap "home-drawer-open"
+  clock settle
+  tap "home-drawer-my"
+  clock settle
+  expect state nav.tab == "my"
+  expect state drawerOpen == false
+  expect tree has "my-home-scroll"
+  expect layout "home-drawer" width == 0
+
+test "the drawer Add bot footer button opens the new Bot screen and closes"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "Push Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "Push Bot"}, "companies": [], "pollMs": 0, "hasLimit": false, "limitTitle": "", "limitBody": "", "limitRows": [], "companyNames": [], "existing": [], "companyCount": "0"}
+  clock data
+  tap "home-drawer-open"
+  clock settle
+  tap "home-drawer-new-bot"
+  clock settle
+  expect state drawerOpen == false
+  expect text "new-title" == "Bot 만들기"
+  expect layout "home-drawer" width == 0
+
+test "the drawer rows grow at a large text size and the footer stays"
+  size 390x844
+  prefer root-font-size "28"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "Push Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "Push Bot"}, "companies": [], "pollMs": 0, "hasLimit": false, "limitTitle": "", "limitBody": "", "limitRows": [], "companyNames": [], "existing": [], "companyCount": "0"}
+  clock data
+  tap "home-drawer-open"
+  clock settle
+  expect layout "home-drawer-chat" height >= 50
+  expect layout "home-drawer-code" height >= 50
+  expect layout "home-drawer-library" height >= 50
+  expect layout "home-drawer-connections" height >= 50
+  expect layout "home-drawer-scroll" height >= 1
+  expect layout "home-drawer-footer" bottom == layout "home-drawer" bottom within 1
+  expect tree has "home-drawer-new-bot"
+
+test "the drawer fits its panel and stays hidden while closed at 320"
+  size 320x700
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "help", "unreadDot": false, "line": "", "time": "방금", "a11y": "Push Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "Push Bot"}, "companies": [], "pollMs": 0, "hasLimit": false, "limitTitle": "", "limitBody": "", "limitRows": [], "companyNames": [], "existing": [], "companyCount": "0"}
+  clock data
+  expect layout "home-drawer" width == 0
+  expect layout "home-drawer-footer" width == 0
+  expect layout "home-drawer-chat" width == 0
+  expect layout "home-drawer-my" width == 0
+  expect layout "home-drawer-new-bot" width == 0
+  tap "home-drawer-open"
+  clock settle
+  expect layout "home-drawer-footer" width == layout "home-drawer" width
+  expect layout "home-drawer-footer" left >= layout "home-drawer" left
+  expect layout "home-drawer-footer" right <= layout "home-drawer" right
+  expect layout "home-drawer-scroll" left >= layout "home-drawer" left
+  expect layout "home-drawer-scroll" right <= layout "home-drawer" right
+  expect layout "home-drawer-chat" left >= layout "home-drawer" left
+  expect layout "home-drawer-chat" right <= layout "home-drawer" right
+  expect layout "home-drawer-connections" left >= layout "home-drawer" left
+  expect layout "home-drawer-connections" right <= layout "home-drawer" right
+  expect layout "home-drawer-chat-icon-box" width == 24
+  expect layout "home-drawer-code-icon-box" width == 24
+  expect layout "home-drawer-library-icon-box" width == 24
+  expect layout "home-drawer-connections-icon-box" width == 24
+  expect layout "home-drawer-chat-label" left == layout "home-drawer-code-label" left
+  expect layout "home-drawer-chat-label" left == layout "home-drawer-library-label" left
+  expect layout "home-drawer-chat-label" left == layout "home-drawer-connections-label" left
+  expect layout "home-drawer-chat" height == 48
+  expect layout "home-drawer-code" height == 48
+  expect layout "home-drawer-library" height == 48
+  expect layout "home-drawer-connections" height == 48
+  expect layout "home-drawer-my" height >= 44
+  expect layout "home-drawer-new-bot" height >= 44
+  expect layout "home-drawer-my" left >= layout "home-drawer" left
+  expect layout "home-drawer-new-bot" right <= layout "home-drawer" right
+
+test "the drawer fits its panel and stays hidden while closed at 390"
+  size 390x844
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "help", "unreadDot": false, "line": "", "time": "방금", "a11y": "Push Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "Push Bot"}, "companies": [], "pollMs": 0, "hasLimit": false, "limitTitle": "", "limitBody": "", "limitRows": [], "companyNames": [], "existing": [], "companyCount": "0"}
+  clock data
+  expect layout "home-drawer" width == 0
+  expect layout "home-drawer-footer" width == 0
+  expect layout "home-drawer-chat" width == 0
+  expect layout "home-drawer-my" width == 0
+  expect layout "home-drawer-new-bot" width == 0
+  tap "home-drawer-open"
+  clock settle
+  expect layout "home-drawer-footer" width == layout "home-drawer" width
+  expect layout "home-drawer-footer" left >= layout "home-drawer" left
+  expect layout "home-drawer-footer" right <= layout "home-drawer" right
+  expect layout "home-drawer-scroll" left >= layout "home-drawer" left
+  expect layout "home-drawer-scroll" right <= layout "home-drawer" right
+  expect layout "home-drawer-chat" left >= layout "home-drawer" left
+  expect layout "home-drawer-chat" right <= layout "home-drawer" right
+  expect layout "home-drawer-connections" left >= layout "home-drawer" left
+  expect layout "home-drawer-connections" right <= layout "home-drawer" right
+  expect layout "home-drawer-chat-icon-box" width == 24
+  expect layout "home-drawer-code-icon-box" width == 24
+  expect layout "home-drawer-library-icon-box" width == 24
+  expect layout "home-drawer-connections-icon-box" width == 24
+  expect layout "home-drawer-chat-label" left == layout "home-drawer-code-label" left
+  expect layout "home-drawer-chat-label" left == layout "home-drawer-library-label" left
+  expect layout "home-drawer-chat-label" left == layout "home-drawer-connections-label" left
+  expect layout "home-drawer-chat" height == 48
+  expect layout "home-drawer-code" height == 48
+  expect layout "home-drawer-library" height == 48
+  expect layout "home-drawer-connections" height == 48
+  expect layout "home-drawer-my" height >= 44
+  expect layout "home-drawer-new-bot" height >= 44
+  expect layout "home-drawer-my" left >= layout "home-drawer" left
+  expect layout "home-drawer-new-bot" right <= layout "home-drawer" right
+
+test "the drawer fits its panel and stays hidden while closed at 440"
+  size 440x956
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "help", "unreadDot": false, "line": "", "time": "방금", "a11y": "Push Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "Push Bot"}, "companies": [], "pollMs": 0, "hasLimit": false, "limitTitle": "", "limitBody": "", "limitRows": [], "companyNames": [], "existing": [], "companyCount": "0"}
+  clock data
+  expect layout "home-drawer" width == 0
+  expect layout "home-drawer-footer" width == 0
+  expect layout "home-drawer-chat" width == 0
+  expect layout "home-drawer-my" width == 0
+  expect layout "home-drawer-new-bot" width == 0
+  tap "home-drawer-open"
+  clock settle
+  expect layout "home-drawer-footer" width == layout "home-drawer" width
+  expect layout "home-drawer-footer" left >= layout "home-drawer" left
+  expect layout "home-drawer-footer" right <= layout "home-drawer" right
+  expect layout "home-drawer-scroll" left >= layout "home-drawer" left
+  expect layout "home-drawer-scroll" right <= layout "home-drawer" right
+  expect layout "home-drawer-chat" left >= layout "home-drawer" left
+  expect layout "home-drawer-chat" right <= layout "home-drawer" right
+  expect layout "home-drawer-connections" left >= layout "home-drawer" left
+  expect layout "home-drawer-connections" right <= layout "home-drawer" right
+  expect layout "home-drawer-chat-icon-box" width == 24
+  expect layout "home-drawer-code-icon-box" width == 24
+  expect layout "home-drawer-library-icon-box" width == 24
+  expect layout "home-drawer-connections-icon-box" width == 24
+  expect layout "home-drawer-chat-label" left == layout "home-drawer-code-label" left
+  expect layout "home-drawer-chat-label" left == layout "home-drawer-library-label" left
+  expect layout "home-drawer-chat-label" left == layout "home-drawer-connections-label" left
+  expect layout "home-drawer-chat" height == 48
+  expect layout "home-drawer-code" height == 48
+  expect layout "home-drawer-library" height == 48
+  expect layout "home-drawer-connections" height == 48
+  expect layout "home-drawer-my" height >= 44
+  expect layout "home-drawer-new-bot" height >= 44
+  expect layout "home-drawer-my" left >= layout "home-drawer" left
+  expect layout "home-drawer-new-bot" right <= layout "home-drawer" right
+
+test "the hero badge keeps the section spacing below the agenda row"
+  size 390x844
+  prefer prefers-reduced-motion reduce
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "help", "unreadDot": false, "line": "", "time": "방금", "a11y": "Push Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "Push Bot"}, "companies": [], "pollMs": 0, "hasLimit": false, "limitTitle": "", "limitBody": "", "limitRows": [], "companyNames": [], "existing": [], "companyCount": "0"}
+  answer source agenda with {"loaded": true, "failed": false, "counts": {"needsMe": 2, "inProgress": 0, "doneToday": 0}, "sections": []}
+  clock data
+  expect tree has "agenda-row"
+  expect tree has "mascot-help-badge"
+  expect layout "mascot-help-badge" top == layout "agenda-row" bottom + 8 within 0.5
+
+test "the drawer footer wraps inside the panel at the largest text size"
+  size 320x700
+  prefer root-font-size "53"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "help", "unreadDot": false, "line": "", "time": "방금", "a11y": "Push Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "Push Bot"}, "companies": [], "pollMs": 0, "hasLimit": false, "limitTitle": "", "limitBody": "", "limitRows": [], "companyNames": [], "existing": [], "companyCount": "0"}
+  clock data
+  tap "home-drawer-open"
+  clock settle
+  expect layout "home-drawer-footer" right <= layout "home-drawer" right
+  expect layout "home-drawer-my" height >= 44
+  expect layout "home-drawer-new-bot" height >= 44
+  expect layout "home-drawer-my" left >= layout "home-drawer" left
+  expect layout "home-drawer-new-bot" right <= layout "home-drawer" right
+  expect layout "home-drawer-my-label" left >= layout "home-drawer-my" left
+  expect layout "home-drawer-my-label" right <= layout "home-drawer-my" right
+  expect layout "home-drawer-new-bot-label" left >= layout "home-drawer-new-bot" left
+  expect layout "home-drawer-new-bot-label" right <= layout "home-drawer-new-bot" right
+
+test "the drawer keeps its labels whole at 320 largest text (ko)"
+  size 320x700
+  prefer root-font-size "53"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "토스 Bot"}, "companies": [], "pollMs": 0, "hasLimit": false, "limitTitle": "", "limitBody": "", "limitRows": [], "companyNames": [], "existing": [], "companyCount": "0"}
+  clock data
+  tap "home-drawer-open"
+  clock settle
+  expect layout "home-drawer-chat-label" right <= layout "home-drawer" right
+  expect layout "home-drawer-code-label" right <= layout "home-drawer" right
+  expect layout "home-drawer-library-label" right <= layout "home-drawer" right
+  expect layout "home-drawer-connections-label" right <= layout "home-drawer" right
+  expect layout "home-drawer-connections-label" height <= 84
+  expect layout "home-drawer-new-bot-label" height <= 42
+  expect layout "home-drawer-new-bot-label" left <= layout "home-drawer-new-bot-icon" right + 8
+  expect layout "home-drawer-new-bot" right <= layout "home-drawer-footer" right
+  expect layout "home-drawer-my" bottom <= layout "home-drawer-new-bot" top within 1
+
+test "the drawer keeps its labels whole at 320 largest text (en)"
+  size 320x700
+  prefer root-font-size "53"
+  locale "en-US"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "토스 Bot"}, "companies": [], "pollMs": 0, "hasLimit": false, "limitTitle": "", "limitBody": "", "limitRows": [], "companyNames": [], "existing": [], "companyCount": "0"}
+  clock data
+  tap "home-drawer-open"
+  clock settle
+  expect layout "home-drawer-chat-label" right <= layout "home-drawer" right
+  expect layout "home-drawer-code-label" right <= layout "home-drawer" right
+  expect layout "home-drawer-library-label" right <= layout "home-drawer" right
+  expect layout "home-drawer-connections-label" right <= layout "home-drawer" right
+  expect layout "home-drawer-connections-label" height <= 84
+  expect layout "home-drawer-new-bot-label" height <= 42
+  expect layout "home-drawer-new-bot-label" left <= layout "home-drawer-new-bot-icon" right + 8
+  expect layout "home-drawer-new-bot" right <= layout "home-drawer-footer" right
+  expect layout "home-drawer-my" bottom <= layout "home-drawer-new-bot" top within 1
+
+test "the drawer keeps its labels whole at 440 largest text (ko)"
+  size 440x900
+  prefer root-font-size "53"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "토스 Bot"}, "companies": [], "pollMs": 0, "hasLimit": false, "limitTitle": "", "limitBody": "", "limitRows": [], "companyNames": [], "existing": [], "companyCount": "0"}
+  clock data
+  tap "home-drawer-open"
+  clock settle
+  expect layout "home-drawer-chat-label" right <= layout "home-drawer" right
+  expect layout "home-drawer-code-label" right <= layout "home-drawer" right
+  expect layout "home-drawer-library-label" right <= layout "home-drawer" right
+  expect layout "home-drawer-connections-label" right <= layout "home-drawer" right
+  expect layout "home-drawer-connections-label" height <= 84
+  expect layout "home-drawer-new-bot-label" height <= 42
+  expect layout "home-drawer-new-bot-label" left <= layout "home-drawer-new-bot-icon" right + 8
+  expect layout "home-drawer-new-bot" right <= layout "home-drawer-footer" right
+
+test "the drawer keeps its labels whole at 440 largest text (en)"
+  size 440x900
+  prefer root-font-size "53"
+  locale "en-US"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "토스 Bot"}, "companies": [], "pollMs": 0, "hasLimit": false, "limitTitle": "", "limitBody": "", "limitRows": [], "companyNames": [], "existing": [], "companyCount": "0"}
+  clock data
+  tap "home-drawer-open"
+  clock settle
+  expect layout "home-drawer-chat-label" right <= layout "home-drawer" right
+  expect layout "home-drawer-code-label" right <= layout "home-drawer" right
+  expect layout "home-drawer-library-label" right <= layout "home-drawer" right
+  expect layout "home-drawer-connections-label" right <= layout "home-drawer" right
+  expect layout "home-drawer-connections-label" height <= 84
+  expect layout "home-drawer-new-bot-label" height <= 42
+  expect layout "home-drawer-new-bot-label" left <= layout "home-drawer-new-bot-icon" right + 8
+  expect layout "home-drawer-new-bot" right <= layout "home-drawer-footer" right

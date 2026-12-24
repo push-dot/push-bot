@@ -1,6 +1,6 @@
 use serde_json::Value as Json;
 
-use crate::shared::api::contract::read::{flag, number, opt_text, text};
+use crate::shared::api::contract::read::{flag, list, number, opt_text, text};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PluginWire {
@@ -11,6 +11,10 @@ pub struct PluginWire {
     pub installed: bool,
     pub enabled: bool,
     pub ready: bool,
+    pub version: String,
+    pub permissions: Vec<String>,
+    pub added_permissions: Vec<String>,
+    pub reapproval_required: bool,
 }
 
 pub fn plugin(v: &Json) -> Option<PluginWire> {
@@ -26,6 +30,10 @@ pub fn plugin(v: &Json) -> Option<PluginWire> {
         installed: flag(v, "installed"),
         enabled: flag(v, "enabled"),
         ready: flag(v, "ready"),
+        version: text(v, "version"),
+        permissions: list(v.get("permissions"), |p| p.as_str().map(str::to_string)),
+        added_permissions: list(v.get("addedPermissions"), |p| p.as_str().map(str::to_string)),
+        reapproval_required: flag(v, "reapprovalRequired"),
     })
 }
 
@@ -38,6 +46,7 @@ pub struct SessionWire {
     pub id: String,
     pub title: String,
     pub status: String,
+    pub outcome: Option<String>,
     pub model: Option<String>,
     pub conversation_id: Option<String>,
     pub approval_id: Option<String>,
@@ -57,6 +66,7 @@ pub struct AttachmentWire {
     pub kind: String,
     pub size_bytes: f64,
     pub created_at: String,
+    pub original_removed_reason: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -67,11 +77,19 @@ pub struct MessageWire {
     pub attachments: Vec<AttachmentWire>,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct EventWire {
     pub seq: f64,
     pub kind: String,
     pub text: String,
+    pub phase: String,
+    pub error_code: String,
+    pub error_message: String,
+    pub error_limit: String,
+    pub error_reason: String,
+    pub error_opens_at: Option<String>,
+    pub error_key_source: String,
+    pub purchased_credits: bool,
 }
 
 pub fn session(v: &Json) -> Option<SessionWire> {
@@ -83,14 +101,23 @@ pub fn session(v: &Json) -> Option<SessionWire> {
         id,
         title: text(v, "title"),
         status: text(v, "status"),
+        outcome: opt_text(v, "outcome").filter(|outcome| !outcome.is_empty()),
         model: v.get("model").and_then(Json::as_str).map(str::to_string),
         conversation_id: opt_text(v, "conversationId"),
         approval_id: opt_text(v, "approvalId"),
     })
 }
 
-pub fn sessions(body: &Json) -> Vec<SessionWire> {
-    body.as_array().map(|items| items.iter().filter_map(session).collect()).unwrap_or_default()
+pub fn sessions_counted(body: &Json) -> (Vec<SessionWire>, usize) {
+    let mut kept = Vec::new();
+    let mut dropped = 0;
+    for item in body.as_array().into_iter().flatten() {
+        match session(item) {
+            Some(value) => kept.push(value),
+            None => dropped += 1,
+        }
+    }
+    (kept, dropped)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -123,6 +150,7 @@ pub fn attachment(v: &Json) -> Option<AttachmentWire> {
         kind: text(v, "kind"),
         size_bytes: v.get("sizeBytes").and_then(Json::as_f64).unwrap_or_default(),
         created_at: text(v, "createdAt"),
+        original_removed_reason: v.get("originalRemovedReason").and_then(Json::as_str).map(str::to_string),
     })
 }
 
@@ -163,13 +191,41 @@ pub fn events(body: &Json) -> Vec<EventWire> {
                     if kind.is_empty() {
                         return None;
                     }
-                    let text = v
-                        .get("payload")
-                        .and_then(|p| p.get("text"))
-                        .and_then(Json::as_str)
-                        .unwrap_or_default()
-                        .to_string();
-                    Some(EventWire { seq, kind, text })
+                    let payload = v.get("payload");
+                    let text = payload.and_then(|p| p.get("text")).and_then(Json::as_str).unwrap_or_default().to_string();
+                    let phase = payload.and_then(|p| p.get("phase")).and_then(Json::as_str).unwrap_or_default().to_string();
+                    let error = payload.and_then(|p| p.get("error")).filter(|e| e.is_object());
+                    let details = payload
+                        .and_then(|p| p.get("details"))
+                        .or_else(|| error.and_then(|e| e.get("details")))
+                        .filter(|d| d.is_object());
+                    Some(EventWire {
+                        seq,
+                        kind,
+                        text,
+                        phase,
+                        error_code: payload
+                            .and_then(|p| p.get("code"))
+                            .and_then(Json::as_str)
+                            .or_else(|| error.and_then(|e| e.get("code")).and_then(Json::as_str))
+                            .unwrap_or_default()
+                            .to_string(),
+                        error_message: payload
+                            .and_then(|p| p.get("message"))
+                            .and_then(Json::as_str)
+                            .or_else(|| error.and_then(|e| e.get("message")).and_then(Json::as_str))
+                            .unwrap_or_default()
+                            .to_string(),
+                        error_limit: details.and_then(|d| d.get("limit")).and_then(Json::as_str).unwrap_or_default().to_string(),
+                        error_reason: details.and_then(|d| d.get("reason")).and_then(Json::as_str).unwrap_or_default().to_string(),
+                        error_opens_at: details
+                            .and_then(|d| d.get("opensAt"))
+                            .and_then(Json::as_str)
+                            .map(str::to_string)
+                            .filter(|at| !at.is_empty()),
+                        error_key_source: details.and_then(|d| d.get("keySource")).and_then(Json::as_str).unwrap_or_default().to_string(),
+                        purchased_credits: payload.and_then(|p| p.get("purchasedCredits")).and_then(Json::as_bool).unwrap_or_default(),
+                    })
                 })
                 .collect()
         })
@@ -457,4 +513,89 @@ pub fn publish(v: &Json) -> Option<PublishWire> {
         created_at: text(v, "createdAt"),
         published_at: text(v, "publishedAt"),
     })
+}
+
+pub const LIMIT_FIVE_HOURS: &str = "FIVE_HOURS";
+pub const LIMIT_WEEK: &str = "WEEK";
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct CodeLimitWire {
+    pub limit: String,
+    pub used_percent: f64,
+    pub ends_at: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CodeLimitBlockWire {
+    pub limit: String,
+    pub reason: String,
+    pub opens_at: Option<String>,
+    pub key_source: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct OwnKeyCodeLimitsWire {
+    pub limits: Vec<CodeLimitWire>,
+    pub blocked: Option<CodeLimitBlockWire>,
+}
+
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct CodeLimitsWire {
+    pub limits: Vec<CodeLimitWire>,
+    pub purchased_micro_credits: f64,
+    pub blocked: Option<CodeLimitBlockWire>,
+    pub own_key: Option<OwnKeyCodeLimitsWire>,
+}
+
+fn known_limit(limit: &str) -> bool {
+    limit == LIMIT_FIVE_HOURS || limit == LIMIT_WEEK
+}
+
+fn limit_use(v: &Json) -> Option<CodeLimitWire> {
+    let limit = v.get("limit")?.as_str()?;
+    if !known_limit(limit) {
+        return None;
+    }
+    let used_percent = v.get("usedPercent")?.as_f64()?;
+    if !used_percent.is_finite() {
+        return None;
+    }
+    Some(CodeLimitWire {
+        limit: limit.to_string(),
+        used_percent: used_percent.clamp(0.0, 100.0),
+        ends_at: opt_text(v, "endsAt").filter(|at| !at.is_empty()),
+    })
+}
+
+fn limit_block(v: &Json) -> Option<CodeLimitBlockWire> {
+    let object = v.as_object()?;
+    Some(CodeLimitBlockWire {
+        limit: text(v, "limit"),
+        reason: text(v, "reason"),
+        opens_at: opt_text(v, "opensAt").filter(|at| !at.is_empty()),
+        key_source: object.get("keySource").and_then(Json::as_str).unwrap_or_default().to_string(),
+    })
+}
+
+fn limit_list(v: Option<&Json>) -> Vec<CodeLimitWire> {
+    v.and_then(Json::as_array)
+        .map(|items| items.iter().filter_map(limit_use).collect())
+        .unwrap_or_default()
+}
+
+fn own_key_limits(v: &Json) -> Option<OwnKeyCodeLimitsWire> {
+    let object = v.as_object()?;
+    Some(OwnKeyCodeLimitsWire {
+        limits: limit_list(object.get("limits")),
+        blocked: object.get("blocked").filter(|b| b.is_object()).and_then(limit_block),
+    })
+}
+
+pub fn code_limits(v: &Json) -> CodeLimitsWire {
+    CodeLimitsWire {
+        limits: limit_list(v.get("limits")),
+        purchased_micro_credits: number(v, "purchasedMicroCredits"),
+        blocked: v.get("blocked").filter(|b| b.is_object()).and_then(limit_block),
+        own_key: v.get("ownKey").filter(|o| o.is_object()).and_then(own_key_limits),
+    }
 }

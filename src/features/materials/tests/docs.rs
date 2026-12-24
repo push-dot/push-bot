@@ -6,6 +6,7 @@ use serde_json::{json, Value as Json};
 use crate::app::kit::{ask, calls, error, fails, json as reply, offline, s, world};
 use crate::app::world::World;
 use crate::shapes;
+use crate::shared::utils::text::keep_hangul_words;
 
 fn data(v: Json) -> exact_runner::Outcome {
     reply(200, json!({ "data": v }))
@@ -511,4 +512,75 @@ fn a_doc_view_and_a_file_preview_ask_their_reads_at_once_as_the_typescript_promi
     );
     let mut file = crate::features::materials::sources::docs::paper("file", "f1");
     assert_eq!(paths(file.step(&mut w.app, &mut w.store, 0.0, Got::Start)), ["sources/f1", "materials/file/f1"]);
+}
+
+#[test]
+fn a_removed_original_is_named_on_the_preview_and_null_or_missing_is_not() {
+    let world_with = |reason: Json| {
+        world(move |_, path, _| match base(path) {
+            "/sources/f1" => data(json!({ "id": "f1", "textQuality": "READABLE", "originalRemovedReason": reason.clone() })),
+            "/materials/file/f1" => data(json!({ "mimeType": "text/plain", "size": 1200 })),
+            _ => error(404, "X"),
+        })
+    };
+    let p = paper(&mut world_with(json!("RESIDENT_NUMBER")));
+    assert_eq!(p.mime_type, "text/plain");
+    assert_eq!(p.notice, keep_hangul_words("주민등록번호를 가리고 글자만 저장했어요."));
+    assert_eq!(paper(&mut world_with(Json::Null)).notice, "");
+    let mut missing = world(|_, path, _| match base(path) {
+        "/sources/f1" => data(json!({ "id": "f1", "textQuality": "READABLE" })),
+        "/materials/file/f1" => data(json!({ "mimeType": "application/pdf", "size": 1 })),
+        _ => error(404, "X"),
+    });
+    assert_eq!(paper(&mut missing).notice, "");
+}
+
+#[test]
+fn the_viewer_asks_for_a_new_upload_only_when_no_masked_text_was_saved() {
+    let paper_of = |name: &'static str, mime: Option<&'static str>| {
+        let mut w = world(move |_, path, _| match base(path) {
+            "/sources/f1" => data(json!({ "id": "f1", "fileName": name, "originalRemovedReason": "RESIDENT_NUMBER" })),
+            "/materials/file/f1" => match mime {
+                Some(mime) => data(json!({ "mimeType": mime, "size": 1 })),
+                None => error(404, "X"),
+            },
+            _ => error(404, "X"),
+        });
+        paper(&mut w).notice
+    };
+    let masked = keep_hangul_words("주민등록번호를 가리고 글자만 저장했어요.");
+    let again = keep_hangul_words("주민등록번호가 있어서 원본 파일을 지웠어요. 번호를 가린 파일을 다시 올려 주세요.");
+    assert_eq!(paper_of("이력서.pdf", Some("application/pdf")), again);
+    assert_eq!(paper_of("이력서.txt", None), masked);
+    assert_eq!(paper_of("이력서.pdf", None), again);
+}
+
+#[test]
+fn an_unknown_file_that_becomes_removed_reads_the_new_name_and_type_on_the_next_read() {
+    let removed = Rc::new(Cell::new(false));
+    let flag = removed.clone();
+    let mut w = world(move |_, path, _| match base(path) {
+        "/sources/f1" if flag.get() => data(json!({
+            "id": "f1",
+            "fileName": "이력서.txt",
+            "textQuality": "READABLE",
+            "originalRemovedReason": "RESIDENT_NUMBER"
+        })),
+        "/sources/f1" => data(json!({ "id": "f1", "fileName": "이력서.pdf", "textQuality": "UNKNOWN" })),
+        "/materials/file/f1" if flag.get() => data(json!({ "mimeType": "text/plain", "size": 1200 })),
+        "/materials/file/f1" => data(json!({ "mimeType": "application/pdf", "size": 312000 })),
+        _ => error(404, "X"),
+    });
+    let first = paper(&mut w);
+    assert_eq!(
+        (first.state.as_str(), first.mime_type.as_str(), first.notice.as_str()),
+        ("ready", "application/pdf", "")
+    );
+    assert_eq!(view(&mut w, "file", "f1", "").file_name, "이력서.pdf");
+    removed.set(true);
+    let second = paper(&mut w);
+    assert_eq!(second.mime_type, "text/plain");
+    assert_eq!(second.notice, keep_hangul_words("주민등록번호를 가리고 글자만 저장했어요."));
+    let renamed = view(&mut w, "file", "f1", "");
+    assert_eq!((renamed.title.as_str(), renamed.file_name.as_str()), ("이력서", "이력서.txt"));
 }

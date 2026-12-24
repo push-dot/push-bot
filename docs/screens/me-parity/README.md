@@ -19,7 +19,7 @@
 | 플랜 머리 | `PLAN_HEADER` `'플랜마다\n쓸 수 있는 양이 달라요'`, `Text v="h2"` | 같은 문구, `white-space="pre-line"`으로 두 줄 |
 | 말투 줄 | `AccountRow label={toneLabel(tone)}` (`그대로`, `친근한 말투`) + `chev` | `MePick(label=toneText, chevron=true)` |
 | 실행 방식 줄 | `AccountRow label=실행 방식 value=자동` + `chev` | `MePick(label="실행 방식", shown=…, chevron=true)` |
-| 설정 맨 위 | `SettingsProfileRow`: `Avatar` 44, 이름 `b1` 700, 로그인 `c1 t3`, `chev 18 t1`, `minHeight 76` | 같은 값, 로그인 줄은 `전화번호로 로그인`(push-bot은 전화번호만). 누르면 기본 정보 수정 |
+| 설정 맨 위 | `SettingsProfileRow`: `Avatar` 44, 이름 `b1` 700, 로그인 `c1 t3`, `chev 18 t1`, `minHeight 76` | 같은 값. push-bot은 API가 로그인 수단을 주지 않아 로그인 줄을 숨겨요. 누르면 계정 화면 |
 | 프로필 공개 | `허브 공개` 묶음 `SettingsToggle field="profilePublic"` | `허브 공개` 묶음 스위치, `me/settings`의 `profilePublic` |
 | 스위치 켜짐 색 | `switch.ios.tsx:18` `trackColor true = c.ac` | `MePage`의 `accent-color="push.ac"` (iOS UISwitch가 보라로 그려져요) |
 | 사용량 Bot별 | `UsagePage` `usageByBot` | 같은 줄, 시뮬레이터 데이터로 비교 |

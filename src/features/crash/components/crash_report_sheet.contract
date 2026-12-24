@@ -1,0 +1,39 @@
+use b2, c1 from "../../../theme/tokens.contract"
+use SheetBody from "../../../shared/components/sheet_body.contract"
+
+component CrashReportSheet
+  props
+    appVersion: string
+    build: string
+    osVersion: string
+    message: string
+    stackPreview: string
+    diagnostics: string
+    canSend: bool
+    busy: bool
+    notice: string
+    send: action
+    dismiss: action
+    close: action
+  view
+    SheetBody(title=t("crash.title"), description=t("crash.description"), titleId="crash-title", testId="crash-sheet", gap=12, page=false, scrollBody=true, scrollTitle=true, closeId="crash-close", close=close, actionLabel=(canSend ? t("crash.send") : ""), action=send, actionId="crash-send", actionDisabled=busy, secondaryLabel=t("crash.dismiss"), secondary=dismiss, secondaryId="crash-dismiss", secondaryDisabled=busy, slimAction=false, actionTone="brand")
+      column display="flex" flex-direction="column" gap=12 testId="crash-preview"
+        column display="flex" flex-direction="column" gap=4
+          text t("crash.appVersion") class=c1 color="push.t3"
+          text `${appVersion} (${build})` class=b2 color="push.t1" testId="crash-app-version"
+        column display="flex" flex-direction="column" gap=4
+          text "OS" class=c1 color="push.t3"
+          text osVersion class=b2 color="push.t1" testId="crash-os-version"
+        column display="flex" flex-direction="column" gap=4
+          text t("crash.errorMessage") class=c1 color="push.t3"
+          text message class=b2 color="push.t1" line-clamp=4 white-space="pre-wrap" testId="crash-message"
+        if stackPreview != ""
+          column display="flex" flex-direction="column" gap=4
+            text t("crash.stackPreview") class=c1 color="push.t3"
+            text stackPreview class=c1 color="push.t2" line-clamp=5 white-space="pre-wrap" testId="crash-stack"
+        if diagnostics != ""
+          column display="flex" flex-direction="column" gap=4
+            text t("crash.startupDiagnostics") class=c1 color="push.t3"
+            text diagnostics class=c1 color="push.t2" line-clamp=5 white-space="pre-wrap" testId="crash-diagnostics"
+        if notice != ""
+          text notice class=b2 color="push.t2" testId="crash-notice"

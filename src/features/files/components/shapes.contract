@@ -11,3 +11,10 @@ shape Uploaded
   name: string
   errorTitle: string
   errorBody: string
+  notice: string
+
+shape ScanProgress
+  id: string
+  running: bool
+  page: number
+  total: number

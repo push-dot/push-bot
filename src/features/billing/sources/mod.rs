@@ -5,8 +5,7 @@ use exact_runner::{DataError, Store, Value};
 pub use settle::{Purchases, Settle, Settled};
 
 use super::api::{billing, get_billing};
-use super::constants::{BILLING_FAILED, BILLING_RESTORED, PRODUCT_PRO, PRODUCT_TOPUP, PRODUCT_ULTRA};
-use super::utils::{credits_view, deferred_notice, payments_open, plan_view, CreditsView, Footer, StorePrice};
+use super::utils::{credits_view_in, deferred_notice_in, payments_open, plan_view_in, CreditsView, Footer};
 use crate::app::flow::{Flow, Got, Need, Next, Reply};
 use crate::app::runtime::Start;
 use crate::app::seq::Then;
@@ -14,10 +13,14 @@ use crate::app::steps::{Fetched, Steps};
 use crate::app::App;
 use crate::features::auth::failed as data_failed;
 use crate::features::my::get_profile;
-use crate::features::my::{month_day_text, percent_text, refill_text, topup_text, usage_amount_text, usage_by_bot, usage_percent, usage_plan_text, user_id};
+use crate::features::my::{
+    month_day_text_in, percent_text, refill_text_in, topup_text_in, usage_amount_text_in, usage_by_bot, usage_percent, usage_plan_text_in, user_id,
+};
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::ApiFailure;
+use crate::shared::infra::language::app_text;
 use crate::shared::infra::native::purchases;
+use crate::shared::utils::catalog::catalog_text;
 
 pub const SOURCES: [&str; 6] = ["meBilling", "mePlans", "meFakeBuy", "meAccount", "meRecover", "meSettle"];
 
@@ -32,18 +35,6 @@ fn text(args: &[Value], at: usize) -> String {
 
 fn flag(args: &[Value], at: usize) -> bool {
     args.get(at).and_then(Value::as_bool).unwrap_or_default()
-}
-
-fn store_prices(args: &[Value]) -> Vec<StorePrice> {
-    [PRODUCT_ULTRA, PRODUCT_PRO, PRODUCT_TOPUP]
-        .iter()
-        .enumerate()
-        .map(|(at, item_id)| StorePrice {
-            item_id: item_id.to_string(),
-            display_price: text(args, at),
-            title: if *item_id == PRODUCT_TOPUP { text(args, 3) } else { String::new() },
-        })
-        .collect()
 }
 
 fn ok() -> Value {
@@ -75,21 +66,25 @@ fn credits_shape(c: CreditsView) -> shapes::MyCredits {
     }
 }
 
-fn billing_value(app: &App, store: &Store, got: Fetched, prices: &[StorePrice]) -> Result<Value, ApiFailure> {
+fn billing_value(app: &App, store: &Store, got: Fetched) -> Result<Value, ApiFailure> {
     let b = billing(&got?.unwrap_or_default());
     let percent = usage_percent(b.billing.spent_micro_credits, b.billing.monthly_micro_credits);
     let plan = b.billing.plan.map_or("", |p| p.as_str());
     Ok(shapes::MyBilling {
+        loaded: true,
         plan: plan.into(),
         has_usage: percent >= 0.0,
         percent: percent.max(0.0),
         percent_text: percent_text(percent.max(0.0)),
-        amount_text: usage_amount_text(b.billing.spent_micro_credits, b.billing.monthly_micro_credits),
-        plan_line: usage_plan_text(plan),
-        refill: refill_text(&month_day_text(b.billing.credits_refill_at.as_deref(), app.time_zone(store))),
-        topup_text: topup_text(b.billing.topup_micro_credits),
+        amount_text: usage_amount_text_in(&app.language, b.billing.spent_micro_credits, b.billing.monthly_micro_credits),
+        plan_line: usage_plan_text_in(&app.language, plan),
+        refill: refill_text_in(
+            &app.language,
+            &month_day_text_in(&app.language, b.billing.credits_refill_at.as_deref(), app.time_zone(store)),
+        ),
+        topup_text: topup_text_in(&app.language, b.billing.topup_micro_credits),
         open: payments_open(&b.billing),
-        bots: usage_by_bot(&b.billing)
+        bots: usage_by_bot(&app.language, &b.billing)
             .into_iter()
             .map(|u| shapes::MyBotUsage {
                 name: u.name,
@@ -97,14 +92,15 @@ fn billing_value(app: &App, store: &Store, got: Fetched, prices: &[StorePrice]) 
                 percent: percent_text(u.percent),
             })
             .collect(),
-        credits: credits_shape(credits_view(prices)),
+        credits: credits_shape(credits_view_in(&app.language)),
     }
     .to_value())
 }
 
-fn plans_value(got: Fetched, prices: &[StorePrice]) -> Result<Value, ApiFailure> {
-    let view = plan_view(&billing(&got?.unwrap_or_default()), prices);
+fn plans_value(language: &str, got: Fetched) -> Result<Value, ApiFailure> {
+    let view = plan_view_in(language, &billing(&got?.unwrap_or_default()));
     Ok(shapes::MyPlans {
+        loaded: true,
         header: view.header,
         plan: view.plan.as_str().into(),
         open: view.open,
@@ -120,6 +116,8 @@ fn plans_value(got: Fetched, prices: &[StorePrice]) -> Result<Value, ApiFailure>
                 buyable: c.buyable,
                 item_id: c.item_id,
                 features: c.features,
+                model_note: c.model_note,
+                model_note_after: c.model_note_after,
             })
             .collect(),
         footer: match view.footer {
@@ -137,10 +135,10 @@ fn plans_value(got: Fetched, prices: &[StorePrice]) -> Result<Value, ApiFailure>
     .to_value())
 }
 
-fn settle_reply(reply: Reply) -> Result<Settled, String> {
+fn settle_reply(language: &str, reply: Reply) -> Result<Settled, String> {
     match reply {
         Reply::Settled(result) => result,
-        _ => Err(BILLING_FAILED.into()),
+        _ => Err(catalog_text(language, "billing.failed", &[])),
     }
 }
 
@@ -152,7 +150,10 @@ struct SettleThen {
 impl Flow for SettleThen {
     fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Next {
         match self.settle.step(app, store, now, got) {
-            Next::Done(reply) => (self.finish)(app, settle_reply(reply)),
+            Next::Done(reply) => {
+                let result = settle_reply(&app.language, reply);
+                (self.finish)(app, result)
+            }
             need => need,
         }
     }
@@ -171,7 +172,7 @@ impl Flow for FakeBuy {
         }
         let none = matches!(got, Got::Native(ref o) if purchases::purchases_status_reply(o).is_ok_and(|s| s.store == "none"));
         if !none {
-            return Next::Done(Reply::Answer(Ok(refused(BILLING_FAILED.into()))));
+            return Next::Done(Reply::Answer(Ok(refused(app_text(app, "billing.failed", &[])))));
         }
         app.billing.purchases.buy_fake(&self.item);
         Next::Done(Reply::Answer(Ok(ok())))
@@ -182,7 +183,6 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
     match source {
         "meBilling" | "mePlans" => {
             let plans = source == "mePlans";
-            let prices = store_prices(args);
             flow(Then::new(
                 SettleThen {
                     settle: Settle::new(false),
@@ -190,9 +190,9 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
                 },
                 Steps::new(vec![get_billing()], move |app, store, _, mut got| {
                     if plans {
-                        plans_value(got.remove(0), &prices)
+                        plans_value(&app.language, got.remove(0))
                     } else {
-                        billing_value(app, store, got.remove(0), &prices)
+                        billing_value(app, store, got.remove(0))
                     }
                 }),
             ))
@@ -227,15 +227,15 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
             let restore = flag(args, 0);
             flow(SettleThen {
                 settle: Settle::new(restore),
-                finish: Box::new(move |_, result| {
+                finish: Box::new(move |app, result| {
                     let value = match result {
                         Ok(s) => shapes::MySettle {
                             ok: s.ok,
                             notice: if s.ok {
                                 if restore {
-                                    BILLING_RESTORED.into()
+                                    app_text(app, "billing.restored", &[])
                                 } else {
-                                    deferred_notice(&item, &plan).into()
+                                    deferred_notice_in(&app.language, &item, &plan)
                                 }
                             } else {
                                 String::new()
@@ -244,7 +244,7 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
                         },
                         Err(_) => shapes::MySettle {
                             ok: false,
-                            error: BILLING_FAILED.into(),
+                            error: app_text(app, "billing.failed", &[]),
                             notice: String::new(),
                         },
                     };

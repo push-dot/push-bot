@@ -1,6 +1,6 @@
 use std::collections::VecDeque;
 
-use exact_runner::{Store, Value};
+use exact_runner::{Response, Store, Value};
 use serde_json::Value as Json;
 
 use super::flow::{Flow, Got, Next, Reply};
@@ -17,6 +17,7 @@ pub struct Fetch {
     path: String,
     options: Options,
     whole: bool,
+    lenient: bool,
     stop: bool,
 }
 
@@ -27,6 +28,7 @@ impl Fetch {
             path: path.into(),
             options: Options::default(),
             whole: false,
+            lenient: false,
             stop: false,
         }
     }
@@ -41,14 +43,37 @@ impl Fetch {
         self
     }
 
+    pub fn header(mut self, name: &str, value: impl ToString) -> Fetch {
+        self.options.headers.push((name.into(), value.to_string()));
+        self
+    }
+
     pub fn whole(mut self) -> Fetch {
         self.whole = true;
+        self
+    }
+
+    pub fn lenient(mut self) -> Fetch {
+        self.lenient = true;
         self
     }
 
     pub fn or_stop(mut self) -> Fetch {
         self.stop = true;
         self
+    }
+
+    pub fn timeout(mut self, ms: u32) -> Fetch {
+        self.options.timeout_ms = Some(ms);
+        self
+    }
+}
+
+fn fetched(fetch: &Fetch, result: Result<Response, ApiFailure>) -> Fetched {
+    let parsed = result.and_then(|response| if fetch.whole { envelope(&response).map(Some) } else { data(&response) });
+    match parsed {
+        Err(failure) if fetch.lenient && (200..300).contains(&failure.status) => Ok(None),
+        other => other,
     }
 }
 
@@ -87,12 +112,7 @@ impl Flow for Steps {
         if self.parallel {
             return match got {
                 Got::All(results) => {
-                    self.got = self
-                        .fetches
-                        .drain(..)
-                        .zip(results)
-                        .map(|(f, r)| r.and_then(|r| if f.whole { envelope(&r).map(Some) } else { data(&r) }))
-                        .collect();
+                    self.got = self.fetches.drain(..).zip(results).map(|(f, r)| fetched(&f, r)).collect();
                     self.done(app, store, now)
                 }
                 _ => Next::Need(super::flow::Need::All(
@@ -101,7 +121,7 @@ impl Flow for Steps {
             };
         }
         if let (Some(asked), Got::Api(result)) = (self.asked.take(), got) {
-            let fetched = result.and_then(|r| if asked.whole { envelope(&r).map(Some) } else { data(&r) });
+            let fetched = fetched(&asked, result);
             let stop = asked.stop && fetched.is_err();
             self.got.push(fetched);
             if stop {

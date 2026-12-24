@@ -8,7 +8,8 @@ use crate::app::App;
 use crate::features::chat::constants::*;
 use crate::features::chat::ServerError;
 use crate::shared::infra::constants::{
-    ACCEPT_HEADER, AUTHORIZATION_HEADER, CLIENT_APP, CLIENT_APP_HEADER, CONTENT_TYPE_HEADER, IDEMPOTENCY_KEY_HEADER, JSON_TYPE,
+    ACCEPT_HEADER, ACCEPT_LANGUAGE_HEADER, AUTHORIZATION_HEADER, CLIENT_APP, CLIENT_APP_HEADER, CLIENT_VERSION_HEADER, CONTENT_TYPE_HEADER,
+    IDEMPOTENCY_KEY_HEADER, JSON_TYPE,
 };
 use crate::shared::infra::http::{url_of, Method, Options};
 use crate::shared::utils::constants::AI_TRANSFER_VERSION;
@@ -43,6 +44,8 @@ pub fn stream_request(app: &App, path: &str, query: Vec<(String, String)>, send:
     let mut headers = vec![
         (ACCEPT_HEADER.to_string(), EVENT_STREAM.to_string()),
         (CLIENT_APP_HEADER.to_string(), CLIENT_APP.to_string()),
+        (CLIENT_VERSION_HEADER.to_string(), app.version.clone()),
+        (ACCEPT_LANGUAGE_HEADER.to_string(), app.language.clone()),
         (A2UI_VERSION_HEADER.to_string(), A2UI_VERSION.to_string()),
     ];
     if let Some((body, key)) = send {
@@ -77,6 +80,7 @@ pub fn reply_error(response: &exact_runner::Response) -> Option<ServerError> {
     Some(ServerError {
         code,
         message: error.get("message").and_then(Json::as_str).unwrap_or_default().into(),
+        user_message: error.get("userMessage").and_then(Json::as_str).unwrap_or_default().into(),
         details: Some(details),
     })
 }
@@ -89,6 +93,14 @@ pub fn post_approval(path: String, body: Json) -> Next {
     need(Method::Post, path, Some(body))
 }
 
+pub fn post_operation_input(operation_id: &str) -> Next {
+    need(
+        Method::Post,
+        format!("operations/{}/input", encode_uri_component(operation_id)),
+        Some(json!({ "fields": { "done": true } })),
+    )
+}
+
 pub fn post_cancel(bot: &str) -> Next {
     need(Method::Post, bot_path(bot, "stream/cancel"), None)
 }
@@ -97,12 +109,12 @@ pub fn delete_transcript(bot: &str) -> Next {
     need(Method::Delete, bot_path(bot, "transcript"), None)
 }
 
-pub fn put_reference_consent() -> Next {
-    need(
-        Method::Put,
-        "me/consents".into(),
-        Some(json!({ "referenceData": true, "aiTransferVersion": AI_TRANSFER_VERSION })),
-    )
+pub fn put_consents(ai_transfer: bool) -> Next {
+    let mut body = json!({ "aiTransfer": ai_transfer });
+    if ai_transfer {
+        body["aiTransferVersion"] = json!(AI_TRANSFER_VERSION);
+    }
+    need(Method::Put, "me/consents".into(), Some(body))
 }
 
 pub fn allow_read_files() -> Next {

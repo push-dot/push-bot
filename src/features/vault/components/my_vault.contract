@@ -1,5 +1,6 @@
 use b1, c1 from "../../../theme/tokens.contract"
 use MyPage, MyGroup, MyTitle, MyNote from "../../my/index.contract"
+use authenticate, LocalAuthentication from "@exact/local-auth"
 
 shape VaultSecret
   secretRef: string
@@ -30,6 +31,8 @@ component MyVaultScreen
   resource vault = vaultList() as shape VaultList else empty()
   mutation removed as shape VaultReply refreshes vault
   mutation left as shape VaultReply refreshes vault
+  mutation deleteCheck as shape LocalAuthentication then afterDeleteCheck
+  mutation disconnectCheck as shape LocalAuthentication then afterDisconnectCheck
   state target = ""
   state targetTitle = ""
   state toast = ""
@@ -42,31 +45,45 @@ component MyVaultScreen
     targetTitle = title
     showModal(`vault-delete-${scope}`)
   action drop
-    if target != "" and not pending(removed)
-      send removed = vaultDelete(target)
+    if target != "" and not pending(deleteCheck)
+      send deleteCheck = authenticate(reason="purpose.vault")
+  action afterDeleteCheck
+    match deleteCheck
+      case some(c)
+        if target != "" and not pending(removed)
+          send removed = vaultDelete(target)
+      case none
+        target = target
   action askDisconnect(domain: string, title: string)
     target = domain
     targetTitle = title
     showModal(`vault-disconnect-${scope}`)
   action disconnect
-    if target != "" and not pending(left)
-      send left = vaultDisconnect(target)
+    if target != "" and not pending(disconnectCheck)
+      send disconnectCheck = authenticate(reason="purpose.vault")
+  action afterDisconnectCheck
+    match disconnectCheck
+      case some(c)
+        if target != "" and not pending(left)
+          send left = vaultDisconnect(target)
+      case none
+        target = target
   derive writeError = match removed { case some(r) => r.error, case none => match left { case some(r) => r.error, case none => "" } }
   view
     MyPage(toast=toast, dismiss=hideToast)
       if vault.failed
         column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
-          text "불러오지 못했어요" color="push.t2" class=b1 testId="vault-failed"
+          text t("common.loadFailed") color="push.t2" class=b1 testId="vault-failed"
           button press=reload testId="vault-retry"
-            text "다시 시도"
+            text t("common.retry")
       else if not current(vault)
         column align-items="center" padding="40px 24px" display="flex" flex-direction="column" testId="vault-loading"
-          progress aria-label="불러오는 중이에요"
+          progress aria-label=t("common.loadingLong")
       else
-        MyNote(text="Bot이 쓰는 로그인 정보예요. 저장한 값은 앱에서도 볼 수 없어요.", testId="vault-intro")
-        MyTitle(label="저장한 정보")
+        MyNote(text=t("vault.intro"), testId="vault-intro")
+        MyTitle(label=t("vault.savedTitle"))
         if vault.secrets.length == 0
-          text "저장한 정보가 없어요" color="push.t3" class=c1 padding="0 24px" testId="vault-secrets-empty"
+          text t("vault.savedEmpty") color="push.t3" class=c1 padding="0 24px" testId="vault-secrets-empty"
         else
           MyGroup()
             for s, i in vault.secrets key=s.secretRef
@@ -78,10 +95,10 @@ component MyVaultScreen
                     text s.label class=b1 font-weight=700 color="push.t1" testId=`vault-secret-label-${i}`
                     text s.note class=c1 color="push.t3" testId=`vault-secret-note-${i}`
                   button press=askDelete(s.secretRef, s.deleteTitle) disabled=pending(removed) testId=`vault-secret-delete-${i}`
-                    text "지우기" class=c1 color="push.red" font-weight=700
-        MyTitle(label="연결한 사이트")
+                    text t("common.delete") class=c1 color="push.red" font-weight=700
+        MyTitle(label=t("vault.sitesTitle"))
         if vault.sites.length == 0
-          text "연결한 사이트가 없어요" color="push.t3" class=c1 padding="0 24px" testId="vault-sites-empty"
+          text t("vault.sitesEmpty") color="push.t3" class=c1 padding="0 24px" testId="vault-sites-empty"
         else
           MyGroup()
             for s, i in vault.sites key=s.domain
@@ -93,18 +110,18 @@ component MyVaultScreen
                   text s.note class=c1 color="push.t3" testId=`vault-site-note-${i}`
                   row display="flex" gap=16
                     button press=askDisconnect(s.domain, s.disconnectTitle) disabled=pending(left) testId=`vault-site-disconnect-${i}`
-                      text "연결 끊기" class=c1 color="push.red" font-weight=700
+                      text t("connections.disconnect") class=c1 color="push.red" font-weight=700
         if writeError != ""
           text writeError color="push.red" class=c1 padding="8px 24px 0 24px" role="alert" testId="vault-error"
       dialog id=`vault-delete-${scope}` role="alertdialog" aria-label=targetTitle
-        text "지우면 되돌릴 수 없어요."
+        text t("vault.deleteBody")
         button press=drop destructive=true commandfor=`vault-delete-${scope}` command="close" testId="vault-delete-confirm"
-          text "지우기"
+          text t("common.delete")
         button commandfor=`vault-delete-${scope}` command="close" testId="vault-delete-cancel"
-          text "닫기"
+          text t("common.close")
       dialog id=`vault-disconnect-${scope}` role="alertdialog" aria-label=targetTitle
-        text "저장한 쿠키와 비밀번호를 바로 지워요."
+        text t("vault.disconnectBody")
         button press=disconnect destructive=true commandfor=`vault-disconnect-${scope}` command="close" testId="vault-disconnect-confirm"
-          text "끊기"
+          text t("common.disconnectConfirm")
         button commandfor=`vault-disconnect-${scope}` command="close" testId="vault-disconnect-cancel"
-          text "닫기"
+          text t("common.close")

@@ -143,7 +143,8 @@ fn requests_of_one_sign_in_join_the_exchange_in_flight_and_hear_its_answer() {
         landed,
         Landed {
             renewed: true,
-            waiters: vec![0, 7]
+            waiters: vec![0, 7],
+            failure: None
         }
     );
 }
@@ -229,6 +230,7 @@ impl Client {
                         Ask::Start(id, request) => flights.push((id, request)),
                         Ask::Wait => {}
                     },
+                    Some(Step::Wait(_)) => {}
                     Some(Step::Done(result)) => results[i] = Some(result),
                     None => {}
                 }
@@ -240,7 +242,8 @@ impl Client {
             let outcome = self.send(&mut route, request);
             let landed = self.refresh.landed(&mut self.store, &mut self.sessions, id, outcome, NOW);
             for w in landed.waiters {
-                steps[w as usize] = Some(exchanges[w as usize].refreshed(BASE, landed.renewed, access_token(&self.store).as_deref()));
+                steps[w as usize] =
+                    Some(exchanges[w as usize].refreshed_with(BASE, landed.renewed, access_token(&self.store).as_deref(), landed.failure.clone()));
             }
         }
         results.into_iter().map(Option::unwrap).collect()
@@ -315,6 +318,19 @@ fn a_refused_refresh_signs_the_person_out_and_the_request_fails_as_unauthorized(
 }
 
 #[test]
+fn a_refused_refresh_gives_the_waiting_request_its_code() {
+    let mut client = Client::new("old", NOW + 600_000.0);
+    let results = client.run(&["bots"], |r| {
+        if r.url.ends_with("/auth/refresh") {
+            reply(401, json!({ "error": { "code": "SESSION_REPLACED", "message": "replaced" } }))
+        } else {
+            expired()
+        }
+    });
+    assert_eq!(results[0].as_ref().unwrap_err().code, "SESSION_REPLACED");
+}
+
+#[test]
 fn a_refresh_lost_to_the_network_keeps_the_session_for_the_next_try() {
     let mut client = Client::new("old", NOW + 600_000.0);
     let results = client.run(&["bots"], |r| if r.url.ends_with("/auth/refresh") { offline("offline") } else { expired() });
@@ -357,10 +373,18 @@ fn fresh_refreshes_first_when_access_expires_within_a_minute_and_renew_always_do
 }
 
 #[test]
-fn the_exchange_sends_only_json_headers_and_reads_the_grant_inside_data() {
-    let request = exchange_request(BASE, "r1");
+fn the_exchange_sends_json_and_client_version_headers_and_reads_the_grant_inside_data() {
+    let request = exchange_request(BASE, "r1", "1.0.0", "ko");
     assert_eq!(request.url, "https://api.test/api/v1/auth/refresh");
-    assert_eq!((header(&request, "Authorization"), header(&request, "X-Client-App")), (None, None));
+    assert_eq!(
+        (
+            header(&request, "Authorization"),
+            header(&request, "X-Client-App"),
+            header(&request, "X-Client-Version"),
+            header(&request, "Accept-Language"),
+        ),
+        (None, None, Some("1.0.0"), Some("ko"))
+    );
     assert_eq!(exchange_reply(grant(2)).unwrap().refresh_token, "r2");
     let failure = exchange_reply(reply(500, json!("x"))).unwrap_err();
     assert_eq!((failure.kind, failure.message.as_str()), (ErrorKind::Server, "refresh failed"));

@@ -1,11 +1,23 @@
-use h1 from "../../theme/tokens.contract"
+use h1, h3 from "../../theme/tokens.contract"
 
 component MyHeader
   props
     open: action
   view
     header display="flex" align-items="center" gap=8
-      text "마이" role="status" class=h1 color="push.t1" font-size="1.0625rem" font-weight=600 testId="title-my"
+      text t("tab.my") role="status" class=h1 color="push.t1" font-size="min(1.0625rem, 24px)" line-height="min(2.25rem, 36px)" font-weight=600 testId="title-my"
       text "" role="heading" aria-level=2 flex=1 testId="title-my-heading"
-      button buttonStyle="glass" press=open(path("inviteLink")) aria-label="초대" font-size="min(0.9375rem, 15px)" font-weight=700 testId="my-invite-button"
-        text "초대"
+      button buttonStyle="glass" press=open(path("inviteLink")) aria-label=t("invite.title") font-size="min(0.9375rem, 15px)" font-weight=700 testId="my-invite-button"
+        text t("invite.title")
+
+component ConnectionsHeader
+  props
+    count: number
+    only: bool
+    toggle: action
+  view
+    header display="flex" align-items="center" gap=8
+      text t("my.connections") role="heading" aria-level=2 class=h3 color="push.t1" flex=1 font-size="min(1.0625rem, 24px)" line-height="min(1.5rem, 30px)" testId="title-my-connections"
+      if count > 0
+        button buttonStyle="glass" press=toggle aria-pressed=only aria-label=t("connections.count", count=count) font-size="min(0.9375rem, 15px)" font-weight=700 testId="connections-count"
+          text (only ? t("connections.countOn", count=count) : t("connections.count", count=count))

@@ -1,12 +1,15 @@
+mod agenda_title;
 mod bot;
 mod create;
 mod errors;
+mod localized;
 mod notice;
 mod optimistic;
 mod palette;
 mod profile;
 mod time_label;
 
+pub use agenda_title::*;
 pub use bot::*;
 pub use create::*;
 pub use errors::*;

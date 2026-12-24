@@ -1,6 +1,7 @@
 fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
+stored pushPrompted true
 answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [], "careerDrafts": []}
-answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" with 200 {"data": {"referenceData": true, "updatedAt": null, "terms": {"version": "1.2", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x", "marketing": false, "marketingAt": null}}}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" with 200 {"data": {"aiTransfer": {"version": "2.0", "at": "2026-12-21T00:00:00Z", "aiTransferValid": true}, "updatedAt": null, "terms": {"version": "1.3", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x", "marketing": false, "marketingAt": null}}}
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true, "source": null, "sourceBundleId": null}}
 answer source getDetails with [{"itemId": "push.bot.ultra.monthly", "title": "ULTRA", "price": {"currency": "KRW", "value": "149000"}, "type": "subscription", "description": "", "iconURLs": [], "subscriptionPeriod": "P1M", "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "₩149,000", "familyShareable": false, "apple": null, "android": null}, {"itemId": "push.bot.pro.monthly", "title": "PRO", "price": {"currency": "KRW", "value": "44000"}, "type": "subscription", "description": "", "iconURLs": [], "subscriptionPeriod": "P1M", "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "₩44,000", "familyShareable": false, "apple": null, "android": null}, {"itemId": "push.bot.credits.topup", "title": "크레딧 1,500", "price": {"currency": "KRW", "value": "14000"}, "type": "product", "description": "", "iconURLs": [], "subscriptionPeriod": null, "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "₩14,000", "familyShareable": false, "apple": null, "android": null}]
 answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -8,39 +9,21 @@ answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1" w
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [], "page": {"nextCursor": null, "hasMore": false}, "live": null}
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/vault/requests?status=pending" method GET with 200 {"data": {"items": []}}
 
-test "a secure input card shows the label and site, and the sheet saves a login without leaving the value on screen"
+test "a site login request is hidden while site actions are off"
   at "/bots/b1"
   clock data
   answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
     event {"type": "request_secure_input", "requestId": "r1", "kind": "login", "label": "사람인 로그인", "site": {"domain": "saramin.co.kr", "name": "사람인"}, "mode": "persistent", "identity": false, "status": "pending", "expiresAt": "2026-12-16T00:10:00Z", "seq": 1, "at": "2026-12-16T00:00:01Z", "turn": "j1"}
     event {"type": "done", "operation": null, "seq": 2, "at": "2026-12-16T00:00:02Z", "turn": "j1"}
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/vault/secrets" method POST with 201 {"data": {"secretRef": "sec-1", "status": "saved"}}
   type "composer" "사람인에 로그인해 줘"
   tap "composer-send"
   clock data
   clock settle
-  expect text "vault-title-r1" == "사⁠람⁠인 로⁠그⁠인"
-  expect text "vault-site-r1" == "사람인 · saramin.co.kr"
-  expect text "vault-note-r1" == "안전하게 저장해 둬요"
-  expect tree has "vault-open-r1"
-  tap "vault-open-r1"
-  clock settle
-  expect tree has "secure-sheet"
-  expect tree has "secure-username"
-  expect tree has "secure-password"
-  type "secure-username" "me@x.kr"
-  type "secure-password" "hunter2"
-  expect text "secure-password" == "•••"
-  tap "secure-save"
-  clock data
-  clock settle
-  expect tree missing "secure-sheet"
-  expect text "vault-state-r1" == "저장했어요"
-  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/vault/secrets" method POST missing header "Idempotency-Key"
-  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/vault/secrets" method POST body.requestId == "r1"
-  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/vault/secrets" method POST body.site == {"domain": "saramin.co.kr"}
+  expect tree missing "vault-card-r1"
+  expect tree missing "vault-open-r1"
 
 test "an otp request has one masked code field and a send button"
+  locale "ko-KR"
   at "/bots/b1"
   clock data
   answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
@@ -58,6 +41,7 @@ test "an otp request has one masked code field and a send button"
   expect text "secure-save" == "보내기"
 
 test "a request for a 주민등록번호 renders the refusal and no input"
+  locale "ko-KR"
   at "/bots/b1"
   clock data
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/vault/secrets/cancel" method POST with 200 {"data": {}}
@@ -73,9 +57,11 @@ test "a request for a 주민등록번호 renders the refusal and no input"
   expect tree missing "vault-open-r3"
   expect sent chatVaultCancel times == 1
 
-test "a 고유식별정보 request asks for consent first and only then shows the field"
+test "a 고유식별정보 request is refused and never shows the consent card"
+  locale "ko-KR"
   at "/bots/b1"
   clock data
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/vault/secrets/cancel" method POST with 200 {"data": {}}
   answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
     event {"type": "request_secure_input", "requestId": "r4", "kind": "secret", "label": "여권번호", "site": null, "mode": "persistent", "identity": true, "status": "pending", "expiresAt": "2026-12-16T00:10:00Z", "seq": 1, "at": "2026-12-16T00:00:01Z", "turn": "j1"}
     event {"type": "done", "operation": null, "seq": 2, "at": "2026-12-16T00:00:02Z", "turn": "j1"}
@@ -83,18 +69,12 @@ test "a 고유식별정보 request asks for consent first and only then shows th
   tap "composer-send"
   clock data
   clock settle
-  tap "vault-open-r4"
-  clock settle
-  expect text "secure-consent-title" == "여권번호를 저장해도 될까요?"
-  expect text "secure-consent-body" == "고유식별정보라서 따로 동의를 받아요. 암호화해서 저장하고, 마이 › 로그인 정보에서 언제든 지울 수 있어요."
-  expect tree missing "secure-value"
-  expect text "secure-save" == "동의하고 입력하기"
-  expect text "secure-decline" == "동의하지 않아요"
-  tap "secure-save"
-  clock settle
-  expect tree has "secure-value"
+  expect text "vault-refused-title-r4" == "이 정보는 받지 않아요"
+  expect text "vault-refused-body-r4" == "여권, 운전면허, 외국인등록번호는 받지 않아요. 여기에 입력하지 마세요."
+  expect tree missing "vault-open-r4"
   expect tree missing "secure-consent-title"
-  expect text "secure-save" == "저장하기"
+  clock +1
+  expect sent chatVaultCancel times == 1
 
 test "the server refusing a value keeps the sheet open and clears the field"
   at "/bots/b1"
@@ -102,6 +82,7 @@ test "the server refusing a value keeps the sheet open and clears the field"
   answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
     event {"type": "request_secure_input", "requestId": "r5", "kind": "secret", "label": "메모", "site": null, "mode": "persistent", "identity": false, "status": "pending", "expiresAt": "2026-12-16T00:10:00Z", "seq": 1, "at": "2026-12-16T00:00:01Z", "turn": "j1"}
     event {"type": "done", "operation": null, "seq": 2, "at": "2026-12-16T00:00:02Z", "turn": "j1"}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/vault/requests?status=pending" method GET with 200 {"data": {"items": [{"type": "request_secure_input", "requestId": "r5", "botId": "b1", "kind": "secret", "label": "메모", "site": null, "mode": "persistent", "identity": false, "status": "pending", "expiresAt": "2026-12-16T00:10:00Z"}]}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/vault/secrets" method POST with 400 {"error": {"code": "SECRET_KIND_REFUSED", "message": "refused"}}
   type "composer" "메모를 저장해 줘"
   tap "composer-send"
@@ -133,7 +114,7 @@ test "a field-name vault title is a bold title and a use-confirm question stays 
   at "/bots/b1"
   clock data
   answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
-    event {"type": "request_secure_input", "requestId": "r8", "kind": "secret", "label": "여권번호", "site": null, "mode": "persistent", "identity": false, "status": "pending", "expiresAt": "2026-12-16T00:10:00Z", "seq": 1, "at": "2026-12-16T00:00:01Z", "turn": "j1"}
+    event {"type": "request_secure_input", "requestId": "r8", "kind": "secret", "label": "메모", "site": null, "mode": "persistent", "identity": false, "status": "pending", "expiresAt": "2026-12-16T00:10:00Z", "seq": 1, "at": "2026-12-16T00:00:01Z", "turn": "j1"}
     event {"type": "request_secret_use", "requestId": "u5", "secretRef": "sec-1", "site": {"domain": "saramin.co.kr", "name": "사람인"}, "label": "사람인 로그인", "status": "pending", "expiresAt": "2026-12-16T00:10:00Z", "seq": 2, "at": "2026-12-16T00:00:02Z", "turn": "j1"}
     event {"type": "done", "operation": null, "seq": 3, "at": "2026-12-16T00:00:03Z", "turn": "j1"}
   type "composer" "지원서를 내 줘"
@@ -142,7 +123,7 @@ test "a field-name vault title is a bold title and a use-confirm question stays 
   clock settle
   expect tree has "vault-title-field-r8"
   expect tree has "vault-title-question-u5"
-  expect text "vault-title-r8" == "여⁠권⁠번⁠호"
+  expect text "vault-title-r8" == "메⁠모"
   expect text "vault-title-u5" == "사⁠람⁠인⁠에⁠서 저⁠장⁠한 정⁠보⁠를 써⁠도 될⁠까⁠요⁠?"
 
 test "a secret use card asks for the device check before it approves" on ios
@@ -184,6 +165,7 @@ test "a cancelled device check sends nothing and leaves the card open" on ios
   expect tree has "vault-approve-u2"
 
 test "a secret use card shows its title and denies without a device check" on web
+  locale "ko-KR"
   at "/bots/b1"
   clock data
   answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200

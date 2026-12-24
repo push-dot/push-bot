@@ -1,6 +1,7 @@
 fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
+stored pushPrompted true
 answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [], "careerDrafts": []}
-answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" with 200 {"data": {"referenceData": false, "updatedAt": null, "terms": {"version": "1.2", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x", "marketing": false, "marketingAt": null}}}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" with 200 {"data": {"aiTransfer": {"version": "2.0", "at": "2026-12-21T00:00:00Z", "aiTransferValid": true}, "updatedAt": null, "terms": {"version": "1.3", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x", "marketing": false, "marketingAt": null}}}
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true, "source": null, "sourceBundleId": null}}
 answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1" with 200 {"data": {"id": "b1", "kind": "push", "displayName": "Push Bot", "companyName": "", "color": null, "postingId": null, "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": null, "unread": false, "activity": null, "outcome": null, "posting": null, "fit": null}}
@@ -25,12 +26,29 @@ test "파일에서 고르기 keeps the picked file as the draft's one file, and 
   expect text "staged-picked-file" == "resume"
   type "composer" "이 이력서 봐 줘"
   tap "composer-send"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "이 이력서 봐 줘", "attachments": [{"kind": "file", "id": "s9", "title": "resume.pdf"}]}, "answer": null, "events": [], "assistant": null}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
   clock data
   clock settle
   expect text "user-text-local-1" == "이 이⁠력⁠서 봐 줘"
   expect text "user-chip-local-1" == "resume"
+  expect layout "user-chip-local-1" left >= layout "user-local-1" left
+  expect layout "user-chip-local-1" right <= layout "user-local-1" right
+  expect layout "user-chip-local-1" top >= layout "user-local-1" top
+  expect layout "user-chip-local-1" bottom <= layout "user-local-1" bottom
+  expect layout "user-chip-local-1" height >= 30
   expect text "bot-j1:1" == "읽⁠었⁠어⁠요"
   expect tree missing "chat-staged"
+
+test "a file stored on the server shows its chip when the transcript is read"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "이 파일 봐 줘", "attachments": [{"kind": "file", "id": "s9", "title": "normal-resume.pdf"}]}, "answer": null, "events": [], "assistant": null}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
+  at "/bots/b1"
+  clock data
+  expect tree has "user-chip-m1"
+  expect layout "user-chip-m1" left >= layout "user-m1" left
+  expect layout "user-chip-m1" right <= layout "user-m1" right
+  expect layout "user-chip-m1" top >= layout "user-m1" top
+  expect layout "user-chip-m1" bottom <= layout "user-m1" bottom
+  expect layout "user-chip-m1" height >= 30
 
 test "a picked file taken off before sending never goes up"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/sources" method POST with 500 {"error": {"code": "UNEXPECTED", "message": "a file taken off must not be sent"}}
@@ -100,6 +118,42 @@ test "a file push-be will not take ends the send with its words: a refused type,
   clock settle
   expect text "notice-err-3" == "파⁠일⁠을 올⁠리⁠지 못⁠했⁠어⁠요⁠. 네⁠트⁠워⁠크⁠를 확⁠인⁠하⁠고 다⁠시 올⁠려 주⁠세⁠요⁠."
 
+test "an unreadable file in the chat picker shows what to upload and a second pick works"
+  locale "ko-KR"
+  answer source chatAttach with {"ok": false, "id": "", "name": "resume.pdf", "errorTitle": "글자를 읽을 수 없는 파일이에요", "errorBody": "글자를 선택할 수 있는 PDF나 Word 파일로 올려 주세요.", "notice": ""}
+  at "/bots/b1"
+  clock data
+  tap "composer-attach"
+  clock data
+  clock settle
+  tap "attach-file"
+  pick "attach-input" "fixtures/resume.pdf"
+  clock data
+  expect text "pick-alert-body" == "글자를 선택할 수 있는 PDF나 Word 파일로 올려 주세요."
+  expect tree missing "chat-staged"
+  tap "pick-alert-ok"
+  clock settle
+  answer source chatAttach with {"ok": true, "id": "s9", "name": "resume.pdf", "errorTitle": "", "errorBody": "", "notice": ""}
+  tap "attach-file"
+  pick "attach-input" "fixtures/resume.pdf"
+  clock data
+  clock settle
+  expect tree missing "pick-sheet"
+
+test "an unreadable file in the chat picker shows what to upload in English"
+  locale "en-US"
+  answer source chatAttach with {"ok": false, "id": "", "name": "resume.pdf", "errorTitle": "We can't read the text in this file", "errorBody": "Upload a PDF or Word file with text you can select.", "notice": ""}
+  at "/bots/b1"
+  clock data
+  tap "composer-attach"
+  clock data
+  clock settle
+  tap "attach-file"
+  pick "attach-input" "fixtures/resume.pdf"
+  clock data
+  expect text "pick-alert-body" == "Upload a PDF or Word file with text you can select."
+  expect tree missing "chat-staged"
+
 test "a decomposed Hangul file name is joined between syllables only, as domain/text does"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "파일로 줘", "attachments": []}, "answer": null, "events": [{"type": "file", "name": "이력서 ㅋ v2.pdf", "mime": "application/pdf", "fileId": "f8", "documentId": null, "downloadUrl": "/api/v1/files/f8", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": null}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
   at "/bots/b1"
@@ -127,6 +181,7 @@ test "a result file that downloads goes to the share sheet with no error"
   expect enabled "file-share-file-f7"
 
 test "a profile change offers 되돌리기, and an undo turns it into 되돌렸어요"
+  locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "헤드라인 고쳐 줘", "attachments": []}, "answer": null, "events": [{"type": "tool", "name": "update_my_profile", "state": "ok", "summary": "프로필 고침", "result": {"changeId": "c1"}, "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": null}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/profile/changes/c1" method GET with 200 {"data": {"id": "c1", "fields": ["headline"], "undone": false, "createdAt": "2026-12-03T00:00:01Z"}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/profile/changes/c1/undo" method POST with 200 {"data": {"userId": "u1"}}
@@ -256,3 +311,115 @@ test "bubbles stop at fo-mobile's outer widths on a 393-point screen: 82% of the
   clock data
   expect layout "user-m1" width == 319.5 within 0.5
   expect layout "bot-t1:1" width == 310.6 within 0.5
+
+test "the upload notice sits under 파일에서 고르기 before the picker opens"
+  size 320x568
+  locale "ko-KR"
+  prefer root-font-size "53"
+  at "/bots/b1"
+  clock data
+  tap "composer-attach"
+  clock data
+  clock settle
+  expect text "attach-file-notice" == "주민등록번호는 가리고 올려 주세요."
+  scroll "attach-file-notice"
+  expect layout "attach-file-notice" left >= layout "pick-sheet" left
+  expect layout "attach-file-notice" right <= layout "pick-sheet" right
+  expect layout "attach-file-notice" bottom <= layout "pick-sheet" bottom
+  expect tree has "attach-file"
+  expect tree has "pick-paste"
+
+test "the upload notice under 파일에서 고르기 is English on an English device"
+  locale "en-US"
+  answer source chatPickList with {"sections": [{"title": "Documents", "rows": [{"id": "s1", "title": "resume", "meta": "1KB · Dec 1", "notice": ""}]}]}
+  at "/bots/b1"
+  clock data
+  tap "composer-attach"
+  clock data
+  clock settle
+  expect text "attach-file-notice" == "Hide your resident registration number before you upload."
+
+test "a file whose original was removed shows the notice in the chat picker"
+  locale "ko-KR"
+  answer source chatPickList with {"sections": [{"title": "서류", "rows": [{"id": "s1", "title": "이력서", "meta": "1KB · 12월 1일", "notice": "주민등록번호가 있어서 원본 파일을 지웠어요. 번호를 가린 파일을 다시 올려 주세요."}]}]}
+  at "/bots/b1"
+  clock data
+  tap "composer-attach"
+  clock data
+  clock settle
+  expect text "pick-notice-s1" == "주민등록번호가 있어서 원본 파일을 지웠어요. 번호를 가린 파일을 다시 올려 주세요."
+
+test "the chat picker's removed-original notice is English on an English device"
+  locale "en-US"
+  answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [], "marketing": false, "conversationMemory": false, "memoryCoversSaved": false, "memoryConsentVersion": "", "readFiles": true, "localeKey": "en", "localeLabel": "English", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "As is", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": []}
+  answer source chatPickList with {"sections": [{"title": "Documents", "rows": [{"id": "s1", "title": "resume", "meta": "1KB · Dec 1", "notice": "We deleted the original because it contains a resident registration number. Please upload a file with the number hidden."}]}]}
+  at "/bots/b1"
+  clock data
+  tap "composer-attach"
+  clock data
+  clock settle
+  expect text "pick-notice-s1" == "We deleted the original because it contains a resident registration number. Please upload a file with the number hidden."
+
+test "the pick sheet title stays above the list at the largest text size (320 ko)"
+  size 320x700
+  prefer root-font-size "53"
+  locale "ko-KR"
+  answer source chatPickList with {"sections": [{"title": "서류", "rows": [{"id": "s1", "title": "이력서", "meta": "1KB · 12월 1일", "notice": ""}]}]}
+  at "/bots/b1"
+  clock data
+  tap "composer-attach"
+  clock data
+  clock settle
+  expect tree has "pick-s1"
+  expect layout "pick-title" left >= layout "root" left
+  expect layout "pick-title" right <= layout "root" right
+  expect layout "pick-title" bottom <= layout "pick-s1" top
+  expect layout "pick-go" top >= layout "pick-title" bottom
+
+test "the pick sheet title stays above the list at the largest text size (320 en)"
+  size 320x700
+  prefer root-font-size "53"
+  locale "en-US"
+  answer source chatPickList with {"sections": [{"title": "Documents", "rows": [{"id": "s1", "title": "resume", "meta": "1KB · Dec 1", "notice": ""}]}]}
+  at "/bots/b1"
+  clock data
+  tap "composer-attach"
+  clock data
+  clock settle
+  expect tree has "pick-s1"
+  expect layout "pick-title" left >= layout "root" left
+  expect layout "pick-title" right <= layout "root" right
+  expect layout "pick-title" bottom <= layout "pick-s1" top
+  expect layout "pick-go" top >= layout "pick-title" bottom
+
+test "the pick sheet title stays above the list at the largest text size (440 ko)"
+  size 440x900
+  prefer root-font-size "53"
+  locale "ko-KR"
+  answer source chatPickList with {"sections": [{"title": "서류", "rows": [{"id": "s1", "title": "이력서", "meta": "1KB · 12월 1일", "notice": ""}]}]}
+  at "/bots/b1"
+  clock data
+  tap "composer-attach"
+  clock data
+  clock settle
+  expect tree has "pick-s1"
+  expect layout "pick-title" left >= layout "root" left
+  expect layout "pick-title" right <= layout "root" right
+  expect layout "pick-title" bottom <= layout "pick-s1" top
+  expect layout "pick-go" top >= layout "pick-title" bottom
+
+test "the pick sheet title stays above the list at the largest text size (440 en)"
+  size 440x900
+  prefer root-font-size "53"
+  locale "en-US"
+  answer source chatPickList with {"sections": [{"title": "Documents", "rows": [{"id": "s1", "title": "resume", "meta": "1KB · Dec 1", "notice": ""}]}]}
+  at "/bots/b1"
+  clock data
+  tap "composer-attach"
+  clock data
+  clock settle
+  expect tree has "pick-s1"
+  expect layout "pick-title" left >= layout "root" left
+  expect layout "pick-title" right <= layout "root" right
+  expect layout "pick-title" bottom <= layout "pick-s1" top
+  expect layout "pick-go" top >= layout "pick-title" bottom

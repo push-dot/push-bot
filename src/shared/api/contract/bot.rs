@@ -104,6 +104,7 @@ pub enum Material {
         origin: Origin,
         created_by: Option<BotRef>,
         updated_at: String,
+        original_removed_reason: Option<String>,
     },
     Document {
         id: String,
@@ -203,6 +204,7 @@ pub struct Attachment {
     pub kind: String,
     pub id: String,
     pub title: String,
+    pub unread_reason: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]

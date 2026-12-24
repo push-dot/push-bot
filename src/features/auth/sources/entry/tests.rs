@@ -6,15 +6,15 @@ use serde_json::{json, Value};
 
 use super::*;
 use crate::app::world::{signed_in, Lane, World, BASE};
-use crate::features::auth::{session_lost, Step};
+use crate::features::auth::{session_lost, SessionEnd, Step};
 use crate::shared::testing::{header, reply};
 
 fn terms() -> Value {
-    json!({ "version": "1.2", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x", "marketing": false, "marketingAt": null })
+    json!({ "version": "1.3", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x", "marketing": false, "marketingAt": null })
 }
 
 fn consent(terms: Value) -> Outcome {
-    reply(200, json!({ "data": { "referenceData": false, "updatedAt": null, "terms": terms } }))
+    reply(200, json!({ "data": { "updatedAt": null, "terms": terms } }))
 }
 
 fn access(status: &str) -> Outcome {
@@ -84,9 +84,64 @@ fn no_session_is_the_phone_step_and_asks_nothing() {
 fn a_session_without_current_terms_is_the_terms_step() {
     let mut old = terms();
     old["version"] = json!("0.9");
+    old["termsValid"] = json!(false);
     let mut world = World::new(&signed_in(), router(vec![("GET /me/consents", consent(old))]));
-    assert_eq!(read_access(&mut world), Ok(needs_consent()));
+    assert_eq!(
+        read_access(&mut world),
+        Ok(Access {
+            terms_version: "0.9".into(),
+            ..needs_consent()
+        })
+    );
     assert_eq!(world.paths(), ["GET /me/consents", "GET /me/bot-access"]);
+}
+
+#[test]
+fn a_server_terms_valid_true_never_asks_even_for_an_older_version() {
+    for version in ["1.1", "1.3", "1.4"] {
+        let mut current = terms();
+        current["version"] = json!(version);
+        current["termsValid"] = json!(true);
+        let mut world = World::new(
+            &signed_in(),
+            router(vec![("GET /me/consents", consent(current)), ("GET /me/bot-access", access("ADMITTED"))]),
+        );
+        assert_eq!(read_access(&mut world).unwrap().kind, AccessKind::Admitted, "version {version}");
+    }
+}
+
+#[test]
+fn an_older_server_without_terms_valid_ignores_the_stored_version() {
+    let mut old = terms();
+    old["version"] = json!("0.9");
+    let mut world = World::new(
+        &signed_in(),
+        router(vec![("GET /me/consents", consent(old)), ("GET /me/bot-access", access("ADMITTED"))]),
+    );
+    assert_eq!(read_access(&mut world).unwrap().kind, AccessKind::Admitted);
+}
+
+#[test]
+fn a_failed_read_keeps_the_last_valid_answer_and_does_not_lock_the_account_out() {
+    let fail = Rc::new(Cell::new(false));
+    let failing = fail.clone();
+    let mut world = World::new(&signed_in(), move |request: &Request| {
+        let path = request.url.replace(BASE, "");
+        if path == "/me/consents" {
+            let mut current = terms();
+            current["termsValid"] = json!(true);
+            return Some(if failing.get() { error(503, "DOWN") } else { consent(current) });
+        }
+        if path == "/me/bot-access" {
+            return Some(access(if failing.get() { "ADMITTED" } else { "WAITLISTED" }));
+        }
+        Some(error(404, "NOT_FOUND"))
+    });
+    assert_eq!(read_access(&mut world).unwrap().kind, AccessKind::Waiting);
+    recheck(&mut world.app.auth);
+    fail.set(true);
+    assert_eq!(read_access(&mut world).unwrap().kind, AccessKind::Admitted);
+    assert_eq!(world.paths().iter().filter(|path| *path == "GET /me/bot-access").count(), 2);
 }
 
 #[test]
@@ -98,6 +153,7 @@ fn an_admitted_account_goes_in_and_sends_the_push_bot_header() {
     let admitted = read_access(&mut world).unwrap();
     assert_eq!((admitted.kind.as_str(), admitted.step, admitted.invite_failed), ("admitted", Step::None, false));
     assert!(world.calls.iter().all(|c| c.headers.contains(&("X-Client-App".into(), "push-bot".into()))));
+    assert!(world.calls.iter().all(|c| c.headers.contains(&("X-Client-Version".into(), "1.0.0".into()))));
 }
 
 #[test]
@@ -138,6 +194,39 @@ fn linking_a_phone_posts_it_with_the_code_and_a_taken_number_says_so() {
         code: "123456".into(),
     }));
     assert_eq!((refused.ok, refused.kind), (false, "taken"));
+}
+
+#[test]
+fn the_review_demo_number_and_code_pass_the_contact_step_and_enter() {
+    let unverified = reply(
+        200,
+        json!({ "data": { "status": "NONE", "source": null, "invitesLeft": 0, "phoneVerified": false, "joinedAt": null, "admittedAt": null } }),
+    );
+    let verified = Rc::new(Cell::new(false));
+    let flag = verified.clone();
+    let mut world = World::new(&signed_in(), move |r| {
+        let key = format!("{} {}", r.method, r.url.replace(BASE, ""));
+        match key.as_str() {
+            "GET /me/consents" => Some(consent(terms())),
+            "GET /me/bot-access" => Some(if flag.get() { access("ADMITTED") } else { unverified.clone() }),
+            "POST /auth/phone/send" => Some(reply(200, json!({ "data": { "cooldownSeconds": 60, "expiresAt": "x" } }))),
+            "POST /me/contact/phone" => {
+                flag.set(true);
+                Some(reply(200, json!({ "data": { "phone": "+821055550000" } })))
+            }
+            _ => Some(error(404, "NOT_FOUND")),
+        }
+    });
+    assert_eq!(read_access(&mut world), Ok(needs_contact()));
+    let sent = phone_of(world.run(SendCode("+821055550000".into())));
+    assert!(sent.ok);
+    let linked = phone_of(world.run(LinkPhone {
+        phone: "+821055550000".into(),
+        code: "246810".into(),
+    }));
+    assert!(linked.ok);
+    assert_eq!(world.calls.last().unwrap().body, json!({ "phone": "+821055550000", "code": "246810" }));
+    assert_eq!(read_access(&mut world).unwrap().kind, AccessKind::Admitted);
 }
 
 #[test]
@@ -200,7 +289,13 @@ fn a_used_invite_is_dropped_and_the_account_still_lines_up_for_a_seat_with_a_not
             ("POST /me/bot-access", access("WAITLISTED")),
         ]),
     );
-    assert_eq!(read_access(&mut world), Ok(access_of(BotAccessStatus::Waitlisted, true)));
+    assert_eq!(
+        read_access(&mut world),
+        Ok(Access {
+            terms_version: "1.3".into(),
+            ..access_of(BotAccessStatus::Waitlisted, true)
+        })
+    );
     assert_eq!(world.store.get("invite"), None);
 }
 
@@ -222,22 +317,45 @@ fn a_network_or_rate_limited_redeem_keeps_the_invite_and_fails_the_read() {
 
 #[test]
 fn a_refused_refresh_clears_the_session_reads_signed_out_and_sends_no_unauthenticated_bot_access() {
+    for (code, want) in [
+        ("REFRESH_EXPIRED", Some(SessionEnd::Expired)),
+        ("REFRESH_REVOKED", Some(SessionEnd::Expired)),
+        ("SESSION_REPLACED", Some(SessionEnd::Replaced)),
+        ("INVALID_GRANT", None),
+    ] {
+        let mut world = World::new(
+            &signed_in(),
+            router(vec![
+                ("GET /me/consents", error(401, "UNAUTHORIZED")),
+                ("GET /me/bot-access", error(401, "UNAUTHORIZED")),
+                ("POST /auth/refresh", error_with(401, code, "invalid refresh token", Value::Null)),
+            ]),
+        );
+        let access = read_access(&mut world).unwrap();
+        assert_eq!((access.kind, access.step.as_str()), (AccessKind::SignedOut, ""), "{code}");
+        assert_eq!(access.session_end, want, "{code}");
+        assert_eq!(world.store.get("session"), None, "{code}");
+        assert_eq!(world.paths(), ["GET /me/consents", "GET /me/bot-access", "POST /auth/refresh"], "{code}");
+        assert!(!world
+            .calls
+            .iter()
+            .any(|c| { c.path.ends_with("/me/bot-access") && !c.headers.iter().any(|(name, _)| name == "Authorization") }));
+    }
+}
+
+#[test]
+fn a_refused_refresh_without_a_code_is_still_an_expiry_for_an_old_server() {
     let mut world = World::new(
         &signed_in(),
         router(vec![
             ("GET /me/consents", error(401, "UNAUTHORIZED")),
             ("GET /me/bot-access", error(401, "UNAUTHORIZED")),
-            ("POST /auth/refresh", error_with(401, "INVALID_GRANT", "invalid refresh token", Value::Null)),
+            ("POST /auth/refresh", reply(401, json!({ "error": { "message": "expired", "details": null } }))),
         ]),
     );
     let access = read_access(&mut world).unwrap();
-    assert_eq!((access.kind, access.step.as_str()), (AccessKind::SignedOut, ""));
+    assert_eq!(access.session_end, Some(SessionEnd::Expired));
     assert_eq!(world.store.get("session"), None);
-    assert_eq!(world.paths(), ["GET /me/consents", "GET /me/bot-access", "POST /auth/refresh"]);
-    assert!(!world
-        .calls
-        .iter()
-        .any(|c| { c.path.ends_with("/me/bot-access") && !c.headers.iter().any(|(name, _)| name == "Authorization") }));
 }
 
 #[test]
@@ -254,18 +372,21 @@ fn an_admitted_person_is_not_asked_again_until_the_session_ends() {
     read_access(&mut world).unwrap();
     assert_eq!(world.paths(), ["GET /me/consents", "GET /me/bot-access"]);
     assert_eq!(world.run(SignOut::default()), Reply::SignedOut);
-    assert_eq!(read_access(&mut world).unwrap().kind, AccessKind::SignedOut);
+    let signed_out = read_access(&mut world).unwrap();
+    assert_eq!(signed_out.kind, AccessKind::SignedOut);
+    assert!(signed_out.session_end.is_none());
 }
 
 #[test]
 fn signing_out_removes_this_apps_push_device_and_sends_its_token_with_the_logout() {
     for routes in [
-        vec![("DELETE /me/devices/tok-1", empty()), ("POST /auth/logout", empty())],
+        vec![("POST /me/devices/unregister", empty()), ("POST /auth/logout", empty())],
         vec![("POST /auth/logout", empty())],
     ] {
         let mut world = World::new(&with(&[("push-token", "tok-1")]), router(routes));
         world.run(SignOut::default());
-        assert_eq!(world.paths(), ["DELETE /me/devices/tok-1", "POST /auth/logout"]);
+        assert_eq!(world.paths(), ["POST /me/devices/unregister", "POST /auth/logout"]);
+        assert_eq!(world.calls[0].body, json!({ "token": "tok-1" }));
         assert_eq!(world.calls[1].body, json!({ "refreshToken": "r", "app": "push-bot", "pushToken": "tok-1" }));
         assert_eq!(world.store.get("push-token"), None);
     }
@@ -559,38 +680,92 @@ fn a_sign_in_starts_a_new_sign_in_so_the_old_accounts_admission_is_not_kept() {
 fn agreeing_sends_the_three_required_terms_with_the_marketing_choice_and_the_legal_version() {
     let mut world = World::new(&signed_in(), router(vec![("PUT /me/consents/terms", consent(terms()))]));
     assert_eq!(
-        world.run(AgreeTerms(true)),
+        world.run(AgreeTerms {
+            marketing: true,
+            version: "1.3".into(),
+            retried: false
+        }),
         Reply::Agreed {
             ok: true,
-            message: String::new()
+            message: String::new(),
+            retry: false
         }
     );
     assert_eq!(
         world.calls[0].body,
-        json!({ "age14": true, "serviceTerms": true, "privacy": true, "marketing": true, "termsVersion": "1.2" })
+        json!({ "age14": true, "serviceTerms": true, "privacy": true, "marketing": true, "termsVersion": "1.3" })
     );
     let mut failing = World::new(&signed_in(), router(vec![("PUT /me/consents/terms", error(500, "X"))]));
     assert_eq!(
-        failing.run(AgreeTerms(false)),
+        failing.run(AgreeTerms {
+            marketing: false,
+            version: "1.3".into(),
+            retried: false
+        }),
         Reply::Agreed {
             ok: false,
-            message: "잠시 후 다시 시도해 주세요.".into()
+            message: "잠시 후 다시 시도해 주세요.".into(),
+            retry: false
         }
     );
 }
 
 #[test]
-fn granting_reference_saves_the_consent_then_lets_the_bot_read_files() {
-    let mut world = World::new(
-        &signed_in(),
-        router(vec![
-            ("PUT /me/consents", reply(200, json!({ "data": { "referenceData": true } }))),
-            ("PATCH /me/settings", reply(200, json!({ "data": {} }))),
-        ]),
+fn agreeing_sends_the_version_the_screen_showed() {
+    let mut world = World::new(&signed_in(), router(vec![("PUT /me/consents/terms", consent(terms()))]));
+    world.run(AgreeTerms {
+        marketing: false,
+        version: "1.4".into(),
+        retried: false,
+    });
+    assert_eq!(
+        world.calls[0].body,
+        json!({ "age14": true, "serviceTerms": true, "privacy": true, "marketing": false, "termsVersion": "1.4" })
     );
-    assert_eq!(world.run(GrantReference::default()), Reply::Granted(Ok(Some(json!({ "referenceData": true })))));
-    assert_eq!(world.paths(), ["PUT /me/consents", "PATCH /me/settings"]);
-    assert_eq!(world.calls[1].body, json!({ "allowAiReadMyFiles": true }));
+}
+
+#[test]
+fn a_refused_terms_version_is_read_again_once_then_shows_the_normal_error() {
+    let refusal = error_with(400, "VALIDATION_ERROR", "old", json!({ "field": "termsVersion" }));
+    let mut first = World::new(&signed_in(), router(vec![("PUT /me/consents/terms", refusal.clone())]));
+    assert_eq!(
+        first.run(AgreeTerms {
+            marketing: true,
+            version: "1.4".into(),
+            retried: false,
+        }),
+        Reply::Agreed {
+            ok: false,
+            message: String::new(),
+            retry: true,
+        }
+    );
+    let mut second = World::new(&signed_in(), router(vec![("PUT /me/consents/terms", refusal)]));
+    assert_eq!(
+        second.run(AgreeTerms {
+            marketing: true,
+            version: "1.4".into(),
+            retried: true,
+        }),
+        Reply::Agreed {
+            ok: false,
+            message: "잠시 후 다시 시도해 주세요.".into(),
+            retry: false,
+        }
+    );
+    let mut other = World::new(&signed_in(), router(vec![("PUT /me/consents/terms", error(400, "VALIDATION_ERROR"))]));
+    assert_eq!(
+        other.run(AgreeTerms {
+            marketing: false,
+            version: "1.4".into(),
+            retried: false,
+        }),
+        Reply::Agreed {
+            ok: false,
+            message: "잠시 후 다시 시도해 주세요.".into(),
+            retry: false,
+        }
+    );
 }
 
 #[test]
@@ -602,6 +777,21 @@ fn an_invite_link_is_kept_as_its_code_upper_cased_and_opens_bot_home_and_other_l
     assert_eq!(open("pushbot://").as_deref(), Some("/"));
     assert_eq!(open("/my/usage").as_deref(), Some("/my/usage"));
     assert_eq!(open("pushbot://bots/%zz"), None);
+    assert_eq!(world.store.get("invite"), Some("ABCD1234"));
+}
+
+#[test]
+fn a_web_invite_link_opens_home_and_keeps_the_code_like_the_old_one() {
+    let mut world = World::new(&[], router(vec![]));
+    assert_eq!(
+        open_link(&mut world.app.auth, &mut world.store, "https://push.devcyjoon.tech/invite/abcd1234").as_deref(),
+        Some("/")
+    );
+    assert_eq!(world.store.get("invite"), Some("ABCD1234"));
+    assert_eq!(
+        open_link(&mut world.app.auth, &mut world.store, "https://push.devcyjoon.tech/bots/b1").as_deref(),
+        Some("/")
+    );
     assert_eq!(world.store.get("invite"), Some("ABCD1234"));
 }
 
@@ -706,7 +896,7 @@ fn a_read_that_owned_a_refresh_and_was_let_go_frees_it_so_later_reads_do_not_wai
 
 #[test]
 fn the_refresh_exchange_does_not_queue_behind_the_ordered_lane() {
-    let request = crate::features::auth::exchange_request(BASE, "r");
+    let request = crate::features::auth::exchange_request(BASE, "r", "1.0.0", "ko");
     assert_ne!(request.http, exact_runner::HttpScheduling::Ordered);
 }
 
@@ -724,4 +914,59 @@ fn a_sign_out_let_go_after_it_froze_refreshing_leaves_later_reads_able_to_refres
     world.settle();
     assert_eq!(access_of_reply(world.done.remove(&read).unwrap()).unwrap().kind, AccessKind::Admitted);
     assert!(world.paths().contains(&"POST /auth/refresh".to_string()));
+}
+
+#[test]
+fn agreeing_early_sends_no_marketing_choice_and_keeps_the_new_version() {
+    let mut world = World::new(&signed_in(), router(vec![("PUT /me/consents/terms", consent(terms()))]));
+    let reply = world.run(AgreeTermsEarly(AgreeTerms {
+        marketing: false,
+        version: "1.4".into(),
+        retried: false,
+    }));
+    assert!(matches!(reply, Reply::Agreed { ok: true, .. }));
+    assert_eq!(
+        world.calls[0].body,
+        json!({ "age14": true, "serviceTerms": true, "privacy": true, "termsVersion": "1.4" })
+    );
+    assert_eq!(world.app.auth.entry.agreed_version(), "1.4");
+}
+
+#[test]
+fn a_refused_early_agreement_keeps_the_old_version() {
+    let mut world = World::new(&signed_in(), router(vec![("PUT /me/consents/terms", error(500, "X"))]));
+    world.app.auth.entry.agree_to("1.3");
+    let reply = world.run(AgreeTermsEarly(AgreeTerms {
+        marketing: false,
+        version: "1.4".into(),
+        retried: false,
+    }));
+    assert!(matches!(reply, Reply::Agreed { ok: false, .. }));
+    assert_eq!(world.app.auth.entry.agreed_version(), "1.3");
+}
+
+#[test]
+fn every_way_out_forgets_the_seen_terms_sheet() {
+    let seen = || with(&[("terms-seen", "1.4")]);
+    let mut world = World::new(&seen(), router(vec![]));
+    world.run(SignOut::default());
+    assert_eq!(world.store.get("terms-seen"), None, "sign out");
+    let mut world = World::new(&seen(), router(vec![]));
+    world.run(AccountDeleted::default());
+    assert_eq!(world.store.get("terms-seen"), None, "deleted account");
+    for refresh in [
+        error_with(401, "SESSION_REPLACED", "invalid refresh token", Value::Null),
+        reply(200, json!({ "data": { "accessToken": "a2", "refreshToken": "r2", "expiresIn": 900 } })),
+    ] {
+        let mut world = World::new(
+            &seen(),
+            router(vec![
+                ("GET /me/consents", error(401, "UNAUTHORIZED")),
+                ("GET /me/bot-access", error(401, "UNAUTHORIZED")),
+                ("POST /auth/refresh", refresh),
+            ]),
+        );
+        assert_eq!(read_access(&mut world).unwrap().kind, AccessKind::SignedOut);
+        assert_eq!(world.store.get("terms-seen"), None, "unauthorized");
+    }
 }

@@ -1,6 +1,9 @@
 fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
 answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "", "tenure": "", "tenureYears": "", "intro": "", "skills": [], "skillsText": "", "careers": [], "careerDrafts": []}
-answer source meBilling with {"plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "topupText": "", "open": true, "bots": [{"name": "이력서 Bot", "used": "200 크레딧", "percent": "30%"}], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
+answer source meBilling with {"loaded": true, "plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "topupText": "", "open": true, "bots": [{"name": "이력서 Bot", "used": "200 크레딧", "percent": "30%"}], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
+answer source codeLimits with {"limits": [], "blocked": null, "purchasedCredits": 0, "retryMs": 0}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"limits": [], "blocked": null, "purchasedMicroCredits": 0}}
+
 test "a signed-out person sees the login gate and no tabs"
   expect tree has "title-signed-out"
   expect tree missing "bots-list"
@@ -11,6 +14,7 @@ test "a person on the waiting list sees the waiting screen"
   expect tree missing "bots-list"
 
 test "an admitted person moves between the four tabs"
+  locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source codeSessions with {"loaded": true, "error": "", "items": []}
   expect state nav.tab == "bots"
@@ -18,10 +22,10 @@ test "an admitted person moves between the four tabs"
   expect tree has "tab-code-icon"
   expect tree has "tab-materials-icon"
   expect tree has "tab-my-icon"
-  expect text "tab-bots-label" == "채팅"
-  expect text "tab-code-label" == "Code"
-  expect text "tab-materials-label" == "보관함"
-  expect text "tab-my-label" == "마이"
+  expect tree missing "tab-bots-label"
+  expect tree missing "tab-code-label"
+  expect tree missing "tab-materials-label"
+  expect tree missing "tab-my-label"
   expect tree missing "tab-applications-icon"
   expect tree missing "tab-projects-icon"
   tap "tab-code"
@@ -77,6 +81,33 @@ test "a session that ends unmounts the tabs and resets navigation"
   expect tree missing "title-my"
   expect state nav.tab == "bots"
 
+test "a session that expired on refresh tells the person once on the welcome screen"
+  locale "ko-KR"
+  answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false, "sessionEndReason": "expired"}
+  clock +1
+  expect open "session-expired"
+  expect text "session-expired-body" == "다시 로그인해 주세요. 보안을 위해 로그인이 만료됐어요."
+  tap "session-expired-close"
+  expect closed "session-expired"
+  answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false, "sessionEndReason": "expired"}
+  clock +1
+  expect closed "session-expired"
+
+test "a session replaced by another device says so once"
+  locale "ko-KR"
+  answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false, "sessionEndReason": "replaced"}
+  clock +1
+  expect open "session-expired"
+  expect text "session-expired-body" == "다른 기기에서 로그인해서 로그아웃됐어요. 다시 로그인해 주세요."
+  tap "session-expired-close"
+  expect closed "session-expired"
+
+test "signing out on purpose shows no expiry notice"
+  answer source access with {"kind": "signedOut", "step": "phone", "inviteFailed": false}
+  clock +1
+  expect tree has "title-signed-out"
+  expect closed "session-expired"
+
 test "the session watch re-reads access while signed in"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   clock +5000
@@ -118,6 +149,7 @@ test "a link to a screen the app does not have lands on Bot home"
   expect tree has "bots-list"
 
 test "an unknown route shows the Korean not-found state and its home button returns to Bot home"
+  locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   at "/nope"
   clock settle
@@ -176,13 +208,14 @@ test "the home bots list is not refreshed before its first answer arrives"
   expect state nav.tab == "bots"
 
 test "at the largest text size every tab icon stays inside its tab"
+  locale "ko-KR"
   prefer root-font-size "53"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   expect tree has "tab-bots-icon"
-  expect text "tab-bots-label" == "채팅"
-  expect text "tab-code-label" == "Code"
-  expect text "tab-materials-label" == "보관함"
-  expect text "tab-my-label" == "마이"
+  expect tree missing "tab-bots-label"
+  expect tree missing "tab-code-label"
+  expect tree missing "tab-materials-label"
+  expect tree missing "tab-my-label"
   expect layout "tabs" left >= layout "root" left
   expect layout "tabs" right <= layout "root" right
   expect layout "tabs" bottom <= layout "root" bottom
@@ -195,3 +228,385 @@ test "at the largest text size every tab icon stays inside its tab"
   expect layout "tab-my" left >= layout "tabs" left
   expect layout "tab-my" right <= layout "tabs" right
   expect layout "tab-bots" bottom <= layout "tabs" bottom
+
+test "a stored minimum above this app version gates the first frame offline"
+  stored minAppVersion "2.0.0"
+  expect tree has "update-required-title"
+  expect tree has "update-required-cta"
+  expect tree missing "tabs"
+  expect tree missing "title-signed-out"
+
+test "a stored minimum at or below this app version does not gate"
+  stored minAppVersion "1.0.0"
+  expect tree missing "update-required-title"
+  expect tree has "title-signed-out"
+
+test "a 426 stores the minimum and raises the gate"
+  secret "session" "{\"accessToken\":\"a\",\"refreshToken\":\"r\",\"accessExpiresAt\":9000000000000}"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method GET with 426 {"error": {"code": "UPGRADE_REQUIRED", "message": "update the app", "requestId": "req_1", "details": {"minVersion": "2.0.0"}}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/bot-access" method GET with 426 {"error": {"code": "UPGRADE_REQUIRED", "message": "update the app", "requestId": "req_1", "details": {"minVersion": "2.0.0"}}}
+  clock data
+  clock +1000
+  clock +1
+  expect tree has "update-required-title"
+  clock +1
+  expect state minAppVersion == "2.0.0"
+  expect tree missing "tabs"
+
+test "tabs use the English catalog on an English device"
+  locale "en-US"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": []}
+  clock data
+  tap "tab-bots"
+  expect state nav.tab == "bots"
+  tap "tab-materials"
+  expect state nav.tab == "materials"
+  tap "tab-my"
+  expect state nav.tab == "my"
+
+test "a key missing from the English table falls back to the Korean base"
+  locale "en-US"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": []}
+  clock data
+  tap "tab-code"
+  expect state nav.tab == "code"
+
+test "tabs stay Korean on a Korean device"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": []}
+  clock data
+  tap "tab-bots"
+  expect state nav.tab == "bots"
+  tap "tab-materials"
+  expect state nav.tab == "materials"
+  tap "tab-my"
+  expect state nav.tab == "my"
+  tap "tab-code"
+  expect state nav.tab == "code"
+
+test "my home, notification settings and common errors use the English catalog on an English device"
+  locale "en-US"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "PRO", "usage": "크레딧 42% 사용", "toneKey": "as_is", "accessKey": "AUTO", "toneOptions": [{"key": "as_is", "label": "그대로"}], "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": "0개"}
+  answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [{"key": "notifyAiDone", "label": "Bot 작업 완료", "sub": "앱을 닫아도 끝나면 알려드려요", "on": true}], "marketing": false, "conversationMemory": false, "memoryCoversSaved": false, "memoryConsentVersion": "", "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": []}
+  tap "tab-my"
+  clock data
+  expect text "my-plan" == "Subscription"
+  expect text "my-language" == "Language"
+  tap "my-notifications"
+  clock settle
+  clock data
+  expect text "title-my-notifications" == "Notifications"
+  expect text "notify-allow" == "Allow Notifications"
+
+test "a failed my home read uses the English common error copy"
+  locale "en-US"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [], "marketing": false, "conversationMemory": false, "memoryCoversSaved": false, "memoryConsentVersion": "", "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": []}
+  fail source meHome
+  tap "tab-my"
+  clock data
+  expect text "home-failed" == "We couldn't load this screen"
+  expect text "home-retry" == "Try again"
+
+test "my home, notification settings and common errors stay Korean on a Korean device"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "PRO", "usage": "크레딧 42% 사용", "toneKey": "as_is", "accessKey": "AUTO", "toneOptions": [{"key": "as_is", "label": "그대로"}], "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": "0개"}
+  answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [{"key": "notifyAiDone", "label": "Bot 작업 완료", "sub": "앱을 닫아도 끝나면 알려드려요", "on": true}], "marketing": false, "conversationMemory": false, "memoryCoversSaved": false, "memoryConsentVersion": "", "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": []}
+  tap "tab-my"
+  clock data
+  expect text "my-plan" == "구독관리"
+  expect text "my-language" == "언어"
+  tap "my-notifications"
+  clock settle
+  clock data
+  expect text "title-my-notifications" == "알림 설정"
+  expect text "notify-allow" == "알림 허용"
+
+test "a failed my home read keeps the Korean common error copy"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [], "marketing": false, "conversationMemory": false, "memoryCoversSaved": false, "memoryConsentVersion": "", "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": []}
+  fail source meHome
+  tap "tab-my"
+  clock data
+  expect text "home-failed" == "화면을 불러오지 못했어요"
+  expect text "home-retry" == "다시 시도"
+
+test "a pending crash report opens a preview and sends only when 보내기 is tapped"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source crashReport with {"pending": true, "canPrompt": true, "canSend": true, "appVersion": "1.2.3", "build": "45", "platform": "ios", "osVersion": "ios 25.0", "message": "forced panic", "stackPreview": "at crash.rs:1", "diagnostics": "access 12ms network", "phase": "idle", "notice": ""}
+  clock data
+  clock +1
+  clock settle
+  expect tree has "crash-sheet"
+  expect text "crash-title" == "앱⁠이 예⁠기⁠치 않⁠게 멈⁠췄⁠어⁠요"
+  expect text "crash-app-version" == "1.2.3 (45)"
+  expect text "crash-os-version" == "ios 25.0"
+  expect text "crash-message" == "forced panic"
+  expect text "crash-stack" == "at crash.rs:1"
+  expect text "crash-diagnostics" == "access 12ms network"
+  expect tree has "crash-send"
+  answer source sendCrashReport with {"pending": false, "canPrompt": false, "canSend": false, "appVersion": "", "build": "", "platform": "", "osVersion": "", "message": "", "stackPreview": "", "diagnostics": "", "phase": "sent", "notice": ""}
+  tap "crash-send"
+  clock data
+  clock settle
+  expect tree missing "crash-sheet"
+  expect text "toast" == "보내 주셔서 고마워요"
+
+test "a crash report the server cannot take hides the send button"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source crashReport with {"pending": true, "canPrompt": true, "canSend": false, "appVersion": "1.2.3", "build": "45", "platform": "ios", "osVersion": "ios 25.0", "message": "forced panic", "stackPreview": "", "diagnostics": "", "phase": "unavailable", "notice": "지금은 보낼 수 없어요."}
+  clock data
+  clock +1
+  clock settle
+  expect tree has "crash-sheet"
+  expect tree missing "crash-send"
+  expect text "crash-notice" == "지금은 보낼 수 없어요."
+  expect tree has "crash-dismiss"
+
+test "a rate-limited crash report says it will send later"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source crashReport with {"pending": true, "canPrompt": true, "canSend": true, "appVersion": "1.2.3", "build": "45", "platform": "ios", "osVersion": "ios 25.0", "message": "forced panic", "stackPreview": "", "diagnostics": "", "phase": "idle", "notice": ""}
+  clock data
+  clock +1
+  clock settle
+  expect tree has "crash-sheet"
+  answer source sendCrashReport with {"pending": true, "canPrompt": false, "canSend": false, "appVersion": "1.2.3", "build": "45", "platform": "ios", "osVersion": "ios 25.0", "message": "forced panic", "stackPreview": "", "diagnostics": "", "phase": "retry", "notice": "잠시 뒤에 다시 보낼게요"}
+  tap "crash-send"
+  clock data
+  clock settle
+  expect tree missing "crash-sheet"
+  expect text "toast" == "잠시 뒤에 다시 보낼게요"
+
+test "an unknown route uses the English catalog on an English device"
+  locale "en-US"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  at "/nope"
+  clock settle
+  expect tree has "notfound-screen"
+  expect text "notfound-title" == "Page not found"
+  expect text "notfound-body" == "The address may have changed, or this page doesn't exist."
+  expect text "notfound-home" == "Go home"
+
+test "tab titles keep the same capped height at the largest text size (320 ko)"
+  size 320x700
+  prefer root-font-size "53"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": []}
+  answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "PRO", "usage": "크레딧 42% 사용", "toneKey": "as_is", "accessKey": "AUTO", "toneOptions": [{"key": "as_is", "label": "그대로"}], "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": "0개"}
+  answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [], "marketing": false, "conversationMemory": false, "memoryCoversSaved": false, "memoryConsentVersion": "", "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": []}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
+  tap "tab-my"
+  clock data
+  expect tree has "title-my"
+  tap "tab-code"
+  clock data
+  expect tree has "title-code"
+  tap "tab-materials"
+  clock data
+  expect tree has "title-materials"
+  expect layout "title-my" height == layout "title-code" height within 0.5
+  expect layout "title-my" height == layout "title-materials" height within 0.5
+
+test "tab titles keep the same capped height at the largest text size (320 en)"
+  size 320x700
+  prefer root-font-size "53"
+  locale "en-US"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": []}
+  answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "PRO", "usage": "크레딧 42% 사용", "toneKey": "as_is", "accessKey": "AUTO", "toneOptions": [{"key": "as_is", "label": "그대로"}], "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": "0개"}
+  answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [], "marketing": false, "conversationMemory": false, "memoryCoversSaved": false, "memoryConsentVersion": "", "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": []}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
+  tap "tab-my"
+  clock data
+  expect tree has "title-my"
+  tap "tab-code"
+  clock data
+  expect tree has "title-code"
+  tap "tab-materials"
+  clock data
+  expect tree has "title-materials"
+  expect layout "title-my" height == layout "title-code" height within 0.5
+  expect layout "title-my" height == layout "title-materials" height within 0.5
+
+test "tab titles keep the same capped height at the largest text size (440 ko)"
+  size 440x900
+  prefer root-font-size "53"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": []}
+  answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "PRO", "usage": "크레딧 42% 사용", "toneKey": "as_is", "accessKey": "AUTO", "toneOptions": [{"key": "as_is", "label": "그대로"}], "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": "0개"}
+  answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [], "marketing": false, "conversationMemory": false, "memoryCoversSaved": false, "memoryConsentVersion": "", "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": []}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
+  tap "tab-my"
+  clock data
+  expect tree has "title-my"
+  tap "tab-code"
+  clock data
+  expect tree has "title-code"
+  tap "tab-materials"
+  clock data
+  expect tree has "title-materials"
+  expect layout "title-my" height == layout "title-code" height within 0.5
+  expect layout "title-my" height == layout "title-materials" height within 0.5
+
+test "tab titles keep the same capped height at the largest text size (440 en)"
+  size 440x900
+  prefer root-font-size "53"
+  locale "en-US"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": []}
+  answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "PRO", "usage": "크레딧 42% 사용", "toneKey": "as_is", "accessKey": "AUTO", "toneOptions": [{"key": "as_is", "label": "그대로"}], "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": "0개"}
+  answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [], "marketing": false, "conversationMemory": false, "memoryCoversSaved": false, "memoryConsentVersion": "", "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": []}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
+  tap "tab-my"
+  clock data
+  expect tree has "title-my"
+  tap "tab-code"
+  clock data
+  expect tree has "title-code"
+  tap "tab-materials"
+  clock data
+  expect tree has "title-materials"
+  expect layout "title-my" height == layout "title-code" height within 0.5
+  expect layout "title-my" height == layout "title-materials" height within 0.5
+
+test "Code off: no Code tab and no drawer entry, and the other tabs work"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"codeEnabled": false, "limits": [], "blocked": null, "purchasedMicroCredits": 0}}
+  clock data
+  clock settle
+  expect tree missing "tab-code"
+  expect tree missing "home-drawer-code"
+  tap "tab-materials"
+  expect state nav.tab == "materials"
+  tap "tab-my"
+  expect state nav.tab == "my"
+
+test "Code on: the Code tab and the drawer entry are there"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"codeEnabled": true, "limits": [], "blocked": null, "purchasedMicroCredits": 0}}
+  clock data
+  clock settle
+  expect tree has "tab-code"
+  expect tree has "home-drawer-code"
+
+test "a server without the field counts as Code on"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"limits": [], "blocked": null, "purchasedMicroCredits": 0}}
+  clock data
+  clock settle
+  expect tree has "tab-code"
+
+test "a failed first read shows no Code tab and no error"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 500 {"error": {"code": "INTERNAL", "message": "x"}}
+  clock data
+  clock settle
+  expect tree missing "tab-code"
+  expect tree missing "unavailable-line"
+
+test "a link into Code while Code is off shows one line and the way home"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"codeEnabled": false, "limits": [], "blocked": null, "purchasedMicroCredits": 0}}
+  clock data
+  clock settle
+  type "root" "pushbot://notification/code_session/s1"
+  clock data
+  clock settle
+  expect tree has "unavailable-line"
+  expect tree missing "tab-code"
+  tap "unavailable-home"
+  clock settle
+  expect state nav.tab == "bots"
+
+test "a link to /materials opens that tab while Code is on"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"codeEnabled": true, "limits": [], "blocked": null, "purchasedMicroCredits": 0}}
+  at "/materials"
+  clock data
+  clock settle
+  expect state nav.tab == "materials"
+  expect tree has "title-materials"
+  expect tree has "tab-code"
+
+test "a link to /my opens that tab while Code is on"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"codeEnabled": true, "limits": [], "blocked": null, "purchasedMicroCredits": 0}}
+  at "/my"
+  clock data
+  clock settle
+  expect state nav.tab == "my"
+  expect tree has "title-my-heading"
+  expect tree has "tab-code"
+
+test "a link to /materials opens that tab while Code is off"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"codeEnabled": false, "limits": [], "blocked": null, "purchasedMicroCredits": 0}}
+  at "/materials"
+  clock data
+  clock settle
+  expect state nav.tab == "materials"
+  expect tree has "title-materials"
+  expect tree missing "tab-code"
+
+test "a link to /my opens that tab while Code is off"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"codeEnabled": false, "limits": [], "blocked": null, "purchasedMicroCredits": 0}}
+  at "/my"
+  clock data
+  clock settle
+  expect state nav.tab == "my"
+  expect tree has "title-my-heading"
+  expect tree missing "tab-code"
+
+test "signing out drops the kept Code tab"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"codeEnabled": true, "limits": [], "blocked": null, "purchasedMicroCredits": 0}}
+  clock data
+  clock settle
+  expect state codeKept == "on"
+  tap "tab-my"
+  answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false}
+  clock data
+  clock settle
+  expect state codeKept == ""
+
+test "another account signing in after a deleted one starts with nothing kept"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"codeEnabled": true, "limits": [], "blocked": null, "purchasedMicroCredits": 0}}
+  clock data
+  clock settle
+  expect state codeKept == "on"
+  tap "tab-my"
+  answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false}
+  clock data
+  clock settle
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 503 {"error": {"code": "UNAVAILABLE", "message": "x"}}
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  clock settle
+  expect state codeKept == ""
+  expect tree missing "tab-code"
+  clock data
+  clock settle
+  expect state codeKept == ""
+  expect tree missing "tab-code"

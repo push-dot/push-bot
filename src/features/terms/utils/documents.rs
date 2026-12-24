@@ -3,7 +3,7 @@ use std::sync::OnceLock;
 use serde_json::Value as Json;
 
 use super::subtitle::{Business, LegalOperator};
-use crate::features::terms::constants::{DOCUMENTS_JSON, OPERATOR_JSON};
+use crate::features::terms::constants::{DOCUMENTS_JSON, LICENSES_JSON, NEWER_DOCUMENTS_JSON, OPERATOR_JSON};
 
 pub struct Document {
     pub kind: String,
@@ -20,25 +20,36 @@ fn parse(json: &str, file: &str) -> Json {
     serde_json::from_str(json).unwrap_or_else(|e| panic!("components/terms/{file} is not JSON: {e}"))
 }
 
+fn read_documents(json: &str, file: &str) -> Vec<Document> {
+    let json = parse(json, file);
+    let Some(all) = json["documents"].as_object() else { return vec![] };
+    all.iter()
+        .map(|(kind, doc)| Document {
+            kind: kind.clone(),
+            title: text(doc, "title"),
+            effective: text(doc, "effective"),
+            blocks: doc["blocks"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|b| b.as_str().map(str::to_string))
+                .collect(),
+        })
+        .collect()
+}
+
 pub fn documents() -> &'static [Document] {
     static DOCUMENTS: OnceLock<Vec<Document>> = OnceLock::new();
     DOCUMENTS.get_or_init(|| {
-        let json = parse(DOCUMENTS_JSON, "documents.json");
-        let Some(all) = json["documents"].as_object() else { return vec![] };
-        all.iter()
-            .map(|(kind, doc)| Document {
-                kind: kind.clone(),
-                title: text(doc, "title"),
-                effective: text(doc, "effective"),
-                blocks: doc["blocks"]
-                    .as_array()
-                    .into_iter()
-                    .flatten()
-                    .filter_map(|b| b.as_str().map(str::to_string))
-                    .collect(),
-            })
-            .collect()
+        let mut all = read_documents(DOCUMENTS_JSON, "documents.json");
+        all.extend(read_documents(LICENSES_JSON, "licenses.json"));
+        all
     })
+}
+
+pub fn newer_documents() -> &'static [Document] {
+    static DOCUMENTS: OnceLock<Vec<Document>> = OnceLock::new();
+    DOCUMENTS.get_or_init(|| read_documents(NEWER_DOCUMENTS_JSON, "documents-1.4.json"))
 }
 
 pub fn operator() -> &'static LegalOperator {
@@ -59,6 +70,7 @@ pub fn operator() -> &'static LegalOperator {
                 address: text(op, "address"),
                 phone: text(op, "phone"),
                 contact_email: text(op, "contactEmail"),
+                hosting_provider: text(op, "hostingProvider"),
             }),
         }
     })
@@ -72,11 +84,24 @@ mod tests {
     fn the_shipped_operator_is_the_business_the_settings_list() {
         assert!(matches!(operator(), LegalOperator::Business(_)));
         assert_eq!(parse(OPERATOR_JSON, "operator.json")["operator"]["tradeName"], "데브씨와이준");
+        let LegalOperator::Business(business) = operator() else { unreachable!() };
+        assert_eq!(business.hosting_provider, "Cloudflare, Inc., HOSTINGER PTE LTD");
     }
 
     #[test]
     fn documents_are_parsed_once() {
         assert!(std::ptr::eq(documents(), documents()));
-        assert_eq!(documents().len(), 4);
+        assert_eq!(documents().len(), 6);
+        assert!(documents().iter().any(|d| d.kind == "openSourceLicenses"));
+    }
+
+    #[test]
+    fn the_license_document_carries_the_mpl_sources_and_the_ijg_notice() {
+        let licenses = documents().iter().find(|d| d.kind == "openSourceLicenses").unwrap();
+        let all = licenses.blocks.join("\n");
+        assert!(all.contains("cssparser"));
+        assert!(all.contains("dtoa-short"));
+        assert!(all.contains("jpeg-encoder"));
+        assert!(all.contains("Independent JPEG Group"));
     }
 }

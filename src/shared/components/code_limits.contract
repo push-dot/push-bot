@@ -1,0 +1,20 @@
+shape CodeLimitRow
+  limit: string
+  percent: number
+  label: string
+  resetText: string
+  started: bool
+  endsAt: string
+
+shape CodeLimitBlock
+  limit: string
+  reason: string
+  opensAt: string
+  keySource: string
+  text: string
+
+shape CodeLimits
+  limits: CodeLimitRow[]
+  blocked: option<CodeLimitBlock>
+  purchasedCredits: number
+  retryMs: number

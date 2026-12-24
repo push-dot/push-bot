@@ -4,7 +4,8 @@ use serde_json::{json, Value};
 
 use super::constants::EXPO_TOKEN_URL;
 use super::http::json_of;
-use crate::shared::api::errors::redact;
+use crate::shared::api::errors::{kind_of_status, network_failure, redact, ApiFailure, ErrorKind};
+use crate::shared::utils::constants::{HTTP_ERROR, INVALID_RESPONSE};
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Expo {
@@ -58,25 +59,30 @@ fn error_field(body: &[u8], field: &str) -> Option<String> {
     json_of(body)?.get("errors")?.as_array()?.first()?.get(field)?.as_str().map(str::to_string)
 }
 
-pub fn token_of(outcome: Outcome) -> Result<String, String> {
+pub fn token_of(outcome: Outcome) -> Result<String, ApiFailure> {
     match outcome {
         Outcome::Response(r) if (200..300).contains(&r.status) => json_of(&r.body)
             .and_then(|b| b["data"]["expoPushToken"].as_str().filter(|t| !t.is_empty()).map(str::to_string))
-            .ok_or_else(|| "Expo push token exchange returned no expoPushToken".into()),
-        Outcome::Response(r) => {
-            let mut message = format!("Expo push token exchange failed ({})", r.status);
-            if let Some(code) = error_field(&r.body, "code") {
-                message.push(' ');
-                message.push_str(&code);
-            }
-            if let Some(detail) = error_field(&r.body, "message") {
-                message.push_str(": ");
-                message.push_str(&detail);
-            }
-            Err(redact(&message))
-        }
-        Outcome::Failed { message, .. } => Err(redact(&message)),
-        _ => Err("Expo push token exchange failed".into()),
+            .ok_or_else(|| ApiFailure {
+                kind: ErrorKind::Server,
+                status: r.status,
+                code: INVALID_RESPONSE.into(),
+                message: "Expo push token exchange returned no expoPushToken".into(),
+                user_message: None,
+                details: None,
+            }),
+        Outcome::Response(r) => Err(ApiFailure {
+            kind: kind_of_status(r.status),
+            status: r.status,
+            code: error_field(&r.body, "code").map(|code| redact(&code)).unwrap_or_else(|| HTTP_ERROR.into()),
+            message: error_field(&r.body, "message")
+                .map(|detail| redact(&detail))
+                .unwrap_or_else(|| format!("Expo push token exchange failed ({})", r.status)),
+            user_message: None,
+            details: None,
+        }),
+        Outcome::Failed { message, .. } => Err(network_failure(&redact(&message))),
+        _ => Err(network_failure("Expo push token exchange failed")),
     }
 }
 
@@ -130,10 +136,11 @@ mod tests {
         let apns = "ab".repeat(32);
         let body = json!({ "errors": [{ "code": "VALIDATION_ERROR", "message": format!("bad ExponentPushToken[secret] {apns}") }], "debug": "unavailable" });
         let error = token_of(reply(400, body)).unwrap_err();
-        assert!(error.starts_with("Expo push token exchange failed (400) VALIDATION_ERROR: "), "{error}");
-        assert!(!error.contains("ExponentPushToken"), "{error}");
-        assert!(!error.contains(&apns), "{error}");
-        assert!(!error.contains("unavailable"), "{error}");
+        assert_eq!((error.status, error.code.as_str()), (400, "VALIDATION_ERROR"));
+        assert!(error.message.starts_with("bad "), "{error:?}");
+        assert!(!error.message.contains("ExponentPushToken"), "{error:?}");
+        assert!(!error.message.contains(&apns), "{error:?}");
+        assert!(!error.message.contains("unavailable"), "{error:?}");
     }
 
     #[test]
@@ -143,6 +150,8 @@ mod tests {
             Ok("ExponentPushToken[aa]".into())
         );
         assert!(token_of(reply(200, json!({ "data": {} }))).is_err());
-        assert!(token_of(reply(500, json!("down"))).unwrap_err().contains("(500)"));
+        let error = token_of(reply(500, json!("down"))).unwrap_err();
+        assert_eq!((error.status, error.code.as_str()), (500, "HTTP_ERROR"));
+        assert!(error.log_reason().contains("HTTP 500"), "{error:?}");
     }
 }

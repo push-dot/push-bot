@@ -7,9 +7,12 @@ use super::Auth;
 use crate::app::flow::{data_of, Flow, Got, Need, Next, Reply};
 use crate::app::App;
 use crate::features::auth::api::*;
-use crate::shared::api::errors::network_failure;
+use crate::shared::api::errors::{network_failure, ApiFailure, ErrorKind};
 use crate::shared::infra::constants::{NETWORK_ERROR_MESSAGE, PUSH_TOKEN_SECRET};
 use crate::shared::infra::secret::kept;
+
+const RETRY_DELAYS_MS: [f64; 3] = [2_000.0, 10_000.0, 30_000.0];
+const TURN_TIMEOUT_CODE: &str = "TURN_TIMEOUT";
 
 #[derive(Debug, Default)]
 pub struct PushDevices {
@@ -66,13 +69,14 @@ fn has_device_token(subscription: &Value) -> bool {
     present("apple", "deviceToken") || present("android", "token")
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 enum RegisterStep {
     Start,
     Waiting,
     Exchanging,
     DeletingOld,
     Posting,
+    Retrying,
 }
 
 #[derive(Debug)]
@@ -82,6 +86,7 @@ pub struct Register {
     subscription: Value,
     token: String,
     step: RegisterStep,
+    retry: usize,
 }
 
 impl Register {
@@ -96,12 +101,43 @@ impl Register {
             subscription,
             token: String::new(),
             step: RegisterStep::Start,
+            retry: 0,
         }
     }
 
-    fn finish(&self, auth: &mut Auth, result: Result<String, crate::shared::api::errors::ApiFailure>) -> Next {
+    fn finish(&self, auth: &mut Auth, result: Result<String, ApiFailure>) -> Next {
         auth.push.queue.retain(|id| *id != self.id);
         Next::Done(Reply::Registered(result))
+    }
+
+    fn retry(&mut self, auth: &mut Auth, logs: &mut Vec<String>, stage: &'static str, mut failure: ApiFailure) -> Next {
+        logs.push(format!("push register {stage} failed: {}", failure.log_reason()));
+        if self.retry == RETRY_DELAYS_MS.len() {
+            let mut details = failure.details.take().unwrap_or_default();
+            details.insert("stage".into(), stage.into());
+            failure.details = Some(details);
+            return self.finish(auth, Err(failure));
+        }
+        let delay = RETRY_DELAYS_MS[self.retry];
+        self.retry += 1;
+        self.step = RegisterStep::Retrying;
+        Next::Need(Need::After(delay))
+    }
+
+    fn turn_timeout(&mut self, auth: &mut Auth, logs: &mut Vec<String>) -> Next {
+        self.retry(
+            auth,
+            logs,
+            "turn",
+            ApiFailure {
+                kind: ErrorKind::Network,
+                status: 0,
+                code: TURN_TIMEOUT_CODE.into(),
+                message: "no registration turn in 30s".into(),
+                user_message: None,
+                details: None,
+            },
+        )
     }
 
     fn post(&mut self, auth: &mut Auth) -> Next {
@@ -119,21 +155,26 @@ impl Flow for Register {
     }
 
     fn step(&mut self, app: &mut App, store: &mut Store, _now: f64, got: Got) -> Next {
-        let auth = &mut app.auth;
+        let App { auth, logs, .. } = app;
         let current = |auth: &Auth, own: u64| auth.push.sign_in == own;
         match (&self.step, got) {
             (RegisterStep::Start, _) => {
                 self.step = RegisterStep::Waiting;
                 Next::Need(Need::Turn(self.id))
             }
-            (RegisterStep::Waiting, _) => match platform_of(&self.subscription) {
-                Some(_) if has_device_token(&self.subscription) => {
-                    self.step = RegisterStep::Exchanging;
-                    Next::Need(Need::ExpoToken(self.subscription.clone()))
+            (RegisterStep::Waiting, _) => {
+                if !auth.push.turn(self.id) {
+                    return self.turn_timeout(auth, logs);
                 }
-                _ => self.finish(auth, Ok(String::new())),
-            },
-            (RegisterStep::Exchanging, Got::Token(Err(message))) => self.finish(auth, Err(network_failure(&message))),
+                match platform_of(&self.subscription) {
+                    Some(_) if has_device_token(&self.subscription) => {
+                        self.step = RegisterStep::Exchanging;
+                        Next::Need(Need::ExpoToken(self.subscription.clone()))
+                    }
+                    _ => self.finish(auth, Ok(String::new())),
+                }
+            }
+            (RegisterStep::Exchanging, Got::Token(Err(failure))) => self.retry(auth, logs, "exchange", failure),
             (RegisterStep::Exchanging, Got::Token(Ok(token))) => {
                 if !current(auth, self.own) {
                     return self.finish(auth, Ok(String::new()));
@@ -154,7 +195,7 @@ impl Flow for Register {
                     auth.push.posting = None;
                 }
                 if let Err(failure) = data_of(got) {
-                    return self.finish(auth, Err(failure));
+                    return self.retry(auth, logs, "post", failure);
                 }
                 if !current(auth, self.own) {
                     return self.finish(auth, Ok(String::new()));
@@ -163,7 +204,11 @@ impl Flow for Register {
                 let token = self.token.clone();
                 self.finish(auth, Ok(token))
             }
-            (RegisterStep::Exchanging, _) => self.finish(auth, Err(network_failure(NETWORK_ERROR_MESSAGE))),
+            (RegisterStep::Retrying, _) => {
+                self.step = RegisterStep::Waiting;
+                Next::Need(Need::Turn(self.id))
+            }
+            (RegisterStep::Exchanging, _) => self.retry(auth, logs, "exchange", network_failure(NETWORK_ERROR_MESSAGE)),
         }
     }
 }

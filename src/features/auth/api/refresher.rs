@@ -6,9 +6,10 @@ use serde_json::json;
 use crate::features::auth::constants::{REFRESH_FAILED, REFRESH_MAX_BYTES, REFRESH_PATH};
 use crate::shared::api::errors::{failure_from, malformed_failure, network_failure, ApiFailure, ErrorKind};
 use crate::shared::api::session::{is_access_expiring, parse_grant, session_from_grant, SessionGrant};
-use crate::shared::infra::constants::{ACCEPT_HEADER, CONTENT_TYPE_HEADER, JSON_TYPE, NETWORK_ERROR_MESSAGE};
+use crate::shared::infra::constants::{ACCEPT_HEADER, ACCEPT_LANGUAGE_HEADER, CLIENT_VERSION_HEADER, CONTENT_TYPE_HEADER, JSON_TYPE, NETWORK_ERROR_MESSAGE};
 use crate::shared::infra::http::{json_of, url_of};
 use crate::shared::infra::secret::Sessions;
+use crate::shared::utils::version::DEFAULT_APP_VERSION;
 
 pub type Waiter = u64;
 
@@ -20,10 +21,11 @@ pub enum Ask {
     Wait,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Landed {
     pub renewed: bool,
     pub waiters: Vec<Waiter>,
+    pub failure: Option<ApiFailure>,
 }
 
 #[derive(Debug, Default)]
@@ -48,12 +50,37 @@ pub struct Refresher {
     generation: Generation,
     flights: Vec<Flight>,
     next: u64,
+    client_version: Option<String>,
+    language: Option<String>,
 }
 
-pub fn exchange_request(base: &str, refresh_token: &str) -> Request {
+impl Refresher {
+    pub fn set_client_version(&mut self, version: &str) {
+        self.client_version = Some(version.into());
+    }
+
+    pub fn set_language(&mut self, language: &str) {
+        self.language = Some(language.into());
+    }
+
+    fn client_version(&self) -> &str {
+        self.client_version.as_deref().unwrap_or(DEFAULT_APP_VERSION)
+    }
+
+    fn language(&self) -> &str {
+        self.language.as_deref().unwrap_or("ko")
+    }
+}
+
+pub fn exchange_request(base: &str, refresh_token: &str, version: &str, language: &str) -> Request {
     let request = Request {
         method: "POST".into(),
-        headers: vec![(ACCEPT_HEADER.into(), JSON_TYPE.into()), (CONTENT_TYPE_HEADER.into(), JSON_TYPE.into())],
+        headers: vec![
+            (ACCEPT_HEADER.into(), JSON_TYPE.into()),
+            (CONTENT_TYPE_HEADER.into(), JSON_TYPE.into()),
+            (CLIENT_VERSION_HEADER.into(), version.into()),
+            (ACCEPT_LANGUAGE_HEADER.into(), language.into()),
+        ],
         body: json!({ "refreshToken": refresh_token }).to_string().into_bytes(),
         ..Request::get(&url_of(base, REFRESH_PATH, &[]))
     };
@@ -119,7 +146,7 @@ impl Refresher {
             access_token: current.access_token,
             waiters: vec![waiter],
         });
-        Ask::Start(id, exchange_request(base, &current.refresh_token))
+        Ask::Start(id, exchange_request(base, &current.refresh_token, self.client_version(), self.language()))
     }
 
     pub fn fresh(&mut self, store: &Store, sessions: &Sessions, base: &str, now: f64, renew: bool, waiter: Waiter) -> Ask {
@@ -165,6 +192,7 @@ impl Refresher {
             return Landed {
                 renewed: false,
                 waiters: vec![],
+                failure: None,
             };
         };
         let flight = self.flights.remove(index);
@@ -176,15 +204,19 @@ impl Refresher {
         let same_sign_in = own.sign_in == flight.sign_in;
         let stored = Sessions::read(store).map(|s| s.is_some_and(|s| s.refresh_token == flight.refresh_token));
         let still_current = same_sign_in && stored == Ok(true);
+        let mut failure = None;
         let renewed = match exchange_reply(outcome) {
             Ok(grant) if same_sign_in && stored != Ok(false) => {
                 own.rotated.insert(flight.access_token);
                 sessions.save(store, &session_from_grant(&grant, now)).is_ok()
             }
             Ok(_) => false,
-            Err(failure) => {
-                if is_session_refusal(&failure) && still_current {
+            Err(refused) => {
+                if is_session_refusal(&refused) && still_current {
                     let _ = sessions.clear(store);
+                    if refused.kind == ErrorKind::Unauthorized {
+                        failure = Some(refused);
+                    }
                 }
                 false
             }
@@ -192,6 +224,7 @@ impl Refresher {
         Landed {
             renewed,
             waiters: flight.waiters,
+            failure,
         }
     }
 }

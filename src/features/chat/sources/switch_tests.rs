@@ -52,7 +52,7 @@ fn expire(w: &mut World) {
 
 fn next_chat(w: &mut World) -> (crate::shapes::ChatView, usize, usize, usize) {
     let s = w.app.chat().sessions.of("b1");
-    (s.view(w.now, ""), s.older_rows().len(), s.older_pages, w.calls.len())
+    (s.view("ko", w.now, ""), s.older_rows().len(), s.older_pages, w.calls.len())
 }
 
 fn switch(w: &mut World) {
@@ -407,6 +407,18 @@ fn a_code_card_shows_the_sessions_current_status_not_the_one_it_was_made_with() 
         false => page(vec![code_turn()], None, Json::Null),
     });
     assert_eq!(code_status_of(&mut w), ("completed".to_string(), "완료".to_string()));
+}
+
+#[test]
+fn a_cancelled_code_card_reads_the_outcome_instead_of_idle() {
+    let mut w = world(|r| match r.url.contains("/code/sessions") {
+        true => reply(
+            200,
+            json!({ "data": [{ "id": "cs1", "title": "포트폴리오 사이트", "status": "idle", "outcome": "cancelled" }] }),
+        ),
+        false => page(vec![code_turn()], None, Json::Null),
+    });
+    assert_eq!(code_status_of(&mut w), ("cancelled".to_string(), "취소됨".to_string()));
 }
 
 #[test]

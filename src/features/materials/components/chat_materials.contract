@@ -1,0 +1,17 @@
+use MaterialsList, MaterialsView from "./materials_list.contract"
+
+component ChatMaterials
+  props
+    botId: string
+    active: bool
+    open: action
+  resource view = chatMaterials(botId) when active and botId != "" as shape MaterialsView else empty()
+  derive loaded = view.state != ""
+  derive fault = failed(view) and not loaded
+  action retry
+    refresh view
+  action ignore
+  action ignoreRemove(kind: string, id: string, title: string, askTitle: string, done: string)
+  view
+    column flex=1 min-height=0 background-color="push.bg" color="push.t1"
+      MaterialsList(view=view, loading=(not loaded and not fault), fault=fault, notice=false, moreBusy=false, moreFailed=false, open=open, remove=ignoreRemove, act=ignore, retry=retry, more=ignore, chat=true)

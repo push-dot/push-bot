@@ -50,6 +50,7 @@ shape ToolActionView
   id: string
   title: string
   summary: string
+  tool: string
   rows: ToolActionRow[]
   hasRows: bool
   fieldCount: number
@@ -57,6 +58,12 @@ shape ToolActionView
   options: ToolActionOption[]
   answered: string
   answerable: bool
+
+shape HandoverView
+  id: string
+  operationId: string
+  status: string
+  error: string
 
 shape EvidenceDraftView
   id: string
@@ -68,10 +75,29 @@ shape EvidenceDraftView
   answer: string
   answerable: bool
 
+shape ToolRow
+  label: string
+  status: string
+  elapsed: string
+  summary: string
+  line: string
+
+shape UnreadFile
+  id: string
+  title: string
+  reason: string
+  notice: bool
+  updated: bool
+
 shape ChatRow
   id: string
+  messageId: string
   kind: string
   text: string
+  errorCode: string
+  retryable: bool
+  retry: bool
+  retryTurn: string
   blocks: Block[]
   paragraphs: Block[][]
   sources: SourceLink[]
@@ -81,9 +107,12 @@ shape ChatRow
   live: bool
   card: A2uiView[]
   toolAction: option<ToolActionView>
+  handover: option<HandoverView>
+  tool: option<ToolRow>
   evidence: option<EvidenceDraftView>
   undo: string
   label: string
+  files: UnreadFile[]
   sessionId: string
   codeStatus: string
   repoLabel: string
@@ -97,6 +126,8 @@ shape ChatView
   link: string
   delayMs: number
   refresh: bool
+  reconnectingBanner: bool
+  reconnectStartedAt: number
   answerable: string
   newestResult: string
   version: number
@@ -107,7 +138,23 @@ shape ChatView
   consent: bool
   awaiting: bool
   creditsOut: bool
+  creditsHeld: bool
   failed: bool
+  unaccepted: bool
+  acceptInMs: number
+  retrying: bool
+  rereadMs: number
+  rereadKey: number
+  diagnosticsPending: bool
+  lastEventAt: number
+  lastByteAt: number
+  byteSeq: number
+  eventSeq: number
+  notice: string
+  noticeSeq: number
+  returned: string
+  returnedSeq: number
+  stoppedUnsent: bool
 
 shape OlderView
   rows: ChatRow[]
@@ -129,6 +176,9 @@ shape ChatHeader
   deleteTitle: string
   greeting: string
 
+shape ChatPlaceholder
+  text: string
+
 shape Match
   messageId: string
   turnId: string
@@ -148,8 +198,14 @@ shape Staged
 shape Done
   ok: bool
 
+shape ReportReply
+  ok: bool
+  error: string
+  id: string
+
 shape ConsentState
   off: bool
+  updated: bool
 
 shape CreditBanner
   spent: bool
@@ -209,6 +265,7 @@ shape PickRow
   id: string
   title: string
   meta: string
+  notice: string
 
 shape PickSection
   title: string

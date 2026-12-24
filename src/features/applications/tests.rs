@@ -4,9 +4,10 @@ use std::rc::Rc;
 
 use serde_json::{json, Value as Json};
 
-use crate::app::kit::{answer, ask, error, fails, json as reply, n, start, world};
+use crate::app::kit::{answer, ask, error, fails, json as reply, n, offline, start, world};
 use crate::app::world::World;
 use crate::shapes;
+use crate::shared::api::errors::ErrorKind;
 
 fn app(id: &str, stage: &str, applied_at: Option<&str>) -> Json {
     json!({
@@ -278,4 +279,51 @@ fn a_next_page_that_started_before_clear_is_dropped() {
 #[test]
 fn every_applications_source_answers_and_asks_as_the_typescript_one_did() {
     crate::app::parity::replay(include_str!("fixtures/parity/sources.json"));
+}
+
+fn cache_keys(w: &World) -> Vec<String> {
+    w.stored.keys().filter(|k| k.starts_with(crate::app::cache::DIR)).cloned().collect()
+}
+
+#[test]
+fn offline_shows_the_last_application_list_and_when_it_was_saved() {
+    let online = Rc::new(Cell::new(true));
+    let flag = online.clone();
+    let mut w = world(move |_, path, _| if flag.get() { pages(path) } else { offline("net") });
+    w.app.user_id = "u1".into();
+    let first = load(&mut w, 1.0);
+    assert_eq!(ids(&first), ["1"]);
+    assert_eq!(first.updated_at, "");
+    assert!(!cache_keys(&w).is_empty());
+
+    w.app.library().applications.clear();
+    w.app.user_id.clear();
+    online.set(false);
+    let cached = load(&mut w, 1.0);
+    assert_eq!(ids(&cached), ["1"]);
+    assert_eq!(cached.updated_at, crate::app::cache::updated_line(w.now, crate::shared::utils::time::KOREA));
+}
+
+#[test]
+fn a_cache_older_than_seven_days_or_from_another_version_is_not_used() {
+    let online = Rc::new(Cell::new(true));
+    let flag = online.clone();
+    let mut w = world(move |_, path, _| if flag.get() { pages(path) } else { offline("net") });
+    w.app.user_id = "u1".into();
+    load(&mut w, 1.0);
+
+    w.app.library().applications.clear();
+    online.set(false);
+    w.advance(8.0 * crate::shared::utils::constants::DAY_MS);
+    assert_eq!(fails(&mut w, "applications", &[n(1.0)]).kind, ErrorKind::Network);
+
+    let online_again = Rc::new(Cell::new(true));
+    let flag_again = online_again.clone();
+    let mut w = world(move |_, path, _| if flag_again.get() { pages(path) } else { offline("net") });
+    w.app.user_id = "u1".into();
+    load(&mut w, 1.0);
+    w.app.version = "2.0.0".into();
+    w.app.library().applications.clear();
+    online_again.set(false);
+    assert_eq!(fails(&mut w, "applications", &[n(1.0)]).kind, ErrorKind::Network);
 }

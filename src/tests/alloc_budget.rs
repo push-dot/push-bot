@@ -100,8 +100,8 @@ fn row_conversions_stay_within_six_allocations_per_row() {
     ];
     let postings: Vec<PostingWire> = (0..20).map(posting).collect();
 
-    black_box(bot_row(&companies[0], &now));
-    black_box(posting_row(&postings[0], KST));
+    black_box(bot_row("ko", &companies[0], &now));
+    black_box(posting_row("ko", &postings[0], KST));
 
     let mut over: Vec<String> = Vec::new();
     {
@@ -119,7 +119,7 @@ fn row_conversions_stay_within_six_allocations_per_row() {
             let mut out = Vec::with_capacity(40);
             let measured = measure(|| {
                 for bot in &companies[..40] {
-                    out.push(bot_row(bot, &now));
+                    out.push(bot_row("ko", bot, &now));
                 }
             });
             black_box(&out);
@@ -129,7 +129,7 @@ fn row_conversions_stay_within_six_allocations_per_row() {
             let mut out = Vec::with_capacity(120);
             let measured = measure(|| {
                 for bot in &companies {
-                    out.push(bot_row(bot, &now));
+                    out.push(bot_row("ko", bot, &now));
                 }
             });
             black_box(&out);
@@ -139,7 +139,7 @@ fn row_conversions_stay_within_six_allocations_per_row() {
             let mut out: Vec<PostingRow> = Vec::with_capacity(20);
             let measured = measure(|| {
                 for posting in &postings {
-                    out.push(posting_row(posting, KST));
+                    out.push(posting_row("ko", posting, KST));
                 }
             });
             black_box(&out);
@@ -149,7 +149,7 @@ fn row_conversions_stay_within_six_allocations_per_row() {
             let mut out: Vec<BotRow> = Vec::with_capacity(2);
             let measured = measure(|| {
                 for bot in &states {
-                    out.push(bot_row(bot, &now));
+                    out.push(bot_row("ko", bot, &now));
                 }
             });
             black_box(&out);

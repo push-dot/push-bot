@@ -1,9 +1,14 @@
-use h1, h2, h3, b1, b2, c1, radiusCard, button from "../../../theme/tokens.contract"
+use h1, h2, h3, b1, b2, c1, c2, headerEdge, radiusCard, button from "../../../theme/tokens.contract"
+use keepWords from "../../../shared/components/text.contract"
 use MyPage, MyGroup, MyTitle, MyNote from "./parts.contract"
+use NoticeSheet from "./legal.contract"
 use Reply from "./shapes.contract"
 use Chevron from "../../../shared/components/chevron.contract"
 use purchase, restorePurchases, purchasesStatus, getDetails, PurchaseDetails, PurchasesStatus, ItemDetails from "@exact/purchases"
 use Toast from "../../../shared/components/toast.contract"
+use SavedFile from "../../files/index.contract"
+use CodeLimitRow, CodeLimits from "../../../shared/components/code_limits.contract"
+use LegalLinks, legalUrl from "../../terms/index.contract"
 
 shape MyBotUsage
   name: string
@@ -11,6 +16,7 @@ shape MyBotUsage
   percent: string
 
 shape MyBilling
+  loaded: bool
   plan: string
   hasUsage: bool
   percent: number
@@ -29,6 +35,29 @@ shape MyCredits
   buyable: bool
   terms: string[]
 
+shape MyUsageBucket
+  label: string
+  totalText: string
+
+shape MyUsageModel
+  model: string
+  creditsText: string
+  inputTokens: string
+  outputTokens: string
+
+shape MyUsageSummary
+  hasUsage: bool
+  buckets: MyUsageBucket[]
+  models: MyUsageModel[]
+
+shape UsagePage
+  visibilityState: string
+
+shape UsageTime
+  utcOffset: number
+  timeZone: string
+  epochAtZero: number
+
 shape MyPlanCard
   key: string
   priceText: string
@@ -38,8 +67,11 @@ shape MyPlanCard
   buyable: bool
   itemId: string
   features: string[]
+  modelNote: string
+  modelNoteAfter: number
 
 shape MyPlans
+  loaded: bool
   header: string
   plan: string
   open: bool
@@ -68,7 +100,7 @@ component PurchaseRecovery
   view
     column display="none" testId="purchase-recovery"
 
-fn storeFailText(code: string): string = (code == "AbortError" or code == "") ? "" : "결제하지 못했어요. 잠시 후 다시 시도해 주세요."
+fn storeFailText(code: string): string = (code == "AbortError" or code == "" or code == "ITEM_UNAVAILABLE") ? "" : t("billing.failed")
 
 component MyCheckout
   props
@@ -77,48 +109,86 @@ component MyCheckout
     plan: string
     open: bool
     disabled: bool
+    priceCase: string
     label: string
     testId: string
     done: action
     notify: action
+    retryProducts: action
   slot
   state alert = ""
+  state alertTitle = ""
+  state alertClose = t("common.close")
   state tries = 0
+  state waiting = false
+  state waitSeq = 0
   resource store = purchasesStatus() as shape PurchasesStatus else empty()
   mutation account as shape MyAccount then afterAccount
   mutation bought as shape PurchaseDetails then afterBuy
   mutation restored as shape PurchaseDetails[] then afterRestore
   mutation faked as shape Reply then afterFake
   mutation settled as shape MySettle then afterSettle
-  derive busy = pending(store) or pending(account) or pending(bought) or pending(restored) or pending(faked) or pending(settled)
+  derive busy = waiting or pending(store) or pending(account) or pending(bought) or pending(restored) or pending(faked) or pending(settled)
   derive web = store.store == "none"
+  derive priceBlocked = not web and (priceCase == "loading" or priceCase == "failed")
   derive storeError = match failure(bought) { case some(f) => storeFailText(f.code), case none => match failure(restored) { case some(g) => storeFailText(g.code), case none => "" } }
+  derive storeUnavailable = match failure(bought) { case some(f) => f.code == "ITEM_UNAVAILABLE", case none => false }
   action tell(message: string)
+    alertTitle = ""
     alert = message
+    alertClose = t("common.close")
     showModal(`${testId}-alert-${scope}`)
+  action preparing
+    alertTitle = t("billing.preparing.title")
+    alert = t("billing.preparing.body")
+    alertClose = t("common.ok")
+    showModal(`${testId}-alert-${scope}`)
+  action dismiss
+    alertTitle = ""
+    alert = ""
+    alertClose = t("common.close")
+  action startPurchase
+    tries = tries + 1
+    if itemId == "" and web
+      send settled = meSettle(true, "", plan)
+    else if itemId == ""
+      send restored = restorePurchases()
+    else if web
+      send faked = meFakeBuy(itemId)
+    else
+      send account = meAccount()
+  action proceed
+    if not open and itemId != ""
+      tell(t("billing.closed"))
+    else if failed(store)
+      tell(t("billing.failed"))
+    else
+      startPurchase()
+  action arrived
+    if waiting
+      waiting = false
+  action giveUp
+    if waiting
+      waiting = false
+      if priceCase == "fallback"
+        preparing()
   action press
-    if not busy and not disabled
-      if not open and itemId != ""
-        tell("지금은 결제할 수 없어요. 잠시 뒤에 다시 해 주세요.")
-      else if failed(store)
-        tell("결제하지 못했어요. 잠시 후 다시 시도해 주세요.")
-      else
-        tries = tries + 1
-        if itemId == "" and web
-          send settled = meSettle(true, "", plan)
-        else if itemId == ""
-          send restored = restorePurchases()
-        else if web
-          send faked = meFakeBuy(itemId)
-        else
-          send account = meAccount()
+    if not busy and not disabled and not priceBlocked
+      if itemId == "" or web or priceCase == "store"
+        proceed()
+      else if priceCase == "fallback"
+        waiting = true
+        waitSeq = waitSeq + 1
+        retryProducts()
   action afterAccount
     match account
       case some(a)
         if a.id == ""
-          tell("결제하지 못했어요. 잠시 후 다시 시도해 주세요.")
-        else
+          tell(t("billing.failed"))
+        else if priceCase == "store"
           send bought = purchase(itemId=itemId, accountToken=a.id)
+        else
+          waiting = false
       case none
         alert = alert
   action afterBuy
@@ -149,77 +219,184 @@ component MyCheckout
     tell(storeError)
   task failing when storeError != "" key=tries
     after(1, showStoreError)
+  task unavailable when storeUnavailable key=tries
+    after(1, preparing)
+  task loaded when priceCase == "store" key=waitSeq
+    change(arrived)
+  task failedPrice when priceCase == "failed" key=waitSeq
+    change(arrived)
+  task expired when waiting key=waitSeq
+    after(2500, giveUp)
   view
-    button press=press disabled=(disabled or busy) aria-label=label testId=testId display="flex" flex-direction="column" align-items="stretch" text-align="left" width="100%" opacity=1
+    button press=press disabled=(disabled or busy or priceBlocked) aria-label=label testId=testId display="flex" flex-direction="column" align-items="stretch" text-align="left" width="100%" opacity=1
       children
-    dialog id=`${testId}-alert-${scope}` role="alertdialog" aria-label=alert
-      text alert testId=`${testId}-alert-text`
-      button commandfor=`${testId}-alert-${scope}` command="close" testId=`${testId}-alert-close`
-        text "닫기"
-
-component MyPurchaseTerms
-  props
-    terms: string[]
-    testId: string
-  view
-    column gap=6 padding="12px 24px 0 24px" display="flex" flex-direction="column" testId=testId
-      for t, i in terms key=t
-        text t color="push.t3" class=c1 testId=`${testId}-${i}`
-
-component MyLegalLinks
-  props
-    testId: string
-  view
-    row gap=16 padding="12px 24px 0 24px" display="flex" align-items="center"
-      link href=path("terms", "termsOfService") testId=`${testId}-terms`
-        text "이용약관" color="push.t2" class=c1 text-decoration="underline"
-      link href=path("terms", "privacyPolicy") testId=`${testId}-privacy`
-        text "개인정보 처리방침" color="push.t2" class=c1 text-decoration="underline"
+    dialog id=`${testId}-alert-${scope}` role="alertdialog" aria-label=(alertTitle != "" ? alertTitle : alert)
+      if alert != ""
+        text alert testId=`${testId}-alert-text`
+      button press=dismiss commandfor=`${testId}-alert-${scope}` command="close" testId=`${testId}-alert-close`
+        text alertClose
 
 fn itemOf(items: ItemDetails[], id: string): option<ItemDetails> = first(items.filter(i => i.itemId == id))
+
+fn limitLine(row: CodeLimitRow): string = row.resetText == "" ? row.label : `${row.label} · ${row.resetText}`
 
 fn priceOf(items: ItemDetails[], id: string): string = match itemOf(items, id) { case some(i) => i.displayPrice, case none => "" }
 
 fn titleOf(items: ItemDetails[], id: string): string = match itemOf(items, id) { case some(i) => i.title, case none => "" }
 
+fn storeCase(items: ItemDetails[], id: string): string = priceOf(items, id) != "" ? "store" : "fallback"
+
+fn priceCase(items: ItemDetails[], id: string, currentItems: bool, failedItems: bool, hasAnswer: bool, web: bool): string = web ? "fallback" : failedItems ? "failed" : (currentItems or hasAnswer) ? storeCase(items, id) : "loading"
+
+fn planPriceText(builtIn: string, items: ItemDetails[], id: string, priceCase: string): string = priceCase == "store" ? `${priceOf(items, id)}${t("billing.pricePerMonth")}` : priceCase == "loading" ? t("billing.pricePending") : priceCase == "failed" ? "" : builtIn
+
+fn creditsPriceText(builtIn: string, items: ItemDetails[], id: string, priceCase: string): string = priceCase == "store" ? (titleOf(items, id) == "" ? `${priceOf(items, id)}${t("billing.vatIncluded")}` : `${titleOf(items, id)} · ${priceOf(items, id)}${t("billing.vatIncluded")}`) : priceCase == "loading" ? t("billing.pricePending") : priceCase == "failed" ? "" : builtIn
+
 component MyUsage
   props
+    termsAgreed: option<string>
+    codeOn: bool
     scope: string
     back: action
+    active: bool
+  resource links = legalLinks(termsAgreed) as shape LegalLinks else empty()
   state toast = ""
+  state period = "month"
+  state notice = ""
+  state noticeSeq = 0
   action notify(message: string)
     toast = message
   action hideToast
     toast = ""
+  action openNotice(kind: string)
+    if legalUrl(links, kind) != ""
+      openURL(legalUrl(links, kind))
+    else
+      notice = kind
+      noticeSeq = noticeSeq + 1
+      showModal(`usage-notice-${scope}`)
+  action closeNotice
+    close(`usage-notice-${scope}`)
+  resource time = exactTime() as shape UsageTime
   resource items = getDetails(itemIds=["push.bot.credits.topup"]) as shape ItemDetails[] else empty()
-  resource billing = meBilling("", "", priceOf(items, "push.bot.credits.topup"), titleOf(items, "push.bot.credits.topup")) when current(items) or failed(items) as shape MyBilling else empty()
+  resource billing = meBilling() as shape MyBilling else empty()
+  resource store = purchasesStatus() as shape PurchasesStatus else empty()
+  resource usage = meUsage(period, time.timeZone) as shape MyUsageSummary else empty()
+  resource limits = codeLimits(time.epochAtZero, termsAgreed) as shape CodeLimits else empty()
+  resource page = exactPage() as shape UsagePage else empty()
+  state heldBilling: option<MyBilling> = none
+  state heldUsage: option<MyUsageSummary> = none
+  state heldLimits: option<CodeLimits> = none
+  state heldPeriod = ""
+  state round = false
+  state left = false
+  derive front = active and page.visibilityState != "hidden"
+  derive held = match heldBilling { case some(v) => v.loaded, case none => false }
+  derive shown = match heldBilling { case some(v) => v, case none => billing }
+  derive shownLimits = match heldLimits { case some(v) => v, case none => limits }
+  derive listsHeld = held and period == heldPeriod
+  derive lists = match heldUsage { case some(v) => (listsHeld ? v : usage), case none => usage }
+  derive listsReady = listsHeld or (current(usage) and not failed(usage))
+  derive anyFailed = failed(billing) or failed(usage) or failed(limits)
+  derive settled = current(billing) and current(usage) and current(limits) and not pending(billing) and not pending(usage) and not pending(limits) and not anyFailed
+  task leaving when not front and not left
+    after(1, noteLeft)
+  task returning when front and left
+    after(1, comeBack)
+  task takeSet when settled and (round or not held) key=round
+    after(1, take)
+  task takeLists when settled and held and not round and period != heldPeriod key=period
+    after(1, take)
+  state hasAnswer = false
+  derive web = store.store == "none"
+  derive currentItems = current(items)
+  derive failedItems = failed(items)
+  derive topupCase = priceCase(items, "push.bot.credits.topup", currentItems, failedItems, hasAnswer, web)
+  derive pricesFailed = not web and failedItems
+  derive noticeTitle = notice == "credits" ? t("billing.info.credits") : notice == "termsOfService" ? t("billing.terms") : notice == "paidTerms" ? t("my.paidTerms") : notice == "privacyPolicy" ? t("my.privacy") : ""
+  derive noticeLines = notice == "credits" ? billing.credits.terms.concat([t("billing.refundNotice")]) : []
+  derive noticeDoc = notice == "termsOfService" or notice == "paidTerms" or notice == "privacyPolicy" ? notice : ""
+  task answered when currentItems key=currentItems
+    change(markPriceAnswer)
+  action markPriceAnswer
+    hasAnswer = true
+  mutation csvFile as shape SavedFile then afterCsv
+  action pickDay
+    period = "day"
+  action pickWeek
+    period = "week"
+  action pickMonth
+    period = "month"
   action reload
     refresh billing
+  action reloadAll
+    round = true
+    refresh billing
+    refresh usage
+    refresh limits
+  action retryLists
+    if held
+      round = true
+      refresh billing
+      refresh usage
+      refresh limits
+    else
+      refresh usage
+  action noteLeft
+    left = true
+  action comeBack
+    left = false
+    round = true
+    refresh billing
+    refresh usage
+    refresh limits
+  action take
+    heldBilling = some(billing)
+    heldUsage = some(usage)
+    heldLimits = some(limits)
+    heldPeriod = period
+    round = false
   action retryPrices
+    hasAnswer = false
     refresh items
+  action retryMissing
+    hasAnswer = true
+    refresh items
+  action exportCsv
+    if not pending(csvFile)
+      send csvFile = meUsageCsv(period, time.timeZone)
+  action afterCsv
+    match csvFile
+      case some(f)
+        if f.ok
+          share(title=f.name, files=[f.path])
+        else
+          notify(t("usage.csvFailed"))
+      case none
+        notify(t("usage.csvFailed"))
   view
     MyPage(toast=toast, dismiss=hideToast)
-      if failed(billing)
+      if not shown.loaded and failed(billing)
         column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
-          text "불러오지 못했어요" color="push.t2" class=b1 testId="usage-failed"
+          text t("common.loadFailed") color="push.t2" class=b1 testId="usage-failed"
           button press=reload testId="usage-retry"
-            text "다시 시도"
-      else if not current(billing)
+            text t("common.retry")
+      else if not shown.loaded and not current(billing)
         column align-items="center" padding="40px 24px" display="flex" flex-direction="column" testId="usage-loading"
-          progress aria-label="사용량을 불러오는 중이에요"
+          progress aria-label=t("billing.usage.loading")
       else
-        if billing.hasUsage
+        if shown.hasUsage
           column margin="16px 20px 0 20px" padding="18px 16px" gap=10 background-color="push.bg2" class=radiusCard display="flex" flex-direction="column"
             row display="flex" align-items="baseline" justify-content="space-between"
-              text billing.percentText class=h1 font-size="2.125rem" line-height="2.5rem" letter-spacing=-1.02 font-variant-numeric="tabular-nums" testId="usage-percent"
-              text billing.planLine color="push.t3" class=c1 testId="usage-plan"
-            column height=6 border-radius=3 background-color="push.fill2" overflow="hidden" role="progressbar" aria-valuenow=billing.percent aria-valuemin=0 aria-valuemax=100 aria-label="이번 달 사용량" testId="usage-track"
-              column height=6 border-radius=3 background-color="push.ac" width=billing.percentText
-            text billing.amountText color="push.t3" class=c1 font-variant-numeric="tabular-nums" testId="usage-amount"
-          if billing.bots.length > 0
-            MyTitle(label="Bot별")
+              text shown.percentText class=h1 font-size="2.125rem" line-height="2.5rem" letter-spacing=-1.02 font-variant-numeric="tabular-nums" testId="usage-percent"
+              text shown.planLine color="push.t3" class=c1 testId="usage-plan"
+            column height=6 border-radius=3 background-color="push.fill2" overflow="hidden" role="progressbar" aria-valuenow=shown.percent aria-valuemin=0 aria-valuemax=100 aria-label=t("billing.usage.thisMonth") testId="usage-track"
+              column height=6 border-radius=3 background-color="push.ac" width=shown.percentText
+            text shown.amountText color="push.t3" class=c1 font-variant-numeric="tabular-nums" testId="usage-amount"
+          if shown.bots.length > 0
+            MyTitle(label=t("billing.usage.byBot"))
             MyGroup()
-              for b, i in billing.bots key=b.name
+              for b, i in shown.bots key=b.name
                 column display="flex" flex-direction="column"
                   if i > 0
                     column height=1 background-color="push.line"
@@ -228,109 +405,228 @@ component MyUsage
                     text `${b.used} · ${b.percent}` color="push.t2" class=b2 font-variant-numeric="tabular-nums"
         else
           column align-items="center" gap=8 padding="60px 24px" display="flex" flex-direction="column" testId="usage-empty"
-            text "이번 달 사용량이 없어요" class=b1 color="push.t2" text-align="center"
-            text "플랜을 시작하면 사용량이 여기에 보여요." class=b2 color="push.t3" text-align="center"
-        if billing.refill != ""
-          MyNote(text=billing.refill, testId="usage-refill")
-        if billing.topupText != ""
-          MyNote(text=billing.topupText, testId="usage-topup")
+            text t("billing.usage.empty") class=b1 color="push.t2" text-align="center"
+            text t("billing.usage.emptyBody") class=b2 color="push.t3" text-align="center"
+        if codeOn and (held or not failed(limits)) and shownLimits.limits.length > 0
+          column margin="16px 20px 0 20px" padding="18px 16px" gap=12 background-color="push.bg2" class=radiusCard display="flex" flex-direction="column" testId="usage-limits"
+            for row, i in shownLimits.limits key=row.limit
+              column gap=6 display="flex" flex-direction="column"
+                text limitLine(row) class=c1 color="push.t2" testId=`usage-limit-${i}`
+                column height=6 border-radius=3 background-color="push.fill2" overflow="hidden" role="progressbar" aria-valuenow=row.percent aria-valuemin=0 aria-valuemax=100 aria-label=row.label testId=`usage-limit-track-${i}`
+                  column height=6 border-radius=3 background-color="push.ac" width=`${row.percent}%`
+        MyTitle(label=t("usage.byPeriod"))
+        row gap=8 padding="0 20px 8px 20px" display="flex"
+          button press=pickDay padding="8px 16px" border-radius=999 background-color=(period == "day" ? "push.acSoft" : "push.fill") testId="usage-period-day"
+            text t("usage.period.day") class=b2 color=(period == "day" ? "push.acText" : "push.t2")
+          button press=pickWeek padding="8px 16px" border-radius=999 background-color=(period == "week" ? "push.acSoft" : "push.fill") testId="usage-period-week"
+            text t("usage.period.week") class=b2 color=(period == "week" ? "push.acText" : "push.t2")
+          button press=pickMonth padding="8px 16px" border-radius=999 background-color=(period == "month" ? "push.acSoft" : "push.fill") testId="usage-period-month"
+            text t("usage.period.month") class=b2 color=(period == "month" ? "push.acText" : "push.t2")
+        if held ? anyFailed : failed(usage)
+          column align-items="center" gap=12 padding="24px" display="flex" flex-direction="column"
+            text t("common.loadFailed") color="push.t2" class=b1 testId="usage-period-failed"
+            button press=retryLists testId="usage-period-retry"
+              text t("common.retry")
+        if listsReady
+          if not lists.hasUsage
+            column align-items="center" gap=8 padding="24px" display="flex" flex-direction="column" testId="usage-period-empty"
+              text t("usage.empty") class=b1 color="push.t2" text-align="center"
+          else
+            MyGroup()
+              for b, i in lists.buckets key=b.label
+                column display="flex" flex-direction="column"
+                  if i > 0
+                    column height=1 background-color="push.line"
+                  row display="flex" align-items="center" gap=12 min-height=56 padding="8px 0" box-sizing="border-box" testId=`usage-bucket-${i}`
+                    text b.label flex=1 min-width=0 class=b1 testId=`usage-bucket-${i}-label`
+                    text b.totalText color="push.t2" class=b2 font-variant-numeric="tabular-nums" white-space="nowrap" testId=`usage-bucket-${i}-total`
+            if lists.models.length > 0
+              MyTitle(label=t("usage.byModel"))
+              MyGroup()
+                for m, i in lists.models key=m.model
+                  column display="flex" flex-direction="column"
+                    if i > 0
+                      column height=1 background-color="push.line"
+                    row display="flex" align-items="center" gap=12 min-height=56 padding="16px 0" box-sizing="border-box" testId=`usage-model-${i}`
+                      column flex=1 min-width=0 gap=2 display="flex" flex-direction="column"
+                        text m.model class=b1 testId=`usage-model-${i}-name`
+                        if m.inputTokens != ""
+                          text t("usage.tokens", input=m.inputTokens, output=m.outputTokens) color="push.t3" class=c1 testId=`usage-model-${i}-tokens`
+                      text m.creditsText color="push.t2" class=b2 font-variant-numeric="tabular-nums" white-space="nowrap" testId=`usage-model-${i}-credits`
+        else if not failed(usage)
+          column align-items="center" padding="24px" display="flex" flex-direction="column" testId="usage-period-loading"
+            progress aria-label=t("billing.usage.loading")
         column padding="16px 20px 0 20px" display="flex" flex-direction="column"
-          MyCheckout(scope=scope, itemId="push.bot.credits.topup", plan=billing.plan, open=billing.open, disabled=(not billing.credits.buyable), label="크레딧 구매", testId="usage-credits", done=reload, notify=notify)
+          button press=exportCsv disabled=pending(csvFile) min-height=48 padding="8px 16px" background-color="push.fill" class=radiusCard display="flex" align-items="center" justify-content="center" testId="usage-csv"
+            text t("usage.csv") class=button color="push.t1"
+        if shown.refill != ""
+          MyNote(text=shown.refill, testId="usage-refill")
+        if shown.topupText != ""
+          MyNote(text=shown.topupText, testId="usage-topup")
+        if billing.credits.buyable
+          text keepWords(t("billing.renewLine.credits")) class=c1 color="push.t2" font-size="min(0.8125rem, 22px)" line-height="min(1.125rem, 30px)" text-align="center" padding="12px 20px 0 20px" testId="usage-credits-line"
+        column padding="16px 20px 0 20px" display="flex" flex-direction="column"
+          MyCheckout(scope=scope, itemId="push.bot.credits.topup", plan=billing.plan, open=billing.open, disabled=(not billing.credits.buyable), priceCase=topupCase, label=t("billing.buyCredits"), testId="usage-credits", done=reloadAll, notify=notify, retryProducts=retryMissing)
             column min-height=52 padding="8px 16px" gap=2 align-items="center" justify-content="center" background-color="push.fill" class=radiusCard display="flex" flex-direction="column" box-sizing="border-box"
-              text "크레딧 구매" class=button color="push.t1"
-              text billing.credits.priceText class=c1 color="push.t2" testId="usage-credits-price"
-          if billing.credits.priceUnavailable
-            button press=retryPrices align-self="center" min-height=44 padding="8px 20px" border-radius=22 background-color="push.fill" display="flex" align-items="center" justify-content="center" -exact-press-scale=0.97 testId="usage-credits-retry"
-              text "다시 시도" class=c1 font-size="0.875rem" line-height="1.5rem" font-weight=700 color="push.t1"
-        MyPurchaseTerms(terms=billing.credits.terms, testId="usage-credit-terms")
-        MyLegalLinks(testId="usage-legal")
+              text t("billing.buyCredits") class=button color="push.t1"
+              text creditsPriceText(billing.credits.priceText, items, "push.bot.credits.topup", topupCase) class=c1 color="push.t2" testId="usage-credits-price"
+        if pricesFailed
+          column align-items="center" gap=8 padding="12px 20px 0 20px" display="flex" flex-direction="column"
+            text t("billing.priceFailed") color="push.t2" class=c1 testId="usage-credits-failed"
+            button press=retryPrices min-height=44 padding="8px 20px" border-radius=22 background-color="push.fill" display="flex" align-items="center" justify-content="center" testId="usage-credits-retry"
+              text t("common.retry") class=c1 font-size="0.875rem" line-height="1.5rem" font-weight=700 color="push.t1"
+        row flex-wrap="wrap" column-gap=16 row-gap=0 padding="12px 24px 0 24px" display="flex"
+          button press=openNotice("credits") appearance="none" min-height=44 padding=0 background-color="transparent" display="flex" align-items="center" testId="usage-info-credits"
+            text t("billing.info.credits") class=c1 color="push.t2" text-decoration-line="underline"
+          button press=openNotice("termsOfService") appearance="none" min-height=44 padding=0 background-color="transparent" display="flex" align-items="center" testId="usage-info-terms"
+            text t("billing.terms") class=c1 color="push.t2" text-decoration-line="underline"
+          button press=openNotice("paidTerms") appearance="none" min-height=44 padding=0 background-color="transparent" display="flex" align-items="center" testId="usage-info-paid"
+            text t("my.paidTerms") class=c1 color="push.t2" text-decoration-line="underline"
+          button press=openNotice("privacyPolicy") appearance="none" min-height=44 padding=0 background-color="transparent" display="flex" align-items="center" testId="usage-info-privacy"
+            text t("my.privacy") class=c1 color="push.t2" text-decoration-line="underline"
+        NoticeSheet(dialogId=`usage-notice-${scope}`, testId="usage-info", title=noticeTitle, lines=noticeLines, docKind=noticeDoc, openSeq=noticeSeq, close=closeNotice)
 
-fn cardAt(plans: MyPlans, i: number): MyPlanCard = match plans.cards.at(i) { case some(c) => c, case none => MyPlanCard(key="", priceText="", priceUnavailable=false, badge="", current=false, buyable=false, itemId="", features=[]) }
+fn cardAt(plans: MyPlans, i: number): MyPlanCard = match plans.cards.at(i) { case some(c) => c, case none => MyPlanCard(key="", priceText="", priceUnavailable=false, badge="", current=false, buyable=false, itemId="", features=[], modelNote="", modelNoteAfter=-1) }
 
 component MyPlanCardView
   props
+    codeOn: bool
     p: MyPlanCard
+    priceText: string
   view
     column padding="14.5px" gap=8 background-color=(p.current ? "push.acSoft" : "push.bg2") class=radiusCard display="flex" flex-direction="column" border-width=1.5 border-style="solid" border-color=(p.current ? "push.ac" : "transparent") testId=`plan-card-${p.key}`
-      row display="flex" align-items="center" gap=8
-        text p.key class=h3 color="push.t1"
-        if p.badge != ""
-          text p.badge color="push.acText" background-color="push.acSoft" class=c1 padding="2px 8px" border-radius=999 font-weight=700 testId=`plan-badge-${p.key}`
-        text p.priceText flex=1 text-align="right" font-weight=700 class=b2 color=(p.priceUnavailable ? "push.t3" : "push.t1") testId=`plan-price-${p.key}`
+      if p.badge != ""
+        text keepWords(p.badge) color="push.acText" background-color="push.acSoft" class=c1 padding="2px 8px" border-radius=999 font-weight=700 align-self="flex-start" testId=`plan-badge-${p.key}`
+      row display="flex" flex-wrap="wrap" align-items="center" gap=8
+        text p.key class=h3 color="push.t1" testId=`plan-name-${p.key}`
+        text keepWords(priceText) flex-grow=1 flex-shrink=1 flex-basis="auto" min-width=0 text-align="right" font-weight=700 class=b2 color="push.t1" testId=`plan-price-${p.key}`
       column gap=4 display="flex" flex-direction="column"
-        for f in p.features key=f
+        for f, i in p.features.filter(f => codeOn or f != t("billing.features.code")) key=f
           row display="flex" align-items="center" gap=8
             image "symbol:checkmark" color="push.t1" font-size="0.875rem"
-            text f color="push.t2" class=c1
+            text keepWords(f) color="push.t2" class=c1
+          if i == p.modelNoteAfter and p.modelNote != ""
+            text keepWords(p.modelNote) color="push.t3" class=c2 testId=`plan-model-note-${p.key}`
 
 component MyPlan
   props
+    termsAgreed: option<string>
+    codeOn: bool
     scope: string
     back: action
+  resource links = legalLinks(termsAgreed) as shape LegalLinks else empty()
   state toast = ""
+  state notice = ""
+  state noticeSeq = 0
   action notify(message: string)
     toast = message
   action hideToast
     toast = ""
+  action openNotice(kind: string)
+    if legalUrl(links, kind) != ""
+      openURL(legalUrl(links, kind))
+    else
+      notice = kind
+      noticeSeq = noticeSeq + 1
+      showModal(`plan-notice-${scope}`)
+  action closeNotice
+    close(`plan-notice-${scope}`)
   resource items = getDetails(itemIds=["push.bot.ultra.monthly", "push.bot.pro.monthly", "push.bot.credits.topup"]) as shape ItemDetails[] else empty()
-  resource plans = mePlans(priceOf(items, "push.bot.ultra.monthly"), priceOf(items, "push.bot.pro.monthly"), priceOf(items, "push.bot.credits.topup"), titleOf(items, "push.bot.credits.topup")) when current(items) or failed(items) as shape MyPlans else empty()
+  resource plans = mePlans() as shape MyPlans else empty()
+  resource store = purchasesStatus() as shape PurchasesStatus else empty()
+  state hasAnswer = false
+  derive web = store.store == "none"
+  derive currentItems = current(items)
+  derive failedItems = failed(items)
+  derive ultraCase = priceCase(items, "push.bot.ultra.monthly", currentItems, failedItems, hasAnswer, web)
+  derive proCase = priceCase(items, "push.bot.pro.monthly", currentItems, failedItems, hasAnswer, web)
+  derive topupCase = priceCase(items, "push.bot.credits.topup", currentItems, failedItems, hasAnswer, web)
+  derive pricesFailed = not web and failedItems
+  derive anyBuyable = cardAt(plans, 0).buyable or cardAt(plans, 1).buyable or cardAt(plans, 2).buyable
+  derive noticeTitle = notice == "subscription" ? t("billing.info.subscription") : notice == "credits" ? t("billing.info.credits") : notice == "termsOfService" ? t("billing.terms") : notice == "paidTerms" ? t("my.paidTerms") : notice == "privacyPolicy" ? t("my.privacy") : ""
+  derive noticeLines = notice == "subscription" ? plans.subscriptionTerms : notice == "credits" ? plans.credits.terms.concat([t("billing.refundNotice")]) : []
+  derive noticeDoc = notice == "termsOfService" or notice == "paidTerms" or notice == "privacyPolicy" ? notice : ""
+  task answered when currentItems key=currentItems
+    change(markPriceAnswer)
+  action markPriceAnswer
+    hasAnswer = true
   action reload
     refresh plans
   action retryPrices
+    hasAnswer = false
+    refresh items
+  action retryMissing
+    hasAnswer = true
     refresh items
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1"
       if toast != ""
         Toast(message=toast, dismiss=hideToast, seq=0)
-      scroll flex=1 min-height=0
-        column padding="0 0 24px 0" display="flex" flex-direction="column"
-          if failed(plans)
+      scroll hatch="edge-ground" flex=1 min-height=0 class=headerEdge
+        column padding="0 0 24px 0" display="flex" flex-direction="column" testId="plan-page"
+          if not plans.loaded and failed(plans)
             column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
-              text "불러오지 못했어요" color="push.t2" class=b1 testId="plan-failed"
+              text keepWords(t("common.loadFailed")) color="push.t2" class=b1 testId="plan-failed"
               button press=reload testId="plan-retry"
-                text "다시 시도"
-          else if not current(plans)
+                text keepWords(t("common.retry"))
+          else if not plans.loaded and not current(plans)
             column align-items="center" padding="40px 24px" display="flex" flex-direction="column" testId="plan-loading"
-              progress aria-label="플랜을 불러오는 중이에요"
+              progress aria-label=t("billing.plan.loading")
           else if plans.plan != ""
-            text plans.header class=h2 text-align="center" white-space="pre-line" padding="10px 24px 16px 24px" testId="plan-header"
+            text keepWords(plans.header) class=h2 font-size="min(1.25rem, 40px)" line-height="min(1.75rem, 56px)" align-self="center" text-align="center" white-space="pre-line" padding="10px 24px 16px 24px" testId="plan-header"
             column padding="0 20px" gap=8 display="flex" flex-direction="column"
-              MyCheckout(scope=scope, itemId=cardAt(plans, 0).itemId, plan=plans.plan, open=plans.open, disabled=(not cardAt(plans, 0).buyable), label=cardAt(plans, 0).key, testId=`plan-${cardAt(plans, 0).key}`, done=reload, notify=notify)
-                MyPlanCardView(p=cardAt(plans, 0))
-              MyCheckout(scope=scope, itemId=cardAt(plans, 1).itemId, plan=plans.plan, open=plans.open, disabled=(not cardAt(plans, 1).buyable), label=cardAt(plans, 1).key, testId=`plan-${cardAt(plans, 1).key}`, done=reload, notify=notify)
-                MyPlanCardView(p=cardAt(plans, 1))
-              MyCheckout(scope=scope, itemId=cardAt(plans, 2).itemId, plan=plans.plan, open=plans.open, disabled=(not cardAt(plans, 2).buyable), label=cardAt(plans, 2).key, testId=`plan-${cardAt(plans, 2).key}`, done=reload, notify=notify)
-                MyPlanCardView(p=cardAt(plans, 2))
-            if plans.cards.filter(c => c.priceUnavailable).length > 0 or plans.credits.priceUnavailable
-              button press=retryPrices align-self="center" min-height=44 margin-top=12 padding="8px 20px" border-radius=22 background-color="push.fill" display="flex" align-items="center" justify-content="center" -exact-press-scale=0.97 testId="plan-price-retry"
-                text "다시 시도" class=c1 font-size="0.875rem" line-height="1.5rem" font-weight=700 color="push.t1"
+              MyCheckout(scope=scope, itemId=cardAt(plans, 0).itemId, plan=plans.plan, open=plans.open, disabled=(not cardAt(plans, 0).buyable), priceCase=ultraCase, label=cardAt(plans, 0).key, testId=`plan-${cardAt(plans, 0).key}`, done=reload, notify=notify, retryProducts=retryMissing)
+                MyPlanCardView(codeOn=codeOn, p=cardAt(plans, 0), priceText=planPriceText(cardAt(plans, 0).priceText, items, cardAt(plans, 0).itemId, ultraCase))
+              MyCheckout(scope=scope, itemId=cardAt(plans, 1).itemId, plan=plans.plan, open=plans.open, disabled=(not cardAt(plans, 1).buyable), priceCase=proCase, label=cardAt(plans, 1).key, testId=`plan-${cardAt(plans, 1).key}`, done=reload, notify=notify, retryProducts=retryMissing)
+                MyPlanCardView(codeOn=codeOn, p=cardAt(plans, 1), priceText=planPriceText(cardAt(plans, 1).priceText, items, cardAt(plans, 1).itemId, proCase))
+              MyCheckout(scope=scope, itemId=cardAt(plans, 2).itemId, plan=plans.plan, open=plans.open, disabled=(not cardAt(plans, 2).buyable), priceCase="fallback", label=cardAt(plans, 2).key, testId=`plan-${cardAt(plans, 2).key}`, done=reload, notify=notify, retryProducts=retryMissing)
+                MyPlanCardView(codeOn=codeOn, p=cardAt(plans, 2), priceText=planPriceText(cardAt(plans, 2).priceText, items, cardAt(plans, 2).itemId, "fallback"))
+            if pricesFailed
+              column align-items="center" gap=8 padding="12px 20px 0 20px" display="flex" flex-direction="column"
+                text keepWords(t("billing.priceFailed")) color="push.t2" class=c1 testId="plan-price-failed"
+                button press=retryPrices min-height=44 padding="8px 20px" border-radius=22 background-color="push.fill" display="flex" align-items="center" justify-content="center" testId="plan-price-retry"
+                  text keepWords(t("common.retry")) class=c1 font-size="0.875rem" line-height="1.5rem" font-weight=700 color="push.t1"
+            if plans.credits.buyable
+              text keepWords(t("billing.renewLine.credits")) class=c1 color="push.t2" font-size="min(0.8125rem, 22px)" line-height="min(1.125rem, 30px)" text-align="center" padding="12px 20px 0 20px" testId="plan-credits-line"
             column margin="12px 20px 0 20px" display="flex" flex-direction="column"
-              MyCheckout(scope=scope, itemId="push.bot.credits.topup", plan=plans.plan, open=plans.open, disabled=(not plans.credits.buyable), label="크레딧 구매", testId="plan-credits", done=reload, notify=notify)
-                row min-height=56 padding="0 16px" gap=12 align-items="center" background-color="push.bg2" class=radiusCard display="flex"
-                  text "크레딧 구매" flex=1 class=b2 font-weight=700 color="push.t1"
-                  text plans.credits.priceText class=c1 color=(plans.credits.priceUnavailable ? "push.t3" : "push.t2") testId="plan-credits-price"
+              MyCheckout(scope=scope, itemId="push.bot.credits.topup", plan=plans.plan, open=plans.open, disabled=(not plans.credits.buyable), priceCase=topupCase, label=t("billing.buyCredits"), testId="plan-credits", done=reload, notify=notify, retryProducts=retryMissing)
+                row min-height=56 flex-wrap="wrap" row-gap=4 padding="8px 16px" box-sizing="border-box" gap=12 align-items="center" background-color="push.bg2" class=radiusCard display="flex"
+                  text keepWords(t("billing.buyCredits")) flex=1 min-width=120 class=b2 font-weight=700 color="push.t1" aria-label=t("billing.buyCredits") testId="plan-credits-label"
+                  text keepWords(creditsPriceText(plans.credits.priceText, items, "push.bot.credits.topup", topupCase)) class=c1 color="push.t2" min-width=0 testId="plan-credits-price"
                   Chevron(size=18, color="push.t3")
             if plans.noticeTitle != ""
               column margin="24px 20px 0 20px" gap=4 display="flex" flex-direction="column" testId="plan-notice"
-                text plans.noticeTitle class=b1 font-weight=700 testId="plan-notice-title"
-                text plans.noticeBody color="push.t2" class=b2 testId="plan-notice-body"
+                text keepWords(plans.noticeTitle) class=b1 font-weight=700 testId="plan-notice-title"
+                text keepWords(plans.noticeBody) color="push.t2" class=b2 testId="plan-notice-body"
                 if plans.manageUrl != ""
                   link href=plans.manageUrl testId="plan-manage"
-                    text "구독 관리 열기" color="push.acText" class=b2 font-weight=700
-            if plans.subscriptionTerms.length > 0
-              MyPurchaseTerms(terms=plans.subscriptionTerms, testId="plan-subscription-terms")
-            MyPurchaseTerms(terms=plans.credits.terms, testId="plan-credit-terms")
-            MyLegalLinks(testId="plan-legal")
+                    text keepWords(t("billing.manageSubscription")) color="push.acText" class=b2 font-weight=700
+            row flex-wrap="wrap" column-gap=16 row-gap=0 padding="12px 24px 0 24px" display="flex"
+              button press=openNotice("subscription") appearance="none" min-height=44 padding=0 background-color="transparent" display="flex" align-items="center" testId="plan-info-subscription"
+                text keepWords(t("billing.info.subscription")) class=c1 color="push.t2" text-decoration-line="underline"
+              button press=openNotice("credits") appearance="none" min-height=44 padding=0 background-color="transparent" display="flex" align-items="center" testId="plan-info-credits"
+                text keepWords(t("billing.info.credits")) class=c1 color="push.t2" text-decoration-line="underline"
+              button press=openNotice("termsOfService") appearance="none" min-height=44 padding=0 background-color="transparent" display="flex" align-items="center" testId="plan-info-terms"
+                text keepWords(t("billing.terms")) class=c1 color="push.t2" text-decoration-line="underline"
+              button press=openNotice("paidTerms") appearance="none" min-height=44 padding=0 background-color="transparent" display="flex" align-items="center" testId="plan-info-paid"
+                text keepWords(t("my.paidTerms")) class=c1 color="push.t2" text-decoration-line="underline"
+              button press=openNotice("privacyPolicy") appearance="none" min-height=44 padding=0 background-color="transparent" display="flex" align-items="center" testId="plan-info-privacy"
+                text keepWords(t("my.privacy")) class=c1 color="push.t2" text-decoration-line="underline"
             column margin="12px 20px 0 20px" display="flex" flex-direction="column"
-              MyCheckout(scope=scope, itemId="", plan=plans.plan, open=true, disabled=false, label="구매 항목 복원", testId="plan-restore", done=reload, notify=notify)
+              MyCheckout(scope=scope, itemId="", plan=plans.plan, open=true, disabled=false, priceCase="store", label=t("billing.restore"), testId="plan-restore", done=reload, notify=notify, retryProducts=retryMissing)
                 row min-height=44 padding="0 16px" align-items="center" justify-content="center" display="flex"
-                  text "구매 항목 복원" class=b2 color="push.t2"
+                  text keepWords(t("billing.restore")) class=b2 color="push.t2"
       if plans.footer == "upgrade"
         column padding="14px 16px 6px 16px" display="flex" flex-direction="column"
-          MyCheckout(scope=scope, itemId="push.bot.ultra.monthly", plan=plans.plan, open=plans.open, disabled=(not cardAt(plans, 0).buyable), label="ULTRA로 업그레이드", testId="plan-upgrade", done=reload, notify=notify)
-            row min-height=52 padding="0 16px" align-items="center" justify-content="center" background-color="push.ac" class=radiusCard display="flex"
-              text "ULTRA로 업그레이드" class=button color="push.onFill"
+          text keepWords(t("billing.renewLine.subscription")) class=c1 color="push.t2" font-size="min(0.8125rem, 22px)" line-height="min(1.125rem, 30px)" text-align="center" padding="0 0 8px 0" testId="plan-renew-line"
+          MyCheckout(scope=scope, itemId="push.bot.ultra.monthly", plan=plans.plan, open=plans.open, disabled=(not cardAt(plans, 0).buyable), priceCase=ultraCase, label=t("billing.upgradeUltra"), testId="plan-upgrade", done=reload, notify=notify, retryProducts=retryMissing)
+            row min-height=52 padding="8px 16px" box-sizing="border-box" align-items="center" justify-content="center" background-color="push.ac" class=radiusCard display="flex"
+              text keepWords(t("billing.upgradeUltra")) class=button color="push.onFill" flex=1 min-width=0 text-align="center" aria-label=t("billing.upgradeUltra") testId="plan-upgrade-label"
+      else if anyBuyable
+        column padding="14px 16px 6px 16px" display="flex" flex-direction="column"
+          text keepWords(t("billing.renewLine.subscription")) class=c1 color="push.t2" font-size="min(0.8125rem, 22px)" line-height="min(1.125rem, 30px)" text-align="center" testId="plan-renew-line"
       else if plans.footer == "ultraActive"
         column padding="14px 16px 6px 16px" display="flex" flex-direction="column"
           row min-height=52 padding="0 16px" align-items="center" justify-content="center" background-color="push.ac" class=radiusCard display="flex" opacity=0.4 aria-disabled=true testId="plan-ultra-active"
-            text "지금 ULTRA를 쓰고 있어요" class=button color="push.onFill"
+            text keepWords(t("billing.ultraActive")) class=button color="push.onFill"
+      NoticeSheet(dialogId=`plan-notice-${scope}`, testId="plan-info", title=noticeTitle, lines=noticeLines, docKind=noticeDoc, openSeq=noticeSeq, close=closeNotice)

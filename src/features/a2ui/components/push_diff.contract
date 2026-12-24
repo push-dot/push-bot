@@ -26,11 +26,11 @@ component A2uiPushDiff
             if diff.title != ""
               A2uiTitle(text=diff.title, testId=`a2ui-${id}-title`)
           if previewTall
-            button press=openPreview aria-label="크게 보기" width=44 height=44 display="flex" align-items="center" justify-content="center" testId=`a2ui-${id}-open`
+            button press=openPreview aria-label=t("a2ui.expand") width=44 height=44 display="flex" align-items="center" justify-content="center" testId=`a2ui-${id}-open`
               image "symbol:open-app" color="push.t2" font-size=18 aria-hidden=true
       CappedBody(maxHeight=240, testId=`a2ui-${id}-body`, onTall=setPreviewTall)
         column overflow="hidden" class=radiusSm
           for line, i in diff.lines key=i
             DiffLineRow(sign=line.sign, text=line.text, testId=`a2ui-${id}-line-${i}`, monospace=false)
       for p in diff.review key="review"
-        A2uiPushLink(label="전체 보기", press=press(p), testId=`a2ui-${id}-review`)
+        A2uiPushLink(label=t("a2ui.seeAll"), press=press(p), testId=`a2ui-${id}-review`)

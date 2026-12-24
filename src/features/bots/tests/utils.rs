@@ -112,7 +112,7 @@ fn an_expired_outcome_is_not_a_failure() {
 
 #[test]
 fn a_working_bot_shows_its_label_a_waiting_bot_its_card_a_failed_idle_bot_the_failure_line() {
-    let line = |b: Bot| bot_row(&b, &now()).line;
+    let line = |b: Bot| bot_row("ko", &b, &now()).line;
     assert_eq!(line(bot(|b| b.activity = working("공고 읽는 중"))), keep_hangul_words("공고 읽는 중"));
     assert_eq!(
         line(bot(|b| b.activity = waiting("이력서를 바꿀까요?"))),
@@ -128,15 +128,16 @@ fn a_working_bot_shows_its_label_a_waiting_bot_its_card_a_failed_idle_bot_the_fa
 #[test]
 fn accessibility_label_speaks_name_state_line_and_time() {
     assert_eq!(
-        bot_row(&bot(|b| b.unread = true), &now()).a11y,
+        bot_row("ko", &bot(|b| b.unread = true), &now()).a11y,
         "토스 Bot, 완료, 안 읽음, 서류 마감이 내일이에요, 30분 전"
     );
 }
 
 #[test]
 fn company_rows_carry_their_palette_and_the_push_bot_follows_the_theme() {
-    assert_eq!(bot_row(&bot(|_| {}), &now()).palette.body, "#8B6FE8");
+    assert_eq!(bot_row("ko", &bot(|_| {}), &now()).palette.body, "#8B6FE8");
     let push = bot_row(
+        "ko",
         &bot(|b| {
             b.kind = BotKind::Push;
             b.color = None;
@@ -155,7 +156,7 @@ fn an_unknown_color_falls_back_to_gray() {
 
 #[test]
 fn relative_up_to_a_day_then_yesterday_then_dates() {
-    let at = |iso: &str| row_time(&KST.parse(iso).unwrap(), &now());
+    let at = |iso: &str| row_time("ko", &KST.parse(iso).unwrap(), &now());
     assert_eq!(at("2026-12-03T11:59:40"), "방금");
     assert_eq!(at("2026-12-03T11:10:00"), "50분 전");
     assert_eq!(at("2026-12-03T05:00:00"), "7시간 전");
@@ -193,7 +194,7 @@ fn the_push_bot_is_the_hero_and_companies_keep_server_order() {
         ],
         KST,
     );
-    let view = home_view(&bots, &now());
+    let view = home_view("ko", &bots, &now());
     assert_eq!(view.push.unwrap().id, "p");
     assert_eq!(view.companies.iter().map(|r| r.id.as_str()).collect::<Vec<_>>(), ["a", "b"]);
 }
@@ -228,16 +229,20 @@ fn posting_meta_joins_deadline_career_and_location() {
         location: location.map(str::to_string),
     };
     assert_eq!(
-        posting_meta(&facts(Some(KST.date(2026, 12, 25)), 0.0, Some(0.0), None), false),
+        posting_meta("ko", &facts(Some(KST.date(2026, 12, 25)), 0.0, Some(0.0), None), false),
         "마감 12월 25일 · 신입 가능"
     );
-    assert_eq!(posting_meta(&facts(None, 3.0, Some(5.0), Some("서울")), true), "상시 채용 · 경력 3–5년 · 서울");
-    assert_eq!(posting_meta(&facts(None, 2.0, None, None), false), "상시 채용 · 경력 2년 이상");
+    assert_eq!(
+        posting_meta("ko", &facts(None, 3.0, Some(5.0), Some("서울")), true),
+        "상시 채용 · 경력 3–5년 · 서울"
+    );
+    assert_eq!(posting_meta("ko", &facts(None, 2.0, None, None), false), "상시 채용 · 경력 2년 이상");
 }
 
 #[test]
 fn a_found_link_becomes_a_posting_row_with_its_host_anything_else_is_not_a_posting() {
     let found = link_result(
+        "ko",
         &LinkPreview::Found {
             posting_id: "p".into(),
             company: "토스".into(),
@@ -261,7 +266,7 @@ fn a_found_link_becomes_a_posting_row_with_its_host_anything_else_is_not_a_posti
             host: "toss.im".into(),
         })
     );
-    assert_eq!(link_result(&LinkPreview::NotAPosting, KST), LinkResult::NotAPosting);
+    assert_eq!(link_result("ko", &LinkPreview::NotAPosting, KST), LinkResult::NotAPosting);
     let wire = PostingWire {
         id: "p".into(),
         company: "토스".into(),
@@ -270,7 +275,7 @@ fn a_found_link_becomes_a_posting_row_with_its_host_anything_else_is_not_a_posti
         career_min: 1.0,
         career_max: Some(3.0),
     };
-    assert_eq!(posting_row(&wire, KST).meta, "마감 12월 25일 · 경력 1–3년");
+    assert_eq!(posting_row("ko", &wire, KST).meta, "마감 12월 25일 · 경력 1–3년");
 }
 
 #[test]
@@ -280,12 +285,15 @@ fn the_limit_view_marks_the_current_plan_and_says_unlimited() {
         pro: 10.0,
         ultra: None,
     };
-    let copy = limit_copy(&BotLimit {
-        plan: "PRO".into(),
-        max: Some(10.0),
-        used: 10.0,
-        table,
-    });
+    let copy = limit_copy(
+        "ko",
+        &BotLimit {
+            plan: "PRO".into(),
+            max: Some(10.0),
+            used: 10.0,
+            table,
+        },
+    );
     assert_eq!(copy.title, keep_hangul_words("Bot을 10개까지 만들 수 있어요"));
     let row = |plan: &str, value: &str, current| LimitRow {
         plan: plan.into(),
@@ -293,12 +301,15 @@ fn the_limit_view_marks_the_current_plan_and_says_unlimited() {
         current,
     };
     assert_eq!(copy.rows, [row("FREE", "3개", false), row("PRO", "10개", true), row("ULTRA", "무제한", false)]);
-    let unlimited = limit_copy(&BotLimit {
-        plan: "ULTRA".into(),
-        max: None,
-        used: 1.0,
-        table,
-    });
+    let unlimited = limit_copy(
+        "ko",
+        &BotLimit {
+            plan: "ULTRA".into(),
+            max: None,
+            used: 1.0,
+            table,
+        },
+    );
     assert_eq!(unlimited.title, keep_hangul_words("Bot을 무제한으로 만들 수 있어요"));
 }
 
@@ -322,7 +333,7 @@ fn ids(groups: &[Vec<ProfileRow>]) -> Vec<Vec<ProfileRowId>> {
 fn a_company_bot_lists_facts_documents_preferences_and_delete() {
     use ProfileRowId::*;
     assert_eq!(
-        ids(&profile_groups(&base())),
+        ids(&profile_groups("ko", &base())),
         [vec![Posting, Fit], vec![Materials, Allowed], vec![Color, Notify], vec![Delete]]
     );
 }
@@ -339,7 +350,7 @@ fn the_push_bot_has_companies_instead_of_color_and_delete() {
         company_count: 3.0,
         ..base()
     };
-    assert_eq!(ids(&profile_groups(&push)), [vec![Companies], vec![Notify]]);
+    assert_eq!(ids(&profile_groups("ko", &push)), [vec![Companies], vec![Notify]]);
 }
 
 #[test]
@@ -351,17 +362,17 @@ fn rows_the_server_cannot_fill_yet_are_left_out() {
         allowed_count: 0.0,
         ..base()
     };
-    assert_eq!(ids(&profile_groups(&sparse)), [vec![Posting], vec![Color, Notify], vec![Delete]]);
+    assert_eq!(ids(&profile_groups("ko", &sparse)), [vec![Posting], vec![Color, Notify], vec![Delete]]);
 }
 
 #[test]
 fn values_read_like_fo_mobile() {
-    let rows: Vec<ProfileRow> = profile_groups(&base()).into_iter().flatten().collect();
+    let rows: Vec<ProfileRow> = profile_groups("ko", &base()).into_iter().flatten().collect();
     let value = |id| rows.iter().find(|r| r.id == id).unwrap().value.clone();
     assert_eq!(value(ProfileRowId::Posting), "12월 25일 마감");
     assert_eq!(value(ProfileRowId::Materials), "4개");
     assert_eq!(value(ProfileRowId::Allowed), "2곳");
-    assert_eq!(deadline_value(None), "상시 채용");
+    assert_eq!(deadline_value("ko", None), "상시 채용");
 }
 
 fn detail(edit: impl FnOnce(&mut c::BotDetail)) -> c::BotDetail {
@@ -395,6 +406,7 @@ fn allowed_sites_carry_their_date_line_and_kind() {
         kind: kind.into(),
     };
     let profile = to_profile(
+        "ko",
         &detail(|d| {
             d.allowed_sites = Some(vec![
                 site("s1", "toss.im", "2026-12-02T09:00:00", "company"),
@@ -417,13 +429,13 @@ fn allowed_sites_carry_their_date_line_and_kind() {
 
 #[test]
 fn missing_counts_stay_null_until_the_server_sends_them() {
-    let profile = to_profile(&detail(|_| {}), KST).unwrap();
+    let profile = to_profile("ko", &detail(|_| {}), KST).unwrap();
     assert_eq!((profile.material_count, profile.allowed_sites), (None, None));
 }
 
 #[test]
 fn an_unreadable_bot_gives_no_profile() {
-    assert_eq!(to_profile(&detail(|d| d.bot.last_activity_at = "x".into()), KST), None);
+    assert_eq!(to_profile("ko", &detail(|d| d.bot.last_activity_at = "x".into()), KST), None);
 }
 
 #[test]
@@ -448,8 +460,9 @@ fn company_names_are_unique_and_skip_the_push_bot() {
 }
 
 fn shown_home() -> HomeShown {
-    let unread = bot_row(&bot(|b| b.unread = true), &now());
+    let unread = bot_row("ko", &bot(|b| b.unread = true), &now());
     let push = bot_row(
+        "ko",
         &bot(|b| {
             b.id = "p".into();
             b.kind = BotKind::Push;
@@ -458,6 +471,7 @@ fn shown_home() -> HomeShown {
         &now(),
     );
     let other = bot_row(
+        "ko",
         &bot(|b| {
             b.id = "b2".into();
             b.display_name = "당근".into();
@@ -533,7 +547,7 @@ fn a_write_shows_on_the_profile_before_its_reply() {
     );
     assert_eq!((edited.muted, edited.color_name.as_str(), edited.palette.body), (true, "blue", "#3B82F6"));
     assert_eq!(without_site(&profile, "a.io").sites, [Site { host: "toss.im".into() }]);
-    assert_eq!(color_a11y(0), "색 1");
+    assert_eq!(color_a11y("ko", 0), "색 1");
 }
 
 mod errors {
@@ -561,9 +575,9 @@ mod errors {
     #[test]
     fn a_limit_error_names_the_plan_and_count_when_the_server_sends_them() {
         let named = failure(403, "BOT_LIMIT", Some(json!({ "plan": "FREE", "limit": 3 })));
-        assert_eq!(bot_error_copy(Some(&named)).body, "FREE에서는 회사 Bot을 3개까지 만들 수 있어요.");
+        assert_eq!(bot_error_copy("ko", Some(&named)).body, "FREE에서는 회사 Bot을 3개까지 만들 수 있어요.");
         assert_eq!(
-            bot_error_copy(Some(&failure(403, "BOT_LIMIT", None))).body,
+            bot_error_copy("ko", Some(&failure(403, "BOT_LIMIT", None))).body,
             "플랜에서 만들 수 있는 회사 Bot 수에 도달했어요."
         );
     }
@@ -577,13 +591,13 @@ mod errors {
             body: body.into(),
         };
         assert_eq!(
-            bot_reply_of(Some(&failure(409, "REVISION_CONFLICT", None))),
+            bot_reply_of("ko", Some(&failure(409, "REVISION_CONFLICT", None))),
             reply("REVISION_CONFLICT", "다시 열어 주세요", "다른 곳에서 먼저 바뀌었어요.")
         );
         let plain = |code: &str| reply(code, "처리하지 못했어요", "잠시 뒤에 다시 해 주세요.");
-        assert_eq!(bot_reply_of(Some(&network_failure("offline"))), plain("NETWORK_ERROR"));
-        assert_eq!(bot_reply_of(Some(&failure(403, "CONSENT_REQUIRED", None))), plain("CONSENT_REQUIRED"));
-        assert_eq!(bot_reply_of(None), plain("UNKNOWN"));
+        assert_eq!(bot_reply_of("ko", Some(&network_failure("offline"))), plain("NETWORK_ERROR"));
+        assert_eq!(bot_reply_of("ko", Some(&failure(403, "CONSENT_REQUIRED", None))), plain("CONSENT_REQUIRED"));
+        assert_eq!(bot_reply_of("ko", None), plain("UNKNOWN"));
     }
 }
 
@@ -594,8 +608,20 @@ mod notifications {
     #[test]
     fn time_labels() {
         let now = KST.parse("2026-12-03T15:00:00").unwrap();
-        assert_eq!(time_label("2026-12-03T09:05:00", &now), "오전 9:05");
-        assert_eq!(time_label("2026-12-02T09:05:00", &now), "어제");
-        assert_eq!(time_label("2026-11-20T09:05:00", &now), "11월 20일");
+        assert_eq!(time_label("ko", "2026-12-03T09:05:00", &now), "오전 9:05");
+        assert_eq!(time_label("ko", "2026-12-02T09:05:00", &now), "어제");
+        assert_eq!(time_label("ko", "2026-11-20T09:05:00", &now), "11월 20일");
     }
+}
+
+#[test]
+fn english_bot_labels_come_from_the_catalog() {
+    assert_eq!(row_time("en", &KST.parse("2026-12-03T11:10:00").unwrap(), &now()), "50m ago");
+    assert_eq!(row_time("en", &KST.parse("2026-12-02T01:00:00").unwrap(), &now()), "Yesterday");
+    let push = bot(|b| {
+        b.kind = BotKind::Push;
+        b.color = None;
+        b.display_name = "Push Bot".into();
+    });
+    assert_eq!(bot_row("en", &push, &now()).a11y, "Push Bot, Idle");
 }

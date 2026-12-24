@@ -24,7 +24,7 @@ component A2uiTitle
     text: string
     testId: string
   view
-    text text class=h3 color="push.t1" testId=testId
+    text text class=h3 color="push.t1" white-space="pre-wrap" testId=testId
 
 component A2uiCaption
   props

@@ -2,7 +2,8 @@ use url::Url;
 
 use super::doc_body::{DocBody, ProfileCareer, ProfileProject};
 use super::doc_copy::delete_doc_body;
-use crate::features::materials::constants::{JOB_LABELS, JOINER, NEWCOMER};
+use crate::features::materials::constants::JOINER;
+use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::names::display_name;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -38,14 +39,31 @@ pub struct DocView {
     pub is_copy: bool,
 }
 
-pub fn job_tenure_line(category: Option<&str>, years: Option<f64>) -> String {
-    let job = JOB_LABELS.iter().find(|(key, _)| Some(*key) == category).map_or("", |(_, label)| *label);
+fn job_label(language: &str, category: Option<&str>) -> String {
+    match category {
+        Some("dev") => catalog_text(language, "materials.job.dev", &[]),
+        Some("data") => catalog_text(language, "materials.job.data", &[]),
+        Some("design") => catalog_text(language, "materials.job.design", &[]),
+        Some("plan") => catalog_text(language, "materials.job.plan", &[]),
+        Some("marketing") => catalog_text(language, "materials.job.marketing", &[]),
+        Some("sales") => catalog_text(language, "materials.job.sales", &[]),
+        Some("hr") => catalog_text(language, "materials.job.hr", &[]),
+        Some("ops") => catalog_text(language, "materials.job.ops", &[]),
+        _ => String::new(),
+    }
+}
+
+pub fn job_tenure_line(language: &str, category: Option<&str>, years: Option<f64>) -> String {
+    let job = job_label(language, category);
     let tenure = match years {
         None => String::new(),
-        Some(y) if y <= 0.0 => NEWCOMER.into(),
-        Some(y) => format!("{y}년차"),
+        Some(y) if y <= 0.0 => catalog_text(language, "materials.career.newcomer", &[]),
+        Some(y) => {
+            let years = y.to_string();
+            catalog_text(language, "materials.job.tenure", &[("years", &years)])
+        }
     };
-    [job.to_string(), tenure].into_iter().filter(|p| !p.is_empty()).collect::<Vec<_>>().join(JOINER)
+    [job, tenure].into_iter().filter(|p| !p.is_empty()).collect::<Vec<_>>().join(JOINER)
 }
 
 pub fn avatar_src(url: Option<&str>, api_base: &str) -> String {
@@ -65,20 +83,21 @@ pub fn missing_doc(kind: &str, id: &str) -> DocView {
     }
 }
 
-pub fn file_view(id: &str, file_name: &str) -> DocView {
+pub fn file_view(language: &str, id: &str, file_name: &str) -> DocView {
     DocView {
         found: true,
         kind: "file".into(),
         id: id.into(),
         title: display_name(file_name).into(),
         file_name: file_name.into(),
-        delete_body: delete_doc_body(file_name),
+        delete_body: delete_doc_body(language, file_name),
         ..DocView::default()
     }
 }
 
 #[allow(clippy::too_many_arguments)]
 pub fn document_view(
+    language: &str,
     id: &str,
     title: &str,
     has_posting: bool,
@@ -95,7 +114,7 @@ pub fn document_view(
         id: id.into(),
         title: title.into(),
         file_name: title.into(),
-        delete_body: delete_doc_body(title),
+        delete_body: delete_doc_body(language, title),
         has_posting,
         posting_app: posting.map(|p| p.app.clone()).unwrap_or_default(),
         posting_web: posting.map(|p| p.web.clone()).unwrap_or_default(),
@@ -119,11 +138,11 @@ mod tests {
 
     #[test]
     fn job_and_years_make_the_badge_either_alone_none_when_unknown() {
-        assert_eq!(job_tenure_line(Some("dev"), Some(3.0)), "개발 · 3년차");
-        assert_eq!(job_tenure_line(Some("design"), Some(0.0)), "디자인 · 신입");
-        assert_eq!(job_tenure_line(None, Some(5.0)), "5년차");
-        assert_eq!(job_tenure_line(Some("dev"), None), "개발");
-        assert_eq!(job_tenure_line(None, None), "");
+        assert_eq!(job_tenure_line("ko", Some("dev"), Some(3.0)), "개발 · 3년차");
+        assert_eq!(job_tenure_line("ko", Some("design"), Some(0.0)), "디자인 · 신입");
+        assert_eq!(job_tenure_line("ko", None, Some(5.0)), "5년차");
+        assert_eq!(job_tenure_line("ko", Some("dev"), None), "개발");
+        assert_eq!(job_tenure_line("ko", None, None), "");
     }
 
     #[test]
@@ -138,7 +157,7 @@ mod tests {
 
     #[test]
     fn a_file_shows_its_name_without_the_extension_and_shares_it_whole() {
-        let v = file_view("f1", "이력서.pdf");
+        let v = file_view("ko", "f1", "이력서.pdf");
         assert_eq!((v.title.as_str(), v.file_name.as_str(), v.found), ("이력서", "이력서.pdf", true));
         assert_eq!(
             missing_doc("document", "d9"),

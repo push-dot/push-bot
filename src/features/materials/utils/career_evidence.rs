@@ -1,13 +1,13 @@
-pub const NEEDS_REVIEW: &str = "확인 필요";
+use crate::shared::utils::catalog::catalog_text;
 
 pub fn needs_review(status: &str) -> bool {
     status == "PENDING"
 }
 
-pub fn status_label(status: &str) -> &'static str {
+pub fn status_label(language: &str, status: &str) -> String {
     if needs_review(status) {
-        NEEDS_REVIEW
+        catalog_text(language, "materials.evidence.needsReview", &[])
     } else {
-        ""
+        String::new()
     }
 }

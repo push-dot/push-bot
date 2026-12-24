@@ -26,7 +26,19 @@ pub fn flag(v: &Json, name: &str) -> bool {
 }
 
 pub fn list<T>(v: Option<&Json>, read: impl Fn(&Json) -> Option<T>) -> Vec<T> {
-    v.and_then(Json::as_array).into_iter().flatten().filter_map(read).collect()
+    list_counted(v, read).0
+}
+
+pub fn list_counted<T>(v: Option<&Json>, read: impl Fn(&Json) -> Option<T>) -> (Vec<T>, usize) {
+    let mut kept = Vec::new();
+    let mut dropped = 0;
+    for item in v.and_then(Json::as_array).into_iter().flatten() {
+        match read(item) {
+            Some(value) => kept.push(value),
+            None => dropped += 1,
+        }
+    }
+    (kept, dropped)
 }
 
 fn kind(v: &Json) -> BotKind {
@@ -188,4 +200,60 @@ pub fn notification(v: &Json) -> Option<AppNotification> {
         read_at: opt_text(v, "readAt"),
         created_at: text(v, "createdAt"),
     })
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TransferNotice {
+    None,
+    Required,
+    Updated,
+}
+
+pub fn transfer_notice(consents: &Json) -> TransferNotice {
+    let transfer = consents.get("aiTransfer");
+    if let Some(valid) = transfer.and_then(|t| t.get("aiTransferValid")).and_then(Json::as_bool) {
+        if valid {
+            return TransferNotice::None;
+        }
+        let version = transfer.and_then(|t| t.get("version")).and_then(Json::as_str).unwrap_or_default();
+        return if version.is_empty() {
+            TransferNotice::Required
+        } else {
+            TransferNotice::Updated
+        };
+    }
+    let off = match transfer {
+        Some(transfer) => transfer.get("at").and_then(Json::as_str).is_none_or(|at| at.is_empty()),
+        None => true,
+    };
+    if off {
+        TransferNotice::Required
+    } else {
+        TransferNotice::None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn the_notice_follows_validity_and_the_saved_version() {
+        let cases = [
+            (json!({}), TransferNotice::Required),
+            (json!({ "aiTransfer": { "aiTransferValid": false } }), TransferNotice::Required),
+            (json!({ "aiTransfer": { "aiTransferValid": false, "version": "1.0" } }), TransferNotice::Updated),
+            (json!({ "aiTransfer": { "aiTransferValid": true, "version": "2.0" } }), TransferNotice::None),
+            (
+                json!({ "aiTransfer": { "version": "1.0", "at": "2026-12-21T00:00:00Z" } }),
+                TransferNotice::None,
+            ),
+            (json!({ "aiTransfer": { "version": null, "at": null } }), TransferNotice::Required),
+            (json!({ "referenceData": true }), TransferNotice::Required),
+        ];
+        for (consents, expected) in cases {
+            assert_eq!(transfer_notice(&consents), expected, "{consents}");
+        }
+    }
 }

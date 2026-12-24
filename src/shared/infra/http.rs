@@ -3,16 +3,20 @@ use exact_runner::{FailureKind, Outcome, Request, Response, Store};
 use serde_json::Value;
 
 use super::constants::{
-    ACCEPT_HEADER, API_PATH, AUTHORIZATION_HEADER, CLIENT_APP, CLIENT_APP_HEADER, CONTENT_TYPE_HEADER, IDEMPOTENCY_KEY_HEADER, JSON_TYPE,
-    NETWORK_ERROR_MESSAGE, SESSION_SECRET, STREAM_SUFFIX,
+    ACCEPT_HEADER, ACCEPT_LANGUAGE_HEADER, API_PATH, AUTHORIZATION_HEADER, CLIENT_APP, CLIENT_APP_HEADER, CLIENT_VERSION_HEADER, CONTENT_TYPE_HEADER,
+    IDEMPOTENCY_KEY_HEADER, JSON_TYPE, NETWORK_ERROR_MESSAGE, SESSION_SECRET, STREAM_SUFFIX,
 };
 use super::envelope::unwrap;
-use crate::shared::api::errors::{aborted_failure, failure_from, malformed_failure, network_failure, ApiFailure};
-use crate::shared::utils::constants::{HTTP_NO_CONTENT, HTTP_UNAUTHORIZED, REQUEST_FAILED};
+use crate::shared::api::errors::{aborted_failure, failure_from, malformed_failure, network_failure, user_message_of, ApiFailure};
+use crate::shared::utils::constants::{BODY_FROM_OPTION, BODY_REFUSED, HTTP_NO_CONTENT, HTTP_UNAUTHORIZED, REQUEST_FAILED};
+use crate::shared::utils::version::DEFAULT_APP_VERSION;
 
 pub mod body;
 
 pub const API_ORIGIN: &str = env!("PUSH_BOT_API_ORIGIN");
+
+const MAX_READ_RETRIES: u8 = 2;
+const RETRY_AFTER_MAX_SEC: u64 = 10;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Method {
@@ -43,6 +47,7 @@ pub struct Options {
     pub headers: Vec<(String, String)>,
     pub body_from: Option<String>,
     pub body_to: Option<String>,
+    pub timeout_ms: Option<u32>,
 }
 
 #[allow(clippy::large_enum_variant)]
@@ -50,6 +55,7 @@ pub struct Options {
 pub enum Step {
     Send(Request),
     Refresh(String),
+    Wait(u64),
     Done(Result<Response, ApiFailure>),
 }
 
@@ -59,8 +65,11 @@ pub struct Exchange {
     path: String,
     options: Options,
     retried: bool,
+    retries: u8,
     sent: Option<String>,
     refused: Option<Response>,
+    version: String,
+    language: String,
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -142,8 +151,43 @@ pub(crate) fn checked(response: Response) -> Result<Response, ApiFailure> {
     if (200..300).contains(&response.status) {
         Ok(response)
     } else {
-        Err(failure_from(response.status, json_of(&response.body).as_ref(), REQUEST_FAILED))
+        let retry_after = retry_after_secs(&response);
+        let mut failure = failure_from(response.status, json_of(&response.body).as_ref(), REQUEST_FAILED);
+        if let Some(secs) = retry_after {
+            failure
+                .details
+                .get_or_insert_with(serde_json::Map::new)
+                .insert("retryAfterSec".into(), Value::from(secs));
+        }
+        Err(failure)
     }
+}
+
+fn has_retry_after(response: &Response) -> bool {
+    matches!(response.status, 429 | 503) && response.headers.iter().any(|(name, _)| name.eq_ignore_ascii_case("retry-after"))
+}
+
+fn retry_after_secs(response: &Response) -> Option<u64> {
+    if response.status != 429 && response.status != 503 {
+        return None;
+    }
+    let raw = response.headers.iter().find(|(name, _)| name.eq_ignore_ascii_case("retry-after"))?.1.trim();
+    if raw.is_empty() || !raw.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    raw.parse().ok()
+}
+
+fn retry_after_ms(response: &Response) -> Option<u64> {
+    let secs = retry_after_secs(response)?;
+    (secs <= RETRY_AFTER_MAX_SEC).then_some(secs * 1000)
+}
+
+fn retry_failure(response: Response) -> ApiFailure {
+    let body = json_of(&response.body);
+    let mut failure = failure_from(response.status, body.as_ref(), REQUEST_FAILED);
+    failure.message = user_message_of(body.as_ref()).unwrap_or_else(|| REQUEST_FAILED.into());
+    failure
 }
 
 impl Exchange {
@@ -159,16 +203,39 @@ impl Exchange {
             path: path.into(),
             options,
             retried: false,
+            retries: 0,
             sent: None,
             refused: None,
+            version: DEFAULT_APP_VERSION.into(),
+            language: "ko".into(),
         }
     }
 
     pub fn send(&mut self, base: &str, token: Option<&str>) -> Request {
+        self.send_inner(base, token)
+    }
+
+    pub fn send_with_version(&mut self, base: &str, token: Option<&str>, version: &str) -> Request {
+        self.version = version.into();
+        self.send_inner(base, token)
+    }
+
+    pub fn send_with_context(&mut self, base: &str, token: Option<&str>, version: &str, language: &str) -> Request {
+        self.version = version.into();
+        self.language = language.into();
+        self.send_inner(base, token)
+    }
+
+    fn send_inner(&mut self, base: &str, token: Option<&str>) -> Request {
         let token = token.filter(|t| !t.is_empty());
         self.sent = token.map(str::to_string);
         let o = &self.options;
-        let mut defaults = vec![(ACCEPT_HEADER, JSON_TYPE.to_string()), (CLIENT_APP_HEADER, CLIENT_APP.to_string())];
+        let mut defaults = vec![
+            (ACCEPT_HEADER, JSON_TYPE.to_string()),
+            (CLIENT_APP_HEADER, CLIENT_APP.to_string()),
+            (CLIENT_VERSION_HEADER, self.version.clone()),
+            (ACCEPT_LANGUAGE_HEADER, self.language.clone()),
+        ];
         if o.body.is_some() {
             defaults.push((CONTENT_TYPE_HEADER, JSON_TYPE.into()));
         }
@@ -186,33 +253,58 @@ impl Exchange {
             body,
             body_from: o.body_from.clone(),
             body_to: o.body_to.clone(),
+            timeout_ms: o.timeout_ms,
             ..Request::get(&url_of(base, &self.path, &o.query))
         }
     }
 
     pub fn landed(&mut self, outcome: Outcome) -> Step {
         match outcome {
-            Outcome::Response(response) => match (&self.sent, response.status) {
-                (Some(token), HTTP_UNAUTHORIZED) if !self.retried => {
-                    let token = token.clone();
-                    self.refused = Some(response);
-                    Step::Refresh(token)
+            Outcome::Response(response) => {
+                if response.status == HTTP_UNAUTHORIZED && !self.retried {
+                    if let Some(token) = self.sent.clone() {
+                        self.refused = Some(response);
+                        return Step::Refresh(token);
+                    }
                 }
-                _ => Step::Done(checked(response)),
-            },
+                if self.method == Method::Get && self.retries < MAX_READ_RETRIES {
+                    if let Some(ms) = retry_after_ms(&response) {
+                        self.retries += 1;
+                        return Step::Wait(ms);
+                    }
+                }
+                if self.method == Method::Get && (self.retries > 0 || has_retry_after(&response)) {
+                    return Step::Done(Err(retry_failure(response)));
+                }
+                Step::Done(checked(response))
+            }
             Outcome::Failed {
                 kind: FailureKind::Aborted, ..
             } => Step::Done(Err(aborted_failure())),
+            Outcome::Failed {
+                kind: FailureKind::Refused,
+                message,
+            } if message.starts_with(BODY_FROM_OPTION) => Step::Done(Err(ApiFailure {
+                code: BODY_REFUSED.into(),
+                ..network_failure(&message)
+            })),
             Outcome::Failed { message, .. } if !message.is_empty() => Step::Done(Err(network_failure(&message))),
             _ => Step::Done(Err(network_failure(NETWORK_ERROR_MESSAGE))),
         }
     }
 
     pub fn refreshed(&mut self, base: &str, renewed: bool, token: Option<&str>) -> Step {
+        self.refreshed_with(base, renewed, token, None)
+    }
+
+    pub fn refreshed_with(&mut self, base: &str, renewed: bool, token: Option<&str>, refusal: Option<ApiFailure>) -> Step {
         self.retried = true;
         let bearer = token.filter(|t| !t.is_empty());
         match (renewed, self.refused.take()) {
-            (false, Some(refused)) => Step::Done(checked(refused)),
+            (false, Some(refused)) => Step::Done(match refusal {
+                Some(failure) => Err(failure),
+                None => checked(refused),
+            }),
             (false, None) if self.sent.is_some() && bearer.is_none() => Step::Done(Err(failure_from(HTTP_UNAUTHORIZED, None, REQUEST_FAILED))),
             _ => Step::Send(self.send(base, bearer)),
         }

@@ -282,7 +282,7 @@
         "role": "개발자",
         "tenure": "3년차",
         "plan": "PRO",
-        "usage": "사용량 42%",
+        "usage": "크레딧 42% 사용",
         "toneKey": "friendly",
         "accessKey": "AUTO",
         "toneOptions": [
@@ -622,6 +622,7 @@
     ],
     "answers": [
       {
+        "loaded": true,
         "plan": "PRO",
         "hasUsage": true,
         "percent": 42,
@@ -639,9 +640,9 @@
           }
         ],
         "credits": {
-          "priceText": "가격 정보 없음",
-          "priceUnavailable": true,
-          "buyable": false,
+          "priceText": "크레딧 1,500 · ₩14,000 (부가세 포함)",
+          "priceUnavailable": false,
+          "buyable": true,
           "terms": [
             "크레딧은 한 번만 결제하는 상품이에요. 사용 기한이 없고 플랜이 끝나도 남아 있어요.",
             "결제한 날부터 7일 안에 쓰지 않은 크레딧은 철회할 수 있어요. 이미 쓴 크레딧은 철회할 수 없어요.",
@@ -651,25 +652,30 @@
         }
       },
       {
+        "loaded": true,
         "header": "Push 업그레이드하기",
         "plan": "PRO",
         "open": true,
         "cards": [
           {
             "key": "ULTRA",
-            "priceText": "가격 정보 없음",
-            "priceUnavailable": true,
-            "features": ["PRO의 모든 혜택과 4배 사용량"],
+            "priceText": "₩149,000 / 1개월 (부가세 포함)",
+            "priceUnavailable": false,
+            "features": ["PRO의 모든 혜택", "PRO의 4배 월간 크레딧"],
+            "modelNote": "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요",
+            "modelNoteAfter": 1,
             "badge": "추천",
             "current": false,
-            "buyable": false,
+            "buyable": true,
             "itemId": "push.bot.ultra.monthly"
           },
           {
             "key": "PRO",
-            "priceText": "가격 정보 없음",
-            "priceUnavailable": true,
-            "features": ["무료 플랜의 모든 혜택", "무료 플랜의 15배 사용량", "Push Code 사용"],
+            "priceText": "₩44,000 / 1개월 (부가세 포함)",
+            "priceUnavailable": false,
+            "features": ["무료 플랜의 모든 혜택", "무료 플랜의 15배 월간 크레딧", "Push Code 사용"],
+            "modelNote": "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요",
+            "modelNoteAfter": 2,
             "badge": "지금 쓰는 중",
             "current": true,
             "buyable": false,
@@ -679,7 +685,9 @@
             "key": "FREE",
             "priceText": "무료",
             "priceUnavailable": false,
-            "features": ["기본 사용량"],
+            "features": ["기본 크레딧"],
+            "modelNote": "",
+            "modelNoteAfter": -1,
             "badge": "",
             "current": false,
             "buyable": false,
@@ -694,13 +702,14 @@
           "PRO와 ULTRA는 1개월 구독이에요. 해지하지 않으면 매달 같은 금액이 자동으로 결제돼요.",
           "해지는 iPhone 설정 › Apple ID › 구독에서 할 수 있어요. 해지해도 결제한 기간이 끝날 때까지 쓸 수 있어요.",
           "결제한 날부터 7일 안에 청약을 철회할 수 있어요. 다만 이미 쓴 사용량은 디지털 콘텐츠라서 철회할 수 없어요.",
-          "환불은 App Store에 요청해 주세요.",
-          "미성년자가 법정대리인의 동의 없이 결제하면 본인이나 법정대리인이 결제를 취소할 수 있어요."
+          "환불은 App Store나 support@push.devcyjoon.tech로 요청해 주세요.",
+          "미성년자가 법정대리인의 동의 없이 결제하면 본인이나 법정대리인이 결제를 취소할 수 있어요.",
+          "크레딧은 Bot이 일한 양에 따라 줄어요. 플랜마다 쓰는 AI 모델이 달라서 같은 크레딧으로 할 수 있는 대화 수는 달라질 수 있어요."
         ],
         "credits": {
-          "priceText": "가격 정보 없음",
-          "priceUnavailable": true,
-          "buyable": false,
+          "priceText": "크레딧 1,500 · ₩14,000 (부가세 포함)",
+          "priceUnavailable": false,
+          "buyable": true,
           "terms": [
             "크레딧은 한 번만 결제하는 상품이에요. 사용 기한이 없고 플랜이 끝나도 남아 있어요.",
             "결제한 날부터 7일 안에 쓰지 않은 크레딧은 철회할 수 있어요. 이미 쓴 크레딧은 철회할 수 없어요.",
@@ -737,6 +746,22 @@
               "text": "스타트업",
               "createdAt": "2026-12-01T00:00:00Z",
               "updatedAt": "2026-12-01T09:00:00+09:00"
+            },
+            {
+              "id": "m3",
+              "text": "재택 근무",
+              "createdAt": "2026-12-03T00:00:00Z",
+              "updatedAt": "2026-12-03T11:30:00+09:00",
+              "sourceConversationId": "c1",
+              "sourceMessageId": "msg1"
+            },
+            {
+              "id": "m4",
+              "text": "조용한 곳",
+              "createdAt": "2026-12-01T00:00:00Z",
+              "updatedAt": "2026-12-01T09:00:00+09:00",
+              "sourceConversationId": null,
+              "sourceMessageId": null
             }
           ]
         }
@@ -826,18 +851,40 @@
           {
             "id": "m1",
             "text": "서울 근무",
-            "ago": "30분 전"
+            "ago": "30분 전",
+            "updatedAt": "2026-12-03T11:30:00+09:00",
+            "source": ""
           },
           {
             "id": "m2",
             "text": "스타트업",
-            "ago": "12월 1일"
+            "ago": "12월 1일",
+            "updatedAt": "2026-12-01T09:00:00+09:00",
+            "source": ""
+          },
+          {
+            "id": "m3",
+            "text": "재택 근무",
+            "ago": "30분 전",
+            "updatedAt": "2026-12-03T11:30:00+09:00",
+            "source": "대화에서 저장했어요"
+          },
+          {
+            "id": "m4",
+            "text": "조용한 곳",
+            "ago": "12월 1일",
+            "updatedAt": "2026-12-01T09:00:00+09:00",
+            "source": "지운 대화에서 저장했어요"
           }
         ]
       },
       {
         "ok": true,
-        "error": ""
+        "error": "",
+        "updatedAt": "2026-12-03T11:30:00+09:00",
+        "conflict": false,
+        "serverText": "",
+        "serverUpdatedAt": ""
       },
       {
         "ok": true,
@@ -1278,7 +1325,6 @@
         "status": 200,
         "body": {
           "data": {
-            "referenceData": true,
             "updatedAt": null,
             "terms": {
               "version": "1.0",
@@ -1329,7 +1375,6 @@
         "status": 200,
         "body": {
           "data": {
-            "referenceData": true,
             "updatedAt": null,
             "terms": {
               "version": "1.0",
@@ -1348,7 +1393,6 @@
         "status": 200,
         "body": {
           "data": {
-            "referenceData": true,
             "updatedAt": null,
             "terms": {
               "version": "1.0",
@@ -1380,10 +1424,6 @@
         "args": []
       },
       {
-        "source": "meSetReference",
-        "args": [false]
-      },
-      {
         "source": "meSetMarketing",
         "args": [true]
       },
@@ -1408,14 +1448,6 @@
         "path": "/me/consents",
         "authorization": "Bearer t",
         "body": null
-      },
-      {
-        "method": "PUT",
-        "path": "/me/consents",
-        "authorization": "Bearer t",
-        "body": {
-          "referenceData": false
-        }
       },
       {
         "method": "PUT",
@@ -1481,8 +1513,9 @@
           }
         ],
         "marketing": false,
-        "reference": true,
         "conversationMemory": false,
+        "memoryCoversSaved": false,
+        "memoryConsentVersion": "",
         "readFiles": true,
         "localeKey": "en",
         "localeLabel": "English",
@@ -1538,7 +1571,8 @@
             "label": "친근한"
           }
         ],
-        "supportUrl": "mailto:support@push.devcyjoon.tech",
+        "supportUrl": "mailto:support@push.devcyjoon.tech?body=%0A(%EC%97%AC%EA%B8%B0%EC%97%90%20%EB%82%B4%EC%9A%A9%EC%9D%84%20%EC%A0%81%EC%96%B4%20%EC%A3%BC%EC%84%B8%EC%9A%94)%0A%0A%EC%95%B1%20%EB%B2%84%EC%A0%84%3A%201.0.0%0A%EB%B9%8C%EB%93%9C%3A%20%0A%ED%99%94%EB%A9%B4%3A%20%EB%A7%88%EC%9D%B4%0AOS%20%EB%B2%84%EC%A0%84%3A%20desktop",
+        "supportBody": "\n(여기에 내용을 적어 주세요)\n\n앱 버전: 1.0.0\n빌드: \n화면: 마이\nOS 버전: desktop",
         "business": [
           "상호 데브씨와이준",
           "대표자 채영준",
@@ -1546,12 +1580,9 @@
           "통신판매업 신고번호 제2026-서울강서-3512호",
           "주소 서울특별시 강서구 초록마을로 9-8 401호",
           "대표전화 010-5913-6475",
-          "이메일 support@push.devcyjoon.tech"
+          "이메일 support@push.devcyjoon.tech",
+          "호스팅서비스 제공자 Cloudflare, Inc., HOSTINGER PTE LTD"
         ]
-      },
-      {
-        "ok": true,
-        "error": ""
       },
       {
         "ok": true,
@@ -1602,7 +1633,6 @@
         "status": 200,
         "body": {
           "data": {
-            "referenceData": true,
             "updatedAt": null,
             "terms": {
               "version": "1.0",
@@ -1658,7 +1688,6 @@
         "status": 200,
         "body": {
           "data": {
-            "referenceData": true,
             "updatedAt": null,
             "terms": {
               "version": "1.0",
@@ -1764,8 +1793,9 @@
           }
         ],
         "marketing": false,
-        "reference": true,
         "conversationMemory": true,
+        "memoryCoversSaved": false,
+        "memoryConsentVersion": "",
         "readFiles": true,
         "localeKey": "en",
         "localeLabel": "English",
@@ -1821,7 +1851,8 @@
             "label": "친근한"
           }
         ],
-        "supportUrl": "mailto:support@push.devcyjoon.tech",
+        "supportUrl": "mailto:support@push.devcyjoon.tech?body=%0A(%EC%97%AC%EA%B8%B0%EC%97%90%20%EB%82%B4%EC%9A%A9%EC%9D%84%20%EC%A0%81%EC%96%B4%20%EC%A3%BC%EC%84%B8%EC%9A%94)%0A%0A%EC%95%B1%20%EB%B2%84%EC%A0%84%3A%201.0.0%0A%EB%B9%8C%EB%93%9C%3A%20%0A%ED%99%94%EB%A9%B4%3A%20%EB%A7%88%EC%9D%B4%0AOS%20%EB%B2%84%EC%A0%84%3A%20desktop",
+        "supportBody": "\n(여기에 내용을 적어 주세요)\n\n앱 버전: 1.0.0\n빌드: \n화면: 마이\nOS 버전: desktop",
         "business": [
           "상호 데브씨와이준",
           "대표자 채영준",
@@ -1829,7 +1860,8 @@
           "통신판매업 신고번호 제2026-서울강서-3512호",
           "주소 서울특별시 강서구 초록마을로 9-8 401호",
           "대표전화 010-5913-6475",
-          "이메일 support@push.devcyjoon.tech"
+          "이메일 support@push.devcyjoon.tech",
+          "호스팅서비스 제공자 Cloudflare, Inc., HOSTINGER PTE LTD"
         ]
       },
       {
@@ -1887,6 +1919,16 @@
         }
       },
       {
+        "method": "GET",
+        "path": "/auth/me",
+        "status": 200,
+        "body": {
+          "data": {
+            "provider": "phone"
+          }
+        }
+      },
+      {
         "method": "DELETE",
         "path": "/me",
         "status": 204,
@@ -1932,6 +1974,12 @@
           "phone": "+821012345678",
           "code": "123456"
         }
+      },
+      {
+        "method": "GET",
+        "path": "/auth/me",
+        "authorization": "Bearer A2",
+        "body": null
       },
       {
         "method": "DELETE",
@@ -2022,10 +2070,12 @@
     },
     "routes": [
       {
-        "method": "DELETE",
-        "path": "/me/devices/tok",
+        "method": "POST",
+        "path": "/me/devices/unregister",
         "status": 204,
-        "body": null
+        "body": {
+          "token": "tok"
+        }
       },
       {
         "method": "POST",
@@ -2042,10 +2092,12 @@
     ],
     "requests": [
       {
-        "method": "DELETE",
-        "path": "/me/devices/tok",
+        "method": "POST",
+        "path": "/me/devices/unregister",
         "authorization": "Bearer t",
-        "body": null
+        "body": {
+          "token": "tok"
+        }
       },
       {
         "method": "POST",
@@ -2065,5 +2117,60 @@
       }
     ],
     "secretsAfter": {}
+  },
+  {
+    "name": "integrations",
+    "secrets": {
+      "session": "{\"accessToken\":\"t\",\"refreshToken\":\"r\",\"accessExpiresAt\":1796267400000}"
+    },
+    "routes": [
+      {
+        "method": "GET",
+        "path": "/integrations/google",
+        "status": 200,
+        "body": {
+          "data": {
+            "enabled": true,
+            "connected": true,
+            "scopes": ["https://www.googleapis.com/auth/gmail.readonly"],
+            "gmailStatus": "CONNECTED",
+            "calendarStatus": "CONNECTED",
+            "needsReauth": false,
+            "lastSyncedAt": "2026-12-03T09:00:00+09:00"
+          }
+        }
+      }
+    ],
+    "calls": [
+      {
+        "source": "meGoogleIntegration",
+        "args": []
+      }
+    ],
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/integrations/google",
+        "authorization": "Bearer t",
+        "body": null
+      }
+    ],
+    "answers": [
+      {
+        "enabled": true,
+        "connected": true,
+        "state": "connected",
+        "status": "연결됨",
+        "synced": "마지막 동기화 3시간 전",
+        "gmailDisabled": false,
+        "error": "",
+        "consentRequired": false,
+        "consentVersion": "",
+        "consentCurrent": false
+      }
+    ],
+    "secretsAfter": {
+      "session": "{\"accessToken\":\"t\",\"refreshToken\":\"r\",\"accessExpiresAt\":1796267400000}"
+    }
   }
 ]

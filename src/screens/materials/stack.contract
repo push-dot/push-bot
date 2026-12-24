@@ -1,9 +1,9 @@
-use MaterialsHome, MaterialSheet, LinkAddSheet, DocViewer, DocRenameSheet, DocToProfileSheet, SendBotSheet, CreateBotSheet, ImportSheet, EvidenceEditSheet from "../../features/materials/index.contract"
+use MaterialsHome, MaterialSheet, LinkAddSheet, DocViewer, DocRenameSheet, DocToProfileSheet, SendBotSheet, CreateBotSheet, ImportSheet, EvidenceEditSheet, DocVersions, DocVersionCompare, DocRestoreSheet from "../../features/materials/index.contract"
 
-fn isMaterialsSheet(route: string): bool = ["material", "linkAdd", "importMenu", "botPick", "botCreate", "docRename", "docToProfile", "evidenceEdit"].includes(route)
-fn fitsMaterials(route: string): bool = ["material", "importMenu", "docToProfile", "botPick", "botCreate"].includes(route)
+fn isMaterialsSheet(route: string): bool = ["material", "linkAdd", "importMenu", "botPick", "botCreate", "docRename", "docToProfile", "evidenceEdit", "docRestore"].includes(route)
+fn fitsMaterials(route: string): bool = ["material", "importMenu", "docToProfile", "botPick", "botCreate", "docRestore"].includes(route)
 fn materialsDetent(route: string): string = fitsMaterials(route) ? "fit-content" : ""
-fn ownsMaterials(route: string): bool = ["materials", "material", "linkAdd", "importMenu", "botPick", "botCreate", "docView", "docRename", "docToProfile", "evidenceEdit"].includes(route)
+fn ownsMaterials(route: string): bool = ["materials", "material", "linkAdd", "importMenu", "botPick", "botCreate", "docView", "docRename", "docToProfile", "evidenceEdit", "docVersions", "docVersionDiff", "docRestore"].includes(route)
 
 component MaterialsScreens
   props
@@ -12,6 +12,7 @@ component MaterialsScreens
     sessionChanged: action
     kind: string
     id: string
+    versionId: string
     jobId: string
     active: bool
     back: action
@@ -32,6 +33,12 @@ component MaterialsScreens
         DocRenameSheet(kind=kind, id=id, back=back)
       else if route == "docToProfile"
         DocToProfileSheet(id=id, back=back, openInTab=openInTab)
+      else if route == "docVersions"
+        DocVersions(id=id, open=open)
+      else if route == "docVersionDiff"
+        DocVersionCompare(id=id, versionId=versionId, open=open)
+      else if route == "docRestore"
+        DocRestoreSheet(id=id, versionId=versionId, back=back, open=open)
       else if route == "evidenceEdit"
         EvidenceEditSheet(id=id, back=back)
       else if route == "linkAdd"

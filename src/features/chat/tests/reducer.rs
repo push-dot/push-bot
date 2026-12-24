@@ -1,7 +1,9 @@
 use serde_json::{json, Value as Json};
 
 use crate::features::chat::types::date_ms;
-use crate::features::chat::{empty_chat, event_of, reduce, Attachment, Awaiting, ChatAction, ChatItem, ChatState, Link, Run, RunNotice, RunStatus, ToolState};
+use crate::features::chat::{
+    empty_chat, event_of, reduce, Attachment, Awaiting, ChatAction, ChatItem, ChatState, HandoverStatus, Link, Run, RunNotice, RunStatus, ToolItem, ToolState,
+};
 use crate::shared::utils::time::iso_string;
 
 const T0_ISO: &str = "2026-11-25T21:00:00Z";
@@ -259,6 +261,7 @@ fn done_adds_the_worked_line_with_elapsed_seconds_and_attaches_sources() {
         kind: "posting".into(),
         id: "p1".into(),
         title: "백엔드 개발자".into(),
+        unread_reason: None,
     }];
     let s = run(
         &[
@@ -446,6 +449,85 @@ fn error_ends_the_run_and_shows_the_server_error() {
     assert!(matches!(s.items.last(), Some(ChatItem::Error { error, .. }) if error.code == "CREDITS_SHORT"));
 }
 
+fn handover_operation(code: &str) -> Json {
+    json!({
+        "id": "op-1",
+        "type": "BROWSER_HANDOVER",
+        "status": "NEEDS_INPUT",
+        "inputRequest": { "code": code, "message": "브라우저에서 마치면 눌러 주세요", "fields": [{ "name": "done", "label": "done", "type": "BOOLEAN" }] }
+    })
+}
+
+#[test]
+fn a_done_operation_waiting_for_handover_adds_one_card_and_tracks_its_answer() {
+    let waiting = run(
+        &[send(), ev(1.0, json!({ "type": "done", "operation": handover_operation("HANDOVER") }))],
+        empty_chat(),
+    );
+    assert_eq!(types(&waiting), ["user", "worked", "handover"]);
+    let sending = reduce(&waiting, &ChatAction::HandoverSend { operation_id: "op-1".into() });
+    assert!(matches!(
+        sending.items.last(),
+        Some(ChatItem::Handover {
+            status: HandoverStatus::Sending,
+            ..
+        })
+    ));
+    assert_eq!(reduce(&sending, &ChatAction::HandoverSend { operation_id: "op-1".into() }), sending);
+    let done = reduce(&sending, &ChatAction::HandoverDone { operation_id: "op-1".into() });
+    assert!(matches!(
+        done.items.last(),
+        Some(ChatItem::Handover {
+            status: HandoverStatus::Done,
+            ..
+        })
+    ));
+    assert_eq!(reduce(&done, &ChatAction::HandoverDone { operation_id: "op-1".into() }), done);
+}
+
+#[test]
+fn only_the_handover_input_code_adds_a_card_and_expiry_keeps_its_message() {
+    let other = run(
+        &[
+            send(),
+            ev(1.0, json!({ "type": "done", "operation": handover_operation("IMPORT_DETAILS_REQUIRED") })),
+        ],
+        empty_chat(),
+    );
+    assert!(!other.items.iter().any(|item| matches!(item, ChatItem::Handover { .. })));
+    let expired = run(
+        &[
+            send(),
+            ev(1.0, json!({ "type": "done", "operation": handover_operation("HANDOVER") })),
+            ChatAction::HandoverFailed {
+                operation_id: "op-1".into(),
+                message: "브라우저 단계 시간이 지났어요.".into(),
+                expired: true,
+            },
+        ],
+        empty_chat(),
+    );
+    assert!(matches!(
+        expired.items.last(),
+        Some(ChatItem::Handover { status: HandoverStatus::Expired, error, .. }) if error == "브라우저 단계 시간이 지났어요."
+    ));
+    let retried = reduce(
+        &expired,
+        &ChatAction::HandoverFailed {
+            operation_id: "op-1".into(),
+            message: "다시 시도해 주세요.".into(),
+            expired: false,
+        },
+    );
+    assert!(matches!(
+        retried.items.last(),
+        Some(ChatItem::Handover {
+            status: HandoverStatus::Expired,
+            ..
+        })
+    ));
+}
+
 #[test]
 fn ignores_a_frame_it_already_applied_and_anything_after_the_run_ended() {
     let once = run(
@@ -470,6 +552,7 @@ fn follows_a_live_run_from_the_transcript_seq_without_repeating_what_the_transcr
             text: "변경 후 ".into(),
             sources: None,
             undo: None,
+            message_id: None,
         }],
         ..empty_chat()
     };
@@ -725,4 +808,164 @@ fn a_password_in_chat_leaves_a_notice_that_points_to_the_secure_card() {
         })
         .collect();
     assert_eq!(notices, ["비밀번호가 보여서 메시지에서 지웠어요. 비밀번호는 보안 입력 카드로 입력해 주세요."]);
+}
+
+#[test]
+fn a_tool_run_and_its_ok_event_merge_into_one_activity_row() {
+    let started = "2026-11-25T21:00:01Z";
+    let s = run(
+        &[
+            send(),
+            ev(
+                1.0,
+                json!({ "type": "tool", "name": "read_posting", "state": "run", "summary": "공고 읽는 중", "label": "공고 읽기", "status": "running", "startedAt": started }),
+            ),
+            ev(
+                2.0,
+                json!({ "type": "tool", "name": "read_posting", "state": "ok", "summary": "공고 읽음", "label": "공고 읽기", "status": "done", "startedAt": started, "endedAt": "2026-11-25T21:00:04.200Z" }),
+            ),
+        ],
+        empty_chat(),
+    );
+    let tools: Vec<_> = s
+        .items
+        .iter()
+        .filter_map(|i| match i {
+            ChatItem::Tool(tool) => Some(tool),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(tools.len(), 1);
+    assert_eq!(tools[0].label.as_deref(), Some("공고 읽기"));
+    assert_eq!(tools[0].status, "done");
+    assert_eq!(tools[0].summary, "공고 읽음");
+}
+
+#[test]
+fn a_tool_row_measures_elapsed_from_the_server_timestamps() {
+    let s = run(
+        &[
+            send(),
+            ev(
+                1.0,
+                json!({ "type": "tool", "name": "read_posting", "state": "run", "summary": "공고 읽는 중", "label": "공고 읽기", "status": "running", "startedAt": "2026-11-25T21:00:01Z" }),
+            ),
+            ev(
+                2.0,
+                json!({ "type": "tool", "name": "read_posting", "state": "ok", "summary": "공고 읽음", "label": "공고 읽기", "status": "done", "startedAt": "2026-11-25T21:00:01Z", "endedAt": "2026-11-25T21:00:04.200Z" }),
+            ),
+        ],
+        empty_chat(),
+    );
+    let ChatItem::Tool(tool) = &s.items[1] else { panic!() };
+    assert_eq!(tool.elapsed_seconds(), Some(3.2));
+}
+
+#[test]
+fn tool_elapsed_reads_millisecond_iso_timestamps_and_the_old_second_precision() {
+    let tool = |started: &str, ended: &str| ToolItem {
+        id: "tool-turn-1:1".into(),
+        name: "read_posting".into(),
+        action: "공고 읽는 중".into(),
+        state: ToolState::Ok,
+        target: None,
+        result: None,
+        extra: None,
+        warning: None,
+        error: None,
+        label: Some("공고 읽기".into()),
+        status: "done".into(),
+        status_explicit: true,
+        summary: "공고 읽음".into(),
+        started_at: Some(started.into()),
+        ended_at: Some(ended.into()),
+    };
+    assert_eq!(tool("2026-12-21T01:02:03.456Z", "2026-12-21T01:02:04.656Z").elapsed_seconds(), Some(1.2));
+    assert_eq!(tool("2026-12-21T01:02:03.100Z", "2026-12-21T01:02:03.600Z").elapsed_seconds(), Some(0.5));
+    assert_eq!(tool("2026-12-21T01:02:03Z", "2026-12-21T01:02:05Z").elapsed_seconds(), Some(2.0));
+    assert_eq!(tool("2026-12-21T01:02:03.456Z", "2026-12-21T01:02:03.456Z").elapsed_seconds(), Some(0.0));
+}
+
+#[test]
+fn a_failed_tool_event_marks_the_activity_row_failed() {
+    let s = run(
+        &[
+            send(),
+            ev(
+                1.0,
+                json!({ "type": "tool", "name": "read_posting", "state": "run", "summary": "공고 읽는 중", "label": "공고 읽기", "status": "running", "startedAt": "2026-11-25T21:00:01Z" }),
+            ),
+            ev(
+                2.0,
+                json!({ "type": "tool", "name": "read_posting", "state": "err", "summary": "공고를 읽지 못했어요", "label": "공고 읽기", "status": "failed", "startedAt": "2026-11-25T21:00:01Z", "endedAt": "2026-11-25T21:00:02Z", "result": { "error": "NOT_FOUND" } }),
+            ),
+        ],
+        empty_chat(),
+    );
+    let ChatItem::Tool(tool) = &s.items[1] else { panic!() };
+    assert_eq!(tool.status, "failed");
+    assert_eq!(tool.state, ToolState::Err);
+    assert_eq!(tool.error.as_deref(), Some("NOT_FOUND"));
+}
+
+#[test]
+fn an_old_tool_event_without_a_label_keeps_the_legacy_item_but_no_activity_row() {
+    let s = run(
+        &[send(), ev(1.0, json!({ "type": "tool", "name": "read", "state": "ok", "summary": "읽음" }))],
+        empty_chat(),
+    );
+    assert!(s.items.iter().any(|i| matches!(i, ChatItem::Tool(_))));
+    assert!(!s.items.iter().any(|i| matches!(i, ChatItem::Tool(tool) if tool.label.is_some())));
+}
+
+#[test]
+fn a_waiting_update_joins_the_same_tool_row_and_the_finish_keeps_the_run_start() {
+    let s = run(
+        &[
+            send(),
+            ev(
+                1.0,
+                json!({ "type": "tool", "name": "site_submit", "state": "run", "summary": "제출 준비", "label": "사이트 제출", "status": "running", "startedAt": "2026-11-25T21:00:01Z" }),
+            ),
+            ev(
+                2.0,
+                json!({ "type": "tool", "name": "site_submit", "state": "wait", "summary": "승인 기다리는 중", "label": "사이트 제출", "status": "waiting", "startedAt": "2026-11-25T21:00:02Z" }),
+            ),
+            ev(
+                3.0,
+                json!({ "type": "tool", "name": "site_submit", "state": "ok", "summary": "제출했어요", "label": "사이트 제출", "status": "done", "startedAt": "2026-11-25T21:00:01Z", "endedAt": "2026-11-25T21:00:03.500Z" }),
+            ),
+        ],
+        empty_chat(),
+    );
+    let tools: Vec<_> = s
+        .items
+        .iter()
+        .filter_map(|i| match i {
+            ChatItem::Tool(tool) => Some(tool),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(tools.len(), 1);
+    assert_eq!(tools[0].status, "done");
+    assert_eq!(tools[0].elapsed_seconds(), Some(2.5));
+}
+
+#[test]
+fn the_same_tool_in_a_later_turn_starts_its_own_row() {
+    let run_event = json!({ "type": "tool", "name": "read_posting", "state": "run", "summary": "공고 읽는 중", "label": "공고 읽기", "status": "running", "startedAt": "2026-11-25T21:00:01Z" });
+    let s = run(
+        &[send(), ev_in(1.0, run_event.clone(), "turn-1"), ev_in(2.0, run_event, "turn-2")],
+        empty_chat(),
+    );
+    let tools: Vec<_> = s
+        .items
+        .iter()
+        .filter_map(|i| match i {
+            ChatItem::Tool(tool) => Some(tool),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(tools.len(), 2);
+    assert_ne!(tools[0].id, tools[1].id);
 }

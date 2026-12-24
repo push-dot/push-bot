@@ -1,6 +1,6 @@
 use exact_runner::Store;
 
-pub const GRANTS: &str = "secret.keep session\nsecret.keep invite\nsecret.keep push-token\nsecret.keep notice";
+pub const GRANTS: &str = "secret.keep session\nsecret.keep invite\nsecret.keep push-token\nsecret.keep notice\nsecret.keep transfer-notice\nsecret.keep legal\nsecret.keep terms-seen";
 
 pub fn store(kept: &[(&str, &str)]) -> Store {
     Store::new(GRANTS, kept.iter().map(|(name, value)| (name.to_string(), value.as_bytes().to_vec())))

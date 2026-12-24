@@ -3,6 +3,7 @@ mod upload;
 
 use exact_runner::{DataError, Store, Value};
 
+use crate::app::diagnostics::{note_dropped, DropLog};
 use crate::app::flow::Reply;
 use crate::app::runtime::Start;
 use crate::app::steps::{Fetched, Steps};
@@ -10,25 +11,32 @@ use crate::app::App;
 use crate::features::auth::failed as data_failed;
 use crate::features::chat::{inline_lines, line_shape};
 use crate::features::code::api::{
-    files as read_files, get_files, get_plugins, get_publish, get_sessions, plugin as read_plugin, plugins as read_plugins, post_plugin_action,
-    publish as read_publish, ActionWire, AttachmentWire, PublishWire,
+    code_limits, files as read_files, get_code_limits, get_consents, get_files, get_plugins, get_publish, get_sessions, plugin as read_plugin,
+    plugins as read_plugins, post_plugin_action, publish as read_publish, ActionWire, AttachmentWire, PublishWire,
 };
 use crate::features::code::constants::{
     FILES_EMPTY, FILES_GITHUB_EMPTY, NO_PUBLISH, PLUGINS_FAILED, PLUGIN_ACTION_FAILED, PLUGIN_MISSING, PUBLISH_LOAD_FAILED,
 };
+use crate::features::code::utils::{block_shape, retry_ms, row_shape};
 use crate::shapes::{self, ContractValue};
-use crate::shared::api::errors::ApiFailure;
+use crate::shared::api::contract::read::{transfer_notice, TransferNotice};
+use crate::shared::api::errors::{failure_text, ApiFailure};
+use crate::shared::utils::catalog::catalog_text;
 pub use session::Desk;
-use session::{list_view, ActionDecision, PublishAction, Send, Stop, Thread};
-pub use upload::Upload;
+use session::{list_view_counted, ActionDecision, DeleteSession, PublishAction, Retry, Send, Stop, Thread};
+pub use upload::{CancelReading, DropPicked, ReadingProgress, Upload};
 
-pub const SOURCES: [&str; 16] = [
+pub const SOURCES: [&str; 28] = [
     "codePlugins",
     "codePluginInstall",
     "codePluginEnable",
     "codePluginDisable",
     "codePluginUninstall",
     "codeSessions",
+    "codeConsents",
+    "codeModels",
+    "codeLimits",
+    "codeFlag",
     "codeThread",
     "codeSend",
     "codeStop",
@@ -38,7 +46,15 @@ pub const SOURCES: [&str; 16] = [
     "codeDiscard",
     "codeActionApprove",
     "codeActionDiscard",
+    "codeRetrySession",
     "codeUpload",
+    "codeScanProgress",
+    "codeCancel",
+    "codeDropFile",
+    "codeDraft",
+    "codeSaveDraft",
+    "codeClearDraft",
+    "codeDelete",
 ];
 
 fn text(args: &[Value]) -> String {
@@ -49,16 +65,8 @@ fn one(got: Vec<Fetched>) -> Fetched {
     got.into_iter().next().unwrap_or(Ok(None))
 }
 
-fn flow(steps: Steps) -> Option<Result<Start, DataError>> {
-    Some(Ok(Start::Flow(Box::new(steps))))
-}
-
-fn failure_text(failure: &ApiFailure, fallback: &str) -> String {
-    if failure.message.is_empty() {
-        fallback.to_string()
-    } else {
-        failure.message.clone()
-    }
+fn flow(flow: impl crate::app::flow::Flow + 'static) -> Option<Result<Start, DataError>> {
+    Some(Ok(Start::Flow(Box::new(flow))))
 }
 
 fn plugin_shape(plugin: crate::features::code::api::PluginWire) -> shapes::CodePlugin {
@@ -70,31 +78,53 @@ fn plugin_shape(plugin: crate::features::code::api::PluginWire) -> shapes::CodeP
         installed: plugin.installed,
         enabled: plugin.enabled,
         ready: plugin.ready,
+        version: plugin.version,
+        permissions: plugin.permissions,
+        added_permissions: plugin.added_permissions,
+        reapproval_required: plugin.reapproval_required,
     }
 }
 
-fn plugins_view(got: Fetched) -> Result<Value, ApiFailure> {
+fn plugins_view(language: &str, got: Fetched) -> Result<Value, ApiFailure> {
+    let mut unavailable = false;
+    let mut plan_required = false;
     let (items, error) = match got {
         Ok(Some(body)) => (read_plugins(&body).into_iter().map(plugin_shape).collect(), String::new()),
         Ok(None) => (Vec::new(), String::new()),
-        Err(failure) => (Vec::new(), failure_text(&failure, PLUGINS_FAILED)),
+        Err(failure) => {
+            plan_required = failure.code == "PLAN_REQUIRED";
+            unavailable = plan_required || failure.code == "CODE_UNAVAILABLE";
+            let fallback = if failure.code == "CODE_UNAVAILABLE" {
+                "code.unavailable"
+            } else {
+                PLUGINS_FAILED
+            };
+            (Vec::new(), failure_text(language, &failure, fallback))
+        }
     };
-    Ok(shapes::CodePlugins { loaded: true, items, error }.to_value())
+    Ok(shapes::CodePlugins {
+        loaded: true,
+        items,
+        error,
+        unavailable,
+        plan_required,
+    }
+    .to_value())
 }
 
-fn files_view(body: Fetched) -> Result<Value, ApiFailure> {
+fn files_view(language: &str, body: Fetched) -> Result<Value, ApiFailure> {
     let (items, empty) = match body {
         Ok(Some(body)) => {
             let files = read_files(&body);
             let empty = if files.iter().any(|f| f.kind == "file") {
                 String::new()
             } else {
-                FILES_EMPTY.into()
+                catalog_text(language, FILES_EMPTY, &[])
             };
             (files, empty)
         }
-        Ok(None) => (Vec::new(), FILES_EMPTY.into()),
-        Err(failure) if failure.code == "GITHUB_NOT_CONNECTED" => (Vec::new(), FILES_GITHUB_EMPTY.into()),
+        Ok(None) => (Vec::new(), catalog_text(language, FILES_EMPTY, &[])),
+        Err(failure) if failure.code == "GITHUB_NOT_CONNECTED" => (Vec::new(), catalog_text(language, FILES_GITHUB_EMPTY, &[])),
         Err(_) => (Vec::new(), String::new()),
     };
     let items = items
@@ -118,8 +148,8 @@ fn files_view(body: Fetched) -> Result<Value, ApiFailure> {
     .to_value())
 }
 
-fn code_files(id: &str, query: &str) -> Steps {
-    Steps::new(vec![get_files(id, query)], |_, _, _, got| files_view(one(got)))
+fn code_files(language: &str, id: &str, query: &str) -> Steps {
+    Steps::new(vec![get_files(id, query)], |app, _, _, got| files_view(&app.language, one(got)))
 }
 
 pub fn publish_shape(publish: &PublishWire) -> shapes::CodePublish {
@@ -208,7 +238,7 @@ pub fn action_shape(action: &ActionWire) -> shapes::CodeAction {
     }
 }
 
-fn publish_sheet_view(got: Fetched) -> Result<Value, ApiFailure> {
+fn publish_sheet_view(language: &str, got: Fetched) -> Result<Value, ApiFailure> {
     let (found, publish, error) = match got {
         Ok(Some(body)) => match read_publish(&body) {
             Some(publish) => (true, publish, String::new()),
@@ -216,7 +246,7 @@ fn publish_sheet_view(got: Fetched) -> Result<Value, ApiFailure> {
         },
         Ok(None) => (false, PublishWire::default(), String::new()),
         Err(failure) if failure.status == 404 || failure.code == NO_PUBLISH => (false, PublishWire::default(), String::new()),
-        Err(failure) => (false, PublishWire::default(), failure_text(&failure, PUBLISH_LOAD_FAILED)),
+        Err(failure) => (false, PublishWire::default(), failure_text(language, &failure, PUBLISH_LOAD_FAILED)),
     };
     Ok(shapes::CodePublishSheet {
         loaded: true,
@@ -227,11 +257,11 @@ fn publish_sheet_view(got: Fetched) -> Result<Value, ApiFailure> {
     .to_value())
 }
 
-fn publish_sheet(id: &str) -> Steps {
-    Steps::new(vec![get_publish(id)], |_, _, _, got| publish_sheet_view(one(got)))
+fn publish_sheet(language: &str, id: &str) -> Steps {
+    Steps::new(vec![get_publish(id)], |app, _, _, got| publish_sheet_view(&app.language, one(got)))
 }
 
-fn action_view(got: Fetched) -> Result<Value, ApiFailure> {
+fn action_view(language: &str, got: Fetched) -> Result<Value, ApiFailure> {
     let reply = match got {
         Ok(Some(body)) if read_plugin(&body).is_some() => shapes::CodePluginReply {
             ok: true,
@@ -239,36 +269,43 @@ fn action_view(got: Fetched) -> Result<Value, ApiFailure> {
         },
         Ok(Some(_)) | Ok(None) => shapes::CodePluginReply {
             ok: false,
-            error: PLUGIN_ACTION_FAILED.into(),
+            error: catalog_text(language, PLUGIN_ACTION_FAILED, &[]),
         },
         Err(failure) => shapes::CodePluginReply {
             ok: false,
-            error: failure_text(&failure, PLUGIN_ACTION_FAILED),
+            error: failure_text(language, &failure, PLUGIN_ACTION_FAILED),
         },
     };
     Ok(reply.to_value())
 }
 
-fn list() -> Steps {
-    Steps::new(vec![get_plugins()], |_, _, _, got| plugins_view(one(got)))
+fn list(language: &str) -> Steps {
+    Steps::new(vec![get_plugins()], |app, _, _, got| plugins_view(&app.language, one(got)))
 }
 
 fn sessions() -> Steps {
-    Steps::new(vec![get_sessions()], |_, _, _, got| list_view(one(got)))
+    Steps::new(vec![get_sessions()], |app, _, _, got| {
+        let (value, dropped) = list_view_counted(&app.language, one(got))?;
+        if dropped > 0 {
+            note_dropped(app, "code", dropped);
+        }
+        Ok(value)
+    })
 }
 
-fn action(id: &str, verb: &str) -> Steps {
+fn action(language: &str, id: &str, verb: &str) -> Steps {
     if id.is_empty() {
-        return Steps::new(vec![], |_, _, _, _| {
+        let missing = catalog_text(language, PLUGIN_MISSING, &[]);
+        return Steps::new(vec![], move |_, _, _, _| {
             Ok(shapes::CodePluginReply {
                 ok: false,
-                error: PLUGIN_MISSING.into(),
+                error: missing.clone(),
             }
             .to_value())
         });
     }
     let fetch = post_plugin_action(id, verb);
-    Steps::new(vec![fetch], |_, _, _, got| action_view(one(got)))
+    Steps::new(vec![fetch], |app, _, _, got| action_view(&app.language, one(got)))
 }
 
 fn owned(flow_box: impl crate::app::flow::Flow + 'static) -> Option<Result<Start, DataError>> {
@@ -299,20 +336,58 @@ fn attachment_files(ids: &[String], names: Vec<String>, kinds: Vec<String>, size
             kind: kinds.get(i).cloned().unwrap_or_default(),
             size_bytes: sizes.get(i).copied().unwrap_or_default(),
             created_at: String::new(),
+            original_removed_reason: None,
         })
         .collect()
 }
 
+fn code_limits_value(language: &str, zone: crate::shared::utils::time::Zone, now: f64, got: Fetched) -> Result<Value, ApiFailure> {
+    let body = got?.unwrap_or_default();
+    let wire = code_limits(&body);
+    let blocked = wire.blocked.as_ref().map(|blocked| block_shape(language, now, zone, blocked));
+    Ok(shapes::CodeLimits {
+        limits: wire.limits.iter().map(|row| row_shape(language, now, zone, row)).collect(),
+        blocked,
+        purchased_credits: wire.purchased_micro_credits,
+        retry_ms: retry_ms(&wire.blocked, now, zone),
+    }
+    .to_value())
+}
+
 pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> Option<Result<Start, DataError>> {
+    if let Some(flow) = crate::app::drafts::start(source, args) {
+        return Some(Ok(Start::Flow(flow)));
+    }
     let id = text(args);
     let text_at = |at| args.get(at).and_then(Value::as_str).unwrap_or_default().to_string();
     match source {
-        "codePlugins" => flow(list()),
-        "codePluginInstall" => flow(action(&id, "install")),
-        "codePluginEnable" => flow(action(&id, "enable")),
-        "codePluginDisable" => flow(action(&id, "disable")),
-        "codePluginUninstall" => flow(action(&id, "uninstall")),
-        "codeSessions" => flow(sessions()),
+        "codePlugins" => flow(list(&app.language)),
+        "codePluginInstall" => flow(action(&app.language, &id, "install")),
+        "codePluginEnable" => flow(action(&app.language, &id, "enable")),
+        "codePluginDisable" => flow(action(&app.language, &id, "disable")),
+        "codePluginUninstall" => flow(action(&app.language, &id, "uninstall")),
+        "codeSessions" => flow(DropLog::new(sessions())),
+        "codeConsents" => flow(Steps::new(vec![get_consents()], |_, _, _, mut got| {
+            let consents = got.remove(0)?.unwrap_or_default();
+            let off = transfer_notice(&consents) == TransferNotice::Required;
+            Ok(shapes::CodeConsent { off }.to_value())
+        })),
+        "codeModels" => Some(Ok(Start::Now(crate::features::code::utils::shapes().to_value()))),
+        "codeLimits" => {
+            let at = args.first().and_then(Value::as_number).unwrap_or_default();
+            flow(Steps::new(vec![get_code_limits()], move |app, store, now, mut got| {
+                let zone = app.time_zone(store);
+                code_limits_value(&app.language, zone, now.max(at), got.remove(0))
+            }))
+        }
+        "codeFlag" => flow(Steps::new(vec![get_code_limits()], |_, _, _, mut got| {
+            let body = got.remove(0)?.unwrap_or_default();
+            Ok(shapes::CodeFlag {
+                known: true,
+                enabled: body.get("codeEnabled").and_then(serde_json::Value::as_bool) != Some(false),
+            }
+            .to_value())
+        })),
         "codeThread" => owned(Thread::new(&id)),
         "codeSend" => {
             let ids = text_list(args, 3);
@@ -320,22 +395,27 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
             owned(Send::new(&id, &text_at(1), &text_at(2), ids, files))
         }
         "codeStop" => owned(Stop::new(&id)),
-        "codeFiles" => flow(code_files(&id, &text_at(1))),
-        "codePublish" => flow(publish_sheet(&id)),
+        "codeDelete" => owned(DeleteSession::new(
+            &id,
+            args.get(1).and_then(Value::as_bool).unwrap_or_default(),
+            args.get(2).and_then(Value::as_bool).unwrap_or_default(),
+        )),
+        "codeFiles" => flow(code_files(&app.language, &id, &text_at(1))),
+        "codePublish" => flow(publish_sheet(&app.language, &id)),
         "codeApprove" => owned(PublishAction::approve(&id)),
         "codeDiscard" => owned(PublishAction::discard(&id)),
         "codeActionApprove" => owned(ActionDecision::approve(&id, &text_at(1))),
         "codeActionDiscard" => owned(ActionDecision::discard(&id, &text_at(1))),
+        "codeRetrySession" => owned(Retry::new(&id)),
         "codeUpload" => {
             let boundary = format!("----pushbot{}", app.auth.key(store));
-            owned(Upload::new(
-                &id,
-                &text_at(1),
-                &text_at(2),
-                args.get(3).and_then(Value::as_number).unwrap_or_default(),
-                boundary,
-            ))
+            let size = args.get(3).and_then(Value::as_number).unwrap_or_default();
+            let upload = Upload::new(&id, &text_at(1), &text_at(2), size, boundary).reading(&text_at(4));
+            owned(DropPicked::after(upload))
         }
+        "codeScanProgress" => flow(ReadingProgress { id }),
+        "codeCancel" => flow(CancelReading { id }),
+        "codeDropFile" => flow(DropPicked::only(&id)),
         _ => None,
     }
 }

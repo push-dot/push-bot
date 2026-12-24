@@ -21,11 +21,12 @@ shape ApplicationsView
   hasMore: bool
   jobsAppUrl: string
   jobsWebUrl: string
+  updatedAt: string
 
 shape Done
   ok: bool
 
-fn countText(n: number): string = `${n}개`
+fn countText(n: number): string = t("applications.count", count=n)
 
 component ApplicationsHome
   props
@@ -69,11 +70,11 @@ component ApplicationsHome
       column id="opener" change=opened display="none"
       if not loaded and failed(view)
         column flex=1 align-items="center" justify-content="center" gap=8 padding="0 40px" testId="applications-error"
-          text "지원 내역을 불러오지 못했어요" class=b1 color="push.t2" text-align="center"
+          text t("applications.loadFailed") class=b1 color="push.t2" text-align="center"
           button press=reload buttonStyle="bordered" testId="applications-retry"
-            text "다시 시도"
+            text t("common.retry")
       else if not loaded
-        column role="progressbar" aria-label="불러오는 중" testId="applications-loading"
+        column role="progressbar" aria-label=t("common.loading") testId="applications-loading"
           for i in [0, 1, 2, 3, 4] key=i
             row gap=12 align-items="flex-start" padding="12px 20px"
               column width=48 height=48 background-color="push.fill" class=radiusMd
@@ -81,12 +82,15 @@ component ApplicationsHome
                 column width="60%" height=16 background-color="push.fill" class=radiusXs
                 column width="40%" height=12 background-color="push.fill" class=radiusXs
       else if view.rows.length == 0
-        EmptyState(areaId="applications-empty-area", testId="applications-empty", title="아직 지원한 공고가 없어요", body="지원하면 진행 상황이 여기 보여요.", actionLabel="채용 공고 보기", actionTestId="applications-jobs", act=browseJobs)
+        EmptyState(areaId="applications-empty-area", testId="applications-empty", title=t("applications.empty.title"), body=t("applications.empty.body"), actionLabel=t("applications.empty.action"), actionTestId="applications-jobs", act=browseJobs)
       else
         list id="applications" testId="applications" virtualized=true appearance="none" flex=1 min-height=0 estimated-item-height=80 refresh=reload refreshing=refreshing reachend=loadMore
           row justify-content="space-between" align-items="baseline" padding="16px 20px 4px"
-            text "지원한 공고" role="heading" aria-level=2 class=h2
+            text t("applications.listTitle") role="heading" aria-level=2 class=h2
             text countText(view.total) class=c1 color="push.t3" font-weight=600 testId="applications-count"
+          if view.updatedAt != ""
+            row padding="0 20px 8px"
+              text view.updatedAt class=c1 color="push.t3" testId="applications-updated"
           for r in view.rows key=r.id
             button press=openPosting(r.appUrl, r.webUrl, r.sourceUrl) disabled=(r.appUrl == "" and r.sourceUrl == "") aria-label=r.label testId=`application-${r.id}` display="flex" flex-direction="row" align-items="center" gap=14 padding="14px 20px" border-radius=6
               column width="3rem" height="3rem" align-items="center" justify-content="center" background-color=r.brand border-radius=15
@@ -101,8 +105,8 @@ component ApplicationsHome
                 text r.badge class=c2 font-weight=700 color=(r.solid ? "push.bg" : "push.t2") testId=`application-badge-${r.id}`
           if moreFailed and not paging
             column align-items="center" gap=8 padding=12 role="alert" testId="applications-more-failed"
-              text "불러오지 못했어요" class=c1 color="push.t3"
+              text t("common.loadFailed") class=c1 color="push.t3"
               button press=loadMore testId="applications-more-retry"
-                text "다시 시도" class=c1 font-weight=700
+                text t("common.retry") class=c1 font-weight=700
           if paging
-            text "불러오는 중" role="status" class=c1 color="push.t3" padding=12 testId="applications-paging"
+            text t("common.loading") role="status" class=c1 color="push.t3" padding=12 testId="applications-paging"

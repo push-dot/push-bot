@@ -4,9 +4,10 @@ use super::super::api::{fetched, get_billing_now, get_profile_now, post_verify};
 use crate::app::flow::{Flow, Got, Need, Next, Reply};
 use crate::app::App;
 use crate::features::billing::billing;
-use crate::features::billing::{is_consumable, reflects, refusal_of, verify_failure_text, Refusal, StoreItem, BILLING_FAILED, BILLING_OTHER_ACCOUNT};
+use crate::features::billing::{is_consumable, reflects, refusal_of, verify_failure_text_in, Refusal, StoreItem};
 use crate::features::my::user_id;
 use crate::shared::api::errors::{network_failure, ApiFailure};
+use crate::shared::infra::language::app_text;
 use crate::shared::infra::native::purchases;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -208,7 +209,7 @@ impl Settle {
     fn verify(&mut self, app: &mut App, at: usize) -> Next {
         let item = &self.items[at];
         let Some(jws) = item.jws.clone() else {
-            self.fail(BILLING_FAILED);
+            self.fail(&app_text(app, "billing.failed", &[]));
             return self.next_item(app, at + 1);
         };
         self.step = Step::Verify(at);
@@ -241,14 +242,14 @@ impl Settle {
         let token = self.items[at].purchase_token.clone();
         match (settles, ok) {
             (true, true) => self.settled.push(token),
-            (true, false) => self.fail(verify_failure_text(None)),
+            (true, false) => self.fail(&verify_failure_text_in(&app.language, None)),
             _ => {}
         }
         self.next_item(app, at + 1)
     }
 
     fn refused(&mut self, app: &mut App, at: usize, failure: &ApiFailure, refusal: Refusal) -> Next {
-        self.fail(verify_failure_text(Some(failure)));
+        self.fail(&verify_failure_text_in(&app.language, Some(failure)));
         if refusal != Refusal::Final {
             return self.next_item(app, at + 1);
         }
@@ -286,6 +287,7 @@ impl Flow for Settle {
                 Next::Need(Need::Native(purchases::purchases_status()))
             }
             Step::Awaiting(run) => {
+                let failed = app_text(app, "billing.failed", &[]);
                 let result = app
                     .billing
                     .purchases
@@ -293,7 +295,7 @@ impl Flow for Settle {
                     .as_ref()
                     .filter(|(r, _)| *r == run)
                     .map(|(_, r)| r.clone())
-                    .unwrap_or(Err(BILLING_FAILED.into()));
+                    .unwrap_or(Err(failed));
                 Next::Done(Reply::Settled(result))
             }
             Step::Status => match purchases::purchases_status_reply(&native(got)) {
@@ -321,8 +323,8 @@ impl Flow for Settle {
                 let mine = fetched(got).ok().flatten().map(|p| user_id(&p).to_lowercase());
                 let theirs = self.items[at].account.clone();
                 match mine {
-                    None => self.fail(BILLING_FAILED),
-                    Some(ref id) if theirs.as_ref() != Some(id) && self.restoring => self.fail(BILLING_OTHER_ACCOUNT),
+                    None => self.fail(&app_text(app, "billing.failed", &[])),
+                    Some(ref id) if theirs.as_ref() != Some(id) && self.restoring => self.fail(&app_text(app, "billing.otherAccount", &[])),
                     _ => {}
                 }
                 if mine.is_none() || theirs != mine {

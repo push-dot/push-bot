@@ -1,11 +1,12 @@
 use exact_runner::{DataError, Store, Value};
 
 use super::card::edit_of;
-use super::owned::{owned, ChatFlow};
+use super::owned::ChatFlow;
 use super::session::{refs_of, Outgoing, Pick};
-use super::thread::{Clear, Grant, PageBack, Paged, Stop, Thread};
+use super::sweep::Sweep;
+use super::thread::{Clear, Grant, Handover, PageBack, Paged, Resend, RetryAnswer, Stop, Thread};
 use crate::app::App;
-use crate::features::chat::ChatAction;
+use crate::features::chat::{ChatAction, Run};
 use crate::features::materials::MAX_ATTACHMENTS;
 use crate::shapes::{self, ContractValue};
 
@@ -20,7 +21,11 @@ fn number(args: &[Value], at: usize) -> f64 {
 }
 
 fn flow(f: impl ChatFlow + 'static) -> Started {
-    owned(f)
+    super::owned::logged(f)
+}
+
+fn plain(f: impl ChatFlow + 'static) -> Started {
+    super::owned::plain(f)
 }
 
 struct Change {
@@ -33,13 +38,27 @@ impl ChatFlow for Change {
         if let Some(change) = self.change.take() {
             change(app, &self.bot, now);
         }
-        let view = app.chat().sessions.of(&self.bot).view(now, "");
+        let language = crate::shared::infra::language::app_language(app).to_string();
+        let (mut view, last_event_at, last_byte_at) = {
+            let s = app.chat().sessions.of(&self.bot);
+            (s.view(&language, now, ""), s.state.liveness.last_event_at, s.state.liveness.last_byte_at)
+        };
+        view.diagnostics_pending = app.startup.send_dirty;
+        view.last_event_at = last_event_at;
+        view.last_byte_at = last_byte_at;
         crate::app::flow::Next::Done(crate::app::flow::Reply::Answer(Ok(view.to_value())))
     }
 }
 
 fn now_flow(bot: String, change: impl FnOnce(&mut App, &str, f64) + Send + 'static) -> Started {
     flow(Change {
+        bot,
+        change: Some(Box::new(change)),
+    })
+}
+
+fn now_flow_plain(bot: String, change: impl FnOnce(&mut App, &str, f64) + Send + 'static) -> Started {
+    plain(Change {
         bot,
         change: Some(Box::new(change)),
     })
@@ -54,8 +73,10 @@ pub fn outgoing(app: &mut App, bot: &str, text: &str, quick: Option<(String, Str
     let mut staged = app.library().stage.take(bot);
     let keep = MAX_ATTACHMENTS.saturating_sub(asked.len());
     let drop = staged.len().saturating_sub(keep);
-    staged.drain(..drop);
+    let dropped: Vec<_> = staged.drain(..drop).collect();
+    app.library().stage.discard(dropped);
     let file = staged.iter().find_map(|a| a.file.clone());
+    let scan = staged.iter().find(|a| a.file.is_some()).and_then(|a| a.scan.clone());
     let mut attachments = refs_of(&staged);
     attachments.extend(asked);
     Outgoing {
@@ -63,14 +84,18 @@ pub fn outgoing(app: &mut App, bot: &str, text: &str, quick: Option<(String, Str
         attachments,
         intent: quick.map(|(intent, _)| intent),
         file,
+        scan,
         chips: (!staged.is_empty()).then(|| staged.iter().map(|a| a.title.clone()).collect()),
+        key: String::new(),
+        tapped_at: 0.0,
+        known_turns: None,
     }
 }
 
 pub fn start(_app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -> Started {
     let bot = text(args, 0);
     match source {
-        "chatThread" => flow(Thread::new(&bot, number(args, 1))),
+        "chatThread" => plain(Sweep::before(Thread::new(&bot, number(args, 1)))),
         "chatSend" => {
             let text = text(args, 1);
             now_flow(bot, move |app, bot, at| {
@@ -78,28 +103,58 @@ pub fn start(_app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -
                 app.chat().sessions.of(bot).send(body, at);
             })
         }
-        "chatResend" => now_flow(bot, move |app, bot, at| {
+        "chatResend" => flow(Resend::new(&bot, &text(args, 1))),
+        "chatConsentDeclined" => now_flow(bot, move |app, bot, at| {
             let s = app.chat().sessions.of(bot);
-            if s.pending.is_some()
-                || s.retry_key.is_some()
-                || !s.held.is_empty()
-                || s.consent.is_some()
-                || matches!(s.state.run, crate::features::chat::Run::Running { .. })
-            {
+            let Some(body) = s.consent.take() else {
                 return;
+            };
+            let id = if s.consent_id.is_empty() {
+                s.sending_id.clone()
+            } else {
+                s.consent_id.clone()
+            };
+            s.consent_id = String::new();
+            if s.sending.is_none() {
+                s.sending = Some(body.clone());
+                s.sending_id = id.clone();
+                s.sending_key = body.key.clone();
+                s.mark_errors();
             }
-            if let Some(failed) = s.failed_send.take() {
-                s.retry_key = Some(failed.key);
-                s.pending_local = failed.id;
-                s.dispatch(&ChatAction::Follow {
-                    turn: None,
-                    after: None,
-                    at,
-                    send: true,
-                });
-                s.pending = Some(failed.body);
+            s.fail_sending(at, Some(403), Some("consent_declined".into()), true);
+            let held: Vec<_> = s.held.drain(..).collect();
+            for body in held {
+                s.sent += 1;
+                let local = format!("local-{}", s.sent);
+                s.fail_body(local, body, at, Some(403), Some("consent_declined".into()), true);
+            }
+            s.version += 1.0;
+            let diags = s.take_send_diags();
+            for diag in diags {
+                crate::app::diagnostics::note_send(app, diag.into());
             }
         }),
+        "chatRetryAnswer" => flow(RetryAnswer::new(&bot, &text(args, 1))),
+        "chatReconnectTick" => {
+            let clock = number(args, 1);
+            let relative = number(args, 2);
+            now_flow_plain(bot, move |app, bot, now| {
+                let at = if clock > 0.0 { clock } else { now };
+                let s = app.chat().sessions.of(bot);
+                s.tick_at(at, relative, now);
+                let diags = s.take_send_diags();
+                for diag in diags {
+                    crate::app::diagnostics::note_send(app, diag.into());
+                }
+            })
+        }
+        "chatReread" => now_flow(bot, move |app, bot, _at| {
+            let s = app.chat().sessions.of(bot);
+            s.state.liveness.reread_ms = 1.0;
+            s.state.liveness.reread_key += 1.0;
+            s.version += 1.0;
+        }),
+        "chatWriteDiagnostics" => now_flow(bot, move |_app, _bot, _at| {}),
         "chatAnswer" => {
             let pick = Pick {
                 surface_id: text(args, 1),
@@ -108,6 +163,7 @@ pub fn start(_app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -
             };
             now_flow(bot, move |app, bot, at| app.chat().sessions.of(bot).answer(pick, at))
         }
+        "chatHandover" => flow(Handover::new(&bot, &text(args, 1))),
         "chatEvidenceAnswer" => {
             let pick = Pick {
                 surface_id: text(args, 1),
@@ -141,8 +197,8 @@ pub fn start(_app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -
         "chatStop" => flow(Stop::new(&bot)),
         "chatClear" => flow(Clear::new(&bot)),
         "chatGrant" => flow(Grant::new(&bot)),
-        "chatOlder" => flow(PageBack::new(&bot, number(args, 2), &text(args, 3), Paged::Older)),
-        "chatMarked" => flow(PageBack::new(
+        "chatOlder" => plain(PageBack::new(&bot, number(args, 2), &text(args, 3), Paged::Older)),
+        "chatMarked" => plain(PageBack::new(
             &bot,
             number(args, 5),
             &text(args, 2),

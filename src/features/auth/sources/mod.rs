@@ -1,35 +1,49 @@
 mod entry;
+mod legal;
 mod push_devices;
 mod social;
+mod startup;
 
 pub use entry::*;
+pub use legal::*;
 pub use push_devices::*;
 pub use social::*;
+pub use startup::*;
 
 use exact_runner::failure::FailureCode;
 use exact_runner::{DataError, Store, Value};
 use serde_json::{json, Value as Json};
 
+use crate::app::diagnostics::{AccessPark, StepKind, Tracked};
 use crate::app::flow::{PhoneReply, Reply};
 use crate::app::runtime::Start;
-use crate::app::App;
+use crate::app::{App, GATE_TOPIC};
 use crate::features::auth::api::Refresher;
-use crate::features::auth::{session_lost, Access, Provider};
+use crate::features::auth::{needs_consent, session_end_of, session_ended, Access, Provider};
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::{ApiFailure, ErrorKind};
 use crate::shared::infra::secret::Sessions;
 
-pub const SOURCES: [&str; 10] = [
+pub const SOURCES: [&str; 19] = [
     "access",
     "sendCode",
     "verifyCode",
     "linkPhone",
     "signInWith",
     "agreeTerms",
+    "legalDocuments",
+    "agreeTermsEarly",
+    "termsUpdateSeen",
+    "legalLinks",
     "recheck",
     "signOut",
     "openLink",
+    "enterInvite",
     "pushRegister",
+    "startupPush",
+    "legalGate",
+    "agreeConsents",
+    "dismissConsent",
 ];
 
 pub fn failed(message: &str) -> DataError {
@@ -37,7 +51,11 @@ pub fn failed(message: &str) -> DataError {
 }
 
 fn text(args: &[Value], at: usize) -> String {
-    args.get(at).and_then(Value::as_str).unwrap_or_default().to_string()
+    let value = match args.get(at) {
+        Some(Value::Option(inner)) => inner.as_deref(),
+        other => other,
+    };
+    value.and_then(Value::as_str).unwrap_or_default().to_string()
 }
 
 fn done() -> Value {
@@ -61,7 +79,13 @@ fn subscription(value: Option<&Value>) -> Json {
 pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> Option<Result<Start, DataError>> {
     let flow = |f: Box<dyn crate::app::flow::Flow>| Some(Ok(Start::Flow(f)));
     match source {
-        "access" => flow(Box::new(AccessFlow::default())),
+        "access" => {
+            app.set_client_version(&text(args, 0));
+            app.set_build(&text(args, 1));
+            app.set_language(&text(args, 2));
+            flow(Box::new(Tracked::<_, AccessPark>::new(AccessFlow::default(), StepKind::Access)))
+        }
+        "startupPush" => flow(Box::new(startup_push())),
         "sendCode" => flow(Box::new(SendCode(text(args, 0)))),
         "verifyCode" => flow(Box::new(VerifyCode {
             phone: text(args, 0),
@@ -76,12 +100,45 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
             Some(provider) => flow(Box::new(OAuthSignIn::new(provider))),
             None => Some(Err(failed("unknown sign-in provider"))),
         },
-        "agreeTerms" => flow(Box::new(AgreeTerms(args.first().and_then(Value::as_bool).unwrap_or_default()))),
+        "agreeTerms" => flow(Box::new(AgreeTerms {
+            marketing: args.first().and_then(Value::as_bool).unwrap_or_default(),
+            version: text(args, 1),
+            retried: args.get(2).and_then(Value::as_bool).unwrap_or_default(),
+        })),
+        "agreeTermsEarly" => flow(Box::new(AgreeTermsEarly(AgreeTerms {
+            marketing: false,
+            version: text(args, 0),
+            retried: args.get(1).and_then(Value::as_bool).unwrap_or_default(),
+        }))),
+        "termsUpdateSeen" => {
+            let version = text(args, 0);
+            mark_terms_seen(store, &version);
+            Some(Ok(Start::Now(shapes::Done { ok: true }.to_value())))
+        }
+        "legalDocuments" => flow(Box::new(Legal { language: text(args, 0) })),
+        "legalLinks" => flow(Box::new(Links {
+            version: text(args, 0),
+            asked: false,
+        })),
         "signOut" => flow(Box::new(SignOut::default())),
         "pushRegister" => {
             let register = Register::new(&mut app.auth, subscription(args.first()));
             flow(Box::new(register))
         }
+        "legalGate" => {
+            store.observe_topic(GATE_TOPIC);
+            let gate = &app.gate;
+            Some(Ok(Start::Now(
+                shapes::LegalGate {
+                    consent_required: gate.consent,
+                    terms_required: gate.terms,
+                    transfer_update_required: gate.transfer_update,
+                    revision: gate.revision as f64,
+                }
+                .to_value(),
+            )))
+        }
+        "agreeConsents" => flow(Box::new(AgreeGate::new())),
         "recheck" => {
             recheck(&mut app.auth);
             Some(Ok(Start::Now(done())))
@@ -91,6 +148,10 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
                 .map(|path| Start::Now(shapes::Opened { path }.to_value()))
                 .ok_or_else(|| failed("URIError: URI malformed")),
         ),
+        "enterInvite" => {
+            let entered = enter_invite(&mut app.auth, store, &text(args, 0)).is_some();
+            Some(Ok(Start::Now(shapes::Done { ok: entered }.to_value())))
+        }
         _ => None,
     }
 }
@@ -105,6 +166,8 @@ fn access_shape(access: Access) -> Value {
         kind,
         step: access.step.as_str().into(),
         invite_failed: access.invite_failed,
+        session_end_reason: access.session_end.map(|end| end.as_str().into()),
+        terms_version: (!access.terms_version.is_empty()).then_some(access.terms_version),
     }
     .to_value()
 }
@@ -124,18 +187,21 @@ fn or_failed<T>(result: Result<T, ApiFailure>) -> Result<T, DataError> {
 }
 
 fn push_failed(failure: &ApiFailure) -> DataError {
-    DataError::Failed(FailureCode::Error, failure.log_reason(), "DomainError".into())
+    let stage = failure.details.as_ref().and_then(|d| d.get("stage")).and_then(Json::as_str);
+    let reason = stage.map(|stage| format!("{stage} {}", failure.code)).unwrap_or_else(|| "DomainError".into());
+    DataError::Failed(FailureCode::Error, failure.log_reason(), reason)
 }
 
 pub fn shape(reply: Reply) -> Result<Value, DataError> {
     match reply {
         Reply::Access(access) => match access {
             Ok(value) => Ok(access_shape(value)),
-            Err(failure) if failure.kind == ErrorKind::Unauthorized => Ok(access_shape(session_lost())),
+            Err(failure) if failure.kind == ErrorKind::Unauthorized => Ok(access_shape(session_ended(session_end_of(&failure.code)))),
+            Err(failure) if failure.is_terms_required() => Ok(access_shape(needs_consent())),
             Err(failure) => Err(failed(&failure.message)),
         },
         Reply::Phone(phone) => Ok(phone_shape(phone)),
-        Reply::Agreed { ok, message } => Ok(shapes::AgreeReply { ok, message }.to_value()),
+        Reply::Agreed { ok, message, retry } => Ok(shapes::AgreeReply { ok, message, retry }.to_value()),
         Reply::SignedOut => Ok(done()),
         Reply::Registered(token) => token
             .map(|token| shapes::PushRegistered { token }.to_value())
@@ -154,6 +220,7 @@ pub struct Auth {
     pub sessions: Sessions,
     pub refresher: Refresher,
     pub entry: Entry,
+    pub legal: Option<(serde_json::Value, Option<f64>)>,
     pub push: PushDevices,
     pub base: String,
     pub profile_default_pending: bool,
@@ -166,6 +233,7 @@ impl Auth {
             sessions: Sessions::default(),
             refresher: Refresher::default(),
             entry: Entry::default(),
+            legal: None,
             push: PushDevices::default(),
             base: base.into(),
             profile_default_pending: false,
