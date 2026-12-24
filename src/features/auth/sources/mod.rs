@@ -112,10 +112,7 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
             Some(Ok(Start::Now(shapes::Done { ok: true }.to_value())))
         }
         "legalDocuments" => flow(Box::new(Legal { language: text(args, 0) })),
-        "legalLinks" => {
-            store.observe_topic(LEGAL_TOPIC);
-            flow(Box::new(Links::default()))
-        }
+        "legalLinks" => flow(Box::new(Links::default())),
         "signOut" => flow(Box::new(SignOut::default())),
         "pushRegister" => {
             let register = Register::new(&mut app.auth, subscription(args.first()));
@@ -217,7 +214,6 @@ pub struct Auth {
     pub refresher: Refresher,
     pub entry: Entry,
     pub legal: Option<(serde_json::Value, Option<f64>)>,
-    pub agreements: u64,
     pub push: PushDevices,
     pub base: String,
     pub profile_default_pending: bool,
@@ -231,7 +227,6 @@ impl Auth {
             refresher: Refresher::default(),
             entry: Entry::default(),
             legal: None,
-            agreements: 0,
             push: PushDevices::default(),
             base: base.into(),
             profile_default_pending: false,

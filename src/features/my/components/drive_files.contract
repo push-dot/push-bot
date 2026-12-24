@@ -34,6 +34,7 @@ component DriveFileRow
 
 component DriveFilesScreen
   props
+    termsAgreed: option<string>
     scope: string
     back: action
     active: bool
@@ -45,7 +46,7 @@ component DriveFilesScreen
     consumedGrantOrigin: string
     consumeConsent: action
     clearConsumed: action
-  resource integration = driveIntegration() as shape DriveConnection else empty()
+  resource integration = driveIntegration(termsAgreed) as shape DriveConnection else empty()
   resource page = exactPage() as shape DrivePage else empty()
   mutation linked as shape Reply then afterLinked
   mutation imported as shape Reply then afterImported
@@ -177,7 +178,7 @@ component DriveFilesScreen
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" accent-color="push.ac"
       if current(integration) and not failed(integration) and not integration.enabled
         OffLine()
-          TermsUpdateLink()
+          TermsUpdateLink(termsAgreed=termsAgreed)
       else
         column flex=1 min-height=0 display="flex" flex-direction="column"
           if toast != ""

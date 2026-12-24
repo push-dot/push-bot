@@ -35,13 +35,14 @@ component AiTransferRow
 
 component MyAccountScreen
   props
+    termsAgreed: option<string>
     scope: string
     sessionChanged: action
     active: bool
     birthDate: string
     country: string
     open: action
-  resource links = legalLinks() as shape LegalLinks else empty()
+  resource links = legalLinks(termsAgreed) as shape LegalLinks else empty()
   state toast = ""
   resource settings = meSettings() as shape MySettings else empty()
   resource profile = meProfile() as shape MyProfile else empty()

@@ -4,11 +4,12 @@ use LegalLinks, legalUrl from "../../terms/index.contract"
 
 component ConsentSheet
   props
+    termsAgreed: option<string>
     botId: string
     updated: bool
     back: action
     open: action
-  resource links = legalLinks() as shape LegalLinks else empty()
+  resource links = legalLinks(termsAgreed) as shape LegalLinks else empty()
   state failed = false
   mutation granted as shape Done then afterGrant
   action agree()

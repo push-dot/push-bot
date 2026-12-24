@@ -109,6 +109,7 @@ component PlanCapsule
 
 component CodeSession
   props
+    termsAgreed: option<string>
     scope: string
     sessionId: string
     active: bool
@@ -137,7 +138,7 @@ component CodeSession
     reloadCodeSessions: action
     runningHint: bool
     runningKnown: bool
-  resource links = legalLinks() as shape LegalLinks else empty()
+  resource links = legalLinks(termsAgreed) as shape LegalLinks else empty()
   state draft = ""
   state draftRestored = false
   state draftSession = ""
@@ -172,7 +173,7 @@ component CodeSession
   resource thread = codeThread(sessionId, step) as shape CodeSessionView else empty()
   resource models = codeModels() as shape CodeModel[] else empty()
   resource page = exactPage() as shape SessionPage else empty()
-  resource limits = codeLimits(clock.epochAtZero) as shape CodeLimits else empty()
+  resource limits = codeLimits(clock.epochAtZero, termsAgreed) as shape CodeLimits else empty()
   resource savedDraft = codeDraft(sessionId) as shape CodeDraft else empty()
   resource aiConsent = codeConsents(active) when active as shape CodeConsent else empty()
   derive consentNeeded = not consentGranted and current(aiConsent) and aiConsent.off

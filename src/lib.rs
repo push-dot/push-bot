@@ -13,21 +13,10 @@ use exact_runner::{Answer, DataError, DataSource, Dispatch, InFlight, Native, Ou
 
 use crate::app::runtime::Runtime;
 use crate::app::{App, GATE_TOPIC, UPDATE_TOPIC};
-use crate::features::auth::LEGAL_TOPIC;
 use crate::shared::infra::constants::EAS_PROJECT_ID;
 use crate::shared::infra::expo::Expo;
 use crate::shared::infra::http::{base_url, API_ORIGIN};
 use crate::shared::utils::constants::SITE_ACTIONS_ENABLED;
-
-const AGREED_TOPIC: &str = "pushbot:agreed";
-const AGREED_SOURCES: [&str; 6] = [
-    "codeLimits",
-    "codePlugins",
-    "githubIntegration",
-    "meGoogleIntegration",
-    "notionIntegration",
-    "driveIntegration",
-];
 
 pub const RUST_SOURCES: &[&str] = &[
     "termsDocument",
@@ -409,9 +398,6 @@ impl DataSource for PushBot {
             }
             return Ok(Answer::Now(shapes::ContractValue::to_value(&shapes::Done { ok: true })));
         }
-        if AGREED_SOURCES.contains(&source) {
-            store.observe_topic(AGREED_TOPIC);
-        }
         let app = &mut self.0.app;
         match app::crash::start(app, store, source, args)
             .or_else(|| features::auth::start(app, store, source, args))
@@ -439,8 +425,6 @@ impl DataSource for PushBot {
     fn parse_for(&mut self, target: Target, store: &mut Store, _source: &str, _args: &[Value], outcome: Outcome) -> Result<Answer, DataError> {
         let revision = self.0.app.update.revision;
         let gate = self.0.app.gate.revision;
-        let agreed = self.0.app.auth.entry.agreed_version().to_string();
-        let agreements = self.0.app.auth.agreements;
         let language = crate::shared::infra::language::app_language(&self.0.app).to_string();
         let answer = self.0.parse(target, None, store, outcome, |source, reply| shape(&language, source, reply));
         if self.0.app.update.revision != revision {
@@ -448,12 +432,6 @@ impl DataSource for PushBot {
         }
         if self.0.app.gate.revision != gate {
             self.1.changed(GATE_TOPIC);
-        }
-        if self.0.app.auth.entry.agreed_version() != agreed {
-            self.1.changed(LEGAL_TOPIC);
-        }
-        if self.0.app.auth.agreements != agreements {
-            self.1.changed(AGREED_TOPIC);
         }
         answer?.ok_or_else(|| DataError::Unavailable("a reply with nothing to answer".into()))
     }
@@ -469,8 +447,6 @@ impl DataSource for PushBot {
     ) -> Result<Option<Answer>, DataError> {
         let revision = self.0.app.update.revision;
         let gate = self.0.app.gate.revision;
-        let agreed = self.0.app.auth.entry.agreed_version().to_string();
-        let agreements = self.0.app.auth.agreements;
         let language = crate::shared::infra::language::app_language(&self.0.app).to_string();
         let answer = self.0.parse(target, fetch, store, outcome, |source, reply| shape(&language, source, reply));
         if self.0.app.update.revision != revision {
@@ -478,12 +454,6 @@ impl DataSource for PushBot {
         }
         if self.0.app.gate.revision != gate {
             self.1.changed(GATE_TOPIC);
-        }
-        if self.0.app.auth.entry.agreed_version() != agreed {
-            self.1.changed(LEGAL_TOPIC);
-        }
-        if self.0.app.auth.agreements != agreements {
-            self.1.changed(AGREED_TOPIC);
         }
         answer
     }

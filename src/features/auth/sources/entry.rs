@@ -361,11 +361,7 @@ impl Flow for AgreeTermsEarly {
         if matches!(got, Got::Start) {
             return put_terms_early(&self.0.version);
         }
-        let next = self.0.step(app, store, now, got);
-        if matches!(next, Next::Done(Reply::Agreed { ok: true, .. })) {
-            app.auth.agreements += 1;
-        }
-        next
+        self.0.step(app, store, now, got)
     }
 }
 

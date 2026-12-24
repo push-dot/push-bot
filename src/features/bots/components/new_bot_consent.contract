@@ -4,12 +4,13 @@ use LegalLinks, legalUrl from "../../terms/index.contract"
 
 component NewBotConsent
   props
+    termsAgreed: option<string>
     postingId: string
     color: string
     back: action
     openBot: action
     open: action
-  resource links = legalLinks() as shape LegalLinks else empty()
+  resource links = legalLinks(termsAgreed) as shape LegalLinks else empty()
   state failed = false
   mutation created as shape CreateReply then afterCreate
   action agree()

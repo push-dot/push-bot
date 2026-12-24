@@ -40,6 +40,7 @@ fn pluginShows(p: CodePlugin, only: bool, query: string): bool = (pluginOn(p) or
 
 component PluginList
   props
+    termsAgreed: option<string>
     scope: string
     shown: bool
     only: bool
@@ -54,7 +55,7 @@ component PluginList
   state reapproveId = ""
   state reapprovePerms = []
   state reapproveError = ""
-  resource plugins = codePlugins() as shape CodePlugins else empty()
+  resource plugins = codePlugins(termsAgreed) as shape CodePlugins else empty()
   mutation changed as shape CodePluginReply refreshes plugins then afterChanged
   mutation reapproved as shape CodePluginReply refreshes plugins then afterReapproved
   derive items = plugins.items.filter(p => pluginShows(p, only, query))

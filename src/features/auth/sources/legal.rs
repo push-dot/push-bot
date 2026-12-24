@@ -83,7 +83,6 @@ fn parse(value: &Value, language: &str) -> Option<shapes::LegalDocuments> {
     })
 }
 
-pub const LEGAL_TOPIC: &str = "pushbot:legal";
 const FRESH_MS: f64 = 10.0 * 60.0 * 1000.0;
 
 fn kept_legal(app: &App) -> Option<shapes::LegalDocuments> {

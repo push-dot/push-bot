@@ -139,12 +139,12 @@ component TermsStep
                 text t("common.retry") class=c1 font-weight=700 color="push.acText"
             if showPrevious
               column gap=8 margin-top=12
-                text t("auth.terms.reconsent", version=legal.version, previous=previousVersion, date=legal.dateText) class=b2 color="push.t2" testId="terms-reconsent"
+                text keepWords(t("auth.terms.reconsent", version=legal.version, previous=previousVersion, date=legal.dateText)) class=b2 color="push.t2" testId="terms-reconsent"
                 row gap=16
                   link href=previousTermsUrl testId="terms-previous-terms"
-                    text t("auth.terms.previousTerms", version=previousVersion) class=c1 color="push.acText" text-decoration="underline"
+                    text keepWords(t("auth.terms.previousTerms", version=previousVersion)) class=c1 color="push.acText" text-decoration="underline"
                   link href=previousPrivacyUrl testId="terms-previous-privacy"
-                    text t("auth.terms.previousPrivacy", version=previousVersion) class=c1 color="push.acText" text-decoration="underline"
+                    text keepWords(t("auth.terms.previousPrivacy", version=previousVersion)) class=c1 color="push.acText" text-decoration="underline"
             button press=toggleAll role="checkbox" aria-checked=allOk testId="terms-all" appearance="none" display="flex" flex-direction="row" align-items="center" gap=12 padding=16 margin-top=24 background-color="push.bg2" border-radius=20
               column width=26 height=26 box-sizing="border-box" border-radius=8 align-items="center" justify-content="center" background-color=(allOk ? "push.ac" : "transparent") border=(allOk ? "2px solid push.ac" : "2px solid push.t3") testId="terms-all-box"
                 if allOk
@@ -190,14 +190,14 @@ component TermsStep
                   button press=openDoc("marketingConsent") appearance="none" aria-label=t("auth.terms.viewMarketing") testId="open-marketing" width=44 height=44 margin-right=-12 display="flex" align-items="center" justify-content="center"
                     image "symbol:forward-chevron" color="push.t3" font-size="1.125rem"
             button press=openPolicy appearance="none" align-self="flex-start" min-height=44 display="flex" align-items="center" testId="open-policy"
-              text t("auth.terms.viewPolicy") class=c2 color="push.t2" text-decoration="underline"
+              text keepWords(t("auth.terms.viewPolicy")) class=c2 color="push.t2" text-decoration="underline"
             if termsError != ""
-              text termsError class=c1 color="push.red" role="alert" testId="terms-error"
+              text keepWords(termsError) class=c1 color="push.red" role="alert" testId="terms-error"
           column padding=(early ? "14px 16px calc(var(--exact-safe-area-inset-bottom) + 16px)" : "14px 16px 6px")
             button press=agree disabled=(not requiredOk or not legalOk or pending(agreed)) appearance="none" display="flex" align-items="center" justify-content="center" min-height=56 border-radius=28 background-color="push.ac" opacity=(requiredOk and legalOk ? 1 : 0.45) testId="terms-start"
-              text (early ? t("my.termsUpdate") : t("auth.terms.agree")) class=button color="push.onFill"
+              text (early ? keepWords(t("my.termsUpdate")) : t("auth.terms.agree")) class=button color="push.onFill"
             if early and showPrevious
-              text keepWords(t("terms.update.refusal", date=legal.dateText)) class=c1 color="push.t2" user-select="text" overflow-wrap="break-word" margin-top=12 testId="terms-refusal"
+              text keepWords(t("terms.update.refusal", date=legal.dateText)) class=c1 color="push.t2" user-select="text" overflow-wrap="break-word" margin="12px 8px 0" testId="terms-refusal"
 
 component TermsUpdateSheet
   props
@@ -206,12 +206,14 @@ component TermsUpdateSheet
     later: action
   view
     dialog id="terms-update-sheet" testId="terms-update-dialog" width="100%" box-sizing="border-box" cancel=later max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"
-      SheetBody(title=t("terms.update.title"), description=t("terms.update.body", date=date), titleId="terms-update-title", testId="terms-update", gap=14, page=false, scrollBody=true, scrollTitle=true, closeId="", close=later, actionLabel=t("terms.update.open"), action=open, actionId="terms-update-open", actionDisabled=false, secondaryLabel=t("terms.update.later"), secondary=later, secondaryId="terms-update-later", secondaryDisabled=false, slimAction=false, actionTone="brand")
+      SheetBody(title=t("terms.update.title"), description=keepWords(t("terms.update.body", date=date)), titleId="terms-update-title", testId="terms-update", gap=14, page=false, scrollBody=true, scrollTitle=true, closeId="", close=later, actionLabel=keepWords(t("terms.update.open")), action=open, actionId="terms-update-open", actionDisabled=false, secondaryLabel=keepWords(t("terms.update.later")), secondary=later, secondaryId="terms-update-later", secondaryDisabled=false, slimAction=false, actionTone="brand")
 
 component TermsUpdateLink
-  resource links = legalLinks() as shape LegalLinks else empty()
+  props
+    termsAgreed: option<string>
+  resource links = legalLinks(termsAgreed) as shape LegalLinks else empty()
   view
     column display="flex" flex-direction="column" align-items="center"
       if links.update
         link href=path("termsUpdate") testId="off-terms-update" min-height=44 display="flex" align-items="center"
-          text t("terms.update.open") class=c1 font-weight=700 color="push.acText"
+          text keepWords(t("terms.update.open")) class=c1 font-weight=700 color="push.acText"

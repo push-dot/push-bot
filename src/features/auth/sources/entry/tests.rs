@@ -930,7 +930,6 @@ fn agreeing_early_sends_no_marketing_choice_and_keeps_the_new_version() {
         json!({ "age14": true, "serviceTerms": true, "privacy": true, "termsVersion": "1.4" })
     );
     assert_eq!(world.app.auth.entry.agreed_version(), "1.4");
-    assert_eq!(world.app.auth.agreements, 1);
 }
 
 #[test]
@@ -944,5 +943,4 @@ fn a_refused_early_agreement_keeps_the_old_version() {
     }));
     assert!(matches!(reply, Reply::Agreed { ok: false, .. }));
     assert_eq!(world.app.auth.entry.agreed_version(), "1.3");
-    assert_eq!(world.app.auth.agreements, 0);
 }

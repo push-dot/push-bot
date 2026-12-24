@@ -28,6 +28,7 @@ fn themeName(key: string): string = (key == "light" ? t("my.theme.light") : key 
 
 component MyHome
   props
+    termsAgreed: option<string>
     active: bool
     theme: string
     siteActions: bool
@@ -39,17 +40,18 @@ component MyHome
     shown = true
   view
     if active or shown
-      MyHomeLive(active=active, theme=theme, siteActions=siteActions, scope=scope)
+      MyHomeLive(termsAgreed=termsAgreed, active=active, theme=theme, siteActions=siteActions, scope=scope)
     else
       column flex=1 min-height=0
 
 component MyHomeLive
   props
+    termsAgreed: option<string>
     active: bool
     theme: string
     siteActions: bool
     scope: string
-  resource links = legalLinks() as shape LegalLinks else empty()
+  resource links = legalLinks(termsAgreed) as shape LegalLinks else empty()
   resource home = meHome() when active as shape MyHomeData else empty()
   resource settings = meSettings() when active as shape MySettings else empty()
   mutation saved as shape Reply refreshes home

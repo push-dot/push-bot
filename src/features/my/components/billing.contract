@@ -254,11 +254,12 @@ fn creditsPriceText(builtIn: string, items: ItemDetails[], id: string, priceCase
 
 component MyUsage
   props
+    termsAgreed: option<string>
     codeOn: bool
     scope: string
     back: action
     active: bool
-  resource links = legalLinks() as shape LegalLinks else empty()
+  resource links = legalLinks(termsAgreed) as shape LegalLinks else empty()
   state toast = ""
   state period = "month"
   state notice = ""
@@ -281,7 +282,7 @@ component MyUsage
   resource billing = meBilling() as shape MyBilling else empty()
   resource store = purchasesStatus() as shape PurchasesStatus else empty()
   resource usage = meUsage(period, time.timeZone) as shape MyUsageSummary else empty()
-  resource limits = codeLimits(time.epochAtZero) as shape CodeLimits else empty()
+  resource limits = codeLimits(time.epochAtZero, termsAgreed) as shape CodeLimits else empty()
   resource page = exactPage() as shape UsagePage else empty()
   state heldBilling: option<MyBilling> = none
   state heldUsage: option<MyUsageSummary> = none
@@ -509,10 +510,11 @@ component MyPlanCardView
 
 component MyPlan
   props
+    termsAgreed: option<string>
     codeOn: bool
     scope: string
     back: action
-  resource links = legalLinks() as shape LegalLinks else empty()
+  resource links = legalLinks(termsAgreed) as shape LegalLinks else empty()
   state toast = ""
   state notice = ""
   state noticeSeq = 0

@@ -107,6 +107,7 @@ component NotionPageRowView
 
 component NotionPagesScreen
   props
+    termsAgreed: option<string>
     scope: string
     back: action
     active: bool
@@ -145,7 +146,7 @@ component NotionPagesScreen
   state limitHit = false
   state toast = ""
   state deleteId = ""
-  resource integration = notionIntegration() as shape NotionConnection else empty()
+  resource integration = notionIntegration(termsAgreed) as shape NotionConnection else empty()
   mutation found as shape NotionSearchReply then afterSearch
   mutation saved as shape NotionSaveReply then afterSaved
   mutation imported as shape NotionImportRow then afterImported
@@ -472,7 +473,7 @@ component NotionPagesScreen
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" accent-color="push.ac"
       if current(integration) and not failed(integration) and not integration.enabled
         OffLine()
-          TermsUpdateLink()
+          TermsUpdateLink(termsAgreed=termsAgreed)
       else
         column flex=1 min-height=0 display="flex" flex-direction="column"
           if toast != ""

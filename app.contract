@@ -243,7 +243,7 @@ component PushBot
   resource viewport = exactViewport() as shape AppViewport else empty()
   resource access = access(appVersion, delivery.buildNumber, deviceTime.resolvedLocale) as shape Access
   resource siteActions = siteActions() as shape SiteActions
-  resource links = legalLinks() when access.kind == "admitted" as shape LegalLinks else empty()
+  resource links = legalLinks(access.termsVersion) when access.kind == "admitted" as shape LegalLinks else empty()
   resource gate = legalGate() as shape LegalGate
   task watchGate when access.kind == "admitted"
     every(500, refreshGate)
@@ -411,20 +411,22 @@ component PushBot
   action showTermsSheet
     termsSheetHeld = true
     showModal("terms-update-sheet")
-    send termsSeen = termsUpdateSeen(links.updateVersion)
   action openTermsUpdate
     close("terms-update-sheet")
-    nav = open(nav, path("termsUpdate"))
+    send termsSeen = termsUpdateSeen(links.updateVersion)
+    nav = push(nav, path("termsUpdate"))
   action laterTermsUpdate
     close("terms-update-sheet")
+    send termsSeen = termsUpdateSeen(links.updateVersion)
   task redirectTermsNotice when links.update and top(nav).name == "terms" and top(nav).params.section == "termsOfService"
     after(1, toTermsUpdate)
   action toTermsUpdate
-    nav = open(back(nav), path("termsUpdate"))
+    nav = push(back(nav), path("termsUpdate"))
   action agreedTerms
     nav = back(nav)
     crashToast = t("terms.update.done")
     crashToastSeq = crashToastSeq + 1
+    sessionChanged()
     readCodeFlag()
   action shareDoc
     if not pending(docSaved) and top(nav).name == "docView"
@@ -520,9 +522,15 @@ component PushBot
   state codeHidden = false
   resource codeFlag = codeFlag(codeEpoch) when access.kind == "admitted" as shape CodeFlag else empty()
   derive codeAnswer = current(codeFlag) and not failed(codeFlag) and codeFlag.known ? (codeFlag.enabled ? "on" : "off") : ""
-  derive codeCalm = (top(nav).name == "bots" or top(nav).name == "code" or top(nav).name == "materials" or top(nav).name == "my") and viewport.keyboardHeight == 0 and not drawerOpen
+  derive codeCalm = (top(nav).name == "bots" or top(nav).name == "code" or top(nav).name == "materials" or top(nav).name == "my" or top(nav).name == "unavailable") and viewport.keyboardHeight == 0 and not drawerOpen
   derive codeOn = codeKept == "on" or (codeKept == "" and codeAnswer == "on")
   derive codeTab = codeKept == "on" or (codeKept == "" and ((codeAnswer == "on" and codeCalm) or nav.tab == "code"))
+  state codeWanted = ""
+  task leaveUnavailable when codeOn and top(nav).name == "unavailable"
+    after(1, toWanted)
+  action toWanted
+    nav = codeWanted == "" ? select(back(nav), "bots") : go(back(nav), codeWanted)
+    codeWanted = ""
   task takeCode when codeAnswer != "" and (codeForced or ((codeDue or codeKept == "") and codeCalm) or (codeKept == "" and codeAnswer == "off" and ownsCode(top(nav).name))) key=`${codeAnswer}:${codeDue}:${codeForced}`
     after(1, applyCode)
   action applyCode
@@ -530,6 +538,7 @@ component PushBot
     codeDue = false
     codeForced = false
     if codeAnswer == "off" and ownsCode(top(nav).name)
+      codeWanted = top(nav).name == "session" ? top(nav).url : ""
       nav = open(select(nav, "bots"), "/unavailable")
     else if codeAnswer == "off" and nav.tab == "code"
       nav = select(nav, "bots")
@@ -556,6 +565,7 @@ component PushBot
   task leaveCode when codeKept == "off" and ownsCode(top(nav).name)
     after(1, showCodeOff)
   action showCodeOff
+    codeWanted = top(nav).name == "session" ? top(nav).url : ""
     nav = open(select(nav, "bots"), "/unavailable")
   task sessionWatch when access.kind != "signedOut"
     every(5000, sessionChanged)
@@ -626,7 +636,7 @@ component PushBot
   action afterOpened
     match opened
       case some(r)
-        nav = open(nav, r.path)
+        nav = r.path == path("termsUpdate") ? push(nav, r.path) : open(nav, r.path)
         refresh access
       case none
         nav = go(nav, "/")
@@ -785,13 +795,13 @@ component PushBot
                       else if e.name == "notfound"
                         NotFoundScreen(home=goHome)
                       else if e.name == "unavailable"
-                        CodeUnavailableScreen(home=goHome)
+                        CodeUnavailableScreen(termsAgreed=access.termsVersion, home=goHome)
                       else if ownsChat(e.name)
-                        ChatScreens(route=e.name, botId=e.params.botId, updated=(searchParam(e, "updated") == "1"), qs=e.params.qs, requestId=e.params.requestId, at=searchParam(e, "at"), sessionChanged=sessionChanged, back=back, open=follow, openCodeSession=openCodeSession, openPlanScreen=openPlanScreen, plan=chatPlan.plan, swap=swap, active=(top(nav).name == e.name), askPush=askPush, pushState=pushPermission.state, pushPrompted=pushPrompted, markPushPrompted=markPushPrompted, onFind=setFinding, finding=findChat, findQuery=findQuery, editFind=editFinding, findWant=findWant, findOrdinal=findOrdinal, findCount=findHitIds.length, findLabel=findLabel, olderFind=olderFinding, newerFind=newerFinding, quickSendSeq=quickSendSeq, quickSendGo=quickSendGo, quickSendBot=quickSendBot, quickSendQs=quickSendQs, noteQuickSend=noteQuickSend, consumeQuickSend=consumeQuickSend)
+                        ChatScreens(termsAgreed=access.termsVersion, route=e.name, botId=e.params.botId, updated=(searchParam(e, "updated") == "1"), qs=e.params.qs, requestId=e.params.requestId, at=searchParam(e, "at"), sessionChanged=sessionChanged, back=back, open=follow, openCodeSession=openCodeSession, openPlanScreen=openPlanScreen, plan=chatPlan.plan, swap=swap, active=(top(nav).name == e.name), askPush=askPush, pushState=pushPermission.state, pushPrompted=pushPrompted, markPushPrompted=markPushPrompted, onFind=setFinding, finding=findChat, findQuery=findQuery, editFind=editFinding, findWant=findWant, findOrdinal=findOrdinal, findCount=findHitIds.length, findLabel=findLabel, olderFind=olderFinding, newerFind=newerFinding, quickSendSeq=quickSendSeq, quickSendGo=quickSendGo, quickSendBot=quickSendBot, quickSendQs=quickSendQs, noteQuickSend=noteQuickSend, consumeQuickSend=consumeQuickSend)
                       else if ownsBots(e.name)
-                        BotsScreens(route=e.name, scope=`${e.id}`, botId=e.params.botId, postingId=e.params.postingId, color=e.params.color, sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openApplications=openApplications, recordOutcome=recordOutcome, noteStarted=noteStarted, openBot=openBot, openBotClosingSheet=openBotClosingSheet, toPlan=toPlan, pushState=pushPermission.state, askPush=askPush, organizing=organizingNewBot, setOrganizing=setOrganizingNewBot, onSearch=setSearching)
+                        BotsScreens(termsAgreed=access.termsVersion, route=e.name, scope=`${e.id}`, botId=e.params.botId, postingId=e.params.postingId, color=e.params.color, sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openApplications=openApplications, recordOutcome=recordOutcome, noteStarted=noteStarted, openBot=openBot, openBotClosingSheet=openBotClosingSheet, toPlan=toPlan, pushState=pushPermission.state, askPush=askPush, organizing=organizingNewBot, setOrganizing=setOrganizingNewBot, onSearch=setSearching)
                       else if ownsCode(e.name)
-                        CodeScreens(route=e.name, scope=`${e.id}`, dark=darkLook, active=(top(nav).name == e.name), canGoBack=(depth(nav) > 1), sessionId=e.params.sessionId, askPush=askPush, plan=codePlan.plan, model=chosenModel(codePicks, e.params.sessionId), sessionModel=chosenModel(codeSessionModels, e.params.sessionId), pickedFiles=chosenPick(codePicked, e.params.sessionId).files, pickedSeq=chosenPick(codePicked, e.params.sessionId).seq, pickFiles=setCodePicked, clearPicked=clearCodePicked, pickModel=setCodeModel, rememberModel=setCodeSessionModel, open=openCode, follow=follow, openPlanScreen=openPlanScreen, swap=swap, back=back, deleteId=codeDeleteId, deleting=pending(codeDeleted), deleteError=codeDeleteError, deleteRound=codeDeleteRound, remove=deleteCodeSession, clearDeleteError=clearCodeDeleteError, codeListReload=codeListReload, deletedIds=codeDeletedIds, seenList=codeListSeen, markSeen=markCodeListSeen, reloadCodeSessions=reloadCodeSessions, runningHint=searchParam(e, "running") == "1", runningKnown=searchParam(e, "running") != "")
+                        CodeScreens(termsAgreed=access.termsVersion, route=e.name, scope=`${e.id}`, dark=darkLook, active=(top(nav).name == e.name), canGoBack=(depth(nav) > 1), sessionId=e.params.sessionId, askPush=askPush, plan=codePlan.plan, model=chosenModel(codePicks, e.params.sessionId), sessionModel=chosenModel(codeSessionModels, e.params.sessionId), pickedFiles=chosenPick(codePicked, e.params.sessionId).files, pickedSeq=chosenPick(codePicked, e.params.sessionId).seq, pickFiles=setCodePicked, clearPicked=clearCodePicked, pickModel=setCodeModel, rememberModel=setCodeSessionModel, open=openCode, follow=follow, openPlanScreen=openPlanScreen, swap=swap, back=back, deleteId=codeDeleteId, deleting=pending(codeDeleted), deleteError=codeDeleteError, deleteRound=codeDeleteRound, remove=deleteCodeSession, clearDeleteError=clearCodeDeleteError, codeListReload=codeListReload, deletedIds=codeDeletedIds, seenList=codeListSeen, markSeen=markCodeListSeen, reloadCodeSessions=reloadCodeSessions, runningHint=searchParam(e, "running") == "1", runningKnown=searchParam(e, "running") != "")
                       else if ownsMaterials(e.name)
                         MaterialsScreens(route=e.name, scope=`${e.id}`, kind=e.params.kind, id=e.params.id, versionId=e.params.versionId, jobId=searchParam(e, "jobId"), sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openInTab=openInTab, onSearch=setSearching, share=shareDoc, shareError=docShareError)
                       else if ownsMy(e.name)
