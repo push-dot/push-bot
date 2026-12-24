@@ -51,6 +51,7 @@ component MyConnectionsScreen
   mutation googleSynced as shape GoogleSyncReply then afterGoogleSynced
   mutation googleDisconnected as shape Reply then afterGoogleDisconnected
   mutation githubLinked as shape GitHubReply then afterGithubLinked
+  mutation githubDisconnected as shape GitHubReply then afterGithubDisconnected
   mutation notionLinked as shape Reply then afterNotionLinked
   mutation notionDisconnected as shape Reply then afterNotionDisconnected
   mutation driveLinked as shape Reply then afterDriveLinked
@@ -124,8 +125,8 @@ component MyConnectionsScreen
   derive githubRow = ConnectionRow(key="github", name="GitHub", description=t("connections.about.github"), line=connectionLine(githubKind), lineId=connectionLineId(githubKind), label=githubPill.label, tone=githubPill.tone, pillId=connectionPillId(githubKind, github.connected), busy=githubKind == "busy")
   derive notionRow = ConnectionRow(key="notion", name="Notion", description=t("connections.about.notion"), line=connectionLine(notionKind), lineId=connectionLineId(notionKind), label=notionPill.label, tone=notionPill.tone, pillId=connectionPillId(notionKind, notion.connected), busy=notionKind == "busy")
   derive sheetRow = sheetService == "drive" ? driveRow : sheetService == "github" ? githubRow : sheetService == "notion" ? notionRow : googleRow
-  derive canDisconnect = sheetService == "google" ? (not googleFailed and (google.connected or (not googleConsentOld and googleState != "disconnected"))) : sheetService == "drive" ? (drive.connected and not driveFailed) : sheetService == "notion" ? (notion.connected and not notionFailed) : false
-  derive sheetBusy = sheetService == "drive" ? (pending(driveLinked) or pending(driveDisconnected) or not current(drive)) : sheetService == "github" ? (pending(githubLinked) or not current(github)) : sheetService == "notion" ? (pending(notionLinked) or pending(notionDisconnected) or not current(notion)) : (pending(googleLinked) or pending(googleSynced) or pending(googleDisconnected) or not current(google))
+  derive canDisconnect = sheetService == "google" ? (not googleFailed and (google.connected or (not googleConsentOld and googleState != "disconnected"))) : sheetService == "drive" ? (drive.connected and not driveFailed) : sheetService == "notion" ? (notion.connected and not notionFailed) : sheetService == "github" ? (github.connected and not githubFailed) : false
+  derive sheetBusy = sheetService == "drive" ? (pending(driveLinked) or pending(driveDisconnected) or not current(drive)) : sheetService == "github" ? (pending(githubLinked) or pending(githubDisconnected) or not current(github)) : sheetService == "notion" ? (pending(notionLinked) or pending(notionDisconnected) or not current(notion)) : (pending(googleLinked) or pending(googleSynced) or pending(googleDisconnected) or not current(google))
   derive sheetMain = sheetRow.pillId == "connect" or sheetRow.pillId == "reconnect" or sheetRow.pillId == "consent-review"
   derive googleImportFailed = syncFailed and not syncReauth and not googleFailed and not googleConsentOld and not googleConsentKnown and not pending(googleLinked) and not pending(googleSynced)
   action reload
@@ -279,6 +280,20 @@ component MyConnectionsScreen
         if r.ok
           refresh github
         else if r.error != ""
+          toast = r.error
+      case none
+        toast = toast
+  action askGithubDisconnect
+    showModal(`github-disconnect-${scope}`)
+  action disconnectGithub
+    if not pending(githubDisconnected)
+      send githubDisconnected = githubDisconnect()
+  action afterGithubDisconnected
+    match githubDisconnected
+      case some(r)
+        if r.ok
+          refresh github
+        else
           toast = r.error
       case none
         toast = toast
@@ -458,6 +473,8 @@ component MyConnectionsScreen
       askGoogleDisconnect()
     else if sheetService == "drive"
       askDriveDisconnect()
+    else if sheetService == "github"
+      askGithubDisconnect()
     else
       askNotionDisconnect()
   view
@@ -511,6 +528,11 @@ component MyConnectionsScreen
         button press=disconnectGoogle destructive=true commandfor=`google-disconnect-${scope}` command="close" testId="google-disconnect-confirm"
           text t("common.disconnectConfirm")
         button commandfor=`google-disconnect-${scope}` command="close" testId="google-disconnect-cancel"
+          text t("common.cancel")
+      dialog id=`github-disconnect-${scope}` role="alertdialog" aria-label=t("github.disconnectTitle")
+        button press=disconnectGithub destructive=true commandfor=`github-disconnect-${scope}` command="close" testId="github-disconnect-confirm"
+          text t("common.disconnect")
+        button commandfor=`github-disconnect-${scope}` command="close" testId="github-disconnect-cancel"
           text t("common.cancel")
       dialog id=`notion-disconnect-${scope}` role="alertdialog" aria-label=t("connections.notionDisconnectTitle")
         text t("connections.notionDisconnectBody") testId="notion-disconnect-body"

@@ -949,3 +949,33 @@ test "the sheet offers no connect while the consent text is newer"
   tap "connection-google-row"
   clock settle
   expect tree missing "connection-google-sheet-connect"
+
+test "a connected GitHub account disconnects from its sheet after a confirm"
+  locale "ko-KR"
+  answer source githubIntegration with {"loaded": true, "enabled": true, "connected": true, "accountLogin": "acme", "userAuthorized": true, "userLogin": "mona", "error": ""}
+  answer source githubDisconnect with {"ok": true, "error": "", "configured": true, "needsInstall": false}
+  at "/my/connections"
+  clock data
+  tap "connection-github-row"
+  clock settle
+  expect text "connection-github-status" == "연결됨 (acme)"
+  tap "connection-github-disconnect"
+  clock settle
+  expect tree has "github-disconnect-confirm"
+  expect sent githubDisconnect times == 0
+  answer source githubIntegration with {"loaded": true, "enabled": true, "connected": false, "accountLogin": "", "userAuthorized": false, "userLogin": "", "error": ""}
+  tap "github-disconnect-confirm"
+  expect sent githubDisconnect times == 1
+  clock data
+  expect text "connection-github-connect" == "연결"
+
+test "GitHub turned off but still connected only offers to disconnect"
+  locale "ko-KR"
+  answer source githubIntegration with {"loaded": true, "enabled": false, "connected": true, "accountLogin": "acme", "userAuthorized": true, "userLogin": "mona", "error": ""}
+  at "/my/connections"
+  clock data
+  expect text "connection-github-open" == "연결됨"
+  tap "connection-github-row"
+  clock settle
+  expect tree has "connection-github-disconnect"
+  expect tree missing "connection-github-sheet-connect"
