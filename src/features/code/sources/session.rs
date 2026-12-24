@@ -627,8 +627,11 @@ fn apply_saved(language: &str, now: f64, zone: Zone, view: &mut View, messages: 
     view.live.clear();
     view.seq = 0.0;
     let mut next_run = false;
+    let mut done = false;
     for event in events {
+        done = event.kind == "done";
         if next_run {
+            view.live.clear();
             view.error.clear();
             view.error_code.clear();
             view.error_limit.clear();
@@ -661,7 +664,13 @@ fn apply_saved(language: &str, now: f64, zone: Zone, view: &mut View, messages: 
             next_run = true;
         }
     }
-    if view.lines.last().is_some_and(|line| line.role == "assistant" && line.body == view.live) {
+    let bare = |text: &str| text.split_whitespace().collect::<String>();
+    if next_run
+        && view
+            .lines
+            .last()
+            .is_some_and(|line| line.role == "assistant" && (done || bare(&line.body) == bare(&view.live)))
+    {
         view.live.clear();
     }
 }
@@ -2117,6 +2126,90 @@ mod tests {
         let message = with_model(json!({ "text": "x" }), "anthropic/claude-sonnet-5-5");
         assert_eq!(message["model"], json!("anthropic/claude-sonnet-5-5"));
         assert!(with_model(json!({ "text": "x" }), "").get("model").is_none());
+    }
+
+    fn reopened(messages: &[(&str, &str)], events: &[(&str, &str)]) -> View {
+        let messages = messages
+            .iter()
+            .enumerate()
+            .map(|(at, (role, body))| MessageWire {
+                id: format!("m{at}"),
+                role: (*role).into(),
+                body: (*body).into(),
+                attachments: Vec::new(),
+            })
+            .collect();
+        let events = events
+            .iter()
+            .enumerate()
+            .map(|(at, (kind, text))| EventWire {
+                seq: at as f64 + 1.0,
+                kind: (*kind).into(),
+                text: (*text).into(),
+                ..EventWire::default()
+            })
+            .collect();
+        let mut view = View::fresh("s1");
+        apply_saved("ko", 0.0, crate::shared::utils::time::KOREA, &mut view, messages, events);
+        view
+    }
+
+    const TWO_TURNS: [(&str, &str); 4] = [("user", "q1"), ("assistant", "a1"), ("user", "q2"), ("assistant", "a2")];
+
+    #[test]
+    fn three_finished_runs_show_each_answer_once() {
+        let mut messages = TWO_TURNS.to_vec();
+        messages.extend([("user", "q3"), ("assistant", "a3")]);
+        let view = reopened(
+            &messages,
+            &[("token", "a1"), ("done", ""), ("token", "a2"), ("done", ""), ("token", "a3"), ("done", "")],
+        );
+        assert_eq!((view.lines.len(), view.live.as_str()), (6, ""));
+    }
+
+    #[test]
+    fn a_working_run_shows_only_its_own_text() {
+        let view = reopened(
+            &TWO_TURNS,
+            &[("token", "a1"), ("done", ""), ("token", "a2"), ("done", ""), ("token", "a3 so far")],
+        );
+        assert_eq!(view.live, "a3 so far");
+    }
+
+    #[test]
+    fn a_cancelled_last_run_keeps_its_partial_text() {
+        let view = reopened(
+            &[("user", "q1"), ("assistant", "a1"), ("user", "q2")],
+            &[("token", "a1"), ("done", ""), ("token", "part"), ("cancelled", "")],
+        );
+        assert_eq!(view.live, "part");
+    }
+
+    #[test]
+    fn a_cancelled_last_run_saved_as_the_last_answer_stands_once() {
+        let view = reopened(
+            &[("user", "q1"), ("assistant", "part one\npart two")],
+            &[("token", "part one"), ("token", "part two"), ("cancelled", "")],
+        );
+        assert_eq!((view.lines.len(), view.live.as_str()), (2, ""));
+    }
+
+    #[test]
+    fn a_failed_last_run_keeps_its_partial_text() {
+        let view = reopened(
+            &[("user", "q1"), ("assistant", "a1"), ("user", "q2")],
+            &[("token", "a1"), ("done", ""), ("token", "part"), ("error", "")],
+        );
+        assert_eq!(view.live, "part");
+    }
+
+    #[test]
+    fn an_answer_that_differs_from_its_tokens_by_a_line_break_stands_once() {
+        let view = reopened(
+            &[("user", "q1"), ("assistant", "one\ntwo")],
+            &[("token", "one"), ("token", "two"), ("done", "")],
+        );
+        assert_eq!((view.lines.len(), view.live.as_str()), (2, ""));
     }
 
     #[test]
