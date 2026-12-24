@@ -499,8 +499,7 @@ final class ScanReader {
     private var cancelledIds = Set<String>()
     private var temporaryFiles: [String: Set<String>] = [:]
     private var didCleanupOld = false
-    private var photoPieces: [PhotoPiece] = []
-    private var photoPath: String?
+    private var photos: [String: (path: String, pieces: [PhotoPiece])] = [:]
 
     init(context: ExactModuleContext) {
         self.context = context
@@ -541,6 +540,9 @@ final class ScanReader {
             state.async {
                 let key = self.jobKey(uploadId)
                 if uploadId.isEmpty {
+                    if let currentKey = self.lastJobId {
+                        self.photos[currentKey] = nil
+                    }
                     if let currentKey = self.lastJobId, let current = self.jobs[currentKey], !current.done {
                         self.jobs[currentKey]?.cancelled = true
                         self.jobs[currentKey]?.done = true
@@ -560,8 +562,9 @@ final class ScanReader {
                     let paths = self.takeFiles(for: uploadId)
                     self.deleteFiles(paths)
                 }
-                self.photoPieces.removeAll()
-                self.photoPath = nil
+                if !uploadId.isEmpty {
+                    self.photos[key] = nil
+                }
                 reply.send(["ok": true])
             }
         default:
@@ -989,7 +992,7 @@ final class ScanReader {
         }
         if request["firstFrame"] as? Bool == true {
             work.async {
-                self.clearPhoto()
+                self.clearPhoto(uploadId)
                 guard let source = ScanReaderCore.orientedImage(url: url) else {
                     self.send(reply, ["ok": false, "error": "read"])
                     return
@@ -1000,7 +1003,7 @@ final class ScanReader {
         }
         work.async {
             guard let source = ScanReaderCore.orientedImage(url: url) else {
-                self.clearPhoto()
+                self.clearPhoto(uploadId)
                 self.send(reply, ["ok": false, "error": "read"])
                 return
             }
@@ -1031,8 +1034,9 @@ final class ScanReader {
                     PhotoPiece(index: offset, box: piece.box)
                 }
                 self.state.sync {
-                    self.photoPath = path
-                    self.photoPieces = indexed
+                    if !self.cancelledIds.contains(uploadId) {
+                        self.photos[self.jobKey(uploadId)] = (path, indexed)
+                    }
                 }
                 let payload = readPieces.enumerated().map { offset, piece in
                     [
@@ -1049,33 +1053,31 @@ final class ScanReader {
                     "height": source.image.height,
                 ])
             } catch {
-                self.clearPhoto()
+                self.clearPhoto(uploadId)
                 self.send(reply, ["ok": false, "error": "read"])
             }
         }
     }
 
-    private func clearPhoto() {
+    private func clearPhoto(_ uploadId: String) {
         state.sync {
-            photoPieces = []
-            photoPath = nil
+            photos[jobKey(uploadId)] = nil
         }
     }
 
     private func writeCoveredPhoto(path: String, uploadId: String, url: URL, indexes: [Int], reply: ExactReply) {
-        let stored = state.sync { (photoPath, photoPieces) }
-        let selected = stored.1.filter { indexes.contains($0.index) }
-        guard stored.0 == path,
+        let stored = state.sync { photos.removeValue(forKey: jobKey(uploadId)) }
+        let pieces = stored?.pieces ?? []
+        let selected = pieces.filter { indexes.contains($0.index) }
+        guard stored?.path == path,
               !indexes.isEmpty,
               Set(indexes).count == indexes.count,
               selected.count == indexes.count,
-              indexes.allSatisfy({ index in stored.1.contains { $0.index == index } })
+              indexes.allSatisfy({ index in pieces.contains { $0.index == index } })
         else {
-            clearPhoto()
             send(reply, ["ok": false, "error": "read"])
             return
         }
-        clearPhoto()
         guard let source = ScanReaderCore.orientedImage(url: url) else {
             send(reply, ["ok": false, "error": "read"])
             return
