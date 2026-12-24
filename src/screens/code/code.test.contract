@@ -3120,3 +3120,88 @@ test "a Code run without a connection says so until the stream answers"
   clock data
   expect tree missing "code-reconnect"
   expect tree has "composer-send"
+
+test "a stop on its way says so and is sent once"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 200
+    event {"type": "token", "text": "작업", "seq": 1, "at": "2026-12-13T00:00:01Z"}
+    event {"type": "done", "seq": 2, "at": "2026-12-13T00:00:02Z"} after 60000
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/active?after=1" method GET with 200
+    event {"type": "done", "seq": 2, "at": "2026-12-13T00:00:02Z"} after 60000
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/cancel" method POST with 200 {"data": {"id": "s1", "status": "idle", "outcome": "cancelled"}} after 2000
+  tap "tab-code"
+  clock data
+  tap "code-session-row-s1"
+  clock data
+  type "composer" "멈춰"
+  tap "composer-send"
+  clock data
+  expect tree has "composer-stop"
+  tap "composer-stop"
+  clock +1000
+  expect text "code-status" == "중지하는 중"
+  tap "composer-stop"
+  clock +2000
+  clock data
+  clock settle
+  expect sent codeStop times == 1
+  expect tree missing "code-status"
+  expect tree missing "composer-stop"
+  expect tree has "composer-send"
+
+test "a refused stop brings the button back with the error"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 200
+    event {"type": "token", "text": "작업", "seq": 1, "at": "2026-12-13T00:00:01Z"}
+    event {"type": "done", "seq": 2, "at": "2026-12-13T00:00:02Z"} after 60000
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/active?after=1" method GET with 200
+    event {"type": "done", "seq": 2, "at": "2026-12-13T00:00:02Z"} after 60000
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/cancel" method POST with 500 {"error": {"code": "INTERNAL", "message": "down"}} after 2000
+  tap "tab-code"
+  clock data
+  tap "code-session-row-s1"
+  clock data
+  type "composer" "멈춰"
+  tap "composer-send"
+  clock data
+  expect tree has "composer-stop"
+  tap "composer-stop"
+  clock +1000
+  expect text "code-status" == "중지하는 중"
+  tap "composer-stop"
+  clock +2000
+  clock data
+  clock settle
+  expect sent codeStop times == 1
+  expect tree missing "code-status"
+  expect tree has "composer-stop"
+  expect tree has "code-session-error"
+
+test "a new session says it is working from the send until the first text"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST with 201 {"data": {"id": "s1", "title": "안녕", "status": "running"}} after 2000
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/active?after=0" method GET with 200
+    event {"type": "token", "text": "네", "seq": 1, "at": "2026-12-13T00:00:01Z"} after 1000
+    event {"type": "done", "seq": 2, "at": "2026-12-13T00:00:02Z"} after 60000
+  tap "tab-code"
+  clock data
+  tap "new-code-session"
+  clock settle
+  type "composer" "안녕"
+  tap "composer-send"
+  clock +500
+  expect text "code-status" == "진행 중"
+  clock +2000
+  clock data
+  expect text "code-status" == "진행 중"
+  clock +1000
+  clock data
+  expect text "code-live" == "네"
+  expect tree missing "code-status"

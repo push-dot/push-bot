@@ -229,6 +229,7 @@ component CodeSession
   mutation actionDiscarded as shape CodeSessionView
   mutation retriedSession as shape CodeSessionView
   derive view = newer(newer(newer(newer(newer(newer(newer(thread, sent), stopped), approved), discarded), actionApproved), actionDiscarded), retriedSession)
+  derive unanswered = view.running and view.live == "" and (match view.lines.at(-1) { case some(l) => l.role == "user", case none => false })
   derive deleteRunning = view.loaded ? view.running : (runningKnown ? runningHint : true)
   derive blockedReason = match limits.blocked { case some(b) => b.reason, case none => "" }
   derive blockedText = match limits.blocked { case some(b) => b.text, case none => "" }
@@ -447,11 +448,10 @@ component CodeSession
   action afterStop
     match stopped
       case some(v)
-        if v.error == ""
-          if sessionId != "new"
-            step = step + 1
-          else
-            stopSettled = true
+        if sessionId != "new"
+          step = step + 1
+        else
+          stopSettled = true
       case none
         step = step
   action approve
@@ -576,8 +576,12 @@ component CodeSession
               for action in view.actions key=action.id
                 ActionCard(action=action, busy=pending(actionApproved) or pending(actionDiscarded), approve=approveAction, discard=discardAction)
               column id="code-transcript-end"
-              if view.note != ""
+              if pending(stopped)
+                text t("chat.status.stopping") class=c1 color="push.t3" testId="code-status"
+              else if view.note != ""
                 text view.note class=c1 color="push.t3" testId="code-status"
+              else if unanswered
+                text t("code.session.status.running") class=c1 color="push.t3" testId="code-status"
               if view.purchasedCredits
                 text t("code.limit.purchased") class=c1 color="push.t3" testId="code-purchased"
               if shownDeleteError != ""

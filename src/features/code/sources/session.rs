@@ -1537,10 +1537,12 @@ impl crate::app::flow::Flow for Stop {
             }
             (_, Got::Api(result)) => {
                 let slot = app.code().slot(&route);
+                let mut refused = false;
                 match data_of(Got::Api(result)) {
                     Ok(_) => slot.view.status = "cancelled".into(),
                     Err(failure) => {
                         if failure.status != 409 {
+                            refused = true;
                             slot.view.error_code = failure.code.clone();
                             slot.view.error = if failure.code == NEEDS_PERSON {
                                 failure.user_message.clone().unwrap_or_default()
@@ -1550,7 +1552,11 @@ impl crate::app::flow::Flow for Stop {
                         }
                     }
                 }
-                slot.view.running = false;
+                slot.view.running = refused;
+                if refused {
+                    slot.cancel = false;
+                    slot.resume = true;
+                }
                 slot.view.bump();
                 answer(&slot.view.clone())
             }
