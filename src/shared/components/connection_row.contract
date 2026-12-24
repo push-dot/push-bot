@@ -8,7 +8,7 @@ shape ConnectionPill
 shape ConnectionRow
   key: string
   testId: string
-  symbol: string
+  tile: string
   name: string
   description: string
   line: string
@@ -17,6 +17,10 @@ shape ConnectionRow
   tone: string
   pillId: string
   busy: bool
+
+fn serviceTile(service: string, dark: bool): string = service == "drive" ? "assets/logos/google-drive.png" : service == "github" ? (dark ? "assets/logos/github-white.svg" : "assets/logos/github-black.svg") : service == "calendar" ? "symbol:calendar" : service == "notion" ? "symbol:document" : "symbol:sf/puzzlepiece.extension"
+
+fn tileId(tile: string): string = tile.startsWith("symbol:") ? "symbol" : tile.endsWith("-white.svg") ? "logo-white" : tile.endsWith("-black.svg") ? "logo-black" : "logo"
 
 fn connectionKind(failed: bool, consentOld: bool, consentNeeded: bool, busy: bool, reauth: bool, partial: bool, importFailed: bool, unknown: bool, connected: bool): string = failed ? "failed" : consentOld ? "consentOld" : consentNeeded ? "consentNeeded" : busy ? "busy" : reauth ? "reauth" : partial ? "partial" : importFailed ? "importFailed" : unknown ? "unknown" : connected ? "connected" : "off"
 
@@ -40,11 +44,11 @@ component ConnectionRowView
   view
     row display="flex" align-items="center" gap=12 flex-wrap="wrap"
       button press=open appearance="none" flex-grow=1 flex-shrink=1 flex-basis="8rem" min-width=0 min-height=44 display="flex" align-items="center" gap=12 padding=0 background-color="transparent" text-align="left" aria-label=`${row.name}, ${row.label}, ${row.description} ${row.line}` testId=`${row.testId}-row`
-        column width=44 height=44 border-radius=12 flex-shrink=0 display="flex" align-items="center" justify-content="center" background-color="push.fill" aria-hidden=true
-          if row.symbol == ""
-            text row.name.slice(0, 1) class=h3 color="push.t1" font-size="min(1.0625rem, 24px)" line-height="min(1.5rem, 30px)"
+        column width=44 height=44 border-radius=12 flex-shrink=0 display="flex" align-items="center" justify-content="center" background-color="push.fill" aria-hidden=true testId=`${row.testId}-tile-${tileId(row.tile)}`
+          if row.tile.startsWith("symbol:")
+            image row.tile color="push.t1" font-size="min(1.25rem, 24px)"
           else
-            image row.symbol color="push.t1" font-size="min(1.25rem, 24px)"
+            image row.tile width=24 height=24 object-fit="contain"
         column flex=1 min-width=0 display="flex" flex-direction="column" gap=2
           text keepWords(row.name) class=b1 color="push.t1" testId=`${row.testId}-name`
           text keepWords(row.description) class=c1 color="push.t3" line-clamp=2 testId=`${row.testId}-description`

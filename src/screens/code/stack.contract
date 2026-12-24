@@ -8,6 +8,7 @@ component CodeScreens
   props
     route: string
     scope: string
+    dark: bool
     active: bool
     canGoBack: bool
     sessionId: string
@@ -57,7 +58,7 @@ component CodeScreens
       if route == "session"
         CodeSession(scope=scope, sessionId=sessionId, active=active, askPush=askPush, swap=swap, backToList=backToList, open=follow, openPlan=openPlanScreen, openModel=openModel, openPublish=openPublish, openAttach=openAttach, plan=plan, pickedModel=model, sessionModel=sessionModel, pickModel=pickModel, rememberModel=rememberModel, pickedFiles=pickedFiles, pickedSeq=pickedSeq, clearPicked=clearPicked, deleteId=deleteId, deleting=deleting, deleteError=deleteError, deleteRound=deleteRound, remove=remove, clearDeleteError=clearDeleteError, reloadCodeSessions=reloadCodeSessions, runningHint=runningHint, runningKnown=runningKnown)
       else if route == "codePlugins"
-        CodePlugins(scope=scope, openPlan=openPlanScreen)
+        CodePlugins(scope=scope, dark=dark, openPlan=openPlanScreen)
       else if route == "codeModel"
         CodeModelPicker(plan=plan, picked=model, sessionModel=sessionModel, pick=chooseModel, back=back)
       else if route == "codePublish"

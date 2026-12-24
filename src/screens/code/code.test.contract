@@ -3329,3 +3329,29 @@ test "the GitHub sheet of an account that is not connected connects it"
   tap "code-github-sheet-connect"
   clock data
   expect text "code-github-connect-error" == "x"
+
+test "the GitHub tile of the Code page in the light look"
+  prefer prefers-color-scheme light
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  tap "tab-code"
+  clock data
+  answer source githubIntegration with {"loaded": true, "enabled": true, "connected": false, "accountLogin": "", "userAuthorized": false, "userLogin": "", "error": ""}
+  answer source githubInstall with {"ok": false, "error": "x", "configured": true, "needsInstall": false}
+  tap "connect-code"
+  clock settle
+  clock data
+  expect tree has "code-github-tile-logo-black"
+
+test "the GitHub tile of the Code page in the dark look"
+  prefer prefers-color-scheme dark
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  tap "tab-code"
+  clock data
+  answer source githubIntegration with {"loaded": true, "enabled": true, "connected": false, "accountLogin": "", "userAuthorized": false, "userLogin": "", "error": ""}
+  answer source githubInstall with {"ok": false, "error": "x", "configured": true, "needsInstall": false}
+  tap "connect-code"
+  clock settle
+  clock data
+  expect tree has "code-github-tile-logo-white"

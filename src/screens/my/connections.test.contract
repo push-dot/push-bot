@@ -1148,3 +1148,31 @@ test "another plugin failure keeps the error and the retry on the connections pa
   clock settle
   expect tree has "code-plugins-error"
   expect tree has "code-plugins-retry"
+
+test "each service row has its own tile in the light look"
+  locale "ko-KR"
+  prefer prefers-color-scheme light
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion" method GET with 200 {"data": {"enabled": true, "connected": false, "needsReauth": false, "pageIds": [], "consentRequired": false, "consentVersion": "1.0", "consentCurrent": true}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive" method GET with 200 {"data": {"enabled": true, "connected": false, "needsReauth": false, "selectedCount": 0, "consentRequired": false, "consentVersion": "1.0", "consentCurrent": true}}
+  at "/my/connections"
+  clock data
+  clock settle
+  expect tree has "connection-google-tile-symbol"
+  expect tree has "connection-drive-tile-logo"
+  expect tree has "connection-github-tile-logo-black"
+  expect tree missing "connection-github-tile-logo-white"
+  expect tree has "connection-notion-tile-symbol"
+
+test "each service row has its own tile in the dark look"
+  locale "ko-KR"
+  prefer prefers-color-scheme dark
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion" method GET with 200 {"data": {"enabled": true, "connected": false, "needsReauth": false, "pageIds": [], "consentRequired": false, "consentVersion": "1.0", "consentCurrent": true}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive" method GET with 200 {"data": {"enabled": true, "connected": false, "needsReauth": false, "selectedCount": 0, "consentRequired": false, "consentVersion": "1.0", "consentCurrent": true}}
+  at "/my/connections"
+  clock data
+  clock settle
+  expect tree has "connection-google-tile-symbol"
+  expect tree has "connection-drive-tile-logo"
+  expect tree has "connection-github-tile-logo-white"
+  expect tree missing "connection-github-tile-logo-black"
+  expect tree has "connection-notion-tile-symbol"

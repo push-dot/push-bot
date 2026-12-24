@@ -1,6 +1,6 @@
 use b1, b2, c1, h3 from "../../../theme/tokens.contract"
 use MyPage from "./parts.contract"
-use ConnectionRow, ConnectionRowView, connectionKind, connectionLine, connectionLineId, connectionPill, connectionPillId, connectionShows from "../../../shared/components/connection_row.contract"
+use ConnectionRow, ConnectionRowView, connectionKind, connectionLine, connectionLineId, connectionPill, connectionPillId, connectionShows, serviceTile from "../../../shared/components/connection_row.contract"
 use SheetBody from "../../../shared/components/sheet_body.contract"
 use SearchDock from "../../../shared/components/search_dock.contract"
 use keepWords from "../../../shared/components/text.contract"
@@ -36,6 +36,7 @@ component MyConnectionsScreen
   props
     back: action
     scope: string
+    dark: bool
     active: bool
     open: action
     consentGrant: ConnectionGrant
@@ -125,10 +126,10 @@ component MyConnectionsScreen
   derive githubPill = connectionPill(githubKind, github.connected)
   derive notionPill = connectionPill(notionKind, notion.connected)
   derive googleLine = googleKind == "busy" ? t("connections.importing") : googleKind == "partial" or googleKind == "unknown" ? google.status : googleKind == "importFailed" ? t("connections.importFailed") : connectionLine(googleKind)
-  derive googleRow = ConnectionRow(key="google", testId="connection-google", symbol="", name=t("connections.consent.calendar.service"), description=t("connections.about.calendar"), line=googleLine, lineId=connectionLineId(googleKind), label=googlePill.label, tone=googlePill.tone, pillId=connectionPillId(googleKind, google.connected and googleState != "disconnected"), busy=googleKind == "busy")
-  derive driveRow = ConnectionRow(key="drive", testId="connection-drive", symbol="", name=t("connections.drive"), description=t("connections.about.drive"), line=connectionLine(driveKind), lineId=connectionLineId(driveKind), label=drivePill.label, tone=drivePill.tone, pillId=connectionPillId(driveKind, drive.connected), busy=driveKind == "busy")
-  derive githubRow = ConnectionRow(key="github", testId="connection-github", symbol="", name="GitHub", description=t("connections.about.github"), line=connectionLine(githubKind), lineId=connectionLineId(githubKind), label=githubPill.label, tone=githubPill.tone, pillId=connectionPillId(githubKind, github.connected), busy=githubKind == "busy")
-  derive notionRow = ConnectionRow(key="notion", testId="connection-notion", symbol="", name="Notion", description=t("connections.about.notion"), line=connectionLine(notionKind), lineId=connectionLineId(notionKind), label=notionPill.label, tone=notionPill.tone, pillId=connectionPillId(notionKind, notion.connected), busy=notionKind == "busy")
+  derive googleRow = ConnectionRow(key="google", testId="connection-google", tile=serviceTile("calendar", dark), name=t("connections.consent.calendar.service"), description=t("connections.about.calendar"), line=googleLine, lineId=connectionLineId(googleKind), label=googlePill.label, tone=googlePill.tone, pillId=connectionPillId(googleKind, google.connected and googleState != "disconnected"), busy=googleKind == "busy")
+  derive driveRow = ConnectionRow(key="drive", testId="connection-drive", tile=serviceTile("drive", dark), name=t("connections.drive"), description=t("connections.about.drive"), line=connectionLine(driveKind), lineId=connectionLineId(driveKind), label=drivePill.label, tone=drivePill.tone, pillId=connectionPillId(driveKind, drive.connected), busy=driveKind == "busy")
+  derive githubRow = ConnectionRow(key="github", testId="connection-github", tile=serviceTile("github", dark), name="GitHub", description=t("connections.about.github"), line=connectionLine(githubKind), lineId=connectionLineId(githubKind), label=githubPill.label, tone=githubPill.tone, pillId=connectionPillId(githubKind, github.connected), busy=githubKind == "busy")
+  derive notionRow = ConnectionRow(key="notion", testId="connection-notion", tile=serviceTile("notion", dark), name="Notion", description=t("connections.about.notion"), line=connectionLine(notionKind), lineId=connectionLineId(notionKind), label=notionPill.label, tone=notionPill.tone, pillId=connectionPillId(notionKind, notion.connected), busy=notionKind == "busy")
   state chip = "all"
   state query = ""
   state searchOpen = false

@@ -1,5 +1,5 @@
 use b1, b2, c1, h3, headerEdge, radiusPill from "../../../theme/tokens.contract"
-use ConnectionRow, ConnectionRowView from "../../../shared/components/connection_row.contract"
+use ConnectionRow, ConnectionRowView, serviceTile from "../../../shared/components/connection_row.contract"
 use PluginList, CodePlugins from "../../../shared/components/plugin_list.contract"
 use GitHubStatus, GitHubReply, GitHubRepos, githubUserLine from "../../github/index.contract"
 use SheetBody from "../../../shared/components/sheet_body.contract"
@@ -8,6 +8,7 @@ component CodePlugins
   props
     scope: string
     openPlan: action
+    dark: bool
   state connectError = ""
   state authorizeError = ""
   state disconnectError = ""
@@ -18,7 +19,7 @@ component CodePlugins
   resource repos = githubRepos() when github.connected and github.userAuthorized as shape GitHubRepos else empty()
   derive showInstall = not github.connected or installStep or (github.userAuthorized and current(repos) and not repos.connected)
   derive userLine = githubUserLine(github.accountLogin, github.userAuthorized, github.userLogin)
-  derive githubRow = ConnectionRow(key="github", testId="code-github", symbol="", name="GitHub", description=t("connections.about.github"), line=(github.connected and not showInstall ? github.accountLogin : ""), lineId="account", label=(showInstall ? t("connections.pill.connect") : not github.userAuthorized ? t("github.authorize") : t("common.connected")), tone=(showInstall ? "plain" : not github.userAuthorized ? "accent" : "dim"), pillId=(showInstall ? "connect" : not github.userAuthorized ? "authorize" : "open"), busy=(showInstall ? pending(linked) : pending(authorized)))
+  derive githubRow = ConnectionRow(key="github", testId="code-github", tile=serviceTile("github", dark), name="GitHub", description=t("connections.about.github"), line=(github.connected and not showInstall ? github.accountLogin : ""), lineId="account", label=(showInstall ? t("connections.pill.connect") : not github.userAuthorized ? t("github.authorize") : t("common.connected")), tone=(showInstall ? "plain" : not github.userAuthorized ? "accent" : "dim"), pillId=(showInstall ? "connect" : not github.userAuthorized ? "authorize" : "open"), busy=(showInstall ? pending(linked) : pending(authorized)))
   mutation linked as shape GitHubReply then afterLinked
   mutation authorized as shape GitHubReply then afterAuthorized
   mutation unlinked as shape GitHubReply then afterUnlinked

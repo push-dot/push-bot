@@ -1,5 +1,5 @@
 use b1, b2, c1, h3 from "../../theme/tokens.contract"
-use ConnectionRow, ConnectionRowView from "./connection_row.contract"
+use ConnectionRow, ConnectionRowView, serviceTile from "./connection_row.contract"
 use SheetBody from "./sheet_body.contract"
 use keepWords from "./text.contract"
 
@@ -33,7 +33,7 @@ fn pluginOn(p: CodePlugin): bool = p.installed and p.enabled
 fn pluginPillId(p: CodePlugin): string = p.reapprovalRequired ? "reapprove" : not p.installed ? "install" : not p.enabled ? "enable" : "on"
 fn pluginPillLabel(p: CodePlugin): string = p.reapprovalRequired ? t("connections.pill.review") : not p.installed ? t("code.plugins.install") : not p.enabled ? t("code.plugins.turnOn") : t("code.plugins.status.on")
 fn pluginPillTone(p: CodePlugin): string = p.reapprovalRequired ? "accent" : pluginOn(p) ? "dim" : "plain"
-fn pluginRow(p: CodePlugin, busyId: string): ConnectionRow = ConnectionRow(key=p.id, testId=`plugin-${p.id}`, symbol="symbol:sf/puzzlepiece.extension", name=pluginName(p), description=p.description, line="", lineId="status", label=pluginPillLabel(p), tone=pluginPillTone(p), pillId=pluginPillId(p), busy=busyId == p.id)
+fn pluginRow(p: CodePlugin, busyId: string): ConnectionRow = ConnectionRow(key=p.id, testId=`plugin-${p.id}`, tile=serviceTile("plugin", false), name=pluginName(p), description=p.description, line="", lineId="status", label=pluginPillLabel(p), tone=pluginPillTone(p), pillId=pluginPillId(p), busy=busyId == p.id)
 fn pluginShows(p: CodePlugin, only: bool, query: string): bool = (pluginOn(p) or not only) and (query.trim() == "" or `${pluginName(p)} ${p.description}`.toLowerCase().includes(query.trim().toLowerCase()))
 
 component PluginList
