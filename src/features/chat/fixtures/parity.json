@@ -902,14 +902,16 @@
         "id": "",
         "name": "이력서.pdf",
         "errorTitle": "",
-        "errorBody": ""
+        "errorBody": "",
+        "notice": ""
       },
       {
         "ok": false,
         "id": "",
         "name": "a.exe",
         "errorTitle": "올릴 수 없는 파일이에요",
-        "errorBody": "PDF, Word, 텍스트 파일만 올릴 수 있어요."
+        "errorBody": "PDF, Word, 텍스트 파일만 올릴 수 있어요.",
+        "notice": ""
       },
       {
         "draft": "이거 봐줘 @토스 백엔드 "
@@ -1976,7 +1978,12 @@
         "lastEventAt": 0,
         "lastByteAt": 0,
         "byteSeq": 0,
-        "eventSeq": 0
+        "eventSeq": 0,
+        "notice": "",
+        "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
+        "stoppedUnsent": false
       },
       {
         "rows": [
@@ -2059,7 +2066,12 @@
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 0,
-        "eventSeq": 0
+        "eventSeq": 0,
+        "notice": "",
+        "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
+        "stoppedUnsent": false
       },
       {
         "pending": true
@@ -2208,7 +2220,12 @@
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 1,
-        "eventSeq": 1
+        "eventSeq": 1,
+        "notice": "",
+        "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
+        "stoppedUnsent": false
       },
       {
         "rows": [
@@ -2401,7 +2418,12 @@
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 2,
-        "eventSeq": 2
+        "eventSeq": 2,
+        "notice": "",
+        "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
+        "stoppedUnsent": false
       },
       {
         "rows": [
@@ -2594,7 +2616,12 @@
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 3,
-        "eventSeq": 3
+        "eventSeq": 3,
+        "notice": "",
+        "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
+        "stoppedUnsent": false
       },
       {
         "rows": [
@@ -2850,7 +2877,12 @@
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 4,
-        "eventSeq": 4
+        "eventSeq": 4,
+        "notice": "",
+        "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
+        "stoppedUnsent": false
       },
       {
         "rows": [
@@ -3106,7 +3138,12 @@
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 4,
-        "eventSeq": 4
+        "eventSeq": 4,
+        "notice": "",
+        "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
+        "stoppedUnsent": false
       },
       {
         "pending": true
@@ -3365,7 +3402,12 @@
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 6,
-        "eventSeq": 5
+        "eventSeq": 5,
+        "notice": "",
+        "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
+        "stoppedUnsent": false
       }
     ],
     "secretsAfter": {
@@ -3506,7 +3548,12 @@
         "lastEventAt": 0,
         "lastByteAt": 0,
         "byteSeq": 0,
-        "eventSeq": 0
+        "eventSeq": 0,
+        "notice": "",
+        "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
+        "stoppedUnsent": false
       },
       {
         "rows": [
@@ -3589,7 +3636,12 @@
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 0,
-        "eventSeq": 0
+        "eventSeq": 0,
+        "notice": "",
+        "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
+        "stoppedUnsent": false
       },
       {
         "pending": true
@@ -3675,7 +3727,12 @@
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 0,
-        "eventSeq": 0
+        "eventSeq": 0,
+        "notice": "",
+        "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
+        "stoppedUnsent": false
       },
       {
         "pending": true
@@ -3824,7 +3881,12 @@
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 1,
-        "eventSeq": 1
+        "eventSeq": 1,
+        "notice": "",
+        "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
+        "stoppedUnsent": false
       }
     ],
     "secretsAfter": {
@@ -3984,7 +4046,12 @@
         "lastEventAt": 0,
         "lastByteAt": 0,
         "byteSeq": 0,
-        "eventSeq": 0
+        "eventSeq": 0,
+        "notice": "",
+        "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
+        "stoppedUnsent": false
       },
       {
         "rows": [
@@ -4067,7 +4134,12 @@
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 0,
-        "eventSeq": 0
+        "eventSeq": 0,
+        "notice": "",
+        "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
+        "stoppedUnsent": false
       },
       {
         "pending": true
@@ -4216,7 +4288,12 @@
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 1,
-        "eventSeq": 1
+        "eventSeq": 1,
+        "notice": "",
+        "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
+        "stoppedUnsent": false
       },
       {
         "rows": [
@@ -4362,7 +4439,12 @@
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 1,
-        "eventSeq": 1
+        "eventSeq": 1,
+        "notice": "",
+        "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
+        "stoppedUnsent": false
       },
       {
         "pending": true
@@ -4511,7 +4593,12 @@
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 2,
-        "eventSeq": 1
+        "eventSeq": 1,
+        "notice": "",
+        "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
+        "stoppedUnsent": false
       },
       {
         "rows": [],
@@ -4544,7 +4631,12 @@
         "lastEventAt": 0,
         "lastByteAt": 0,
         "byteSeq": 0,
-        "eventSeq": 0
+        "eventSeq": 0,
+        "notice": "",
+        "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
+        "stoppedUnsent": false
       }
     ],
     "secretsAfter": {
@@ -4705,7 +4797,12 @@
         "lastEventAt": 0,
         "lastByteAt": 0,
         "byteSeq": 0,
-        "eventSeq": 0
+        "eventSeq": 0,
+        "notice": "",
+        "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
+        "stoppedUnsent": false
       },
       {
         "rows": [
@@ -4788,7 +4885,12 @@
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 0,
-        "eventSeq": 0
+        "eventSeq": 0,
+        "notice": "",
+        "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
+        "stoppedUnsent": false
       },
       {
         "pending": true
@@ -4874,7 +4976,12 @@
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 0,
-        "eventSeq": 0
+        "eventSeq": 0,
+        "notice": "",
+        "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
+        "stoppedUnsent": false
       },
       {
         "ok": true
@@ -5026,7 +5133,12 @@
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 1,
-        "eventSeq": 1
+        "eventSeq": 1,
+        "notice": "",
+        "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
+        "stoppedUnsent": false
       }
     ],
     "secretsAfter": {
@@ -5172,7 +5284,12 @@
         "lastEventAt": 0,
         "lastByteAt": 0,
         "byteSeq": 0,
-        "eventSeq": 0
+        "eventSeq": 0,
+        "notice": "",
+        "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
+        "stoppedUnsent": false
       },
       {
         "rows": [
@@ -5255,7 +5372,12 @@
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 0,
-        "eventSeq": 0
+        "eventSeq": 0,
+        "notice": "",
+        "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
+        "stoppedUnsent": false
       },
       {
         "pending": true
@@ -5291,7 +5413,12 @@
         "lastEventAt": 0,
         "lastByteAt": 0,
         "byteSeq": 0,
-        "eventSeq": 0
+        "eventSeq": 0,
+        "notice": "",
+        "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
+        "stoppedUnsent": false
       },
       {
         "rows": [
@@ -5374,7 +5501,12 @@
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 0,
-        "eventSeq": 0
+        "eventSeq": 0,
+        "notice": "",
+        "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
+        "stoppedUnsent": false
       },
       {
         "pending": true
@@ -5460,7 +5592,12 @@
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 0,
-        "eventSeq": 0
+        "eventSeq": 0,
+        "notice": "",
+        "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
+        "stoppedUnsent": false
       },
       {
         "rows": [
@@ -5606,7 +5743,12 @@
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 1,
-        "eventSeq": 1
+        "eventSeq": 1,
+        "notice": "",
+        "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
+        "stoppedUnsent": false
       }
     ],
     "secretsAfter": {
@@ -5734,7 +5876,12 @@
         "lastEventAt": 0,
         "lastByteAt": 0,
         "byteSeq": 0,
-        "eventSeq": 0
+        "eventSeq": 0,
+        "notice": "",
+        "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
+        "stoppedUnsent": false
       },
       {
         "rows": [
@@ -5817,7 +5964,12 @@
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 0,
-        "eventSeq": 0
+        "eventSeq": 0,
+        "notice": "",
+        "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
+        "stoppedUnsent": false
       },
       {
         "pending": true
@@ -5966,7 +6118,12 @@
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 1,
-        "eventSeq": 1
+        "eventSeq": 1,
+        "notice": "",
+        "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
+        "stoppedUnsent": false
       },
       {
         "rows": [
@@ -6161,7 +6318,12 @@
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 1,
-        "eventSeq": 1
+        "eventSeq": 1,
+        "notice": "",
+        "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
+        "stoppedUnsent": false
       },
       {
         "rows": [
@@ -6356,7 +6518,12 @@
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 2,
-        "eventSeq": 1
+        "eventSeq": 1,
+        "notice": "",
+        "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
+        "stoppedUnsent": false
       }
     ],
     "secretsAfter": {
@@ -6459,14 +6626,20 @@
         "lastEventAt": 0,
         "lastByteAt": 0,
         "byteSeq": 0,
-        "eventSeq": 0
+        "eventSeq": 0,
+        "notice": "",
+        "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
+        "stoppedUnsent": false
       },
       {
         "ok": true,
         "id": "",
         "name": "이력서.pdf",
         "errorTitle": "",
-        "errorBody": ""
+        "errorBody": "",
+        "notice": ""
       },
       {
         "rows": [
@@ -6549,59 +6722,15 @@
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 0,
-        "eventSeq": 0
+        "eventSeq": 0,
+        "notice": "",
+        "noticeSeq": 0,
+        "returned": "",
+        "returnedSeq": 0,
+        "stoppedUnsent": false
       },
       {
         "rows": [
-          {
-            "id": "local-1",
-            "messageId": "",
-            "kind": "failed",
-            "text": "봐 줘",
-            "errorCode": "",
-            "retryable": true,
-            "retry": false,
-            "retryTurn": "",
-            "blocks": [],
-            "paragraphs": [],
-            "sources": [],
-            "surfaceKind": "",
-            "url": "",
-            "marked": {
-              "parts": [
-                {
-                  "text": "봐 줘",
-                  "bold": false,
-                  "route": "",
-                  "mark": 0,
-                  "code": false
-                }
-              ]
-            },
-            "live": true,
-            "card": [],
-            "toolAction": null,
-            "handover": null,
-            "tool": null,
-            "evidence": null,
-            "undo": "",
-            "label": "이력서",
-            "files": [],
-            "sessionId": "",
-            "codeStatus": "",
-            "repoLabel": "",
-            "vault": {
-              "flow": "",
-              "kind": "",
-              "requestId": "",
-              "status": "",
-              "title": "",
-              "site": "",
-              "note": "",
-              "refused": false,
-              "identity": false
-            }
-          },
           {
             "id": "err-1",
             "messageId": "",
@@ -6662,7 +6791,7 @@
         "reconnectStartedAt": -1,
         "answerable": "",
         "newestResult": "",
-        "version": 4,
+        "version": 5,
         "sending": false,
         "flushable": false,
         "stopError": "",
@@ -6681,7 +6810,12 @@
         "lastEventAt": 1796266800000,
         "lastByteAt": 1796266800000,
         "byteSeq": 0,
-        "eventSeq": 0
+        "eventSeq": 0,
+        "notice": "",
+        "noticeSeq": 0,
+        "returned": "봐 줘",
+        "returnedSeq": 1,
+        "stoppedUnsent": false
       }
     ],
     "secretsAfter": {

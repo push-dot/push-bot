@@ -6,8 +6,10 @@ fn codeDetent(route: string): string = route == "codeModel" or route == "codeAtt
 
 component CodeScreens
   props
+    termsAgreed: option<string>
     route: string
     scope: string
+    dark: bool
     active: bool
     canGoBack: bool
     sessionId: string
@@ -55,9 +57,9 @@ component CodeScreens
   view
     column flex=1 min-height=0 display="flex" flex-direction="column"
       if route == "session"
-        CodeSession(scope=scope, sessionId=sessionId, active=active, askPush=askPush, swap=swap, backToList=backToList, open=follow, openPlan=openPlanScreen, openModel=openModel, openPublish=openPublish, openAttach=openAttach, plan=plan, pickedModel=model, sessionModel=sessionModel, pickModel=pickModel, rememberModel=rememberModel, pickedFiles=pickedFiles, pickedSeq=pickedSeq, clearPicked=clearPicked, deleteId=deleteId, deleting=deleting, deleteError=deleteError, deleteRound=deleteRound, remove=remove, clearDeleteError=clearDeleteError, reloadCodeSessions=reloadCodeSessions, runningHint=runningHint, runningKnown=runningKnown)
+        CodeSession(termsAgreed=termsAgreed, scope=scope, sessionId=sessionId, active=active, askPush=askPush, swap=swap, backToList=backToList, open=follow, openPlan=openPlanScreen, openModel=openModel, openPublish=openPublish, openAttach=openAttach, plan=plan, pickedModel=model, sessionModel=sessionModel, pickModel=pickModel, rememberModel=rememberModel, pickedFiles=pickedFiles, pickedSeq=pickedSeq, clearPicked=clearPicked, deleteId=deleteId, deleting=deleting, deleteError=deleteError, deleteRound=deleteRound, remove=remove, clearDeleteError=clearDeleteError, reloadCodeSessions=reloadCodeSessions, runningHint=runningHint, runningKnown=runningKnown)
       else if route == "codePlugins"
-        CodePlugins(scope=scope)
+        CodePlugins(termsAgreed=termsAgreed, scope=scope, dark=dark, openPlan=openPlanScreen)
       else if route == "codeModel"
         CodeModelPicker(plan=plan, picked=model, sessionModel=sessionModel, pick=chooseModel, back=back)
       else if route == "codePublish"

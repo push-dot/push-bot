@@ -6,6 +6,7 @@ pub use crate::features::files::constants::{DOCUMENT_NOT_FINALIZED, MAX_DOCUMENT
 use crate::features::files::types::*;
 use crate::shared::api::errors::ApiFailure;
 use crate::shared::utils::catalog::catalog_text;
+use crate::shared::utils::constants::BODY_REFUSED;
 use crate::shared::utils::number::to_fixed;
 use crate::shared::utils::text::is_js_space;
 use serde_json::Value as Json;
@@ -47,6 +48,7 @@ fn rejected(language: &str, purpose: UploadPurpose) -> Notice {
 pub fn upload_failure_kind(f: &ApiFailure) -> UploadFailure {
     let reason = f.details.as_ref().and_then(|d| d.get("reason")).and_then(Json::as_str);
     match f.status {
+        _ if f.code == BODY_REFUSED => UploadFailure::NoBody,
         413 if f.code == STORAGE_QUOTA_EXCEEDED => UploadFailure::StorageQuota,
         413 if reason == Some(UPLOAD_QUOTA) => UploadFailure::Quota,
         413 => UploadFailure::TooBig,
@@ -93,6 +95,10 @@ pub fn upload_failure_of(language: &str, f: &ApiFailure, purpose: UploadPurpose)
             let body = storage_quota_text(language, details.as_ref()).unwrap_or_else(|| catalog_text(language, "files.quota.fallback", &[]));
             notice(&catalog_text(language, "files.quota.storageTitle", &[]), &body)
         }
+        UploadFailure::NoBody => notice(
+            &catalog_text(language, "files.failed.title", &[]),
+            &catalog_text(language, "files.failed.retry", &[]),
+        ),
         UploadFailure::Failed => notice(
             &catalog_text(language, "files.failed.title", &[]),
             &catalog_text(language, "files.failed.body", &[]),
@@ -225,8 +231,8 @@ mod tests {
     }
 
     #[test]
-    fn an_unreadable_source_is_its_own_kind_and_a_plain_422_stays_rejected() {
-        let unreadable = failure(422, "UNREADABLE_SOURCE", Some(json!({ "field": "file", "textQuality": "UNREADABLE" })));
+    fn an_unreadable_source_uses_its_own_texts() {
+        let unreadable = failure(422, UNREADABLE_SOURCE, Some(json!({ "field": "file", "textQuality": "UNREADABLE" })));
         assert_eq!(upload_failure_kind(&unreadable), UploadFailure::Unreadable);
         assert_eq!(upload_failure_kind(&failure(422, "VALIDATION", None)), UploadFailure::Rejected);
         let ko = upload_failure_of("ko", &unreadable, Chat);

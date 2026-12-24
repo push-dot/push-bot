@@ -2,7 +2,8 @@ use h1, h3, b1, b2, c1, segLabel, radiusPill, radiusSm from "../../../theme/toke
 use CareerEvidenceList from "./career_list.contract"
 use MaterialsList, MaterialsView from "./materials_list.contract"
 use SearchDock from "../../../shared/components/search_dock.contract"
-use Uploaded from "../../files/index.contract"
+use Uploaded, ScanProgress from "../../files/index.contract"
+use Done from "../../chat/index.contract"
 
 shape Reply
   ok: bool
@@ -49,10 +50,12 @@ component MaterialsHome
   mutation removed as shape Reply then afterRemove
   mutation restored as shape Reply then afterRestore
   mutation uploaded as shape Uploaded then afterUpload
+  mutation cancelled as shape Done
   state uploading = ""
   state waiting: Picked[] = []
   state alertTitle = ""
   state alertBody = ""
+  resource scan = scanProgress() when uploading != "" as shape ScanProgress else empty()
   derive loaded = lib.state != ""
   derive fresh = loaded and lib.tab == tab and lib.q == q
   derive fault = failed(lib) and not fresh
@@ -119,12 +122,17 @@ component MaterialsHome
       case some(u)
         if u.ok
           epoch = epoch + 1
-        else
+          if u.notice != ""
+            toast = u.notice
+        else if u.errorTitle != "" or u.errorBody != ""
           alertTitle = u.errorTitle
           alertBody = u.errorBody
           showModal(`upload-alert-${scope}`)
       case none
         epoch = epoch + 1
+  action cancelUpload
+    uploading = ""
+    send cancelled = cancelScan(scan.id)
   task upNext when waiting.length > 0 and not pending(uploaded) key=waiting.length
     after(1, startWaiting)
   action startWaiting
@@ -207,7 +215,15 @@ component MaterialsHome
       if uploading != ""
         row position="absolute" left=16 right=16 bottom=(toast != "" ? "calc(var(--materials-bottom) + 120px)" : "calc(var(--materials-bottom) + 60px)") padding="12px 16px" align-items="center" gap=12 background-color="push.toastBg" color="push.toastText" class=radiusSm aria-live="polite" aria-busy=true testId="upload-toast"
           progress aria-label=t("materials.uploading") width=16 height=16
-          text t("materials.uploadingNamed", name=uploading) class=c1 flex=1 white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
+          if scan.running
+            if scan.total > 0
+              text t("files.scan.progress", page=scan.page, total=scan.total) class=c1 flex=1 testId="scan-progress"
+            else
+              text t("materials.uploadingNamed", name=uploading) class=c1 flex=1 white-space="nowrap" overflow="hidden" text-overflow="ellipsis" testId="upload-name"
+            button press=cancelUpload testId="upload-cancel"
+              text t("common.cancel") class=c1
+          else
+            text t("materials.uploadingNamed", name=uploading) class=c1 flex=1 white-space="nowrap" overflow="hidden" text-overflow="ellipsis" testId="upload-name"
       column id="opener" change=opened display="none"
       input type="file" id="material-input" change=pickedDoc display="none" aria-label=t("materials.uploadAria") testId="material-input"
       dialog id=`upload-alert-${scope}` role="alertdialog" aria-label=alertTitle

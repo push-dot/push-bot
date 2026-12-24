@@ -22,7 +22,7 @@ test "the first finished Bot answer offers notifications once, and 나중에 clo
   clock +100
   clock data
   expect tree has "notify-prompt"
-  expect text "notify-prompt-title" == "답변이 끝나면 알려드릴까요?"
+  expect text "notify-prompt-title" == "답⁠변⁠이 끝⁠나⁠면 알⁠려⁠드⁠릴⁠까⁠요⁠?"
   clock settle
   tap "notify-later"
   clock data

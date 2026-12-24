@@ -2,10 +2,11 @@ use MyHome, MyMemoriesScreen, MyProfileHub, MyProfileScreen, MyProfileEdit, MyIn
 use ConnectionConsentScreen, ConnectionGrant, ConnectionGrantUse, isConnectionService from "../../features/my/index.contract"
 use ApplicationsHome from "../../features/applications/index.contract"
 use TermsDocument from "../../features/terms/index.contract"
+use TermsStep from "../../features/auth/index.contract"
 use MyVaultScreen from "../../features/vault/index.contract"
 use NotFoundScreen from "../shared/notfound.contract"
 
-fn ownsMy(route: string): bool = ["my", "applications", "profileSection", "plan", "usage", "memory", "account", "connections", "notionPages", "driveFiles", "connectionConsent", "notifications", "theme", "inviteLink", "vault", "deleteAccount", "terms"].includes(route)
+fn ownsMy(route: string): bool = ["my", "applications", "profileSection", "plan", "usage", "memory", "account", "connections", "notionPages", "driveFiles", "connectionConsent", "notifications", "theme", "inviteLink", "vault", "deleteAccount", "terms", "termsUpdate"].includes(route)
 fn isMySheet(route: string): bool = ["inviteLink"].includes(route)
 fn myDetent(route: string): string = isMySheet(route) ? "fit-content" : ""
 fn isLegal(section: string): bool = ["termsOfService", "privacyPolicy", "paidService", "marketingConsent", "openSourceLicenses"].includes(section)
@@ -14,10 +15,14 @@ component MyScreens
   props
     route: string
     scope: string
+    dark: bool
+    codeOn: bool
     sessionChanged: action
     back: action
     open: action
     connectionsBelow: bool
+    connectionsOnly: bool
+    reportConnections: action
     section: string
     theme: string
     pickTheme: action
@@ -45,26 +50,29 @@ component MyScreens
     grantConsent: action
     goHome: action
     swap: action
+    language: string
+    agreedVersion: option<string>
+    agreedTerms: action
   view
     column flex=1 min-height=0 display="flex" flex-direction="column"
       if route == "applications"
         ApplicationsHome(active=active)
       else if route == "plan"
-        MyPlan(scope=scope, back=back)
+        MyPlan(termsAgreed=agreedVersion, codeOn=codeOn, scope=scope, back=back)
       else if route == "usage"
-        MyUsage(scope=scope, back=back)
+        MyUsage(termsAgreed=agreedVersion, codeOn=codeOn, scope=scope, back=back, active=active)
       else if route == "memory"
         MyMemoriesScreen(scope=scope, back=back)
       else if route == "account"
-        MyAccountScreen(scope=scope, sessionChanged=sessionChanged, active=active, birthDate=birthDate, country=country, open=open)
+        MyAccountScreen(termsAgreed=agreedVersion, scope=scope, sessionChanged=sessionChanged, active=active, birthDate=birthDate, country=country, open=open)
       else if route == "connections"
-        MyConnectionsScreen(back=back, scope=scope, active=active, open=open, consentGrant=consentGrant, consumedGrant=consumedGrant, consumedGrantSeq=consumedGrantSeq, consumedGrantOrigin=consumedGrantOrigin, consumeConsent=consumeConsent, clearConsumed=clearConsumed)
+        MyConnectionsScreen(termsAgreed=agreedVersion, codeOn=codeOn, dark=dark, only=connectionsOnly, report=reportConnections, back=back, scope=scope, active=active, open=open, consentGrant=consentGrant, consumedGrant=consumedGrant, consumedGrantSeq=consumedGrantSeq, consumedGrantOrigin=consumedGrantOrigin, consumeConsent=consumeConsent, clearConsumed=clearConsumed)
       else if route == "notionPages"
-        NotionPagesScreen(scope=scope, back=back, active=active, open=open, connectionsBelow=connectionsBelow, consentGrant=consentGrant, consumedGrant=consumedGrant, consumedGrantSeq=consumedGrantSeq, consumedGrantOrigin=consumedGrantOrigin, consumeConsent=consumeConsent, clearConsumed=clearConsumed)
+        NotionPagesScreen(termsAgreed=agreedVersion, scope=scope, back=back, active=active, open=open, connectionsBelow=connectionsBelow, consentGrant=consentGrant, consumedGrant=consumedGrant, consumedGrantSeq=consumedGrantSeq, consumedGrantOrigin=consumedGrantOrigin, consumeConsent=consumeConsent, clearConsumed=clearConsumed)
       else if route == "driveFiles"
-        DriveFilesScreen(scope=scope, back=back, active=active, open=open, connectionsBelow=connectionsBelow, consentGrant=consentGrant, consumedGrant=consumedGrant, consumedGrantSeq=consumedGrantSeq, consumedGrantOrigin=consumedGrantOrigin, consumeConsent=consumeConsent, clearConsumed=clearConsumed)
+        DriveFilesScreen(termsAgreed=agreedVersion, scope=scope, back=back, active=active, open=open, connectionsBelow=connectionsBelow, consentGrant=consentGrant, consumedGrant=consumedGrant, consumedGrantSeq=consumedGrantSeq, consumedGrantOrigin=consumedGrantOrigin, consumeConsent=consumeConsent, clearConsumed=clearConsumed)
       else if route == "connectionConsent" and isConnectionService(service)
-        ConnectionConsentScreen(service=service, origin=consentOrigin, originPresent=consentOriginPresent, connectionsPresent=connectionsPresent, back=back, open=open, swap=swap, grantConsent=grantConsent)
+        ConnectionConsentScreen(termsAgreed=agreedVersion, service=service, origin=consentOrigin, originPresent=consentOriginPresent, connectionsPresent=connectionsPresent, back=back, open=open, swap=swap, grantConsent=grantConsent)
       else if route == "connectionConsent"
         NotFoundScreen(home=goHome)
       else if route == "notifications"
@@ -83,9 +91,11 @@ component MyScreens
         MyInviteSheet(back=back)
       else if route == "deleteAccount"
         MyDeleteScreen(scope=scope, back=back, sessionChanged=sessionChanged)
+      else if route == "termsUpdate"
+        TermsStep(language=language, agreedVersion=(match agreedVersion { case some(v) => v, case none => "" }), early=true, gate=false, leave=back, done=agreedTerms)
       else if route == "terms" and isLegal(section)
         MyLegalScreen(section=section, back=back)
       else if route == "terms"
         TermsDocument(kind=section, canAgree=false, showBar=false, close=back, agree=back)
       else
-        MyHome(active=active, theme=theme, siteActions=siteActions, scope=scope)
+        MyHome(termsAgreed=agreedVersion, active=active, theme=theme, siteActions=siteActions, scope=scope)

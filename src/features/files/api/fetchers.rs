@@ -21,6 +21,18 @@ pub fn download(path: String, query: Vec<(String, String)>, target: String) -> N
     Next::Need(Need::Api(Method::Get, path, options))
 }
 
+pub fn device_upload_need(content_type: &str, path: &str) -> Need {
+    Need::Api(
+        Method::Post,
+        "sources".into(),
+        Options {
+            headers: vec![(CONTENT_TYPE_HEADER.into(), content_type.into())],
+            body_from: Some(path.to_string()),
+            ..Options::default()
+        },
+    )
+}
+
 pub fn upload_need(picked: &Picked) -> Need {
     let name = upload_name(&picked.name.nfc().collect::<String>());
     Need::Api(

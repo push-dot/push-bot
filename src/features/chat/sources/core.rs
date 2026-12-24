@@ -3,6 +3,7 @@ use exact_runner::{DataError, Store, Value};
 use super::card::edit_of;
 use super::owned::ChatFlow;
 use super::session::{refs_of, Outgoing, Pick};
+use super::sweep::Sweep;
 use super::thread::{Clear, Grant, Handover, PageBack, Paged, Resend, RetryAnswer, Stop, Thread};
 use crate::app::App;
 use crate::features::chat::{ChatAction, Run};
@@ -72,8 +73,10 @@ pub fn outgoing(app: &mut App, bot: &str, text: &str, quick: Option<(String, Str
     let mut staged = app.library().stage.take(bot);
     let keep = MAX_ATTACHMENTS.saturating_sub(asked.len());
     let drop = staged.len().saturating_sub(keep);
-    staged.drain(..drop);
+    let dropped: Vec<_> = staged.drain(..drop).collect();
+    app.library().stage.discard(dropped);
     let file = staged.iter().find_map(|a| a.file.clone());
+    let scan = staged.iter().find(|a| a.file.is_some()).and_then(|a| a.scan.clone());
     let mut attachments = refs_of(&staged);
     attachments.extend(asked);
     Outgoing {
@@ -81,6 +84,7 @@ pub fn outgoing(app: &mut App, bot: &str, text: &str, quick: Option<(String, Str
         attachments,
         intent: quick.map(|(intent, _)| intent),
         file,
+        scan,
         chips: (!staged.is_empty()).then(|| staged.iter().map(|a| a.title.clone()).collect()),
         key: String::new(),
         tapped_at: 0.0,
@@ -91,7 +95,7 @@ pub fn outgoing(app: &mut App, bot: &str, text: &str, quick: Option<(String, Str
 pub fn start(_app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -> Started {
     let bot = text(args, 0);
     match source {
-        "chatThread" => plain(Thread::new(&bot, number(args, 1))),
+        "chatThread" => plain(Sweep::before(Thread::new(&bot, number(args, 1)))),
         "chatSend" => {
             let text = text(args, 1);
             now_flow(bot, move |app, bot, at| {
@@ -115,6 +119,7 @@ pub fn start(_app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -
                 s.sending = Some(body.clone());
                 s.sending_id = id.clone();
                 s.sending_key = body.key.clone();
+                s.mark_errors();
             }
             s.fail_sending(at, Some(403), Some("consent_declined".into()), true);
             let held: Vec<_> = s.held.drain(..).collect();

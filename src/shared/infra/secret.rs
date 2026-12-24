@@ -1,6 +1,6 @@
 use exact_runner::{Store, StoreError};
 
-use super::constants::{SESSION_SECRET, TRANSFER_NOTICE_SECRET};
+use super::constants::{SESSION_SECRET, TERMS_SEEN_SECRET, TRANSFER_NOTICE_SECRET};
 use crate::shared::api::session::{parse_session, session_json, Session};
 use crate::shared::utils::constants::AI_TRANSFER_VERSION;
 
@@ -18,6 +18,10 @@ pub fn transfer_notice_dismissed(store: &Store, user: &str) -> bool {
 
 pub fn dismiss_transfer_notice(store: &mut Store, user: &str) {
     let _ = store.set(TRANSFER_NOTICE_SECRET, &transfer_notice_mark(user));
+}
+
+pub fn forget_terms_seen(store: &mut Store) {
+    let _ = store.forget(TERMS_SEEN_SECRET);
 }
 
 #[derive(Debug, Default)]
@@ -48,6 +52,7 @@ impl Sessions {
     pub fn clear(&mut self, store: &mut Store) -> Result<(), StoreError> {
         let signing_out = !matches!(Sessions::read(store), Ok(None));
         store.forget(SESSION_SECRET)?;
+        forget_terms_seen(store);
         self.sign_in += u64::from(signing_out);
         Ok(())
     }
@@ -56,7 +61,7 @@ impl Sessions {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::shared::infra::constants::{INVITE_SECRET, NOTICE_SECRET, PUSH_TOKEN_SECRET, TRANSFER_NOTICE_SECRET};
+    use crate::shared::infra::constants::{INVITE_SECRET, LEGAL_SECRET, NOTICE_SECRET, PUSH_TOKEN_SECRET, TERMS_SEEN_SECRET, TRANSFER_NOTICE_SECRET};
     use crate::shared::testing::store;
 
     fn session(access_token: &str) -> Session {
@@ -106,7 +111,7 @@ mod tests {
     #[test]
     fn every_secret_this_crate_keeps_is_granted_so_a_write_is_never_refused() {
         let grants = exact_runner::DataSource::grants(&crate::PushBot::default()).to_string();
-        for name in [SESSION_SECRET, INVITE_SECRET, PUSH_TOKEN_SECRET, NOTICE_SECRET] {
+        for name in [SESSION_SECRET, INVITE_SECRET, PUSH_TOKEN_SECRET, NOTICE_SECRET, LEGAL_SECRET, TERMS_SEEN_SECRET] {
             assert!(grants.lines().any(|l| l == format!("secret.keep {name}")), "{name}");
             let mut s = store(&[]);
             assert_eq!((s.set(name, "x"), s.forget(name)), (Ok(()), Ok(())));

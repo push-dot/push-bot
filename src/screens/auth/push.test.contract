@@ -1,9 +1,12 @@
 fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
+answer source codeLimits with {"limits": [], "blocked": null, "purchasedCredits": 0, "retryMs": 0}
 answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
 answer source pushRegister with {"token": "ExponentPushToken[aa]"}
 answer source subscribePush with {"apple": {"deviceToken": "aa", "appId": "app.push.bot", "installationId": "i1"}, "android": null}
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1" with 200 {"data": {"id": "b1", "kind": "push", "displayName": "Push Bot", "companyName": "", "color": null, "postingId": null, "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": null, "unread": false, "activity": null, "outcome": null, "posting": null, "fit": null}}
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [], "page": {"nextCursor": null, "hasMore": false}, "live": null}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"limits": [], "blocked": null, "purchasedMicroCredits": 0}}
+
 
 test "an admitted device registers its push token, and again when the token rotates"
   expect sent pushRegister times == 0
@@ -108,3 +111,20 @@ test "terms required holds device registration until the gate clears"
   clock +500
   clock settle
   expect sent pushRegister times == 1
+
+test "a push into Code at a first start with Code off shows one line and the way back"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"codeEnabled": false, "limits": [], "blocked": null, "purchasedMicroCredits": 0}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 403 {"error": {"code": "CODE_UNAVAILABLE", "message": "raw"}}
+  at "/notification/code_session/s1"
+  clock data
+  clock settle
+  clock +10
+  clock settle
+  expect tree has "unavailable-line"
+  expect tree missing "code-session-error"
+  expect tree missing "tab-code"
+  tap "unavailable-home"
+  clock settle
+  expect state nav.tab == "bots"
+  expect tree has "bots-list"

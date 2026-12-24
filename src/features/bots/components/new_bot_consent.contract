@@ -1,13 +1,16 @@
 use Reply, CreateReply from "./shapes.contract"
 use ConsentView from "./consent_view.contract"
+use LegalLinks, legalUrl from "../../terms/index.contract"
 
 component NewBotConsent
   props
+    termsAgreed: option<string>
     postingId: string
     color: string
     back: action
     openBot: action
     open: action
+  resource links = legalLinks(termsAgreed) as shape LegalLinks else empty()
   state failed = false
   mutation created as shape CreateReply then afterCreate
   action agree()
@@ -25,6 +28,9 @@ component NewBotConsent
       case none
         failed = false
   action readMore
-    open(path("terms", "privacyConsent"))
+    if legalUrl(links, "privacyConsent") != ""
+      openURL(legalUrl(links, "privacyConsent"))
+    else
+      open(path("terms", "privacyConsent"))
   view
     ConsentView(failed=failed, busy=pending(created), updated=false, agree=agree, decline=back, readMore=readMore, prefix="")

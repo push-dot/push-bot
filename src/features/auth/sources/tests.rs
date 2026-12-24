@@ -361,7 +361,7 @@ fn the_phone_step_explains_identity_and_duplicate_signup_checks() {
 fn only_a_successful_contact_link_re_reads_access_after_the_code() {
     let gate = include_str!("../components/gate.contract");
     let after = gate.split("action afterVerify").nth(1).expect("afterVerify");
-    let body = after.split("action toggleAll").next().unwrap();
+    let body = after.split("action leave").next().unwrap();
     assert_eq!(body.matches("sessionChanged()").count(), 1);
     let (ok, failure) = body.split_once("else if r.kind").unwrap();
     assert!(ok.contains("if contact\n            sessionChanged()"));

@@ -6,6 +6,7 @@ use crate::shared::api::contract::{
 use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::names::{display_name, has_batchim};
 use crate::shared::utils::number::{js_round, to_fixed};
+use crate::shared::utils::text::keep_hangul_words;
 use crate::shared::utils::time::{clock_text, month_day, Local};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -334,12 +335,27 @@ fn grouped(items: &[Material]) -> Vec<(&Material, RowType)> {
     rows
 }
 
+pub fn removed_original_notice(language: &str, reason: Option<&str>, mime_type: &str, name: &str) -> String {
+    if reason != Some("RESIDENT_NUMBER") {
+        return String::new();
+    }
+    let saved_as_text = if mime_type.is_empty() {
+        name.ends_with(".txt")
+    } else {
+        mime_type == "text/plain"
+    };
+    let key = if saved_as_text { "files.scan.masked" } else { "upload.originalRemoved" };
+    keep_hangul_words(&catalog_text(language, key, &[]))
+}
+
 fn original_removed_notice(language: &str, m: &Material) -> String {
     match m {
         Material::File {
-            original_removed_reason: Some(reason),
+            title,
+            mime_type,
+            original_removed_reason,
             ..
-        } if reason == "RESIDENT_NUMBER" => catalog_text(language, "upload.originalRemoved", &[]),
+        } => removed_original_notice(language, original_removed_reason.as_deref(), mime_type, title),
         _ => String::new(),
     }
 }

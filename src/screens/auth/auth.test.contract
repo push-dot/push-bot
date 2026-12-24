@@ -184,7 +184,7 @@ test "a new account must agree to the three required terms before it gets in"
   type "otp-input" "123456"
   tap "otp-confirm"
   clock data
-  expect text "title-terms" == "서비스 이용에 동의해 주세요"
+  expect text "title-terms" == "서⁠비⁠스 이⁠용⁠에 동⁠의⁠해 주⁠세⁠요"
   expect disabled "terms-start"
   clock settle
   tap "term-age14"
@@ -385,7 +385,7 @@ test "the terms detail opens inside the app, scrolls a long document and closes 
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/legal" method GET with 500 {"error": {"code": "DOWN", "message": "down"}}
   tap "open-service"
   clock data
-  expect text "terms-title" == "서비스 이용약관"
+  expect text "terms-title" == "서⁠비⁠스 이⁠용⁠약⁠관"
   expect tree has "terms-effective"
   clock settle
   tap "terms-close"
@@ -393,7 +393,7 @@ test "the terms detail opens inside the app, scrolls a long document and closes 
   clock settle
   tap "open-policy"
   clock data
-  expect text "terms-title" == "개인정보 처리방침"
+  expect text "terms-title" == "개⁠인⁠정⁠보 처⁠리⁠방⁠침"
   expect tree missing "terms-agree"
 
 test "동의하기 in a document checks its row and goes back to the form"

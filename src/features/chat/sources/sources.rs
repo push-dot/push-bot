@@ -1,9 +1,11 @@
 use exact_runner::{DataError, Store, Value};
 use serde_json::Value as Json;
 
+use super::attach::Attach;
 use super::owned::{owned, ChatFlow};
+use super::sweep::next_delete;
 use super::{FileLine, FilePreview};
-use crate::app::flow::Reply;
+use crate::app::flow::{Got, Next, Reply};
 use crate::app::steps::{Fetch, Fetched, Steps};
 use crate::app::App;
 use crate::features::auth::failed as data_failed;
@@ -30,7 +32,7 @@ use crate::shared::infra::secret::{dismiss_transfer_notice, transfer_notice_dism
 use crate::shared::utils::links::posting_links;
 use crate::shared::utils::names::display_name;
 
-pub const SOURCES: [&str; 60] = [
+pub const SOURCES: [&str; 62] = [
     "chatLocal",
     "chatPlaceholder",
     "chatVaultRequest",
@@ -69,6 +71,8 @@ pub const SOURCES: [&str; 60] = [
     "chatMatches",
     "chatStaged",
     "chatUnstage",
+    "chatNoticeSeen",
+    "chatReturnedSeen",
     "chatChips",
     "chatQuick",
     "chatQuickCached",
@@ -101,6 +105,20 @@ fn text(args: &[Value], at: usize) -> String {
 
 fn flag(args: &[Value], at: usize) -> bool {
     args.get(at).and_then(Value::as_bool).unwrap_or_default()
+}
+
+struct Unstage {
+    bot: String,
+    key: String,
+}
+
+impl ChatFlow for Unstage {
+    fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
+        if got == Got::Start {
+            app.library().stage.unstage(&self.bot, |a| staged_key(a) == self.key);
+        }
+        next_delete(app).unwrap_or_else(|| Next::Done(Reply::Answer(Ok(shapes::DoneShapes { ok: true }.to_value()))))
+    }
 }
 
 fn now_value(value: impl ContractValue) -> Started {
@@ -483,13 +501,22 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
                 .collect();
             now_value(shapes::Staged { items })
         }
-        "chatUnstage" => {
-            let key = text(args, 1);
-            let stage = &mut app.library().stage;
-            for a in stage.take(&bot).into_iter().filter(|a| staged_key(a) != key) {
-                stage.stage(&bot, a);
+        "chatReturnedSeen" => {
+            let seq = args.get(1).and_then(Value::as_number).unwrap_or_default();
+            app.chat().sessions.of(&bot).returned.retain(|(held, _)| *held > seq);
+            now_value(shapes::DoneShapes { ok: true })
+        }
+        "chatNoticeSeen" => {
+            let seq = args.get(1).and_then(Value::as_number).unwrap_or_default();
+            let s = app.chat().sessions.of(&bot);
+            if s.notice_seq == seq {
+                s.notice.clear();
             }
             now_value(shapes::DoneShapes { ok: true })
+        }
+        "chatUnstage" => {
+            let key = text(args, 1);
+            flow(Unstage { bot: bot.clone(), key })
         }
         "chatChips" => now_value(shapes::Chips {
             items: quick_starts_for(app_language(app), &bot)
@@ -588,6 +615,7 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
                         id,
                         title: title.clone(),
                         file: None,
+                        scan: None,
                     },
                 );
             }
@@ -602,27 +630,7 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
                 mime_type: text(args, 3),
                 size: args.get(4).and_then(Value::as_number).unwrap_or_default(),
             };
-            let refusal = refusal_of(app_language(app), &picked, UploadPurpose::Chat);
-            let reply = shapes::Uploaded {
-                ok: refusal.is_none(),
-                id: String::new(),
-                name: picked.name.clone(),
-                error_title: refusal.as_ref().map(|r| r.title.clone()).unwrap_or_default(),
-                error_body: refusal.as_ref().map(|r| r.body.clone()).unwrap_or_default(),
-            };
-            if refusal.is_none() {
-                let title = picked.name.clone();
-                app.library().stage.stage(
-                    &bot,
-                    Staged {
-                        kind: "picked".into(),
-                        id: "file".into(),
-                        title,
-                        file: Some(picked),
-                    },
-                );
-            }
-            now_value(reply)
+            flow(Attach::new(bot.clone(), picked))
         }
         "chatPostingLink" => {
             let links = posting_links(&bot);

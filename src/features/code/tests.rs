@@ -766,3 +766,80 @@ fn an_approval_card_stays_and_an_approval_is_not_sent_twice_by_itself() {
     assert_eq!(posts.get(), 2, "the card can be tapped again");
     assert_eq!(view.actions[0].status, "DONE");
 }
+
+#[test]
+fn code_limits_read_pro_rows_and_null_ends() {
+    let wire = super::api::code_limits(&json!({
+        "limits": [
+            {"limit": "FIVE_HOURS", "usedPercent": 40, "endsAt": "2026-12-23T12:00:00Z"},
+            {"limit": "WEEK", "usedPercent": 0, "endsAt": null}
+        ],
+        "purchasedMicroCredits": 6000,
+        "blocked": null
+    }));
+    assert_eq!(wire.limits.len(), 2);
+    assert_eq!(wire.limits[0].limit, "FIVE_HOURS");
+    assert_eq!(wire.limits[0].used_percent, 40.0);
+    assert_eq!(wire.limits[0].ends_at.as_deref(), Some("2026-12-23T12:00:00Z"));
+    assert_eq!(wire.limits[1].limit, "WEEK");
+    assert_eq!(wire.limits[1].ends_at, None);
+    assert_eq!(wire.purchased_micro_credits, 6000.0);
+    assert!(wire.blocked.is_none());
+}
+
+#[test]
+fn code_limits_read_ultra_and_free() {
+    let ultra = super::api::code_limits(&json!({"limits": [{"limit": "WEEK", "usedPercent": 100, "endsAt": "2026-12-30T00:00:00Z"}]}));
+    assert_eq!(ultra.limits.len(), 1);
+    assert_eq!(ultra.limits[0].limit, "WEEK");
+    assert_eq!(ultra.limits[0].used_percent, 100.0);
+    let free = super::api::code_limits(&json!({"limits": [], "purchasedMicroCredits": 0, "blocked": null}));
+    assert!(free.limits.is_empty());
+    assert!(free.blocked.is_none());
+}
+
+#[test]
+fn an_unknown_limit_name_is_skipped() {
+    let wire = super::api::code_limits(&json!({"limits": [
+        {"limit": "MONTH", "usedPercent": 50, "endsAt": null},
+        {"limit": "WEEK", "usedPercent": 10, "endsAt": null}
+    ]}));
+    assert_eq!(wire.limits.len(), 1);
+    assert_eq!(wire.limits[0].limit, "WEEK");
+}
+
+#[test]
+fn blocked_reads_used_running_and_null() {
+    let used = super::api::code_limits(&json!({"limits": [], "blocked": {
+        "limit": "FIVE_HOURS", "reason": "USED", "opensAt": "2026-12-23T12:00:00Z", "keySource": "CREDITS"
+    }}));
+    let blocked = used.blocked.unwrap();
+    assert_eq!(blocked.limit, "FIVE_HOURS");
+    assert_eq!(blocked.reason, "USED");
+    assert_eq!(blocked.opens_at.as_deref(), Some("2026-12-23T12:00:00Z"));
+    assert_eq!(blocked.key_source, "CREDITS");
+    let running = super::api::code_limits(&json!({"limits": [], "blocked": {
+        "limit": "WEEK", "reason": "RUNNING", "opensAt": null, "keySource": "CREDITS"
+    }}));
+    let blocked = running.blocked.unwrap();
+    assert_eq!(blocked.reason, "RUNNING");
+    assert_eq!(blocked.opens_at, None);
+    let none = super::api::code_limits(&json!({"limits": [], "blocked": null}));
+    assert!(none.blocked.is_none());
+}
+
+#[test]
+fn own_key_limits_are_read_and_kept_apart() {
+    let wire = super::api::code_limits(&json!({
+        "limits": [{"limit": "WEEK", "usedPercent": 1, "endsAt": null}],
+        "ownKey": {
+            "limits": [{"limit": "FIVE_HOURS", "usedPercent": 2, "endsAt": null}],
+            "blocked": {"limit": "FIVE_HOURS", "reason": "USED", "opensAt": "2026-12-23T12:00:00Z", "keySource": "OWN_KEY"}
+        }
+    }));
+    assert_eq!(wire.limits.len(), 1);
+    let own = wire.own_key.unwrap();
+    assert_eq!(own.limits.len(), 1);
+    assert_eq!(own.limits[0].limit, "FIVE_HOURS");
+    assert_eq!(own.blocked.unwrap().key_source, "OWN_KEY");
+}

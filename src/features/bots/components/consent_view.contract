@@ -1,5 +1,6 @@
 use h3, b2, c1, button from "../../../theme/tokens.contract"
 use SheetBody from "../../../shared/components/sheet_body.contract"
+use keepWords from "../../../shared/components/text.contract"
 
 component TransferNoticeBody
   props
@@ -9,41 +10,41 @@ component TransferNoticeBody
   view
     column padding="0 0 12px" gap=12
       if updated
-        text t("bot.consent.updated") class=b2 color="push.t2" testId=`${prefix}consent-updated`
-      text t("bot.consent.transferNotice") class=h3 testId=`${prefix}consent-ai-transfer`
-      text t("bot.consent.country") class=b2 color="push.t2" testId=`${prefix}consent-country` overflow-wrap="anywhere"
-      text t("bot.consent.recipients") class=h3 margin-top=8
-      text t("bot.consent.recipientsBody") class=b2 color="push.t2" testId=`${prefix}consent-recipients` overflow-wrap="anywhere"
-      text t("bot.consent.dataItems") class=h3 margin-top=8
-      text t("bot.consent.dataBody") class=b2 color="push.t2" testId=`${prefix}consent-data` overflow-wrap="anywhere"
-      text t("bot.consent.timing") class=h3 margin-top=8
-      text t("bot.consent.timingBody") class=b2 color="push.t2" testId=`${prefix}consent-timing` overflow-wrap="anywhere"
-      text t("bot.consent.retention") class=h3 margin-top=8
+        text keepWords(t("bot.consent.updated")) class=b2 color="push.t2" testId=`${prefix}consent-updated`
+      text keepWords(t("bot.consent.transferNotice")) class=h3 testId=`${prefix}consent-ai-transfer`
+      text keepWords(t("bot.consent.country")) class=b2 color="push.t2" testId=`${prefix}consent-country` overflow-wrap="anywhere"
+      text keepWords(t("bot.consent.recipients")) class=h3 margin-top=8
+      text keepWords(t("bot.consent.recipientsBody")) class=b2 color="push.t2" testId=`${prefix}consent-recipients` overflow-wrap="anywhere"
+      text keepWords(t("bot.consent.dataItems")) class=h3 margin-top=8
+      text keepWords(t("bot.consent.dataBody")) class=b2 color="push.t2" testId=`${prefix}consent-data` overflow-wrap="anywhere"
+      text keepWords(t("bot.consent.timing")) class=h3 margin-top=8
+      text keepWords(t("bot.consent.timingBody")) class=b2 color="push.t2" testId=`${prefix}consent-timing` overflow-wrap="anywhere"
+      text keepWords(t("bot.consent.retention")) class=h3 margin-top=8
       column testId=`${prefix}consent-purpose`
-        text t("bot.consent.retentionBody") class=b2 color="push.t2" testId=`${prefix}consent-retention` overflow-wrap="anywhere"
-      text t("bot.consent.refusal") class=h3 margin-top=8
+        text keepWords(t("bot.consent.retentionBody")) class=b2 color="push.t2" testId=`${prefix}consent-retention` overflow-wrap="anywhere"
+      text keepWords(t("bot.consent.refusal")) class=h3 margin-top=8
       column testId=`${prefix}consent-refuse`
-        text t("bot.consent.refusalBody") class=b2 color="push.t2" testId=`${prefix}consent-decline-note` overflow-wrap="anywhere"
-      text t("bot.consent.contact") class=h3 margin-top=8
-      text t("bot.consent.contactBody") class=b2 color="push.t2" testId=`${prefix}consent-contact` overflow-wrap="anywhere"
+        text keepWords(t("bot.consent.refusalBody")) class=b2 color="push.t2" testId=`${prefix}consent-decline-note` overflow-wrap="anywhere"
+      text keepWords(t("bot.consent.contact")) class=h3 margin-top=8
+      text keepWords(t("bot.consent.contactBody")) class=b2 color="push.t2" testId=`${prefix}consent-contact` overflow-wrap="anywhere"
       column testId=`${prefix}consent-code`
-        text t("bot.consent.codeSession") class=h3 margin-top=8
-        text t("bot.consent.country") class=b2 color="push.t2" testId=`${prefix}consent-code-country` overflow-wrap="anywhere"
-        text t("bot.consent.codeRecipients") class=b2 color="push.t2" testId=`${prefix}consent-code-recipients` overflow-wrap="anywhere"
-        text t("bot.consent.codeData") class=b2 color="push.t2" testId=`${prefix}consent-code-data` overflow-wrap="anywhere"
-        text t("bot.consent.codeTiming") class=b2 color="push.t2" testId=`${prefix}consent-code-timing` overflow-wrap="anywhere"
-        text t("bot.consent.codeRetention") class=b2 color="push.t2" testId=`${prefix}consent-code-retention` overflow-wrap="anywhere"
-        text t("bot.consent.codeRefusal") class=b2 color="push.t2" testId=`${prefix}consent-code-refuse` overflow-wrap="anywhere"
-        text t("bot.consent.codeContact") class=b2 color="push.t2" testId=`${prefix}consent-code-contact` overflow-wrap="anywhere"
+        text keepWords(t("bot.consent.codeSession")) class=h3 margin-top=8
+        text keepWords(t("bot.consent.country")) class=b2 color="push.t2" testId=`${prefix}consent-code-country` overflow-wrap="anywhere"
+        text keepWords(t("bot.consent.codeRecipients")) class=b2 color="push.t2" testId=`${prefix}consent-code-recipients` overflow-wrap="anywhere"
+        text keepWords(t("bot.consent.codeData")) class=b2 color="push.t2" testId=`${prefix}consent-code-data` overflow-wrap="anywhere"
+        text keepWords(t("bot.consent.codeTiming")) class=b2 color="push.t2" testId=`${prefix}consent-code-timing` overflow-wrap="anywhere"
+        text keepWords(t("bot.consent.codeRetention")) class=b2 color="push.t2" testId=`${prefix}consent-code-retention` overflow-wrap="anywhere"
+        text keepWords(t("bot.consent.codeRefusal")) class=b2 color="push.t2" testId=`${prefix}consent-code-refuse` overflow-wrap="anywhere"
+        text keepWords(t("bot.consent.codeContact")) class=b2 color="push.t2" testId=`${prefix}consent-code-contact` overflow-wrap="anywhere"
       column testId=`${prefix}consent-gmail`
-        text t("bot.consent.gmail") class=h3 margin-top=8
-        text t("bot.consent.country") class=b2 color="push.t2" testId=`${prefix}consent-gmail-country` overflow-wrap="anywhere"
-        text t("bot.consent.gmailRecipients") class=b2 color="push.t2" testId=`${prefix}consent-gmail-recipients` overflow-wrap="anywhere"
-        text t("bot.consent.gmailData") class=b2 color="push.t2" testId=`${prefix}consent-gmail-data` overflow-wrap="anywhere"
-        text t("bot.consent.gmailTiming") class=b2 color="push.t2" testId=`${prefix}consent-gmail-timing` overflow-wrap="anywhere"
-        text t("bot.consent.gmailRetention") class=b2 color="push.t2" testId=`${prefix}consent-gmail-retention` overflow-wrap="anywhere"
-        text t("bot.consent.gmailRefusal") class=b2 color="push.t2" testId=`${prefix}consent-gmail-refuse` overflow-wrap="anywhere"
-        text t("bot.consent.gmailContact") class=b2 color="push.t2" testId=`${prefix}consent-gmail-contact` overflow-wrap="anywhere"
+        text keepWords(t("bot.consent.gmail")) class=h3 margin-top=8
+        text keepWords(t("bot.consent.country")) class=b2 color="push.t2" testId=`${prefix}consent-gmail-country` overflow-wrap="anywhere"
+        text keepWords(t("bot.consent.gmailRecipients")) class=b2 color="push.t2" testId=`${prefix}consent-gmail-recipients` overflow-wrap="anywhere"
+        text keepWords(t("bot.consent.gmailData")) class=b2 color="push.t2" testId=`${prefix}consent-gmail-data` overflow-wrap="anywhere"
+        text keepWords(t("bot.consent.gmailTiming")) class=b2 color="push.t2" testId=`${prefix}consent-gmail-timing` overflow-wrap="anywhere"
+        text keepWords(t("bot.consent.gmailRetention")) class=b2 color="push.t2" testId=`${prefix}consent-gmail-retention` overflow-wrap="anywhere"
+        text keepWords(t("bot.consent.gmailRefusal")) class=b2 color="push.t2" testId=`${prefix}consent-gmail-refuse` overflow-wrap="anywhere"
+        text keepWords(t("bot.consent.gmailContact")) class=b2 color="push.t2" testId=`${prefix}consent-gmail-contact` overflow-wrap="anywhere"
       button press=readMore aria-label=t("bot.consent.readMore") testId=`${prefix}consent-detail` align-self="flex-start" margin-top=5 padding=0 -exact-hit-slop=12
         text t("bot.consent.readMore") class=c1 font-weight=600 text-decoration-line="underline"
 
@@ -60,7 +61,7 @@ component ConsentView
     agree()
   view
     column display="flex" flex-direction="column" flex-grow=1 min-height=0 background-color="push.sheet"
-      SheetBody(title=t("bot.consent.title"), description="", titleId=`${prefix}consent-title`, testId=`${prefix}consent-sheet`, gap=14, page=false, scrollBody=true, scrollTitle=true, closeId="", close=decline, actionLabel=t("bot.consent.agree"), action=confirm, actionId=`${prefix}consent-agree`, actionDisabled=busy, secondaryLabel=t("bot.consent.decline"), secondary=decline, secondaryId=`${prefix}consent-decline`, secondaryDisabled=busy, slimAction=false, actionTone="brand")
+      SheetBody(title=keepWords(t("bot.consent.title")), description="", titleId=`${prefix}consent-title`, testId=`${prefix}consent-sheet`, gap=14, page=false, scrollBody=true, scrollTitle=true, closeId="", close=decline, actionLabel=t("bot.consent.agree"), action=confirm, actionId=`${prefix}consent-agree`, actionDisabled=busy, secondaryLabel=t("bot.consent.decline"), secondary=decline, secondaryId=`${prefix}consent-decline`, secondaryDisabled=busy, slimAction=false, actionTone="brand")
         TransferNoticeBody(updated=updated, readMore=readMore, prefix=prefix)
         if failed
           text t("bot.consent.error") class=c1 color="push.red" role="alert" testId=`${prefix}consent-error`

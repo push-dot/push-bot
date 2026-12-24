@@ -657,3 +657,64 @@ fn keys_typed_while_the_at_lists_are_out_ask_nothing_more_since_the_lists_keep_t
     let none: shapes::MentionView = ask(&mut w, "chatMentions", &[s("없는말"), read.to_value()]);
     assert_eq!(none.empty, crate::features::chat::mention_empty("ko", "없는말"));
 }
+
+#[test]
+fn a_scanned_pdf_is_staged_with_its_multipart_body() {
+    let (mut w, _) = world(|_, _| down());
+    w.now = 1_797_916_800_000.0;
+    w.native = Box::new(|r| {
+        let call: Json = serde_json::from_slice(&r.body).unwrap_or_default();
+        match call["op"].as_str().unwrap_or_default() {
+            "pdfText" => Some(Outcome::Response(exact_runner::Response {
+                status: 200,
+                headers: vec![],
+                body: json!({
+                    "ok": true,
+                    "pageCount": 1,
+                    "pages": [{"index": 0, "chars": 0, "picture": true}],
+                })
+                .to_string()
+                .into_bytes(),
+            })),
+            "readScan" => Some(Outcome::Response(exact_runner::Response {
+                status: 200,
+                headers: vec![],
+                body: json!({
+                    "ok": true,
+                    "scan": true,
+                    "pageCount": 1,
+                    "pages": [{"index": 0, "chars": 0, "picture": true, "scanned": true, "blank": false, "text": "주민번호 900101-1234567"}],
+                })
+                .to_string()
+                .into_bytes(),
+            })),
+            "writeUpload" => Some(Outcome::Response(exact_runner::Response {
+                status: 200,
+                headers: vec![],
+                body: json!({
+                    "ok": true,
+                    "path": "app:/tmp/picked/upload-chat.multipart",
+                    "contentType": "multipart/form-data; boundary=B",
+                })
+                .to_string()
+                .into_bytes(),
+            })),
+            other => panic!("unexpected native op {other}"),
+        }
+    });
+    let ok: shapes::Uploaded = ask(
+        &mut w,
+        "chatAttach",
+        &[s("b1"), s("app:/tmp/picked/1.pdf"), s("이력서.pdf"), s("application/pdf"), Value::Number(3.0)],
+    );
+    assert!(ok.ok);
+    let staged = w.app.library().stage.peek("b1");
+    assert_eq!(staged.len(), 1);
+    assert_eq!(
+        staged[0].scan,
+        Some(crate::features::files::ScannedUpload {
+            body_path: "app:/tmp/picked/upload-chat.multipart".into(),
+            content_type: "multipart/form-data; boundary=B".into(),
+        })
+    );
+}

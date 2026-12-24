@@ -11,12 +11,12 @@ use crate::features::chat::api::{
     allow_read_files, bot_path, code_sessions_need, delete_transcript, envelope, post_approval, post_cancel, post_operation_input, put_consents, reply_error,
     stream_request, transcript_need, with_status,
 };
-use crate::features::chat::constants::{NEEDS_PERSON, STREAM_SILENT_MS, UNREADABLE_SOURCE, WANT_PAGES};
+use crate::features::chat::constants::{NEEDS_PERSON, STREAM_SILENT_MS, UNREADABLE_SOURCE, UPLOAD_NO_BODY, UPLOAD_PAGE_LIMIT, UPLOAD_TOO_LONG, WANT_PAGES};
 use crate::features::chat::{
     mark_row, parse_data, rows_of, CardContext, ChatAction, ChatItem, CloseReason, Link, Run, ServerError, UPLOAD_FAILED, UPLOAD_QUOTA, UPLOAD_REJECTED,
     UPLOAD_TOO_LARGE,
 };
-use crate::features::files::{upload_failure_kind, UploadFailure};
+use crate::features::files::{device_upload_need, upload_failure_kind, Picked, Read, ScanReader, ScannedUpload, UploadFailure};
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::{failure_text, ApiFailure, ErrorKind};
 use crate::shared::infra::language::app_language;
@@ -127,6 +127,7 @@ fn upload_code(f: &ApiFailure) -> &'static str {
         UploadFailure::Quota | UploadFailure::StorageQuota => UPLOAD_QUOTA,
         UploadFailure::Rejected => UPLOAD_REJECTED,
         UploadFailure::Unreadable => UNREADABLE_SOURCE,
+        UploadFailure::NoBody => UPLOAD_NO_BODY,
         UploadFailure::Failed => UPLOAD_FAILED,
     }
 }
@@ -164,6 +165,30 @@ enum Step {
         mine: u64,
     },
     Uploading {
+        body: Outgoing,
+        stream: u64,
+        send: u64,
+        local: String,
+        scan: Option<ScannedUpload>,
+    },
+    CheckingScan {
+        body: Outgoing,
+        stream: u64,
+        send: u64,
+        local: String,
+        file: Picked,
+        scan: ScannedUpload,
+    },
+    Rereading {
+        body: Outgoing,
+        stream: u64,
+        send: u64,
+        local: String,
+        reading: String,
+        reader: ScanReader,
+    },
+    Discarding,
+    UploadingCleanup {
         body: Outgoing,
         stream: u64,
         send: u64,
@@ -280,6 +305,7 @@ impl Thread {
             return self.token(true, Then::Resend { local });
         }
         if let Some(mut body) = s.pending.take() {
+            s.rereading = None;
             if !matches!(s.state.link, Link::Open { .. }) {
                 s.dispatch(&ChatAction::Follow {
                     turn: None,
@@ -293,11 +319,33 @@ impl Thread {
             let stream = s.stream;
             let local = s.pending_local.clone();
             body.chips = None;
+            let scan = body.scan.take();
+            s.uploading = body.file.is_some().then(|| local.clone());
             return match body.file.take() {
-                Some(file) => {
-                    self.at = Step::Uploading { body, stream, send, local };
-                    Next::Need(crate::features::files::upload_need(&file))
-                }
+                Some(file) => match scan {
+                    Some(scan) => {
+                        let check = Need::Storage("fs.stat", json!({ "path": scan.body_path }));
+                        self.at = Step::CheckingScan {
+                            body,
+                            stream,
+                            send,
+                            local,
+                            file,
+                            scan,
+                        };
+                        Next::Need(check)
+                    }
+                    None => {
+                        self.at = Step::Uploading {
+                            body,
+                            stream,
+                            send,
+                            local,
+                            scan: None,
+                        };
+                        Next::Need(crate::features::files::upload_need(&file))
+                    }
+                },
                 None => self.token(false, Then::Send { body, stream, send, local }),
             };
         }
@@ -354,6 +402,7 @@ impl Thread {
                     if s.sending.is_none() || s.sending_id != local {
                         return self.finish(app, now);
                     }
+                    s.uploading = None;
                     s.retry_key.take()
                 };
                 let stored = {
@@ -678,54 +727,211 @@ impl ChatFlow for Thread {
                     }
                 }
             }
-            (Step::Uploading { mut body, stream, send, local }, got) => match data_of(got) {
+            (
+                Step::CheckingScan {
+                    body,
+                    stream,
+                    send,
+                    local,
+                    file,
+                    scan,
+                },
+                got,
+            ) => {
+                if send_over(app, &bot, stream, send) {
+                    return self.done(app, now);
+                }
+                if !scan_is_gone(&got) {
+                    return self.upload_scan(body, stream, send, local, scan);
+                }
+                let reading = app.library().files.next_id(now);
+                app.chat().sessions.of(&bot).rereading = Some(reading.clone());
+                let reader = ScanReader::new(file, reading.clone());
+                self.reread(app, now, Got::Start, body, stream, send, local, reading, reader)
+            }
+            (
+                Step::Rereading {
+                    body,
+                    stream,
+                    send,
+                    local,
+                    reading,
+                    reader,
+                },
+                got,
+            ) => self.reread(app, now, got, body, stream, send, local, reading, reader),
+            (
+                Step::Uploading {
+                    mut body,
+                    stream,
+                    send,
+                    local,
+                    scan,
+                },
+                got,
+            ) => match data_of(got) {
+                Ok(made) if send_over(app, &bot, stream, send) => {
+                    let id = made.as_ref().and_then(|m| m.get("id")).and_then(Json::as_str).unwrap_or_default().to_string();
+                    let s = app.chat().sessions.of(&bot);
+                    let Some(failed) = s.failed_sends.iter_mut().find(|failed| failed.id == local) else {
+                        return self.done(app, now);
+                    };
+                    failed.body.attachments.push(("file".into(), id));
+                    let file = failed.body.file.take();
+                    failed.body.scan = None;
+                    s.orphan_file(file.as_ref());
+                    match scan {
+                        Some(scan) => {
+                            self.at = Step::Discarding;
+                            Next::Need(Need::Native(Request::native(
+                                json!({ "op": "deleteTemp", "path": scan.body_path }).to_string().into_bytes(),
+                            )))
+                        }
+                        None => self.done(app, now),
+                    }
+                }
+                Err(_) if send_over(app, &bot, stream, send) => self.done(app, now),
                 Ok(made) => {
+                    if made.as_ref().and_then(|m| m.get("originalRemovedReason")).and_then(Json::as_str) == Some("RESIDENT_NUMBER") {
+                        let text = catalog_text(app_language(app), "files.scan.masked", &[]);
+                        app.chat().sessions.note(&bot, text);
+                    }
                     let id = made.as_ref().and_then(|m| m.get("id")).and_then(Json::as_str).unwrap_or_default().to_string();
                     body.attachments.push(("file".into(), id));
                     let s = app.chat().sessions.of(&bot);
                     if s.sending_id == local {
+                        let mut file = None;
+                        if let Some(sending) = s.sending.as_mut() {
+                            sending.attachments = body.attachments.clone();
+                            file = sending.file.take();
+                            sending.scan = None;
+                        }
+                        s.orphan_file(file.as_ref());
                         s.sending_accept_at = now + crate::features::chat::constants::SEND_ACCEPT_MS;
+                    }
+                    if let Some(scan) = scan {
+                        self.at = Step::UploadingCleanup { body, stream, send, local };
+                        return Next::Need(Need::Native(Request::native(
+                            json!({ "op": "deleteTemp", "path": scan.body_path }).to_string().into_bytes(),
+                        )));
                     }
                     self.token(false, Then::Send { body, stream, send, local })
                 }
                 Err(f) => {
-                    let unreadable = upload_failure_kind(&f) == UploadFailure::Unreadable;
                     let error = ServerError {
                         code: upload_code(&f).into(),
                         message: f.message.clone(),
                         user_message: f.user_message.clone().unwrap_or_default(),
                         details: f.details.as_ref().map(|d| Json::Object(d.clone())),
                     };
-                    let s = app.chat().sessions.of(&bot);
-                    if unreadable {
-                        if let Some(sending) = s.sending.as_mut() {
-                            sending.chips = None;
-                        }
-                        let local = s.sending_id.clone();
-                        for item in s.state.items.iter_mut() {
-                            if let ChatItem::User { id, chips, .. } = item {
-                                if *id == local {
-                                    *chips = None;
-                                }
-                            }
-                        }
-                    }
-                    s.fail_with(error);
-                    s.fail_sending(now, None, Some("upload".into()), false);
-                    flush_sends(app, &bot);
+                    let refused = matches!(f.status, 400 | 413 | 415 | 422);
+                    fail_upload(app, &bot, now, error, false, refused);
                     self.done(app, now)
                 }
             },
+            (Step::UploadingCleanup { body, stream, send, local }, _) => self.token(false, Then::Send { body, stream, send, local }),
             (_, _) => self.done(app, now),
         }
     }
 }
 
 impl Thread {
+    fn upload_scan(&mut self, body: Outgoing, stream: u64, send: u64, local: String, scan: ScannedUpload) -> Next {
+        let need = device_upload_need(&scan.content_type, &scan.body_path);
+        self.at = Step::Uploading {
+            body,
+            stream,
+            send,
+            local,
+            scan: Some(scan),
+        };
+        Next::Need(need)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn reread(
+        &mut self,
+        app: &mut App,
+        now: f64,
+        got: Got,
+        body: Outgoing,
+        stream: u64,
+        send: u64,
+        local: String,
+        reading: String,
+        mut reader: ScanReader,
+    ) -> Next {
+        let read = reader.step(now, got);
+        let s = app.chat().sessions.of(&self.bot);
+        if s.rereading.as_deref() != Some(reading.as_str()) {
+            if let Read::Body(scan) = read {
+                self.at = Step::Discarding;
+                return Next::Need(Need::Native(Request::native(
+                    json!({ "op": "deleteTemp", "path": scan.body_path }).to_string().into_bytes(),
+                )));
+            }
+            return self.done(app, now);
+        }
+        if !matches!(read, Read::Need(_)) {
+            s.rereading = None;
+        }
+        let (code, details) = match read {
+            Read::Need(need) => {
+                self.at = Step::Rereading {
+                    body,
+                    stream,
+                    send,
+                    local,
+                    reading,
+                    reader,
+                };
+                return Next::Need(need);
+            }
+            Read::Body(scan) => {
+                let s = app.chat().sessions.of(&self.bot);
+                if s.sending_id == local {
+                    if let Some(sending) = s.sending.as_mut() {
+                        s.orphans.extend(sending.scan.replace(scan.clone()).map(|old| old.body_path));
+                    }
+                }
+                if let Some(failed) = s.failed_sends.iter_mut().find(|failed| failed.id == local) {
+                    s.orphans.extend(failed.body.scan.replace(scan.clone()).map(|old| old.body_path));
+                }
+                return self.upload_scan(body, stream, send, local, scan);
+            }
+            Read::PageLimit(count) => (UPLOAD_PAGE_LIMIT, Some(json!({ "count": count }))),
+            Read::TooLong => (UPLOAD_TOO_LONG, None),
+            Read::Unreadable => (UNREADABLE_SOURCE, None),
+            Read::Raw | Read::WriteFailed | Read::Cancelled => (UPLOAD_NO_BODY, None),
+        };
+        let error = ServerError {
+            code: code.into(),
+            message: String::new(),
+            user_message: String::new(),
+            details,
+        };
+        fail_upload(app, &self.bot, now, error, code == UNREADABLE_SOURCE, false);
+        self.done(app, now)
+    }
+
     fn cancel_send(&mut self, app: &mut App) {
+        if let Step::Token(Then::Send { stream, send, .. })
+        | Step::CheckingScan { stream, send, .. }
+        | Step::Rereading { stream, send, .. }
+        | Step::Uploading { stream, send, .. } = &self.at
+        {
+            if send_over(app, &self.bot, *stream, *send) {
+                return;
+            }
+        }
         let active = matches!(
             self.at,
-            Step::Token(Then::Send { .. }) | Step::Streaming { sent: true, .. } | Step::CheckingSend { .. } | Step::Uploading { .. }
+            Step::Token(Then::Send { .. })
+                | Step::Streaming { sent: true, .. }
+                | Step::CheckingSend { .. }
+                | Step::CheckingScan { .. }
+                | Step::Rereading { .. }
+                | Step::Uploading { .. }
         );
         if active {
             let s = app.chat().sessions.of(&self.bot);
@@ -736,6 +942,43 @@ impl Thread {
     }
 }
 
+fn send_over(app: &mut App, bot: &str, stream: u64, send: u64) -> bool {
+    let s = app.chat().sessions.of(bot);
+    s.stream != stream || s.send_seq != send
+}
+
+fn scan_is_gone(got: &Got) -> bool {
+    match got {
+        Got::Storage(Ok(stat)) => stat.get("size").and_then(Json::as_f64) == Some(0.0),
+        Got::Storage(Err(message)) => !message.starts_with("denied"),
+        _ => false,
+    }
+}
+
+fn fail_upload(app: &mut App, bot: &str, now: f64, error: ServerError, unreadable: bool, refused: bool) {
+    let s = app.chat().sessions.of(bot);
+    if unreadable {
+        if let Some(sending) = s.sending.as_mut() {
+            sending.chips = None;
+        }
+        let local = s.sending_id.clone();
+        for item in s.state.items.iter_mut() {
+            if let ChatItem::User { id, chips, .. } = item {
+                if *id == local {
+                    *chips = None;
+                }
+            }
+        }
+    }
+    s.fail_with(error);
+    let local = s.sending_id.clone();
+    s.fail_sending(now, None, Some("upload".into()), false);
+    if refused {
+        app.chat().sessions.give_back(bot, &local);
+    }
+    flush_sends(app, bot);
+}
+
 fn move_failed_to_end(s: &mut super::session::Session, id: &str) {
     if let Some(at) = s.state.items.iter().position(|item| item.id() == id) {
         let item = s.state.items.remove(at);
@@ -744,7 +987,11 @@ fn move_failed_to_end(s: &mut super::session::Session, id: &str) {
 }
 
 fn start_resend(s: &mut super::session::Session, failed: FailedSend, now: f64) {
+    s.state
+        .items
+        .retain(|item| !(matches!(item, ChatItem::Error { .. }) && failed.error_rows.iter().any(|row| row == item.id())));
     move_failed_to_end(s, &failed.id);
+    s.mark_errors();
     if failed.needs_consent {
         s.consent = Some(failed.body.clone());
         s.consent_id = failed.id.clone();
@@ -872,14 +1119,17 @@ impl ChatFlow for Resend {
             _ => return self.done(app, now),
         };
         let failed = self.failed.take().expect("a resend waits for its transcript read");
-        if !s.failed_sends.iter().any(|held| held.id == failed.id) || s.sending.is_some() {
+        let Some(failed) = s.failed_sends.iter().find(|held| held.id == failed.id).cloned() else {
+            return self.done(app, now);
+        };
+        if s.sending.is_some() {
             return self.done(app, now);
         }
         match read {
             Ok(page) => {
                 let mut used = s.claimed_turns.clone();
                 if super::session::claim_turn(&page.turns, &failed.body, &mut used).is_some() {
-                    s.failed_sends.retain(|held| held.id != failed.id);
+                    s.remove_failed(|held| held == failed.id);
                     s.claimed_turns = used;
                     s.accept_sending(&failed.id, now, Some(200));
                     s.opened(page.turns, page.next_cursor, page.live.as_ref(), now);
@@ -914,6 +1164,8 @@ pub struct RetryAnswer {
     bot: String,
     turn: String,
     started: bool,
+    stream: u64,
+    send_seq: u64,
 }
 
 impl RetryAnswer {
@@ -922,6 +1174,8 @@ impl RetryAnswer {
             bot: bot.into(),
             turn: turn.into(),
             started: false,
+            stream: 0,
+            send_seq: 0,
         }
     }
 
@@ -947,6 +1201,8 @@ impl ChatFlow for RetryAnswer {
                 return self.done(app, now);
             }
             s.retrying = true;
+            self.stream = s.stream;
+            self.send_seq = s.send_seq;
             s.version += 1.0;
             return Next::Need(transcript_need(&self.bot, None));
         }
@@ -957,6 +1213,11 @@ impl ChatFlow for RetryAnswer {
             _ => return self.done(app, now),
         };
         s.retrying = false;
+        let newer = s.pending.is_some() || s.sending.is_some() || s.stream != self.stream || s.send_seq != self.send_seq;
+        if newer {
+            s.version += 1.0;
+            return self.done(app, now);
+        }
         match read {
             Ok(page) => {
                 let found = page.turns.iter().any(|turn| turn.id == self.turn);
@@ -1066,11 +1327,29 @@ impl ChatFlow for Handover {
 
 pub struct Stop {
     bot: String,
+    dropping: bool,
+    server: bool,
 }
 
 impl Stop {
     pub fn new(bot: &str) -> Stop {
-        Stop { bot: bot.into() }
+        Stop {
+            bot: bot.into(),
+            dropping: false,
+            server: false,
+        }
+    }
+}
+
+impl Stop {
+    fn unsent(&mut self, app: &mut App, now: f64) -> Next {
+        if self.server {
+            return post_cancel(&self.bot);
+        }
+        let language = app_language(app).to_string();
+        let mut view = app.chat().sessions.of(&self.bot).view(&language, now, "");
+        view.stopped_unsent = true;
+        Next::Done(answer(view))
     }
 }
 
@@ -1085,10 +1364,28 @@ impl ChatFlow for Stop {
 
     fn step(&mut self, app: &mut App, _store: &mut Store, now: f64, got: Got) -> Next {
         if got == Got::Start {
-            return post_cancel(&self.bot);
+            let s = app.chat().sessions.of(&self.bot);
+            let reading = s.rereading.take();
+            let uploading = s.sending.is_some() && s.uploading.as_ref() == Some(&s.sending_id);
+            if reading.is_none() && !uploading {
+                return post_cancel(&self.bot);
+            }
+            self.server = matches!(s.state.link, Link::Open { turn: Some(_), .. });
+            s.stream += 1;
+            s.fail_sending(now, None, None, false);
+            if let Some(reading) = reading {
+                self.dropping = true;
+                return Next::Need(Need::Native(Request::native(
+                    json!({ "op": "cancelScan", "id": reading }).to_string().into_bytes(),
+                )));
+            }
+            return self.unsent(app, now);
         }
         let language = app_language(app).to_string();
         let s = app.chat().sessions.of(&self.bot);
+        if std::mem::take(&mut self.dropping) {
+            return self.unsent(app, now);
+        }
         match data_of(got) {
             Ok(done) => {
                 let resumable = done.as_ref().and_then(|d| d.get("resumable")).and_then(Json::as_bool).unwrap_or_default();

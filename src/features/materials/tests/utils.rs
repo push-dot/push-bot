@@ -2,6 +2,7 @@ use crate::features::materials::*;
 use crate::shared::api::contract::{
     BotColor, BotKind, BotRef, LinkKind, Material, MaterialCounts, MaterialDetail, MaterialKind, MaterialSection, MaterialsPage, MaterialsSectionPage, Origin,
 };
+use crate::shared::utils::text::keep_hangul_words;
 use crate::shared::utils::time::{Local, Zone};
 
 #[test]
@@ -476,6 +477,23 @@ fn english_material_labels_come_from_the_catalog() {
 }
 
 #[test]
+fn a_library_file_saved_as_masked_text_does_not_ask_for_a_new_upload() {
+    let mut masked = file();
+    if let Material::File {
+        mime_type,
+        original_removed_reason,
+        ..
+    } = &mut masked
+    {
+        *mime_type = "text/plain".into();
+        *original_removed_reason = Some("RESIDENT_NUMBER".into());
+    }
+    let ko = materials_view("ko", &page(vec![vec![masked], vec![], vec![]]), ALL, "", &now());
+    let row = ko.rows.iter().find(|r| r.id == "f1").expect("the file row");
+    assert_eq!(row.notice, keep_hangul_words("주민등록번호를 가리고 글자만 저장했어요."));
+}
+
+#[test]
 fn a_removed_original_marks_its_row_in_both_languages_and_nothing_else() {
     let mut removed = file();
     if let Material::File { original_removed_reason, .. } = &mut removed {
@@ -484,7 +502,10 @@ fn a_removed_original_marks_its_row_in_both_languages_and_nothing_else() {
     let page_of = |items| page(vec![items, vec![], vec![]]);
     let ko = materials_view("ko", &page_of(vec![removed.clone()]), ALL, "", &now());
     let row = ko.rows.iter().find(|r| r.id == "f1").expect("the file row");
-    assert_eq!(row.notice, "주민등록번호가 있어서 원본 파일을 지웠어요. 번호를 가린 파일을 다시 올려 주세요.");
+    assert_eq!(
+        row.notice,
+        keep_hangul_words("주민등록번호가 있어서 원본 파일을 지웠어요. 번호를 가린 파일을 다시 올려 주세요.")
+    );
     let en = materials_view("en", &page_of(vec![removed]), ALL, "", &now());
     assert_eq!(
         en.rows.iter().find(|r| r.id == "f1").expect("the file row").notice,

@@ -1,6 +1,9 @@
 fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
 answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "", "tenure": "", "tenureYears": "", "intro": "", "skills": [], "skillsText": "", "careers": [], "careerDrafts": []}
 answer source meBilling with {"loaded": true, "plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "topupText": "", "open": true, "bots": [{"name": "이력서 Bot", "used": "200 크레딧", "percent": "30%"}], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
+answer source codeLimits with {"limits": [], "blocked": null, "purchasedCredits": 0, "retryMs": 0}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"limits": [], "blocked": null, "purchasedMicroCredits": 0}}
+
 test "a signed-out person sees the login gate and no tabs"
   expect tree has "title-signed-out"
   expect tree missing "bots-list"
@@ -342,7 +345,7 @@ test "a pending crash report opens a preview and sends only when 보내기 is ta
   clock +1
   clock settle
   expect tree has "crash-sheet"
-  expect text "crash-title" == "앱이 예기치 않게 멈췄어요"
+  expect text "crash-title" == "앱⁠이 예⁠기⁠치 않⁠게 멈⁠췄⁠어⁠요"
   expect text "crash-app-version" == "1.2.3 (45)"
   expect text "crash-os-version" == "ios 25.0"
   expect text "crash-message" == "forced panic"
@@ -475,3 +478,135 @@ test "tab titles keep the same capped height at the largest text size (440 en)"
   expect tree has "title-materials"
   expect layout "title-my" height == layout "title-code" height within 0.5
   expect layout "title-my" height == layout "title-materials" height within 0.5
+
+test "Code off: no Code tab and no drawer entry, and the other tabs work"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"codeEnabled": false, "limits": [], "blocked": null, "purchasedMicroCredits": 0}}
+  clock data
+  clock settle
+  expect tree missing "tab-code"
+  expect tree missing "home-drawer-code"
+  tap "tab-materials"
+  expect state nav.tab == "materials"
+  tap "tab-my"
+  expect state nav.tab == "my"
+
+test "Code on: the Code tab and the drawer entry are there"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"codeEnabled": true, "limits": [], "blocked": null, "purchasedMicroCredits": 0}}
+  clock data
+  clock settle
+  expect tree has "tab-code"
+  expect tree has "home-drawer-code"
+
+test "a server without the field counts as Code on"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"limits": [], "blocked": null, "purchasedMicroCredits": 0}}
+  clock data
+  clock settle
+  expect tree has "tab-code"
+
+test "a failed first read shows no Code tab and no error"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 500 {"error": {"code": "INTERNAL", "message": "x"}}
+  clock data
+  clock settle
+  expect tree missing "tab-code"
+  expect tree missing "unavailable-line"
+
+test "a link into Code while Code is off shows one line and the way home"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"codeEnabled": false, "limits": [], "blocked": null, "purchasedMicroCredits": 0}}
+  clock data
+  clock settle
+  type "root" "pushbot://notification/code_session/s1"
+  clock data
+  clock settle
+  expect tree has "unavailable-line"
+  expect tree missing "tab-code"
+  tap "unavailable-home"
+  clock settle
+  expect state nav.tab == "bots"
+
+test "a link to /materials opens that tab while Code is on"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"codeEnabled": true, "limits": [], "blocked": null, "purchasedMicroCredits": 0}}
+  at "/materials"
+  clock data
+  clock settle
+  expect state nav.tab == "materials"
+  expect tree has "title-materials"
+  expect tree has "tab-code"
+
+test "a link to /my opens that tab while Code is on"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"codeEnabled": true, "limits": [], "blocked": null, "purchasedMicroCredits": 0}}
+  at "/my"
+  clock data
+  clock settle
+  expect state nav.tab == "my"
+  expect tree has "title-my-heading"
+  expect tree has "tab-code"
+
+test "a link to /materials opens that tab while Code is off"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"codeEnabled": false, "limits": [], "blocked": null, "purchasedMicroCredits": 0}}
+  at "/materials"
+  clock data
+  clock settle
+  expect state nav.tab == "materials"
+  expect tree has "title-materials"
+  expect tree missing "tab-code"
+
+test "a link to /my opens that tab while Code is off"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"codeEnabled": false, "limits": [], "blocked": null, "purchasedMicroCredits": 0}}
+  at "/my"
+  clock data
+  clock settle
+  expect state nav.tab == "my"
+  expect tree has "title-my-heading"
+  expect tree missing "tab-code"
+
+test "signing out drops the kept Code tab"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"codeEnabled": true, "limits": [], "blocked": null, "purchasedMicroCredits": 0}}
+  clock data
+  clock settle
+  expect state codeKept == "on"
+  tap "tab-my"
+  answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false}
+  clock data
+  clock settle
+  expect state codeKept == ""
+
+test "another account signing in after a deleted one starts with nothing kept"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"codeEnabled": true, "limits": [], "blocked": null, "purchasedMicroCredits": 0}}
+  clock data
+  clock settle
+  expect state codeKept == "on"
+  tap "tab-my"
+  answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false}
+  clock data
+  clock settle
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 503 {"error": {"code": "UNAVAILABLE", "message": "x"}}
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  clock settle
+  expect state codeKept == ""
+  expect tree missing "tab-code"
+  clock data
+  clock settle
+  expect state codeKept == ""
+  expect tree missing "tab-code"

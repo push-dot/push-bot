@@ -120,7 +120,7 @@ test "a file push-be will not take ends the send with its words: a refused type,
 
 test "an unreadable file in the chat picker shows what to upload and a second pick works"
   locale "ko-KR"
-  answer source chatAttach with {"ok": false, "id": "", "name": "resume.pdf", "errorTitle": "글자를 읽을 수 없는 파일이에요", "errorBody": "글자를 선택할 수 있는 PDF나 Word 파일로 올려 주세요."}
+  answer source chatAttach with {"ok": false, "id": "", "name": "resume.pdf", "errorTitle": "글자를 읽을 수 없는 파일이에요", "errorBody": "글자를 선택할 수 있는 PDF나 Word 파일로 올려 주세요.", "notice": ""}
   at "/bots/b1"
   clock data
   tap "composer-attach"
@@ -133,7 +133,7 @@ test "an unreadable file in the chat picker shows what to upload and a second pi
   expect tree missing "chat-staged"
   tap "pick-alert-ok"
   clock settle
-  answer source chatAttach with {"ok": true, "id": "s9", "name": "resume.pdf", "errorTitle": "", "errorBody": ""}
+  answer source chatAttach with {"ok": true, "id": "s9", "name": "resume.pdf", "errorTitle": "", "errorBody": "", "notice": ""}
   tap "attach-file"
   pick "attach-input" "fixtures/resume.pdf"
   clock data
@@ -142,7 +142,7 @@ test "an unreadable file in the chat picker shows what to upload and a second pi
 
 test "an unreadable file in the chat picker shows what to upload in English"
   locale "en-US"
-  answer source chatAttach with {"ok": false, "id": "", "name": "resume.pdf", "errorTitle": "We can't read the text in this file", "errorBody": "Upload a PDF or Word file with text you can select."}
+  answer source chatAttach with {"ok": false, "id": "", "name": "resume.pdf", "errorTitle": "We can't read the text in this file", "errorBody": "Upload a PDF or Word file with text you can select.", "notice": ""}
   at "/bots/b1"
   clock data
   tap "composer-attach"

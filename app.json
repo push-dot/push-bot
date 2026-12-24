@@ -77,8 +77,9 @@
       ]
     }
   },
-  "data": ["drawer", "home"],
+  "data": ["drawer", "ground", "home"],
   "hatches": {
+    "edge-ground": ["ios"],
     "home-drawer": ["ios"]
   }
 }

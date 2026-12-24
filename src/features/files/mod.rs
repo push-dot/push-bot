@@ -6,7 +6,10 @@ mod tests;
 mod types;
 mod utils;
 
-pub use api::upload_need;
-pub use sources::{flow, Save, Shared, Upload, SOURCES};
+pub use api::{device_upload_need, upload_need};
+pub use sources::{
+    flow, is_picked, joined_text, native_json, native_op, Progress, Read, Save, ScanReader, Shared, Upload, MAX_SCAN_PAGES, MIN_READABLE_CHARS, SCAN_TOPIC,
+    SOURCES,
+};
 pub use types::*;
 pub use utils::*;

@@ -1,2 +1,2 @@
 use TermsBody, TermsDocument, TermsText from "./components/terms.contract"
-use LegalDocuments, LegalDocument, LegalDocumentSet, LegalPrevious from "./components/legal_shapes.contract"
+use LegalDocuments, LegalLinks, legalUrl, LegalDocument, LegalDocumentSet, LegalPrevious from "./components/legal_shapes.contract"

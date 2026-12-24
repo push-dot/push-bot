@@ -6,6 +6,7 @@ use serde_json::{json, Value as Json};
 use crate::app::kit::{ask, calls, error, fails, json as reply, offline, s, world};
 use crate::app::world::World;
 use crate::shapes;
+use crate::shared::utils::text::keep_hangul_words;
 
 fn data(v: Json) -> exact_runner::Outcome {
     reply(200, json!({ "data": v }))
@@ -524,7 +525,7 @@ fn a_removed_original_is_named_on_the_preview_and_null_or_missing_is_not() {
     };
     let p = paper(&mut world_with(json!("RESIDENT_NUMBER")));
     assert_eq!(p.mime_type, "text/plain");
-    assert_eq!(p.notice, "주민등록번호가 있어서 원본 파일을 지웠어요. 번호를 가린 파일을 다시 올려 주세요.");
+    assert_eq!(p.notice, keep_hangul_words("주민등록번호를 가리고 글자만 저장했어요."));
     assert_eq!(paper(&mut world_with(Json::Null)).notice, "");
     let mut missing = world(|_, path, _| match base(path) {
         "/sources/f1" => data(json!({ "id": "f1", "textQuality": "READABLE" })),
@@ -532,6 +533,26 @@ fn a_removed_original_is_named_on_the_preview_and_null_or_missing_is_not() {
         _ => error(404, "X"),
     });
     assert_eq!(paper(&mut missing).notice, "");
+}
+
+#[test]
+fn the_viewer_asks_for_a_new_upload_only_when_no_masked_text_was_saved() {
+    let paper_of = |name: &'static str, mime: Option<&'static str>| {
+        let mut w = world(move |_, path, _| match base(path) {
+            "/sources/f1" => data(json!({ "id": "f1", "fileName": name, "originalRemovedReason": "RESIDENT_NUMBER" })),
+            "/materials/file/f1" => match mime {
+                Some(mime) => data(json!({ "mimeType": mime, "size": 1 })),
+                None => error(404, "X"),
+            },
+            _ => error(404, "X"),
+        });
+        paper(&mut w).notice
+    };
+    let masked = keep_hangul_words("주민등록번호를 가리고 글자만 저장했어요.");
+    let again = keep_hangul_words("주민등록번호가 있어서 원본 파일을 지웠어요. 번호를 가린 파일을 다시 올려 주세요.");
+    assert_eq!(paper_of("이력서.pdf", Some("application/pdf")), again);
+    assert_eq!(paper_of("이력서.txt", None), masked);
+    assert_eq!(paper_of("이력서.pdf", None), again);
 }
 
 #[test]
@@ -559,10 +580,7 @@ fn an_unknown_file_that_becomes_removed_reads_the_new_name_and_type_on_the_next_
     removed.set(true);
     let second = paper(&mut w);
     assert_eq!(second.mime_type, "text/plain");
-    assert_eq!(
-        second.notice,
-        "주민등록번호가 있어서 원본 파일을 지웠어요. 번호를 가린 파일을 다시 올려 주세요."
-    );
+    assert_eq!(second.notice, keep_hangul_words("주민등록번호를 가리고 글자만 저장했어요."));
     let renamed = view(&mut w, "file", "f1", "");
     assert_eq!((renamed.title.as_str(), renamed.file_name.as_str()), ("이력서", "이력서.txt"));
 }

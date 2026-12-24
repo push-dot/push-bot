@@ -3,7 +3,7 @@ use std::sync::OnceLock;
 use serde_json::Value as Json;
 
 use super::subtitle::{Business, LegalOperator};
-use crate::features::terms::constants::{DOCUMENTS_JSON, LICENSES_JSON, OPERATOR_JSON};
+use crate::features::terms::constants::{DOCUMENTS_JSON, LICENSES_JSON, NEWER_DOCUMENTS_JSON, OPERATOR_JSON};
 
 pub struct Document {
     pub kind: String,
@@ -45,6 +45,11 @@ pub fn documents() -> &'static [Document] {
         all.extend(read_documents(LICENSES_JSON, "licenses.json"));
         all
     })
+}
+
+pub fn newer_documents() -> &'static [Document] {
+    static DOCUMENTS: OnceLock<Vec<Document>> = OnceLock::new();
+    DOCUMENTS.get_or_init(|| read_documents(NEWER_DOCUMENTS_JSON, "documents-1.4.json"))
 }
 
 pub fn operator() -> &'static LegalOperator {

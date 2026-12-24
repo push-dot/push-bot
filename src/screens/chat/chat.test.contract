@@ -1,4 +1,5 @@
 fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
+answer source codeLimits with {"limits": [], "blocked": null, "purchasedCredits": 0, "retryMs": 0}
 stored pushPrompted true
 answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [], "careerDrafts": []}
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" with 200 {"data": {"aiTransfer": {"version": "2.0", "at": "2026-12-21T00:00:00Z", "aiTransferValid": true}, "updatedAt": null, "terms": {"version": "1.3", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x", "marketing": false, "marketingAt": null}}}
@@ -671,7 +672,7 @@ test "a send the server refuses for the consent opens the sheet, and agreeing se
   clock data
   clock +1
   clock +400
-  expect text "consent-title" == "Bot이 내 정보를 해외 AI 회사로 보내요"
+  expect text "consent-title" == "Bot⁠이 내 정⁠보⁠를 해⁠외 AI 회⁠사⁠로 보⁠내⁠요"
   expect tree missing "consent-reference-toggle"
   expect tree has "consent-recipients"
   expect tree has "consent-decline"
@@ -781,7 +782,7 @@ test "a Push Bot asks for the consent when the account has not given it"
   at "/bots/b1"
   clock data
   clock +1
-  expect text "consent-title" == "Bot이 내 정보를 해외 AI 회사로 보내요"
+  expect text "consent-title" == "Bot⁠이 내 정⁠보⁠를 해⁠외 AI 회⁠사⁠로 보⁠내⁠요"
   expect tree has "consent-agree"
 
 test "the consent sheet waits while the header menu is open and opens after it closes"
@@ -1672,6 +1673,18 @@ test "a send that fails before any frame shows a retry under its bubble and send
   expect text "bot-j1:1" == "네"
   expect tree missing "user-failed-local-1"
 
+test "a send lost before any answer shows only the failed message"
+  locale "ko-KR"
+  at "/bots/b1"
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    fail "connection lost"
+  type "composer" "안녕"
+  tap "composer-send"
+  clock data
+  expect text "user-failed-local-1" == "보내지 못했어요"
+  expect tree missing "answer-error"
+
 test "a Push Bot thread keeps today's neutral user bubble color"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "내 말풍선", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "답변", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": {"messageId": "a1", "text": "답변", "sources": []}}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
   at "/bots/b1"
@@ -2073,7 +2086,7 @@ test "chat errors and the chat menu use the English catalog on an English device
 
 test "an unreadable file in the change sheet shows what to upload and a second pick works"
   locale "ko-KR"
-  answer source chatAttach with {"ok": false, "id": "", "name": "resume.pdf", "errorTitle": "글자를 읽을 수 없는 파일이에요", "errorBody": "글자를 선택할 수 있는 PDF나 Word 파일로 올려 주세요."}
+  answer source chatAttach with {"ok": false, "id": "", "name": "resume.pdf", "errorTitle": "글자를 읽을 수 없는 파일이에요", "errorBody": "글자를 선택할 수 있는 PDF나 Word 파일로 올려 주세요.", "notice": ""}
   at "/bots/b1/change/menu"
   clock data
   expect tree has "change-file"
@@ -2085,7 +2098,7 @@ test "an unreadable file in the change sheet shows what to upload and a second p
   expect tree missing "chat-staged"
   back
   clock settle
-  answer source chatAttach with {"ok": true, "id": "s9", "name": "resume.pdf", "errorTitle": "", "errorBody": ""}
+  answer source chatAttach with {"ok": true, "id": "s9", "name": "resume.pdf", "errorTitle": "", "errorBody": "", "notice": ""}
   tap "change-file"
   pick "change-input" "fixtures/resume.pdf"
   clock data
@@ -2094,7 +2107,7 @@ test "an unreadable file in the change sheet shows what to upload and a second p
 
 test "an unreadable file in the change sheet shows what to upload in English"
   locale "en-US"
-  answer source chatAttach with {"ok": false, "id": "", "name": "resume.pdf", "errorTitle": "We can't read the text in this file", "errorBody": "Upload a PDF or Word file with text you can select."}
+  answer source chatAttach with {"ok": false, "id": "", "name": "resume.pdf", "errorTitle": "We can't read the text in this file", "errorBody": "Upload a PDF or Word file with text you can select.", "notice": ""}
   at "/bots/b1/change/menu"
   clock data
   expect tree has "change-file"
@@ -2292,3 +2305,21 @@ test "a code session card that opens a deleted session shows the deleted state"
   expect tree has "code-session-deleted"
   expect text "code-session-deleted-text" == "지운 세션이에요"
   expect tree missing "code-session-error"
+
+test "with the server's address the chat consent's link opens no page inside"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/legal" method GET with 200 {"data": {"version": "1.4", "effectiveOn": "2027-03-01", "documents": {"termsOfService": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/terms/1.4"}, "privacyPolicy": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/privacy/1.4"}, "privacyConsent": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/privacy-consent/1.4"}, "marketingConsent": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/marketing-consent/1.4"}, "paidTerms": {"version": "1.3", "effectiveOn": "2027-01-20", "url": "https://push.devcyjoon.tech/paid-terms/1.3"}}, "previous": null}}
+  at "/bots/b1"
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 403 {"error": {"code": "CONSENT_REQUIRED", "message": "consent", "details": {}}}
+  type "composer" "서류 봐 줘"
+  tap "composer-send"
+  clock data
+  clock data
+  clock +1
+  clock +400
+  tap "consent-detail"
+  clock data
+  clock +400
+  expect tree missing "terms-document"
+  expect tree has "consent-agree"

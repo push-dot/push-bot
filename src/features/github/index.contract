@@ -1,1 +1,2 @@
 use GitHubStatus, GitHubReply, GitHubRepo, GitHubRepos, githubUserLine from "./components/github.contract"
+use GitHubSheet from "./components/sheet.contract"

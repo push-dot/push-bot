@@ -2,10 +2,10 @@ use b1, b2, c1 from "../../../theme/tokens.contract"
 use MyPage, MyGroup, MyFact, MySwitch from "./parts.contract"
 use Reply, MarketingReply, MySettings, MyPhone, AiTransferState, AiTransferReply from "./shapes.contract"
 use MyProfile from "./profile.contract"
-use GitHubStatus, GitHubReply from "../../github/index.contract"
 use ConsentView, TransferNoticeBody from "../../bots/index.contract"
 use SheetBody from "../../../shared/components/sheet_body.contract"
 use NoticeSheet from "./legal.contract"
+use LegalLinks, legalUrl from "../../terms/index.contract"
 
 component AiTransferRow
   props
@@ -35,17 +35,18 @@ component AiTransferRow
 
 component MyAccountScreen
   props
+    termsAgreed: option<string>
     scope: string
     sessionChanged: action
     active: bool
     birthDate: string
     country: string
     open: action
+  resource links = legalLinks(termsAgreed) as shape LegalLinks else empty()
   state toast = ""
   resource settings = meSettings() as shape MySettings else empty()
   resource profile = meProfile() as shape MyProfile else empty()
   resource contact = mePhone() as shape MyPhone else empty()
-  resource github = githubIntegration() as shape GitHubStatus else empty()
   mutation marketed as shape MarketingReply queue refreshes settings then afterMarketed
   resource aiTransfer = meAiTransfer(active) when active as shape AiTransferState else empty()
   mutation aiOff as shape AiTransferReply then afterAiOff
@@ -68,7 +69,6 @@ component MyAccountScreen
     aiShownDate = aiTransfer.date
   derive aiError = aiCheck and current(aiTransfer) and not pending(aiTransfer) and (not aiTransfer.loaded or aiTransfer.on) ? t("my.failed.aiTransfer") : ""
   mutation leaving as shape Reply then afterLogout
-  mutation unlinked as shape GitHubReply then afterUnlinked
   task showRefresh when active key=active
     after(1, reload)
   task reopenSheetWhenActive when active key=active
@@ -84,7 +84,6 @@ component MyAccountScreen
     refresh settings
     refresh profile
     refresh contact
-    refresh github
     refresh aiTransfer
   action toggleMarketing(on: bool)
     send marketed = meSetMarketing(on)
@@ -97,9 +96,12 @@ component MyAccountScreen
   action hideToast
     toast = ""
   action openMarketingNotice
-    notice = "marketingConsent"
-    noticeSeq = noticeSeq + 1
-    showModal(`account-notice-${scope}`)
+    if links.marketingConsent != ""
+      openURL(links.marketingConsent)
+    else
+      notice = "marketingConsent"
+      noticeSeq = noticeSeq + 1
+      showModal(`account-notice-${scope}`)
   action closeNotice
     close(`account-notice-${scope}`)
   derive noticeTitle = t("my.marketingTerms")
@@ -151,27 +153,19 @@ component MyAccountScreen
   action closeAiNotice
     close(`ai-transfer-notice-${scope}`)
   action readAiNotice
-    reopenSheet = "notice"
-    close(`ai-transfer-notice-${scope}`)
-    open(path("terms", "privacyConsent"))
+    if legalUrl(links, "privacyConsent") != ""
+      openURL(legalUrl(links, "privacyConsent"))
+    else
+      reopenSheet = "notice"
+      close(`ai-transfer-notice-${scope}`)
+      open(path("terms", "privacyConsent"))
   action readAiAgree
-    reopenSheet = "agree"
-    close(`ai-transfer-agree-${scope}`)
-    open(path("terms", "privacyConsent"))
-  action askGithubDisconnect
-    showModal(`github-disconnect-${scope}`)
-  action disconnectGithub
-    if not pending(unlinked)
-      send unlinked = githubDisconnect()
-  action afterUnlinked
-    match unlinked
-      case some(r)
-        if r.ok
-          refresh github
-        else
-          toast = r.error
-      case none
-        toast = toast
+    if legalUrl(links, "privacyConsent") != ""
+      openURL(legalUrl(links, "privacyConsent"))
+    else
+      reopenSheet = "agree"
+      close(`ai-transfer-agree-${scope}`)
+      open(path("terms", "privacyConsent"))
   action askLogout
     showModal(`logout-${scope}`)
   action logout
@@ -196,20 +190,6 @@ component MyAccountScreen
             MyFact(label=t("my.account.birthDate"), value=birthDate, first=false, testId="account-birth")
           if country != ""
             MyFact(label=t("my.account.country"), value=country, first=false, testId="account-country")
-          column display="flex" flex-direction="column"
-            column height=1 background-color="push.line"
-            row display="flex" align-items="center" gap=12 min-height=56 padding="8px 0" box-sizing="border-box"
-              text "GitHub" flex=1 class=b1 line-height="1.375rem" color="push.t1" text-align="left"
-              if not current(github)
-                text "" class=b2 testId="account-github-status"
-              else if github.error != ""
-                text t("common.loadFailed") color="push.t3" class=b2 testId="account-github-status"
-              else if github.connected
-                text (github.accountLogin != "" ? t("common.connectedWith", login=github.accountLogin) : t("common.connected")) color="push.t2" class=b2 testId="account-github-status"
-                button press=askGithubDisconnect testId="account-github-disconnect" padding="8px 12px" background-color="push.fill" border-radius=16
-                  text t("common.disconnect") class=c1 font-weight=700 color="push.t1"
-              else
-                text t("common.notConnected") color="push.t2" class=b2 testId="account-github-status"
           MySwitch(label=t("my.account.marketing"), sub=t("my.account.marketingSub"), learn=t("common.learnMore"), href="", on=settings.marketing, first=false, testId="account-marketing", toggle=toggleMarketing, learnAction=openMarketingNotice, loaded=settings.loaded)
           AiTransferRow(label=t("my.account.aiTransfer"), sub=aiSub, learn=t("my.account.aiTransferLink"), busyLabel=t("my.account.aiTransferBusy"), on=aiOn, busy=aiBusy, testId="account-ai-transfer", toggle=toggleAiTransfer, openNotice=openAiNotice)
           if aiError != ""
@@ -226,11 +206,6 @@ component MyAccountScreen
         button press=confirmAiTransferOff destructive=true commandfor=`ai-transfer-off-${scope}` command="close" testId="ai-transfer-off-confirm"
           text t("my.account.aiTransferOffConfirm")
         button commandfor=`ai-transfer-off-${scope}` command="close" testId="ai-transfer-off-cancel"
-          text t("common.cancel")
-      dialog id=`github-disconnect-${scope}` role="alertdialog" aria-label=t("github.disconnectTitle")
-        button press=disconnectGithub destructive=true commandfor=`github-disconnect-${scope}` command="close" testId="github-disconnect-confirm"
-          text t("common.disconnect")
-        button commandfor=`github-disconnect-${scope}` command="close" testId="github-disconnect-cancel"
           text t("common.cancel")
       dialog id=`logout-${scope}` role="alertdialog" aria-label=t("my.account.logoutTitle")
         button press=logout destructive=true commandfor=`logout-${scope}` command="close" testId="logout-confirm"

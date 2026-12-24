@@ -71,4 +71,4 @@ test "a chat material opens the existing material view"
   tap "open-document-d1"
   clock data
   clock settle
-  expect text "material-title" == "이력서"
+  expect text "material-title" == "이⁠력⁠서"

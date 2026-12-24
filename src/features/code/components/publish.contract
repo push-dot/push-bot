@@ -131,7 +131,7 @@ component CodePublishDiff
         column display="flex" flex-direction="column" gap=8 flex=1 min-height=0
           if sheet.publish.diffTruncated
             text t("code.publish.truncated") class=c1 color="push.t3" testId="publish-diff-truncated"
-          scroll flex=1 min-height=0 class=headerEdge testId="publish-diff-scroll"
+          scroll hatch="edge-ground" flex=1 min-height=0 class=headerEdge testId="publish-diff-scroll"
             column testId="publish-diff-text"
               // exact-accept lower-key-position
               for line, i in sheet.publish.diff.split("\n") key=i

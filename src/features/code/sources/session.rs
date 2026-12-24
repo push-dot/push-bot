@@ -22,12 +22,14 @@ use crate::features::code::constants::{
     PR_NOT_FROM_SESSION, PR_NOT_MERGEABLE, PUBLISH_DISCARD_FAILED, PUBLISH_GITHUB_NOT_CONNECTED, PUBLISH_NETWORK, PUBLISH_NOT_PENDING, PUBLISH_PUSH_FAILED,
     SEND_FAILED, SESSIONS_FAILED, STREAM_LOST, STREAM_LOST_CODE,
 };
+use crate::features::code::utils::refusal_text;
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::{failure_text, malformed_failure, ApiFailure};
 use crate::shared::infra::language::app_text;
 use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::resume::next_resume_ms;
 use crate::shared::utils::text::split_paragraphs;
+use crate::shared::utils::time::Zone;
 
 #[derive(Debug, Clone, PartialEq)]
 struct Line {
@@ -79,8 +81,14 @@ struct View {
     error: String,
     error_code: String,
     error_attachment: String,
+    error_limit: String,
+    error_reason: String,
+    error_opens_at: String,
+    error_key_source: String,
     running: bool,
     note: String,
+    purchased_credits: bool,
+    stopping: bool,
     lines: Vec<Line>,
     live: String,
     seq: f64,
@@ -118,8 +126,14 @@ impl View {
             error: String::new(),
             error_code: String::new(),
             error_attachment: String::new(),
+            error_limit: String::new(),
+            error_reason: String::new(),
+            error_opens_at: String::new(),
+            error_key_source: String::new(),
             running: false,
             note: String::new(),
+            purchased_credits: false,
+            stopping: false,
             lines: Vec::new(),
             live: String::new(),
             seq: 0.0,
@@ -152,8 +166,14 @@ impl View {
             error: self.error.clone(),
             error_code: self.error_code.clone(),
             error_attachment: self.error_attachment.clone(),
+            error_limit: self.error_limit.clone(),
+            error_reason: self.error_reason.clone(),
+            error_opens_at: self.error_opens_at.clone(),
+            error_key_source: self.error_key_source.clone(),
             running: self.running,
             note: self.note.clone(),
+            purchased_credits: self.purchased_credits,
+            stopping: self.stopping,
             lines: self
                 .lines
                 .iter()
@@ -270,9 +290,26 @@ pub struct Desk {
     sign_in: u64,
     language: String,
     slots: HashMap<String, Slot>,
+    readings: HashMap<String, bool>,
 }
 
 impl Desk {
+    pub fn begin_reading(&mut self, id: &str) {
+        self.readings.insert(id.to_string(), false);
+    }
+
+    pub fn cancel_reading(&mut self, id: &str) -> bool {
+        self.readings.get_mut(id).map(|cancelled| *cancelled = true).is_some()
+    }
+
+    pub fn reading_cancelled(&self, id: &str) -> bool {
+        self.readings.get(id).copied().unwrap_or_default()
+    }
+
+    pub fn end_reading(&mut self, id: &str) {
+        self.readings.remove(id);
+    }
+
     pub fn set_language(&mut self, language: &str) {
         self.language = language.into();
     }
@@ -359,6 +396,9 @@ fn send_failure(language: &str, failure: &ApiFailure) -> (String, String) {
     if failure.code == "ATTACHMENT_IN_USE" {
         return (catalog_text(language, ATTACHMENT_IN_USE_MESSAGE, &[]), id);
     }
+    if failure.code == "CODE_UNAVAILABLE" {
+        return (catalog_text(language, "code.off", &[]), String::new());
+    }
     if failure.status == 413 {
         return (catalog_text(language, ATTACHMENTS_TOO_BIG, &[]), String::new());
     }
@@ -436,6 +476,7 @@ enum Frame {
     Status {
         seq: f64,
         note: String,
+        purchased: bool,
     },
     NetworkBlocked {
         seq: f64,
@@ -460,12 +501,17 @@ enum Frame {
     },
     Done {
         seq: f64,
+        purchased: bool,
     },
     Error {
         seq: f64,
         code: String,
         message: String,
         user_message: String,
+        limit: String,
+        reason: String,
+        opens_at: Option<String>,
+        key_source: String,
     },
     Cancelled {
         seq: f64,
@@ -479,12 +525,14 @@ fn frame_of(language: &str, data: &str) -> Option<Frame> {
     let text = v.get("text").and_then(Json::as_str).unwrap_or_default();
     let name = v.get("name").and_then(Json::as_str).unwrap_or_default();
     let phase = v.get("phase").and_then(Json::as_str).unwrap_or_default();
+    let purchased = v.get("purchasedCredits").and_then(Json::as_bool).unwrap_or_default();
     Some(match kind {
         "token" => Frame::Token { seq, text: text.to_string() },
         "status" if phase == "network_blocked" => Frame::NetworkBlocked { seq },
         "status" => Frame::Status {
             seq,
             note: note_of(language, "status", text, phase),
+            purchased,
         },
         "tool" => Frame::Tool {
             seq,
@@ -510,27 +558,39 @@ fn frame_of(language: &str, data: &str) -> Option<Frame> {
             seq,
             action: pending_action(&v)?,
         },
-        "done" => Frame::Done { seq },
-        "error" => Frame::Error {
-            seq,
-            code: v
-                .get("code")
-                .and_then(Json::as_str)
-                .or_else(|| v.get("error").and_then(|e| e.get("code")).and_then(Json::as_str))
-                .unwrap_or_default()
-                .to_string(),
-            message: v
-                .get("message")
-                .and_then(Json::as_str)
-                .or_else(|| v.get("error").and_then(|e| e.get("message")).and_then(Json::as_str))
-                .map_or_else(|| catalog_text(language, SEND_FAILED, &[]), str::to_string),
-            user_message: v
-                .get("userMessage")
-                .and_then(Json::as_str)
-                .or_else(|| v.get("error").and_then(|e| e.get("userMessage")).and_then(Json::as_str))
-                .unwrap_or_default()
-                .to_string(),
-        },
+        "done" => Frame::Done { seq, purchased },
+        "error" => {
+            let error = v.get("error").filter(|e| e.is_object());
+            let details = v.get("details").or_else(|| error.and_then(|e| e.get("details"))).filter(|d| d.is_object());
+            Frame::Error {
+                seq,
+                code: v
+                    .get("code")
+                    .and_then(Json::as_str)
+                    .or_else(|| error.and_then(|e| e.get("code")).and_then(Json::as_str))
+                    .unwrap_or_default()
+                    .to_string(),
+                message: v
+                    .get("message")
+                    .and_then(Json::as_str)
+                    .or_else(|| error.and_then(|e| e.get("message")).and_then(Json::as_str))
+                    .map_or_else(|| catalog_text(language, SEND_FAILED, &[]), str::to_string),
+                user_message: v
+                    .get("userMessage")
+                    .and_then(Json::as_str)
+                    .or_else(|| error.and_then(|e| e.get("userMessage")).and_then(Json::as_str))
+                    .unwrap_or_default()
+                    .to_string(),
+                limit: details.and_then(|d| d.get("limit")).and_then(Json::as_str).unwrap_or_default().to_string(),
+                reason: details.and_then(|d| d.get("reason")).and_then(Json::as_str).unwrap_or_default().to_string(),
+                opens_at: details
+                    .and_then(|d| d.get("opensAt"))
+                    .and_then(Json::as_str)
+                    .map(str::to_string)
+                    .filter(|at| !at.is_empty()),
+                key_source: details.and_then(|d| d.get("keySource")).and_then(Json::as_str).unwrap_or_default().to_string(),
+            }
+        }
         "cancelled" => Frame::Cancelled { seq },
         _ => return None,
     })
@@ -554,7 +614,7 @@ fn push_network_blocked(language: &str, lines: &mut Vec<Line>, seq: f64) {
     });
 }
 
-fn apply_saved(language: &str, view: &mut View, messages: Vec<MessageWire>, events: Vec<EventWire>) {
+fn apply_saved(language: &str, now: f64, zone: Zone, view: &mut View, messages: Vec<MessageWire>, events: Vec<EventWire>) {
     let from_bot_plan = view.from_bot_plan;
     let mut first_user = true;
     view.lines = messages
@@ -589,7 +649,21 @@ fn apply_saved(language: &str, view: &mut View, messages: Vec<MessageWire>, even
         .collect();
     view.live.clear();
     view.seq = 0.0;
+    let mut next_run = false;
+    let mut done = false;
     for event in events {
+        done = event.kind == "done";
+        if next_run {
+            view.live.clear();
+            view.error.clear();
+            view.error_code.clear();
+            view.error_limit.clear();
+            view.error_reason.clear();
+            view.error_opens_at.clear();
+            view.error_key_source.clear();
+            view.purchased_credits = false;
+            next_run = false;
+        }
         view.seq = view.seq.max(event.seq);
         if event.kind == "status" && event.phase == "network_blocked" {
             push_network_blocked(language, &mut view.lines, event.seq);
@@ -598,8 +672,28 @@ fn apply_saved(language: &str, view: &mut View, messages: Vec<MessageWire>, even
         } else if (event.kind == "status" || event.kind == "tool") && !event.text.is_empty() {
             view.note = event.text;
         }
+        if event.purchased_credits && (event.kind == "status" || event.kind == "done") {
+            view.purchased_credits = true;
+        }
+        if event.kind == "error" && event.error_code == "CODE_LIMIT_REACHED" {
+            view.error_code = event.error_code.clone();
+            view.error_limit = event.error_limit.clone();
+            view.error_reason = event.error_reason.clone();
+            view.error_opens_at = event.error_opens_at.clone().unwrap_or_default();
+            view.error_key_source = event.error_key_source.clone();
+            view.error = refusal_text(language, &event.error_reason, &event.error_limit, event.error_opens_at.as_deref(), now, zone);
+        }
+        if event.kind == "done" || event.kind == "error" || event.kind == "cancelled" {
+            next_run = true;
+        }
     }
-    if view.lines.last().is_some_and(|line| line.role == "assistant" && line.body == view.live) {
+    let bare = |text: &str| text.split_whitespace().collect::<String>();
+    if next_run
+        && view
+            .lines
+            .last()
+            .is_some_and(|line| line.role == "assistant" && (done || bare(&line.body) == bare(&view.live)))
+    {
         view.live.clear();
     }
 }
@@ -624,7 +718,7 @@ fn fold_live(view: &mut View) {
     });
 }
 
-fn apply_frame(language: &str, view: &mut View, frame: Frame) -> bool {
+fn apply_frame(language: &str, now: f64, zone: Zone, view: &mut View, frame: Frame) -> bool {
     match frame {
         Frame::Token { seq, text } => {
             view.seq = view.seq.max(seq);
@@ -632,7 +726,18 @@ fn apply_frame(language: &str, view: &mut View, frame: Frame) -> bool {
             view.running = true;
             false
         }
-        Frame::Status { seq, note } | Frame::Tool { seq, note } | Frame::Diff { seq, note } => {
+        Frame::Status { seq, note, purchased } => {
+            view.seq = view.seq.max(seq);
+            if !note.is_empty() {
+                view.note = note;
+            }
+            if purchased {
+                view.purchased_credits = true;
+            }
+            view.running = true;
+            false
+        }
+        Frame::Tool { seq, note } | Frame::Diff { seq, note } => {
             view.seq = view.seq.max(seq);
             if !note.is_empty() {
                 view.note = note;
@@ -672,13 +777,16 @@ fn apply_frame(language: &str, view: &mut View, frame: Frame) -> bool {
             view.running = true;
             false
         }
-        Frame::Done { seq } => {
+        Frame::Done { seq, purchased } => {
             view.seq = view.seq.max(seq);
             fold_live(view);
             view.running = false;
             view.status = "succeeded".into();
             view.note.clear();
             view.link.clear();
+            if purchased {
+                view.purchased_credits = true;
+            }
             true
         }
         Frame::Error {
@@ -686,12 +794,26 @@ fn apply_frame(language: &str, view: &mut View, frame: Frame) -> bool {
             code,
             message,
             user_message,
+            limit,
+            reason,
+            opens_at,
+            key_source,
         } => {
             view.seq = view.seq.max(seq);
             view.running = false;
             view.status = "failed".into();
             view.error_code = code;
-            view.error = if view.error_code == NEEDS_PERSON { user_message } else { message };
+            view.error_limit = limit;
+            view.error_reason = reason;
+            view.error_opens_at = opens_at.clone().unwrap_or_default();
+            view.error_key_source = key_source;
+            view.error = if view.error_code == "CODE_LIMIT_REACHED" {
+                refusal_text(language, &view.error_reason, &view.error_limit, opens_at.as_deref(), now, zone)
+            } else if view.error_code == NEEDS_PERSON {
+                user_message
+            } else {
+                message
+            };
             view.link.clear();
             true
         }
@@ -836,8 +958,15 @@ impl Thread {
         slot.reload = false;
         slot.view.error.clear();
         slot.view.error_code.clear();
+        slot.view.error_limit.clear();
+        slot.view.error_reason.clear();
+        slot.view.error_opens_at.clear();
+        slot.view.error_key_source.clear();
         slot.view.model_rejected = false;
         slot.view.publish_error.clear();
+        slot.view.purchased_credits = false;
+        slot.view.stopping = false;
+        slot.view.status.clear();
         slot.publish_dirty = false;
         slot.actions_dirty = false;
         slot.view.running = true;
@@ -910,8 +1039,13 @@ impl Thread {
             return self.done(app);
         }
         slot.view.error_code = code.into();
+        slot.view.error_limit.clear();
+        slot.view.error_reason.clear();
+        slot.view.error_opens_at.clear();
+        slot.view.error_key_source.clear();
         slot.view.error = if code == NEEDS_PERSON { user_message.unwrap_or_default() } else { message };
         slot.view.running = false;
+        slot.view.stopping = false;
         slot.view.loaded = true;
         slot.view.link.clear();
         slot.view.bump();
@@ -1015,12 +1149,7 @@ impl crate::app::flow::Flow for Thread {
                         slot.view.model_rejected = true;
                         self.fail_send(app, "", message, None)
                     } else {
-                        self.fail_send(
-                            app,
-                            &failure.code,
-                            failure_text(&app.language, &failure, SEND_FAILED),
-                            failure.user_message.clone(),
-                        )
+                        self.fail_send(app, &failure.code, send_failure(&app.language, &failure).0, failure.user_message.clone())
                     }
                 }
             },
@@ -1029,17 +1158,22 @@ impl crate::app::flow::Flow for Thread {
                     let session = read_session(&body);
                     let messages = read_messages(&body);
                     let events = read_events(&body);
+                    let zone = app.time_zone(store);
                     let running = {
                         let slot = app.code().slot(&route);
                         if let Some(session) = session.as_ref() {
                             fill_session(&mut slot.view, session);
                         }
                         let language = slot.view.language.clone();
-                        apply_saved(&language, &mut slot.view, messages, events);
-                        slot.view.loaded = true;
-                        slot.view.deleted = false;
                         slot.view.error.clear();
                         slot.view.error_code.clear();
+                        slot.view.error_limit.clear();
+                        slot.view.error_reason.clear();
+                        slot.view.error_opens_at.clear();
+                        slot.view.error_key_source.clear();
+                        apply_saved(&language, now, zone, &mut slot.view, messages, events);
+                        slot.view.loaded = true;
+                        slot.view.deleted = false;
                         slot.view.status == "running"
                     };
                     self.adopt_session_route(app);
@@ -1162,6 +1296,7 @@ impl crate::app::flow::Flow for Thread {
                 if let Some(frame) = frame_of(&app.language, &message.data) {
                     let pending = matches!(&frame, Frame::PublishPending { .. });
                     let action_pending = matches!(&frame, Frame::ActionPending { .. });
+                    let zone = app.time_zone(store);
                     let slot = app.code().slot(&route);
                     if pending {
                         slot.publish_dirty = true;
@@ -1175,7 +1310,7 @@ impl crate::app::flow::Flow for Thread {
                     slot.gone_once = false;
                     slot.reload = false;
                     let language = slot.view.language.clone();
-                    slot.terminal = apply_frame(&language, &mut slot.view, frame);
+                    slot.terminal = apply_frame(&language, now, zone, &mut slot.view, frame);
                 }
                 self.at = Step::Streaming;
                 self.show(app)
@@ -1183,6 +1318,7 @@ impl crate::app::flow::Flow for Thread {
             (Step::Cancelling, _) => {
                 let slot = app.code().slot(&route);
                 slot.view.running = false;
+                slot.view.stopping = false;
                 slot.view.status = "cancelled".into();
                 slot.view.link.clear();
                 self.done(app)
@@ -1349,6 +1485,11 @@ impl crate::app::flow::Flow for Send {
         slot.view.error.clear();
         slot.view.error_code.clear();
         slot.view.error_attachment.clear();
+        slot.view.error_limit.clear();
+        slot.view.error_reason.clear();
+        slot.view.error_opens_at.clear();
+        slot.view.error_key_source.clear();
+        slot.view.purchased_credits = false;
         slot.view.running = true;
         slot.view.loaded = true;
         slot.view.link = "send".into();
@@ -1390,6 +1531,8 @@ impl crate::app::flow::Flow for Stop {
                 let slot = app.code().slot(&route);
                 slot.cancel = true;
                 slot.view.running = false;
+                slot.view.stopping = true;
+                slot.view.note.clear();
                 slot.view.link.clear();
                 slot.view.bump();
                 let id = slot.view.id.clone();
@@ -1401,10 +1544,12 @@ impl crate::app::flow::Flow for Stop {
             }
             (_, Got::Api(result)) => {
                 let slot = app.code().slot(&route);
+                let mut refused = false;
                 match data_of(Got::Api(result)) {
                     Ok(_) => slot.view.status = "cancelled".into(),
                     Err(failure) => {
                         if failure.status != 409 {
+                            refused = true;
                             slot.view.error_code = failure.code.clone();
                             slot.view.error = if failure.code == NEEDS_PERSON {
                                 failure.user_message.clone().unwrap_or_default()
@@ -1414,7 +1559,12 @@ impl crate::app::flow::Flow for Stop {
                         }
                     }
                 }
-                slot.view.running = false;
+                slot.view.running = refused;
+                slot.view.stopping = false;
+                if refused {
+                    slot.cancel = false;
+                    slot.resume = true;
+                }
                 slot.view.bump();
                 answer(&slot.view.clone())
             }
@@ -1918,7 +2068,7 @@ mod tests {
             attachments: Vec::new(),
         };
         let mut view = View::fresh("s1");
-        apply_saved("ko", &mut view, vec![message], Vec::new());
+        apply_saved("ko", 0.0, crate::shared::utils::time::KOREA, &mut view, vec![message], Vec::new());
         assert_eq!(view.lines[0].blocks.len(), 1);
         assert_eq!(view.lines[0].blocks[0].kind, BlockKind::Code);
         assert_eq!(line_texts(&view.lines[0].blocks), FENCED_BODY);
@@ -1931,6 +2081,8 @@ mod tests {
         for (seq, text) in ["```text\n", "NPM_INSTALL_EXIT=0 left-pad\n", "```"].into_iter().enumerate() {
             apply_frame(
                 "ko",
+                0.0,
+                crate::shared::utils::time::KOREA,
                 &mut view,
                 Frame::Token {
                     seq: seq as f64 + 1.0,
@@ -1972,14 +2124,28 @@ mod tests {
         let mut view = View::fresh("s1");
         view.from_bot_plan = true;
         view.title = "세션 제목".into();
-        apply_saved("ko", &mut view, vec![message("본문만 있어요")], Vec::new());
+        apply_saved(
+            "ko",
+            0.0,
+            crate::shared::utils::time::KOREA,
+            &mut view,
+            vec![message("본문만 있어요")],
+            Vec::new(),
+        );
         assert!(!view.lines[0].plan);
         assert_eq!(view.lines[0].plan_title, "");
 
         let mut view = View::fresh("s1");
         view.from_bot_plan = true;
         view.title = "세션 제목".into();
-        apply_saved("ko", &mut view, vec![message("# 포트폴리오\n\n본문")], Vec::new());
+        apply_saved(
+            "ko",
+            0.0,
+            crate::shared::utils::time::KOREA,
+            &mut view,
+            vec![message("# 포트폴리오\n\n본문")],
+            Vec::new(),
+        );
         assert!(view.lines[0].plan);
         assert_eq!(view.lines[0].plan_title, "포트폴리오");
     }
@@ -1993,10 +2159,111 @@ mod tests {
         assert!(with_model(json!({ "text": "x" }), "").get("model").is_none());
     }
 
+    fn reopened(messages: &[(&str, &str)], events: &[(&str, &str)]) -> View {
+        let messages = messages
+            .iter()
+            .enumerate()
+            .map(|(at, (role, body))| MessageWire {
+                id: format!("m{at}"),
+                role: (*role).into(),
+                body: (*body).into(),
+                attachments: Vec::new(),
+            })
+            .collect();
+        let events = events
+            .iter()
+            .enumerate()
+            .map(|(at, (kind, text))| EventWire {
+                seq: at as f64 + 1.0,
+                kind: (*kind).into(),
+                text: (*text).into(),
+                ..EventWire::default()
+            })
+            .collect();
+        let mut view = View::fresh("s1");
+        apply_saved("ko", 0.0, crate::shared::utils::time::KOREA, &mut view, messages, events);
+        view
+    }
+
+    const TWO_TURNS: [(&str, &str); 4] = [("user", "q1"), ("assistant", "a1"), ("user", "q2"), ("assistant", "a2")];
+
+    #[test]
+    fn three_finished_runs_show_each_answer_once() {
+        let mut messages = TWO_TURNS.to_vec();
+        messages.extend([("user", "q3"), ("assistant", "a3")]);
+        let view = reopened(
+            &messages,
+            &[("token", "a1"), ("done", ""), ("token", "a2"), ("done", ""), ("token", "a3"), ("done", "")],
+        );
+        assert_eq!((view.lines.len(), view.live.as_str()), (6, ""));
+    }
+
+    #[test]
+    fn a_working_run_shows_only_its_own_text() {
+        let view = reopened(
+            &TWO_TURNS,
+            &[("token", "a1"), ("done", ""), ("token", "a2"), ("done", ""), ("token", "a3 so far")],
+        );
+        assert_eq!(view.live, "a3 so far");
+    }
+
+    #[test]
+    fn a_cancelled_run_keeps_no_step_text() {
+        let mut view = View::fresh_in("ko", "s1");
+        let status = frame_of("ko", r#"{"type":"status","phase":"plugins","seq":1}"#).unwrap();
+        apply_frame("ko", limit_now(), crate::shared::utils::time::KOREA, &mut view, status);
+        assert!(!view.note.is_empty());
+        let cancelled = frame_of("ko", r#"{"type":"cancelled","seq":2}"#).unwrap();
+        apply_frame("ko", limit_now(), crate::shared::utils::time::KOREA, &mut view, cancelled);
+        assert_eq!((view.status.as_str(), view.note.as_str()), ("cancelled", ""));
+    }
+
+    #[test]
+    fn a_cancelled_last_run_keeps_its_partial_text() {
+        let view = reopened(
+            &[("user", "q1"), ("assistant", "a1"), ("user", "q2")],
+            &[("token", "a1"), ("done", ""), ("token", "part"), ("cancelled", "")],
+        );
+        assert_eq!(view.live, "part");
+    }
+
+    #[test]
+    fn a_cancelled_last_run_saved_as_the_last_answer_stands_once() {
+        let view = reopened(
+            &[("user", "q1"), ("assistant", "part one\npart two")],
+            &[("token", "part one"), ("token", "part two"), ("cancelled", "")],
+        );
+        assert_eq!((view.lines.len(), view.live.as_str()), (2, ""));
+    }
+
+    #[test]
+    fn a_failed_last_run_keeps_its_partial_text() {
+        let view = reopened(
+            &[("user", "q1"), ("assistant", "a1"), ("user", "q2")],
+            &[("token", "a1"), ("done", ""), ("token", "part"), ("error", "")],
+        );
+        assert_eq!(view.live, "part");
+    }
+
+    #[test]
+    fn an_answer_that_differs_from_its_tokens_by_a_line_break_stands_once() {
+        let view = reopened(
+            &[("user", "q1"), ("assistant", "one\ntwo")],
+            &[("token", "one"), ("token", "two"), ("done", "")],
+        );
+        assert_eq!((view.lines.len(), view.live.as_str()), (2, ""));
+    }
+
     #[test]
     fn a_network_blocked_status_adds_a_log_line_and_does_not_replace_the_status_note() {
         let mut view = View::fresh("s1");
-        assert!(!apply_frame("ko", &mut view, Frame::NetworkBlocked { seq: 1.0 }));
+        assert!(!apply_frame(
+            "ko",
+            0.0,
+            crate::shared::utils::time::KOREA,
+            &mut view,
+            Frame::NetworkBlocked { seq: 1.0 }
+        ));
         assert_eq!(view.lines.len(), 1);
         assert_eq!(view.lines[0].body, "허용되지 않은 주소라 막았어요");
         assert_eq!(view.lines[0].id, "network-blocked-1");
@@ -2004,17 +2271,20 @@ mod tests {
 
         assert!(!apply_frame(
             "ko",
+            0.0,
+            crate::shared::utils::time::KOREA,
             &mut view,
             Frame::Status {
                 seq: 2.0,
-                note: "계획을 세우는 중".into()
+                note: "계획을 세우는 중".into(),
+                purchased: false,
             }
         ));
         assert_eq!(view.note, "계획을 세우는 중");
         assert_eq!(view.lines.len(), 1);
         assert_eq!(view.lines[0].body, "허용되지 않은 주소라 막았어요");
 
-        apply_frame("ko", &mut view, Frame::NetworkBlocked { seq: 1.0 });
+        apply_frame("ko", 0.0, crate::shared::utils::time::KOREA, &mut view, Frame::NetworkBlocked { seq: 1.0 });
         assert_eq!(view.lines.len(), 1);
     }
 
@@ -2026,8 +2296,9 @@ mod tests {
             kind: "status".into(),
             text: String::new(),
             phase: "network_blocked".into(),
+            ..EventWire::default()
         }];
-        apply_saved("ko", &mut view, Vec::new(), events);
+        apply_saved("ko", 0.0, crate::shared::utils::time::KOREA, &mut view, Vec::new(), events);
         assert_eq!(view.lines.len(), 1);
         assert_eq!(view.lines[0].body, "허용되지 않은 주소라 막았어요");
         assert_eq!(view.lines[0].id, "network-blocked-3");
@@ -2093,7 +2364,7 @@ mod tests {
                 removed: 1.0,
             },
         };
-        assert!(!apply_frame("ko", &mut view, frame));
+        assert!(!apply_frame("ko", 0.0, crate::shared::utils::time::KOREA, &mut view, frame));
         assert_eq!(view.publish.status, "PENDING");
         assert_eq!(view.publish.title, "기존 제목");
         assert_eq!(view.publish.files.len(), 1);
@@ -2125,7 +2396,7 @@ mod tests {
                 ..ActionWire::default()
             },
         };
-        assert!(!apply_frame("ko", &mut view, first));
+        assert!(!apply_frame("ko", 0.0, crate::shared::utils::time::KOREA, &mut view, first));
         assert_eq!(view.actions.len(), 1);
         let duplicate = Frame::ActionPending {
             seq: 2.0,
@@ -2137,7 +2408,7 @@ mod tests {
                 ..ActionWire::default()
             },
         };
-        apply_frame("ko", &mut view, duplicate);
+        apply_frame("ko", 0.0, crate::shared::utils::time::KOREA, &mut view, duplicate);
         assert_eq!(view.actions.len(), 1);
         assert_eq!(view.actions[0].title, "첫 제안");
         assert_eq!(view.seq, 2.0);
@@ -2282,5 +2553,120 @@ mod tests {
             body: serde_json::to_vec(&json!({ "error": { "code": "NOPE" } })).unwrap(),
         });
         assert!(!model_rejected_outcome(&other));
+    }
+
+    fn limit_now() -> f64 {
+        crate::shared::utils::time::KOREA.date(2026, 12, 23).ms + 20.0 * 3_600_000.0
+    }
+
+    #[test]
+    fn a_live_code_limit_error_uses_the_approved_text_not_the_server_message() {
+        let frame = frame_of(
+            "ko",
+            r#"{"type":"error","code":"CODE_LIMIT_REACHED","message":"server says no","details":{"limit":"FIVE_HOURS","reason":"USED","opensAt":"2026-12-23T11:20:00Z","keySource":"CREDITS"}}"#,
+        )
+        .unwrap();
+        let mut view = View::fresh_in("ko", "s1");
+        apply_frame("ko", limit_now(), crate::shared::utils::time::KOREA, &mut view, frame);
+        assert_eq!(view.error_code, "CODE_LIMIT_REACHED");
+        assert_eq!(view.error_limit, "FIVE_HOURS");
+        assert_eq!(view.error_reason, "USED");
+        assert_eq!(view.error_opens_at, "2026-12-23T11:20:00Z");
+        assert_eq!(view.error_key_source, "CREDITS");
+        assert_eq!(view.error, "5시간 한도를 다 썼어요. 오후 8:20에 다시 쓸 수 있어요.");
+        assert!(!view.error.contains("server says no"));
+    }
+
+    #[test]
+    fn a_live_running_refusal_uses_text_7_and_an_unknown_limit_uses_text_9() {
+        let running = frame_of(
+            "en",
+            r#"{"type":"error","code":"CODE_LIMIT_REACHED","message":"no","details":{"limit":"WEEK","reason":"RUNNING","opensAt":null,"keySource":"CREDITS"}}"#,
+        )
+        .unwrap();
+        let mut view = View::fresh_in("en", "s1");
+        apply_frame("en", limit_now(), crate::shared::utils::time::KOREA, &mut view, running);
+        assert_eq!(view.error, "Send this again when your other Code run finishes.");
+        let unknown = frame_of(
+            "en",
+            r#"{"type":"error","code":"CODE_LIMIT_REACHED","message":"no","details":{"limit":"MONTH","reason":"USED","opensAt":"2026-12-23T11:20:00Z","keySource":"CREDITS"}}"#,
+        )
+        .unwrap();
+        let mut view = View::fresh_in("en", "s1");
+        apply_frame("en", limit_now(), crate::shared::utils::time::KOREA, &mut view, unknown);
+        assert_eq!(view.error, "You've reached your Code limit. You can continue when it resets.");
+    }
+
+    #[test]
+    fn purchased_credits_are_kept_from_running_status_and_done() {
+        let status = frame_of("ko", r#"{"type":"status","phase":"running","purchasedCredits":true,"seq":1}"#).unwrap();
+        let mut view = View::fresh_in("ko", "s1");
+        apply_frame("ko", limit_now(), crate::shared::utils::time::KOREA, &mut view, status);
+        assert!(view.purchased_credits);
+        let done = frame_of("ko", r#"{"type":"done","purchasedCredits":true,"seq":2}"#).unwrap();
+        let mut view = View::fresh_in("ko", "s1");
+        apply_frame("ko", limit_now(), crate::shared::utils::time::KOREA, &mut view, done);
+        assert!(view.purchased_credits);
+    }
+
+    #[test]
+    fn a_stored_session_keeps_the_limit_error_and_purchased_credits() {
+        let body = json!({"events": [
+            {"seq": 1, "kind": "status", "payload": {"type": "status", "phase": "running", "purchasedCredits": true}},
+            {"seq": 2, "kind": "error", "payload": {"type": "error", "code": "CODE_LIMIT_REACHED", "message": "server says no", "details": {"limit": "WEEK", "reason": "USED", "opensAt": "2026-12-30T06:20:00Z", "keySource": "CREDITS"}}}
+        ]});
+        let events = read_events(&body);
+        let mut view = View::fresh_in("ko", "s1");
+        apply_saved("ko", limit_now(), crate::shared::utils::time::KOREA, &mut view, vec![], events);
+        assert!(view.purchased_credits);
+        assert_eq!(view.error_code, "CODE_LIMIT_REACHED");
+        assert_eq!(view.error_limit, "WEEK");
+        assert_eq!(view.error, "주간 한도를 다 썼어요. 12월 30일 오후 3:20에 다시 쓸 수 있어요.");
+        assert!(!view.error.contains("server says no"));
+    }
+
+    fn stored(events: serde_json::Value) -> Vec<EventWire> {
+        read_events(&json!({ "events": events }))
+    }
+
+    #[test]
+    fn a_limit_refusal_before_a_later_run_does_not_stay_on_the_session() {
+        let events = stored(json!([
+            {"seq": 1, "kind": "error", "payload": {"type": "error", "code": "CODE_LIMIT_REACHED", "message": "no", "details": {"limit": "FIVE_HOURS", "reason": "USED", "opensAt": "2026-12-23T11:20:00Z", "keySource": "CREDITS"}}},
+            {"seq": 2, "kind": "status", "payload": {"type": "status", "phase": "running"}},
+            {"seq": 3, "kind": "done", "payload": {"type": "done"}}
+        ]));
+        let mut view = View::fresh_in("ko", "s1");
+        apply_saved("ko", limit_now(), crate::shared::utils::time::KOREA, &mut view, vec![], events);
+        assert_eq!(view.error_code, "");
+        assert_eq!(view.error, "");
+        assert_eq!(view.error_limit, "");
+        assert!(!view.purchased_credits);
+    }
+
+    #[test]
+    fn purchased_credits_of_an_old_run_do_not_mark_a_later_run() {
+        let events = stored(json!([
+            {"seq": 1, "kind": "status", "payload": {"type": "status", "phase": "running", "purchasedCredits": true}},
+            {"seq": 2, "kind": "done", "payload": {"type": "done", "purchasedCredits": true}},
+            {"seq": 3, "kind": "status", "payload": {"type": "status", "phase": "running"}},
+            {"seq": 4, "kind": "done", "payload": {"type": "done"}}
+        ]));
+        let mut view = View::fresh_in("ko", "s1");
+        apply_saved("ko", limit_now(), crate::shared::utils::time::KOREA, &mut view, vec![], events);
+        assert!(!view.purchased_credits);
+    }
+
+    #[test]
+    fn a_refusal_in_the_last_run_still_shows_its_error() {
+        let events = stored(json!([
+            {"seq": 1, "kind": "status", "payload": {"type": "status", "phase": "running"}},
+            {"seq": 2, "kind": "done", "payload": {"type": "done"}},
+            {"seq": 3, "kind": "error", "payload": {"type": "error", "code": "CODE_LIMIT_REACHED", "message": "no", "details": {"limit": "WEEK", "reason": "USED", "opensAt": "2026-12-30T06:20:00Z", "keySource": "CREDITS"}}}
+        ]));
+        let mut view = View::fresh_in("ko", "s1");
+        apply_saved("ko", limit_now(), crate::shared::utils::time::KOREA, &mut view, vec![], events);
+        assert_eq!(view.error_code, "CODE_LIMIT_REACHED");
+        assert_eq!(view.error, "주간 한도를 다 썼어요. 12월 30일 오후 3:20에 다시 쓸 수 있어요.");
     }
 }

@@ -8,6 +8,8 @@ use MyOption, Reply, MySettings from "./shapes.contract"
 use SavedFile from "../../files/index.contract"
 use Done from "../../auth/index.contract"
 use NoticeSheet from "./legal.contract"
+use keepWords from "../../../shared/components/text.contract"
+use LegalLinks, legalUrl from "../../terms/index.contract"
 
 shape MyHomeData
   name: string
@@ -26,6 +28,7 @@ fn themeName(key: string): string = (key == "light" ? t("my.theme.light") : key 
 
 component MyHome
   props
+    termsAgreed: option<string>
     active: bool
     theme: string
     siteActions: bool
@@ -37,16 +40,18 @@ component MyHome
     shown = true
   view
     if active or shown
-      MyHomeLive(active=active, theme=theme, siteActions=siteActions, scope=scope)
+      MyHomeLive(termsAgreed=termsAgreed, active=active, theme=theme, siteActions=siteActions, scope=scope)
     else
       column flex=1 min-height=0
 
 component MyHomeLive
   props
+    termsAgreed: option<string>
     active: bool
     theme: string
     siteActions: bool
     scope: string
+  resource links = legalLinks(termsAgreed) as shape LegalLinks else empty()
   resource home = meHome() when active as shape MyHomeData else empty()
   resource settings = meSettings() when active as shape MySettings else empty()
   mutation saved as shape Reply refreshes home
@@ -59,7 +64,6 @@ component MyHomeLive
   state shotError = ""
   state memorySending = false
   derive saveError = match saved { case some(r) => r.error, case none => "" }
-  derive memorySub = settings.memoryCoversSaved ? (settings.conversationMemory ? t("my.memory.on") : t("my.memory.off")) : t("my.memory.sub")
   derive toneRow = first(home.toneOptions.filter(o => o.key == home.toneKey))
   derive toneShown = match toneRow { case some(o) => o.label, case none => "" }
   derive toneText = home.toneKey == "as_is" or toneShown == "" ? t("settings.tone.asIs") : t("settings.tone.row", tone=toneShown)
@@ -111,9 +115,12 @@ component MyHomeLive
   action hideToast
     toast = ""
   action openNotice(kind: string)
-    notice = kind
-    noticeSeq = noticeSeq + 1
-    showModal(`my-notice-${scope}`)
+    if legalUrl(links, kind) != ""
+      openURL(legalUrl(links, kind))
+    else
+      notice = kind
+      noticeSeq = noticeSeq + 1
+      showModal(`my-notice-${scope}`)
   action closeNotice
     close(`my-notice-${scope}`)
   derive noticeTitle = notice == "termsOfService" ? t("my.terms") : notice == "paidTerms" ? t("my.paidTerms") : notice == "privacyPolicy" ? t("my.privacy") : ""
@@ -143,7 +150,7 @@ component MyHomeLive
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1"
       if toast != ""
         Toast(message=toast, dismiss=hideToast, seq=0)
-      scroll flex=1 min-height=0 class=headerEdge testId="my-home-scroll"
+      scroll hatch="edge-ground" flex=1 min-height=0 class=headerEdge testId="my-home-scroll"
         column padding="0 0 150px 0" display="flex" flex-direction="column"
           if not hasData and (failed(home) or failed(settings))
             ScreenError(testId="home-error", titleTestId="home-failed", retryTestId="home-retry", retry=reload)
@@ -162,9 +169,11 @@ component MyHomeLive
                   column flex=1 display="flex" flex-direction="column"
                     text home.name class=b1 font-weight=700 testId="my-account-name"
                   Chevron(size=18, color="push.t1")
+              if links.update
+                MyRow(label=t("my.termsUpdate"), value="", href=path("termsUpdate"), first=(home.name == ""), bold=false, testId="my-terms-update")
               if home.usage != ""
-                MyRow(label=home.usage, value="", href=path("usage"), first=(home.name == ""), bold=false, testId="my-usage")
-              MyRow(label=t("my.subscription"), value="", href=path("plan"), first=(home.name == "" and home.usage == ""), bold=false, testId="my-plan")
+                MyRow(label=home.usage, value="", href=path("usage"), first=(home.name == "" and not links.update), bold=false, testId="my-usage")
+              MyRow(label=t("my.subscription"), value="", href=path("plan"), first=(home.name == "" and home.usage == "" and not links.update), bold=false, testId="my-plan")
             column margin-top=12 display="flex" flex-direction="column"
               MyGroup()
                 MyRow(label=t("my.profile"), value="", href=path("profileSection", "home"), first=true, bold=false, testId="my-profile-home")
@@ -175,7 +184,7 @@ component MyHomeLive
               if siteActions
                 MyRow(label=t("my.vault"), value="", href=path("vault"), first=false, bold=false, testId="my-vault")
               MyRow(label=t("my.connections"), value="", href=path("connections"), first=false, bold=false, testId="my-connections")
-              MySwitch(label=t("my.memory"), sub=memorySub, learn="", href="", on=settings.conversationMemory, first=false, testId="my-memory", toggle=toggleMemory, learnAction=hideToast, loaded=settings.loaded)
+              MySwitch(label=t("my.memory"), sub="", learn="", href="", on=settings.conversationMemory, first=false, testId="my-memory", toggle=toggleMemory, learnAction=hideToast, loaded=settings.loaded)
               MyRow(label=t("my.memory.saved"), value="", href=path("memory"), first=false, bold=false, testId="my-memory-saved")
             if saveError != ""
               text saveError color="push.red" class=c1 padding="8px 24px 0 24px" testId="my-save-error"
@@ -205,16 +214,16 @@ component MyHomeLive
                 text shotError color="push.red" class=c1 padding="0 0 12px 0" testId="my-support-screenshot-error"
               input type="file" id="my-support-screenshot-input" accept="image/png,image/jpeg,image/gif,image/webp" change=pickedScreenshot cancel=cancelScreenshot display="none" aria-label=t("my.screenshot.aria") testId="my-support-screenshot-input"
       dialog id=`memory-off-${scope}` aria-label=t("my.memory.offTitle") testId="memory-off-dialog" width="100%" box-sizing="border-box" max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"
-        SheetBody(title=t("my.memory.offTitle"), description="", titleId="memory-off-title", testId="memory-off-sheet", gap=12, page=false, scrollBody=true, scrollTitle=true, closeId="", close=cancelMemoryOff, actionLabel=t("my.memory.offConfirm"), action=confirmMemoryOff, actionId="memory-off-confirm", actionDisabled=memorySending, secondaryLabel=t("common.cancel"), secondary=cancelMemoryOff, secondaryId="memory-off-cancel", secondaryDisabled=false, slimAction=false, actionTone="brand")
+        SheetBody(title=keepWords(t("my.memory.offTitle")), description="", titleId="memory-off-title", testId="memory-off-sheet", gap=12, page=false, scrollBody=true, scrollTitle=true, closeId="", close=cancelMemoryOff, actionLabel=t("my.memory.offConfirm"), action=confirmMemoryOff, actionId="memory-off-confirm", actionDisabled=memorySending, secondaryLabel=t("common.cancel"), secondary=cancelMemoryOff, secondaryId="memory-off-cancel", secondaryDisabled=false, slimAction=false, actionTone="brand")
           column display="flex" flex-direction="column"
-            text (settings.memoryCoversSaved ? t("my.memory.offBody") : t("my.memory.offBodyShort")) font-size="0.9375rem" line-height="1.375rem" color="push.t2" testId="memory-off-body"
+            text keepWords(settings.memoryCoversSaved ? t("my.memory.offBody") : t("my.memory.offBodyShort")) font-size="0.9375rem" line-height="1.375rem" color="push.t2" testId="memory-off-body"
             column height=1 testId="memory-off-end"
       dialog id=`memory-on-${scope}` aria-label=t("my.memory.onTitle") testId="memory-on-dialog" width="100%" box-sizing="border-box" max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"
-        SheetBody(title=t("my.memory.onTitle"), description="", titleId="memory-on-title", testId="memory-on-sheet", gap=12, page=false, scrollBody=true, scrollTitle=true, closeId="", close=cancelMemoryOn, actionLabel=t("my.memory.onConfirm"), action=confirmMemoryOn, actionId="memory-on-confirm", actionDisabled=memorySending, secondaryLabel=t("common.cancel"), secondary=cancelMemoryOn, secondaryId="memory-on-cancel", secondaryDisabled=false, slimAction=false, actionTone="brand")
+        SheetBody(title=keepWords(t("my.memory.onTitle")), description="", titleId="memory-on-title", testId="memory-on-sheet", gap=12, page=false, scrollBody=true, scrollTitle=true, closeId="", close=cancelMemoryOn, actionLabel=t("my.memory.onConfirm"), action=confirmMemoryOn, actionId="memory-on-confirm", actionDisabled=memorySending, secondaryLabel=t("common.cancel"), secondary=cancelMemoryOn, secondaryId="memory-on-cancel", secondaryDisabled=false, slimAction=false, actionTone="brand")
           column gap=8 display="flex" flex-direction="column"
-            text t("my.memory.onBody1") font-size="0.9375rem" line-height="1.375rem" color="push.t2" testId="memory-on-body-1"
-            text (settings.memoryCoversSaved ? t("my.memory.onBody2") : t("my.memory.onBody2Short")) font-size="0.9375rem" line-height="1.375rem" color="push.t2" testId="memory-on-body-2"
-            text (settings.memoryCoversSaved ? t("my.memory.onBody3") : t("my.memory.onBody3Short")) font-size="0.9375rem" line-height="1.375rem" color="push.t2" testId="memory-on-body-3"
-            text t("my.memory.onBody4") font-size="0.9375rem" line-height="1.375rem" color="push.t2" testId="memory-on-body-4"
+            text keepWords(t("my.memory.onBody1")) font-size="0.9375rem" line-height="1.375rem" color="push.t2" testId="memory-on-body-1"
+            text keepWords(settings.memoryCoversSaved ? t("my.memory.onBody2") : t("my.memory.onBody2Short")) font-size="0.9375rem" line-height="1.375rem" color="push.t2" testId="memory-on-body-2"
+            text keepWords(settings.memoryCoversSaved ? t("my.memory.onBody3") : t("my.memory.onBody3Short")) font-size="0.9375rem" line-height="1.375rem" color="push.t2" testId="memory-on-body-3"
+            text keepWords(t("my.memory.onBody4")) font-size="0.9375rem" line-height="1.375rem" color="push.t2" testId="memory-on-body-4"
             column height=1 testId="memory-on-end"
       NoticeSheet(dialogId=`my-notice-${scope}`, testId="my-notice", title=noticeTitle, lines=[], docKind=noticeDoc, openSeq=noticeSeq, close=closeNotice)

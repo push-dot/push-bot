@@ -1,5 +1,10 @@
+use keepWords from "../../../shared/components/text.contract"
+use OffLine from "../../../shared/components/off_line.contract"
+use TermsUpdateLink from "../../auth/index.contract"
 use b1, b2, c1, h2, radiusCard from "../../../theme/tokens.contract"
-use ConnectionConsentReply from "./shapes.contract"
+use ConnectionConsentReply, DriveConnection from "./shapes.contract"
+use GoogleConnection, NotionConnection from "./connections.contract"
+use LegalLinks, legalUrl from "../../terms/index.contract"
 
 shape ConsentCopy
   title: string
@@ -42,6 +47,7 @@ fn consentCopy(service: string): ConsentCopy = service == "calendar" ? ConsentCo
 
 component ConnectionConsentScreen
   props
+    termsAgreed: option<string>
     service: string
     origin: string
     originPresent: bool
@@ -50,8 +56,13 @@ component ConnectionConsentScreen
     open: action
     swap: action
     grantConsent: action
+  resource links = legalLinks(termsAgreed) as shape LegalLinks else empty()
   state errorText = ""
   state versionBlocked = false
+  resource calendar = meGoogleIntegration(termsAgreed) when service == "calendar" as shape GoogleConnection else empty()
+  resource drive = driveIntegration(termsAgreed) when service == "drive" as shape DriveConnection else empty()
+  resource notion = notionIntegration(termsAgreed) when service == "notion" as shape NotionConnection else empty()
+  derive off = (service == "calendar" and current(calendar) and not failed(calendar) and calendar.error == "" and not calendar.enabled) or (service == "drive" and current(drive) and not failed(drive) and not drive.enabled) or (service == "notion" and current(notion) and not failed(notion) and not notion.enabled)
   mutation agreed as shape ConnectionConsentReply then afterAgreed
   task consentFailed when failed(agreed)
     after(1, showConsentFailed)
@@ -83,35 +94,42 @@ component ConnectionConsentScreen
       case none
         errorText = t("connections.consent.failed")
   action openPrivacy
-    open(path("terms", "privacyPolicy"))
+    if legalUrl(links, "privacyPolicy") != ""
+      openURL(legalUrl(links, "privacyPolicy"))
+    else
+      open(path("terms", "privacyPolicy"))
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1"
-      scroll flex=1 min-height=0
-        column padding="8px 24px 24px" gap=20 display="flex" flex-direction="column"
-          text copy.title role="heading" aria-level=1 class=h2 testId="consent-title"
-          column gap=6 display="flex" flex-direction="column"
-            text t("connections.consent.heading.get") role="heading" aria-level=2 class=b1 font-weight=700 testId="consent-heading-get"
-            text copy.get class=b2 color="push.t2" line-height="1.5rem" testId="consent-body-get"
-          column gap=6 display="flex" flex-direction="column"
-            text t("connections.consent.heading.use") role="heading" aria-level=2 class=b1 font-weight=700 testId="consent-heading-use"
-            text copy.use class=b2 color="push.t2" line-height="1.5rem" testId="consent-body-use"
-          column gap=6 display="flex" flex-direction="column"
-            text t("connections.consent.heading.ai") role="heading" aria-level=2 class=b1 font-weight=700 testId="consent-heading-ai"
-            text copy.ai class=b2 color="push.t2" line-height="1.5rem" testId="consent-body-ai"
-          column gap=6 display="flex" flex-direction="column"
-            text t("connections.consent.heading.retention") role="heading" aria-level=2 class=b1 font-weight=700 testId="consent-heading-retention"
-            text copy.retention class=b2 color="push.t2" line-height="1.5rem" testId="consent-body-retention"
-          column gap=6 display="flex" flex-direction="column"
-            text t("connections.consent.heading.refuse") role="heading" aria-level=2 class=b1 font-weight=700 testId="consent-heading-refuse"
-            text copy.refuse class=b2 color="push.t2" line-height="1.5rem" testId="consent-body-refuse"
-          if copy.note != ""
-            text copy.note class=b2 color="push.t2" line-height="1.5rem" testId="consent-note"
-          button press=openPrivacy testId="consent-privacy" min-height=44 padding="8px 0" align-self="flex-start"
-            text t("connections.consent.privacy") class=b2 color="push.acText"
-      column padding="12px 20px 20px" gap=8 display="flex" flex-direction="column" background-color="push.bg"
-        if errorText != ""
-          text errorText class=c1 color="push.red" testId="consent-error"
-        button press=agree disabled=pending(agreed) or versionBlocked testId="consent-agree" display="flex" align-items="center" justify-content="center" min-height=52 class=radiusCard background-color="push.ac" opacity=(pending(agreed) or versionBlocked ? 0.4 : 1)
-          text t("connections.consent.agree") class=b1 font-weight=700 color="push.onFill"
-        button press=back testId="consent-not-now" display="flex" align-items="center" justify-content="center" min-height=48 class=radiusCard background-color="push.fill"
-          text t("connections.consent.notNow") class=b1 font-weight=700 color="push.t1"
+      if off
+        OffLine()
+          TermsUpdateLink(termsAgreed=termsAgreed)
+      else
+        scroll flex=1 min-height=0
+          column padding="8px 24px 24px" gap=20 display="flex" flex-direction="column"
+            text keepWords(copy.title) role="heading" aria-level=1 class=h2 testId="consent-title"
+            column gap=6 display="flex" flex-direction="column"
+              text keepWords(t("connections.consent.heading.get")) role="heading" aria-level=2 class=b1 font-weight=700 testId="consent-heading-get"
+              text keepWords(copy.get) class=b2 color="push.t2" line-height="1.5rem" testId="consent-body-get"
+            column gap=6 display="flex" flex-direction="column"
+              text keepWords(t("connections.consent.heading.use")) role="heading" aria-level=2 class=b1 font-weight=700 testId="consent-heading-use"
+              text keepWords(copy.use) class=b2 color="push.t2" line-height="1.5rem" testId="consent-body-use"
+            column gap=6 display="flex" flex-direction="column"
+              text keepWords(t("connections.consent.heading.ai")) role="heading" aria-level=2 class=b1 font-weight=700 testId="consent-heading-ai"
+              text keepWords(copy.ai) class=b2 color="push.t2" line-height="1.5rem" testId="consent-body-ai"
+            column gap=6 display="flex" flex-direction="column"
+              text keepWords(t("connections.consent.heading.retention")) role="heading" aria-level=2 class=b1 font-weight=700 testId="consent-heading-retention"
+              text keepWords(copy.retention) class=b2 color="push.t2" line-height="1.5rem" testId="consent-body-retention"
+            column gap=6 display="flex" flex-direction="column"
+              text keepWords(t("connections.consent.heading.refuse")) role="heading" aria-level=2 class=b1 font-weight=700 testId="consent-heading-refuse"
+              text keepWords(copy.refuse) class=b2 color="push.t2" line-height="1.5rem" testId="consent-body-refuse"
+            if copy.note != ""
+              text keepWords(copy.note) class=b2 color="push.t2" line-height="1.5rem" testId="consent-note"
+            button press=openPrivacy testId="consent-privacy" min-height=44 padding="8px 0" align-self="flex-start"
+              text t("connections.consent.privacy") class=b2 color="push.acText"
+        column padding="12px 20px 20px" gap=8 display="flex" flex-direction="column" background-color="push.bg"
+          if errorText != ""
+            text errorText class=c1 color="push.red" testId="consent-error"
+          button press=agree disabled=pending(agreed) or versionBlocked testId="consent-agree" display="flex" align-items="center" justify-content="center" min-height=52 class=radiusCard background-color="push.ac" opacity=(pending(agreed) or versionBlocked ? 0.4 : 1)
+            text t("connections.consent.agree") class=b1 font-weight=700 color="push.onFill"
+          button press=back testId="consent-not-now" display="flex" align-items="center" justify-content="center" min-height=48 class=radiusCard background-color="push.fill"
+            text t("connections.consent.notNow") class=b1 font-weight=700 color="push.t1"

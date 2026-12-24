@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 
 use serde_json::{json, Value as Json};
 
@@ -8,7 +8,7 @@ use crate::features::chat::{
     empty_chat, fail, message_ids_of, reduce, restore_turns, restore_turns_with, rows_of, text_row, thread_of, CardContext, ChatAction, ChatItem, ChatRow,
     ChatState, CloseReason, Edits, Frame, HandoverStatus, Link, RowKind, Run, ServerError, StreamEvent, ThreadView, IDLE,
 };
-use crate::features::files::Picked;
+use crate::features::files::{is_picked, Picked};
 use crate::features::materials::Staged;
 use crate::shapes;
 use crate::shared::api::contract::Turn;
@@ -21,6 +21,7 @@ pub struct Outgoing {
     pub attachments: Vec<(String, String)>,
     pub intent: Option<String>,
     pub file: Option<Picked>,
+    pub scan: Option<crate::features::files::ScannedUpload>,
     pub chips: Option<Vec<String>>,
     pub key: String,
     pub tapped_at: f64,
@@ -55,6 +56,7 @@ pub struct FailedSend {
     pub retryable: bool,
     pub needs_consent: bool,
     pub fresh_key: bool,
+    pub error_rows: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -86,6 +88,13 @@ pub struct Session {
     pub inflight_local: String,
     pub retry_key: Option<String>,
     pub failed_sends: Vec<FailedSend>,
+    pub rereading: Option<String>,
+    pub uploading: Option<String>,
+    errors_before: Vec<String>,
+    pub notice: String,
+    pub notice_seq: f64,
+    pub returned: Vec<(f64, String)>,
+    pub orphans: BTreeSet<String>,
     pub sending: Option<Outgoing>,
     pub unread_file_turn: bool,
     pub sending_id: String,
@@ -131,6 +140,13 @@ impl Session {
             inflight_local: String::new(),
             retry_key: None,
             failed_sends: vec![],
+            rereading: None,
+            uploading: None,
+            errors_before: vec![],
+            notice: String::new(),
+            notice_seq: 0.0,
+            returned: vec![],
+            orphans: BTreeSet::new(),
             sending: None,
             unread_file_turn: false,
             sending_id: String::new(),
@@ -231,11 +247,17 @@ impl Session {
         view.last_byte_at = self.state.liveness.last_byte_at;
         view.byte_seq = self.state.liveness.bytes as f64;
         view.event_seq = self.state.liveness.events as f64;
+        view.notice = self.notice.clone();
+        view.notice_seq = self.notice_seq;
+        view.returned = self.returned.iter().map(|(_, text)| text.as_str()).collect::<Vec<_>>().join("\n");
+        view.returned_seq = self.returned.last().map_or(0.0, |(seq, _)| *seq);
         view
     }
 
     fn launch(&mut self, mut body: Outgoing, now: f64) {
         self.retry_key = None;
+        self.uploading = None;
+        self.mark_errors();
         if let Run::Awaiting {
             surface_id: Some(surface_id), ..
         } = &self.state.run
@@ -314,6 +336,58 @@ impl Session {
         }
     }
 
+    fn orphan(&mut self, body: Option<&Outgoing>) {
+        let Some(body) = body else {
+            return;
+        };
+        if let Some(scan) = &body.scan {
+            self.orphans.insert(scan.body_path.clone());
+        }
+        self.orphan_file(body.file.as_ref());
+    }
+
+    pub fn orphan_file(&mut self, file: Option<&Picked>) {
+        if let Some(file) = file.filter(|file| is_picked(&file.path)) {
+            self.orphans.insert(file.path.clone());
+        }
+    }
+
+    pub fn remove_failed(&mut self, removed: impl Fn(&str) -> bool) {
+        let (gone, kept): (Vec<FailedSend>, Vec<FailedSend>) = std::mem::take(&mut self.failed_sends).into_iter().partition(|failed| removed(&failed.id));
+        self.failed_sends = kept;
+        for failed in gone {
+            self.orphan(Some(&failed.body));
+        }
+    }
+
+    fn into_orphans(mut self) -> BTreeSet<String> {
+        let bodies: Vec<Outgoing> = std::mem::take(&mut self.failed_sends)
+            .into_iter()
+            .map(|failed| failed.body)
+            .chain(self.sending.take())
+            .chain(self.pending.take())
+            .chain(self.consent.take())
+            .chain(self.inflight.take())
+            .chain(std::mem::take(&mut self.held))
+            .collect();
+        for body in &bodies {
+            self.orphan(Some(body));
+        }
+        self.orphans
+    }
+
+    fn give_back(&mut self, seq: f64, id: &str) {
+        let Some(failed) = self.take_failed(id) else {
+            return;
+        };
+        self.state.items.retain(|item| item.id() != id);
+        self.orphan(Some(&failed.body));
+        if !failed.body.text.trim().is_empty() {
+            self.returned.push((seq, failed.body.text));
+        }
+        self.version += 1.0;
+    }
+
     pub fn take_failed(&mut self, id: &str) -> Option<FailedSend> {
         let at = if id.is_empty() {
             self.failed_sends.len().checked_sub(1)?
@@ -345,12 +419,12 @@ impl Session {
 
     pub fn accept_sending(&mut self, local: &str, now: f64, status: Option<u16>) {
         self.accepted.insert(local.into());
-        self.failed_sends.retain(|failed| failed.id != local);
+        self.remove_failed(|id| id == local);
         if self.sending_id == local {
-            if let Some(body) = &self.sending {
+            if let Some(body) = self.sending.take() {
                 self.unread_file_turn = body.file.is_some() || body.attachments.iter().any(|(kind, _)| kind == "file");
+                self.orphan(Some(&body));
             }
-            self.sending = None;
             self.sending_accept_at = 0.0;
             self.sending_retry = false;
             self.send_interrupted = false;
@@ -367,12 +441,29 @@ impl Session {
         self.inflight = None;
     }
 
+    fn error_ids(&self) -> impl Iterator<Item = &str> {
+        self.state.items.iter().filter(|item| matches!(item, ChatItem::Error { .. })).map(ChatItem::id)
+    }
+
+    pub fn mark_errors(&mut self) {
+        self.errors_before = self.error_ids().map(str::to_string).collect();
+    }
+
     pub fn fail_sending(&mut self, now: f64, status: Option<u16>, error: Option<String>, needs_consent: bool) {
         let Some(body) = self.sending.take() else {
             return;
         };
         self.unread_file_turn = false;
         let id = self.sending_id.clone();
+        let before = &self.errors_before;
+        self.state
+            .items
+            .retain(|item| !matches!(item, ChatItem::Error { id, error, .. } if error.code == crate::features::chat::STREAM_LOST && !before.contains(id)));
+        let error_rows: Vec<String> = self
+            .error_ids()
+            .filter(|row| !self.errors_before.iter().any(|old| old == row))
+            .map(str::to_string)
+            .collect();
         if !self.failed_sends.iter().any(|failed| failed.id == id) {
             self.failed_sends.push(FailedSend {
                 id,
@@ -381,10 +472,13 @@ impl Session {
                 retryable: true,
                 needs_consent,
                 fresh_key: false,
+                error_rows,
             });
         }
         self.sending_accept_at = 0.0;
         self.sending_retry = false;
+        self.retry_key = None;
+        self.uploading = None;
         self.inflight = None;
         self.pending = None;
         self.send_interrupted = false;
@@ -405,6 +499,7 @@ impl Session {
                 retryable: true,
                 needs_consent,
                 fresh_key: false,
+                error_rows: vec![],
             });
         }
         if !self.state.items.iter().any(|item| item.id() == id) {
@@ -447,6 +542,7 @@ impl Session {
             retryable: true,
             needs_consent: false,
             fresh_key,
+            error_rows: vec![],
         });
         self.version += 1.0;
     }
@@ -589,7 +685,7 @@ impl Session {
             }
         }
         self.claimed_turns = used;
-        self.failed_sends.retain(|failed| !accepted_now.contains(&failed.id));
+        self.remove_failed(|id| accepted_now.contains(id));
         let mut local_items: Vec<ChatItem> = old_items
             .into_iter()
             .filter(|item| matches!(item, ChatItem::User { id, .. } if id.starts_with("local-") && !self.accepted.contains(id)))
@@ -804,11 +900,17 @@ pub struct Sessions {
     by_bot: HashMap<String, Session>,
     epochs: u64,
     language: String,
+    orphans: BTreeSet<String>,
+    notices: u64,
 }
 
 impl Sessions {
     pub fn forgotten(self) -> Sessions {
+        let mut orphans = self.orphans;
+        orphans.extend(self.by_bot.into_values().flat_map(Session::into_orphans));
         Sessions {
+            orphans,
+            notices: self.notices,
             by_bot: HashMap::new(),
             epochs: self.epochs,
             language: self.language,
@@ -828,12 +930,35 @@ impl Sessions {
         })
     }
 
+    pub fn note(&mut self, bot: &str, text: String) {
+        self.notices += 1;
+        let seq = self.notices as f64;
+        let s = self.of(bot);
+        s.notice = text;
+        s.notice_seq = seq;
+    }
+
+    pub fn give_back(&mut self, bot: &str, id: &str) {
+        self.notices += 1;
+        let seq = self.notices as f64;
+        self.of(bot).give_back(seq, id);
+    }
+
+    pub fn take_orphan(&mut self) -> Option<String> {
+        self.orphans
+            .pop_first()
+            .or_else(|| self.by_bot.values_mut().find_map(|s| s.orphans.pop_first()))
+    }
+
     pub fn is(&self, bot: &str, epoch: u64) -> bool {
         self.by_bot.get(bot).is_some_and(|s| s.epoch == epoch)
     }
 
     pub fn cleared(&mut self, bot: &str) -> &mut Session {
         let version = self.of(bot).version;
+        if let Some(old) = self.by_bot.remove(bot) {
+            self.orphans.extend(old.into_orphans());
+        }
         self.epochs += 1;
         let mut s = Session::fresh(self.epochs, &self.language);
         s.version = version + 1.0;

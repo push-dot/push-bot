@@ -39,6 +39,20 @@ pub fn multipart_file(boundary: &str, name: &str, mime: &str, bytes: &[u8]) -> V
     body
 }
 
+pub fn path_of(need: &Need) -> Option<&str> {
+    match need {
+        Need::Api(_, path, _) => Some(path),
+        _ => None,
+    }
+}
+
+pub fn body_of(need: &Need) -> Option<&[u8]> {
+    match need {
+        Need::Api(_, _, options) => options.bytes.as_deref(),
+        _ => None,
+    }
+}
+
 pub fn upload_need(boundary: &str, name: &str, mime: &str, bytes: &[u8]) -> Need {
     Need::Api(
         Method::Post,
@@ -76,6 +90,10 @@ pub fn get_sessions() -> Fetch {
 
 pub fn get_consents() -> Fetch {
     Fetch::new(Method::Get, "me/consents")
+}
+
+pub fn get_code_limits() -> Fetch {
+    Fetch::new(Method::Get, "me/code-limits")
 }
 
 pub fn session_path(id: &str) -> String {

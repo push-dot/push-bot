@@ -272,6 +272,11 @@ component ChatScreen
   state reportMessageId = ""
   state reportToast = ""
   state reportToastSeq = 0
+  state noticeSeen = 0
+  derive uploadNotice = chat.notice != "" and chat.noticeSeq != noticeSeen ? chat.notice : ""
+  mutation noticed as shape Done
+  state returnedSeen = 0
+  mutation returnedNoted as shape Done
   mutation quickSheetSent as shape ChatView then afterQuickSheetSend
   mutation vaulted as shape VaultReply then afterVault
   mutation vaultChecked as shape LocalAuthentication then afterVaultCheck
@@ -361,6 +366,8 @@ component ChatScreen
     after(1, afterSheet)
   task flushQueue when view.flushable key=view.version
     after(1, flushNext)
+  task giveBack when active and chat.returned != "" and chat.returnedSeq != returnedSeen key=chat.returnedSeq
+    after(1, takeReturned)
   task restaged when active key=active
     after(1, reloadStaged)
   state waitedFor = -1
@@ -619,6 +626,12 @@ component ChatScreen
     send flushed = chatFlush(botId)
   action reloadStaged
     refresh staged
+  action takeReturned
+    if chat.returned != "" and chat.returnedSeq != returnedSeen
+      draft = draft.trim() == "" ? chat.returned : `${chat.returned}\n${draft}`
+      returnedSeen = chat.returnedSeq
+      send returnedNoted = chatReturnedSeen(botId, chat.returnedSeq)
+      refresh staged
   action afterTake
     match taken
       case some(m)
@@ -631,7 +644,7 @@ component ChatScreen
   action afterStop
     match stopped
       case some(v)
-        if v.stopError == ""
+        if v.stopError == "" and not v.stoppedUnsent
           step = step + 1
       case none
         step = step
@@ -710,6 +723,9 @@ component ChatScreen
         reportToast = t("chat.report.failed")
   action hideReportToast
     reportToast = ""
+  action hideUploadNotice
+    noticeSeen = chat.noticeSeq
+    send noticed = chatNoticeSeen(botId, chat.noticeSeq)
   action quick(key: string, instant: bool)
     if instant
       if not pending(quickSent)
@@ -907,7 +923,7 @@ component ChatScreen
                         text m.title class=b2 font-weight=600 line-height="1.3125rem" white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
                         text m.sub class=c2 font-weight=(m.id == mention.firstId ? 700 : 400) line-height="1.3125rem" color="push.t3" white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
           ComposerPill(box=box)
-            textarea id="composer" order=(box ? 0 : 1) value=draft input=edit resize=grow disabled=limitOut rows=1 field-sizing="content" max-height=120 placeholder=placeholderText aria-label=t("chat.composer.message") border="none" outline="none" background-color="transparent" flex-grow=(box ? 0 : 1) flex-basis=(box ? "100%" : "auto") min-width=0 padding=(box ? "8px 8px 0" : "9px 4px") font-size="min(1.0625rem, 20px)" line-height="min(1.5rem, 28px)" letter-spacing=-0.34 color="push.t1" testId="composer"
+            textarea id="composer" order=(box ? 0 : 1) value=draft input=edit resize=grow disabled=limitOut rows=1 field-sizing="content" max-height=120 placeholder=placeholderText aria-label=t("chat.composer.message") border="none" outline="none" background-color="transparent" flex-grow=(box ? 0 : 1) flex-basis=(box ? "100%" : "auto") min-width=0 padding=(box ? "8px 8px 0" : "9px 4px") font-size="min(1.0625rem, 20px)" line-height="min(1.5rem, 28px)" letter-spacing=0 color="push.t1" testId="composer"
             ComposerGroup(order=(box ? 1 : 0))
               button press=attach aria-label=t("chat.composer.attach") testId="composer-attach" width=44 height=44 display="flex" align-items="center" justify-content="center"
                 column width=36 height=36 border-radius=18 align-items="center" justify-content="center" backgroundMaterial="glass"
@@ -971,3 +987,5 @@ component ChatScreen
               text t("chat.report.other") class=b1 color="push.t1"
       if reportToast != ""
         Toast(message=reportToast, dismiss=hideReportToast, seq=reportToastSeq)
+      if uploadNotice != ""
+        Toast(message=uploadNotice, dismiss=hideUploadNotice, seq=chat.noticeSeq)

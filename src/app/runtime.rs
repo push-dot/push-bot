@@ -34,6 +34,7 @@ struct Running {
     target: Target,
     task: Task,
     source: String,
+    call: Option<u64>,
     held: Option<bool>,
     more: Vec<Request>,
     stream_fetch: Option<u64>,
@@ -115,6 +116,7 @@ impl Runtime {
             Start::Flow(flow) => {
                 let id = self.next;
                 self.next += 1;
+                let call = store.call();
                 let mut task = Task::boxed(id, flow);
                 let want = task.start(&mut self.app, store, now(store));
                 if matches!(&target, Target::Resource(_)) {
@@ -126,6 +128,7 @@ impl Runtime {
                     target,
                     task,
                     source: source.into(),
+                    call,
                     held: None,
                     more: vec![],
                     stream_fetch: None,
@@ -201,14 +204,27 @@ impl Runtime {
             Collecting::Dropped => return Ok(None),
             Collecting::Ready(outcome) => outcome,
         };
-        let owner = |r: &Running| r.target == target && fetch.map_or(r.held.is_some(), |f| r.task.owns(f));
-        let found = self.running.iter_mut().position(|r| owner(r)).or_else(|| {
+        let call = store.call();
+        let other = |r: &Running| call.is_some() && r.call.is_some() && r.call != call;
+        let owner = |r: &Running| r.target == target && !other(r) && fetch.map_or(r.held.is_some(), |f| r.task.owns(f));
+        let named = fetch
+            .and_then(|f| self.running.iter().position(|r| r.target == target && r.task.owns(f)))
+            .or_else(|| {
+                (fetch.is_none() && call.is_some())
+                    .then(|| self.running.iter().position(|r| r.target == target && r.call == call))
+                    .flatten()
+            });
+        let stored = fetch.is_none() && matches!(outcome, Outcome::Storage(_) | Outcome::Failed { .. });
+        let reader = stored
+            .then(|| self.running.iter().rposition(|r| r.target == target && !other(r) && r.task.awaits_storage()))
+            .flatten();
+        let found = named.or(reader).or_else(|| self.running.iter().position(|r| owner(r))).or_else(|| {
             fetch
                 .is_none()
                 .then(|| {
                     self.running
                         .iter()
-                        .position(|r| r.target == target && (self.untagged_reaches_streams || !r.task.streaming()))
+                        .position(|r| r.target == target && !other(r) && (self.untagged_reaches_streams || !r.task.streaming()))
                 })
                 .flatten()
         });
@@ -317,8 +333,26 @@ impl Runtime {
     }
 
     pub fn forgotten_where(&mut self, in_flight: &[InFlight<'_>], keep: impl Fn(&Target, &str) -> bool) {
-        let asked = |r: &Running, f: &InFlight<'_>| f.target == r.target && (f.fetch.is_some_and(|x| r.task.owns(x)) || f.continuation == Some(r.task.id()));
-        let live = |r: &Running| keep(&r.target, &r.source) || in_flight.iter().any(|f| asked(r, f));
+        let asked = |r: &Running, f: &InFlight<'_>| {
+            f.target == r.target && (f.fetch.is_some_and(|x| r.task.owns(x)) || f.continuation == Some(r.task.id()) || (r.call.is_some() && r.call == f.call))
+        };
+        let mut unnamed = HashSet::new();
+        for flight in in_flight.iter().filter(|f| f.fetch.is_none() && f.continuation.is_none()) {
+            if flight.call.is_some() && self.running.iter().any(|r| r.target == flight.target && r.call == flight.call) {
+                continue;
+            }
+            let newest = self.running.iter().rev().find(|r| {
+                r.target == flight.target
+                    && r.call.is_none()
+                    && (r.held == Some(true) || r.task.awaits_storage() || r.task.awaits_api())
+                    && !unnamed.contains(&r.task.id())
+                    && !in_flight.iter().any(|f| asked(r, f))
+            });
+            if let Some(running) = newest {
+                unnamed.insert(running.task.id());
+            }
+        }
+        let live = |r: &Running| keep(&r.target, &r.source) || unnamed.contains(&r.task.id()) || in_flight.iter().any(|f| asked(r, f));
         let gone: Vec<u64> = self.running.iter().filter(|r| !live(r)).map(|r| r.task.id()).collect();
         self.cancel_where(|r| gone.contains(&r.task.id()));
     }

@@ -8,7 +8,7 @@ use super::constants::{
 };
 use super::envelope::unwrap;
 use crate::shared::api::errors::{aborted_failure, failure_from, malformed_failure, network_failure, user_message_of, ApiFailure};
-use crate::shared::utils::constants::{HTTP_NO_CONTENT, HTTP_UNAUTHORIZED, REQUEST_FAILED};
+use crate::shared::utils::constants::{BODY_FROM_OPTION, BODY_REFUSED, HTTP_NO_CONTENT, HTTP_UNAUTHORIZED, REQUEST_FAILED};
 use crate::shared::utils::version::DEFAULT_APP_VERSION;
 
 pub mod body;
@@ -281,6 +281,13 @@ impl Exchange {
             Outcome::Failed {
                 kind: FailureKind::Aborted, ..
             } => Step::Done(Err(aborted_failure())),
+            Outcome::Failed {
+                kind: FailureKind::Refused,
+                message,
+            } if message.starts_with(BODY_FROM_OPTION) => Step::Done(Err(ApiFailure {
+                code: BODY_REFUSED.into(),
+                ..network_failure(&message)
+            })),
             Outcome::Failed { message, .. } if !message.is_empty() => Step::Done(Err(network_failure(&message))),
             _ => Step::Done(Err(network_failure(NETWORK_ERROR_MESSAGE))),
         }

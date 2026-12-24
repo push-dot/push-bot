@@ -26,3 +26,5 @@ pub const TRANSFER_NOTICE_SECRET: &str = "transfer-notice";
 pub const EXPO_TOKEN_URL: &str = "https://exp.host/--/api/v2/push/getExpoPushToken";
 pub const EAS_PROJECT_ID: &str = "82ebdded-fb2d-4e56-9c1f-ada90e33244b";
 pub const PASSED_SETTINGS: [&str; 2] = ["PUSH_BOT_EAS_PROJECT_ID", "APNS_SANDBOX"];
+pub const LEGAL_SECRET: &str = "legal";
+pub const TERMS_SEEN_SECRET: &str = "terms-seen";

@@ -2,6 +2,8 @@ fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive" method GET with 404 {"error": {"code": "NOT_FOUND", "message": ""}}
 answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
 answer source notionIntegration with {"enabled": true, "connected": true, "needsReauth": false, "pageIds": ["p1"], "consentRequired": false, "consentVersion": "", "consentCurrent": false}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"limits": [], "blocked": null, "purchasedMicroCredits": 0}}
+
 
 test "pick a new page and import it"
   locale "ko-KR"
@@ -170,6 +172,8 @@ test "leaving during an import does not send the same page twice"
   hold fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion/import" method POST
   at "/my/connections"
   clock data
+  tap "connection-notion-row"
+  clock settle
   tap "connection-notion-pages"
   clock data
   clock +300
@@ -180,6 +184,8 @@ test "leaving during an import does not send the same page twice"
   back
   clock settle
   clock data
+  tap "connection-notion-row"
+  clock settle
   tap "connection-notion-pages"
   clock data
   clock +300
@@ -291,7 +297,7 @@ test "a disabled Notion feature points back to connections"
   expect tree has "notion-back-connections"
   tap "notion-back-connections"
   clock data
-  expect text "title-my-connections" == "연결"
+  expect text "title-my-connections" == "앱 연결"
 
 test "picks stay across searches and are imported together"
   locale "ko-KR"
@@ -430,6 +436,8 @@ test "back to connections pops the picker instead of stacking connections"
   answer source notionSearch with {"ok": false, "error": "Notion을 먼저 연결해 주세요", "reconnect": false, "toConnections": true, "seq": 1, "stale": false, "append": false, "pages": [], "hasMore": false, "nextCursor": ""}
   at "/my/connections"
   clock data
+  tap "connection-notion-row"
+  clock settle
   tap "connection-notion-pages"
   clock data
   clock +300
@@ -519,7 +527,7 @@ test "a search consent-needed answer opens the agreement from the picker"
   expect text "notion-consent-review" == "내용 보기"
   tap "notion-consent-review"
   clock data
-  expect text "consent-title" == "Notion을 연결할까요?"
+  expect text "consent-title" == "Notion⁠을 연⁠결⁠할⁠까⁠요⁠?"
   expect sent connectionConsent times == 0
 
 test "an import consent-needed answer shows the way to the agreement"
@@ -538,7 +546,7 @@ test "an import consent-needed answer shows the way to the agreement"
   expect tree has "notion-consent-review"
   tap "notion-consent-review"
   clock data
-  expect text "consent-title" == "Notion을 연결할까요?"
+  expect text "consent-title" == "Notion⁠을 연⁠결⁠할⁠까⁠요⁠?"
 
 test "a page selection consent-needed answer shows the way to the agreement"
   locale "ko-KR"
@@ -555,7 +563,7 @@ test "a page selection consent-needed answer shows the way to the agreement"
   expect text "notion-consent-review" == "내용 보기"
   tap "notion-consent-review"
   clock data
-  expect text "consent-title" == "Notion을 연결할까요?"
+  expect text "consent-title" == "Notion⁠을 연⁠결⁠할⁠까⁠요⁠?"
 
 test "agreeing from the picker returns to a fresh search without OAuth"
   locale "ko-KR"
@@ -577,3 +585,10 @@ test "agreeing from the picker returns to a fresh search without OAuth"
   expect text "title-notion-pages" == "Notion 페이지"
   expect sent notionConnect times == 0
   expect sent notionSearch times == 2
+
+test "the notion page of a service that is off shows one line"
+  locale "ko-KR"
+  answer source notionIntegration with {"enabled": false, "connected": true, "needsReauth": false, "pageIds": [], "consentRequired": false, "consentVersion": "", "consentCurrent": false}
+  at "/my/connections/notion"
+  clock data
+  expect text "off-line" == "지⁠금⁠은 쓸 수 없⁠어⁠요⁠."

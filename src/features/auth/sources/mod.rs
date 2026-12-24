@@ -24,7 +24,7 @@ use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::{ApiFailure, ErrorKind};
 use crate::shared::infra::secret::Sessions;
 
-pub const SOURCES: [&str; 16] = [
+pub const SOURCES: [&str; 19] = [
     "access",
     "sendCode",
     "verifyCode",
@@ -32,6 +32,9 @@ pub const SOURCES: [&str; 16] = [
     "signInWith",
     "agreeTerms",
     "legalDocuments",
+    "agreeTermsEarly",
+    "termsUpdateSeen",
+    "legalLinks",
     "recheck",
     "signOut",
     "openLink",
@@ -48,7 +51,11 @@ pub fn failed(message: &str) -> DataError {
 }
 
 fn text(args: &[Value], at: usize) -> String {
-    args.get(at).and_then(Value::as_str).unwrap_or_default().to_string()
+    let value = match args.get(at) {
+        Some(Value::Option(inner)) => inner.as_deref(),
+        other => other,
+    };
+    value.and_then(Value::as_str).unwrap_or_default().to_string()
 }
 
 fn done() -> Value {
@@ -98,7 +105,21 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
             version: text(args, 1),
             retried: args.get(2).and_then(Value::as_bool).unwrap_or_default(),
         })),
+        "agreeTermsEarly" => flow(Box::new(AgreeTermsEarly(AgreeTerms {
+            marketing: false,
+            version: text(args, 0),
+            retried: args.get(1).and_then(Value::as_bool).unwrap_or_default(),
+        }))),
+        "termsUpdateSeen" => {
+            let version = text(args, 0);
+            mark_terms_seen(store, &version);
+            Some(Ok(Start::Now(shapes::Done { ok: true }.to_value())))
+        }
         "legalDocuments" => flow(Box::new(Legal { language: text(args, 0) })),
+        "legalLinks" => flow(Box::new(Links {
+            version: text(args, 0),
+            asked: false,
+        })),
         "signOut" => flow(Box::new(SignOut::default())),
         "pushRegister" => {
             let register = Register::new(&mut app.auth, subscription(args.first()));
@@ -199,6 +220,7 @@ pub struct Auth {
     pub sessions: Sessions,
     pub refresher: Refresher,
     pub entry: Entry,
+    pub legal: Option<(serde_json::Value, Option<f64>)>,
     pub push: PushDevices,
     pub base: String,
     pub profile_default_pending: bool,
@@ -211,6 +233,7 @@ impl Auth {
             sessions: Sessions::default(),
             refresher: Refresher::default(),
             entry: Entry::default(),
+            legal: None,
             push: PushDevices::default(),
             base: base.into(),
             profile_default_pending: false,

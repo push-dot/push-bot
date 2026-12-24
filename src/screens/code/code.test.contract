@@ -6,8 +6,10 @@ answer source meBilling with {"loaded": true, "plan": "PRO", "hasUsage": true, "
 answer source getDetails with []
 answer source codeSessions with {"loaded": true, "error": "", "items": []}
 answer source codeConsents with {"off": false}
+answer source codeLimits with {"limits": [], "blocked": null, "purchasedCredits": 0, "retryMs": 0}
 answer source githubIntegration with {"loaded": true, "enabled": true, "connected": false, "accountLogin": "", "userAuthorized": false, "userLogin": "", "error": ""}
 answer source mePlans with {"loaded": true, "header": "Push 업그레이드하기", "plan": "FREE", "open": true, "footer": "upgrade", "noticeTitle": "", "noticeBody": "", "manageUrl": "", "subscriptionTerms": ["PRO와 ULTRA는 1개월 구독이에요."], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}, "cards": [{"key": "ULTRA", "priceText": "₩149,000 / 1개월", "priceUnavailable": false, "badge": "추천", "current": false, "buyable": true, "itemId": "push.bot.ultra.monthly", "features": ["PRO의 4배 사용량", "역량 보완 프로젝트 무제한"], "modelNote": "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요", "modelNoteAfter": 1}, {"key": "PRO", "priceText": "₩44,000 / 1개월", "priceUnavailable": false, "badge": "", "current": false, "buyable": true, "itemId": "push.bot.pro.monthly", "features": ["FREE의 15배 사용량"], "modelNote": "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요", "modelNoteAfter": 1}, {"key": "FREE", "priceText": "무료", "priceUnavailable": false, "badge": "지금 쓰는 중", "current": true, "buyable": false, "itemId": "", "features": ["기본 사용량"], "modelNote": "", "modelNoteAfter": -1}]}
+answer source codeFlag with {"known": true, "enabled": true}
 
 test "a PRO person sees a pure empty Code tab with its add button"
   locale "ko-KR"
@@ -79,7 +81,7 @@ test "a PRO person who taps add opens a safe draft session"
 test "연결 opens the plugin list and install, enable, and disable post to code-api"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-  answer source codePlugins with {"loaded": true, "error": "", "items": [{"id": "push-app", "name": "Push App", "description": "Push 기능", "kind": "tools", "installed": true, "enabled": true, "ready": true, "version": "1", "permissions": ["tools:push-app"], "addedPermissions": [], "reapprovalRequired": false}, {"id": "pstack", "name": "pstack", "description": "더 깊게", "kind": "skill", "installed": false, "enabled": false, "ready": false, "version": "0", "permissions": ["skills"], "addedPermissions": [], "reapprovalRequired": false}, {"id": "superpowers", "name": "superpowers", "description": "", "kind": "skill", "installed": true, "enabled": false, "ready": false, "version": "0", "permissions": ["skills"], "addedPermissions": [], "reapprovalRequired": false}]}
+  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "planRequired": false, "items": [{"id": "push-app", "name": "Push App", "description": "Push 기능", "kind": "tools", "installed": true, "enabled": true, "ready": true, "version": "1", "permissions": ["tools:push-app"], "addedPermissions": [], "reapprovalRequired": false}, {"id": "pstack", "name": "pstack", "description": "더 깊게", "kind": "skill", "installed": false, "enabled": false, "ready": false, "version": "0", "permissions": ["skills"], "addedPermissions": [], "reapprovalRequired": false}, {"id": "superpowers", "name": "superpowers", "description": "", "kind": "skill", "installed": true, "enabled": false, "ready": false, "version": "0", "permissions": ["skills"], "addedPermissions": [], "reapprovalRequired": false}]}
   answer source codePluginInstall with {"ok": true, "error": ""}
   answer source codePluginDisable with {"ok": true, "error": ""}
   answer source codePluginEnable with {"ok": true, "error": ""}
@@ -90,13 +92,15 @@ test "연결 opens the plugin list and install, enable, and disable post to code
   clock data
   expect text "code-plugins-title" == "플러그인"
   expect text "plugin-push-app-name" == "Push App"
-  expect text "plugin-push-app-status" == "켜짐"
-  expect text "plugin-pstack-status" == "설치 안 됨"
+  expect text "plugin-push-app-on" == "켜짐"
+  expect tree missing "plugin-pstack-on"
   expect text "plugin-pstack-install" == "설치"
   expect text "plugin-superpowers-enable" == "켜기"
   tap "plugin-pstack-install"
   clock data
   expect sent codePluginInstall times == 1
+  tap "plugin-push-app-on"
+  clock settle
   tap "plugin-push-app-disable"
   clock data
   expect sent codePluginDisable times == 1
@@ -107,31 +111,31 @@ test "연결 opens the plugin list and install, enable, and disable post to code
 test "a plugin that added permissions is approved from its re-approval sheet"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-  answer source codePlugins with {"loaded": true, "error": "", "items": [{"id": "pstack", "name": "pstack", "description": "더 깊게", "kind": "skill", "installed": true, "enabled": false, "ready": false, "version": "2.0.0", "permissions": ["skills", "hooks"], "addedPermissions": ["hooks"], "reapprovalRequired": true}]}
+  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "planRequired": false, "items": [{"id": "pstack", "name": "pstack", "description": "더 깊게", "kind": "skill", "installed": true, "enabled": false, "ready": false, "version": "2.0.0", "permissions": ["skills", "hooks"], "addedPermissions": ["hooks"], "reapprovalRequired": true}]}
   answer source codePluginEnable with {"ok": true, "error": ""}
   tap "tab-code"
   clock data
   tap "connect-code"
   clock settle
   clock data
-  expect text "plugin-pstack-reapprove" == "다시 승인이 필요해요"
+  expect text "plugin-pstack-reapprove" == "확인하기"
   expect tree missing "plugin-pstack-enable"
   tap "plugin-pstack-reapprove"
   clock data
   expect open "code-plugin-reapprove-sheet"
   expect text "code-plugin-reapprove-permission-0" == "hooks"
-  answer source codePlugins with {"loaded": true, "error": "", "items": [{"id": "pstack", "name": "pstack", "description": "더 깊게", "kind": "skill", "installed": true, "enabled": true, "ready": true, "version": "2.0.0", "permissions": ["skills", "hooks"], "addedPermissions": [], "reapprovalRequired": false}]}
+  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "planRequired": false, "items": [{"id": "pstack", "name": "pstack", "description": "더 깊게", "kind": "skill", "installed": true, "enabled": true, "ready": true, "version": "2.0.0", "permissions": ["skills", "hooks"], "addedPermissions": [], "reapprovalRequired": false}]}
   tap "code-plugin-reapprove-approve"
   clock data
   expect sent codePluginEnable times == 1
   expect closed "code-plugin-reapprove-sheet"
   expect tree missing "plugin-pstack-reapprove"
-  expect text "plugin-pstack-status" == "켜짐"
+  expect text "plugin-pstack-on" == "켜짐"
 
 test "a failed re-approval keeps the sheet and shows the server message"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-  answer source codePlugins with {"loaded": true, "error": "", "items": [{"id": "pstack", "name": "pstack", "description": "더 깊게", "kind": "skill", "installed": true, "enabled": false, "ready": false, "version": "2.0.0", "permissions": ["skills", "hooks"], "addedPermissions": ["hooks"], "reapprovalRequired": true}]}
+  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "planRequired": false, "items": [{"id": "pstack", "name": "pstack", "description": "더 깊게", "kind": "skill", "installed": true, "enabled": false, "ready": false, "version": "2.0.0", "permissions": ["skills", "hooks"], "addedPermissions": ["hooks"], "reapprovalRequired": true}]}
   answer source codePluginEnable with {"ok": false, "error": "권한을 승인하지 못했어요."}
   tap "tab-code"
   clock data
@@ -140,7 +144,7 @@ test "a failed re-approval keeps the sheet and shows the server message"
   clock data
   tap "plugin-pstack-reapprove"
   clock data
-  answer source codePlugins with {"loaded": true, "error": "", "items": [{"id": "pstack", "name": "pstack", "description": "더 깊게", "kind": "skill", "installed": true, "enabled": false, "ready": false, "version": "2.0.0", "permissions": ["skills", "hooks"], "addedPermissions": ["hooks"], "reapprovalRequired": true}]}
+  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "planRequired": false, "items": [{"id": "pstack", "name": "pstack", "description": "더 깊게", "kind": "skill", "installed": true, "enabled": false, "ready": false, "version": "2.0.0", "permissions": ["skills", "hooks"], "addedPermissions": ["hooks"], "reapprovalRequired": true}]}
   tap "code-plugin-reapprove-approve"
   clock data
   expect sent codePluginEnable times == 1
@@ -151,7 +155,7 @@ test "a failed re-approval keeps the sheet and shows the server message"
 test "a plugin list error names the failure and a retry"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-  answer source codePlugins with {"loaded": true, "error": "플러그인을 불러오지 못했어요.", "items": []}
+  answer source codePlugins with {"loaded": true, "error": "플러그인을 불러오지 못했어요.", "unavailable": false, "planRequired": false, "items": []}
   tap "tab-code"
   clock data
   tap "connect-code"
@@ -159,34 +163,34 @@ test "a plugin list error names the failure and a retry"
   clock data
   expect text "code-plugins-error" == "플러그인을 불러오지 못했어요.다시 시도"
   tap "code-plugins-retry"
-  answer source codePlugins with {"loaded": true, "error": "", "items": []}
+  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "planRequired": false, "items": []}
   clock data
   expect tree has "code-plugins-empty"
 
 test "GitHub: connecting shows the account and the repositories the user authorized"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-  answer source codePlugins with {"loaded": true, "error": "", "items": []}
+  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "planRequired": false, "items": []}
   answer source githubInstall with {"ok": true, "error": "", "configured": true, "needsInstall": false}
   tap "tab-code"
   clock data
   tap "connect-code"
   clock settle
   clock data
-  expect text "code-github-connect" == "GitHub 연결"
+  expect text "code-github-connect" == "연결"
   tap "code-github-connect"
   expect sent githubInstall times == 1
   answer source githubIntegration with {"loaded": true, "enabled": true, "connected": true, "accountLogin": "acme", "userAuthorized": true, "userLogin": "mona", "error": ""}
   answer source githubRepos with {"loaded": true, "connected": true, "items": [{"fullName": "acme/api", "isPrivate": false, "defaultBranch": "main"}, {"fullName": "acme/secret", "isPrivate": true, "defaultBranch": "develop"}], "error": ""}
   clock data
   expect text "code-github-account" == "acme"
-  expect text "code-github-user" == "mona 계정으로 인증됨"
+  expect text "code-github-user" == "mona 계⁠정⁠으⁠로 인⁠증⁠됨"
   expect text "code-github-repo-acme/api" == "acme/api"
   expect text "code-github-repo-private-acme/secret" == "비공개"
 
 test "GitHub: the same account and user login shows the name once"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-  answer source codePlugins with {"loaded": true, "error": "", "items": []}
+  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "planRequired": false, "items": []}
   answer source githubIntegration with {"loaded": true, "enabled": true, "connected": true, "accountLogin": "mock-user", "userAuthorized": true, "userLogin": "mock-user", "error": ""}
   answer source githubRepos with {"loaded": true, "connected": true, "items": [], "error": ""}
   tap "tab-code"
@@ -200,7 +204,7 @@ test "GitHub: the same account and user login shows the name once"
 test "GitHub: an installed account without user authorization asks to authorize"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-  answer source codePlugins with {"loaded": true, "error": "", "items": []}
+  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "planRequired": false, "items": []}
   answer source githubIntegration with {"loaded": true, "enabled": true, "connected": true, "accountLogin": "acme", "userAuthorized": false, "userLogin": "", "error": ""}
   answer source githubAuthorize with {"ok": true, "error": "", "configured": true, "needsInstall": false}
   tap "tab-code"
@@ -215,12 +219,12 @@ test "GitHub: an installed account without user authorization asks to authorize"
   answer source githubIntegration with {"loaded": true, "enabled": true, "connected": true, "accountLogin": "acme", "userAuthorized": true, "userLogin": "mona", "error": ""}
   answer source githubRepos with {"loaded": true, "connected": true, "items": [], "error": ""}
   clock data
-  expect text "code-github-user" == "mona 계정으로 인증됨"
+  expect text "code-github-user" == "mona 계⁠정⁠으⁠로 인⁠증⁠됨"
   expect text "code-github-repos-empty" == "접근할 수 있는 저장소가 없어요."
 
 test "GitHub: authorize without an installation returns to the install step"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-  answer source codePlugins with {"loaded": true, "error": "", "items": []}
+  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "planRequired": false, "items": []}
   answer source githubIntegration with {"loaded": true, "enabled": true, "connected": true, "accountLogin": "acme", "userAuthorized": false, "userLogin": "", "error": ""}
   answer source githubAuthorize with {"ok": false, "error": "", "configured": true, "needsInstall": true}
   tap "tab-code"
@@ -236,7 +240,7 @@ test "GitHub: authorize without an installation returns to the install step"
 test "GitHub: a server without a GitHub App hides the action"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-  answer source codePlugins with {"loaded": true, "error": "", "items": []}
+  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "planRequired": false, "items": []}
   answer source githubIntegration with {"loaded": true, "enabled": false, "connected": false, "accountLogin": "", "userAuthorized": false, "userLogin": "", "error": ""}
   tap "tab-code"
   clock data
@@ -248,7 +252,7 @@ test "GitHub: a server without a GitHub App hides the action"
 
 test "GitHub: disconnect asks, deletes, and returns to the connect action"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-  answer source codePlugins with {"loaded": true, "error": "", "items": []}
+  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "planRequired": false, "items": []}
   answer source githubIntegration with {"loaded": true, "enabled": true, "connected": true, "accountLogin": "acme", "userAuthorized": true, "userLogin": "mona", "error": ""}
   answer source githubRepos with {"loaded": true, "connected": true, "items": [], "error": ""}
   answer source githubDisconnect with {"ok": true, "error": "", "configured": true, "needsInstall": false}
@@ -257,6 +261,8 @@ test "GitHub: disconnect asks, deletes, and returns to the connect action"
   tap "connect-code"
   clock settle
   clock data
+  tap "code-github-open"
+  clock settle
   tap "code-github-disconnect"
   clock settle
   expect tree has "code-github-disconnect-confirm"
@@ -364,8 +370,8 @@ test "a new Code session waits for the AI transfer notice and creates once after
   expect open "code-consent-dialog"
   expect tree has "consent-code"
   expect tree has "consent-gmail"
-  expect text "consent-code-data" == "보내는 항목: 요청, 고른 저장소의 코드, 첨부한 파일과 이미지"
-  expect text "consent-gmail-data" == "보내는 항목: 메일 메타데이터(보낸 사람, 제목, 본문 일부, 받은 시각)"
+  expect text "consent-code-data" == "보⁠내⁠는 항⁠목⁠: 요⁠청⁠, 고⁠른 저⁠장⁠소⁠의 코⁠드⁠, 첨⁠부⁠한 파⁠일⁠과 이⁠미⁠지"
+  expect text "consent-gmail-data" == "보⁠내⁠는 항⁠목⁠: 메⁠일 메⁠타⁠데⁠이⁠터⁠(⁠보⁠낸 사⁠람⁠, 제⁠목⁠, 본⁠문 일⁠부⁠, 받⁠은 시⁠각⁠)"
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST times == 0
   tap "consent-agree"
   clock data
@@ -428,7 +434,7 @@ test "a Code create refused for the transfer update opens the notice, keeps the 
   clock +600
   clock settle
   expect tree has "consent-gate"
-  expect text "gate-consent-updated" == "정보를 받는 회사와 하는 일이 바뀌어서 다시 알려 드려요."
+  expect text "gate-consent-updated" == "정⁠보⁠를 받⁠는 회⁠사⁠와 하⁠는 일⁠이 바⁠뀌⁠어⁠서 다⁠시 알⁠려 드⁠려⁠요⁠."
   expect text "composer" == "안녕"
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST times == 1
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST with 201 {"data": {"id": "s1", "title": "안녕", "status": "running"}}
@@ -1192,6 +1198,7 @@ test "a truncated diff says it is cut"
   expect tree has "publish-diff-sheet"
   expect text "publish-diff-truncated" == "diff가 길어서 일부만 보여요."
   expect text "publish-diff-line-0-text" == "diff --git a/src/a.rs b/src/a.rs"
+
 test "a FAILED publish shows Korean even when the server message is English"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -1492,7 +1499,7 @@ test "a HEIC file picked as a file asks for the photo row"
   clock settle
   clock data
   expect text "code-staged-IMG_0412.HEIC" == "IMG_0412.HEIC"
-  expect text "code-staged-error-IMG_0412.HEIC" == "IMG_0412.HEIC: HEIC 사진은 '사진'에서 골라 주세요."
+  expect text "code-staged-error-IMG_0412.HEIC" == "IMG_0412.HEIC: HEIC 사⁠진⁠은 '⁠사⁠진⁠'⁠에⁠서 골⁠라 주⁠세⁠요⁠."
   expect sent codeUpload times == 0
 
 test "sending carries uploaded ids and clears the chips"
@@ -1534,7 +1541,7 @@ test "an attachment send error keeps the draft and marks its chip"
   tap "composer-send"
   clock data
   expect text "code-session-error" == "보낼 수 없는 파일이 있어요. 표시된 파일을 빼고 다시 올려 주세요."
-  expect text "code-staged-error-hello.txt" == "hello.txt: 보낼 수 없는 파일이 있어요. 표시된 파일을 빼고 다시 올려 주세요."
+  expect text "code-staged-error-hello.txt" == "hello.txt: 보⁠낼 수 없⁠는 파⁠일⁠이 있⁠어⁠요⁠. 표⁠시⁠된 파⁠일⁠을 빼⁠고 다⁠시 올⁠려 주⁠세⁠요⁠."
   expect text "composer" == "보내기"
   expect tree has "code-staged-hello.txt"
 
@@ -1556,7 +1563,7 @@ test "an attachment already used by another message keeps the draft"
   tap "composer-send"
   clock data
   expect text "code-session-error" == "이미 다른 메시지에 쓴 파일이에요. 파일을 다시 올려 주세요."
-  expect text "code-staged-error-hello.txt" == "hello.txt: 이미 다른 메시지에 쓴 파일이에요. 파일을 다시 올려 주세요."
+  expect text "code-staged-error-hello.txt" == "hello.txt: 이⁠미 다⁠른 메⁠시⁠지⁠에 쓴 파⁠일⁠이⁠에⁠요⁠. 파⁠일⁠을 다⁠시 올⁠려 주⁠세⁠요⁠."
   expect text "composer" == "보내기"
 
 test "an oversized send keeps the draft and chips"
@@ -1599,7 +1606,7 @@ test "an unsupported upload shows its error on the chip"
   pick "code-attach-file-input" "fixtures/hello.txt"
   clock settle
   clock data
-  expect text "code-staged-error-hello.txt" == "hello.txt: 올릴 수 없는 파일이에요 PNG, JPG, GIF, WEBP, PDF, 텍스트 파일만 올릴 수 있어요."
+  expect text "code-staged-error-hello.txt" == "hello.txt: 올⁠릴 수 없⁠는 파⁠일⁠이⁠에⁠요⁠. PNG, JPG, GIF, WEBP, PDF, 텍⁠스⁠트 파⁠일⁠만 올⁠릴 수 있⁠어⁠요⁠."
   expect tree has "code-staged-hello.txt"
 
 test "an unreadable upload shows its error on the chip and a second pick works"
@@ -1614,7 +1621,7 @@ test "an unreadable upload shows its error on the chip and a second pick works"
   pick "code-attach-file-input" "fixtures/hello.txt"
   clock settle
   clock data
-  expect text "code-staged-error-hello.txt" == "hello.txt: 글자를 읽을 수 없는 파일이에요 글자를 선택할 수 있는 PDF나 텍스트 파일로 올려 주세요."
+  expect text "code-staged-error-hello.txt" == "hello.txt: 글⁠자⁠를 읽⁠을 수 없⁠는 파⁠일⁠이⁠에⁠요⁠. 글⁠자⁠를 선⁠택⁠할 수 있⁠는 PDF⁠나 텍⁠스⁠트 파⁠일⁠로 올⁠려 주⁠세⁠요⁠."
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/attachments" method POST with 201 {"data": {"id": "att-1", "name": "hello.txt", "mediaType": "text/plain", "kind": "text", "sizeBytes": 17, "createdAt": "2026-12-16T00:00:00Z"}}
   tap "composer-attach"
   clock settle
@@ -1636,7 +1643,7 @@ test "a too-large upload shows its error on the chip"
   pick "code-attach-file-input" "fixtures/hello.txt"
   clock settle
   clock data
-  expect text "code-staged-error-hello.txt" == "hello.txt: 10MB까지 올릴 수 있어요 크기를 줄여서 다시 올려 주세요."
+  expect text "code-staged-error-hello.txt" == "hello.txt: 10MB⁠까⁠지 올⁠릴 수 있⁠어⁠요⁠. 크⁠기⁠를 줄⁠여⁠서 다⁠시 올⁠려 주⁠세⁠요⁠."
 
 test "an upload quota shows its error on the chip"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -1649,7 +1656,7 @@ test "an upload quota shows its error on the chip"
   pick "code-attach-file-input" "fixtures/hello.txt"
   clock settle
   clock data
-  expect text "code-staged-error-hello.txt" == "hello.txt: 파일을 더 올릴 수 없어요 올릴 수 있는 파일 수나 용량을 다 썼어요."
+  expect text "code-staged-error-hello.txt" == "hello.txt: 파⁠일⁠을 더 올⁠릴 수 없⁠어⁠요⁠. 올⁠릴 수 있⁠는 파⁠일 수⁠나 용⁠량⁠을 다 썼⁠어⁠요⁠."
 
 test "an empty upload shows its error on the chip"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -1662,7 +1669,7 @@ test "an empty upload shows its error on the chip"
   pick "code-attach-file-input" "fixtures/hello.txt"
   clock settle
   clock data
-  expect text "code-staged-error-hello.txt" == "hello.txt: 파일을 올리지 못했어요 파일을 다시 골라 주세요."
+  expect text "code-staged-error-hello.txt" == "hello.txt: 파⁠일⁠을 올⁠리⁠지 못⁠했⁠어⁠요⁠. 파⁠일⁠을 다⁠시 골⁠라 주⁠세⁠요⁠."
 
 test "an action GITHUB_PERMISSION_REQUIRED error keeps the buttons"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -1885,6 +1892,7 @@ test "declining the Code consent keeps the notice closed"
   clock data
   clock +1000
   expect closed "code-consent-dialog"
+
 test "a deleted Code session opened by an old link says it was deleted"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -2375,7 +2383,6 @@ test "going back from a Code session sends no delete"
   expect sent codeDelete times == 0
   expect tree has "code-session-row-s1"
 
-
 test "a list delete confirmed and dismissed at once still deletes the row"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -2611,6 +2618,7 @@ test "the Code AI transfer sheet keeps both buttons whole at 320"
   expect layout "consent-agree" width == layout "consent-decline" width
   expect layout "consent-agree-label" width <= layout "consent-agree" width
   expect layout "consent-decline-label" width <= layout "consent-decline" width
+
 test "the Code list reads again when it becomes active"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -2734,7 +2742,7 @@ test "an unreadable upload wraps its second sentence at 320 with the largest tex
   type "root" "/code/new"
   clock data
   clock settle
-  expect text "code-staged-error-hello.txt" == "hello.txt: 글자를 읽을 수 없는 파일이에요 글자를 선택할 수 있는 PDF나 텍스트 파일로 올려 주세요."
+  expect text "code-staged-error-hello.txt" == "hello.txt: 글⁠자⁠를 읽⁠을 수 없⁠는 파⁠일⁠이⁠에⁠요⁠. 글⁠자⁠를 선⁠택⁠할 수 있⁠는 PDF⁠나 텍⁠스⁠트 파⁠일⁠로 올⁠려 주⁠세⁠요⁠."
   expect tree has "code-staged-hello.txt"
   expect tree has "code-unstage-hello.txt"
   expect layout "code-staged-error-hello.txt" height >= 80
@@ -2755,3 +2763,833 @@ test "the Code list does not poll while another tab is in front"
   clock data
   clock settle
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method GET times == 2
+
+test "a file with a hidden number shows the toast"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/attachments" method POST with 201 {"data": {"id": "att-1", "name": "a.txt", "mediaType": "text/plain", "kind": "text", "sizeBytes": 17, "createdAt": "2026-12-16T00:00:00Z"}}
+  at "/code/new"
+  clock data
+  tap "composer-attach"
+  clock settle
+  tap "code-attach-file"
+  pick "code-attach-file-input" "fixtures/numbers.txt"
+  clock settle
+  clock data
+  expect tree has "toast"
+
+test "two files with hidden numbers show the toast twice"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/attachments" method POST with 201 {"data": {"id": "att-1", "name": "a.txt", "mediaType": "text/plain", "kind": "text", "sizeBytes": 17, "createdAt": "2026-12-16T00:00:00Z"}}
+  at "/code/new"
+  clock data
+  tap "composer-attach"
+  clock settle
+  tap "code-attach-file"
+  pick "code-attach-file-input" "fixtures/numbers.txt"
+  clock settle
+  clock data
+  expect tree has "toast"
+  clock +5000
+  expect tree missing "toast"
+  tap "composer-attach"
+  clock settle
+  tap "code-attach-file"
+  pick "code-attach-file-input" "fixtures/numbers.txt"
+  clock settle
+  clock data
+  expect tree has "toast"
+
+test "a file without a number shows no toast and keeps the one before it"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/attachments" method POST with 201 {"data": {"id": "att-1", "name": "a.txt", "mediaType": "text/plain", "kind": "text", "sizeBytes": 17, "createdAt": "2026-12-16T00:00:00Z"}}
+  at "/code/new"
+  clock data
+  tap "composer-attach"
+  clock settle
+  tap "code-attach-file"
+  pick "code-attach-file-input" "fixtures/hello.txt"
+  clock settle
+  clock data
+  expect tree missing "toast"
+  tap "composer-attach"
+  clock settle
+  tap "code-attach-file"
+  pick "code-attach-file-input" "fixtures/numbers.txt"
+  clock settle
+  clock data
+  tap "composer-attach"
+  clock settle
+  tap "code-attach-file"
+  pick "code-attach-file-input" "fixtures/hello.txt"
+  clock settle
+  clock data
+  expect tree has "toast"
+
+test "the chip of a file being read shows its page"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/attachments" method POST with 201 {"data": {"id": "att-1", "name": "hello.txt", "mediaType": "text/plain", "kind": "text", "sizeBytes": 17, "createdAt": "2026-12-16T00:00:00Z"}} after 8000
+  answer source codeScanProgress with {"id": "", "running": false, "page": 0, "total": 0}
+  answer source codeCancel with {"ok": true}
+  at "/code/new"
+  clock data
+  tap "composer-attach"
+  clock +1000
+  tap "code-attach-file"
+  pick "code-attach-file-input" "fixtures/hello.txt"
+  clock +1000
+  clock data
+  answer source codeScanProgress with {"id": "app:/tmp/picked/1-1.txt#0", "running": true, "page": 3, "total": 5}
+  clock data
+  expect text "code-staged-progress-hello.txt" == "5쪽 중 3쪽을 읽고 있어요"
+  answer source codeScanProgress with {"id": "another", "running": true, "page": 4, "total": 5}
+  clock data
+  expect tree missing "code-staged-progress-hello.txt"
+  expect tree has "code-staged-uploading-hello.txt"
+
+test "taking off a file being read cancels it once and starts the next"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/attachments" method POST with 201 {"data": {"id": "att-1", "name": "hello.txt", "mediaType": "text/plain", "kind": "text", "sizeBytes": 17, "createdAt": "2026-12-16T00:00:00Z"}} after 8000
+  answer source codeScanProgress with {"id": "", "running": false, "page": 0, "total": 0}
+  answer source codeCancel with {"ok": true}
+  at "/code/new"
+  clock data
+  tap "composer-attach"
+  clock +1000
+  tap "code-attach-file"
+  pick "code-attach-file-input" "fixtures/hello.txt"
+  clock +1000
+  clock data
+  tap "composer-attach"
+  clock +1000
+  tap "code-attach-file"
+  pick "code-attach-file-input" "fixtures/numbers.txt"
+  clock +1000
+  clock data
+  tap "code-unstage-hello.txt"
+  expect sent codeCancel times == 1
+  expect sent codeCancel.0 == "app:/tmp/picked/1-1.txt#0"
+  expect tree missing "code-staged-hello.txt"
+  clock +8000
+  clock data
+  expect sent codeUpload times == 2
+  expect tree missing "code-staged-error-hello.txt"
+  expect tree has "code-staged-numbers.txt"
+
+test "a file that was taken off shows no toast"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/attachments" method POST with 201 {"data": {"id": "att-1", "name": "hello.txt", "mediaType": "text/plain", "kind": "text", "sizeBytes": 17, "createdAt": "2026-12-16T00:00:00Z"}} after 8000
+  answer source codeScanProgress with {"id": "", "running": false, "page": 0, "total": 0}
+  answer source codeCancel with {"ok": true}
+  at "/code/new"
+  clock data
+  tap "composer-attach"
+  clock +1000
+  tap "code-attach-file"
+  pick "code-attach-file-input" "fixtures/numbers.txt"
+  clock +1000
+  clock data
+  tap "code-unstage-numbers.txt"
+  clock +8000
+  clock data
+  expect tree missing "toast"
+  expect tree missing "code-staged"
+
+test "a sheet open at the end of the first run stays, and the picked file is staged in the new session"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST with 201 {"data": {"id": "s1", "title": "첨부", "status": "running"}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/active?after=0" method GET with 200
+    event {"type": "done", "seq": 1, "at": "2026-12-13T00:00:01Z"} after 100
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/attachments" method POST with 201 {"data": {"id": "att-1", "name": "hello.txt", "mediaType": "text/plain", "kind": "text", "sizeBytes": 17, "createdAt": "2026-12-16T00:00:00Z"}} after 300
+  tap "tab-code"
+  clock data
+  tap "new-code-session"
+  clock settle
+  type "composer" "첨부"
+  tap "composer-send"
+  clock data
+  tap "composer-attach"
+  clock +1000
+  clock data
+  clock settle
+  expect tree has "attach-sheet"
+  tap "code-attach-file"
+  pick "code-attach-file-input" "fixtures/hello.txt"
+  clock +1
+  clock +1
+  clock +1
+  expect tree has "code-session-s1"
+  expect text "code-staged-hello.txt" == "hello.txt"
+  expect tree has "code-staged-uploading-hello.txt"
+  clock +1000
+  clock data
+  clock settle
+  expect sent codeUpload times == 1
+  expect tree missing "code-staged-uploading-hello.txt"
+  expect tree missing "code-staged-error-hello.txt"
+  expect text "code-staged-hello.txt" == "hello.txt"
+  tap "code-session-back"
+  clock settle
+  expect tree has "new-code-session"
+  expect tree missing "code-session-new"
+
+test "a stream lost while a sheet is open on a new session resumes once after the sheet closes"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST with 201 {"data": {"id": "s1", "title": "이어서", "status": "running"}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/active?after=0" method GET with 200
+    event {"type": "token", "text": "하나", "seq": 1, "at": "2026-12-13T00:00:01Z"}
+    fail "connection lost" after 100
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/active?after=1" method GET with 200
+    event {"type": "done", "seq": 2, "at": "2026-12-13T00:00:02Z"} after 100
+  tap "tab-code"
+  clock data
+  tap "new-code-session"
+  clock settle
+  type "composer" "이어서"
+  tap "composer-send"
+  clock data
+  tap "composer-attach"
+  clock +5000
+  clock data
+  expect tree has "attach-sheet"
+  expect tree missing "code-session-s1"
+  tap "code-attach-close"
+  clock +1000
+  clock data
+  clock settle
+  expect tree has "code-session-s1"
+  expect tree missing "composer-stop"
+  tap "code-session-back"
+  clock settle
+  expect tree has "new-code-session"
+  expect tree missing "code-session-new"
+
+test "stop during the first run of a new session cancels it once and keeps the bubbles"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST with 201 {"data": {"id": "s1", "title": "멈춰", "status": "running"}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/active?after=0" method GET with 200
+    event {"type": "token", "text": "하나", "seq": 1, "at": "2026-12-13T00:00:01Z"}
+    event {"type": "done", "seq": 2, "at": "2026-12-13T00:00:02Z"} after 60000
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "멈춰", "status": "idle", "outcome": "cancelled", "messages": [{"id": "m1", "role": "user", "body": "멈춰", "createdAt": "2026-12-14T01:24:21.948Z"}], "events": [{"seq": 1, "kind": "token", "payload": {"text": "하나"}}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/publish" method GET with 404 {"error": {"code": "NO_PUBLISH", "message": "none"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions" method GET with 200 {"data": []}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/cancel" method POST with 200 {"data": {"id": "s1", "status": "idle", "outcome": "cancelled"}}
+  tap "tab-code"
+  clock data
+  tap "new-code-session"
+  clock settle
+  type "composer" "멈춰"
+  tap "composer-send"
+  clock data
+  expect text "code-live" == "하⁠나"
+  expect text "code-line-local-1" == "멈⁠춰"
+  tap "composer-stop"
+  clock +1000
+  clock data
+  clock settle
+  expect sent codeStop.0 == "s1"
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/cancel" method POST times == 1
+  expect tree has "code-session-s1"
+  expect tree missing "composer-stop"
+  expect text "code-line-m1" == "멈⁠춰"
+  expect text "code-line-live-1" == "하⁠나"
+  type "composer" "다시"
+  tap "composer-send"
+  clock data
+  expect sent codeSend.0 == "s1"
+  tap "code-session-back"
+  clock settle
+  expect tree has "new-code-session"
+  expect tree missing "code-session-new"
+
+test "stop before a new session has its id cancels once the create answers"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST with 201 {"data": {"id": "s1", "title": "멈춰", "status": "running"}} after 500
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "멈춰", "status": "idle", "outcome": "cancelled", "messages": [{"id": "m1", "role": "user", "body": "멈춰", "createdAt": "2026-12-14T01:24:21.948Z"}], "events": [{"seq": 1, "kind": "token", "payload": {"text": "하나"}}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/publish" method GET with 404 {"error": {"code": "NO_PUBLISH", "message": "none"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions" method GET with 200 {"data": []}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/cancel" method POST with 200 {"data": {"id": "s1", "status": "idle", "outcome": "cancelled"}}
+  tap "tab-code"
+  clock data
+  tap "new-code-session"
+  clock settle
+  type "composer" "멈춰"
+  tap "composer-send"
+  clock +1
+  tap "composer-stop"
+  clock +1000
+  clock data
+  clock settle
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/cancel" method POST times == 1
+  expect tree has "code-session-s1"
+  expect tree has "code-line-m1"
+  expect tree missing "composer-stop"
+  tap "code-session-back"
+  clock settle
+  expect tree has "new-code-session"
+  expect tree missing "code-session-new"
+
+test "a sheet opened while the stop is on its way delays the move until it closes"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST with 201 {"data": {"id": "s1", "title": "멈춰", "status": "running"}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/active?after=0" method GET with 200
+    event {"type": "token", "text": "하나", "seq": 1, "at": "2026-12-13T00:00:01Z"}
+    event {"type": "done", "seq": 2, "at": "2026-12-13T00:00:02Z"} after 60000
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "멈춰", "status": "idle", "outcome": "cancelled", "messages": [{"id": "m1", "role": "user", "body": "멈춰", "createdAt": "2026-12-14T01:24:21.948Z"}], "events": [{"seq": 1, "kind": "token", "payload": {"text": "하나"}}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/publish" method GET with 404 {"error": {"code": "NO_PUBLISH", "message": "none"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions" method GET with 200 {"data": []}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/cancel" method POST with 200 {"data": {"id": "s1", "status": "idle", "outcome": "cancelled"}} after 500
+  tap "tab-code"
+  clock data
+  tap "new-code-session"
+  clock settle
+  type "composer" "멈춰"
+  tap "composer-send"
+  clock data
+  expect text "code-live" == "하⁠나"
+  expect text "code-line-local-1" == "멈⁠춰"
+  tap "composer-stop"
+  tap "composer-attach"
+  clock +1000
+  clock data
+  clock settle
+  expect tree has "attach-sheet"
+  expect tree missing "code-session-s1"
+  tap "code-attach-close"
+  clock +1
+  clock +1
+  clock settle
+  expect tree has "code-session-s1"
+  expect tree missing "composer-stop"
+  tap "code-session-back"
+  clock settle
+  expect tree has "new-code-session"
+  expect tree missing "code-session-new"
+
+test "a move while the stop is still unanswered keeps the stop call"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST with 201 {"data": {"id": "s1", "title": "멈춰", "status": "running"}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/active?after=0" method GET with 200
+    event {"type": "token", "text": "하나", "seq": 1, "at": "2026-12-13T00:00:01Z"}
+    event {"type": "done", "seq": 2, "at": "2026-12-13T00:00:02Z"} after 100
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "멈춰", "status": "idle", "outcome": "cancelled", "messages": [{"id": "m1", "role": "user", "body": "멈춰", "createdAt": "2026-12-14T01:24:21.948Z"}], "events": [{"seq": 1, "kind": "token", "payload": {"text": "하나"}}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/publish" method GET with 404 {"error": {"code": "NO_PUBLISH", "message": "none"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions" method GET with 200 {"data": []}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/cancel" method POST with 200 {"data": {"id": "s1", "status": "idle", "outcome": "cancelled"}} after 500
+  tap "tab-code"
+  clock data
+  tap "new-code-session"
+  clock settle
+  type "composer" "멈춰"
+  tap "composer-send"
+  clock data
+  expect text "code-live" == "하⁠나"
+  expect text "code-line-local-1" == "멈⁠춰"
+  tap "composer-stop"
+  clock +200
+  clock data
+  clock settle
+  clock +1000
+  clock data
+  clock settle
+  expect tree has "code-session-s1"
+  expect tree missing "composer-stop"
+  expect tree has "code-line-m1"
+
+test "a Code run without a connection says so until the stream answers"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST with 201 {"data": {"id": "s1", "title": "이어서", "status": "running"}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/active?after=0" method GET with 200
+    event {"type": "token", "text": "하나", "seq": 1, "at": "2026-12-13T00:00:01Z"}
+    fail "connection lost" after 40
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/active?after=1" method GET with 200
+    event {"type": "token", "text": " 둘", "seq": 2, "at": "2026-12-13T00:00:02Z"} after 8000
+    event {"type": "done", "seq": 3, "at": "2026-12-13T00:00:03Z"} after 8100
+  tap "tab-code"
+  clock data
+  tap "new-code-session"
+  clock settle
+  type "composer" "이어서"
+  tap "composer-send"
+  clock data
+  clock +40
+  expect tree missing "code-reconnect"
+  clock +4000
+  clock data
+  expect tree has "code-reconnect"
+  clock +8000
+  clock data
+  expect tree missing "code-reconnect"
+  expect tree has "composer-send"
+
+test "a stop on its way says so and is sent once"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 200
+    event {"type": "token", "text": "작업", "seq": 1, "at": "2026-12-13T00:00:01Z"}
+    event {"type": "done", "seq": 2, "at": "2026-12-13T00:00:02Z"} after 60000
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/active?after=1" method GET with 200
+    event {"type": "done", "seq": 2, "at": "2026-12-13T00:00:02Z"} after 60000
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/cancel" method POST with 200 {"data": {"id": "s1", "status": "idle", "outcome": "cancelled"}} after 2000
+  tap "tab-code"
+  clock data
+  tap "code-session-row-s1"
+  clock data
+  type "composer" "멈춰"
+  tap "composer-send"
+  clock data
+  expect tree has "composer-stop"
+  tap "composer-stop"
+  clock +1000
+  expect text "code-status" == "중지하는 중"
+  tap "composer-stop"
+  clock +2000
+  clock data
+  clock settle
+  expect sent codeStop times == 1
+  expect tree missing "code-status"
+  expect tree missing "composer-stop"
+  expect tree has "composer-send"
+
+test "a refused stop brings the button back with the error"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 200
+    event {"type": "token", "text": "작업", "seq": 1, "at": "2026-12-13T00:00:01Z"}
+    event {"type": "done", "seq": 2, "at": "2026-12-13T00:00:02Z"} after 60000
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/active?after=1" method GET with 200
+    event {"type": "done", "seq": 2, "at": "2026-12-13T00:00:02Z"} after 60000
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/cancel" method POST with 500 {"error": {"code": "INTERNAL", "message": "down"}} after 2000
+  tap "tab-code"
+  clock data
+  tap "code-session-row-s1"
+  clock data
+  type "composer" "멈춰"
+  tap "composer-send"
+  clock data
+  expect tree has "composer-stop"
+  tap "composer-stop"
+  clock +1000
+  expect text "code-status" == "중지하는 중"
+  tap "composer-stop"
+  clock +2000
+  clock data
+  clock settle
+  expect sent codeStop times == 1
+  expect tree missing "code-status"
+  expect tree has "composer-stop"
+  expect tree has "code-session-error"
+
+test "a new session says it is working from the send until the first text"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST with 201 {"data": {"id": "s1", "title": "안녕", "status": "running"}} after 2000
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/active?after=0" method GET with 200
+    event {"type": "token", "text": "네", "seq": 1, "at": "2026-12-13T00:00:01Z"} after 1000
+    event {"type": "done", "seq": 2, "at": "2026-12-13T00:00:02Z"} after 60000
+  tap "tab-code"
+  clock data
+  tap "new-code-session"
+  clock settle
+  type "composer" "안녕"
+  tap "composer-send"
+  clock +500
+  expect text "code-status" == "생각 중"
+  clock +2000
+  clock data
+  expect text "code-status" == "생각 중"
+  clock +1000
+  clock data
+  expect text "code-live" == "네"
+  expect tree missing "code-status"
+
+test "the first answer of a new session stays in view when the session gets its page"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  size 390x844
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST with 201 {"data": {"id": "s1", "title": "숫자", "status": "running"}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/active?after=0" method GET with 200
+    event {"type": "token", "text": "1\n\n2\n\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20\n21\n22\n23\n24\n25\n26\n27\n28\n29\n30\n31\n32\n33\n34\n35\n36\n37\n38\n39\n40\n41\n42\n43\n44\n45\n46\n47\n48\n49\n50\n51\n52\n53\n54\n55\n56\n57\n58\n59\n60\n61\n62\n63\n64\n65\n66\n67\n68\n69\n70\n71\n72\n73\n74\n75\n76\n77\n78\n79\n80\n81\n82\n83\n84\n85\n86\n87\n88\n89\n90\n91\n92\n93\n94\n95\n96\n97\n98\n99\n100\n101\n102\n103\n104\n105\n106\n107\n108\n109\n110\n111\n112\n113\n114\n115\n116\n117\n118\n119\n120", "seq": 1, "at": "2026-12-13T00:00:01Z"}
+    event {"type": "done", "seq": 2, "at": "2026-12-13T00:00:02Z"} after 500
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "숫자", "status": "idle", "outcome": "succeeded", "messages": [{"id": "m1", "role": "user", "body": "숫자", "createdAt": "2026-12-14T01:24:21.948Z"}, {"id": "m2", "role": "assistant", "body": "1\n\n2\n\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20\n21\n22\n23\n24\n25\n26\n27\n28\n29\n30\n31\n32\n33\n34\n35\n36\n37\n38\n39\n40\n41\n42\n43\n44\n45\n46\n47\n48\n49\n50\n51\n52\n53\n54\n55\n56\n57\n58\n59\n60\n61\n62\n63\n64\n65\n66\n67\n68\n69\n70\n71\n72\n73\n74\n75\n76\n77\n78\n79\n80\n81\n82\n83\n84\n85\n86\n87\n88\n89\n90\n91\n92\n93\n94\n95\n96\n97\n98\n99\n100\n101\n102\n103\n104\n105\n106\n107\n108\n109\n110\n111\n112\n113\n114\n115\n116\n117\n118\n119\n120", "createdAt": "2026-12-14T01:24:22.011Z"}], "events": [{"seq": 1, "kind": "token", "payload": {"text": "1\n\n2\n\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20\n21\n22\n23\n24\n25\n26\n27\n28\n29\n30\n31\n32\n33\n34\n35\n36\n37\n38\n39\n40\n41\n42\n43\n44\n45\n46\n47\n48\n49\n50\n51\n52\n53\n54\n55\n56\n57\n58\n59\n60\n61\n62\n63\n64\n65\n66\n67\n68\n69\n70\n71\n72\n73\n74\n75\n76\n77\n78\n79\n80\n81\n82\n83\n84\n85\n86\n87\n88\n89\n90\n91\n92\n93\n94\n95\n96\n97\n98\n99\n100\n101\n102\n103\n104\n105\n106\n107\n108\n109\n110\n111\n112\n113\n114\n115\n116\n117\n118\n119\n120"}}, {"seq": 2, "kind": "done", "payload": {}}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/publish" method GET with 404 {"error": {"code": "NO_PUBLISH", "message": "none"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions" method GET with 200 {"data": []}
+  tap "tab-code"
+  clock data
+  tap "new-code-session"
+  clock settle
+  type "composer" "숫자"
+  tap "composer-send"
+  clock data
+  tap "composer-attach"
+  clock +1000
+  clock data
+  clock settle
+  expect layout "code-line-live-2" bottom <= layout "code-transcript" bottom within 24
+  tap "code-attach-close"
+  clock +1
+  clock data
+  clock +1000
+  clock data
+  clock settle
+  expect tree has "code-session-s1"
+  expect layout "code-line-m2" bottom <= layout "code-transcript" bottom within 24
+
+test "PLAN_REQUIRED shows its message on the Code plugins page without a retry"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  tap "tab-code"
+  clock data
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/plugins" method GET with 403 {"error": {"code": "PLAN_REQUIRED", "message": "x"}}
+  tap "connect-code"
+  clock settle
+  clock data
+  expect text "code-plugins-plan-title" == "Code는 Pro 전용이에요"
+  expect text "code-plugins-plan-body" == "업그레이드하면 쓸 수 있어요"
+  expect tree missing "code-plugins-retry"
+  tap "code-plugins-plan-action"
+  clock settle
+  expect tree has "title-my-plan"
+
+test "CODE_UNAVAILABLE shows its message on the Code plugins page without a retry"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  tap "tab-code"
+  clock data
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/plugins" method GET with 403 {"error": {"code": "CODE_UNAVAILABLE", "message": "x"}}
+  tap "connect-code"
+  clock settle
+  clock data
+  expect text "code-plugins-error-text" == "지금은 쓸 수 없어요"
+  expect tree missing "code-plugins-retry"
+
+test "another plugin failure keeps the retry on the Code plugins page"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  tap "tab-code"
+  clock data
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/plugins" method GET with 500 {"error": {"code": "INTERNAL", "message": "x"}}
+  tap "connect-code"
+  clock settle
+  clock data
+  expect tree has "code-plugins-retry"
+
+test "the sheet of a plugin to enable carries the action"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  tap "tab-code"
+  clock data
+  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "planRequired": false, "items": [{"id": "a", "name": "A", "description": "d", "kind": "tools", "installed": true, "enabled": false, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}, {"id": "b", "name": "B", "description": "d", "kind": "skill", "installed": false, "enabled": false, "ready": false, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}]}
+  answer source codePluginEnable with {"ok": true, "error": ""}
+  tap "connect-code"
+  clock settle
+  clock data
+  tap "plugin-a-row"
+  clock settle
+  tap "plugin-a-sheet-enable"
+  clock data
+  expect sent codePluginEnable times == 1
+
+test "the sheet of a plugin to install carries the action"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  tap "tab-code"
+  clock data
+  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "planRequired": false, "items": [{"id": "a", "name": "A", "description": "d", "kind": "tools", "installed": true, "enabled": false, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}, {"id": "b", "name": "B", "description": "d", "kind": "skill", "installed": false, "enabled": false, "ready": false, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}]}
+  answer source codePluginInstall with {"ok": true, "error": ""}
+  tap "connect-code"
+  clock settle
+  clock data
+  tap "plugin-b-row"
+  clock settle
+  tap "plugin-b-sheet-install"
+  clock data
+  expect sent codePluginInstall times == 1
+
+test "the GitHub sheet of an account that is not connected connects it"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  tap "tab-code"
+  clock data
+  answer source githubIntegration with {"loaded": true, "enabled": true, "connected": false, "accountLogin": "", "userAuthorized": false, "userLogin": "", "error": ""}
+  answer source githubInstall with {"ok": false, "error": "x", "configured": true, "needsInstall": false}
+  tap "connect-code"
+  clock settle
+  clock data
+  tap "code-github-row"
+  clock settle
+  tap "code-github-sheet-connect"
+  clock data
+  expect text "code-github-connect-error" == "x"
+
+test "the GitHub tile of the Code page in the light look"
+  prefer prefers-color-scheme light
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  tap "tab-code"
+  clock data
+  answer source githubIntegration with {"loaded": true, "enabled": true, "connected": false, "accountLogin": "", "userAuthorized": false, "userLogin": "", "error": ""}
+  answer source githubInstall with {"ok": false, "error": "x", "configured": true, "needsInstall": false}
+  tap "connect-code"
+  clock settle
+  clock data
+  expect tree has "code-github-tile-logo-black"
+
+test "the GitHub tile of the Code page in the dark look"
+  prefer prefers-color-scheme dark
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  tap "tab-code"
+  clock data
+  answer source githubIntegration with {"loaded": true, "enabled": true, "connected": false, "accountLogin": "", "userAuthorized": false, "userLogin": "", "error": ""}
+  answer source githubInstall with {"ok": false, "error": "x", "configured": true, "needsInstall": false}
+  tap "connect-code"
+  clock settle
+  clock data
+  expect tree has "code-github-tile-logo-white"
+
+test "taking off a refused HEIC file drops its picked copy"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  at "/code/new"
+  clock data
+  tap "composer-attach"
+  clock settle
+  tap "code-attach-file"
+  pick "code-attach-file-input" "fixtures/IMG_0412.HEIC"
+  clock settle
+  clock data
+  expect text "code-staged-IMG_0412.HEIC" == "IMG_0412.HEIC"
+  expect text "code-staged-error-IMG_0412.HEIC" == "IMG_0412.HEIC: HEIC 사⁠진⁠은 '⁠사⁠진⁠'⁠에⁠서 골⁠라 주⁠세⁠요⁠."
+  expect sent codeUpload times == 0
+  tap "code-unstage-IMG_0412.HEIC"
+  clock data
+  expect sent codeDropFile times == 1
+  expect tree missing "code-staged-IMG_0412.HEIC"
+
+test "taking off the file being read leaves its copy until the reading ends"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/attachments" method POST with 201 {"data": {"id": "att-1", "name": "hello.txt", "mediaType": "text/plain", "kind": "text", "sizeBytes": 17, "createdAt": "2026-12-16T00:00:00Z"}} after 8000
+  answer source codeScanProgress with {"id": "", "running": false, "page": 0, "total": 0}
+  answer source codeCancel with {"ok": true}
+  at "/code/new"
+  clock data
+  tap "composer-attach"
+  clock +1000
+  tap "code-attach-file"
+  pick "code-attach-file-input" "fixtures/hello.txt"
+  clock +1000
+  clock data
+  tap "composer-attach"
+  clock +1000
+  tap "code-attach-file"
+  pick "code-attach-file-input" "fixtures/numbers.txt"
+  clock +1000
+  clock data
+  tap "code-unstage-hello.txt"
+  expect sent codeCancel times == 1
+  expect sent codeDropFile times == 0
+
+test "the Code page GitHub sheet after a failed read offers no connect"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source githubIntegration with {"loaded": true, "enabled": true, "connected": false, "accountLogin": "", "userAuthorized": false, "userLogin": "", "error": "GitHub 상태를 불러오지 못했어요."}
+  at "/code/plugins"
+  clock data
+  clock settle
+  expect tree has "code-github-error"
+  expect tree has "code-github-sheet-retry"
+  expect tree missing "code-github-sheet-connect"
+
+test "with the server's address the Code consent's link leaves the sheet open"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/legal" method GET with 200 {"data": {"version": "1.4", "effectiveOn": "2027-03-01", "documents": {"termsOfService": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/terms/1.4"}, "privacyPolicy": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/privacy/1.4"}, "privacyConsent": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/privacy-consent/1.4"}, "marketingConsent": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/marketing-consent/1.4"}, "paidTerms": {"version": "1.3", "effectiveOn": "2027-01-20", "url": "https://push.devcyjoon.tech/paid-terms/1.3"}}, "previous": null}}
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
+  answer source codeConsents with {"off": true}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
+  at "/code/s1"
+  clock data
+  clock +1
+  expect open "code-consent-dialog"
+  tap "consent-detail"
+  clock data
+  clock +400
+  expect tree missing "terms-document"
+  expect open "code-consent-dialog"
+
+test "a send the server refuses because Code is off shows one line and keeps the text"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST with 403 {"error": {"code": "CODE_UNAVAILABLE", "message": "no"}}
+  at "/code/new"
+  clock data
+  type "composer" "안녕"
+  tap "composer-send"
+  clock data
+  expect text "code-session-error" == "지금은 Code를 쓸 수 없어요."
+  expect text "composer" == "안녕"
+
+test "no step text of the server shows after a stop: status"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "t", "status": "idle", "messages": [], "events": []}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 200
+    event {"type": "token", "text": "abc", "seq": 1}
+    event {"type": "status", "phase": "plugins", "seq": 2} after 300
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/cancel" method POST with 200 {"data": {"id": "s1", "status": "idle", "outcome": "cancelled"}}
+  at "/code/s1"
+  clock data
+  type "composer" "멈춰"
+  tap "composer-send"
+  clock data
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "t", "status": "idle", "outcome": "cancelled", "messages": [{"id": "m1", "role": "user", "body": "q"}], "events": [{"seq": 1, "kind": "token", "payload": {"type": "token", "text": "abc", "seq": 1, "at": "2026-12-13T00:00:01Z"}}, {"seq": 2, "kind": "cancelled", "payload": {"type": "cancelled", "reason": "client", "seq": 3, "at": "2026-12-13T00:00:03Z"}}]}}
+  tap "composer-stop"
+  clock data
+  clock +500
+  clock data
+  expect tree missing "code-status"
+  expect text "code-stopped" == "중지했어요"
+
+test "no step text of the server shows after a stop: tool"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "t", "status": "idle", "messages": [], "events": []}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 200
+    event {"type": "token", "text": "abc", "seq": 1}
+    event {"type": "tool", "name": "Bash", "seq": 2} after 300
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/cancel" method POST with 200 {"data": {"id": "s1", "status": "idle", "outcome": "cancelled"}}
+  at "/code/s1"
+  clock data
+  type "composer" "멈춰"
+  tap "composer-send"
+  clock data
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "t", "status": "idle", "outcome": "cancelled", "messages": [{"id": "m1", "role": "user", "body": "q"}], "events": [{"seq": 1, "kind": "token", "payload": {"type": "token", "text": "abc", "seq": 1, "at": "2026-12-13T00:00:01Z"}}, {"seq": 2, "kind": "cancelled", "payload": {"type": "cancelled", "reason": "client", "seq": 3, "at": "2026-12-13T00:00:03Z"}}]}}
+  tap "composer-stop"
+  clock data
+  clock +500
+  clock data
+  expect tree missing "code-status"
+  expect text "code-stopped" == "중지했어요"
+
+test "a refused stop goes on as before"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "t", "status": "idle", "messages": [], "events": []}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 200
+    event {"type": "token", "text": "abc", "seq": 1}
+    event {"type": "status", "phase": "plugins", "seq": 2} after 300
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/cancel" method POST with 500 {"error": {"code": "X", "message": "x"}}
+  at "/code/s1"
+  clock data
+  type "composer" "멈춰"
+  tap "composer-send"
+  clock data
+  tap "composer-stop"
+  clock data
+  clock +500
+  clock data
+  expect tree missing "code-stopped"
+  expect tree has "composer-stop"
+
+test "a stop before any answer says so"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "t", "status": "idle", "messages": [], "events": []}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 200
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/cancel" method POST with 200 {"data": {"id": "s1", "status": "idle", "outcome": "cancelled"}}
+  at "/code/s1"
+  clock data
+  type "composer" "멈춰"
+  tap "composer-send"
+  clock data
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "t", "status": "idle", "outcome": "cancelled", "messages": [{"id": "m1", "role": "user", "body": "q"}], "events": [{"seq": 1, "kind": "cancelled", "payload": {"type": "cancelled", "reason": "client", "seq": 3, "at": "2026-12-13T00:00:03Z"}}]}}
+  tap "composer-stop"
+  clock data
+  clock +500
+  clock data
+  expect text "code-stopped" == "중지했어요"
+
+test "a stop in the middle of an answer keeps it and says so"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "t", "status": "idle", "messages": [], "events": []}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 200
+    event {"type": "token", "text": "abc", "seq": 1}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/cancel" method POST with 200 {"data": {"id": "s1", "status": "idle", "outcome": "cancelled"}}
+  at "/code/s1"
+  clock data
+  type "composer" "멈춰"
+  tap "composer-send"
+  clock data
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "t", "status": "idle", "outcome": "cancelled", "messages": [{"id": "m1", "role": "user", "body": "q"}], "events": [{"seq": 1, "kind": "token", "payload": {"type": "token", "text": "abc", "seq": 1, "at": "2026-12-13T00:00:01Z"}}, {"seq": 2, "kind": "cancelled", "payload": {"type": "cancelled", "reason": "client", "seq": 3, "at": "2026-12-13T00:00:03Z"}}]}}
+  tap "composer-stop"
+  clock data
+  clock +500
+  clock data
+  expect text "code-line-live-2" == "abc"
+  expect text "code-stopped" == "중지했어요"
+
+test "the next message takes the stop line away"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "t", "status": "idle", "messages": [], "events": []}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 200
+    event {"type": "token", "text": "abc", "seq": 1}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/cancel" method POST with 200 {"data": {"id": "s1", "status": "idle", "outcome": "cancelled"}}
+  at "/code/s1"
+  clock data
+  type "composer" "멈춰"
+  tap "composer-send"
+  clock data
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "t", "status": "idle", "outcome": "cancelled", "messages": [{"id": "m1", "role": "user", "body": "q"}], "events": [{"seq": 1, "kind": "token", "payload": {"type": "token", "text": "abc", "seq": 1, "at": "2026-12-13T00:00:01Z"}}, {"seq": 2, "kind": "cancelled", "payload": {"type": "cancelled", "reason": "client", "seq": 3, "at": "2026-12-13T00:00:03Z"}}]}}
+  tap "composer-stop"
+  clock data
+  clock +500
+  clock data
+  expect text "code-stopped" == "중지했어요"
+  type "composer" "다시"
+  tap "composer-send"
+  clock data
+  expect tree missing "code-stopped"
+
+test "a stopped session still says so when opened again"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "t", "status": "idle", "outcome": "cancelled", "messages": [], "events": []}}
+  at "/code/s1"
+  clock data
+  expect text "code-stopped" == "중지했어요"
+  expect tree missing "code-status"
+
+test "a stop before the new session exists says it is stopping until the run ends"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST with 200 {"data": {"id": "s1", "title": "t", "status": "running"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/cancel" method POST with 200 {"data": {"id": "s1", "status": "idle", "outcome": "cancelled"}}
+  at "/code/new"
+  clock data
+  type "composer" "q"
+  hold fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST
+  tap "composer-send"
+  clock settle
+  tap "composer-stop"
+  clock +500
+  expect text "code-status" == "중지하는 중"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "t", "status": "idle", "outcome": "cancelled", "messages": [{"id": "m1", "role": "user", "body": "q"}], "events": [{"seq": 1, "kind": "cancelled", "payload": {"type": "cancelled", "reason": "client", "seq": 3, "at": "2026-12-13T00:00:03Z"}}]}}
+  release fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST
+  clock data
+  clock +500
+  clock data
+  expect tree missing "code-status"
+  expect text "code-stopped" == "중지했어요"

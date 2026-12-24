@@ -17,7 +17,7 @@ use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::{ApiFailure, ErrorKind};
 use crate::shared::api::session::session_of;
 use crate::shared::infra::constants::INVITE_SECRET;
-use crate::shared::infra::secret::{kept, Sessions};
+use crate::shared::infra::secret::{forget_terms_seen, kept, Sessions};
 
 #[derive(Debug, Default)]
 pub struct Entry {
@@ -29,6 +29,14 @@ pub struct Entry {
 }
 
 impl Entry {
+    pub fn agree_to(&mut self, version: &str) {
+        self.terms_version = version.into();
+    }
+
+    pub fn agreed_version(&self) -> &str {
+        &self.terms_version
+    }
+
     fn sync(&mut self, sessions: &Sessions) -> &mut Entry {
         if self.sign_in != sessions.sign_in() {
             *self = Entry {
@@ -222,6 +230,7 @@ impl Flow for AccessFlow {
                 Some(Err(failure)) => {
                     if let Some(next) = signed_out_on_unauthorized(&failure) {
                         app.user_id.clear();
+                        forget_terms_seen(store);
                         self.0 = AccessStep::ClearCache(next);
                         return Next::Need(crate::app::cache::clear());
                     }
@@ -250,6 +259,7 @@ impl Flow for AccessFlow {
                 Some(Err(failure)) => {
                     if let Some(next) = signed_out_on_unauthorized(&failure) {
                         app.user_id.clear();
+                        forget_terms_seen(store);
                         self.0 = AccessStep::ClearCache(next);
                         return Next::Need(crate::app::cache::clear());
                     }
@@ -345,6 +355,19 @@ impl Flow for LinkPhone {
     }
 }
 
+#[derive(Debug)]
+pub struct AgreeTermsEarly(pub AgreeTerms);
+
+impl Flow for AgreeTermsEarly {
+    fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Next {
+        if matches!(got, Got::Start) {
+            return put_terms_early(&self.0.version);
+        }
+        self.0.step(app, store, now, got)
+    }
+}
+
+#[derive(Debug)]
 pub struct AgreeTerms {
     pub marketing: bool,
     pub version: String,
@@ -364,6 +387,7 @@ impl Flow for AgreeTerms {
             got => match data_of(got) {
                 Ok(_) => {
                     app.gate.clear_terms();
+                    app.auth.entry.agree_to(&self.version);
                     Next::Done(Reply::Agreed {
                         ok: true,
                         message: String::new(),

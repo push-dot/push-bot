@@ -11,21 +11,22 @@ use crate::app::App;
 use crate::features::auth::failed as data_failed;
 use crate::features::chat::{inline_lines, line_shape};
 use crate::features::code::api::{
-    files as read_files, get_consents, get_files, get_plugins, get_publish, get_sessions, plugin as read_plugin, plugins as read_plugins, post_plugin_action,
-    publish as read_publish, ActionWire, AttachmentWire, PublishWire,
+    code_limits, files as read_files, get_code_limits, get_consents, get_files, get_plugins, get_publish, get_sessions, plugin as read_plugin,
+    plugins as read_plugins, post_plugin_action, publish as read_publish, ActionWire, AttachmentWire, PublishWire,
 };
 use crate::features::code::constants::{
     FILES_EMPTY, FILES_GITHUB_EMPTY, NO_PUBLISH, PLUGINS_FAILED, PLUGIN_ACTION_FAILED, PLUGIN_MISSING, PUBLISH_LOAD_FAILED,
 };
+use crate::features::code::utils::{block_shape, retry_ms, row_shape};
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::contract::read::{transfer_notice, TransferNotice};
 use crate::shared::api::errors::{failure_text, ApiFailure};
 use crate::shared::utils::catalog::catalog_text;
 pub use session::Desk;
 use session::{list_view_counted, ActionDecision, DeleteSession, PublishAction, Retry, Send, Stop, Thread};
-pub use upload::Upload;
+pub use upload::{CancelReading, DropPicked, ReadingProgress, Upload};
 
-pub const SOURCES: [&str; 23] = [
+pub const SOURCES: [&str; 28] = [
     "codePlugins",
     "codePluginInstall",
     "codePluginEnable",
@@ -34,6 +35,8 @@ pub const SOURCES: [&str; 23] = [
     "codeSessions",
     "codeConsents",
     "codeModels",
+    "codeLimits",
+    "codeFlag",
     "codeThread",
     "codeSend",
     "codeStop",
@@ -45,6 +48,9 @@ pub const SOURCES: [&str; 23] = [
     "codeActionDiscard",
     "codeRetrySession",
     "codeUpload",
+    "codeScanProgress",
+    "codeCancel",
+    "codeDropFile",
     "codeDraft",
     "codeSaveDraft",
     "codeClearDraft",
@@ -80,12 +86,30 @@ fn plugin_shape(plugin: crate::features::code::api::PluginWire) -> shapes::CodeP
 }
 
 fn plugins_view(language: &str, got: Fetched) -> Result<Value, ApiFailure> {
+    let mut unavailable = false;
+    let mut plan_required = false;
     let (items, error) = match got {
         Ok(Some(body)) => (read_plugins(&body).into_iter().map(plugin_shape).collect(), String::new()),
         Ok(None) => (Vec::new(), String::new()),
-        Err(failure) => (Vec::new(), failure_text(language, &failure, PLUGINS_FAILED)),
+        Err(failure) => {
+            plan_required = failure.code == "PLAN_REQUIRED";
+            unavailable = plan_required || failure.code == "CODE_UNAVAILABLE";
+            let fallback = if failure.code == "CODE_UNAVAILABLE" {
+                "code.unavailable"
+            } else {
+                PLUGINS_FAILED
+            };
+            (Vec::new(), failure_text(language, &failure, fallback))
+        }
     };
-    Ok(shapes::CodePlugins { loaded: true, items, error }.to_value())
+    Ok(shapes::CodePlugins {
+        loaded: true,
+        items,
+        error,
+        unavailable,
+        plan_required,
+    }
+    .to_value())
 }
 
 fn files_view(language: &str, body: Fetched) -> Result<Value, ApiFailure> {
@@ -317,6 +341,19 @@ fn attachment_files(ids: &[String], names: Vec<String>, kinds: Vec<String>, size
         .collect()
 }
 
+fn code_limits_value(language: &str, zone: crate::shared::utils::time::Zone, now: f64, got: Fetched) -> Result<Value, ApiFailure> {
+    let body = got?.unwrap_or_default();
+    let wire = code_limits(&body);
+    let blocked = wire.blocked.as_ref().map(|blocked| block_shape(language, now, zone, blocked));
+    Ok(shapes::CodeLimits {
+        limits: wire.limits.iter().map(|row| row_shape(language, now, zone, row)).collect(),
+        blocked,
+        purchased_credits: wire.purchased_micro_credits,
+        retry_ms: retry_ms(&wire.blocked, now, zone),
+    }
+    .to_value())
+}
+
 pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> Option<Result<Start, DataError>> {
     if let Some(flow) = crate::app::drafts::start(source, args) {
         return Some(Ok(Start::Flow(flow)));
@@ -336,6 +373,21 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
             Ok(shapes::CodeConsent { off }.to_value())
         })),
         "codeModels" => Some(Ok(Start::Now(crate::features::code::utils::shapes().to_value()))),
+        "codeLimits" => {
+            let at = args.first().and_then(Value::as_number).unwrap_or_default();
+            flow(Steps::new(vec![get_code_limits()], move |app, store, now, mut got| {
+                let zone = app.time_zone(store);
+                code_limits_value(&app.language, zone, now.max(at), got.remove(0))
+            }))
+        }
+        "codeFlag" => flow(Steps::new(vec![get_code_limits()], |_, _, _, mut got| {
+            let body = got.remove(0)?.unwrap_or_default();
+            Ok(shapes::CodeFlag {
+                known: true,
+                enabled: body.get("codeEnabled").and_then(serde_json::Value::as_bool) != Some(false),
+            }
+            .to_value())
+        })),
         "codeThread" => owned(Thread::new(&id)),
         "codeSend" => {
             let ids = text_list(args, 3);
@@ -357,14 +409,13 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
         "codeRetrySession" => owned(Retry::new(&id)),
         "codeUpload" => {
             let boundary = format!("----pushbot{}", app.auth.key(store));
-            owned(Upload::new(
-                &id,
-                &text_at(1),
-                &text_at(2),
-                args.get(3).and_then(Value::as_number).unwrap_or_default(),
-                boundary,
-            ))
+            let size = args.get(3).and_then(Value::as_number).unwrap_or_default();
+            let upload = Upload::new(&id, &text_at(1), &text_at(2), size, boundary).reading(&text_at(4));
+            owned(DropPicked::after(upload))
         }
+        "codeScanProgress" => flow(ReadingProgress { id }),
+        "codeCancel" => flow(CancelReading { id }),
+        "codeDropFile" => flow(DropPicked::only(&id)),
         _ => None,
     }
 }

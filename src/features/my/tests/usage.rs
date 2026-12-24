@@ -130,3 +130,20 @@ fn a_period_amount_below_one_credit_still_has_usage() {
     assert!(!summary.has_usage);
     assert!(summary.buckets.is_empty());
 }
+
+#[test]
+fn the_browser_row_has_its_own_name_and_no_token_counts() {
+    for (language, name) in [("ko", "브라우저"), ("en", "Browser")] {
+        let mut world = World::new(&[], |_request| {
+            let model = json!({"model": "browser", "inputTokens": 0, "outputTokens": 0, "settledMicroCredits": 6_000});
+            let bucket = json!({"start": "2026-12-01T00:00:00Z", "models": [model], "settledMicroCredits": 6_000, "writeOffMicroCredits": 0, "totalMicroCredits": 6_000});
+            Some(reply(200, json!({ "data": { "buckets": [bucket] } })))
+        });
+        world.now = NOW;
+        world.app.language = language.into();
+        let value = answer(run(&mut world, "meUsage", &[Value::str("month"), Value::str("Asia/Seoul")]));
+        let summary = crate::shapes::MyUsageSummary::from_value(&value).expect("a usage summary");
+        assert_eq!(summary.models[0].model, name);
+        assert!(summary.models[0].input_tokens.is_empty() && summary.models[0].output_tokens.is_empty());
+    }
+}

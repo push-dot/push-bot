@@ -1,4 +1,6 @@
 pub const DOCUMENTS_JSON: &str = include_str!("./documents.json");
+pub const NEWER_DOCUMENTS_JSON: &str = include_str!("./documents-1.4.json");
+pub const NEWER_VERSION: &str = "1.4";
 pub const LICENSES_JSON: &str = include_str!("./licenses.json");
 pub const DEFAULT_KIND: &str = "termsOfService";
 pub const OPERATOR_JSON: &str = include_str!("./operator.json");

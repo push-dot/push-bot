@@ -1,6 +1,6 @@
 use h3, b1, c1, c2 from "../../../theme/tokens.contract"
-use PickRow, PickView, Mentioned from "./shapes.contract"
-use Uploaded from "../../files/index.contract"
+use PickRow, PickView, Mentioned, Done from "./shapes.contract"
+use Uploaded, ScanProgress from "../../files/index.contract"
 use SheetBody from "../../../shared/components/sheet_body.contract"
 
 fn addLabel(n: number): string = t("chat.pick.addCount", n=n)
@@ -53,6 +53,9 @@ component MaterialPickSheet
   resource lists = chatPickList(botId) as shape PickView else empty()
   mutation added as shape Mentioned then afterAdd
   mutation attached as shape Uploaded then afterAttach
+  mutation cancelledScan as shape Done
+  state attaching = false
+  resource scan = scanProgress() when attaching as shape ScanProgress else empty()
   derive rows = lists.sections.map(s => s.rows).flat()
   derive titles = rows.filter(r => picks.includes(r.id)).map(r => r.title).join(", ")
   derive canGo = not pending(added) and (pasting ? text.trim() != "" : picks.length > 0)
@@ -73,20 +76,24 @@ component MaterialPickSheet
   action picked(files: Picked[])
     match files.at(0)
       case some(f)
+        attaching = true
         send attached = chatAttach(botId, f.path, f.name, f.type, f.size)
       case none
         text = text
   action afterAttach
+    attaching = false
     match attached
       case some(u)
         if u.ok
           back()
-        else
+        else if u.errorTitle != "" or u.errorBody != ""
           alertTitle = u.errorTitle
           alertBody = u.errorBody
           showModal(`pick-alert-${botId}`)
       case none
         text = text
+  action cancelAttach
+    send cancelledScan = cancelScan(scan.id)
   view
     SheetBody(title=t("chat.pick.title"), description="", titleId="pick-title", testId="pick-sheet", gap=12, page=true, scrollBody=false, scrollTitle=true, closeId="pick-close", close=back, actionLabel=(pasting ? t("chat.pick.insert") : addLabel(picks.length)), action=go, actionId="pick-go", actionDisabled=(not canGo), secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="mono")
       if pasting
@@ -109,6 +116,14 @@ component MaterialPickSheet
             PickNavRow(label=t("chat.pick.fromFile"), go=pickFile, disabled=pending(attached), id="attach-file")
             text t("upload.residentNumberNotice") class=c2 color="push.t3" padding="0 20px" testId="attach-file-notice"
             PickNavRow(label=t("chat.pick.pasteLink"), go=paste, disabled=false, id="pick-paste")
+      if scan.running
+        row padding="8px 20px" align-items="center" gap=8 testId="attach-scan-progress"
+          if scan.total > 0
+            text t("files.scan.progress", page=scan.page, total=scan.total) class=c1 flex=1 testId="attach-scan-progress-text"
+          else
+            text t("materials.uploading") class=c1 flex=1
+          button press=cancelAttach testId="attach-scan-cancel"
+            text t("common.cancel") class=c1
       input type="file" id="attach-input" change=picked display="none" aria-label=t("chat.pick.fileAria") testId="attach-input"
       dialog id=`pick-alert-${botId}` role="alertdialog" aria-label=alertTitle
         text alertBody testId="pick-alert-body"

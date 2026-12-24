@@ -1047,11 +1047,18 @@ impl Flow for UsageSummaryFlow {
                             .collect(),
                         models: models
                             .iter()
-                            .map(|m| shapes::MyUsageModel {
-                                model: m.model.clone(),
-                                credits_text: credits_text_in(&app.language, m.settled_micro_credits),
-                                input_tokens: usage_tokens_text(m.input_tokens),
-                                output_tokens: usage_tokens_text(m.output_tokens),
+                            .map(|m| {
+                                let browser = m.model == "browser";
+                                shapes::MyUsageModel {
+                                    model: if browser {
+                                        catalog_text(&app.language, "usage.browser", &[])
+                                    } else {
+                                        m.model.clone()
+                                    },
+                                    credits_text: credits_text_in(&app.language, m.settled_micro_credits),
+                                    input_tokens: if browser { String::new() } else { usage_tokens_text(m.input_tokens) },
+                                    output_tokens: if browser { String::new() } else { usage_tokens_text(m.output_tokens) },
+                                }
                             })
                             .collect(),
                     }

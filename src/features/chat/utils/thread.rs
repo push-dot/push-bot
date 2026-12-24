@@ -8,7 +8,8 @@ use super::answer::{credit_refusal, usage_exhausted, CreditRefusal};
 use super::bot_text::{keep_block_words, plain_line, plain_of, split_bot_text, Block, Line};
 use crate::features::a2ui::{surface_view, CardInput, ModelEdit, SurfaceView, ViewInput};
 use crate::features::chat::constants::{
-    MS_PER_SECOND, NEEDS_PERSON, STREAM_LOST, UNREADABLE_SOURCE, UPLOAD_FAILED, UPLOAD_QUOTA, UPLOAD_REJECTED, UPLOAD_TOO_LARGE,
+    MS_PER_SECOND, NEEDS_PERSON, STREAM_LOST, UNREADABLE_SOURCE, UPLOAD_FAILED, UPLOAD_NO_BODY, UPLOAD_PAGE_LIMIT, UPLOAD_QUOTA, UPLOAD_REJECTED,
+    UPLOAD_TOO_LARGE, UPLOAD_TOO_LONG,
 };
 use crate::features::chat::types::{
     Attachment, Awaiting, ChatItem, ChatState, EvidenceAnswer, EvidenceDraftCard, HandoverView, Link, Run, RunNotice, ServerError, ToolActionCard,
@@ -65,6 +66,7 @@ fn error_text_of(language: &str, code: &str) -> Option<String> {
         "SAMPLE_POSTING" => catalog_text(language, "chat.error.samplePosting", &[]),
         READ_OFF_CODE => catalog_text(language, "chat.error.readOff", &[]),
         UPLOAD_FAILED => catalog_text(language, "chat.error.uploadFailed", &[]),
+        UPLOAD_NO_BODY => catalog_text(language, "chat.error.uploadNoBody", &[]),
         UNREADABLE_SOURCE => catalog_text(language, "chat.unread.unreadableSource", &[]),
         UPLOAD_REJECTED => catalog_text(language, "chat.error.uploadRejected", &[]),
         UPLOAD_TOO_LARGE => catalog_text(language, "chat.error.uploadTooLarge", &[]),
@@ -486,8 +488,17 @@ pub fn error_text(language: &str, code: &str, details: Option<&Json>) -> String 
         UPLOAD_QUOTA => storage_quota_text(language, details)
             .map(|body| catalog_text(language, "chat.error.storageFull", &[("body", &body)]))
             .unwrap_or_else(|| error_text_of(language, code).unwrap_or_else(|| default_error(language))),
+        UPLOAD_PAGE_LIMIT => {
+            let count = details.and_then(|d| d.get("count")).and_then(Json::as_u64).unwrap_or_default().to_string();
+            scan_refusal(language, &catalog_text(language, "files.scan.pageLimit", &[("count", &count)]))
+        }
+        UPLOAD_TOO_LONG => scan_refusal(language, &catalog_text(language, "files.scan.tooLong", &[])),
         _ => error_text_of(language, code).unwrap_or_else(|| default_error(language)),
     }
+}
+
+fn scan_refusal(language: &str, body: &str) -> String {
+    format!("{}. {body}", catalog_text(language, "files.rejected.title", &[]))
 }
 
 fn error_row_text(language: &str, error: &ServerError) -> String {
@@ -789,7 +800,16 @@ fn elapsed_of(s: &ChatState, now: f64) -> f64 {
 }
 
 fn failed_item(item: &ChatItem) -> bool {
-    const UNCOUNTED: [&str; 5] = [UPLOAD_FAILED, UPLOAD_REJECTED, UPLOAD_TOO_LARGE, UPLOAD_QUOTA, QUEUE_BUSY];
+    const UNCOUNTED: [&str; 8] = [
+        UPLOAD_FAILED,
+        UPLOAD_NO_BODY,
+        UPLOAD_REJECTED,
+        UPLOAD_TOO_LARGE,
+        UPLOAD_QUOTA,
+        UPLOAD_PAGE_LIMIT,
+        UPLOAD_TOO_LONG,
+        QUEUE_BUSY,
+    ];
     match item {
         ChatItem::Error { error, .. } => !UNCOUNTED.contains(&error.code.as_str()),
         ChatItem::Tool(tool) => tool.state == ToolState::Err && tool.error.as_deref().is_some_and(|e| !e.is_empty()),

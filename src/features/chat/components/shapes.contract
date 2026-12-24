@@ -150,6 +150,11 @@ shape ChatView
   lastByteAt: number
   byteSeq: number
   eventSeq: number
+  notice: string
+  noticeSeq: number
+  returned: string
+  returnedSeq: number
+  stoppedUnsent: bool
 
 shape OlderView
   rows: ChatRow[]
