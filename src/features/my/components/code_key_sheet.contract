@@ -1,0 +1,91 @@
+use b1, b2, c1 from "../../../theme/tokens.contract"
+use SheetBody from "../../../shared/components/sheet_body.contract"
+use SecureField from "../../../shared/components/secure_field.contract"
+use ConsentBody from "../../../shared/components/consent_body.contract"
+use keepWords from "../../../shared/components/text.contract"
+use CodeKeys, CodeKeyRow, CodeKeySaved from "../../../shared/components/code_keys.contract"
+
+shape CodeKeyPage
+  visibilityState: string
+
+fn isCodeCompany(company: string): bool = ["ANTHROPIC", "OPENAI"].includes(company)
+
+fn codeCompanyName(company: string): string = company == "OPENAI" ? "OpenAI" : "Anthropic"
+fn keyRow(keys: CodeKeys, company: string): CodeKeyRow = match first(keys.rows.filter(r => r.company == company)) { case some(r) => r, case none => CodeKeyRow(company=company, name="", saved=false, consentRequired=true, consentCurrent=true, last4="", note="") }
+
+component MyCodeKeyScreen
+  props
+    company: string
+    back: action
+    swap: action
+  resource keys = codeKeys() as shape CodeKeys else empty()
+  resource page = exactPage() as shape CodeKeyPage
+  mutation sent as shape CodeKeySaved then afterSave
+  state key = ""
+  state error = ""
+  state agreeing = false
+  derive row = keyRow(keys, company)
+  derive ready = current(keys) and not failed(keys)
+  derive canSave = ready and keys.available and key.trim() != "" and not pending(sent)
+  task forget when page.visibilityState == "hidden"
+    after(1, clear)
+  task returned when page.visibilityState == "visible" key=page.visibilityState
+    after(1, clear)
+  task sendFailed when failed(sent)
+    after(1, showFailed)
+  action clear
+    key = ""
+    agreeing = false
+  action showFailed
+    error = t("codeKeys.save.failed")
+  action edit(v: string)
+    key = v
+    error = ""
+  action save
+    if canSave
+      if not row.consentRequired
+        send sent = codeKeySave(company, key)
+        key = ""
+      else if row.consentCurrent
+        agreeing = true
+      else
+        key = ""
+        error = t("connections.consentRequired")
+  action notNow
+    key = ""
+    agreeing = false
+    back()
+  action afterSave
+    match sent
+      case some(r)
+        key = ""
+        if r.ok
+          back()
+        else if r.terms
+          swap(path("termsUpdate"))
+        else if r.consent
+          error = t("codeKeys.save.failed")
+          refresh keys
+        else
+          error = r.error
+          refresh keys
+      case none
+        key = ""
+        error = t("codeKeys.save.failed")
+  view
+    SheetBody(title="", description="", titleId="code-key-title", testId="code-key-add", gap=12, page=true, scrollBody=false, scrollTitle=true, closeId="code-key-close", close=back, actionLabel=(agreeing ? "" : pending(sent) ? t("codeKeys.saving") : t("codeKeys.save")), action=save, actionId="code-key-save", actionDisabled=(not canSave), secondaryLabel=(agreeing ? t("connections.consent.notNow") : ""), secondary=notNow, secondaryId="code-key-not-now", secondaryDisabled=false, slimAction=false, actionTone="brand")
+      if agreeing
+        scroll flex=1 min-height=0 testId="code-key-consent"
+          column padding="8px 8px 24px" display="flex" flex-direction="column"
+            ConsentBody(title=t("codeKeys.add.title", company=codeCompanyName(company)), sections=[], note="")
+      else
+        scroll flex=1 min-height=0
+          column gap=8 padding-top=8 display="flex" flex-direction="column"
+            SecureField(label=t("codeKeys.field"), value=key, edit=edit, submit=save, secure=true, autofill="off", numeric=false, focus=true, testId="code-key-input")
+            text keepWords(t("codeKeys.hidden")) class=c1 color="push.t3" padding="0 16px" testId="code-key-hidden"
+        column gap=4 flex-shrink=0 display="flex" flex-direction="column" padding="0 8px"
+          text keepWords(t("codeKeys.cost", company=codeCompanyName(company))) class=c1 color="push.t2" testId="code-key-cost"
+          if keys.credits != ""
+            text keepWords(keys.credits) class=c1 color="push.t2" testId="code-key-credits"
+          if error != ""
+            text keepWords(error) class=c1 color="push.red" role="alert" testId="code-key-error"

@@ -1,10 +1,15 @@
-use exact_runner::Value;
+use exact_runner::{Store, Value};
 
+use crate::app::flow::{data_of, Flow, Got, Next, Reply};
 use crate::app::steps::Steps;
+use crate::app::App;
 use crate::features::code::api::{
-    code_keys, delete_code_key, get_code_keys, get_sessions, sessions_counted, CodeKeysWire, SessionWire, COMPANY_ANTHROPIC, COMPANY_OPENAI,
+    code_keys, delete_code_key, get_code_keys, get_sessions, put_code_key, sessions_counted, CodeKeysWire, SessionWire, COMPANY_ANTHROPIC, COMPANY_OPENAI,
 };
+use crate::features::code::utils::duration_text;
+use crate::features::my::consent_version_is_current;
 use crate::shapes::{self, ContractValue};
+use crate::shared::api::errors::ApiFailure;
 use crate::shared::utils::catalog::catalog_text;
 
 const COMPANIES: [(&str, &str, &str); 2] = [(COMPANY_ANTHROPIC, "Anthropic", "anthropic/"), (COMPANY_OPENAI, "OpenAI", "openai/")];
@@ -16,10 +21,13 @@ fn page(language: &str, wire: &CodeKeysWire) -> shapes::CodeKeys {
         .iter()
         .filter_map(|(company, name, _)| {
             let key = wire.keys.iter().find(|key| key.company == *company);
+            let offer = wire.companies.iter().find(|offer| offer.company == *company);
             (wire.available || key.is_some()).then(|| shapes::CodeKeyRow {
                 company: company.to_string(),
                 name: name.to_string(),
                 saved: key.is_some(),
+                consent_required: offer.is_none_or(|offer| offer.consent_required),
+                consent_current: offer.is_none_or(|offer| consent_version_is_current(&offer.consent_version)),
                 last4: key.map(|key| key.last4.clone()).unwrap_or_default(),
                 note: match key {
                     Some(key) if key.status == STATUS_REFUSED => catalog_text(language, "codeKeys.refused", &[]),
@@ -36,6 +44,10 @@ fn page(language: &str, wire: &CodeKeysWire) -> shapes::CodeKeys {
     };
     shapes::CodeKeys {
         shown: !rows.is_empty(),
+        available: wire.available,
+        credits: wire
+            .server_credits_per_30_min
+            .map_or_else(String::new, |n| catalog_text(language, "codeKeys.credits", &[("n", &format!("{n}"))])),
         blocked,
         rows,
     }
@@ -74,4 +86,79 @@ pub fn delete(language: &str, company: &str) -> Steps {
         .to_value();
         Ok(reply)
     })
+}
+
+fn company_name(company: &str) -> Option<&'static str> {
+    COMPANIES.iter().find(|(id, ..)| *id == company).map(|(_, name, _)| *name)
+}
+
+fn saved(ok: bool, error: String, terms: bool, consent: bool) -> Next {
+    Next::Done(Reply::Answer(Ok(shapes::CodeKeySaved { ok, error, terms, consent }.to_value())))
+}
+
+fn save_error(language: &str, now: f64, name: &str, failure: &ApiFailure) -> Next {
+    let text = |key: &str, values: &[(&str, &str)]| saved(false, catalog_text(language, key, values), false, false);
+    match failure.code.as_str() {
+        "CODE_KEY_INVALID" => text("codeKeys.save.invalid", &[("company", name)]),
+        "VALIDATION_ERROR" if failure.details.as_ref().and_then(|d| d.get("field")).and_then(|f| f.as_str()) == Some("key") => {
+            text("codeKeys.save.invalid", &[("company", name)])
+        }
+        "CODE_KEY_CHECK_FAILED" => text("codeKeys.save.unchecked", &[("company", name)]),
+        "CODE_KEY_NOT_ALLOWED" => text("codeKeys.save.blocked", &[("company", name)]),
+        "RATE_LIMITED" => match failure.details.as_ref().and_then(|d| d.get("retryAfterSec")).and_then(|s| s.as_f64()) {
+            Some(seconds) => text("codeKeys.save.tooMany", &[("time", &duration_text(language, now, now + seconds * 1000.0))]),
+            None => text("codeKeys.save.failed", &[]),
+        },
+        "CONSENT_REQUIRED" | "PLAN_REQUIRED" | "FEATURE_DISABLED" => text("codeKeys.unusable", &[]),
+        "TERMS_UPDATE_REQUIRED" => saved(false, String::new(), true, false),
+        "CONNECTION_CONSENT_REQUIRED" => saved(false, String::new(), false, true),
+        _ => text("codeKeys.save.failed", &[]),
+    }
+}
+
+pub struct Save {
+    company: String,
+    key: Option<String>,
+    sent: bool,
+}
+
+impl Save {
+    pub fn new(company: String, key: String) -> Save {
+        Save {
+            company,
+            key: Some(key.trim().to_string()).filter(|key| !key.is_empty()),
+            sent: false,
+        }
+    }
+}
+
+impl Flow for Save {
+    fn step(&mut self, app: &mut App, _store: &mut Store, now: f64, got: Got) -> Next {
+        let Some(name) = company_name(&self.company) else {
+            return saved(false, catalog_text(&app.language, "codeKeys.save.failed", &[]), false, false);
+        };
+        if let Some(key) = self.key.take() {
+            self.sent = true;
+            return put_code_key(&self.company, &key);
+        }
+        if !self.sent {
+            return saved(false, catalog_text(&app.language, "codeKeys.save.failed", &[]), false, false);
+        }
+        match data_of(got) {
+            Ok(_) => {
+                app.code_key_saved = true;
+                saved(true, String::new(), false, false)
+            }
+            Err(failure) => save_error(&app.language, now, name, &failure),
+        }
+    }
+}
+
+pub fn notice(app: &mut App) -> Value {
+    let text = if std::mem::take(&mut app.code_key_saved) {
+        catalog_text(&app.language, "codeKeys.saved", &[])
+    } else {
+        String::new()
+    };
+    shapes::CodeKeyNotice { text }.to_value()
 }

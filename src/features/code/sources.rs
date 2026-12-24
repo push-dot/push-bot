@@ -27,7 +27,7 @@ pub use session::Desk;
 use session::{list_view_counted, ActionDecision, DeleteSession, PublishAction, Retry, Send, Stop, Thread};
 pub use upload::{CancelReading, DropPicked, ReadingProgress, Upload};
 
-pub const SOURCES: [&str; 31] = [
+pub const SOURCES: [&str; 33] = [
     "codePlugins",
     "codePluginInstall",
     "codePluginEnable",
@@ -59,6 +59,8 @@ pub const SOURCES: [&str; 31] = [
     "codeKeys",
     "codeKeyRuns",
     "codeKeyDelete",
+    "codeKeySave",
+    "codeKeyNotice",
 ];
 
 fn text(args: &[Value]) -> String {
@@ -395,6 +397,8 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
         "codeKeys" => flow(keys::list()),
         "codeKeyRuns" => flow(keys::runs(id)),
         "codeKeyDelete" => flow(keys::delete(&app.language, &id)),
+        "codeKeySave" => flow(keys::Save::new(id, text_at(1))),
+        "codeKeyNotice" => Some(Ok(Start::Now(keys::notice(app)))),
         "codeThread" => owned(Thread::new(&id)),
         "codeSend" => {
             let ids = text_list(args, 3);

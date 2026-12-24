@@ -67,6 +67,7 @@ pub struct App {
     pub notion_importing: Vec<(String, f64)>,
     pub connection_grant: Option<ConnectionGrant>,
     pub connection_grant_seq: u64,
+    pub code_key_saved: bool,
     pub ai_transfer_off_at: f64,
     pub logs: Vec<String>,
 }
@@ -94,6 +95,7 @@ impl App {
             notion_importing: Vec::new(),
             connection_grant: None,
             connection_grant_seq: 0,
+            code_key_saved: false,
             ai_transfer_off_at: 0.0,
             logs: Vec::new(),
         }

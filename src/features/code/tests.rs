@@ -953,3 +953,101 @@ fn deleting_a_key_names_the_company_and_says_when_it_failed() {
         assert_eq!(world.paths(), ["DELETE /me/code-keys/OPENAI"]);
     }
 }
+
+const MADE_UP_KEY: &str = "sk-test-aaaaaaaaaaaaaaaaaaaaaaaa";
+
+fn save_key(status: u16, body: serde_json::Value) -> (World, shapes::CodeKeySaved) {
+    let mut world = World::new(&signed_in(), move |request: &exact_runner::Request| {
+        (request.url.replace(BASE, "") == "/me/code-keys/ANTHROPIC" && request.method == "PUT").then(|| reply(status, body.clone()))
+    });
+    let value = run_keys(&mut world, "codeKeySave", &[Value::str("ANTHROPIC"), Value::str(MADE_UP_KEY)]);
+    let saved = shapes::CodeKeySaved::from_value(&value).unwrap();
+    (world, saved)
+}
+
+fn refusal(code: &str, details: serde_json::Value) -> serde_json::Value {
+    json!({"error": {"code": code, "message": format!("refused {MADE_UP_KEY}"), "details": details}})
+}
+
+#[test]
+fn every_save_error_has_its_text_and_none_repeats_the_key() {
+    let cases = [
+        (422, "CODE_KEY_INVALID", json!({}), "이 키는 쓸 수 없어요. Anthropic에서 키를 확인해 주세요."),
+        (
+            400,
+            "VALIDATION_ERROR",
+            json!({"field": "key"}),
+            "이 키는 쓸 수 없어요. Anthropic에서 키를 확인해 주세요.",
+        ),
+        (
+            502,
+            "CODE_KEY_CHECK_FAILED",
+            json!({}),
+            "Anthropic에서 답이 없어 키를 확인하지 못했어요. 잠시 뒤에 다시 넣어 주세요.",
+        ),
+        (
+            429,
+            "RATE_LIMITED",
+            json!({"retryAfterSec": 120}),
+            "키를 너무 여러 번 넣었어요. 2분 뒤에 다시 해 주세요.",
+        ),
+        (429, "RATE_LIMITED", json!({}), "키를 저장하지 못했어요. 키를 다시 넣어 주세요."),
+        (
+            403,
+            "CODE_KEY_NOT_ALLOWED",
+            json!({}),
+            "Anthropic에서 이 요청을 막아서 키를 저장하지 못했어요. Anthropic 계정의 권한을 확인해 주세요.",
+        ),
+        (403, "CONSENT_REQUIRED", json!({}), "지금은 이 키를 쓸 수 없어요."),
+        (403, "PLAN_REQUIRED", json!({}), "지금은 이 키를 쓸 수 없어요."),
+        (403, "FEATURE_DISABLED", json!({}), "지금은 이 키를 쓸 수 없어요."),
+        (503, "UNAVAILABLE", json!({}), "키를 저장하지 못했어요. 키를 다시 넣어 주세요."),
+    ];
+    for (status, code, details, text) in cases {
+        let (world, saved) = save_key(status, refusal(code, details));
+        assert!(!saved.ok && !saved.terms && !saved.consent, "{code}");
+        assert_eq!(saved.error, text, "{code}");
+        assert!(!world.app.code_key_saved);
+    }
+    let terms = save_key(403, refusal("TERMS_UPDATE_REQUIRED", json!({"version": "1.4"}))).1;
+    assert!(terms.terms && terms.error.is_empty());
+    let consent = save_key(403, refusal("CONNECTION_CONSENT_REQUIRED", json!({"service": "anthropic"}))).1;
+    assert!(consent.consent && consent.error.is_empty());
+}
+
+#[test]
+fn a_saved_key_is_sent_once_and_announced_once() {
+    let (mut world, saved) = save_key(200, json!({"data": {"company": "ANTHROPIC", "last4": "0000", "status": "OK"}}));
+    assert!(saved.ok && saved.error.is_empty());
+    assert_eq!(world.paths(), ["PUT /me/code-keys/ANTHROPIC"]);
+    let notice = |world: &mut World| {
+        let started = super::sources::start(&mut world.app, &mut world.store, "codeKeyNotice", &[]).unwrap().unwrap();
+        let Start::Now(value) = started else { panic!("not an answer") };
+        shapes::CodeKeyNotice::from_value(&value).unwrap().text
+    };
+    assert_eq!(notice(&mut world), "키를 저장했어요");
+    assert_eq!(notice(&mut world), "");
+}
+
+#[test]
+fn an_empty_key_and_an_unknown_company_send_nothing() {
+    for args in [["ANTHROPIC", "  "], ["DEEPSEEK", MADE_UP_KEY]] {
+        let mut world = World::new(&signed_in(), |_: &exact_runner::Request| None);
+        let value = run_keys(&mut world, "codeKeySave", &[Value::str(args[0]), Value::str(args[1])]);
+        assert!(!shapes::CodeKeySaved::from_value(&value).unwrap().ok);
+        assert!(world.paths().is_empty());
+    }
+}
+
+#[test]
+fn a_typed_key_is_not_kept_after_success_or_failure() {
+    for (status, body) in [(200, json!({"data": {}})), (422, refusal("CODE_KEY_INVALID", json!({})))] {
+        let (world, _) = save_key(status, body);
+        let diagnostics = format!("{:?}", world.app.startup);
+        assert!(!diagnostics.contains(MADE_UP_KEY), "{diagnostics}");
+        assert!(!world.stored.values().any(|bytes| String::from_utf8_lossy(bytes).contains(MADE_UP_KEY)));
+        for name in ["session", "invite", "push-token", "notice", "transfer-notice", "legal", "terms-seen"] {
+            assert!(world.store.read(name).ok().flatten().is_none_or(|kept| !kept.contains(MADE_UP_KEY)), "{name}");
+        }
+    }
+}

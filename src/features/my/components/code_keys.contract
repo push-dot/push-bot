@@ -2,7 +2,7 @@ use b1, b2, c1, radiusCard from "../../../theme/tokens.contract"
 use MyPage from "./parts.contract"
 use SheetBody from "../../../shared/components/sheet_body.contract"
 use keepWords from "../../../shared/components/text.contract"
-use CodeKeys, CodeKeyRuns from "../../../shared/components/code_keys.contract"
+use CodeKeys, CodeKeyRuns, CodeKeyNotice from "../../../shared/components/code_keys.contract"
 use Reply from "./shapes.contract"
 
 fn keyName(keys: CodeKeys, company: string): string = match first(keys.rows.filter(r => r.company == company)) { case some(r) => r.name, case none => "" }
@@ -11,15 +11,27 @@ component MyCodeKeysScreen
   props
     scope: string
     active: bool
+    open: action
   resource keys = codeKeys() as shape CodeKeys else empty()
   state aimed = ""
   state toast = ""
   resource runs = codeKeyRuns(aimed) when aimed != "" as shape CodeKeyRuns else empty()
   mutation removed as shape Reply then afterRemoved
+  mutation noted as shape CodeKeyNotice then afterNoted
   task reload when active
     after(1, retry)
   action retry
     refresh keys
+    send noted = codeKeyNotice()
+  action afterNoted
+    match noted
+      case some(n)
+        if n.text != ""
+          toast = n.text
+      case none
+        toast = toast
+  action edit(company: string)
+    open(path("codeKey", company))
   action askDelete(company: string)
     aimed = company
     refresh runs
@@ -68,12 +80,16 @@ component MyCodeKeysScreen
                         text r.note class=c1 color="push.red" testId=`code-key-note-${r.company}`
                     text `••••${r.last4}` class=b2 color="push.t3" testId=`code-key-last4-${r.company}`
                   column id=`code-key-menu-${scope}-${r.company}` popover="auto" role="menu" width=200 padding=8 background-color="push.bg" border-radius=28 testId=`code-key-menu-${r.company}`
+                    if keys.available
+                      button press=edit(r.company) popovertarget=`code-key-menu-${scope}-${r.company}` popovertargetaction="hide" role="menuitem" appearance="none" min-height=44 padding="0 12px" background-color="transparent" text-align="left" testId=`code-key-change-${r.company}`
+                        text t("codeKeys.change") class=b1 color="push.t1"
                     button press=askDelete(r.company) popovertarget=`code-key-menu-${scope}-${r.company}` popovertargetaction="hide" role="menuitem" appearance="none" min-height=44 padding="0 12px" background-color="transparent" text-align="left" testId=`code-key-delete-${r.company}`
                       text t("common.delete") class=b1 color="push.red"
                 else
                   row min-height=56 align-items="center" gap=12 testId=`code-key-${r.company}`
                     text r.name class=b1 color="push.t1" flex=1 min-width=0
-                    text t("codeKeys.add") class=b2 color="push.t3"
+                    button press=edit(r.company) appearance="none" min-height=44 padding="0 12px" background-color="transparent" testId=`code-key-add-${r.company}`
+                      text t("codeKeys.add") class=b2 color="push.acText"
           if keys.blocked != ""
             text keepWords(keys.blocked) class=c1 color="push.t3" testId="code-keys-blocked"
       dialog id=`code-key-delete-${scope}` aria-label=t("codeKeys.delete.title", company=keyName(keys, aimed)) testId="code-key-delete-dialog" width="100%" box-sizing="border-box" cancel=cancelDelete max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"

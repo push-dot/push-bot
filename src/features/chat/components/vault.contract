@@ -2,6 +2,7 @@ use b1, b2, c1, radiusLg from "../../../theme/tokens.contract"
 use ChatRow from "./shapes.contract"
 use SheetBody from "../../../shared/components/sheet_body.contract"
 use keepWords from "../../../shared/components/text.contract"
+use SecureField from "../../../shared/components/secure_field.contract"
 
 shape VaultRequest
   found: bool
@@ -71,21 +72,6 @@ component VaultCard
                   VaultPill(label=t("chat.vault.close"), primary=false, disabled=busy, press=deny(r.vault.requestId), testId=`vault-deny-${r.vault.requestId}`)
           else if vaultClosed(r.vault.status) != ""
             text vaultClosed(r.vault.status) class=c1 color="push.t3" testId=`vault-state-${r.vault.requestId}`
-
-component SecureField
-  props
-    label: string
-    value: string
-    edit: action
-    submit: action
-    secure: bool
-    autofill: string
-    numeric: bool
-    focus: bool
-    testId: string
-  view
-    row align-items="center" gap=10 height=52 box-sizing="border-box" padding="0 16px" border-radius=26 backgroundMaterial="glass" box-shadow="push.shadow.glass" testId=`${testId}-field`
-      input value=value input=edit submit=submit type=(secure ? "password" : "text") autocomplete=autofill inputmode=(numeric ? "numeric" : "text") autocapitalize="none" autocorrect="off" spellcheck=false writingsuggestions=false autofocus=focus placeholder=label aria-label=label testId=testId flex=1 min-width=0 border="none" background-color="transparent" class=b1 color="push.t1"
 
 component SecureInputSheet
   props

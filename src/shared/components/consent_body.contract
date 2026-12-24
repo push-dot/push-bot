@@ -1,0 +1,22 @@
+use keepWords from "./text.contract"
+use b1, b2, h2 from "../../theme/tokens.contract"
+
+shape ConsentSection
+  id: string
+  heading: string
+  body: string
+
+component ConsentBody
+  props
+    title: string
+    sections: ConsentSection[]
+    note: string
+  view
+    column gap=20 display="flex" flex-direction="column"
+      text keepWords(title) role="heading" aria-level=1 class=h2 testId="consent-title"
+      for s in sections key=s.id
+        column gap=6 display="flex" flex-direction="column"
+          text keepWords(s.heading) role="heading" aria-level=2 class=b1 font-weight=700 testId=`consent-heading-${s.id}`
+          text keepWords(s.body) class=b2 color="push.t2" line-height="1.5rem" testId=`consent-body-${s.id}`
+      if note != ""
+        text keepWords(note) class=b2 color="push.t2" line-height="1.5rem" testId="consent-note"

@@ -1546,5 +1546,19 @@
   "codeKeys.delete.failed": "Couldn't delete the key. Try again.",
   "codeKeys.refused": "Key doesn't work",
   "codeKeys.planRequired": "Available again with PRO or ULTRA.",
-  "codeKeys.unusable": "This key can't be used right now."
+  "codeKeys.unusable": "This key can't be used right now.",
+  "codeKeys.add.title": "Add {company} API key",
+  "codeKeys.field": "API key",
+  "codeKeys.cost": "You pay {company} directly for AI costs. Only the server cost comes from your Push credits.",
+  "codeKeys.hidden": "You can't view a saved key again. Only the last 4 characters are shown.",
+  "codeKeys.credits": "The server costs about {n} credits for 30 minutes.",
+  "codeKeys.save": "Save",
+  "codeKeys.saving": "Saving",
+  "codeKeys.saved": "Key saved",
+  "codeKeys.save.invalid": "This key doesn't work. Check it in your {company} account.",
+  "codeKeys.save.failed": "Couldn't save the key. Enter it again.",
+  "codeKeys.save.unchecked": "{company} didn't respond, so we couldn't check the key. Enter it again in a little while.",
+  "codeKeys.save.tooMany": "Too many tries. Try again in {time}.",
+  "codeKeys.save.blocked": "{company} blocked this request, so the key was not saved. Check your {company} account's permissions.",
+  "codeKeys.change": "Change key"
 }

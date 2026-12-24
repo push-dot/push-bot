@@ -113,3 +113,143 @@ test "deleting the last key while the server says off leaves only the toast"
   expect tree missing "code-key-ANTHROPIC"
   expect tree missing "code-keys-blocked"
   expect tree missing "code-keys-intro"
+
+test "adding a key sends it once and says it was saved"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "serverCreditsPer30Min": 7, "keys": [], "companies": [{"company": "ANTHROPIC", "models": [], "defaultModel": null, "consentRequired": false, "consentVersion": "1.0"}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys/ANTHROPIC" method PUT with 200 {"data": {"company": "ANTHROPIC", "last4": "0000", "savedAt": "2026-01-01T00:00:00Z", "status": "OK"}}
+  at "/my/connections/code-keys"
+  clock data
+  tap "code-key-add-ANTHROPIC"
+  clock settle
+  clock data
+  expect text "code-key-title" == "Anthropic API 키 추가"
+  expect tree has "code-key-credits"
+  type "code-key-input" "sk-test-aaaaaaaaaaaaaaaaaaaaaaaa"
+  tap "code-key-save"
+  clock settle
+  clock data
+  expect tree missing "code-key-input"
+  expect text "toast" == "키를 저장했어요"
+
+test "a refused key leaves an empty field and the reason"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "serverCreditsPer30Min": 7, "keys": [], "companies": [{"company": "ANTHROPIC", "models": [], "defaultModel": null, "consentRequired": false, "consentVersion": "1.0"}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys/ANTHROPIC" method PUT with 422 {"error": {"code": "CODE_KEY_INVALID", "message": "no"}}
+  at "/my/connections/code-keys"
+  clock data
+  tap "code-key-add-ANTHROPIC"
+  clock settle
+  clock data
+  type "code-key-input" "sk-test-aaaaaaaaaaaaaaaaaaaaaaaa"
+  tap "code-key-save"
+  clock settle
+  clock data
+  expect tree has "code-key-error"
+  expect text "code-key-input" == ""
+
+test "a first key stops at the agreement and nothing is sent"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "serverCreditsPer30Min": 7, "keys": [], "companies": [{"company": "ANTHROPIC", "models": [], "defaultModel": null, "consentRequired": true, "consentVersion": "1.0"}]}}
+  at "/my/connections/code-keys"
+  clock data
+  tap "code-key-add-ANTHROPIC"
+  clock settle
+  clock data
+  type "code-key-input" "sk-test-aaaaaaaaaaaaaaaaaaaaaaaa"
+  tap "code-key-save"
+  clock settle
+  expect tree has "code-key-consent"
+  expect tree missing "code-key-save"
+  tap "code-key-not-now"
+  clock settle
+  tap "code-key-add-ANTHROPIC"
+  clock settle
+  clock data
+  expect text "code-key-input" == ""
+
+test "an agreement version the app does not know sends nothing"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "serverCreditsPer30Min": 7, "keys": [], "companies": [{"company": "ANTHROPIC", "models": [], "defaultModel": null, "consentRequired": true, "consentVersion": "2.0"}]}}
+  at "/my/connections/code-keys"
+  clock data
+  tap "code-key-add-ANTHROPIC"
+  clock settle
+  clock data
+  type "code-key-input" "sk-test-aaaaaaaaaaaaaaaaaaaaaaaa"
+  tap "code-key-save"
+  clock settle
+  expect tree missing "code-key-consent"
+  expect tree has "code-key-error"
+  expect text "code-key-input" == ""
+
+test "leaving the app clears the typed key"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "serverCreditsPer30Min": 7, "keys": [], "companies": [{"company": "ANTHROPIC", "models": [], "defaultModel": null, "consentRequired": false, "consentVersion": "1.0"}]}}
+  at "/my/connections/code-keys"
+  clock data
+  tap "code-key-add-ANTHROPIC"
+  clock settle
+  clock data
+  type "code-key-input" "sk-test-aaaaaaaaaaaaaaaaaaaaaaaa"
+  prefer visibility-state hidden
+  clock settle
+  clock data
+  prefer visibility-state visible
+  clock settle
+  expect text "code-key-input" == ""
+
+test "changing a saved key opens the same sheet without a new agreement"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "serverCreditsPer30Min": 7, "keys": [{"company": "ANTHROPIC", "last4": "0000", "savedAt": "2026-01-01T00:00:00Z", "status": "OK"}], "companies": [{"company": "ANTHROPIC", "models": [], "defaultModel": null, "consentRequired": false, "consentVersion": "1.0"}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys/ANTHROPIC" method PUT with 200 {"data": {"company": "ANTHROPIC", "last4": "0000", "savedAt": "2026-01-01T00:00:00Z", "status": "OK"}}
+  at "/my/connections/code-keys"
+  clock data
+  tap "code-key-ANTHROPIC"
+  tap "code-key-change-ANTHROPIC"
+  clock settle
+  clock data
+  type "code-key-input" "sk-test-aaaaaaaaaaaaaaaaaaaaaaaa"
+  tap "code-key-save"
+  clock settle
+  clock data
+  expect text "toast" == "키를 저장했어요"
+
+test "a key typed before the app was away is gone on the way back"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "serverCreditsPer30Min": 7, "keys": [], "companies": [{"company": "ANTHROPIC", "models": [], "defaultModel": null, "consentRequired": false, "consentVersion": "1.0"}]}}
+  at "/my/connections/code-keys"
+  clock data
+  tap "code-key-add-ANTHROPIC"
+  clock settle
+  clock data
+  type "code-key-input" "sk-test-aaaaaaaaaaaaaaaaaaaaaaaa"
+  prefer visibility-state hidden
+  prefer visibility-state visible
+  clock settle
+  expect text "code-key-input" == ""
+
+test "newer terms move to the terms page and drop the key"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "serverCreditsPer30Min": 7, "keys": [], "companies": [{"company": "ANTHROPIC", "models": [], "defaultModel": null, "consentRequired": false, "consentVersion": "1.0"}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys/ANTHROPIC" method PUT with 403 {"error": {"code": "TERMS_UPDATE_REQUIRED", "message": "terms", "details": {"version": "1.4"}}}
+  at "/my/connections/code-keys"
+  clock data
+  tap "code-key-add-ANTHROPIC"
+  clock settle
+  clock data
+  type "code-key-input" "sk-test-aaaaaaaaaaaaaaaaaaaaaaaa"
+  tap "code-key-save"
+  clock settle
+  clock data
+  expect tree has "title-terms-update"
+  expect tree missing "code-key-input"
+
+test "an unknown company in the address is not found"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "serverCreditsPer30Min": 7, "keys": [], "companies": [{"company": "ANTHROPIC", "models": [], "defaultModel": null, "consentRequired": false, "consentVersion": "1.0"}]}}
+  at "/my/connections/code-keys/xyz"
+  clock data
+  expect tree has "notfound-home"
+  expect tree missing "code-key-input"
+  expect tree missing "code-key-title"

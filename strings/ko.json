@@ -1547,5 +1547,19 @@
   "codeKeys.delete.failed": "키를 지우지 못했어요. 다시 해 주세요.",
   "codeKeys.refused": "쓸 수 없는 키예요",
   "codeKeys.planRequired": "PRO나 ULTRA에서 다시 쓸 수 있어요.",
-  "codeKeys.unusable": "지금은 이 키를 쓸 수 없어요."
+  "codeKeys.unusable": "지금은 이 키를 쓸 수 없어요.",
+  "codeKeys.add.title": "{company} API 키 추가",
+  "codeKeys.field": "API 키",
+  "codeKeys.cost": "AI 비용은 {company}에 직접 내요. Push 크레딧에서는 서버 비용만 빠져요.",
+  "codeKeys.hidden": "저장한 키는 앱에서 다시 볼 수 없어요. 끝 4자리만 보여요.",
+  "codeKeys.credits": "서버 비용은 30분에 약 {n}크레딧이에요.",
+  "codeKeys.save": "저장",
+  "codeKeys.saving": "저장 중이에요",
+  "codeKeys.saved": "키를 저장했어요",
+  "codeKeys.save.invalid": "이 키는 쓸 수 없어요. {company}에서 키를 확인해 주세요.",
+  "codeKeys.save.failed": "키를 저장하지 못했어요. 키를 다시 넣어 주세요.",
+  "codeKeys.save.unchecked": "{company}에서 답이 없어 키를 확인하지 못했어요. 잠시 뒤에 다시 넣어 주세요.",
+  "codeKeys.save.tooMany": "키를 너무 여러 번 넣었어요. {time} 뒤에 다시 해 주세요.",
+  "codeKeys.save.blocked": "{company}에서 이 요청을 막아서 키를 저장하지 못했어요. {company} 계정의 권한을 확인해 주세요.",
+  "codeKeys.change": "키 바꾸기"
 }
