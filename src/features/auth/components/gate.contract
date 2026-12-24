@@ -1,6 +1,6 @@
 use h1, h3, b1, b2, c1, c2, button, radiusSm, radiusLg from "../../../theme/tokens.contract"
 use BlinkingMascot from "../../../shared/components/mascot.contract"
-use TermsDocument, TermsText, LegalDocuments from "../../terms/index.contract"
+use TermsStep from "./terms_step.contract"
 use keepWords from "../../../shared/components/text.contract"
 use SheetBody from "../../../shared/components/sheet_body.contract"
 
@@ -9,11 +9,6 @@ shape PhoneReply
   kind: string
   message: string
   retryAfterSec: number
-
-shape AgreeReply
-  ok: bool
-  message: string
-  retry: bool
 
 shape Done
   ok: bool
@@ -74,7 +69,6 @@ component SignedOutScreen
   state page = "start"
   state country = "KR"
   state failTitle = ""
-  state viewing = ""
   state digits = ""
   state code = ""
   state endsAt = 0
@@ -85,22 +79,13 @@ component SignedOutScreen
   state notice = ""
   state sessionNoticeShown = false
   state ahead = false
-  state age14 = false
-  state service = false
-  state privacy = false
-  state marketing = false
-  state termsError = ""
-  state termsRetried = false
   state phoneFocused = false
   resource window = exactViewport() as shape Window else empty()
-  resource legal = legalDocuments(language) when step == "terms" as shape LegalDocuments else empty()
-  resource bundled = termsDocument("termsOfService") as shape TermsText
   derive compact = window.height > 0 and window.height < 700
   derive narrow = window.width > 0 and window.width < 340
   derive medium = window.width > 0 and window.width < 390
   mutation sent as shape PhoneReply then afterSend
   mutation verified as shape PhoneReply then afterVerify
-  mutation agreed as shape AgreeReply then afterAgree
   mutation left as shape Done then afterLeave
   mutation signed as shape SignInReply then afterSignIn
   derive contact = step == "contact"
@@ -109,15 +94,7 @@ component SignedOutScreen
   derive ready = phoneReadyFor(country, digits)
   derive remaining = endsAt > now ? ceil((endsAt - now) / 1000) : 0
   derive codeFull = code.length == 6
-  derive requiredOk = age14 and service and privacy
-  derive allOk = age14 and service and privacy and marketing
-  derive legalOk = current(legal) and not failed(legal)
-  derive legalFailed = failed(legal)
   derive agreedVersion = match termsVersion { case some(v) => v, case none => "" }
-  derive previousVersion = match legal.previous { case some(p) => p.version, case none => "" }
-  derive previousTermsUrl = match legal.previous { case some(p) => p.termsOfServiceUrl, case none => "" }
-  derive previousPrivacyUrl = match legal.previous { case some(p) => p.privacyPolicyUrl, case none => "" }
-  derive showPrevious = legalOk and previousVersion != "" and agreedVersion != "" and agreedVersion != legal.version
   task tick when endsAt > now
     every(250, tickNow)
   task announceSessionExpired when sessionExpired and not sessionNoticeShown key=sessionExpired
@@ -234,161 +211,18 @@ component SignedOutScreen
           notice = r.message
       case none
         notice = ""
-  action toggleAll
-    let next = not allOk
-    age14 = next
-    service = next
-    privacy = next
-    marketing = next
-  action toggleAge
-    age14 = not age14
-  action toggleService
-    service = not service
-  action togglePrivacy
-    privacy = not privacy
-  action toggleMarketing
-    marketing = not marketing
-  action agree
-    if requiredOk and legalOk
-      termsError = ""
-      send agreed = agreeTerms(marketing, legal.version, termsRetried)
-  action afterAgree
-    match agreed
-      case some(r)
-        if r.ok
-          termsError = ""
-          sessionChanged()
-        else if r.retry
-          termsRetried = true
-          termsError = ""
-          age14 = false
-          service = false
-          privacy = false
-          marketing = false
-          refresh legal
-        else
-          termsError = r.message
-      case none
-        termsError = ""
-  action retryLegal
-    termsError = ""
-    termsRetried = false
-    refresh legal
   action leave
     send left = signOut()
   action afterLeave
     page = "start"
     digits = ""
     code = ""
-    age14 = false
-    service = false
-    privacy = false
-    marketing = false
-    viewing = ""
-    termsRetried = false
     sessionChanged()
-  action openDoc(kind: string)
-    if not legalOk
-      viewing = kind
-    else if kind == "termsOfService"
-      openURL(legal.documents.termsOfService.url)
-    else if kind == "privacyConsent"
-      openURL(legal.documents.privacyConsent.url)
-    else if kind == "marketingConsent"
-      openURL(legal.documents.marketingConsent.url)
-  action closeDoc
-    viewing = ""
-  action agreeDoc
-    if viewing == "termsOfService"
-      service = true
-    else if viewing == "privacyConsent"
-      privacy = true
-    else if viewing == "marketingConsent"
-      marketing = true
-    viewing = ""
-  action openPolicy
-    if legalOk
-      openURL(legal.documents.privacyPolicy.url)
-    else
-      viewing = "privacyPolicy"
 
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" testId="screen-signed-out"
-      if step == "terms" and viewing != ""
-        TermsDocument(kind=viewing, canAgree=(viewing != "privacyPolicy"), showBar=true, close=closeDoc, agree=agreeDoc)
-      else if step == "terms"
-        header display="flex" align-items="center" padding="0 16px" min-height=44
-          if not gate
-            button press=leave appearance="none" aria-label=t("common.back") testId="terms-back" width=44 height=44 border-radius=22 display="flex" align-items="center" justify-content="center" backgroundMaterial="glass"
-              image "symbol:back" font-size="1.375rem"
-        column flex=1 min-height=0 padding="12px 24px 0"
-          text keepWords(t("auth.terms.title")) role="heading" aria-level=1 class=h1 font-size="1.5rem" letter-spacing=-0.72 line-height="2rem" testId="title-terms"
-          text keepWords(t("auth.terms.subtitle")) class=b2 color="push.t2" margin-top=8
-          if legalOk
-            text keepWords(t("auth.terms.effective", date=legal.dateText, version=legal.version)) class=c1 color="push.t3" margin-top=8 testId="terms-version"
-          else if legalFailed
-            text bundled.effective class=c1 color="push.t3" margin-top=8 testId="terms-version"
-          if legalFailed
-            button press=retryLegal appearance="none" align-self="flex-start" min-height=44 display="flex" align-items="center" testId="terms-retry"
-              text t("common.retry") class=c1 font-weight=700 color="push.acText"
-          if showPrevious
-            column gap=8 margin-top=12
-              text t("auth.terms.reconsent", version=legal.version, previous=previousVersion, date=legal.dateText) class=b2 color="push.t2" testId="terms-reconsent"
-              row gap=16
-                link href=previousTermsUrl testId="terms-previous-terms"
-                  text t("auth.terms.previousTerms", version=previousVersion) class=c1 color="push.acText" text-decoration="underline"
-                link href=previousPrivacyUrl testId="terms-previous-privacy"
-                  text t("auth.terms.previousPrivacy", version=previousVersion) class=c1 color="push.acText" text-decoration="underline"
-          button press=toggleAll role="checkbox" aria-checked=allOk testId="terms-all" appearance="none" display="flex" flex-direction="row" align-items="center" gap=12 padding=16 margin-top=24 background-color="push.bg2" border-radius=20
-            column width=26 height=26 box-sizing="border-box" border-radius=8 align-items="center" justify-content="center" background-color=(allOk ? "push.ac" : "transparent") border=(allOk ? "2px solid push.ac" : "2px solid push.t3") testId="terms-all-box"
-              if allOk
-                image "symbol:checkmark" color="push.onFill" font-size="0.875rem"
-            text t("auth.terms.all") class=b1 font-weight=700 white-space="nowrap"
-          column padding="8px 16px 0"
-            button press=toggleAge role="checkbox" aria-checked=age14 testId="term-age14" appearance="none" display="flex" flex-direction="row" align-items="flex-start" justify-content="flex-start" text-align="left" gap=12 padding="12px 0" min-height=48 box-sizing="border-box" flex=1
-              column width=24 height=24 box-sizing="border-box" border-radius=8 align-items="center" justify-content="center" background-color=(age14 ? "push.ac" : "transparent") border=(age14 ? "2px solid push.ac" : "2px solid push.t3") testId="term-age14-box"
-                if age14
-                  image "symbol:checkmark" color="push.onFill" font-size="0.875rem"
-              row flex=1 min-height=24 align-items="center" gap=8
-                text t("auth.terms.required") class=c1 line-height="1.5rem" font-weight=700 color="push.t1" white-space="nowrap"
-                text t("auth.terms.age") class=b2 line-height="1.5rem" flex=1 text-align="left" white-space="nowrap"
-            row align-items="center"
-              button press=toggleService role="checkbox" aria-checked=service testId="term-service" appearance="none" display="flex" flex-direction="row" align-items="flex-start" justify-content="flex-start" text-align="left" gap=12 padding="12px 0" min-height=48 box-sizing="border-box" flex=1
-                column width=24 height=24 box-sizing="border-box" border-radius=8 align-items="center" justify-content="center" background-color=(service ? "push.ac" : "transparent") border=(service ? "2px solid push.ac" : "2px solid push.t3")
-                  if service
-                    image "symbol:checkmark" color="push.onFill" font-size="0.875rem"
-                row flex=1 min-height=24 align-items="center" gap=8
-                  text t("auth.terms.required") class=c1 line-height="1.5rem" font-weight=700 color="push.t1" white-space="nowrap"
-                  text t("my.terms") class=b2 line-height="1.5rem" flex=1 text-align="left" white-space="nowrap"
-              button press=openDoc("termsOfService") appearance="none" aria-label=t("auth.terms.viewService") testId="open-service" width=44 height=44 margin-right=-12 display="flex" align-items="center" justify-content="center"
-                image "symbol:forward-chevron" color="push.t3" font-size="1.125rem"
-            row align-items="center"
-              button press=togglePrivacy role="checkbox" aria-checked=privacy testId="term-privacy" appearance="none" display="flex" flex-direction="row" align-items="flex-start" justify-content="flex-start" text-align="left" gap=12 padding="12px 0" min-height=48 box-sizing="border-box" flex=1
-                column width=24 height=24 box-sizing="border-box" border-radius=8 align-items="center" justify-content="center" background-color=(privacy ? "push.ac" : "transparent") border=(privacy ? "2px solid push.ac" : "2px solid push.t3")
-                  if privacy
-                    image "symbol:checkmark" color="push.onFill" font-size="0.875rem"
-                row flex=1 min-height=24 align-items="center" gap=8
-                  text t("auth.terms.required") class=c1 line-height="1.5rem" font-weight=700 color="push.t1" white-space="nowrap"
-                  text t("auth.terms.privacy") class=b2 line-height="1.5rem" flex=1 text-align="left" white-space="nowrap"
-              button press=openDoc("privacyConsent") appearance="none" aria-label=t("auth.terms.viewPrivacy") testId="open-privacy" width=44 height=44 margin-right=-12 display="flex" align-items="center" justify-content="center"
-                image "symbol:forward-chevron" color="push.t3" font-size="1.125rem"
-            row align-items="center"
-              button press=toggleMarketing role="checkbox" aria-checked=marketing testId="term-marketing" appearance="none" display="flex" flex-direction="row" align-items="flex-start" justify-content="flex-start" text-align="left" gap=12 padding="12px 0" min-height=48 box-sizing="border-box" flex=1
-                column width=24 height=24 box-sizing="border-box" border-radius=8 align-items="center" justify-content="center" background-color=(marketing ? "push.ac" : "transparent") border=(marketing ? "2px solid push.ac" : "2px solid push.t3")
-                  if marketing
-                    image "symbol:checkmark" color="push.onFill" font-size="0.875rem"
-                row flex=1 min-height=24 align-items="center" gap=8
-                  text t("auth.terms.optional") class=c1 line-height="1.5rem" font-weight=700 color="push.t3" white-space="nowrap"
-                  text t("auth.terms.marketing") class=b2 line-height="1.5rem" flex=1 text-align="left" white-space="nowrap"
-              button press=openDoc("marketingConsent") appearance="none" aria-label=t("auth.terms.viewMarketing") testId="open-marketing" width=44 height=44 margin-right=-12 display="flex" align-items="center" justify-content="center"
-                image "symbol:forward-chevron" color="push.t3" font-size="1.125rem"
-          button press=openPolicy appearance="none" align-self="flex-start" min-height=44 display="flex" align-items="center" testId="open-policy"
-            text t("auth.terms.viewPolicy") class=c2 color="push.t2" text-decoration="underline"
-          if termsError != ""
-            text termsError class=c1 color="push.red" role="alert" testId="terms-error"
-        column padding="14px 16px 6px"
-          button press=agree disabled=(not requiredOk or not legalOk or pending(agreed)) appearance="none" display="flex" align-items="center" justify-content="center" min-height=56 border-radius=28 background-color="push.ac" opacity=(requiredOk and legalOk ? 1 : 0.45) testId="terms-start"
-            text t("auth.terms.agree") class=button color="push.onFill"
+      if step == "terms"
+        TermsStep(language=language, agreedVersion=agreedVersion, early=false, gate=gate, leave=leave, done=sessionChanged)
       else if page == "start" and not contact
         column flex=1 min-height=0 padding-top="var(--exact-safe-area-inset-top)" testId="welcome-fixed"
           column flex=1 min-height=0 justify-content="center" align-items="center" padding="0 28px"

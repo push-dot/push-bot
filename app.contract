@@ -1,4 +1,4 @@
-use SignedOutScreen, WaitingScreen, AccessErrorScreen, Done, PushDevice from "./src/features/auth/index.contract"
+use SignedOutScreen, WaitingScreen, AccessErrorScreen, TermsUpdateSheet, Done, PushDevice from "./src/features/auth/index.contract"
 use BotsScreens, isBotsSheet, ownsBots, botsDetent from "./src/screens/bots/stack.contract"
 use ConsentView, SuggestionReply from "./src/features/bots/index.contract"
 use ChatScreens, isChatSheet, ownsChat, chatDetent, isQuickInput from "./src/screens/chat/stack.contract"
@@ -170,6 +170,7 @@ routes nav
     connectionConsent "/my/connections/consent/:service"
     deleteAccount "/my/delete"
     terms "/my/terms/:section"
+    termsUpdate "/my/terms-update"
     crashReportMy "/crash-report/my"
   invite "/invite/:code"
   unavailable "/unavailable"
@@ -399,6 +400,32 @@ component PushBot
     else
       nav = open(nav, path("terms", "privacyConsent"))
   mutation docSaved as shape SavedFile then afterDocSave
+  mutation termsSeen as shape Done
+  state termsSheetHeld = false
+  task holdTermsSheet when showConsentGate and not termsSheetHeld
+    after(1, holdTerms)
+  action holdTerms
+    termsSheetHeld = true
+  task offerTermsSheet when links.updateSheet and access.kind == "admitted" and top(nav).name == "bots" and depth(nav) == 1 and not updateRequired and not showConsentGate and not drawerOpen and not searching and not termsSheetHeld and not crash.pending and not pending(opened)
+    after(1000, showTermsSheet)
+  action showTermsSheet
+    termsSheetHeld = true
+    showModal("terms-update-sheet")
+    send termsSeen = termsUpdateSeen(links.updateVersion)
+  action openTermsUpdate
+    close("terms-update-sheet")
+    nav = open(nav, path("termsUpdate"))
+  action laterTermsUpdate
+    close("terms-update-sheet")
+  task redirectTermsNotice when links.update and top(nav).name == "terms" and top(nav).params.section == "termsOfService"
+    after(1, toTermsUpdate)
+  action toTermsUpdate
+    nav = open(back(nav), path("termsUpdate"))
+  action agreedTerms
+    nav = back(nav)
+    crashToast = t("terms.update.done")
+    crashToastSeq = crashToastSeq + 1
+    readCodeFlag()
   action shareDoc
     if not pending(docSaved) and top(nav).name == "docView"
       send docSaved = saveFile(top(nav).params.kind == "file" ? "source" : "document", top(nav).params.id, docHead.fileName, false)
@@ -739,6 +766,8 @@ component PushBot
                         TitleHeader(title=consentServiceName(e.params.service), testId="title-connection-consent")
                       else if e.name == "connectionConsent"
                         text "" display="none"
+                      else if e.name == "termsUpdate"
+                        TitleHeader(title=t("my.termsUpdate"), testId="title-terms-update")
                       else if e.name == "deleteAccount"
                         TitleHeader(title=t("my.deleteAccount"), testId="title-my-delete")
                       else if e.name == "terms" and e.params.section == "paidService"
@@ -766,7 +795,7 @@ component PushBot
                       else if ownsMaterials(e.name)
                         MaterialsScreens(route=e.name, scope=`${e.id}`, kind=e.params.kind, id=e.params.id, versionId=e.params.versionId, jobId=searchParam(e, "jobId"), sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openInTab=openInTab, onSearch=setSearching, share=shareDoc, shareError=docShareError)
                       else if ownsMy(e.name)
-                        MyScreens(route=e.name, codeOn=codeOn, scope=`${e.id}`, dark=darkLook, section=e.params.section, sessionChanged=sessionChanged, back=back, open=follow, theme=theme, pickTheme=pickTheme, active=(top(nav).name == e.name), connectionsBelow=(depth(nav) > 1 ? (match stack(nav).at(depth(nav) - 2) { case some(x) => x.name == "connections", case none => false }) : false), askPush=askPush, pushState=pushPermission.state, pushAskedOK=pushAskedOK, pushAskedFailed=pushAskedFailed, pushAskedPending=pushAskedPending, pushAskedMessage=pushAskedMessage, pushError=pushError, birthDate=birthDate, country=country, siteActions=siteActions.enabled, service=e.params.service, consentOrigin=searchParam(e, "from"), consentOriginPresent=(searchParam(e, "from") == "notionPages" ? stack(nav).map(x => x.name).includes("notionPages") : searchParam(e, "from") == "driveFiles" ? stack(nav).map(x => x.name).includes("driveFiles") : searchParam(e, "from") == "connections" ? stack(nav).map(x => x.name).includes("connections") : false), connectionsPresent=connectionsOpen, connectionsOnly=connectionsOnly, reportConnections=reportConnections, consentGrant=consentGrant, consumedGrant=consumedGrant, consumedGrantSeq=consumedGrantSeq, consumedGrantOrigin=consumedGrantOrigin, consumeConsent=consumeConsent, clearConsumed=clearConsumedGrant, grantConsent=grantConsent, goHome=goHome, swap=swap)
+                        MyScreens(route=e.name, codeOn=codeOn, language=deviceTime.resolvedLocale, agreedVersion=access.termsVersion, agreedTerms=agreedTerms, scope=`${e.id}`, dark=darkLook, section=e.params.section, sessionChanged=sessionChanged, back=back, open=follow, theme=theme, pickTheme=pickTheme, active=(top(nav).name == e.name), connectionsBelow=(depth(nav) > 1 ? (match stack(nav).at(depth(nav) - 2) { case some(x) => x.name == "connections", case none => false }) : false), askPush=askPush, pushState=pushPermission.state, pushAskedOK=pushAskedOK, pushAskedFailed=pushAskedFailed, pushAskedPending=pushAskedPending, pushAskedMessage=pushAskedMessage, pushError=pushError, birthDate=birthDate, country=country, siteActions=siteActions.enabled, service=e.params.service, consentOrigin=searchParam(e, "from"), consentOriginPresent=(searchParam(e, "from") == "notionPages" ? stack(nav).map(x => x.name).includes("notionPages") : searchParam(e, "from") == "driveFiles" ? stack(nav).map(x => x.name).includes("driveFiles") : searchParam(e, "from") == "connections" ? stack(nav).map(x => x.name).includes("connections") : false), connectionsPresent=connectionsOpen, connectionsOnly=connectionsOnly, reportConnections=reportConnections, consentGrant=consentGrant, consumedGrant=consumedGrant, consumedGrantSeq=consumedGrantSeq, consumedGrantOrigin=consumedGrantOrigin, consumeConsent=consumeConsent, clearConsumed=clearConsumedGrant, grantConsent=grantConsent, goHome=goHome, swap=swap)
         else if failed(access) and access.kind != "admitted"
           AccessErrorScreen(retry=sessionChanged)
         else if access.kind == "waiting"
@@ -827,6 +856,7 @@ component PushBot
         column position="absolute" inset=0 z-index=50 display="flex" flex-direction="column" background-color="push.bg" testId="consent-gate"
           ConsentView(failed=gateFailed, busy=pending(gateAgreed), updated=gate.transferUpdateRequired, agree=agreeGate, decline=declineGate, readMore=openGateTerms, prefix="gate-")
       A2uiTestHarness()
+      TermsUpdateSheet(date=links.updateDate, open=openTermsUpdate, later=laterTermsUpdate)
       if crashToast != ""
         Toast(message=crashToast, dismiss=clearCrashToast, seq=crashToastSeq)
 

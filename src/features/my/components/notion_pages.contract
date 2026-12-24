@@ -1,4 +1,5 @@
 use OffLine from "../../../shared/components/off_line.contract"
+use TermsUpdateLink from "../../auth/index.contract"
 use b1, b2, c1, c2, h3, headerEdge, radiusCard, radiusPill from "../../../theme/tokens.contract"
 use Toast from "../../../shared/components/toast.contract"
 use Reply, ConnectionGrant, ConnectionGrantUse from "./shapes.contract"
@@ -471,6 +472,7 @@ component NotionPagesScreen
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" accent-color="push.ac"
       if current(integration) and not failed(integration) and not integration.enabled
         OffLine()
+          TermsUpdateLink()
       else
         column flex=1 min-height=0 display="flex" flex-direction="column"
           if toast != ""

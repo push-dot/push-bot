@@ -4,10 +4,10 @@ use serde_json::Value;
 use crate::app::flow::{data_of, Flow, Got, Next, Reply};
 use crate::app::App;
 use crate::features::auth::api::get_legal;
-use crate::features::auth::picked;
+use crate::features::auth::{newer, picked};
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::malformed_failure;
-use crate::shared::infra::constants::LEGAL_SECRET;
+use crate::shared::infra::constants::{LEGAL_SECRET, TERMS_SEEN_SECRET};
 use crate::shared::infra::secret::kept;
 use crate::shared::utils::catalog::catalog_text;
 
@@ -90,15 +90,26 @@ fn kept_legal(app: &App) -> Option<shapes::LegalDocuments> {
     parse(&app.auth.legal.as_ref()?.0, "ko")
 }
 
-pub fn legal_links(app: &App) -> shapes::LegalLinks {
+pub fn mark_terms_seen(store: &mut Store, user: &str, version: &str) {
+    let _ = store.set(TERMS_SEEN_SECRET, &format!("{user}:{version}"));
+}
+
+pub fn legal_links(app: &App, store: &Store) -> shapes::LegalLinks {
     let Some(legal) = kept_legal(app) else { return shapes::LegalLinks::default() };
-    let url = |kind: &str| picked(&legal, app.auth.entry.agreed_version(), kind).url;
+    let agreed = app.auth.entry.agreed_version();
+    let url = |kind: &str| picked(&legal, agreed, kind).url;
+    let update = !agreed.is_empty() && newer(&legal.version, agreed);
+    let seen = kept(store, TERMS_SEEN_SECRET).is_some_and(|mark| mark == format!("{}:{}", app.user_id, legal.version));
     shapes::LegalLinks {
         terms_of_service: url("termsOfService"),
         privacy_policy: url("privacyPolicy"),
         privacy_consent: url("privacyConsent"),
         marketing_consent: url("marketingConsent"),
         paid_terms: url("paidTerms"),
+        update,
+        update_sheet: update && !seen,
+        update_version: legal.version.clone(),
+        update_date: date_text(&app.language, &legal.effective_on).unwrap_or_default(),
     }
 }
 
@@ -136,7 +147,7 @@ impl Flow for Links {
                 app.auth.legal = Some((value, Some(now)));
             }
         }
-        Next::Done(Reply::Answer(Ok(legal_links(app).to_value())))
+        Next::Done(Reply::Answer(Ok(legal_links(app, store).to_value())))
     }
 }
 
@@ -280,6 +291,40 @@ mod tests {
         let mut world = World::new(&signed_in(), |_: &Request| Some(reply(500, json!({}))));
         let _ = world.store.set(LEGAL_SECRET, "{broken");
         assert_eq!(links_after(&mut world), shapes::LegalLinks::default());
+    }
+
+    #[test]
+    fn an_update_is_offered_only_to_an_account_known_to_be_behind() {
+        let mut world = world_answering_legal();
+        assert!(!links_after(&mut world).update);
+        world.app.auth.entry.agree_to("1.4");
+        assert!(!links_after(&mut world).update);
+        world.app.auth.entry.agree_to("1.3");
+        let links = links_after(&mut world);
+        assert!(links.update && links.update_sheet);
+        assert_eq!(links.update_version, "1.4");
+    }
+
+    #[test]
+    fn a_seen_sheet_is_kept_per_account_and_version() {
+        let mut world = world_answering_legal();
+        world.app.auth.entry.agree_to("1.3");
+        world.app.user_id = "u1".into();
+        mark_terms_seen(&mut world.store, "u1", "1.4");
+        let links = links_after(&mut world);
+        assert!(links.update && !links.update_sheet);
+        world.app.user_id = "u2".into();
+        assert!(links_after(&mut world).update_sheet);
+        world.app.user_id = "u1".into();
+        mark_terms_seen(&mut world.store, "u1", "1.3");
+        assert!(links_after(&mut world).update_sheet);
+    }
+
+    #[test]
+    fn versions_compare_as_numbers() {
+        assert!(newer("1.10", "1.9"));
+        assert!(!newer("1.9", "1.10"));
+        assert!(!newer("1.4", "1.4"));
     }
 }
 

@@ -1,4 +1,5 @@
 use OffLine from "../../../shared/components/off_line.contract"
+use TermsUpdateLink from "../../auth/index.contract"
 use b1, b2, c1, h2, radiusCard from "../../../theme/tokens.contract"
 use ConnectionConsentReply, DriveConnection from "./shapes.contract"
 use GoogleConnection, NotionConnection from "./connections.contract"
@@ -99,6 +100,7 @@ component ConnectionConsentScreen
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1"
       if off
         OffLine()
+          TermsUpdateLink()
       else
         scroll flex=1 min-height=0
           column padding="8px 24px 24px" gap=20 display="flex" flex-direction="column"

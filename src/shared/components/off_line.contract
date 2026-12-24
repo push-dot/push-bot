@@ -2,6 +2,8 @@ use b2 from "../../theme/tokens.contract"
 use keepWords from "./text.contract"
 
 component OffLine
+  slot
   view
     column flex=1 min-height=0 align-items="center" justify-content="center" padding="40px 24px" testId="off-screen"
       text keepWords(t("connections.offHere")) class=b2 color="push.t3" text-align="center" testId="off-line"
+      children

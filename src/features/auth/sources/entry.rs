@@ -353,6 +353,23 @@ impl Flow for LinkPhone {
     }
 }
 
+#[derive(Debug)]
+pub struct AgreeTermsEarly(pub AgreeTerms);
+
+impl Flow for AgreeTermsEarly {
+    fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Next {
+        if matches!(got, Got::Start) {
+            return put_terms_early(&self.0.version);
+        }
+        let next = self.0.step(app, store, now, got);
+        if matches!(next, Next::Done(Reply::Agreed { ok: true, .. })) {
+            app.auth.agreements += 1;
+        }
+        next
+    }
+}
+
+#[derive(Debug)]
 pub struct AgreeTerms {
     pub marketing: bool,
     pub version: String,

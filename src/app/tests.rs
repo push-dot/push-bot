@@ -46,6 +46,7 @@ fn the_build_names_one_origin_and_the_grants_fetch_only_from_it() {
             "secret.keep notice",
             "secret.keep transfer-notice",
             "secret.keep legal",
+            "secret.keep terms-seen",
             "fs.read app:/data/list-cache",
             "fs.write app:/data/list-cache",
             "fs.read app:/data/diagnostics",

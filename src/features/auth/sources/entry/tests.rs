@@ -915,3 +915,34 @@ fn a_sign_out_let_go_after_it_froze_refreshing_leaves_later_reads_able_to_refres
     assert_eq!(access_of_reply(world.done.remove(&read).unwrap()).unwrap().kind, AccessKind::Admitted);
     assert!(world.paths().contains(&"POST /auth/refresh".to_string()));
 }
+
+#[test]
+fn agreeing_early_sends_no_marketing_choice_and_keeps_the_new_version() {
+    let mut world = World::new(&signed_in(), router(vec![("PUT /me/consents/terms", consent(terms()))]));
+    let reply = world.run(AgreeTermsEarly(AgreeTerms {
+        marketing: false,
+        version: "1.4".into(),
+        retried: false,
+    }));
+    assert!(matches!(reply, Reply::Agreed { ok: true, .. }));
+    assert_eq!(
+        world.calls[0].body,
+        json!({ "age14": true, "serviceTerms": true, "privacy": true, "termsVersion": "1.4" })
+    );
+    assert_eq!(world.app.auth.entry.agreed_version(), "1.4");
+    assert_eq!(world.app.auth.agreements, 1);
+}
+
+#[test]
+fn a_refused_early_agreement_keeps_the_old_version() {
+    let mut world = World::new(&signed_in(), router(vec![("PUT /me/consents/terms", error(500, "X"))]));
+    world.app.auth.entry.agree_to("1.3");
+    let reply = world.run(AgreeTermsEarly(AgreeTerms {
+        marketing: false,
+        version: "1.4".into(),
+        retried: false,
+    }));
+    assert!(matches!(reply, Reply::Agreed { ok: false, .. }));
+    assert_eq!(world.app.auth.entry.agreed_version(), "1.3");
+    assert_eq!(world.app.auth.agreements, 0);
+}

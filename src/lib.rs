@@ -19,6 +19,16 @@ use crate::shared::infra::expo::Expo;
 use crate::shared::infra::http::{base_url, API_ORIGIN};
 use crate::shared::utils::constants::SITE_ACTIONS_ENABLED;
 
+const AGREED_TOPIC: &str = "pushbot:agreed";
+const AGREED_SOURCES: [&str; 6] = [
+    "codeLimits",
+    "codePlugins",
+    "githubIntegration",
+    "meGoogleIntegration",
+    "notionIntegration",
+    "driveIntegration",
+];
+
 pub const RUST_SOURCES: &[&str] = &[
     "termsDocument",
     "siteActions",
@@ -33,6 +43,8 @@ pub const RUST_SOURCES: &[&str] = &[
     "signInWith",
     "agreeTerms",
     "legalDocuments",
+    "agreeTermsEarly",
+    "termsUpdateSeen",
     "legalLinks",
     "recheck",
     "signOut",
@@ -335,7 +347,7 @@ impl DataSource for PushBot {
         concat!(
             "net.fetch ",
             env!("PUSH_BOT_API_ORIGIN"),
-            "\nnet.fetch https://exp.host\nnet.fetch https://itunes.apple.com\nauth.session https://accounts.google.com\nauth.session https://github.com\nauth.session https://api.notion.com\nauth.callback push://auth/callback\nauth.callback push://integrations/github/callback\nauth.callback push://integrations/google/callback\nauth.callback push://integrations/notion/callback\nauth.callback push://integrations/drive/callback\nauth.apple app.push.bot\ndevice.notifications purpose.notifications\ndevice.push\ndevice.local-auth purpose.vault\nsecret.keep session\nsecret.keep invite\nsecret.keep push-token\nsecret.keep notice\nsecret.keep transfer-notice\nsecret.keep legal\nfs.read app:/data/list-cache\nfs.write app:/data/list-cache\nfs.read app:/data/diagnostics\nfs.write app:/data/diagnostics\nfs.read app:/data/crash\nfs.write app:/data/crash\nfs.read app:/data/drafts\nfs.write app:/data/drafts\nfs.read app:/tmp/picked\nfs.read app:/cache/share\nfs.write app:/cache/share\nfs.read app:/cache/preview\nfs.write app:/cache/preview\nclipboard.read"
+            "\nnet.fetch https://exp.host\nnet.fetch https://itunes.apple.com\nauth.session https://accounts.google.com\nauth.session https://github.com\nauth.session https://api.notion.com\nauth.callback push://auth/callback\nauth.callback push://integrations/github/callback\nauth.callback push://integrations/google/callback\nauth.callback push://integrations/notion/callback\nauth.callback push://integrations/drive/callback\nauth.apple app.push.bot\ndevice.notifications purpose.notifications\ndevice.push\ndevice.local-auth purpose.vault\nsecret.keep session\nsecret.keep invite\nsecret.keep push-token\nsecret.keep notice\nsecret.keep transfer-notice\nsecret.keep legal\nsecret.keep terms-seen\nfs.read app:/data/list-cache\nfs.write app:/data/list-cache\nfs.read app:/data/diagnostics\nfs.write app:/data/diagnostics\nfs.read app:/data/crash\nfs.write app:/data/crash\nfs.read app:/data/drafts\nfs.write app:/data/drafts\nfs.read app:/tmp/picked\nfs.read app:/cache/share\nfs.write app:/cache/share\nfs.read app:/cache/preview\nfs.write app:/cache/preview\nclipboard.read"
         )
     }
 
@@ -397,6 +409,9 @@ impl DataSource for PushBot {
             }
             return Ok(Answer::Now(shapes::ContractValue::to_value(&shapes::Done { ok: true })));
         }
+        if AGREED_SOURCES.contains(&source) {
+            store.observe_topic(AGREED_TOPIC);
+        }
         let app = &mut self.0.app;
         match app::crash::start(app, store, source, args)
             .or_else(|| features::auth::start(app, store, source, args))
@@ -425,6 +440,7 @@ impl DataSource for PushBot {
         let revision = self.0.app.update.revision;
         let gate = self.0.app.gate.revision;
         let agreed = self.0.app.auth.entry.agreed_version().to_string();
+        let agreements = self.0.app.auth.agreements;
         let language = crate::shared::infra::language::app_language(&self.0.app).to_string();
         let answer = self.0.parse(target, None, store, outcome, |source, reply| shape(&language, source, reply));
         if self.0.app.update.revision != revision {
@@ -435,6 +451,9 @@ impl DataSource for PushBot {
         }
         if self.0.app.auth.entry.agreed_version() != agreed {
             self.1.changed(LEGAL_TOPIC);
+        }
+        if self.0.app.auth.agreements != agreements {
+            self.1.changed(AGREED_TOPIC);
         }
         answer?.ok_or_else(|| DataError::Unavailable("a reply with nothing to answer".into()))
     }
@@ -451,6 +470,7 @@ impl DataSource for PushBot {
         let revision = self.0.app.update.revision;
         let gate = self.0.app.gate.revision;
         let agreed = self.0.app.auth.entry.agreed_version().to_string();
+        let agreements = self.0.app.auth.agreements;
         let language = crate::shared::infra::language::app_language(&self.0.app).to_string();
         let answer = self.0.parse(target, fetch, store, outcome, |source, reply| shape(&language, source, reply));
         if self.0.app.update.revision != revision {
@@ -461,6 +481,9 @@ impl DataSource for PushBot {
         }
         if self.0.app.auth.entry.agreed_version() != agreed {
             self.1.changed(LEGAL_TOPIC);
+        }
+        if self.0.app.auth.agreements != agreements {
+            self.1.changed(AGREED_TOPIC);
         }
         answer
     }

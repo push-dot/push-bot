@@ -33,6 +33,14 @@ pub fn put_terms(marketing: bool, version: &str) -> Next {
     )
 }
 
+pub fn put_terms_early(version: &str) -> Next {
+    api(
+        Method::Put,
+        "me/consents/terms",
+        Some(json!({ "age14": true, "serviceTerms": true, "privacy": true, "termsVersion": version })),
+    )
+}
+
 pub fn get_legal() -> Next {
     api(Method::Get, "legal", None)
 }
