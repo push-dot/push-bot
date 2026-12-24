@@ -1,5 +1,6 @@
 mod api;
 mod constants;
+mod scan;
 mod sources;
 #[cfg(test)]
 mod tests;
@@ -7,6 +8,7 @@ mod types;
 mod utils;
 
 pub use api::{device_upload_need, upload_need};
+pub use scan::*;
 pub use sources::{flow, Progress, Save, Shared, Upload, SCAN_TOPIC, SOURCES};
 pub use types::*;
 pub use utils::*;

@@ -4,13 +4,16 @@ use unicode_normalization::UnicodeNormalization;
 
 use super::api::{device_upload_need, document, download, upload_need};
 use super::constants::{PDF_FORMAT, PHOTO_ON, SOURCE_UPLOAD_KIND};
-use super::utils::{api_path_of, mime_of, upload_name};
+use super::utils::{api_path_of, upload_name};
 
 use crate::app::flow::{data_of, Flow, Got, Need, Next, Reply};
 use crate::app::App;
 use crate::features::auth::{PREVIEW_DIR, SHARE_DIR};
 use crate::features::files::api::{created_id, title_of};
-use crate::features::files::{file_name_of, pdf_name, refusal_of, share_error_of, upload_failure_of, Picked, ShareKind, UploadPurpose};
+use crate::features::files::{
+    file_name_of, is_pdf, joined_text, native_json, native_op, pdf_name, refusal_of, scan_page_count, share_error_of, upload_failure_of, Picked, ShareKind,
+    UploadPurpose, MAX_DEVICE_TEXT_CHARS, MAX_SCAN_PAGES,
+};
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::ApiFailure;
 use crate::shared::infra::language::app_language;
@@ -19,9 +22,6 @@ use crate::shared::utils::resident_number::mask_resident_numbers;
 use crate::shared::utils::text::encode_uri_component;
 
 pub const SCAN_TOPIC: &str = "scan.progress";
-const MIN_READABLE_CHARS: f64 = 20.0;
-const MAX_SCAN_PAGES: usize = 20;
-const MAX_DEVICE_TEXT_CHARS: usize = 100_000;
 
 #[derive(Debug, Default)]
 pub struct Shared {
@@ -452,21 +452,6 @@ impl Upload {
     }
 }
 
-fn native_json(got: Got) -> Option<serde_json::Value> {
-    match got {
-        Got::Native(Outcome::Response(response)) if response.status == 200 => {
-            let value: serde_json::Value = serde_json::from_slice(&response.body).ok()?;
-            value.get("ok").and_then(serde_json::Value::as_bool)?;
-            Some(value)
-        }
-        _ => None,
-    }
-}
-
-fn native_op(body: serde_json::Value) -> Need {
-    Need::Native(Request::native(body.to_string().into_bytes()))
-}
-
 fn native_pdf_text(path: &str, id: &str) -> Need {
     native_op(json!({ "op": "pdfText", "path": path, "id": id }))
 }
@@ -481,10 +466,6 @@ fn native_delete_temp(path: &str) -> Need {
 
 fn native_scan_state(id: &str) -> Need {
     native_op(json!({ "op": "scanState", "id": id }))
-}
-
-fn is_pdf(picked: &Picked) -> bool {
-    mime_of(picked) == "application/pdf"
 }
 
 impl Flow for Upload {
@@ -518,10 +499,7 @@ impl Flow for Upload {
                 let Some(pages) = value.get("pages").and_then(serde_json::Value::as_array) else {
                     return self.unreadable(app);
                 };
-                let candidates = pages
-                    .iter()
-                    .filter(|page| page.get("chars").and_then(serde_json::Value::as_f64).unwrap_or_default() < MIN_READABLE_CHARS)
-                    .count();
+                let candidates = scan_page_count(pages);
                 if candidates > MAX_SCAN_PAGES {
                     return self.page_limit(app, candidates);
                 }
@@ -555,22 +533,14 @@ impl Flow for Upload {
                 let Some(pages) = value.get("pages").and_then(serde_json::Value::as_array) else {
                     return self.unreadable(app);
                 };
-                let text = pages
-                    .iter()
-                    .map(|page| page.get("text").and_then(serde_json::Value::as_str).unwrap_or_default())
-                    .collect::<Vec<_>>()
-                    .join("\n\n");
+                let text = joined_text(pages);
                 if text.chars().count() > MAX_DEVICE_TEXT_CHARS {
                     return self.too_long(app);
                 }
                 let masked = mask_resident_numbers(&text, now);
                 self.found = masked.found;
                 self.text = masked.text;
-                self.page_count = pages
-                    .iter()
-                    .filter(|page| page.get("chars").and_then(serde_json::Value::as_f64).unwrap_or_default() < MIN_READABLE_CHARS)
-                    .count()
-                    .max(1);
+                self.page_count = scan_page_count(pages).max(1);
                 self.step = UploadStep::Write;
                 let name = upload_name(&self.picked.name.nfc().collect::<String>());
                 let mut body = json!({

@@ -1,4 +1,4 @@
-use exact_runner::{Outcome, Request, Store};
+use exact_runner::Store;
 use serde_json::json;
 
 use crate::app::flow::{data_of, Flow, Got, Need, Next, Reply};
@@ -8,13 +8,11 @@ use crate::features::code::constants::{
     UNREADABLE_SOURCE, UPLOAD_EMPTY_BODY, UPLOAD_EMPTY_TITLE, UPLOAD_FAILED_BODY, UPLOAD_FAILED_TITLE, UPLOAD_NO_BODY, UPLOAD_QUOTA_BODY, UPLOAD_QUOTA_TITLE,
     UPLOAD_TOO_BIG_BODY, UPLOAD_TOO_BIG_TITLE, UPLOAD_UNREADABLE_BODY, UPLOAD_UNREADABLE_TITLE, UPLOAD_UNSUPPORTED_BODY, UPLOAD_UNSUPPORTED_TITLE,
 };
+use crate::features::files::{joined_text, native_json, native_op, MAX_SCAN_PAGES, MIN_READABLE_CHARS};
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::ApiFailure;
 use crate::shared::infra::language::app_text;
 use crate::shared::utils::resident_number::{mask_resident_numbers, pieces_with_numbers, TextPiece};
-
-const MIN_READABLE_CHARS: f64 = 20.0;
-const MAX_VISION_PAGES: usize = 20;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Step {
@@ -86,7 +84,7 @@ impl Upload {
         }
         self.final_reply = Some(done);
         self.at = Step::Cleanup;
-        Next::Need(Self::native_op(json!({ "op": "deleteTemp", "path": self.covered_path })))
+        Next::Need(native_op(json!({ "op": "deleteTemp", "path": self.covered_path })))
     }
 
     fn fail(&self, title: String, body: String) -> Next {
@@ -109,21 +107,6 @@ impl Upload {
             _ => (UPLOAD_FAILED_TITLE, UPLOAD_FAILED_BODY),
         };
         self.fail_key(app, title, body)
-    }
-
-    fn native_op(body: serde_json::Value) -> Need {
-        Need::Native(Request::native(body.to_string().into_bytes()))
-    }
-
-    fn native_json(got: Got) -> Option<serde_json::Value> {
-        match got {
-            Got::Native(Outcome::Response(response)) if response.status == 200 => {
-                let value: serde_json::Value = serde_json::from_slice(&response.body).ok()?;
-                value.get("ok").and_then(serde_json::Value::as_bool)?;
-                Some(value)
-            }
-            _ => None,
-        }
     }
 
     fn extension(&self) -> String {
@@ -181,7 +164,7 @@ impl Flow for Upload {
                 }
                 if self.is_pdf() {
                     self.at = Step::PdfInfo;
-                    return Next::Need(Self::native_op(json!({
+                    return Next::Need(native_op(json!({
                         "op": "pdfText",
                         "path": self.path,
                         "id": self.id,
@@ -194,7 +177,7 @@ impl Flow for Upload {
                 }
                 if self.is_image() {
                     self.at = Step::PhotoRead;
-                    return Next::Need(Self::native_op(json!({
+                    return Next::Need(native_op(json!({
                         "op": "coverPhoto",
                         "path": self.path,
                         "id": self.id,
@@ -204,7 +187,7 @@ impl Flow for Upload {
                 Next::Need(Need::Storage("fs.readFile", json!({ "path": self.path })))
             }
             (Step::PdfInfo, got) => {
-                let Some(value) = Self::native_json(got) else {
+                let Some(value) = native_json(got) else {
                     return self.unreadable(app);
                 };
                 if value.get("ok").and_then(serde_json::Value::as_bool) != Some(true) {
@@ -227,7 +210,7 @@ impl Flow for Upload {
                             || page.get("picture").and_then(serde_json::Value::as_bool).unwrap_or_default()
                     })
                     .count();
-                if vision > MAX_VISION_PAGES {
+                if vision > MAX_SCAN_PAGES {
                     return self.page_limit(app, vision);
                 }
                 if vision == 0 {
@@ -235,7 +218,7 @@ impl Flow for Upload {
                     return Next::Need(Need::Storage("fs.readFile", json!({ "path": self.path })));
                 }
                 self.at = Step::PdfScan;
-                Next::Need(Self::native_op(json!({
+                Next::Need(native_op(json!({
                     "op": "readScan",
                     "path": self.path,
                     "id": self.id,
@@ -244,7 +227,7 @@ impl Flow for Upload {
                 })))
             }
             (Step::PdfScan, got) => {
-                let Some(value) = Self::native_json(got) else {
+                let Some(value) = native_json(got) else {
                     return self.unreadable(app);
                 };
                 if value.get("ok").and_then(serde_json::Value::as_bool) != Some(true) {
@@ -260,15 +243,7 @@ impl Flow for Upload {
                 let Some(pages) = value.get("pages").and_then(serde_json::Value::as_array) else {
                     return self.unreadable(app);
                 };
-                let text = pages
-                    .iter()
-                    .map(|page| page.get("text").and_then(serde_json::Value::as_str).unwrap_or_default())
-                    .collect::<Vec<_>>()
-                    .join(
-                        "
-
-",
-                    );
+                let text = joined_text(pages);
                 let scan = value.get("scan").and_then(serde_json::Value::as_bool).unwrap_or_default();
                 let masked = mask_resident_numbers(&text, now);
                 if scan || masked.found {
@@ -280,7 +255,7 @@ impl Flow for Upload {
                 Next::Need(Need::Storage("fs.readFile", json!({ "path": self.path })))
             }
             (Step::PhotoRead, got) => {
-                let Some(value) = Self::native_json(got) else {
+                let Some(value) = native_json(got) else {
                     return self.unreadable(app);
                 };
                 if value.get("ok").and_then(serde_json::Value::as_bool) != Some(true) {
@@ -312,7 +287,7 @@ impl Flow for Upload {
                     return Next::Need(Need::Storage("fs.readFile", json!({ "path": self.path })));
                 }
                 self.at = Step::PhotoCover;
-                Next::Need(Self::native_op(json!({
+                Next::Need(native_op(json!({
                     "op": "coverPhoto",
                     "path": self.path,
                     "id": self.id,
@@ -320,7 +295,7 @@ impl Flow for Upload {
                 })))
             }
             (Step::PhotoCover, got) => {
-                let Some(value) = Self::native_json(got) else {
+                let Some(value) = native_json(got) else {
                     return self.unreadable(app);
                 };
                 if value.get("ok").and_then(serde_json::Value::as_bool) != Some(true) {
@@ -598,6 +573,7 @@ mod tests {
 mod scan_tests {
     use super::*;
     use crate::shared::testing::{reply, store};
+    use exact_runner::Outcome;
 
     fn app() -> App {
         App::new(

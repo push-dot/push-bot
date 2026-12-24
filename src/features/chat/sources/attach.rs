@@ -1,20 +1,19 @@
-use exact_runner::{Outcome, Request, Store, Value};
+use exact_runner::Store;
 use serde_json::json;
 use unicode_normalization::UnicodeNormalization;
 
 use super::owned::ChatFlow;
-use crate::app::flow::{Got, Need, Next, Reply};
+use crate::app::flow::{Got, Next, Reply};
 use crate::app::App;
-use crate::features::files::{mime_of, refusal_of, upload_name, Picked, ScannedUpload, UploadPurpose, SOURCE_UPLOAD_KIND};
+use crate::features::files::{
+    is_pdf, joined_text, native_json, native_op, refusal_of, scan_page_count, upload_name, Picked, ScannedUpload, UploadPurpose, MAX_DEVICE_TEXT_CHARS,
+    MAX_SCAN_PAGES, SOURCE_UPLOAD_KIND,
+};
 use crate::features::materials::Staged;
 use crate::shapes::{self, ContractValue};
 use crate::shared::infra::language::app_language;
 use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::resident_number::mask_resident_numbers;
-
-const MIN_READABLE_CHARS: f64 = 20.0;
-const MAX_SCAN_PAGES: usize = 20;
-const MAX_DEVICE_TEXT_CHARS: usize = 100_000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum AttachStep {
@@ -131,25 +130,6 @@ impl Attach {
     }
 }
 
-fn native_json(got: Got) -> Option<serde_json::Value> {
-    match got {
-        Got::Native(Outcome::Response(response)) if response.status == 200 => {
-            let value: serde_json::Value = serde_json::from_slice(&response.body).ok()?;
-            value.get("ok").and_then(serde_json::Value::as_bool)?;
-            Some(value)
-        }
-        _ => None,
-    }
-}
-
-fn native_op(body: serde_json::Value) -> Need {
-    Need::Native(Request::native(body.to_string().into_bytes()))
-}
-
-fn is_pdf(picked: &Picked) -> bool {
-    mime_of(picked) == "application/pdf"
-}
-
 impl ChatFlow for Attach {
     fn bot(&self) -> Option<&str> {
         Some(&self.bot)
@@ -187,10 +167,7 @@ impl ChatFlow for Attach {
                 let Some(pages) = value.get("pages").and_then(serde_json::Value::as_array) else {
                     return self.unreadable(app);
                 };
-                let candidates = pages
-                    .iter()
-                    .filter(|page| page.get("chars").and_then(serde_json::Value::as_f64).unwrap_or_default() < MIN_READABLE_CHARS)
-                    .count();
+                let candidates = scan_page_count(pages);
                 if candidates > MAX_SCAN_PAGES {
                     return self.page_limit(app, candidates);
                 }
@@ -228,22 +205,14 @@ impl ChatFlow for Attach {
                 let Some(pages) = value.get("pages").and_then(serde_json::Value::as_array) else {
                     return self.unreadable(app);
                 };
-                let text = pages
-                    .iter()
-                    .map(|page| page.get("text").and_then(serde_json::Value::as_str).unwrap_or_default())
-                    .collect::<Vec<_>>()
-                    .join("\n\n");
+                let text = joined_text(pages);
                 if text.chars().count() > MAX_DEVICE_TEXT_CHARS {
                     return self.too_long(app);
                 }
                 let masked = mask_resident_numbers(&text, now);
                 self.found = masked.found;
                 self.text = masked.text;
-                self.page_count = pages
-                    .iter()
-                    .filter(|page| page.get("chars").and_then(serde_json::Value::as_f64).unwrap_or_default() < MIN_READABLE_CHARS)
-                    .count()
-                    .max(1);
+                self.page_count = scan_page_count(pages).max(1);
                 self.step = AttachStep::Write;
                 let name = upload_name(&self.picked.name.nfc().collect::<String>());
                 let mut body = json!({
