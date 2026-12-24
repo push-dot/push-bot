@@ -151,6 +151,21 @@ impl Upload {
     }
 }
 
+fn utf16_text(bytes: &[u8]) -> Option<String> {
+    let read: fn([u8; 2]) -> u16 = match bytes.get(..2)? {
+        [0xFF, 0xFE] => u16::from_le_bytes,
+        [0xFE, 0xFF] => u16::from_be_bytes,
+        _ => return None,
+    };
+    let rest = &bytes[2..];
+    if rest.len() % 2 != 0 {
+        return None;
+    }
+    char::decode_utf16(rest.chunks_exact(2).map(|pair| read([pair[0], pair[1]])))
+        .collect::<Result<_, _>>()
+        .ok()
+}
+
 impl Flow for Upload {
     fn step(&mut self, app: &mut App, _store: &mut Store, now: f64, got: Got) -> Next {
         match (std::mem::replace(&mut self.at, Step::Start), got) {
@@ -342,8 +357,13 @@ impl Flow for Upload {
                 if bytes.len() as f64 > MAX_ATTACHMENT_BYTES {
                     return self.fail_key(app, UPLOAD_TOO_BIG_TITLE, UPLOAD_TOO_BIG_BODY);
                 }
-                let text = String::from_utf8_lossy(&bytes);
+                let decoded = utf16_text(&bytes).or_else(|| std::str::from_utf8(&bytes).ok().map(str::to_string));
+                let known = decoded.is_some();
+                let text = decoded.unwrap_or_else(|| String::from_utf8_lossy(&bytes).into_owned());
                 let masked = mask_resident_numbers(&text, now);
+                if masked.found && !known {
+                    return self.unreadable(app);
+                }
                 self.at = Step::Posting;
                 if masked.found {
                     Next::Need(upload_need(&self.boundary, &self.name, &self.mime, masked.text.as_bytes()))
@@ -650,6 +670,67 @@ mod scan_tests {
         assert!(text.contains("a.txt"));
         assert!(text.contains("주민번호 900101-1******"));
         assert!(!text.contains("1234567"));
+    }
+
+    const NOW: f64 = 1_797_916_800_000.0;
+
+    fn send_text(bytes: &[u8]) -> Next {
+        let mut app = app();
+        let mut store = store(&[]);
+        let mut upload = Upload::new("app:/tmp/picked/1.txt", "a.txt", "text/plain", bytes.len() as f64, "B".into());
+        let _ = upload.step(&mut app, &mut store, NOW, Got::Start);
+        upload.step(&mut app, &mut store, NOW, storage(bytes))
+    }
+
+    fn sent(bytes: &[u8], expected: &[u8]) -> bool {
+        api_bytes(send_text(bytes)).1.windows(expected.len()).any(|window| window == expected)
+    }
+
+    fn utf16(text: &str, little: bool) -> Vec<u8> {
+        std::iter::once(0xFEFF)
+            .chain(text.encode_utf16())
+            .flat_map(|unit| if little { unit.to_le_bytes() } else { unit.to_be_bytes() })
+            .collect()
+    }
+
+    const EUC_KR_WORDS: &[u8] = &[0xC8, 0xB8, 0xC0, 0xC7, 0xB7, 0xCF];
+
+    #[test]
+    fn a_utf8_korean_text_goes_as_it_is() {
+        assert!(sent("회의록".as_bytes(), "회의록".as_bytes()));
+    }
+
+    #[test]
+    fn a_utf16_text_with_a_number_goes_as_masked_utf8() {
+        for little in [true, false] {
+            let (_, body) = api_bytes(send_text(&utf16("주민번호 900101-1234567", little)));
+            let text = body_text(&body);
+            assert!(text.contains("\r\n\r\n주민번호 900101-1******\r\n"), "{text}");
+            assert!(!text.contains("1234567"));
+        }
+    }
+
+    #[test]
+    fn a_utf16_text_without_a_number_keeps_its_bytes() {
+        for little in [true, false] {
+            let bytes = utf16("회의록", little);
+            assert!(sent(&bytes, &bytes));
+        }
+    }
+
+    #[test]
+    fn another_encoding_without_a_number_keeps_its_bytes() {
+        assert!(sent(EUC_KR_WORDS, EUC_KR_WORDS));
+    }
+
+    #[test]
+    fn another_encoding_with_a_number_is_refused_without_a_request() {
+        let bytes = [EUC_KR_WORDS, b" 900101-1234567"].concat();
+        let Next::Done(Reply::Answer(Ok(value))) = send_text(&bytes) else {
+            panic!("expected a refusal")
+        };
+        let shape = shapes::CodeUpload::from_value(&value).unwrap();
+        assert_eq!((shape.ok, shape.error_title.as_str()), (false, "글자를 읽을 수 없는 파일이에요"));
     }
 
     #[test]
