@@ -189,6 +189,10 @@ impl World {
                 names.dedup();
                 json!(names)
             }
+            Some("fs.stat") => match self.stored.get(&path) {
+                Some(bytes) => json!({ "size": bytes.len(), "isFile": true }),
+                None => json!({ "error": "filesystem: No such file or directory (os error 2)" }),
+            },
             Some("fs.readFile") => match self.stored.get(&path) {
                 Some(bytes) => json!({ "base64": exact_runner::agent::base64(bytes) }),
                 None => json!({ "error": "ENOENT" }),

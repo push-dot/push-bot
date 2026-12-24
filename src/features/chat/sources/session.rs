@@ -87,6 +87,7 @@ pub struct Session {
     pub inflight_local: String,
     pub retry_key: Option<String>,
     pub failed_sends: Vec<FailedSend>,
+    pub rereading: Option<String>,
     pub sending: Option<Outgoing>,
     pub unread_file_turn: bool,
     pub sending_id: String,
@@ -132,6 +133,7 @@ impl Session {
             inflight_local: String::new(),
             retry_key: None,
             failed_sends: vec![],
+            rereading: None,
             sending: None,
             unread_file_turn: false,
             sending_id: String::new(),
@@ -386,6 +388,7 @@ impl Session {
         }
         self.sending_accept_at = 0.0;
         self.sending_retry = false;
+        self.retry_key = None;
         self.inflight = None;
         self.pending = None;
         self.send_interrupted = false;

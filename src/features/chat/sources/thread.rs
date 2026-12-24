@@ -11,12 +11,12 @@ use crate::features::chat::api::{
     allow_read_files, bot_path, code_sessions_need, delete_transcript, envelope, post_approval, post_cancel, post_operation_input, put_consents, reply_error,
     stream_request, transcript_need, with_status,
 };
-use crate::features::chat::constants::{NEEDS_PERSON, STREAM_SILENT_MS, UNREADABLE_SOURCE, UPLOAD_NO_BODY, WANT_PAGES};
+use crate::features::chat::constants::{NEEDS_PERSON, STREAM_SILENT_MS, UNREADABLE_SOURCE, UPLOAD_NO_BODY, UPLOAD_PAGE_LIMIT, UPLOAD_TOO_LONG, WANT_PAGES};
 use crate::features::chat::{
     mark_row, parse_data, rows_of, CardContext, ChatAction, ChatItem, CloseReason, Link, Run, ServerError, UPLOAD_FAILED, UPLOAD_QUOTA, UPLOAD_REJECTED,
     UPLOAD_TOO_LARGE,
 };
-use crate::features::files::{device_upload_need, upload_failure_kind, ScannedUpload, UploadFailure};
+use crate::features::files::{device_upload_need, upload_failure_kind, Picked, Read, ScanReader, ScannedUpload, UploadFailure};
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::{failure_text, ApiFailure, ErrorKind};
 use crate::shared::infra::language::app_language;
@@ -172,13 +172,29 @@ enum Step {
         local: String,
         scan: Option<ScannedUpload>,
     },
+    CheckingScan {
+        body: Outgoing,
+        stream: u64,
+        send: u64,
+        local: String,
+        file: Picked,
+        scan: ScannedUpload,
+    },
+    Rereading {
+        body: Outgoing,
+        stream: u64,
+        send: u64,
+        local: String,
+        reading: String,
+        reader: ScanReader,
+    },
+    Discarding,
     UploadingCleanup {
         body: Outgoing,
         stream: u64,
         send: u64,
         local: String,
     },
-    FailedCleanup,
 }
 
 pub struct Thread {
@@ -290,6 +306,7 @@ impl Thread {
             return self.token(true, Then::Resend { local });
         }
         if let Some(mut body) = s.pending.take() {
+            s.rereading = None;
             if !matches!(s.state.link, Link::Open { .. }) {
                 s.dispatch(&ChatAction::Follow {
                     turn: None,
@@ -306,20 +323,30 @@ impl Thread {
             let scan = body.scan.take();
             app.chat().notice.clear();
             return match body.file.take() {
-                Some(file) => {
-                    let upload_scan = scan.clone();
-                    self.at = Step::Uploading {
-                        body,
-                        stream,
-                        send,
-                        local,
-                        scan,
-                    };
-                    match upload_scan {
-                        Some(scan) => Next::Need(device_upload_need(&scan.content_type, &scan.body_path)),
-                        None => Next::Need(crate::features::files::upload_need(&file)),
+                Some(file) => match scan {
+                    Some(scan) => {
+                        let check = Need::Storage("fs.stat", json!({ "path": scan.body_path }));
+                        self.at = Step::CheckingScan {
+                            body,
+                            stream,
+                            send,
+                            local,
+                            file,
+                            scan,
+                        };
+                        Next::Need(check)
                     }
-                }
+                    None => {
+                        self.at = Step::Uploading {
+                            body,
+                            stream,
+                            send,
+                            local,
+                            scan: None,
+                        };
+                        Next::Need(crate::features::files::upload_need(&file))
+                    }
+                },
                 None => self.token(false, Then::Send { body, stream, send, local }),
             };
         }
@@ -701,6 +728,36 @@ impl ChatFlow for Thread {
                 }
             }
             (
+                Step::CheckingScan {
+                    body,
+                    stream,
+                    send,
+                    local,
+                    file,
+                    scan,
+                },
+                got,
+            ) => {
+                if !scan_is_gone(&got) {
+                    return self.upload_scan(body, stream, send, local, scan);
+                }
+                let reading = app.library().files.next_id(now);
+                app.chat().sessions.of(&bot).rereading = Some(reading.clone());
+                let reader = ScanReader::new(file, reading.clone());
+                self.reread(app, now, Got::Start, body, stream, send, local, reading, reader)
+            }
+            (
+                Step::Rereading {
+                    body,
+                    stream,
+                    send,
+                    local,
+                    reading,
+                    reader,
+                },
+                got,
+            ) => self.reread(app, now, got, body, stream, send, local, reading, reader),
+            (
                 Step::Uploading {
                     mut body,
                     stream,
@@ -718,6 +775,11 @@ impl ChatFlow for Thread {
                     body.attachments.push(("file".into(), id));
                     let s = app.chat().sessions.of(&bot);
                     if s.sending_id == local {
+                        if let Some(sending) = s.sending.as_mut() {
+                            sending.attachments = body.attachments.clone();
+                            sending.file = None;
+                            sending.scan = None;
+                        }
                         s.sending_accept_at = now + crate::features::chat::constants::SEND_ACCEPT_MS;
                     }
                     if let Some(scan) = scan {
@@ -736,44 +798,104 @@ impl ChatFlow for Thread {
                         user_message: f.user_message.clone().unwrap_or_default(),
                         details: f.details.as_ref().map(|d| Json::Object(d.clone())),
                     };
-                    let s = app.chat().sessions.of(&bot);
-                    if unreadable {
-                        if let Some(sending) = s.sending.as_mut() {
-                            sending.chips = None;
-                        }
-                        let local = s.sending_id.clone();
-                        for item in s.state.items.iter_mut() {
-                            if let ChatItem::User { id, chips, .. } = item {
-                                if *id == local {
-                                    *chips = None;
-                                }
-                            }
-                        }
-                    }
-                    s.fail_with(error);
-                    s.fail_sending(now, None, Some("upload".into()), false);
-                    flush_sends(app, &bot);
-                    if let Some(scan) = scan {
-                        self.at = Step::FailedCleanup;
-                        return Next::Need(Need::Native(Request::native(
-                            json!({ "op": "deleteTemp", "path": scan.body_path }).to_string().into_bytes(),
-                        )));
-                    }
+                    fail_upload(app, &bot, now, error, unreadable);
                     self.done(app, now)
                 }
             },
             (Step::UploadingCleanup { body, stream, send, local }, _) => self.token(false, Then::Send { body, stream, send, local }),
-            (Step::FailedCleanup, _) => self.done(app, now),
             (_, _) => self.done(app, now),
         }
     }
 }
 
 impl Thread {
+    fn upload_scan(&mut self, body: Outgoing, stream: u64, send: u64, local: String, scan: ScannedUpload) -> Next {
+        let need = device_upload_need(&scan.content_type, &scan.body_path);
+        self.at = Step::Uploading {
+            body,
+            stream,
+            send,
+            local,
+            scan: Some(scan),
+        };
+        Next::Need(need)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn reread(
+        &mut self,
+        app: &mut App,
+        now: f64,
+        got: Got,
+        body: Outgoing,
+        stream: u64,
+        send: u64,
+        local: String,
+        reading: String,
+        mut reader: ScanReader,
+    ) -> Next {
+        let read = reader.step(now, got);
+        let s = app.chat().sessions.of(&self.bot);
+        if s.rereading.as_deref() != Some(reading.as_str()) {
+            if let Read::Body(scan) = read {
+                self.at = Step::Discarding;
+                return Next::Need(Need::Native(Request::native(
+                    json!({ "op": "deleteTemp", "path": scan.body_path }).to_string().into_bytes(),
+                )));
+            }
+            return self.done(app, now);
+        }
+        if !matches!(read, Read::Need(_)) {
+            s.rereading = None;
+        }
+        let (code, details) = match read {
+            Read::Need(need) => {
+                self.at = Step::Rereading {
+                    body,
+                    stream,
+                    send,
+                    local,
+                    reading,
+                    reader,
+                };
+                return Next::Need(need);
+            }
+            Read::Body(scan) => {
+                let s = app.chat().sessions.of(&self.bot);
+                if s.sending_id == local {
+                    if let Some(sending) = s.sending.as_mut() {
+                        sending.scan = Some(scan.clone());
+                    }
+                }
+                if let Some(failed) = s.failed_sends.iter_mut().find(|failed| failed.id == local) {
+                    failed.body.scan = Some(scan.clone());
+                }
+                return self.upload_scan(body, stream, send, local, scan);
+            }
+            Read::PageLimit(count) => (UPLOAD_PAGE_LIMIT, Some(json!({ "count": count }))),
+            Read::TooLong => (UPLOAD_TOO_LONG, None),
+            Read::Unreadable => (UNREADABLE_SOURCE, None),
+            Read::Raw | Read::WriteFailed | Read::Cancelled => (UPLOAD_NO_BODY, None),
+        };
+        let error = ServerError {
+            code: code.into(),
+            message: String::new(),
+            user_message: String::new(),
+            details,
+        };
+        fail_upload(app, &self.bot, now, error, code == UNREADABLE_SOURCE);
+        self.done(app, now)
+    }
+
     fn cancel_send(&mut self, app: &mut App) {
         let active = matches!(
             self.at,
-            Step::Token(Then::Send { .. }) | Step::Streaming { sent: true, .. } | Step::CheckingSend { .. } | Step::Uploading { .. }
+            Step::Token(Then::Send { .. })
+                | Step::Streaming { sent: true, .. }
+                | Step::CheckingSend { .. }
+                | Step::CheckingScan { .. }
+                | Step::Rereading { .. }
+                | Step::Uploading { .. }
         );
         if active {
             let s = app.chat().sessions.of(&self.bot);
@@ -782,6 +904,34 @@ impl Thread {
             }
         }
     }
+}
+
+fn scan_is_gone(got: &Got) -> bool {
+    match got {
+        Got::Storage(Ok(stat)) => stat.get("size").and_then(Json::as_f64) == Some(0.0),
+        Got::Storage(Err(message)) => !message.starts_with("denied"),
+        _ => false,
+    }
+}
+
+fn fail_upload(app: &mut App, bot: &str, now: f64, error: ServerError, unreadable: bool) {
+    let s = app.chat().sessions.of(bot);
+    if unreadable {
+        if let Some(sending) = s.sending.as_mut() {
+            sending.chips = None;
+        }
+        let local = s.sending_id.clone();
+        for item in s.state.items.iter_mut() {
+            if let ChatItem::User { id, chips, .. } = item {
+                if *id == local {
+                    *chips = None;
+                }
+            }
+        }
+    }
+    s.fail_with(error);
+    s.fail_sending(now, None, Some("upload".into()), false);
+    flush_sends(app, bot);
 }
 
 fn move_failed_to_end(s: &mut super::session::Session, id: &str) {
@@ -1114,11 +1264,17 @@ impl ChatFlow for Handover {
 
 pub struct Stop {
     bot: String,
+    dropping: bool,
+    server: bool,
 }
 
 impl Stop {
     pub fn new(bot: &str) -> Stop {
-        Stop { bot: bot.into() }
+        Stop {
+            bot: bot.into(),
+            dropping: false,
+            server: false,
+        }
     }
 }
 
@@ -1133,10 +1289,26 @@ impl ChatFlow for Stop {
 
     fn step(&mut self, app: &mut App, _store: &mut Store, now: f64, got: Got) -> Next {
         if got == Got::Start {
-            return post_cancel(&self.bot);
+            let s = app.chat().sessions.of(&self.bot);
+            let Some(reading) = s.rereading.take() else {
+                return post_cancel(&self.bot);
+            };
+            self.dropping = true;
+            self.server = matches!(s.state.link, Link::Open { turn: Some(_), .. });
+            s.stream += 1;
+            s.fail_sending(now, None, None, false);
+            return Next::Need(Need::Native(Request::native(
+                json!({ "op": "cancelScan", "id": reading }).to_string().into_bytes(),
+            )));
         }
         let language = app_language(app).to_string();
         let s = app.chat().sessions.of(&self.bot);
+        if std::mem::take(&mut self.dropping) {
+            if self.server {
+                return post_cancel(&self.bot);
+            }
+            return Next::Done(answer(s.view(&language, now, "")));
+        }
         match data_of(got) {
             Ok(done) => {
                 let resumable = done.as_ref().and_then(|d| d.get("resumable")).and_then(Json::as_bool).unwrap_or_default();

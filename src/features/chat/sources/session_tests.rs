@@ -3132,3 +3132,203 @@ fn an_upload_whose_body_file_is_refused_asks_to_try_again() {
         ["failed:봐 줘".to_string(), "notice:파일을 올리지 못했어요. 다시 시도해 주세요.".into()]
     );
 }
+
+const BODY: &str = "app:/tmp/picked/upload-1.multipart";
+const NEW_BODY: &str = "app:/tmp/picked/upload-2.multipart";
+
+#[derive(Default)]
+struct ScanLog {
+    ops: Vec<Json>,
+    uploads: Vec<Option<String>>,
+    second_text: Option<&'static str>,
+    held: Option<&'static str>,
+}
+
+impl ScanLog {
+    fn count(&self, op: &str) -> usize {
+        self.ops.iter().filter(|call| call["op"] == op).count()
+    }
+}
+
+fn scan_send(upload_statuses: &'static [u16]) -> (World, Rc<RefCell<ScanLog>>, u64) {
+    let log = Rc::new(RefCell::new(ScanLog::default()));
+    let seen = log.clone();
+    let mut w = world(move |r| {
+        if r.url.contains("/sources") {
+            let mut log = seen.borrow_mut();
+            log.uploads.push(r.body_from.clone());
+            match upload_statuses.get(log.uploads.len() - 1) {
+                Some(status) => reply(*status, json!({"error": {"code": "INTERNAL", "message": "down"}})),
+                None => reply(201, json!({"data": {"id": "s1", "fileName": "scan.txt"}})),
+            }
+        } else {
+            empty()
+        }
+    });
+    w.now = 1_797_916_800_000.0;
+    let native = log.clone();
+    w.native = Box::new(move |r| {
+        let call: Json = serde_json::from_slice(&r.body).unwrap_or_default();
+        let mut log = native.borrow_mut();
+        if log.held.is_some_and(|op| call["op"] == op) {
+            return None;
+        }
+        log.ops.push(call.clone());
+        let written = log.count("writeUpload");
+        let text = match log.second_text {
+            Some(text) if log.count("readScan") > 1 => text,
+            _ => "회의록",
+        };
+        let body = match call["op"].as_str().unwrap_or_default() {
+            "pdfText" => json!({"ok": true, "pageCount": 1, "pages": [{"index": 0, "chars": 0, "picture": true}]}),
+            "readScan" if text.is_empty() => json!({"ok": false, "error": "read"}),
+            "readScan" => json!({"ok": true, "scan": true, "pageCount": 1, "pages": [{"index": 0, "chars": 0, "text": text}]}),
+            "writeUpload" => json!({"ok": true, "path": if written == 1 { BODY } else { NEW_BODY }, "contentType": "multipart/form-data; boundary=B"}),
+            "deleteTemp" | "cancelScan" => json!({"ok": true}),
+            other => panic!("unexpected native op {other}"),
+        };
+        Some(Outcome::Response(exact_runner::Response {
+            status: 200,
+            headers: vec![],
+            body: body.to_string().into_bytes(),
+        }))
+    });
+    let attached: shapes::Uploaded = ask(
+        &mut w,
+        "chatAttach",
+        &[s("b1"), s("app:/tmp/picked/1.pdf"), s("이력서.pdf"), s("application/pdf"), n(3.0)],
+    );
+    assert!(attached.ok);
+    w.stored.insert(BODY.into(), b"body".to_vec());
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "검토해 줘");
+    let id = thread(&mut w, "b1", 1.0);
+    (w, log, id)
+}
+
+fn resend(w: &mut World) -> u64 {
+    let _: shapes::ChatView = ask(w, "chatResend", &[s("b1")]);
+    thread(w, "b1", 2.0)
+}
+
+#[test]
+fn a_retry_after_a_failed_scan_upload_sends_the_same_body_and_deletes_it_once() {
+    let (mut w, log, _) = scan_send(&[503]);
+    assert_eq!(log.borrow().count("deleteTemp"), 0);
+    resend(&mut w);
+    let log = log.borrow();
+    assert_eq!(log.uploads, [Some(BODY.to_string()), Some(BODY.to_string())]);
+    assert_eq!((log.count("deleteTemp"), log.count("readScan"), log.count("writeUpload")), (1, 1, 1));
+}
+
+#[test]
+fn a_body_file_gone_at_retry_is_read_again_once_and_the_message_goes_out_once() {
+    let (mut w, log, _) = scan_send(&[503]);
+    w.stored.remove(BODY);
+    resend(&mut w);
+    let log = log.borrow();
+    assert_eq!(log.uploads, [Some(BODY.to_string()), Some(NEW_BODY.to_string())]);
+    assert_eq!((log.count("pdfText"), log.count("readScan"), log.count("writeUpload")), (2, 2, 2));
+    assert_eq!(streams(&w).len(), 1);
+}
+
+#[test]
+fn a_second_reading_that_fails_leaves_the_message_failed_without_another_try() {
+    let (mut w, log, _) = scan_send(&[503]);
+    w.stored.remove(BODY);
+    log.borrow_mut().second_text = Some("");
+    let id = resend(&mut w);
+    let v = answered(&w, id);
+    assert!(v.rows.iter().any(|r| r.kind == "failed" && r.retryable));
+    assert!(texts(&v).iter().any(|t| t.starts_with("failed:")), "{:?}", texts(&v));
+    let log = log.borrow();
+    assert_eq!((log.count("readScan"), log.uploads.len()), (2, 1));
+    assert!(streams(&w).is_empty());
+}
+
+#[test]
+fn a_number_found_only_in_the_second_reading_sends_the_masked_text_without_the_pdf() {
+    let (mut w, log, _) = scan_send(&[503]);
+    w.stored.remove(BODY);
+    log.borrow_mut().second_text = Some("주민 900101-1234567");
+    resend(&mut w);
+    let log = log.borrow();
+    let written: Vec<&Json> = log.ops.iter().filter(|call| call["op"] == "writeUpload").collect();
+    assert!(written[0].get("filePath").is_some());
+    assert!(written[1].get("filePath").is_none());
+    assert!(!written[1]["text"].as_str().unwrap().contains("1234567"));
+    assert!(log.uploads.iter().all(|from| from.as_deref() != Some("app:/tmp/picked/1.pdf")));
+}
+
+#[test]
+fn a_message_that_fails_after_its_upload_is_retried_without_a_second_upload() {
+    let (mut w, log, id) = scan_send(&[]);
+    let v = push(&mut w, id, cut());
+    assert!(v.rows.iter().any(|r| r.kind == "failed"), "{:?}", texts(&v));
+    resend(&mut w);
+    assert_eq!(log.borrow().uploads.len(), 1);
+    let calls = streams(&w);
+    assert_eq!(calls.len(), 2);
+    assert_eq!(calls[0].body, calls[1].body);
+    assert_eq!(calls[0].body["attachments"], json!([{"kind": "file", "id": "s1"}]));
+    assert_eq!(header(calls[0], "Idempotency-Key"), header(calls[1], "Idempotency-Key"));
+}
+
+fn stopped_during_the_second_reading(held: &'static str) -> (World, Rc<RefCell<ScanLog>>) {
+    let (mut w, log, _) = scan_send(&[503]);
+    w.stored.remove(BODY);
+    log.borrow_mut().held = Some(held);
+    resend(&mut w);
+    let v: shapes::ChatView = ask(&mut w, "chatStop", &[s("b1")]);
+    assert!(v.rows.iter().any(|r| r.kind == "failed" && r.retryable), "{:?}", texts(&v));
+    assert!(!v.running);
+    assert!(w.app.chat().sessions.of("b1").sending.is_none());
+    (w, log)
+}
+
+#[test]
+fn a_stop_during_the_second_reading_cancels_it_and_sends_nothing() {
+    let (w, log) = stopped_during_the_second_reading("readScan");
+    let log = log.borrow();
+    assert_eq!((log.count("cancelScan"), log.uploads.len()), (1, 1));
+    assert!(w.calls.iter().all(|c| !c.path.ends_with("/stream/cancel")));
+    assert!(streams(&w).is_empty());
+}
+
+#[test]
+fn a_late_body_file_after_a_stop_is_deleted_and_changes_nothing() {
+    let (mut w, log) = stopped_during_the_second_reading("writeUpload");
+    let version = w.app.chat().sessions.of("b1").version;
+    log.borrow_mut().held = None;
+    w.settle();
+    assert_eq!(w.app.chat().sessions.of("b1").version, version);
+    let log = log.borrow();
+    let deleted: Vec<&Json> = log.ops.iter().filter(|call| call["op"] == "deleteTemp").collect();
+    assert_eq!((deleted.len(), log.uploads.len()), (1, 1));
+    assert_eq!(deleted[0]["path"], NEW_BODY);
+}
+
+#[test]
+fn a_retry_after_a_stop_reads_once_more_and_sends_one_masked_message() {
+    let (mut w, log) = stopped_during_the_second_reading("readScan");
+    {
+        let mut log = log.borrow_mut();
+        log.held = None;
+        log.second_text = Some("주민 900101-1234567");
+    }
+    resend(&mut w);
+    let log = log.borrow();
+    let written = log.ops.iter().rev().find(|call| call["op"] == "writeUpload").unwrap();
+    assert!(written.get("filePath").is_none());
+    assert!(!written["text"].as_str().unwrap().contains("1234567"));
+    assert_eq!((log.uploads.len(), streams(&w).len()), (2, 1));
+}
+
+#[test]
+fn a_second_failed_upload_can_be_retried_again() {
+    let (mut w, log, _) = scan_send(&[503, 503]);
+    resend(&mut w);
+    resend(&mut w);
+    assert_eq!(log.borrow().uploads.len(), 3);
+    assert_eq!(streams(&w).len(), 1);
+}
