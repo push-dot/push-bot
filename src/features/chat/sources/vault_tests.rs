@@ -315,3 +315,25 @@ fn a_failed_pending_list_leaves_the_card_pending() {
     ask::<shapes::VaultReply>(&mut w, "chatVaultPending", &[s("b1"), s("e")]);
     assert_eq!(status_of(&mut w, "r1"), "pending");
 }
+
+fn later(w: &mut World, source: &str, args: &[Value]) -> u64 {
+    let Start::Flow(flow) = start(&mut w.app, &mut w.store, source, args).expect("a vault source").expect("started") else {
+        panic!("{source} is a flow")
+    };
+    let id = w.spawn_boxed(flow);
+    w.settle();
+    id
+}
+
+#[test]
+fn a_pending_list_asked_before_a_card_arrived_leaves_the_card_pending() {
+    let mut w = world(|_, _| reply(200, json!({ "data": { "items": [] } })));
+    w.hold = Box::new(|_| true);
+    let read = later(&mut w, "chatVaultPending", &[s("b1")]);
+    assert!(!w.done.contains_key(&read));
+    seed(&mut w, vec![card("r9", "secureInput", "secret", "메모")]);
+    w.hold = Box::new(|_| false);
+    w.settle();
+    assert!(w.done.contains_key(&read));
+    assert_eq!(status_of(&mut w, "r9"), "pending");
+}
