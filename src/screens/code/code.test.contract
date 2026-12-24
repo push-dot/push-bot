@@ -2961,3 +2961,135 @@ test "a stream lost while a sheet is open on a new session resumes once after th
   clock settle
   expect tree has "new-code-session"
   expect tree missing "code-session-new"
+
+test "stop during the first run of a new session cancels it once and keeps the bubbles"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST with 201 {"data": {"id": "s1", "title": "멈춰", "status": "running"}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/active?after=0" method GET with 200
+    event {"type": "token", "text": "하나", "seq": 1, "at": "2026-12-13T00:00:01Z"}
+    event {"type": "done", "seq": 2, "at": "2026-12-13T00:00:02Z"} after 60000
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "멈춰", "status": "idle", "outcome": "cancelled", "messages": [{"id": "m1", "role": "user", "body": "멈춰", "createdAt": "2026-12-14T01:24:21.948Z"}], "events": [{"seq": 1, "kind": "token", "payload": {"text": "하나"}}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/publish" method GET with 404 {"error": {"code": "NO_PUBLISH", "message": "none"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions" method GET with 200 {"data": []}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/cancel" method POST with 200 {"data": {"id": "s1", "status": "idle", "outcome": "cancelled"}}
+  tap "tab-code"
+  clock data
+  tap "new-code-session"
+  clock settle
+  type "composer" "멈춰"
+  tap "composer-send"
+  clock data
+  expect text "code-live" == "하⁠나"
+  expect text "code-line-local-1" == "멈⁠춰"
+  tap "composer-stop"
+  clock +1000
+  clock data
+  clock settle
+  expect sent codeStop.0 == "s1"
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/cancel" method POST times == 1
+  expect tree has "code-session-s1"
+  expect tree missing "composer-stop"
+  expect text "code-line-local-1" == "멈⁠춰"
+  expect text "code-live" == "하⁠나"
+  type "composer" "다시"
+  tap "composer-send"
+  clock data
+  expect sent codeSend.0 == "s1"
+  tap "code-session-back"
+  clock settle
+  expect tree has "new-code-session"
+  expect tree missing "code-session-new"
+
+test "stop before a new session has its id cancels once the create answers"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST with 201 {"data": {"id": "s1", "title": "멈춰", "status": "running"}} after 500
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "멈춰", "status": "idle", "outcome": "cancelled", "messages": [{"id": "m1", "role": "user", "body": "멈춰", "createdAt": "2026-12-14T01:24:21.948Z"}], "events": [{"seq": 1, "kind": "token", "payload": {"text": "하나"}}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/publish" method GET with 404 {"error": {"code": "NO_PUBLISH", "message": "none"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions" method GET with 200 {"data": []}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/cancel" method POST with 200 {"data": {"id": "s1", "status": "idle", "outcome": "cancelled"}}
+  tap "tab-code"
+  clock data
+  tap "new-code-session"
+  clock settle
+  type "composer" "멈춰"
+  tap "composer-send"
+  clock +1
+  tap "composer-stop"
+  clock +1000
+  clock data
+  clock settle
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/cancel" method POST times == 1
+  expect tree has "code-session-s1"
+  expect tree has "code-line-m1"
+  expect tree missing "composer-stop"
+  tap "code-session-back"
+  clock settle
+  expect tree has "new-code-session"
+  expect tree missing "code-session-new"
+
+test "a sheet opened while the stop is on its way delays the move until it closes"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST with 201 {"data": {"id": "s1", "title": "멈춰", "status": "running"}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/active?after=0" method GET with 200
+    event {"type": "token", "text": "하나", "seq": 1, "at": "2026-12-13T00:00:01Z"}
+    event {"type": "done", "seq": 2, "at": "2026-12-13T00:00:02Z"} after 60000
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "멈춰", "status": "idle", "outcome": "cancelled", "messages": [{"id": "m1", "role": "user", "body": "멈춰", "createdAt": "2026-12-14T01:24:21.948Z"}], "events": [{"seq": 1, "kind": "token", "payload": {"text": "하나"}}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/publish" method GET with 404 {"error": {"code": "NO_PUBLISH", "message": "none"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions" method GET with 200 {"data": []}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/cancel" method POST with 200 {"data": {"id": "s1", "status": "idle", "outcome": "cancelled"}} after 500
+  tap "tab-code"
+  clock data
+  tap "new-code-session"
+  clock settle
+  type "composer" "멈춰"
+  tap "composer-send"
+  clock data
+  expect text "code-live" == "하⁠나"
+  expect text "code-line-local-1" == "멈⁠춰"
+  tap "composer-stop"
+  tap "composer-attach"
+  clock +1000
+  clock data
+  clock settle
+  expect tree has "attach-sheet"
+  expect tree missing "code-session-s1"
+  tap "code-attach-close"
+  clock +1
+  clock +1
+  clock settle
+  expect tree has "code-session-s1"
+  expect tree missing "composer-stop"
+  tap "code-session-back"
+  clock settle
+  expect tree has "new-code-session"
+  expect tree missing "code-session-new"
+
+test "a move while the stop is still unanswered keeps the stop call"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST with 201 {"data": {"id": "s1", "title": "멈춰", "status": "running"}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/active?after=0" method GET with 200
+    event {"type": "token", "text": "하나", "seq": 1, "at": "2026-12-13T00:00:01Z"}
+    event {"type": "done", "seq": 2, "at": "2026-12-13T00:00:02Z"} after 100
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "멈춰", "status": "idle", "outcome": "cancelled", "messages": [{"id": "m1", "role": "user", "body": "멈춰", "createdAt": "2026-12-14T01:24:21.948Z"}], "events": [{"seq": 1, "kind": "token", "payload": {"text": "하나"}}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/publish" method GET with 404 {"error": {"code": "NO_PUBLISH", "message": "none"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions" method GET with 200 {"data": []}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/cancel" method POST with 200 {"data": {"id": "s1", "status": "idle", "outcome": "cancelled"}} after 500
+  tap "tab-code"
+  clock data
+  tap "new-code-session"
+  clock settle
+  type "composer" "멈춰"
+  tap "composer-send"
+  clock data
+  expect text "code-live" == "하⁠나"
+  expect text "code-line-local-1" == "멈⁠춰"
+  tap "composer-stop"
+  clock +200
+  clock data
+  clock settle
+  clock +1000
+  clock data
+  clock settle
+  expect tree has "code-session-s1"
+  expect tree missing "composer-stop"
+  expect tree has "code-line-m1"
