@@ -202,7 +202,11 @@ impl Runtime {
             Collecting::Ready(outcome) => outcome,
         };
         let owner = |r: &Running| r.target == target && fetch.map_or(r.held.is_some(), |f| r.task.owns(f));
-        let found = self.running.iter_mut().position(|r| owner(r)).or_else(|| {
+        let stored = fetch.is_none() && matches!(outcome, Outcome::Storage(_) | Outcome::Failed { .. });
+        let reader = stored
+            .then(|| self.running.iter().rposition(|r| r.target == target && r.task.awaits_storage()))
+            .flatten();
+        let found = reader.or_else(|| self.running.iter().position(|r| owner(r))).or_else(|| {
             fetch
                 .is_none()
                 .then(|| {
@@ -318,7 +322,18 @@ impl Runtime {
 
     pub fn forgotten_where(&mut self, in_flight: &[InFlight<'_>], keep: impl Fn(&Target, &str) -> bool) {
         let asked = |r: &Running, f: &InFlight<'_>| f.target == r.target && (f.fetch.is_some_and(|x| r.task.owns(x)) || f.continuation == Some(r.task.id()));
-        let live = |r: &Running| keep(&r.target, &r.source) || in_flight.iter().any(|f| asked(r, f));
+        let mut unnamed = HashSet::new();
+        for flight in in_flight.iter().filter(|f| f.fetch.is_none() && f.continuation.is_none()) {
+            let newest = self
+                .running
+                .iter()
+                .rev()
+                .find(|r| r.target == flight.target && (r.held == Some(true) || r.task.awaits_storage()) && !unnamed.contains(&r.task.id()));
+            if let Some(running) = newest {
+                unnamed.insert(running.task.id());
+            }
+        }
+        let live = |r: &Running| keep(&r.target, &r.source) || unnamed.contains(&r.task.id()) || in_flight.iter().any(|f| asked(r, f));
         let gone: Vec<u64> = self.running.iter().filter(|r| !live(r)).map(|r| r.task.id()).collect();
         self.cancel_where(|r| gone.contains(&r.task.id()));
     }

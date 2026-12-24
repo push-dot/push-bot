@@ -487,3 +487,146 @@ mod tests {
         assert_eq!(eas_project_id(""), EAS_PROJECT_ID);
     }
 }
+
+#[cfg(test)]
+mod iphone_storage_tests {
+    use super::*;
+    use crate::shared::testing::reply;
+    use exact_runner::Request;
+    use serde_json::json;
+
+    const TARGET: Target = Target::Resource(0);
+
+    struct Phone {
+        bot: PushBot,
+        store: Store,
+        source: &'static str,
+        args: [Value; 3],
+    }
+
+    impl Phone {
+        fn new(source: &'static str) -> Phone {
+            let store = app::world::World::new(&app::world::signed_in(), |_| None).store;
+            let mut bot = PushBot::default();
+            bot.0.app.user_id = "u1".into();
+            let args = [Value::str("all"), Value::str(""), Value::Number(0.0)];
+            Phone { bot, store, source, args }
+        }
+
+        fn ask(&mut self) -> Request {
+            match self.bot.answer_for(TARGET, &mut self.store, self.source, &self.args).unwrap() {
+                Answer::Later(request) => request,
+                other => panic!("{} did not start with a request: {other:?}", self.source),
+            }
+        }
+
+        fn forgotten_as_the_iphone_names_reads(&mut self, reads: usize) {
+            let unnamed = InFlight {
+                target: TARGET,
+                source: self.source,
+                args: &self.args,
+                fetch: None,
+                continuation: None,
+                call: None,
+            };
+            self.bot.forgotten(&self.store, &vec![unnamed; reads]);
+        }
+
+        fn read(&mut self) -> Result<Option<Answer>, DataError> {
+            let nothing = Outcome::Storage(b"null".to_vec());
+            self.bot.parse_fetch_for(TARGET, None, &mut self.store, self.source, &self.args, nothing)
+        }
+
+        fn fetched(&mut self) -> Option<u64> {
+            loop {
+                match self.read().unwrap() {
+                    Some(Answer::Later(next)) if next.storage.is_none() => return next.fetch,
+                    Some(Answer::Later(_)) => {}
+                    other => panic!("{} stopped at {other:?}", self.source),
+                }
+            }
+        }
+    }
+
+    fn survives(source: &'static str) {
+        let mut phone = Phone::new(source);
+        assert!(phone.ask().storage.is_some());
+        phone.forgotten_as_the_iphone_names_reads(1);
+        assert_eq!(phone.fetched(), Some(0));
+    }
+
+    #[test]
+    fn materials_survives_a_read_named_without_tokens_as_the_iphone_wrapper_does() {
+        survives("materials");
+    }
+
+    #[test]
+    fn applications_survives_a_read_named_without_tokens_as_the_iphone_wrapper_does() {
+        survives("applications");
+    }
+
+    #[test]
+    fn me_waiting_for_a_token_refresh_stays_once_its_turn_is_dispatched() {
+        let mut phone = Phone::new("meProfile");
+        let (refreshing, waiting) = (Target::Resource(1), Target::Resource(2));
+        let mut ask = |phone: &mut Phone, target| phone.bot.answer_for(target, &mut phone.store, "meProfile", &[]).unwrap();
+        ask(&mut phone, refreshing);
+        ask(&mut phone, waiting);
+        let mut land = |phone: &mut Phone, target, fetch, outcome| phone.bot.parse_fetch_for(target, fetch, &mut phone.store, "meProfile", &[], outcome);
+        let expired = || reply(401, json!({ "error": { "code": "UNAUTHORIZED" } }));
+        let refresh = match land(&mut phone, refreshing, Some(0), expired()).unwrap() {
+            Some(Answer::Later(request)) => request,
+            other => panic!("no refresh: {other:?}"),
+        };
+        assert!(matches!(land(&mut phone, waiting, Some(1), expired()), Ok(Some(Answer::Later(held))) if held.continuation.is_some()));
+        let tokens = reply(200, json!({ "data": { "accessToken": "a2", "refreshToken": "r2", "expiresIn": 900 } }));
+        land(&mut phone, refreshing, refresh.fetch, tokens).unwrap();
+        assert_eq!(phone.bot.release(&phone.store).len(), 1);
+        let still = |target| InFlight {
+            target,
+            source: "meProfile",
+            args: &[],
+            fetch: None,
+            continuation: None,
+            call: None,
+        };
+        let out = InFlight {
+            fetch: Some(0),
+            ..still(refreshing)
+        };
+        phone.bot.forgotten(&phone.store, &[out, still(waiting)]);
+        let again = land(&mut phone, waiting, None, Dispatch::again_outcome());
+        assert!(
+            matches!(again, Ok(Some(Answer::Later(ref request))) if request.url.ends_with("/me/profile")),
+            "{again:?}"
+        );
+    }
+
+    #[test]
+    fn a_read_that_was_let_go_is_cancelled() {
+        let mut phone = Phone::new("materials");
+        phone.ask();
+        phone.forgotten_as_the_iphone_names_reads(0);
+        assert!(phone.read().is_err());
+    }
+
+    #[test]
+    fn the_answer_reaches_the_newer_of_two_reads() {
+        let mut phone = Phone::new("materials");
+        phone.ask();
+        phone.ask();
+        assert_eq!(phone.fetched(), Some(1));
+    }
+
+    #[test]
+    fn one_unnamed_flight_keeps_one_read_and_two_keep_both() {
+        let mut phone = Phone::new("materials");
+        phone.ask();
+        phone.ask();
+        phone.forgotten_as_the_iphone_names_reads(2);
+        assert_eq!(phone.bot.0.running_count(), 2);
+        phone.forgotten_as_the_iphone_names_reads(1);
+        assert_eq!(phone.bot.0.running_count(), 1);
+        assert_eq!(phone.fetched(), Some(1));
+    }
+}

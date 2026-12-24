@@ -359,6 +359,10 @@ impl Task {
         matches!(self.wait, Wait::Call(_) | Wait::Flight(..) | Wait::Stream | Wait::Token(_) | Wait::All(_))
     }
 
+    pub fn awaits_storage(&self) -> bool {
+        matches!(self.wait, Wait::Storage)
+    }
+
     pub fn owns(&self, fetch: u64) -> bool {
         fetch == self.id || batch_of(fetch).is_some_and(|(task, _)| task == self.id)
     }
