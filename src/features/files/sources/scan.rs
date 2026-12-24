@@ -2,10 +2,10 @@ use exact_runner::{Outcome, Request};
 use serde_json::{json, Value as Json};
 use unicode_normalization::UnicodeNormalization;
 
-use super::constants::SOURCE_UPLOAD_KIND;
-use super::types::{Picked, ScannedUpload};
-use super::utils::{mime_of, upload_name};
 use crate::app::flow::{Got, Need};
+use crate::features::files::constants::SOURCE_UPLOAD_KIND;
+use crate::features::files::types::{Picked, ScannedUpload};
+use crate::features::files::utils::{mime_of, upload_name};
 use crate::shared::utils::resident_number::mask_resident_numbers;
 
 pub const MIN_READABLE_CHARS: f64 = 20.0;

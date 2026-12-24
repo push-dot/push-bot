@@ -1,3 +1,7 @@
+mod scan;
+
+pub use scan::*;
+
 use exact_runner::{Outcome, Request, Store, Value};
 use serde_json::json;
 
@@ -9,9 +13,7 @@ use crate::app::flow::{data_of, Flow, Got, Need, Next, Reply};
 use crate::app::App;
 use crate::features::auth::{PREVIEW_DIR, SHARE_DIR};
 use crate::features::files::api::{created_id, title_of};
-use crate::features::files::{
-    file_name_of, is_pdf, native_json, native_op, pdf_name, refusal_of, share_error_of, upload_failure_of, Picked, Read, ScanReader, ShareKind, UploadPurpose,
-};
+use crate::features::files::{file_name_of, pdf_name, refusal_of, share_error_of, upload_failure_of, Picked, ShareKind, UploadPurpose};
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::ApiFailure;
 use crate::shared::infra::language::app_language;
