@@ -16,7 +16,7 @@ component CodePlugins
   resource repos = githubRepos() when github.connected and github.userAuthorized as shape GitHubRepos else empty()
   derive showInstall = not github.connected or installStep or (github.userAuthorized and current(repos) and not repos.connected)
   derive userLine = githubUserLine(github.accountLogin, github.userAuthorized, github.userLogin)
-  derive githubRow = ConnectionRow(key="github", testId="code-github", symbol="", name="GitHub", description=t("connections.about.github"), line=(github.connected and not showInstall ? github.accountLogin : ""), lineId="account", label=(showInstall ? t("connections.pill.connect") : not github.userAuthorized ? t("github.authorize") : t("common.connected")), tone=(showInstall or not github.userAuthorized ? "accent" : "dim"), pillId=(showInstall ? "connect" : not github.userAuthorized ? "authorize" : "open"), busy=(showInstall ? pending(linked) : pending(authorized)))
+  derive githubRow = ConnectionRow(key="github", testId="code-github", symbol="", name="GitHub", description=t("connections.about.github"), line=(github.connected and not showInstall ? github.accountLogin : ""), lineId="account", label=(showInstall ? t("connections.pill.connect") : not github.userAuthorized ? t("github.authorize") : t("common.connected")), tone=(showInstall ? "plain" : not github.userAuthorized ? "accent" : "dim"), pillId=(showInstall ? "connect" : not github.userAuthorized ? "authorize" : "open"), busy=(showInstall ? pending(linked) : pending(authorized)))
   mutation linked as shape GitHubReply then afterLinked
   mutation authorized as shape GitHubReply then afterAuthorized
   mutation unlinked as shape GitHubReply then afterUnlinked
@@ -69,6 +69,12 @@ component CodePlugins
     showModal(`code-github-sheet-${scope}`)
   action closeGithubSheet
     close(`code-github-sheet-${scope}`)
+  action connectFromSheet
+    closeGithubSheet()
+    connect()
+  action authorizeFromSheet
+    closeGithubSheet()
+    authorize()
   action askGithubDisconnect
     closeGithubSheet()
     showModal(`code-github-disconnect-${scope}`)
@@ -122,6 +128,12 @@ component CodePlugins
         SheetBody(title="GitHub", description="", titleId="code-github-sheet-title", testId="code-github-sheet-body", gap=12, page=false, scrollBody=true, scrollTitle=true, closeId="", close=closeGithubSheet, actionLabel="", action=closeGithubSheet, actionId="", actionDisabled=false, secondaryLabel=t("common.close"), secondary=closeGithubSheet, secondaryId="code-github-sheet-close", secondaryDisabled=false, slimAction=false, actionTone="brand")
           column display="flex" flex-direction="column" gap=12
             text t("connections.about.github") class=b2 color="push.t2"
+            if showInstall
+              button press=connectFromSheet disabled=pending(linked) appearance="none" min-height=56 border-radius=28 background-color="push.ac" testId="code-github-sheet-connect"
+                text t("connections.pill.connect") class=b1 font-weight=700 color="push.onFill"
+            else if not github.userAuthorized
+              button press=authorizeFromSheet disabled=pending(authorized) appearance="none" min-height=56 border-radius=28 background-color="push.ac" testId="code-github-sheet-authorize"
+                text t("github.authorize") class=b1 font-weight=700 color="push.onFill"
             if github.connected and not github.userAuthorized
               text t("github.reposNeedAuth") class=c1 color="push.t3" testId="code-github-need-auth"
             if github.connected and github.userAuthorized

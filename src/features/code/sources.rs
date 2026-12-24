@@ -84,12 +84,22 @@ fn plugin_shape(plugin: crate::features::code::api::PluginWire) -> shapes::CodeP
 }
 
 fn plugins_view(language: &str, got: Fetched) -> Result<Value, ApiFailure> {
+    let mut unavailable = false;
     let (items, error) = match got {
         Ok(Some(body)) => (read_plugins(&body).into_iter().map(plugin_shape).collect(), String::new()),
         Ok(None) => (Vec::new(), String::new()),
-        Err(failure) => (Vec::new(), failure_text(language, &failure, PLUGINS_FAILED)),
+        Err(failure) => {
+            unavailable = matches!(failure.code.as_str(), "PLAN_REQUIRED" | "CODE_UNAVAILABLE");
+            (Vec::new(), failure_text(language, &failure, PLUGINS_FAILED))
+        }
     };
-    Ok(shapes::CodePlugins { loaded: true, items, error }.to_value())
+    Ok(shapes::CodePlugins {
+        loaded: true,
+        items,
+        error,
+        unavailable,
+    }
+    .to_value())
 }
 
 fn files_view(language: &str, body: Fetched) -> Result<Value, ApiFailure> {

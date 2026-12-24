@@ -137,7 +137,7 @@ component MyConnectionsScreen
   derive githubConnected = githubShown and not githubFailed and github.connected
   derive notionConnected = notionShown and not notionFailed and notion.connected
   derive connectedCount = (googleConnected ? 1 : 0) + (driveConnected ? 1 : 0) + (githubConnected ? 1 : 0) + (notionConnected ? 1 : 0) + plugins.items.filter(p => pluginOn(p)).length
-  derive pluginsShown = plugins.items.length > 0 or plugins.error != ""
+  derive pluginsShown = plugins.items.length > 0 or (plugins.error != "" and not plugins.unavailable)
   derive devShown = githubShown or pluginsShown
   derive pluginsVisible = (group == "all" or group == "dev") and plugins.items.filter(p => pluginShows(p, only, query)).length > 0
   derive productivityShown = googleShown or notionShown
