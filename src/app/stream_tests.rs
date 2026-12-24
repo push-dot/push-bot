@@ -513,3 +513,93 @@ fn two_resource_targets_and_two_mutations_of_one_target_run_side_by_side() {
     assert_eq!(answered(runtime.parse(mutation, Some(two), &mut store, message("two"), shape)), "two");
     assert_eq!(runtime.running_count(), 4);
 }
+
+fn start_with_call(runtime: &mut Runtime, store: &mut Store, target: Target, call: Option<u64>) -> u64 {
+    store.set_call(call);
+    let answer = runtime.start(target, store, "chatThread", Start::Flow(Box::new(echo(false))), shape);
+    store.set_call(None);
+    stream_fetch(answer)
+}
+
+fn flight(target: Target, call: Option<u64>) -> InFlight<'static> {
+    InFlight {
+        target,
+        source: "chatThread",
+        args: &[],
+        fetch: None,
+        continuation: None,
+        call,
+    }
+}
+
+fn left_after(calls: &[Option<u64>], flights: &[Option<u64>]) -> Vec<bool> {
+    let w = World::new(&signed_in(), |_| None);
+    let mut store = w.store;
+    let mut runtime = Runtime::new(w.app);
+    let target = Target::Mutation(3);
+    let fetches: Vec<u64> = calls.iter().map(|call| start_with_call(&mut runtime, &mut store, target, *call)).collect();
+    let listed: Vec<_> = flights.iter().map(|call| flight(target, *call)).collect();
+    runtime.forgotten(&listed, |_| false);
+    fetches
+        .into_iter()
+        .map(|fetch| matches!(runtime.parse(target, Some(fetch), &mut store, message("m"), shape), Ok(Some(_))))
+        .collect()
+}
+
+#[test]
+fn of_two_calls_with_an_id_only_the_named_one_stays() {
+    assert_eq!(left_after(&[Some(7), Some(8)], &[Some(7)]), [true, false]);
+    assert_eq!(left_after(&[Some(7), Some(8)], &[Some(8)]), [false, true]);
+}
+
+#[test]
+fn a_flight_without_an_id_keeps_a_call_without_one_that_waits_on_the_server() {
+    assert_eq!(left_after(&[None], &[None]), [true]);
+}
+
+#[test]
+fn a_flight_with_an_unknown_id_keeps_a_call_without_one() {
+    assert_eq!(left_after(&[None], &[Some(99)]), [true]);
+}
+
+#[test]
+fn a_named_call_and_an_unnamed_flight_each_keep_their_own_call() {
+    assert_eq!(left_after(&[Some(7), None], &[Some(7), None]), [true, true]);
+    assert_eq!(left_after(&[None, Some(7)], &[None, Some(7)]), [true, true]);
+}
+
+#[test]
+fn a_call_with_a_known_id_is_never_kept_by_a_guess() {
+    assert_eq!(left_after(&[Some(7)], &[None]), [false]);
+    assert_eq!(left_after(&[Some(7)], &[Some(99)]), [false]);
+}
+
+#[test]
+fn an_answer_goes_to_the_call_with_its_id_while_an_older_one_still_waits() {
+    let w = World::new(&signed_in(), |_| None);
+    let mut store = w.store;
+    let mut runtime = Runtime::new(w.app);
+    let target = Target::Mutation(3);
+    let _ = start_with_call(&mut runtime, &mut store, target, Some(1));
+    let _ = start_with_call(&mut runtime, &mut store, target, Some(2));
+    store.set_call(Some(2));
+    assert_eq!(answered(runtime.parse(target, None, &mut store, status(200), shape)), "ended 200");
+    store.set_call(Some(3));
+    assert!(runtime.parse(target, None, &mut store, status(200), shape).is_err());
+    store.set_call(Some(1));
+    assert_eq!(answered(runtime.parse(target, None, &mut store, status(201), shape)), "ended 201");
+    store.set_call(None);
+    assert_eq!(runtime.running_count(), 0);
+}
+
+#[test]
+fn a_late_answer_with_a_fetch_nobody_owns_never_reaches_the_call_of_its_id() {
+    let w = World::new(&signed_in(), |_| None);
+    let mut store = w.store;
+    let mut runtime = Runtime::new(w.app);
+    let target = Target::Mutation(3);
+    let fetch = start_with_call(&mut runtime, &mut store, target, Some(5));
+    store.set_call(Some(5));
+    assert!(runtime.parse(target, Some(fetch + 1000), &mut store, status(200), shape).is_err());
+    assert_eq!(answered(runtime.parse(target, None, &mut store, status(201), shape)), "ended 201");
+}
