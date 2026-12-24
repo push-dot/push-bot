@@ -7,7 +7,7 @@ use crate::walk::files_under;
 const GLASS: &str = "backgroundMaterial=\"glass\"";
 const GLASS_STYLE: &str = "buttonStyle=\"glass\"";
 
-fn tokens(line: &str) -> Vec<&str> {
+pub(crate) fn tokens(line: &str) -> Vec<&str> {
     let mut found = Vec::new();
     let (mut start, mut depth, mut quote) = (None, 0usize, None::<char>);
     for (at, c) in line.char_indices() {

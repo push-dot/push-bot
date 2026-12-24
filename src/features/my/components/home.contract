@@ -144,7 +144,7 @@ component MyHomeLive
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1"
       if toast != ""
         Toast(message=toast, dismiss=hideToast, seq=0)
-      scroll flex=1 min-height=0 class=headerEdge testId="my-home-scroll"
+      scroll hatch="edge-ground" flex=1 min-height=0 class=headerEdge testId="my-home-scroll"
         column padding="0 0 150px 0" display="flex" flex-direction="column"
           if not hasData and (failed(home) or failed(settings))
             ScreenError(testId="home-error", titleTestId="home-failed", retryTestId="home-retry", retry=reload)
