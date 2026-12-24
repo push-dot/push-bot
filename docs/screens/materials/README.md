@@ -53,7 +53,7 @@ fo-mobile은 web 호스트가 없어서 같은 화면을 띄워 찍지 못했어
 - 공고가 있는 Push 문서: 기본 정보 편집(나 탭 `/me/profile/basic`), 내보내기(`data/files` 의 문서 PDF 받기·공유, 위 공유와 같은 경로), 소개·경력·기술 스택의 연필(`/me/profile/intro|career|skills`), 메뉴의 `공고 보기`(`data/links` `postingLinks`: Push 앱 `push://postings/<id>`, 열리지 않으면 웹). 공고는 문서의 `applicationId` 로 `GET applications/:id` 를 한 번 불러 `jobId` 를 얻어요(읽지 못하면 `공고 보기` 만 없어요).
 - 공고가 없는 기본 프로필(`HUB_PROFILE`) 문서에만 `기본 프로필로 설정`이 있어요: 확인 뒤 `POST documents/:id/base-profile`, 성공하면 버튼이 사라지고 실패하면 "기본 프로필로 바꾸지 못했어요".
 - `지원하기`(과 `지원 완료`)는 owner 결정으로 없어요(push-bot에서 새로 지원하지 않아요). 아바타와 직무 배지는 아직 없어요.
-- 공고가 없는 Push 문서(기본 프로필)는 fo-mobile처럼 메뉴(이름 바꾸기·복제·삭제)와 아래 버튼 줄이 없어요. 공유만 있어요.
+- 모든 Push 문서에 메뉴(이름 바꾸기·복제·이전 버전·삭제)가 있어요. 공고가 없는 기본 프로필(`HUB_PROFILE`)에는 삭제가 없어요. 공고가 없는 문서에는 아래 버튼 줄이 없어요.
 - 되돌리기가 실패하면 "되돌리지 못했어요"를 보여요(자료함 목록과 서류 보기 둘 다).
 - 파일 미리보기는 fo-mobile처럼 `GET sources/:id/profile-draft` 로 그려요. 이 응답에는 쪽수, 연락처, 프로젝트, 경력 설명이 없어요. 쪽수는 `GET materials/file/:id` 의 `pageCount` 로 `1 / n` 알약(`scrimPill`, 높이 28, 바닥 92)을 띄우고, 연락처 줄은 `me/profile` 의 `contact` 와 `me/links` 의 GitHub·포트폴리오·블로그 중 하나로 채워요(fo-mobile mock 종이의 `이메일 · github` 모양). 둘 중 하나를 못 읽으면 그 부분만 비워요. 프로젝트와 경력 설명은 fo-mobile 실제 API 경로처럼 회색 막대예요.
 - 이름 길이는 fo-mobile처럼 코드 포인트로 세요(`domain/docs.ts` `titleInfo`).

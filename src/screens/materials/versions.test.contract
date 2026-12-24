@@ -71,3 +71,44 @@ test "a failed restore shows the server's user message and keeps the sheet open"
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/documents/d1/versions/v1/restore" method POST times == 1
   expect tree has "restore-sheet"
   expect text "restore-error" == "지금은 되돌릴 수 없어요"
+
+test "a document without a posting reaches its previous versions"
+  locale "ko"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/documents/d1" method GET with 200 {"data": {"id": "d1", "revision": 4, "status": "ACTIVE", "title": "기본 이력서", "kind": "RESUME", "applicationId": null, "latestVersionId": "v3"}}
+  at "/materials/view/document/d1"
+  clock data
+  clock settle
+  expect text "doc-title" == "이력서"
+  expect tree missing "doc-bar"
+  tap "doc-more"
+  clock settle
+  expect tree has "doc-remove"
+  tap "doc-versions"
+  clock data
+  clock settle
+  expect text "versions-title" == "이전 버전"
+
+test "the base profile has no delete in its menu"
+  locale "ko"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/documents/d1" method GET with 200 {"data": {"id": "d1", "revision": 4, "status": "ACTIVE", "title": "기본 이력서", "kind": "HUB_PROFILE", "applicationId": null, "latestVersionId": "v3"}}
+  at "/materials/view/document/d1"
+  clock data
+  clock settle
+  expect text "doc-title" == "지원용 프로필"
+  expect tree missing "doc-bar"
+  tap "doc-more"
+  clock settle
+  expect tree has "doc-versions"
+  expect tree missing "doc-remove"
+
+test "a base profile with a posting keeps its delete"
+  locale "ko"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/documents/d1" method GET with 200 {"data": {"id": "d1", "revision": 4, "status": "ACTIVE", "title": "기본 이력서", "kind": "HUB_PROFILE", "applicationId": "a1", "latestVersionId": "v3"}}
+  at "/materials/view/document/d1"
+  clock data
+  clock settle
+  expect text "doc-title" == "기본 이력서"
+  tap "doc-more"
+  clock settle
+  expect tree has "doc-versions"
+  expect tree has "doc-remove"

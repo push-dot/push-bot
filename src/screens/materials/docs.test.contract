@@ -440,7 +440,7 @@ test "a Push document without a posting shows its profile, with no menu and no b
   expect tree has "doc-avatar"
   expect text "doc-badge-job" == "개발 · 3년차"
   expect tree has "doc-share"
-  expect tree missing "doc-more"
+  expect tree has "doc-more"
   expect tree missing "doc-bar"
 
 
