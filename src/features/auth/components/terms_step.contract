@@ -197,7 +197,7 @@ component TermsStep
             button press=agree disabled=(not requiredOk or not legalOk or pending(agreed)) appearance="none" display="flex" align-items="center" justify-content="center" min-height=56 border-radius=28 background-color="push.ac" opacity=(requiredOk and legalOk ? 1 : 0.45) testId="terms-start"
               text (early ? t("my.termsUpdate") : t("auth.terms.agree")) class=button color="push.onFill"
             if early and showPrevious
-              text keepWords(t("terms.update.refusal", date=legal.dateText)) class=c1 color="push.t2" user-select="text" margin-top=12 testId="terms-refusal"
+              text keepWords(t("terms.update.refusal", date=legal.dateText)) class=c1 color="push.t2" user-select="text" overflow-wrap="break-word" margin-top=12 testId="terms-refusal"
 
 component TermsUpdateSheet
   props
