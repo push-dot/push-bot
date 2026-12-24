@@ -364,9 +364,9 @@ impl Flow for Upload {
                 if bytes.len() as f64 > MAX_ATTACHMENT_BYTES {
                     return self.fail_key(app, UPLOAD_TOO_BIG_TITLE, UPLOAD_TOO_BIG_BODY);
                 }
-                let decoded = utf16_text(&bytes).or_else(|| std::str::from_utf8(&bytes).ok().map(str::to_string));
+                let decoded = utf16_text(&bytes).or_else(|| std::str::from_utf8(&bytes).ok().filter(|text| !text.contains('\0')).map(str::to_string));
                 let known = decoded.is_some();
-                let text = decoded.unwrap_or_else(|| String::from_utf8_lossy(&bytes).into_owned());
+                let text = decoded.unwrap_or_else(|| String::from_utf8_lossy(&bytes).replace('\0', ""));
                 let masked = mask_resident_numbers(&text, now);
                 if masked.found && !known {
                     return self.unreadable(app);
@@ -737,6 +737,29 @@ mod scan_tests {
         };
         let shape = shapes::CodeUpload::from_value(&value).unwrap();
         assert_eq!((shape.ok, shape.error_title.as_str()), (false, "글자를 읽을 수 없는 파일이에요"));
+    }
+
+    fn unmarked_utf16(text: &str, little: bool) -> Vec<u8> {
+        utf16(text, little).split_off(2)
+    }
+
+    #[test]
+    fn an_unmarked_utf16_text_with_a_number_is_refused_without_a_request() {
+        for little in [true, false] {
+            let Next::Done(Reply::Answer(Ok(value))) = send_text(&unmarked_utf16("주민번호 900101-1234567", little)) else {
+                panic!("little {little}: expected a refusal")
+            };
+            let shape = shapes::CodeUpload::from_value(&value).unwrap();
+            assert_eq!((shape.ok, shape.error_title.as_str()), (false, "글자를 읽을 수 없는 파일이에요"));
+        }
+    }
+
+    #[test]
+    fn an_unmarked_utf16_text_without_a_number_keeps_its_bytes() {
+        for little in [true, false] {
+            let bytes = unmarked_utf16("회의록 2026", little);
+            assert!(sent(&bytes, &bytes));
+        }
     }
 
     #[test]
