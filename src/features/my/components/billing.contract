@@ -563,7 +563,7 @@ component MyPlan
       if toast != ""
         Toast(message=toast, dismiss=hideToast, seq=0)
       scroll hatch="edge-ground" flex=1 min-height=0 class=headerEdge
-        column padding="0 0 24px 0" display="flex" flex-direction="column"
+        column padding="0 0 24px 0" display="flex" flex-direction="column" testId="plan-page"
           if not plans.loaded and failed(plans)
             column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
               text keepWords(t("common.loadFailed")) color="push.t2" class=b1 testId="plan-failed"
@@ -573,7 +573,7 @@ component MyPlan
             column align-items="center" padding="40px 24px" display="flex" flex-direction="column" testId="plan-loading"
               progress aria-label=t("billing.plan.loading")
           else if plans.plan != ""
-            text keepWords(plans.header) class=h2 text-align="center" white-space="pre-line" padding="10px 24px 16px 24px" testId="plan-header"
+            text keepWords(plans.header) class=h2 font-size="min(1.25rem, 40px)" line-height="min(1.75rem, 56px)" align-self="center" text-align="center" white-space="pre-line" padding="10px 24px 16px 24px" testId="plan-header"
             column padding="0 20px" gap=8 display="flex" flex-direction="column"
               MyCheckout(scope=scope, itemId=cardAt(plans, 0).itemId, plan=plans.plan, open=plans.open, disabled=(not cardAt(plans, 0).buyable), priceCase=ultraCase, label=cardAt(plans, 0).key, testId=`plan-${cardAt(plans, 0).key}`, done=reload, notify=notify, retryProducts=retryMissing)
                 MyPlanCardView(codeOn=codeOn, p=cardAt(plans, 0), priceText=planPriceText(cardAt(plans, 0).priceText, items, cardAt(plans, 0).itemId, ultraCase))

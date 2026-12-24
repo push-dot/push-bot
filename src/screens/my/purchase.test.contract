@@ -1009,3 +1009,36 @@ test "a slow legal answer leaves the page in the app until it lands"
   tap "plan-info-privacy"
   clock settle
   expect closed "plan-info-dialog"
+
+test "at 375 wide with the largest text the plan heading stays inside the page"
+  size 375x812
+  prefer root-font-size "53"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
+  at "/my/plan"
+  clock data
+  expect tree has "plan-header"
+  expect layout "plan-header" left >= layout "plan-page" left within 0.5
+  expect layout "plan-header" right <= layout "plan-page" right within 0.5
+
+test "at 440 wide with the largest text the plan heading stays inside the page"
+  size 440x956
+  prefer root-font-size "53"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
+  at "/my/plan"
+  clock data
+  expect tree has "plan-header"
+  expect layout "plan-header" left >= layout "plan-page" left within 0.5
+  expect layout "plan-header" right <= layout "plan-page" right within 0.5
+
+test "at 320 wide with the largest text the plan heading stays inside the page"
+  size 320x700
+  prefer root-font-size "53"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
+  at "/my/plan"
+  clock data
+  expect tree has "plan-header"
+  expect layout "plan-header" left >= layout "plan-page" left within 0.5
+  expect layout "plan-header" right <= layout "plan-page" right within 0.5
