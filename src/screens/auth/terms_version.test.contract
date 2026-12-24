@@ -1,0 +1,136 @@
+fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
+test "after a apple sign-in the terms step agrees to version 1.3"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/legal" method GET with 200 {"data": {"version": "1.3", "effectiveOn": "2027-01-20", "documents": {"termsOfService": {"version": "1.3", "effectiveOn": "2027-01-20", "url": "https://push.devcyjoon.tech/terms/1.3"}, "privacyPolicy": {"version": "1.3", "effectiveOn": "2027-01-20", "url": "https://push.devcyjoon.tech/privacy/1.3"}, "privacyConsent": {"version": "1.3", "effectiveOn": "2027-01-20", "url": "https://push.devcyjoon.tech/privacy-consent/1.3"}, "marketingConsent": {"version": "1.3", "effectiveOn": "2027-01-20", "url": "https://push.devcyjoon.tech/marketing-consent/1.3"}, "paidTerms": {"version": "1.3", "effectiveOn": "2027-01-20", "url": "https://push.devcyjoon.tech/paid-terms/1.3"}}, "previous": null}}
+  answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false}
+  answer source signInWith with {"ok": true, "message": ""}
+  tap "start-apple"
+  answer source access with {"kind": "signedOut", "step": "terms", "inviteFailed": false}
+  clock data
+  clock settle
+  expect sent signInWith.0 == "apple"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/terms" method PUT with 200 {"data": {"updatedAt": null}}
+  tap "terms-all"
+  tap "terms-start"
+  clock data
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/terms" method PUT body.termsVersion == "1.3"
+
+test "after a google sign-in the terms step agrees to version 1.3"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/legal" method GET with 200 {"data": {"version": "1.3", "effectiveOn": "2027-01-20", "documents": {"termsOfService": {"version": "1.3", "effectiveOn": "2027-01-20", "url": "https://push.devcyjoon.tech/terms/1.3"}, "privacyPolicy": {"version": "1.3", "effectiveOn": "2027-01-20", "url": "https://push.devcyjoon.tech/privacy/1.3"}, "privacyConsent": {"version": "1.3", "effectiveOn": "2027-01-20", "url": "https://push.devcyjoon.tech/privacy-consent/1.3"}, "marketingConsent": {"version": "1.3", "effectiveOn": "2027-01-20", "url": "https://push.devcyjoon.tech/marketing-consent/1.3"}, "paidTerms": {"version": "1.3", "effectiveOn": "2027-01-20", "url": "https://push.devcyjoon.tech/paid-terms/1.3"}}, "previous": null}}
+  answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false}
+  answer source signInWith with {"ok": true, "message": ""}
+  tap "start-google"
+  answer source access with {"kind": "signedOut", "step": "terms", "inviteFailed": false}
+  clock data
+  clock settle
+  expect sent signInWith.0 == "google"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/terms" method PUT with 200 {"data": {"updatedAt": null}}
+  tap "terms-all"
+  tap "terms-start"
+  clock data
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/terms" method PUT body.termsVersion == "1.3"
+
+test "after a github sign-in the terms step agrees to version 1.3"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/legal" method GET with 200 {"data": {"version": "1.3", "effectiveOn": "2027-01-20", "documents": {"termsOfService": {"version": "1.3", "effectiveOn": "2027-01-20", "url": "https://push.devcyjoon.tech/terms/1.3"}, "privacyPolicy": {"version": "1.3", "effectiveOn": "2027-01-20", "url": "https://push.devcyjoon.tech/privacy/1.3"}, "privacyConsent": {"version": "1.3", "effectiveOn": "2027-01-20", "url": "https://push.devcyjoon.tech/privacy-consent/1.3"}, "marketingConsent": {"version": "1.3", "effectiveOn": "2027-01-20", "url": "https://push.devcyjoon.tech/marketing-consent/1.3"}, "paidTerms": {"version": "1.3", "effectiveOn": "2027-01-20", "url": "https://push.devcyjoon.tech/paid-terms/1.3"}}, "previous": null}}
+  answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false}
+  answer source signInWith with {"ok": true, "message": ""}
+  tap "start-github"
+  answer source access with {"kind": "signedOut", "step": "terms", "inviteFailed": false}
+  clock data
+  clock settle
+  expect sent signInWith.0 == "github"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/terms" method PUT with 200 {"data": {"updatedAt": null}}
+  tap "terms-all"
+  tap "terms-start"
+  clock data
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/terms" method PUT body.termsVersion == "1.3"
+
+test "after a phone sign-up the terms step agrees to version 1.3"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/legal" method GET with 200 {"data": {"version": "1.3", "effectiveOn": "2027-01-20", "documents": {"termsOfService": {"version": "1.3", "effectiveOn": "2027-01-20", "url": "https://push.devcyjoon.tech/terms/1.3"}, "privacyPolicy": {"version": "1.3", "effectiveOn": "2027-01-20", "url": "https://push.devcyjoon.tech/privacy/1.3"}, "privacyConsent": {"version": "1.3", "effectiveOn": "2027-01-20", "url": "https://push.devcyjoon.tech/privacy-consent/1.3"}, "marketingConsent": {"version": "1.3", "effectiveOn": "2027-01-20", "url": "https://push.devcyjoon.tech/marketing-consent/1.3"}, "paidTerms": {"version": "1.3", "effectiveOn": "2027-01-20", "url": "https://push.devcyjoon.tech/paid-terms/1.3"}}, "previous": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/verify" method POST with 200 {"data": {"accessToken": "a", "refreshToken": "r", "expiresIn": 900, "created": true, "user": {"id": "u", "displayName": "u", "locale": "ko"}}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method GET with 200 {"data": {"updatedAt": null}}
+  tap "start-phone"
+  type "phone-input" "01012345678"
+  tap "send-code"
+  clock data
+  type "otp-input" "123456"
+  tap "otp-confirm"
+  clock data
+  clock settle
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/terms" method PUT with 200 {"data": {"updatedAt": null}}
+  tap "terms-all"
+  tap "terms-start"
+  clock data
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/terms" method PUT body.termsVersion == "1.3"
+
+test "after a apple sign-in the terms step agrees to version 1.4"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/legal" method GET with 200 {"data": {"version": "1.4", "effectiveOn": "2027-03-01", "documents": {"termsOfService": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/terms/1.4"}, "privacyPolicy": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/privacy/1.4"}, "privacyConsent": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/privacy-consent/1.4"}, "marketingConsent": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/marketing-consent/1.4"}, "paidTerms": {"version": "1.3", "effectiveOn": "2027-01-20", "url": "https://push.devcyjoon.tech/paid-terms/1.3"}}, "previous": null}}
+  answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false}
+  answer source signInWith with {"ok": true, "message": ""}
+  tap "start-apple"
+  answer source access with {"kind": "signedOut", "step": "terms", "inviteFailed": false}
+  clock data
+  clock settle
+  expect sent signInWith.0 == "apple"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/terms" method PUT with 200 {"data": {"updatedAt": null}}
+  tap "terms-all"
+  tap "terms-start"
+  clock data
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/terms" method PUT body.termsVersion == "1.4"
+
+test "after a google sign-in the terms step agrees to version 1.4"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/legal" method GET with 200 {"data": {"version": "1.4", "effectiveOn": "2027-03-01", "documents": {"termsOfService": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/terms/1.4"}, "privacyPolicy": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/privacy/1.4"}, "privacyConsent": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/privacy-consent/1.4"}, "marketingConsent": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/marketing-consent/1.4"}, "paidTerms": {"version": "1.3", "effectiveOn": "2027-01-20", "url": "https://push.devcyjoon.tech/paid-terms/1.3"}}, "previous": null}}
+  answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false}
+  answer source signInWith with {"ok": true, "message": ""}
+  tap "start-google"
+  answer source access with {"kind": "signedOut", "step": "terms", "inviteFailed": false}
+  clock data
+  clock settle
+  expect sent signInWith.0 == "google"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/terms" method PUT with 200 {"data": {"updatedAt": null}}
+  tap "terms-all"
+  tap "terms-start"
+  clock data
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/terms" method PUT body.termsVersion == "1.4"
+
+test "after a github sign-in the terms step agrees to version 1.4"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/legal" method GET with 200 {"data": {"version": "1.4", "effectiveOn": "2027-03-01", "documents": {"termsOfService": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/terms/1.4"}, "privacyPolicy": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/privacy/1.4"}, "privacyConsent": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/privacy-consent/1.4"}, "marketingConsent": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/marketing-consent/1.4"}, "paidTerms": {"version": "1.3", "effectiveOn": "2027-01-20", "url": "https://push.devcyjoon.tech/paid-terms/1.3"}}, "previous": null}}
+  answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false}
+  answer source signInWith with {"ok": true, "message": ""}
+  tap "start-github"
+  answer source access with {"kind": "signedOut", "step": "terms", "inviteFailed": false}
+  clock data
+  clock settle
+  expect sent signInWith.0 == "github"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/terms" method PUT with 200 {"data": {"updatedAt": null}}
+  tap "terms-all"
+  tap "terms-start"
+  clock data
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/terms" method PUT body.termsVersion == "1.4"
+
+test "after a phone sign-up the terms step agrees to version 1.4"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/legal" method GET with 200 {"data": {"version": "1.4", "effectiveOn": "2027-03-01", "documents": {"termsOfService": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/terms/1.4"}, "privacyPolicy": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/privacy/1.4"}, "privacyConsent": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/privacy-consent/1.4"}, "marketingConsent": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/marketing-consent/1.4"}, "paidTerms": {"version": "1.3", "effectiveOn": "2027-01-20", "url": "https://push.devcyjoon.tech/paid-terms/1.3"}}, "previous": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/verify" method POST with 200 {"data": {"accessToken": "a", "refreshToken": "r", "expiresIn": 900, "created": true, "user": {"id": "u", "displayName": "u", "locale": "ko"}}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method GET with 200 {"data": {"updatedAt": null}}
+  tap "start-phone"
+  type "phone-input" "01012345678"
+  tap "send-code"
+  clock data
+  type "otp-input" "123456"
+  tap "otp-confirm"
+  clock data
+  clock settle
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/terms" method PUT with 200 {"data": {"updatedAt": null}}
+  tap "terms-all"
+  tap "terms-start"
+  clock data
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/terms" method PUT body.termsVersion == "1.4"

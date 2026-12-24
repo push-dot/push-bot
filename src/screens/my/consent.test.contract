@@ -558,3 +558,14 @@ test "a cancelled Notion OAuth keeps the agreement and the next Connect opens OA
   clock data
   expect sent notionConnect times == 2
   expect tree missing "consent-title"
+
+test "with the server's address the connection agreement's privacy link opens no page inside"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/legal" method GET with 200 {"data": {"version": "1.4", "effectiveOn": "2027-03-01", "documents": {"termsOfService": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/terms/1.4"}, "privacyPolicy": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/privacy/1.4"}, "privacyConsent": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/privacy-consent/1.4"}, "marketingConsent": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/marketing-consent/1.4"}, "paidTerms": {"version": "1.3", "effectiveOn": "2027-01-20", "url": "https://push.devcyjoon.tech/paid-terms/1.3"}}, "previous": null}}
+  at "/my/connections/consent/calendar"
+  clock data
+  tap "consent-privacy"
+  clock settle
+  clock data
+  expect tree missing "terms-document"
+  expect tree has "consent-agree"

@@ -2953,3 +2953,41 @@ test "usage names the browser row and gives it no token line (ko)"
   expect text "usage-model-1-name" == "브라우저"
   expect text "usage-model-1-credits" == "100 크레딧"
   expect tree missing "usage-model-1-tokens"
+
+test "with the server's address the home rows open no sheet inside"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/legal" method GET with 200 {"data": {"version": "1.4", "effectiveOn": "2027-03-01", "documents": {"termsOfService": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/terms/1.4"}, "privacyPolicy": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/privacy/1.4"}, "privacyConsent": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/privacy-consent/1.4"}, "marketingConsent": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/marketing-consent/1.4"}, "paidTerms": {"version": "1.3", "effectiveOn": "2027-01-20", "url": "https://push.devcyjoon.tech/paid-terms/1.3"}}, "previous": null}}
+  tap "tab-my"
+  clock data
+  tap "my-privacy"
+  clock settle
+  clock data
+  expect closed "my-notice-dialog"
+  tap "my-paid"
+  clock settle
+  clock data
+  expect closed "my-notice-dialog"
+  tap "my-terms"
+  clock settle
+  clock data
+  expect closed "my-notice-dialog"
+
+test "with the server's address the account's marketing and AI notices open no page inside"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/legal" method GET with 200 {"data": {"version": "1.4", "effectiveOn": "2027-03-01", "documents": {"termsOfService": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/terms/1.4"}, "privacyPolicy": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/privacy/1.4"}, "privacyConsent": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/privacy-consent/1.4"}, "marketingConsent": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/marketing-consent/1.4"}, "paidTerms": {"version": "1.3", "effectiveOn": "2027-01-20", "url": "https://push.devcyjoon.tech/paid-terms/1.3"}}, "previous": null}}
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false}
+  tap "tab-my"
+  clock data
+  tap "my-account"
+  clock settle
+  clock data
+  tap "account-marketing-learn"
+  clock settle
+  clock data
+  expect closed "account-notice-dialog"
+  tap "account-ai-transfer-learn"
+  clock settle
+  tap "consent-detail"
+  clock settle
+  expect open "ai-transfer-notice-dialog"
+  expect tree missing "terms-document"
