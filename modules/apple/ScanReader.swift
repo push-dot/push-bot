@@ -498,7 +498,6 @@ final class ScanReader {
     private var generation = 0
     private var cancelledIds = Set<String>()
     private var temporaryFiles: [String: Set<String>] = [:]
-    private var didCleanupOld = false
     private var photos: [String: (path: String, pieces: [PhotoPiece])] = [:]
 
     init(context: ExactModuleContext) {
@@ -517,7 +516,6 @@ final class ScanReader {
     }
 
     func later(_ request: [String: Any], reply: ExactReply) {
-        cleanupOldTemporaryFilesOnce()
         guard let op = request["op"] as? String else {
             reply.fail("missing op")
             return
@@ -915,8 +913,9 @@ final class ScanReader {
 
     private func deleteTemp(_ request: [String: Any], _ reply: ExactReply) {
         guard let path = request["path"] as? String,
-              (path.hasPrefix("app:/tmp/picked/upload-") || path.hasPrefix("app:/tmp/cover-") || path.hasPrefix("app:/tmp/picked/cover-")),
-              let url = context.file(path)
+              temporaryPathMayBeDeleted(path),
+              let url = context.file(path),
+              (try? url.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile != false
         else {
             reply.fail("path")
             return
@@ -941,38 +940,6 @@ final class ScanReader {
             for path in paths {
                 if let url = self.context.file(path) {
                     try? FileManager.default.removeItem(at: url)
-                }
-            }
-        }
-    }
-
-    private func cleanupOldTemporaryFilesOnce() {
-        state.async {
-            if self.didCleanupOld {
-                return
-            }
-            self.didCleanupOld = true
-            self.work.async {
-                let cutoff = Date().addingTimeInterval(-86_400)
-                for folder in ["app:/tmp", "app:/tmp/picked"] {
-                    guard let directory = self.context.file(folder),
-                          let files = try? FileManager.default.contentsOfDirectory(
-                              at: directory,
-                              includingPropertiesForKeys: [.contentModificationDateKey]
-                          )
-                    else {
-                        continue
-                    }
-                    for url in files {
-                        let name = url.lastPathComponent
-                        guard name.hasPrefix("upload-") || name.hasPrefix("cover-") else {
-                            continue
-                        }
-                        let values = try? url.resourceValues(forKeys: [.contentModificationDateKey])
-                        if let modified = values?.contentModificationDate, modified < cutoff {
-                            try? FileManager.default.removeItem(at: url)
-                        }
-                    }
                 }
             }
         }

@@ -23,6 +23,10 @@ final class AppHatches: ExactModule {
         drawer.destroy()
     }
     #endif
+    required init(context: ExactModuleContext) {
+        super.init(context: context)
+        TemporaryFileCleanup.start(resolve: { context.file($0) })
+    }
     private lazy var scanReader = ScanReader(context: context)
     override func later(_ request: [String: Any], reply: ExactReply) {
         scanReader.later(request, reply: reply)
