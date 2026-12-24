@@ -2989,8 +2989,8 @@ test "stop during the first run of a new session cancels it once and keeps the b
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/cancel" method POST times == 1
   expect tree has "code-session-s1"
   expect tree missing "composer-stop"
-  expect text "code-line-local-1" == "멈⁠춰"
-  expect text "code-live" == "하⁠나"
+  expect text "code-line-m1" == "멈⁠춰"
+  expect text "code-line-live-1" == "하⁠나"
   type "composer" "다시"
   tap "composer-send"
   clock data
@@ -3205,3 +3205,34 @@ test "a new session says it is working from the send until the first text"
   clock data
   expect text "code-live" == "네"
   expect tree missing "code-status"
+
+test "the first answer of a new session stays in view when the session gets its page"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  size 390x844
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST with 201 {"data": {"id": "s1", "title": "숫자", "status": "running"}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/active?after=0" method GET with 200
+    event {"type": "token", "text": "1\n\n2\n\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20\n21\n22\n23\n24\n25\n26\n27\n28\n29\n30\n31\n32\n33\n34\n35\n36\n37\n38\n39\n40\n41\n42\n43\n44\n45\n46\n47\n48\n49\n50\n51\n52\n53\n54\n55\n56\n57\n58\n59\n60\n61\n62\n63\n64\n65\n66\n67\n68\n69\n70\n71\n72\n73\n74\n75\n76\n77\n78\n79\n80\n81\n82\n83\n84\n85\n86\n87\n88\n89\n90\n91\n92\n93\n94\n95\n96\n97\n98\n99\n100\n101\n102\n103\n104\n105\n106\n107\n108\n109\n110\n111\n112\n113\n114\n115\n116\n117\n118\n119\n120", "seq": 1, "at": "2026-12-13T00:00:01Z"}
+    event {"type": "done", "seq": 2, "at": "2026-12-13T00:00:02Z"} after 500
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "숫자", "status": "idle", "outcome": "succeeded", "messages": [{"id": "m1", "role": "user", "body": "숫자", "createdAt": "2026-12-14T01:24:21.948Z"}, {"id": "m2", "role": "assistant", "body": "1\n\n2\n\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20\n21\n22\n23\n24\n25\n26\n27\n28\n29\n30\n31\n32\n33\n34\n35\n36\n37\n38\n39\n40\n41\n42\n43\n44\n45\n46\n47\n48\n49\n50\n51\n52\n53\n54\n55\n56\n57\n58\n59\n60\n61\n62\n63\n64\n65\n66\n67\n68\n69\n70\n71\n72\n73\n74\n75\n76\n77\n78\n79\n80\n81\n82\n83\n84\n85\n86\n87\n88\n89\n90\n91\n92\n93\n94\n95\n96\n97\n98\n99\n100\n101\n102\n103\n104\n105\n106\n107\n108\n109\n110\n111\n112\n113\n114\n115\n116\n117\n118\n119\n120", "createdAt": "2026-12-14T01:24:22.011Z"}], "events": [{"seq": 1, "kind": "token", "payload": {"text": "1\n\n2\n\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20\n21\n22\n23\n24\n25\n26\n27\n28\n29\n30\n31\n32\n33\n34\n35\n36\n37\n38\n39\n40\n41\n42\n43\n44\n45\n46\n47\n48\n49\n50\n51\n52\n53\n54\n55\n56\n57\n58\n59\n60\n61\n62\n63\n64\n65\n66\n67\n68\n69\n70\n71\n72\n73\n74\n75\n76\n77\n78\n79\n80\n81\n82\n83\n84\n85\n86\n87\n88\n89\n90\n91\n92\n93\n94\n95\n96\n97\n98\n99\n100\n101\n102\n103\n104\n105\n106\n107\n108\n109\n110\n111\n112\n113\n114\n115\n116\n117\n118\n119\n120"}}, {"seq": 2, "kind": "done", "payload": {}}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/publish" method GET with 404 {"error": {"code": "NO_PUBLISH", "message": "none"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions" method GET with 200 {"data": []}
+  tap "tab-code"
+  clock data
+  tap "new-code-session"
+  clock settle
+  type "composer" "숫자"
+  tap "composer-send"
+  clock data
+  tap "composer-attach"
+  clock +1000
+  clock data
+  clock settle
+  expect layout "code-line-live-2" bottom <= layout "code-transcript" bottom within 24
+  tap "code-attach-close"
+  clock +1
+  clock data
+  clock +1000
+  clock data
+  clock settle
+  expect tree has "code-session-s1"
+  expect layout "code-line-m2" bottom <= layout "code-transcript" bottom within 24

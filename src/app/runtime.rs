@@ -324,11 +324,12 @@ impl Runtime {
         let asked = |r: &Running, f: &InFlight<'_>| f.target == r.target && (f.fetch.is_some_and(|x| r.task.owns(x)) || f.continuation == Some(r.task.id()));
         let mut unnamed = HashSet::new();
         for flight in in_flight.iter().filter(|f| f.fetch.is_none() && f.continuation.is_none()) {
-            let newest = self
-                .running
-                .iter()
-                .rev()
-                .find(|r| r.target == flight.target && (r.held == Some(true) || r.task.awaits_storage()) && !unnamed.contains(&r.task.id()));
+            let newest = self.running.iter().rev().find(|r| {
+                r.target == flight.target
+                    && (r.held == Some(true) || r.task.awaits_storage() || r.task.awaits_api())
+                    && !unnamed.contains(&r.task.id())
+                    && !in_flight.iter().any(|f| asked(r, f))
+            });
             if let Some(running) = newest {
                 unnamed.insert(running.task.id());
             }

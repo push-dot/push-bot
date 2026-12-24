@@ -629,4 +629,46 @@ mod iphone_storage_tests {
         assert_eq!(phone.bot.0.running_count(), 1);
         assert_eq!(phone.fetched(), Some(1));
     }
+
+    fn two_profile_reads() -> Phone {
+        let mut phone = Phone::new("meProfile");
+        assert_eq!(phone.ask().fetch, Some(0));
+        assert_eq!(phone.ask().fetch, Some(1));
+        phone
+    }
+
+    fn forgotten_with(phone: &mut Phone, fetches: &[Option<u64>]) {
+        let flights: Vec<_> = fetches
+            .iter()
+            .map(|fetch| InFlight {
+                target: TARGET,
+                source: phone.source,
+                args: &phone.args,
+                fetch: *fetch,
+                continuation: None,
+                call: None,
+            })
+            .collect();
+        phone.bot.forgotten(&phone.store, &flights);
+    }
+
+    #[test]
+    fn an_api_read_named_without_its_id_stays_and_a_let_go_one_is_cancelled() {
+        let mut phone = two_profile_reads();
+        forgotten_with(&mut phone, &[None, None]);
+        assert_eq!(phone.bot.0.running_count(), 2);
+        forgotten_with(&mut phone, &[None]);
+        assert_eq!(phone.bot.0.running_count(), 1);
+        forgotten_with(&mut phone, &[]);
+        assert_eq!(phone.bot.0.running_count(), 0);
+    }
+
+    #[test]
+    fn a_named_flight_does_not_use_up_the_unnamed_one() {
+        for fetches in [[Some(1), None], [None, Some(1)], [Some(0), None], [None, Some(0)]] {
+            let mut phone = two_profile_reads();
+            forgotten_with(&mut phone, &fetches);
+            assert_eq!(phone.bot.0.running_count(), 2, "{fetches:?}");
+        }
+    }
 }
