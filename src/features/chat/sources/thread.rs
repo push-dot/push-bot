@@ -716,15 +716,15 @@ impl ChatFlow for Thread {
                     }
                     let id = made.as_ref().and_then(|m| m.get("id")).and_then(Json::as_str).unwrap_or_default().to_string();
                     body.attachments.push(("file".into(), id));
+                    let s = app.chat().sessions.of(&bot);
+                    if s.sending_id == local {
+                        s.sending_accept_at = now + crate::features::chat::constants::SEND_ACCEPT_MS;
+                    }
                     if let Some(scan) = scan {
                         self.at = Step::UploadingCleanup { body, stream, send, local };
                         return Next::Need(Need::Native(Request::native(
                             json!({ "op": "deleteTemp", "path": scan.body_path }).to_string().into_bytes(),
                         )));
-                    }
-                    let s = app.chat().sessions.of(&bot);
-                    if s.sending_id == local {
-                        s.sending_accept_at = now + crate::features::chat::constants::SEND_ACCEPT_MS;
                     }
                     self.token(false, Then::Send { body, stream, send, local })
                 }

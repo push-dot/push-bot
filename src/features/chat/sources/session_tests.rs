@@ -3071,6 +3071,46 @@ fn a_scanned_file_uploads_multipart_and_shows_the_server_notice() {
 }
 
 #[test]
+fn the_accept_time_of_a_scan_message_starts_when_the_upload_answers() {
+    let mut w = world(|r| {
+        if r.url.ends_with("/sources") {
+            reply(201, json!({"data": {"id": "s1", "fileName": "scan.txt"}}))
+        } else {
+            empty()
+        }
+    });
+    w.native = Box::new(|r| {
+        let call: Json = serde_json::from_slice(&r.body).unwrap_or_default();
+        let body = match call["op"].as_str().unwrap_or_default() {
+            "pdfText" => json!({"ok": true, "pageCount": 1, "pages": [{"index": 0, "chars": 0, "picture": true}]}),
+            "readScan" => json!({"ok": true, "scan": true, "pageCount": 1, "pages": [{"index": 0, "chars": 0, "text": "회의록"}]}),
+            "writeUpload" => json!({"ok": true, "path": "app:/tmp/picked/upload-chat.multipart", "contentType": "multipart/form-data; boundary=B"}),
+            "deleteTemp" => return None,
+            other => panic!("unexpected native op {other}"),
+        };
+        Some(Outcome::Response(exact_runner::Response {
+            status: 200,
+            headers: vec![],
+            body: body.to_string().into_bytes(),
+        }))
+    });
+    let attached: shapes::Uploaded = ask(
+        &mut w,
+        "chatAttach",
+        &[s("b1"), s("app:/tmp/picked/1.pdf"), s("이력서.pdf"), s("application/pdf"), n(3.0)],
+    );
+    assert!(attached.ok);
+    let _ = send(&mut w, "b1", "검토해 줘");
+    let _ = thread(&mut w, "b1", 1.0);
+    let now = w.now;
+    assert_eq!(
+        w.app.chat().sessions.of("b1").sending_accept_at,
+        now + crate::features::chat::constants::SEND_ACCEPT_MS
+    );
+    assert!(streams(&w).is_empty());
+}
+
+#[test]
 fn an_upload_whose_body_file_is_refused_asks_to_try_again() {
     let mut w = world(|r| {
         if r.url.contains("/sources") {
