@@ -1535,5 +1535,17 @@
   "code.limit.whenToday": "{time}",
   "code.limit.whenDay": "{month}월 {day}일 {time}",
   "code.limit.clock": "{half} {hour}:{minute}",
-  "code.limit.months": "1,2,3,4,5,6,7,8,9,10,11,12"
+  "code.limit.months": "1,2,3,4,5,6,7,8,9,10,11,12",
+  "codeKeys.title": "Code에 쓸 내 API 키",
+  "codeKeys.intro": "Anthropic이나 OpenAI에서 만든 API 키로 Code를 쓸 수 있어요.",
+  "codeKeys.add": "추가하기",
+  "codeKeys.delete.title": "{company} 키를 지울까요?",
+  "codeKeys.delete.body": "이 키로는 Code를 더 쓸 수 없어요. {company}에 있는 키는 그대로 남아요.",
+  "codeKeys.delete.running": "지금 하고 있는 Code 작업도 멈춰요.",
+  "codeKeys.delete.again": "다시 추가할 때는 {company} 동의를 한 번 더 받아요.",
+  "codeKeys.delete.done": "키를 지웠어요",
+  "codeKeys.delete.failed": "키를 지우지 못했어요. 다시 해 주세요.",
+  "codeKeys.refused": "쓸 수 없는 키예요",
+  "codeKeys.planRequired": "PRO나 ULTRA에서 다시 쓸 수 있어요.",
+  "codeKeys.unusable": "지금은 이 키를 쓸 수 없어요."
 }

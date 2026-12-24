@@ -1,0 +1,14 @@
+shape CodeKeyRow
+  company: string
+  name: string
+  saved: bool
+  last4: string
+  note: string
+
+shape CodeKeys
+  shown: bool
+  blocked: string
+  rows: CodeKeyRow[]
+
+shape CodeKeyRuns
+  running: bool

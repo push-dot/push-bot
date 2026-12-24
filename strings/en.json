@@ -1534,5 +1534,17 @@
   "code.limit.whenToday": "at {time}",
   "code.limit.whenDay": "on {month} {day} at {time}",
   "code.limit.clock": "{hour}:{minute} {half}",
-  "code.limit.months": "Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep,Oct,Nov,Dec"
+  "code.limit.months": "Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep,Oct,Nov,Dec",
+  "codeKeys.title": "Your API keys for Code",
+  "codeKeys.intro": "Use Code with an API key from Anthropic or OpenAI.",
+  "codeKeys.add": "Add",
+  "codeKeys.delete.title": "Delete {company} key?",
+  "codeKeys.delete.body": "You can't use Code with this key anymore. The key stays in your {company} account.",
+  "codeKeys.delete.running": "The Code run in progress will stop too.",
+  "codeKeys.delete.again": "If you add a key again, we'll ask for your {company} agreement once more.",
+  "codeKeys.delete.done": "Key deleted",
+  "codeKeys.delete.failed": "Couldn't delete the key. Try again.",
+  "codeKeys.refused": "Key doesn't work",
+  "codeKeys.planRequired": "Available again with PRO or ULTRA.",
+  "codeKeys.unusable": "This key can't be used right now."
 }

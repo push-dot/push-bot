@@ -1,0 +1,115 @@
+fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
+time-zone "Asia/Seoul"
+epoch "2026-01-01T00:00:00Z"
+answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "PRO", "usage": "크레딧 42% 사용", "toneKey": "as_is", "toneOptions": [{"key": "as_is", "label": "그대로"}], "accessKey": "AUTO", "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": ""}
+answer source meBilling with {"loaded": true, "plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "1월 5일에 다시 채워져요.", "topupText": "", "open": true, "bots": [], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
+answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [{"key": "notifyAiDone", "label": "Bot 작업 완료", "sub": "앱을 닫아도 끝나면 알려드려요", "on": true}, {"key": "notifyOffer", "label": "제안 받음", "sub": "", "on": false}], "marketing": false, "conversationMemory": false, "memoryCoversSaved": false, "memoryConsentVersion": "", "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [{"key": "ko", "label": "한국어"}, {"key": "en", "label": "English"}], "themeOptions": [{"key": "light", "label": "라이트"}, {"key": "dark", "label": "다크"}, {"key": "system", "label": "시스템"}], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": ["상호 데브씨와이준", "대표자 채영준"]}
+answer source meUsage with {"hasUsage": false, "buckets": [], "models": []}
+answer source getDetails with []
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"limits": [], "blocked": null, "purchasedMicroCredits": 0}}
+
+
+test "the connections page leads to the key page"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "keys": [], "companies": []}}
+  at "/my/connections"
+  clock data
+  tap "connections-code-keys"
+  clock settle
+  clock data
+  expect text "title-code-keys" == "Code에 쓸 내 API 키"
+  expect tree has "code-key-ANTHROPIC"
+  expect tree has "code-key-OPENAI"
+
+test "no row while the server says off and no key is saved"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": false, "reason": "NOT_AVAILABLE", "keys": [], "companies": []}}
+  at "/my/connections"
+  clock data
+  expect tree missing "connections-code-keys"
+
+test "a saved key stays with the plan line when the plan ends"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": false, "reason": "PLAN_REQUIRED", "keys": [{"company": "ANTHROPIC", "last4": "0000", "savedAt": "2026-01-01T00:00:00Z", "status": "OK"}], "companies": []}}
+  at "/my/connections/code-keys"
+  clock data
+  expect text "code-key-last4-ANTHROPIC" == "••••0000"
+  expect text "code-keys-blocked" == "PRO⁠나 ULTRA⁠에⁠서 다⁠시 쓸 수 있⁠어⁠요⁠."
+  expect tree missing "code-key-OPENAI"
+
+test "the delete sheet warns about a running job and deletes"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "keys": [{"company": "ANTHROPIC", "last4": "0000", "savedAt": "2026-01-01T00:00:00Z", "status": "OK"}], "companies": []}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method GET with 200 {"data": [{"id": "s1", "title": "t", "status": "running", "keySource": "OWN_KEY", "model": "anthropic/claude-sonnet-5-5"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys/ANTHROPIC" method DELETE with 204
+  at "/my/connections/code-keys"
+  clock data
+  tap "code-key-ANTHROPIC"
+  tap "code-key-delete-ANTHROPIC"
+  clock settle
+  clock data
+  expect tree has "code-key-delete-running"
+  tap "code-key-delete-confirm"
+  clock settle
+  clock data
+  expect text "toast" == "키를 지웠어요"
+
+test "an unread session list does not block deleting a key"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "keys": [{"company": "ANTHROPIC", "last4": "0000", "savedAt": "2026-01-01T00:00:00Z", "status": "OK"}], "companies": []}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method GET with 500 {"error": {"code": "INTERNAL", "message": "down"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys/ANTHROPIC" method DELETE with 204
+  at "/my/connections/code-keys"
+  clock data
+  tap "code-key-ANTHROPIC"
+  tap "code-key-delete-ANTHROPIC"
+  clock settle
+  clock data
+  expect tree missing "code-key-delete-running"
+  tap "code-key-delete-confirm"
+  clock settle
+  clock data
+  expect text "toast" == "키를 지웠어요"
+
+test "asking again reads the sessions again"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "keys": [{"company": "ANTHROPIC", "last4": "0000", "savedAt": "2026-01-01T00:00:00Z", "status": "OK"}], "companies": []}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method GET with 200 {"data": [{"id": "s1", "title": "t", "status": "running", "keySource": "OWN_KEY", "model": "anthropic/claude-sonnet-5-5"}]}
+  at "/my/connections/code-keys"
+  clock data
+  tap "code-key-ANTHROPIC"
+  tap "code-key-delete-ANTHROPIC"
+  clock settle
+  clock data
+  expect tree has "code-key-delete-running"
+  tap "code-key-delete-cancel"
+  clock settle
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method GET with 200 {"data": [{"id": "s1", "title": "t", "status": "idle", "keySource": "OWN_KEY", "model": "anthropic/claude-sonnet-5-5"}]}
+  tap "code-key-ANTHROPIC"
+  tap "code-key-delete-ANTHROPIC"
+  clock settle
+  clock data
+  expect tree missing "code-key-delete-running"
+
+test "deleting the last key while the server says off leaves only the toast"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": false, "reason": "NOT_AVAILABLE", "keys": [{"company": "ANTHROPIC", "last4": "0000", "savedAt": "2026-01-01T00:00:00Z", "status": "OK"}], "companies": []}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method GET with 200 {"data": [{"id": "s1", "title": "t", "status": "idle", "keySource": "OWN_KEY", "model": "anthropic/claude-sonnet-5-5"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys/ANTHROPIC" method DELETE with 204
+  at "/my/connections/code-keys"
+  clock data
+  expect tree has "code-keys-blocked"
+  expect tree missing "code-keys-intro"
+  tap "code-key-ANTHROPIC"
+  tap "code-key-delete-ANTHROPIC"
+  clock settle
+  clock data
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": false, "reason": "NOT_AVAILABLE", "keys": [], "companies": []}}
+  tap "code-key-delete-confirm"
+  clock settle
+  clock data
+  expect text "toast" == "키를 지웠어요"
+  expect tree missing "code-key-ANTHROPIC"
+  expect tree missing "code-keys-blocked"
+  expect tree missing "code-keys-intro"

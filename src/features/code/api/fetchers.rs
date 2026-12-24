@@ -92,6 +92,14 @@ pub fn get_consents() -> Fetch {
     Fetch::new(Method::Get, "me/consents")
 }
 
+pub fn get_code_keys() -> Fetch {
+    Fetch::new(Method::Get, "me/code-keys")
+}
+
+pub fn delete_code_key(company: &str) -> Fetch {
+    Fetch::new(Method::Delete, format!("me/code-keys/{company}"))
+}
+
 pub fn get_code_limits() -> Fetch {
     Fetch::new(Method::Get, "me/code-limits")
 }

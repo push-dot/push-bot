@@ -165,6 +165,7 @@ routes nav
     inviteLink "/my/invite/link"
     vault "/my/vault"
     connections "/my/connections"
+    codeKeys "/my/connections/code-keys"
     notionPages "/my/connections/notion"
     driveFiles "/my/connections/drive"
     connectionConsent "/my/connections/consent/:service"
@@ -768,6 +769,8 @@ component PushBot
                         TitleHeader(title=t("my.vault"), testId="title-my-vault")
                       else if e.name == "connections"
                         ConnectionsHeader(count=connectionsCount, only=connectionsOnly, toggle=toggleConnectionsOnly)
+                      else if e.name == "codeKeys"
+                        TitleHeader(title=t("codeKeys.title"), testId="title-code-keys")
                       else if e.name == "notionPages"
                         TitleHeader(title=t("notion.title"), testId="title-notion-pages")
                       else if e.name == "driveFiles"
