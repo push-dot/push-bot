@@ -443,7 +443,8 @@ component MyUsage
                     row display="flex" align-items="center" gap=12 min-height=56 padding="16px 0" box-sizing="border-box" testId=`usage-model-${i}`
                       column flex=1 min-width=0 gap=2 display="flex" flex-direction="column"
                         text m.model class=b1 testId=`usage-model-${i}-name`
-                        text t("usage.tokens", input=m.inputTokens, output=m.outputTokens) color="push.t3" class=c1 testId=`usage-model-${i}-tokens`
+                        if m.inputTokens != ""
+                          text t("usage.tokens", input=m.inputTokens, output=m.outputTokens) color="push.t3" class=c1 testId=`usage-model-${i}-tokens`
                       text m.creditsText color="push.t2" class=b2 font-variant-numeric="tabular-nums" white-space="nowrap" testId=`usage-model-${i}-credits`
         else if not failed(usage)
           column align-items="center" padding="24px" display="flex" flex-direction="column" testId="usage-period-loading"

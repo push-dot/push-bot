@@ -115,6 +115,7 @@
   "agenda.actionFailed": "We couldn't process that",
   "usage.byPeriod": "By period",
   "usage.byModel": "By model",
+  "usage.browser": "Browser",
   "usage.period.day": "Day",
   "usage.period.week": "Week",
   "usage.period.month": "Month",

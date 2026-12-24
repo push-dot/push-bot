@@ -116,6 +116,7 @@
   "agenda.actionFailed": "처리하지 못했어요",
   "usage.byPeriod": "기간별",
   "usage.byModel": "모델별",
+  "usage.browser": "브라우저",
   "usage.period.day": "일",
   "usage.period.week": "주",
   "usage.period.month": "월",
