@@ -1056,3 +1056,87 @@ fn retrying_moves_the_message_even_when_the_transcript_read_fails() {
     assert!(w.done.contains_key(&retry));
     assert_eq!(item_ids(&mut w), ["local-2", "local-1"]);
 }
+
+fn old_page() -> exact_runner::Outcome {
+    let old = turn_json("t0", "DONE", "옛 질문", Some("옛 답"), json!([]));
+    super::session_tests::page(vec![old], None, Json::Null)
+}
+
+fn retry_held() -> (World, u64, Rc<std::cell::Cell<bool>>) {
+    let mut w = world(|_| old_page());
+    thread(&mut w, "b1", 0.0);
+    let holding = Rc::new(std::cell::Cell::new(true));
+    let flag = holding.clone();
+    let at = w.calls.len();
+    w.hold = Box::new(move |i| flag.get() && i == at);
+    let flow = retry_flow(&mut w);
+    let retry = w.spawn_boxed(flow);
+    w.settle();
+    assert!(w.app.chat().sessions.of("b1").retrying);
+    (w, retry, holding)
+}
+
+fn land(w: &mut World, retry: u64, holding: &std::cell::Cell<bool>) -> shapes::ChatView {
+    holding.set(false);
+    w.settle();
+    assert!(!w.app.chat().sessions.of("b1").retrying);
+    super::session_tests::answered(w, retry)
+}
+
+fn sent_with(w: &mut World, frames: Vec<Json>) {
+    send(w, "b1", "새 질문");
+    let stream = thread(w, "b1", 1.0);
+    for (at, body) in frames.into_iter().enumerate() {
+        push(w, stream, super::session_tests::frame(body, at as f64 + 1.0, "job-1"));
+    }
+}
+
+fn has(v: &shapes::ChatView, kind: &str, text: &str) -> bool {
+    v.rows.iter().any(|r| r.kind == kind && (text.is_empty() || r.text == text))
+}
+
+#[test]
+fn a_retry_read_that_lands_after_a_newer_answer_keeps_its_card() {
+    let card: Json = serde_json::from_str(super::session_tests::CARDS[0].1).unwrap();
+    let (mut w, retry, holding) = retry_held();
+    sent_with(
+        &mut w,
+        vec![json!({ "type": "a2ui", "kind": card["kind"], "surfaceId": card["surfaceId"], "messages": card["messages"] })],
+    );
+    let v = land(&mut w, retry, &holding);
+    assert!(has(&v, "surface", ""), "{:?}", super::session_tests::texts(&v));
+    assert!(super::session_tests::texts(&v).contains(&"user:새 질문".to_string()));
+    assert!(v.running);
+}
+
+#[test]
+fn a_retry_read_that_lands_after_a_newer_approval_keeps_it_answerable() {
+    let (mut w, retry, holding) = retry_held();
+    sent_with(
+        &mut w,
+        vec![
+            super::session_tests::tool_action_body("card-1"),
+            json!({ "type": "done", "operation": null, "awaiting": "approval" }),
+        ],
+    );
+    let v = land(&mut w, retry, &holding);
+    assert!(has(&v, "toolAction", ""), "{:?}", super::session_tests::texts(&v));
+    assert_eq!(v.answerable, "card-1");
+}
+
+#[test]
+fn a_retry_read_that_lands_while_a_message_waits_to_be_posted_keeps_it() {
+    let (mut w, retry, holding) = retry_held();
+    send(&mut w, "b1", "새 질문");
+    let v = land(&mut w, retry, &holding);
+    assert!(super::session_tests::texts(&v).contains(&"user:새 질문".to_string()));
+    assert!(v.running);
+}
+
+#[test]
+fn a_retry_read_applies_the_history_when_nothing_was_sent_meanwhile() {
+    let (mut w, retry, holding) = retry_held();
+    w.app.chat().sessions.of("b1").opened(vec![], None, None, NOW);
+    let v = land(&mut w, retry, &holding);
+    assert_eq!(super::session_tests::texts(&v), ["user:옛 질문", "bot:옛 답"]);
+}

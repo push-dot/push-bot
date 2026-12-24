@@ -1164,6 +1164,8 @@ pub struct RetryAnswer {
     bot: String,
     turn: String,
     started: bool,
+    stream: u64,
+    send_seq: u64,
 }
 
 impl RetryAnswer {
@@ -1172,6 +1174,8 @@ impl RetryAnswer {
             bot: bot.into(),
             turn: turn.into(),
             started: false,
+            stream: 0,
+            send_seq: 0,
         }
     }
 
@@ -1197,6 +1201,8 @@ impl ChatFlow for RetryAnswer {
                 return self.done(app, now);
             }
             s.retrying = true;
+            self.stream = s.stream;
+            self.send_seq = s.send_seq;
             s.version += 1.0;
             return Next::Need(transcript_need(&self.bot, None));
         }
@@ -1207,6 +1213,11 @@ impl ChatFlow for RetryAnswer {
             _ => return self.done(app, now),
         };
         s.retrying = false;
+        let newer = s.pending.is_some() || s.sending.is_some() || s.stream != self.stream || s.send_seq != self.send_seq;
+        if newer {
+            s.version += 1.0;
+            return self.done(app, now);
+        }
         match read {
             Ok(page) => {
                 let found = page.turns.iter().any(|turn| turn.id == self.turn);

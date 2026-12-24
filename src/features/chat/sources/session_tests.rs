@@ -1663,7 +1663,7 @@ fn a_clear_while_the_answer_is_out_keeps_the_cleared_chat_and_the_late_reply_cha
     }
 }
 
-fn tool_action_body(id: &str) -> Json {
+pub fn tool_action_body(id: &str) -> Json {
     json!({
         "type": "approval",
         "id": id,
