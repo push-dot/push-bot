@@ -18,6 +18,8 @@ component MyScreens
     back: action
     open: action
     connectionsBelow: bool
+    connectionsOnly: bool
+    reportConnections: action
     section: string
     theme: string
     pickTheme: action
@@ -58,7 +60,7 @@ component MyScreens
       else if route == "account"
         MyAccountScreen(scope=scope, sessionChanged=sessionChanged, active=active, birthDate=birthDate, country=country, open=open)
       else if route == "connections"
-        MyConnectionsScreen(back=back, scope=scope, active=active, open=open, consentGrant=consentGrant, consumedGrant=consumedGrant, consumedGrantSeq=consumedGrantSeq, consumedGrantOrigin=consumedGrantOrigin, consumeConsent=consumeConsent, clearConsumed=clearConsumed)
+        MyConnectionsScreen(only=connectionsOnly, report=reportConnections, back=back, scope=scope, active=active, open=open, consentGrant=consentGrant, consumedGrant=consumedGrant, consumedGrantSeq=consumedGrantSeq, consumedGrantOrigin=consumedGrantOrigin, consumeConsent=consumeConsent, clearConsumed=clearConsumed)
       else if route == "notionPages"
         NotionPagesScreen(scope=scope, back=back, active=active, open=open, connectionsBelow=connectionsBelow, consentGrant=consentGrant, consumedGrant=consumedGrant, consumedGrantSeq=consumedGrantSeq, consumedGrantOrigin=consumedGrantOrigin, consumeConsent=consumeConsent, clearConsumed=clearConsumed)
       else if route == "driveFiles"

@@ -74,7 +74,7 @@ test "Google with Gmail disabled shows no second line repeating the calendar nam
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
   at "/my/connections"
   clock data
-  expect text "connection-google-name" == "Google 캘린더"
+  expect text "connection-google-name" == "Google 캘⁠린⁠더"
   expect text "connection-google-description" == "일⁠정⁠을 읽⁠고⁠, 확⁠인⁠을 받⁠은 뒤 새 일⁠정⁠을 넣⁠어⁠요⁠."
   expect text "connection-google-open" == "연결됨"
   expect tree missing "connection-google-connect"
@@ -979,3 +979,88 @@ test "GitHub turned off but still connected only offers to disconnect"
   clock settle
   expect tree has "connection-github-disconnect"
   expect tree missing "connection-github-sheet-connect"
+
+test "chips, the connected count and the search filter the services"
+  locale "ko-KR"
+  answer source githubIntegration with {"loaded": true, "enabled": true, "connected": true, "accountLogin": "acme", "userAuthorized": true, "userLogin": "mona", "error": ""}
+  answer source notionIntegration with {"enabled": true, "connected": false, "needsReauth": false, "pageIds": [], "consentRequired": false, "consentVersion": "", "consentCurrent": false}
+  at "/my/connections"
+  clock data
+  clock settle
+  expect text "connections-count" == "1개 연결됨"
+  expect tree has "connection-notion-row"
+  tap "connections-chip-dev"
+  expect tree has "connection-github-row"
+  expect tree missing "connection-notion-row"
+  tap "connections-chip-all"
+  expect tree has "connection-notion-row"
+  tap "connections-count"
+  expect tree has "connection-github-row"
+  expect tree missing "connection-notion-row"
+  expect text "connections-count" == "✓ 1개 연결됨"
+  expect name "connections-count" == "1개 연결됨"
+  tap "connections-count"
+  expect tree has "connection-notion-row"
+  expect text "connections-count" == "1개 연결됨"
+  expect name "connections-count" == "1개 연결됨"
+  type "connections-search" "NOTION"
+  expect tree has "connection-notion-row"
+  expect tree missing "connection-github-row"
+  type "connections-search" "notion "
+  expect tree has "connection-notion-row"
+  type "connections-search" "zzz"
+  expect text "connections-no-results" == "검색 결과가 없어요"
+  tap "connections-search-close"
+  expect tree has "connection-github-row"
+  expect tree has "connection-notion-row"
+
+test "the count button leaves with the last connected service"
+  locale "ko-KR"
+  answer source githubIntegration with {"loaded": true, "enabled": true, "connected": true, "accountLogin": "acme", "userAuthorized": true, "userLogin": "mona", "error": ""}
+  answer source githubDisconnect with {"ok": true, "error": "", "configured": true, "needsInstall": false}
+  at "/my/connections"
+  clock data
+  clock settle
+  tap "connections-count"
+  tap "connection-github-row"
+  clock settle
+  tap "connection-github-disconnect"
+  clock settle
+  answer source githubIntegration with {"loaded": true, "enabled": true, "connected": false, "accountLogin": "", "userAuthorized": false, "userLogin": "", "error": ""}
+  tap "github-disconnect-confirm"
+  clock data
+  clock settle
+  expect tree missing "connections-count"
+  expect tree has "connection-github-row"
+  expect tree missing "connections-no-results"
+
+test "leaving the page turns the connected filter off"
+  locale "ko-KR"
+  answer source githubIntegration with {"loaded": true, "enabled": true, "connected": true, "accountLogin": "acme", "userAuthorized": true, "userLogin": "mona", "error": ""}
+  answer source notionIntegration with {"enabled": true, "connected": false, "needsReauth": false, "pageIds": [], "consentRequired": false, "consentVersion": "", "consentCurrent": false}
+  tap "tab-my"
+  clock data
+  tap "my-connections"
+  clock data
+  clock settle
+  tap "connections-count"
+  expect tree missing "connection-notion-row"
+  back
+  clock settle
+  tap "my-connections"
+  clock data
+  clock settle
+  expect tree has "connection-notion-row"
+
+test "the connected filter with a chip without a connected app says so"
+  locale "ko-KR"
+  answer source githubIntegration with {"loaded": true, "enabled": true, "connected": true, "accountLogin": "acme", "userAuthorized": true, "userLogin": "mona", "error": ""}
+  answer source notionIntegration with {"enabled": true, "connected": false, "needsReauth": false, "pageIds": [], "consentRequired": false, "consentVersion": "", "consentCurrent": false}
+  answer source driveIntegration with {"enabled": true, "connected": false, "needsReauth": false, "files": [], "consentRequired": false, "consentVersion": "", "consentCurrent": false}
+  at "/my/connections"
+  clock data
+  clock settle
+  tap "connections-count"
+  tap "connections-chip-files"
+  expect text "connections-no-results" == "연결된 앱이 없어요"
+

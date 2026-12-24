@@ -28,6 +28,8 @@ fn connectionPill(kind: string, connected: bool): ConnectionPill = kind == "fail
 
 fn connectionPillId(kind: string, connected: bool): string = kind == "failed" ? "retry" : kind == "importFailed" ? "sync-retry" : kind == "consentNeeded" ? "consent-review" : kind == "reauth" or kind == "partial" ? "reconnect" : kind == "unknown" and not connected ? "retry" : kind == "off" or (kind == "busy" and not connected) ? "connect" : "open"
 
+fn connectionShows(shown: bool, connected: bool, only: bool, chip: string, group: string, query: string, row: ConnectionRow): bool = shown and (connected or not only) and (chip == "all" or chip == group) and (query.trim() == "" or `${row.name} ${row.description}`.toLowerCase().includes(query.trim().toLowerCase()))
+
 component ConnectionRowView
   props
     row: ConnectionRow
@@ -37,9 +39,9 @@ component ConnectionRowView
     row display="flex" align-items="center" gap=12 flex-wrap="wrap"
       button press=open appearance="none" flex-grow=1 flex-shrink=1 flex-basis="8rem" min-width=0 min-height=44 display="flex" align-items="center" gap=12 padding=0 background-color="transparent" text-align="left" aria-label=`${row.name}, ${row.label}, ${row.description} ${row.line}` testId=`connection-${row.key}-row`
         column width=44 height=44 border-radius=12 flex-shrink=0 display="flex" align-items="center" justify-content="center" background-color="push.fill" aria-hidden=true
-          text row.name.slice(0, 1) class=h3 color="push.t1"
+          text row.name.slice(0, 1) class=h3 color="push.t1" font-size="min(1.0625rem, 24px)" line-height="min(1.5rem, 30px)"
         column flex=1 min-width=0 display="flex" flex-direction="column" gap=2
-          text row.name class=b1 color="push.t1" testId=`connection-${row.key}-name`
+          text keepWords(row.name) class=b1 color="push.t1" testId=`connection-${row.key}-name`
           text keepWords(row.description) class=c1 color="push.t3" line-clamp=2 testId=`connection-${row.key}-description`
           if row.line != ""
             text keepWords(row.line) class=c1 color="push.t2" testId=`connection-${row.key}-${row.lineId}`
