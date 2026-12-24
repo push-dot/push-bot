@@ -70,6 +70,9 @@ shape UpdateGate
   known: bool
   required: bool
 
+shape AppViewport
+  prefersColorScheme: string
+
 shape PageHost
   platform: string
 
@@ -227,6 +230,7 @@ component PushBot
   derive appVersion = delivery.version == "" ? "1.0.0" : delivery.version
   resource deviceTime = exactTime() as shape DeviceTime
   resource pageHost = exactPage() as shape PageHost else empty()
+  resource viewport = exactViewport() as shape AppViewport else empty()
   resource access = access(appVersion, delivery.buildNumber, deviceTime.resolvedLocale) as shape Access
   resource siteActions = siteActions() as shape SiteActions
   resource gate = legalGate() as shape LegalGate
@@ -236,6 +240,7 @@ component PushBot
     refresh gate
   resource update = updateGate(minAppVersion, appVersion) as shape UpdateGate
   derive updateRequired = update.required
+  derive darkLook = theme == "dark" or (theme != "light" and viewport.prefersColorScheme == "dark")
   resource crash = crashReport() as shape CrashReport else empty()
   state crashPrompted = false
   state crashToast = ""
@@ -566,7 +571,7 @@ component PushBot
   action openInTab(url: string)
     nav = open(back(nav), url)
   view
-    main navigationKey=`${top(nav).id}` navigate=arrive navigationBack="close" testId="root" interactive-widget="resizes-content" width="100%" height="100%" font-family="Noto Sans KR" display="flex" flex-direction="column" background-color="push.bg"
+    main navigationKey=`${top(nav).id}` navigate=arrive navigationBack="close" testId="root" status-bar-style=(darkLook ? "light-content" : "dark-content") interactive-widget="resizes-content" width="100%" height="100%" font-family="Noto Sans KR" display="flex" flex-direction="column" background-color="push.bg"
       if updateRequired
         UpdateRequiredScreen()
       else
