@@ -1,3 +1,4 @@
+use crate::app::world::{folder_op, keep_folders};
 use std::collections::BTreeMap;
 
 use exact_runner::{Answer, DataSource, Dispatch, Outcome, Request, Store, Target};
@@ -36,12 +37,16 @@ fn ok(body: Json) -> Outcome {
 }
 
 #[derive(Default)]
-struct Files(BTreeMap<String, Vec<u8>>);
+struct Files(BTreeMap<String, Vec<u8>>, std::collections::BTreeSet<String>);
 
 impl Files {
     fn answer(&mut self, request: &Request) -> Outcome {
         let op: Json = serde_json::from_slice(request.storage.as_deref().unwrap_or_default()).unwrap_or_default();
         let path = op["args"]["path"].as_str().unwrap_or_default().to_string();
+        keep_folders(&mut self.1, self.0.keys());
+        if let Some(refused) = folder_op(&mut self.1, &op) {
+            return Outcome::Storage(refused.to_string().into_bytes());
+        }
         let reply = match op["op"].as_str() {
             Some("fs.readFile") => match self.0.get(&path) {
                 Some(bytes) => json!({ "base64": exact_runner::agent::base64(bytes) }),

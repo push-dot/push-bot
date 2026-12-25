@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use exact_runner::{Outcome, Request, Store};
 use serde_json::{json, Value};
@@ -47,10 +47,44 @@ fn removed_pick(request: &Request) -> Option<String> {
     (call["op"] == "deleteTemp" && !ours).then(|| path.to_string())
 }
 
+const ROOTS: [&str; 3] = ["app:/data", "app:/cache", "app:/tmp"];
+
+fn above(path: &str) -> impl Iterator<Item = String> + '_ {
+    path.match_indices('/').skip(1).map(|(at, _)| path[..at].to_string())
+}
+
+pub fn keep_folders<'a>(folders: &mut BTreeSet<String>, files: impl Iterator<Item = &'a String>) {
+    folders.extend(ROOTS.map(String::from));
+    for file in files {
+        folders.extend(above(file));
+    }
+}
+
+pub fn folder_op(folders: &mut BTreeSet<String>, op: &Value) -> Option<Value> {
+    let path = op["args"]["path"].as_str().unwrap_or_default();
+    let target = match op["op"].as_str() {
+        Some("fs.mkdir") => {
+            folders.extend(above(path));
+            folders.insert(path.into());
+            return None;
+        }
+        Some("fs.rm") => {
+            folders.retain(|folder| ROOTS.contains(&folder.as_str()) || (folder != path && !folder.starts_with(&format!("{path}/"))));
+            return None;
+        }
+        Some("fs.atomicWriteFile" | "fs.writeFile" | "fs.appendFile") => path,
+        Some("fs.copyFile") => op["args"]["destination"].as_str().unwrap_or_default(),
+        _ => return None,
+    };
+    let parent = target.rsplit_once('/').map_or("", |(parent, _)| parent);
+    (!folders.contains(parent)).then(|| json!({ "error": "ENOENT" }))
+}
+
 pub struct World {
     pub app: App,
     pub store: Store,
     pub files: BTreeMap<String, ()>,
+    folders: BTreeSet<String>,
     pub stored: BTreeMap<String, Vec<u8>>,
     pub calls: Vec<Call>,
     pub now: f64,
@@ -109,6 +143,7 @@ impl World {
             ),
             store: store(&kept),
             files: BTreeMap::new(),
+            folders: BTreeSet::new(),
             stored: BTreeMap::new(),
             calls: vec![],
             now: NOW,
@@ -187,6 +222,10 @@ impl World {
     fn storage(&mut self, request: &Request) -> Outcome {
         let op: Value = serde_json::from_slice(request.storage.as_deref().unwrap_or_default()).unwrap_or_default();
         let path = op["args"]["path"].as_str().unwrap_or_default().to_string();
+        keep_folders(&mut self.folders, self.files.keys().chain(self.stored.keys()));
+        if let Some(refused) = folder_op(&mut self.folders, &op) {
+            return Outcome::Storage(refused.to_string().into_bytes());
+        }
         let reply = match op["op"].as_str() {
             Some("fs.readdir") => {
                 let mut names: Vec<String> = self
@@ -217,6 +256,7 @@ impl World {
                 }
                 Value::Null
             }
+            Some("fs.mkdir") => Value::Null,
             Some("fs.rm") => {
                 let prefix = format!("{path}/");
                 self.files.retain(|name, _| name != &path && !name.starts_with(&prefix));

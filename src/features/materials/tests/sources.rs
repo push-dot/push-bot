@@ -528,3 +528,52 @@ fn another_user_signing_in_drops_the_previous_users_cache() {
     assert!(!keys.iter().any(|k| k.contains("u1")), "{keys:?}");
     assert!(keys.iter().any(|k| k.contains("u2")), "{keys:?}");
 }
+
+#[test]
+fn deleting_the_account_clears_the_saved_lists() {
+    let mut w = world(|_, _, _| data(docs(&["a"], None)));
+    w.app.user_id = "u1".into();
+    load(&mut w, "doc", "", 1.0);
+    assert!(!cache_keys(&w).is_empty());
+    w.run(crate::features::auth::AccountDeleted::default());
+    assert!(cache_keys(&w).is_empty());
+}
+
+#[test]
+fn a_second_account_sees_nothing_of_the_first_when_its_first_request_fails() {
+    let online = Rc::new(Cell::new(true));
+    let flag = online.clone();
+    let mut w = world(move |_, _, _| if flag.get() { data(docs(&["a"], None)) } else { offline("net") });
+    w.app.user_id = "u1".into();
+    load(&mut w, "doc", "", 1.0);
+    w.run(crate::features::auth::SignOut::default());
+    online.set(false);
+    w.app.user_id = "u2".into();
+    assert_eq!(fails(&mut w, "materials", &[s("doc"), s(""), n(2.0)]).kind, ErrorKind::Network);
+    assert!(cache_keys(&w).is_empty());
+}
+
+#[test]
+fn a_broken_saved_list_is_ignored() {
+    let mut w = world(|_, _, _| offline("net"));
+    w.app.user_id = "u1".into();
+    w.stored.insert(format!("{}/u1.json", crate::app::cache::DIR), b"{not json".to_vec());
+    assert_eq!(fails(&mut w, "materials", &[s("doc"), s(""), n(1.0)]).kind, ErrorKind::Network);
+}
+
+#[test]
+fn a_resident_number_in_a_title_is_masked_in_the_saved_list() {
+    let mut w = world(|_, _, _| data(docs(&["주민번호 600101-1234567"], None)));
+    w.app.user_id = "u1".into();
+    load(&mut w, "doc", "", 1.0);
+    let saved: String = w.stored.values().map(|bytes| String::from_utf8_lossy(bytes).into_owned()).collect();
+    assert!(saved.contains("600101-1") && !saved.contains("1234567"), "{saved}");
+}
+
+#[test]
+fn a_search_for_a_resident_number_leaves_no_trace_in_the_saved_list() {
+    let mut w = world(|_, _, _| data(docs(&["a"], None)));
+    w.app.user_id = "u1".into();
+    load(&mut w, "doc", "600101-1234567", 1.0);
+    assert!(w.stored.values().all(|bytes| !String::from_utf8_lossy(bytes).contains("600101")));
+}
