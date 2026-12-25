@@ -75,8 +75,8 @@ component MyFact
     column display="flex" flex-direction="column"
       if not first
         column height=1 background-color="push.line"
-      row display="flex" align-items="center" gap=12 min-height=56
-        text keepWords(label) overflow-wrap="anywhere" flex=1 class=b1 color="push.t1"
+      row display="flex" flex-wrap="wrap" align-items="center" gap=12 min-height=56
+        text keepWords(label) overflow-wrap="anywhere" flex-grow=1 flex-shrink=1 flex-basis="8rem" min-width=0 class=b1 color="push.t1"
         text value color="push.t2" class=b2 text-align="right" testId=testId
 
 component MySwitch

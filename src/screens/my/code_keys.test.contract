@@ -522,3 +522,20 @@ test "at the largest text the add button stands under the company name"
   expect layout "code-key-input" top >= layout "root" top
   expect layout "code-key-input" bottom <= layout "code-key-save" top
   expect layout "code-key-save" bottom <= layout "root" bottom
+
+test "at the largest text the last digits of a saved key stand under the company name"
+  size 320x568
+  locale "ko-KR"
+  prefer root-font-size "53"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": false, "reason": "PLAN_REQUIRED", "keys": [{"company": "ANTHROPIC", "last4": "0000", "savedAt": "2026-01-01T00:00:00Z", "status": "OK"}], "companies": []}}
+  at "/my/connections/code-keys"
+  clock data
+  expect layout "code-key-last4-ANTHROPIC" top >= layout "code-key-name-ANTHROPIC" bottom
+
+test "at the normal text size the last digits of a saved key stand beside the company name"
+  size 320x568
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": false, "reason": "PLAN_REQUIRED", "keys": [{"company": "ANTHROPIC", "last4": "0000", "savedAt": "2026-01-01T00:00:00Z", "status": "OK"}], "companies": []}}
+  at "/my/connections/code-keys"
+  clock data
+  expect layout "code-key-last4-ANTHROPIC" left >= layout "code-key-name-ANTHROPIC" right
