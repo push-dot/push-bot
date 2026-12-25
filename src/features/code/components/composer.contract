@@ -53,7 +53,7 @@ component CodeComposer
     preventDefault()
   view
     column gap=8 focusin=focusIn focusout=focusOut
-      if mentionOpen
+      if mentionOpen and (mentionEmpty != "" or mentionGroups.filter(g => g.items.length > 0).length > 0)
         column max-height=280 border-radius=26 background-color="push.bg" box-shadow="push.shadow.pop" border="1px solid push.line" overflow="hidden" testId="code-mention-list"
           scroll padding=8
             if mentionEmpty != ""

@@ -129,7 +129,7 @@ component CodePublishDiff
           progress aria-label=t("code.publish.loading")
       else if sheet.error != ""
         text keepWords(sheet.error) class=b1 color="push.red" role="alert" testId="publish-diff-error" overflow-wrap="anywhere"
-      else if not sheet.found
+      else if not sheet.found or sheet.publish.diff == ""
         text keepWords(t("code.publish.empty")) class=b1 color="push.t3" testId="publish-diff-empty" overflow-wrap="anywhere"
       else
         column display="flex" flex-direction="column" gap=8 flex=1 min-height=0

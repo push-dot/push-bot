@@ -25,6 +25,7 @@ shape CodeAttachment
   id: string
   name: string
   kind: string
+  format: string
   size: string
   notice: string
 
@@ -96,7 +97,7 @@ shape CodeSessionView
   chipInk: string
 
 fn newer(a: CodeSessionView, b: option<CodeSessionView>): CodeSessionView = match b { case some(v) => (v.version > a.version ? v : a), case none => a }
-fn attachmentSymbol(kind: string): string = kind == "이미지" ? "symbol:photo" : kind == "PDF" ? "symbol:document" : "symbol:doc.text"
+fn attachmentSymbol(kind: string): string = kind == "image" ? "symbol:photo" : kind == "pdf" ? "symbol:document" : "symbol:doc.text"
 fn codeParts(line: CodeLine): Block[][] = line.paragraphs.length > 0 ? line.paragraphs : [line.blocks]
 fn liveParts(view: CodeSessionView): Block[][] = view.liveParagraphs.length > 0 ? view.liveParagraphs : [view.liveBlocks]
 fn codeErrorText(code: string, message: string): string = code == "NEEDS_PERSON" and message == "" ? t("error.needsPerson") : message
@@ -255,7 +256,8 @@ component CodeSession
   state termsDue = false
   derive savedCompany = match first(savedKeys(keys).filter(r => r.company == payingCompany).concat(savedKeys(keys))) { case some(r) => r.company, case none => "" }
   derive keyGone = cost != "CREDITS" and cost != "OWN" and current(keys) and not failed(keys) and keys.rows.filter(r => r.company == cost and r.saved).length == 0
-  derive refusedCode = cost == "CREDITS" or view.running ? "" : (isKeyRefusal(view.errorCode) ? view.errorCode : (keyGone ? "CODE_KEY_DELETED" : ""))
+  derive agreedNow = view.errorCode == "CONNECTION_CONSENT_REQUIRED" and current(keys) and not failed(keys) and keys.rows.filter(r => r.company == payingCompany and not r.consentRequired).length > 0
+  derive refusedCode = cost == "CREDITS" or view.running ? "" : (agreedNow ? "CONSENT_GIVEN" : (isKeyRefusal(view.errorCode) ? view.errorCode : (keyGone ? "CODE_KEY_DELETED" : "")))
   derive lastAsked = match first(sortBy(view.lines.filter(l => l.role == "user"), (l, i) => i, "desc")) { case some(l) => l.body, case none => "" }
   task newerTerms when view.errorCode == "TERMS_UPDATE_REQUIRED" and termsDue key=view.version
     after(1, goTerms)
@@ -428,6 +430,7 @@ component CodeSession
     if currentDraft == ""
       draftSession = sessionId
       draft = text
+      setSelectionRange("composer", -1, -1)
   action keepAsked
     if askedFailed
       putBack(lastAsked)
@@ -627,7 +630,7 @@ component CodeSession
                           column gap=4 padding-top=6
                             for a in line.attachments key=a.id
                               row align-items="center" gap=6 max-width="100%" padding="4px 10px" border-radius=14 background-color="push.bg"
-                                image attachmentSymbol(a.kind) font-size=14 color=view.chipInk aria-hidden=true
+                                image attachmentSymbol(a.format) font-size=14 color=view.chipInk aria-hidden=true
                                 text `${a.name} · ${a.size}` class=c1 color=view.chipInk white-space="nowrap" overflow="hidden" text-overflow="ellipsis" flex-shrink=1 min-width=0 testId=`code-line-${line.id}-att-${a.id}`
                                 if a.notice != ""
                                   text keepWords(a.notice) class=c2 color=view.chipInk testId=`code-att-notice-${a.id}` overflow-wrap="anywhere"
@@ -642,7 +645,7 @@ component CodeSession
                               column gap=4 padding-top=6
                                 for a in line.attachments key=a.id
                                   row align-items="center" gap=6 max-width="100%" padding="4px 10px" border-radius=14 background-color="push.bg"
-                                    image attachmentSymbol(a.kind) font-size=14 color=view.chipInk aria-hidden=true
+                                    image attachmentSymbol(a.format) font-size=14 color=view.chipInk aria-hidden=true
                                     text `${a.name} · ${a.size}` class=c1 color=view.chipInk white-space="nowrap" overflow="hidden" text-overflow="ellipsis" flex-shrink=1 min-width=0 testId=`code-line-${line.id}-att-${a.id}`
                                     if a.notice != ""
                                       text keepWords(a.notice) class=c2 color=view.chipInk testId=`code-att-notice-${a.id}` overflow-wrap="anywhere"
@@ -673,7 +676,7 @@ component CodeSession
                 text keepWords(shownDeleteError) class=c1 color="push.red" role="alert" testId="code-session-error" overflow-wrap="anywhere"
               if deleteError != ""
                 text keepWords(deleteError) class=c1 color="push.red" role="alert" testId="code-session-error" overflow-wrap="anywhere"
-              else if codeErrorText(view.errorCode, view.error) != "" and not keyErrorHidden
+              else if codeErrorText(view.errorCode, view.error) != "" and not keyErrorHidden and not agreedNow
                 column gap=8 align-items="flex-start"
                   text keepWords((isKeyRefusal(view.errorCode) ? keepWords(codeErrorText(view.errorCode, view.error)) : codeErrorText(view.errorCode, view.error))) class=c1 color="push.red" role="alert" testId="code-session-error" overflow-wrap="anywhere"
                   if view.errorCode == "STREAM_LOST"

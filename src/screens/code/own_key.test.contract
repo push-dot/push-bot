@@ -485,3 +485,34 @@ test "a session that used a key and went back to credits still says no career ca
   clock data
   clock settle
   expect tree has "publish-own-key"
+
+test "after the agreement the retry stands where 동의하기 stood and nothing is sent without the tap"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "model": "openai/gpt-6-luna", "keySource": "OWN_KEY", "messages": [{"id": "m1", "role": "user", "body": "이어서"}], "events": [{"seq": 1, "kind": "error", "payload": {"type": "error", "code": "CONNECTION_CONSENT_REQUIRED", "message": "server", "details": {"company": "OPENAI"}}}]}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 200
+    event {"type": "done", "seq": 1, "at": "2026-12-13T00:00:00Z"}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "keys": [{"company": "OPENAI", "last4": "0000", "savedAt": "2026-01-01T00:00:00Z", "status": "OK"}], "companies": [{"company": "OPENAI", "models": ["openai/gpt-6-luna"], "defaultModel": "openai/gpt-6-luna", "consentRequired": true, "consentVersion": "1.0"}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/connections/openai" method PUT with 200 {"data": {}}
+  at "/code/s1"
+  clock data
+  clock settle
+  expect tree has "code-key-agree"
+  expect tree missing "code-key-retry"
+  tap "code-key-agree"
+  clock data
+  clock settle
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "keys": [{"company": "OPENAI", "last4": "0000", "savedAt": "2026-01-01T00:00:00Z", "status": "OK"}], "companies": [{"company": "OPENAI", "models": ["openai/gpt-6-luna"], "defaultModel": "openai/gpt-6-luna", "consentRequired": false, "consentVersion": "1.0"}]}}
+  tap "code-key-agree"
+  clock settle
+  clock data
+  clock settle
+  expect tree missing "code-key-agree"
+  expect tree missing "code-session-error"
+  expect tree has "code-key-retry"
+  expect sent codeSend times == 0
+  tap "code-key-retry"
+  clock settle
+  clock data
+  expect sent codeSend times == 1

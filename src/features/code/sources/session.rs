@@ -230,6 +230,7 @@ struct Slot {
     pending_key_source: String,
     pending_attachments: Vec<String>,
     accepted: bool,
+    unstarted_line: Option<String>,
     resume: bool,
     cancel: bool,
     terminal: bool,
@@ -254,6 +255,7 @@ impl Slot {
             pending_key_source: String::new(),
             pending_attachments: Vec::new(),
             accepted: false,
+            unstarted_line: None,
             resume: false,
             cancel: false,
             terminal: false,
@@ -269,6 +271,14 @@ impl Slot {
 
 fn consent_refusal(code: &str) -> bool {
     matches!(code, "CONSENT_REQUIRED" | "AI_TRANSFER_UPDATE_REQUIRED")
+}
+
+fn mark_unstarted(slot: &mut Slot) {
+    slot.unstarted_line = slot.view.lines.last().filter(|line| line.id.starts_with("local-")).map(|line| line.id.clone());
+}
+
+fn surely_refused(status: u16) -> bool {
+    (400..500).contains(&status) && status != 408
 }
 
 fn clear_consent_send(slot: &mut Slot) {
@@ -372,9 +382,18 @@ fn emit(view: &View) -> Next {
     Next::Emit(Reply::Answer(Ok(view.value())))
 }
 
+const TITLE_CHARS: usize = 40;
+
 fn title_of(text: &str) -> String {
     let line = text.lines().next().unwrap_or("").trim();
-    let title: String = line.chars().take(40).collect();
+    let mut title: String = line.chars().take(TITLE_CHARS).collect();
+    if line.chars().count() > TITLE_CHARS {
+        if let Some(space) = title.rfind(' ').filter(|&at| title[..at].chars().count() >= TITLE_CHARS / 2) {
+            title.truncate(space);
+        }
+        title.truncate(title.trim_end().len());
+        title.push('…');
+    }
     if title.is_empty() {
         "Code".into()
     } else {
@@ -478,6 +497,7 @@ fn attachment_shape_in(language: &str, attachment: &AttachmentWire) -> shapes::C
         id: attachment.id.clone(),
         name: attachment.name.clone(),
         kind: kind_label(language, &attachment.kind),
+        format: attachment.kind.to_ascii_lowercase(),
         size: size_label(attachment.size_bytes),
         notice: match attachment.original_removed_reason.as_deref() {
             Some("RESIDENT_NUMBER") => catalog_text(language, "upload.originalRemoved", &[]),
@@ -1198,6 +1218,9 @@ impl crate::app::flow::Flow for Thread {
                 },
                 Ok(None) => self.fail_send(app, "", app_text(app, SEND_FAILED, &[]), None),
                 Err(failure) => {
+                    if surely_refused(failure.status) {
+                        mark_unstarted(app.code().slot(&route));
+                    }
                     if is_attachment_failure(&failure) || failure.status == 413 {
                         let (message, id) = send_failure(&app.language, &failure);
                         let slot = app.code().slot(&route);
@@ -1408,6 +1431,9 @@ impl crate::app::flow::Flow for Thread {
                     }
                     if is_attachment_failure(&failure) || failure.status == 413 {
                         let (message, id) = send_failure(&slot.view.language, &failure);
+                        if !slot.accepted {
+                            mark_unstarted(slot);
+                        }
                         slot.view.error_attachment = id;
                         return self.fail_send(app, "", message, None);
                     }
@@ -1416,6 +1442,9 @@ impl crate::app::flow::Flow for Thread {
                     accept(slot);
                 }
                 if model_rejected_outcome(&outcome) {
+                    if !slot.accepted {
+                        mark_unstarted(slot);
+                    }
                     slot.view.model_rejected = true;
                     slot.view.error = catalog_text(&slot.view.language, MODEL_NOT_ALLOWED_MESSAGE, &[]);
                     slot.view.running = false;
@@ -1538,6 +1567,9 @@ impl crate::app::flow::Flow for Send {
     fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, _got: Got) -> Next {
         let default_title = app_text(app, "code.session.new", &[]);
         let slot = app.code().slot(&self.route);
+        if let Some(dead) = slot.unstarted_line.take() {
+            slot.view.lines.retain(|line| line.id != dead);
+        }
         slot.view.lines.push(Line {
             id: format!("local-{}", slot.view.lines.len() + 1),
             role: "user".into(),
@@ -2121,6 +2153,35 @@ mod tests {
             .flat_map(|b| b.lines.iter())
             .map(|l| l.parts.iter().map(|p| p.text.as_str()).collect())
             .collect()
+    }
+
+    #[test]
+    fn a_long_title_is_cut_between_words_and_says_so() {
+        assert_eq!(
+            title_of("Answer in two sentences what this repository does"),
+            "Answer in two sentences what this…"
+        );
+        assert_eq!(
+            title_of("이 저장소가 하는 일을 두 문장으로 알려 주고 테스트를 돌리는 방법도 함께 알려 주세요"),
+            "이 저장소가 하는 일을 두 문장으로 알려 주고 테스트를 돌리는 방법도…"
+        );
+        assert_eq!(title_of(&"가".repeat(41)), format!("{}…", "가".repeat(40)));
+        assert_eq!(title_of(&"a".repeat(40)), "a".repeat(40));
+    }
+
+    #[test]
+    fn an_english_picture_keeps_its_untranslated_format() {
+        let attachment = AttachmentWire {
+            id: "a1".into(),
+            name: "a.png".into(),
+            media_type: "image/png".into(),
+            kind: "image".into(),
+            size_bytes: 10.0,
+            created_at: String::new(),
+            original_removed_reason: None,
+        };
+        let shown = attachment_shape_in("en", &attachment);
+        assert_eq!((shown.kind.as_str(), shown.format.as_str()), ("Image", "image"));
     }
 
     #[test]

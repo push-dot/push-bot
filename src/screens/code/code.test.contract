@@ -3593,3 +3593,72 @@ test "a stop before the new session exists says it is stopping until the run end
   clock data
   expect tree missing "code-status"
   expect text "code-stopped" == "중⁠지⁠했⁠어⁠요"
+
+test "a publish with an empty diff says there is nothing to show"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/publish" method GET with 200 {"data": {"id": "p1", "status": "PENDING", "repo": "push-bot", "branch": "push/code-s1", "baseBranch": "develop", "commitSha": "abc123", "title": "빈 변경", "summary": "", "files": [], "totals": {"files": 0, "added": 0, "removed": 0}, "diff": "", "diffTruncated": false, "pullRequest": null, "publishedAs": null, "error": null, "createdAt": "2026-12-16T00:00:00Z", "publishedAt": null}}
+  at "/code/s1"
+  clock data
+  clock settle
+  tap "publish-diff-open"
+  clock settle
+  clock data
+  expect tree has "publish-diff-empty"
+  expect tree missing "publish-diff-text"
+
+
+test "a refused new Code session keeps one bubble for the message"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeConsents with {"off": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST with 400 {"error": {"code": "VALIDATION_FAILED", "message": "x"}}
+  tap "tab-code"
+  clock data
+  tap "new-code-session"
+  clock settle
+  type "composer" "Hello"
+  tap "composer-send"
+  clock data
+  clock settle
+  tap "composer-send"
+  clock data
+  clock settle
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST times == 2
+  expect tree has "code-line-local-1"
+  expect tree missing "code-line-local-2"
+  expect text "composer" == "Hello"
+
+
+test "a new Code session with an unknown result keeps every bubble"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeConsents with {"off": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST with 500 {"error": {"code": "INTERNAL", "message": "x"}}
+  tap "tab-code"
+  clock data
+  tap "new-code-session"
+  clock settle
+  type "composer" "Hello"
+  tap "composer-send"
+  clock data
+  clock settle
+  tap "composer-send"
+  clock data
+  clock settle
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST times == 2
+  expect tree has "code-line-local-1"
+  expect tree has "code-line-local-2"
+
+
+test "the Code @ menu draws nothing when the file list cannot be read"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/new/files" with 500 {"error": {"code": "INTERNAL", "message": "x"}}
+  at "/code/new"
+  clock data
+  tap "composer-mention"
+  clock data
+  expect text "composer" == "@"
+  expect tree missing "code-mention-list"
