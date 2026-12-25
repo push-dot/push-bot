@@ -143,6 +143,7 @@ pub const RUST_SOURCES: &[&str] = &[
     "botChoices",
     "stageAttachment",
     "docView",
+    "docMarks",
     "docName",
     "docPreview",
     "docShareLink",

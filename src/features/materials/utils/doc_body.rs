@@ -1,5 +1,6 @@
 use serde_json::Value as Json;
 
+use super::doc_marks::{is_rule, unwrapped};
 use crate::features::materials::constants::{
     CAREERS_ALIASES, DONE_JOB, HEADLINE_ALIASES, INTRO_ALIASES, PROJECTS_ALIASES, PROJECT_SPLIT, SKILLS_ALIASES, STOPPED_JOB,
 };
@@ -278,18 +279,23 @@ pub fn body_of(language: &str, content: &Json, blocks: &[String]) -> DocBody {
             continue;
         }
         if current == Section::Careers {
-            careers.push(text);
+            if !is_rule(&text) {
+                careers.push(unwrapped(&text).to_string());
+            }
             continue;
         }
         for line in text_lines(&text) {
+            if is_rule(&line) && !matches!(current, Section::Intro | Section::Other) {
+                continue;
+            }
             match current {
                 Section::Headline => headline.push(line),
                 Section::Intro => {
                     open_section(&mut sections, current, "");
                     intro.push(line);
                 }
-                Section::Projects => projects.push(line),
-                Section::Skills => skills.push(line),
+                Section::Projects => projects.push(unwrapped(&line).to_string()),
+                Section::Skills => skills.push(unwrapped(&line).to_string()),
                 Section::Other => add_line(&mut sections[own], line),
                 Section::Careers => {}
             }

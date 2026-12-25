@@ -7,6 +7,7 @@ use crate::app::steps::{Fetched, Steps};
 use crate::app::App;
 use crate::features::applications::application;
 use crate::features::applications::{posting_id_of, source_url_of};
+use crate::features::chat::block_shape;
 use crate::features::materials::api::{
     archive_document, delete_document_share, first_of, first_version, first_version_of, get_application, get_document, get_file_material, get_first_version,
     get_job, get_profile, get_source, get_source_head, patch_document_title, patch_source_name, post_base_profile, post_document, post_document_share,
@@ -14,8 +15,9 @@ use crate::features::materials::api::{
 };
 use crate::features::materials::constants::{ARCHIVED, REVISION_CONFLICT};
 use crate::features::materials::{
-    avatar_src, body_of, copy_body, copy_version_body, document_view, file_size, file_view, job_settled, job_stopped, job_tenure_line, missing_doc,
-    removed_original_notice, renamed_file_name, CopyBlock, CopySource, CopyVersion, DocBody, DocLine, DocView, DocWho, PostingLinks, UNREADABLE_SOURCE,
+    avatar_src, body_of, copy_body, copy_version_body, document_view, file_size, file_view, grouped, job_settled, job_stopped, job_tenure_line, marked_blocks,
+    missing_doc, plain_text, removed_original_notice, renamed_file_name, without_rules, CopyBlock, CopySource, CopyVersion, DocBody, DocLine, DocView, DocWho,
+    PostingLinks, UNREADABLE_SOURCE,
 };
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::{ApiFailure, ErrorKind};
@@ -41,6 +43,35 @@ fn lines(v: Vec<DocLine>) -> Vec<shapes::DocLine> {
     v.into_iter().map(|l| shapes::DocLine { id: l.id, text: l.text }).collect()
 }
 
+fn plain_lines(v: Vec<DocLine>) -> Vec<shapes::DocLine> {
+    v.into_iter()
+        .map(|l| shapes::DocLine {
+            id: l.id,
+            text: plain_text(&l.text),
+        })
+        .collect()
+}
+
+pub fn marks(sections: Vec<shapes::DocSection>, careers: Vec<shapes::ProfileCareer>, projects: Vec<shapes::ProfileProject>) -> Steps {
+    let texts = sections
+        .into_iter()
+        .flat_map(|s| s.lines)
+        .chain(careers.into_iter().flat_map(|c| c.lines))
+        .map(|line| line.text)
+        .chain(projects.into_iter().map(|p| p.description));
+    let mut items: Vec<shapes::DocMark> = vec![];
+    for value in texts {
+        let blocks = marked_blocks(&value);
+        if !blocks.is_empty() && !items.iter().any(|item| item.value == value) {
+            items.push(shapes::DocMark {
+                blocks: blocks.into_iter().map(block_shape).collect(),
+                value,
+            });
+        }
+    }
+    Steps::new(vec![], move |_, _, _, _| Ok(shapes::DocMarks { items: items.clone() }.to_value()))
+}
+
 fn shape(v: DocView) -> shapes::DocView {
     shapes::DocView {
         found: v.found,
@@ -59,17 +90,17 @@ fn shape(v: DocView) -> shapes::DocView {
         name: v.name,
         avatar: v.avatar,
         job_line: v.job_line,
-        headline: lines(v.headline),
-        intro: v.intro,
+        headline: plain_lines(v.headline),
+        intro: without_rules(&v.intro),
         careers: v
             .careers
             .into_iter()
             .map(|c| shapes::ProfileCareer {
                 id: c.id,
-                company: c.company,
-                role: c.role,
-                period: c.period,
-                lines: lines(c.lines),
+                company: plain_text(&c.company),
+                role: plain_text(&c.role),
+                period: plain_text(&c.period),
+                lines: lines(grouped(c.lines)),
                 ended: c.ended,
             })
             .collect(),
@@ -78,19 +109,19 @@ fn shape(v: DocView) -> shapes::DocView {
             .into_iter()
             .map(|p| shapes::ProfileProject {
                 id: p.id,
-                name: p.name,
+                name: plain_text(&p.name),
                 description: p.description,
             })
             .collect(),
-        skills: lines(v.skills),
+        skills: plain_lines(v.skills),
         sections: v
             .sections
             .into_iter()
             .map(|s| shapes::DocSection {
                 id: s.id,
                 kind: s.kind,
-                heading: s.heading,
-                lines: lines(s.lines),
+                heading: plain_text(&s.heading),
+                lines: lines(grouped(s.lines)),
             })
             .collect(),
         is_copy: v.is_copy,

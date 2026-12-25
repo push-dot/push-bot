@@ -7,12 +7,12 @@ pub mod flow;
 pub mod kit;
 pub mod library;
 #[cfg(test)]
+mod native_tests;
+#[cfg(test)]
 pub mod parity;
 pub mod runtime;
 pub mod seq;
 pub mod steps;
-#[cfg(test)]
-mod native_tests;
 #[cfg(test)]
 mod stream_tests;
 pub mod task;

@@ -1031,3 +1031,22 @@ test "a removed original shows the notice and its masked file in the preview"
   clock settle
   expect text "doc-original-removed" == "주민등록번호가 있어서 원본 파일을 지웠어요. 번호를 가린 파일을 다시 올려 주세요."
   expect text "doc-original-name" == "서준_이력서.txt"
+
+
+test "a document page draws the Markdown marks of its lines"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  fail source bots
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "document", "id": "d1", "title": "기본 이력서", "docKind": "RESUME", "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-07-15T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/document/d1" with 200 {"data": {"kind": "document", "id": "d1", "title": "기본 이력서", "docKind": "RESUME", "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-07-15T06:00:00Z", "usedBy": []}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/documents/d1" method GET with 200 {"data": {"id": "d1", "revision": 1, "status": "ACTIVE", "title": "기본 이력서", "kind": "RESUME", "applicationId": null, "latestVersionId": "v1"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/documents/d1/versions?limit=1" method GET with 200 {"data": [{"content": {"type": "doc", "content": [{"type": "heading", "content": [{"type": "text", "text": "학력"}]}, {"type": "paragraph", "content": [{"type": "text", "text": "**2023.03 ~ 재직 중**"}]}, {"type": "paragraph", "content": [{"type": "text", "text": "---"}]}, {"type": "paragraph", "content": [{"type": "text", "text": "- 첫째"}]}, {"type": "paragraph", "content": [{"type": "text", "text": "  - 둘째"}]}, {"type": "paragraph", "content": [{"type": "text", "text": "[블로그](https://a.dev/my_page)"}]}, {"type": "paragraph", "content": [{"type": "text", "text": "### 소제목"}]}, {"type": "paragraph", "content": [{"type": "text", "text": "| 항목 | 값 |"}]}, {"type": "paragraph", "content": [{"type": "text", "text": "| --- | --- |"}]}, {"type": "paragraph", "content": [{"type": "text", "text": "| 언어 | Go |"}]}, {"type": "bulletList", "content": [{"type": "listItem", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "바깥"}]}, {"type": "bulletList", "content": [{"type": "listItem", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "안쪽"}]}]}]}]}]}, {"type": "paragraph", "content": [{"type": "text", "text": "a * b_c"}]}]}, "blocks": []}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/profile" method GET with 200 {"data": {"displayName": "김푸시"}}
+  at "/materials/view/document/d1"
+  clock data
+  clock settle
+  expect text "doc-section-0" == "학⁠력"
+  expect tree has "bot-link-https://a.dev/my_page"
+  expect tree has "md-table"
+  expect tree missing "doc-section-0-9"
+  screenshot "markdown.png"
