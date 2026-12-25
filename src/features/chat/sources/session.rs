@@ -105,6 +105,7 @@ pub struct Session {
     pub sending_accept_at: f64,
     pub sending_tap_at: f64,
     pub accepted: HashSet<String>,
+    unseen: Vec<(Option<String>, FailedSend)>,
     pub send_diag: Option<SendDiag>,
     pub completed_diags: Vec<SendDiag>,
     pub retrying: bool,
@@ -157,6 +158,7 @@ impl Session {
             sending_accept_at: 0.0,
             sending_tap_at: 0.0,
             accepted: HashSet::new(),
+            unseen: vec![],
             send_diag: None,
             completed_diags: vec![],
             retrying: false,
@@ -371,6 +373,7 @@ impl Session {
             .chain(self.consent.take())
             .chain(self.inflight.take())
             .chain(std::mem::take(&mut self.held))
+            .chain(std::mem::take(&mut self.unseen).into_iter().map(|(_, sent)| sent.body))
             .collect();
         for body in &bodies {
             self.orphan(Some(body));
@@ -425,7 +428,9 @@ impl Session {
         if self.sending_id == local {
             if let Some(body) = self.sending.take() {
                 self.unread_file_turn = body.file.is_some() || body.attachments.iter().any(|(kind, _)| kind == "file");
-                self.orphan(Some(&body));
+                if !self.unseen.iter().any(|(_, sent)| sent.id == local) {
+                    self.orphan(Some(&body));
+                }
             }
             self.sending_accept_at = 0.0;
             self.sending_retry = false;
@@ -441,6 +446,45 @@ impl Session {
             }
         }
         self.inflight = None;
+    }
+
+    fn accept_streamed(&mut self, local: &str, turn: Option<String>, now: f64) {
+        if let Some(body) = self.sending.clone().filter(|_| self.sending_id == local) {
+            self.unseen.push((
+                turn,
+                FailedSend {
+                    id: local.into(),
+                    body,
+                    key: self.sending_key.clone(),
+                    retryable: true,
+                    needs_consent: false,
+                    fresh_key: false,
+                    error_rows: vec![],
+                },
+            ));
+        }
+        self.accept_sending(local, now, Some(200));
+    }
+
+    fn settle_unseen(&mut self, held: impl Fn(Option<&str>) -> bool) {
+        let (gone, kept): (Vec<_>, Vec<_>) = std::mem::take(&mut self.unseen).into_iter().partition(|(turn, _)| held(turn.as_deref()));
+        self.unseen = kept;
+        for (_, sent) in gone {
+            self.orphan(Some(&sent.body));
+        }
+    }
+
+    fn fail_unseen(&mut self, turns: &[Turn], live: Option<&str>) {
+        self.settle_unseen(|turn| turn.is_some_and(|turn| live == Some(turn) || turns.iter().any(|read| read.id == turn)));
+        for (turn, sent) in std::mem::take(&mut self.unseen) {
+            if let Some(turn) = turn {
+                self.claimed_turns.remove(&turn);
+                self.stream_turns.remove(&turn);
+            }
+            self.accepted.remove(&sent.id);
+            self.failed_sends.push(sent);
+        }
+        self.failed_sends.sort_by_key(|failed| local_order(&failed.id));
     }
 
     fn error_ids(&self) -> impl Iterator<Item = &str> {
@@ -668,6 +712,7 @@ impl Session {
         let previous = self.state.liveness.clone();
         let previous_reread = self.state.liveness.reread_ms;
         let old_items = std::mem::take(&mut self.state.items);
+        self.fail_unseen(&turns, live.map(|live| live.turn_id.as_str()));
         let mut used = self.claimed_turns.clone();
         let mut candidates: Vec<(String, Outgoing)> = self.failed_sends.iter().map(|failed| (failed.id.clone(), failed.body.clone())).collect();
         if let Some(body) = &self.sending {
@@ -802,6 +847,9 @@ impl Session {
             return;
         }
         if let ChatAction::Frame(event) = &action {
+            if matches!(event.frame, Frame::Done { .. }) {
+                self.settle_unseen(|turn| turn == event.turn.as_deref());
+            }
             if let Some(seq) = event.seq {
                 self.seen = self.seen.max(seq);
             }
@@ -846,7 +894,7 @@ impl Session {
                 text,
                 masked,
             });
-            self.accept_sending(local, now, Some(200));
+            self.accept_streamed(local, turn.clone(), now);
             if let Some(turn) = turn {
                 self.stream_turns.insert(turn.clone());
                 self.claimed_turns.insert(turn);
@@ -862,7 +910,7 @@ impl Session {
             let mine = self.sending_id == local && self.sending.is_some();
             let keepalive = matches!(&event.frame, Frame::Notice { text } if text.is_empty());
             if mine && !keepalive && event.turn.is_some() {
-                self.accept_sending(local, now, Some(200));
+                self.accept_streamed(local, event.turn.clone(), now);
                 if let Some(turn) = &event.turn {
                     self.claimed_turns.insert(turn.clone());
                 }

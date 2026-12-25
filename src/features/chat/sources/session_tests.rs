@@ -550,8 +550,14 @@ pub fn refreshing(count: Rc<RefCell<u32>>, rest: impl Fn(&Request) -> Outcome + 
 #[test]
 fn a_401_renews_the_session_before_reattaching_and_a_204_rereads_the_transcript() {
     let refreshed = Rc::new(RefCell::new(0));
-    let mut w = world(refreshing(refreshed.clone(), |_| {
-        page(vec![turn("t1", "안녕", "끝났어요", 1.0)], None, Json::Null)
+    let reads = RefCell::new(0);
+    let mut w = world(refreshing(refreshed.clone(), move |_| {
+        *reads.borrow_mut() += 1;
+        let mut turns = vec![turn("t1", "안녕", "끝났어요", 1.0)];
+        if *reads.borrow() > 1 {
+            turns.insert(0, turn("t2", "계속", "이어서 했어요", 2.0));
+        }
+        page(turns, None, Json::Null)
     }));
     thread(&mut w, "b1", 0.0);
     send(&mut w, "b1", "계속");
@@ -564,7 +570,7 @@ fn a_401_renews_the_session_before_reattaching_and_a_204_rereads_the_transcript(
     assert_eq!(header(streams(&w)[1], "Authorization").as_deref(), Some("Bearer new"));
     assert_eq!(push(&mut w, second, status(204)).link, "reload");
     let reread = thread(&mut w, "b1", 3.0);
-    assert_eq!(texts(&answered(&w, reread)), ["user:안녕", "bot:끝났어요"]);
+    assert_eq!(texts(&answered(&w, reread)), ["user:안녕", "bot:끝났어요", "user:계속", "bot:이어서 했어요"]);
 }
 
 #[test]
@@ -2908,7 +2914,12 @@ fn a_file_send_refused_before_acceptance_reads_nothing_more() {
 
 #[test]
 fn a_follow_stream_404_reloads_the_finished_answer_once() {
-    let mut w = world(|_| page(vec![turn("t2", "계속", "끝났어요", 2.0)], None, Json::Null));
+    let reads = RefCell::new(0);
+    let mut w = world(move |_| {
+        *reads.borrow_mut() += 1;
+        let saved = *reads.borrow() > 1;
+        page(if saved { vec![turn("job-1", "계속", "끝났어요", 2.0)] } else { vec![] }, None, Json::Null)
+    });
     thread(&mut w, "b1", 0.0);
     send(&mut w, "b1", "계속");
     let id = thread(&mut w, "b1", 1.0);
@@ -3897,4 +3908,122 @@ fn a_send_lost_before_any_answer_shows_the_failed_message_alone() {
     let v = push(&mut w, id, cut());
     assert_eq!(texts(&v), ["failed:네"]);
     assert!(v.rows[0].retryable);
+}
+
+type Server = Rc<RefCell<(Vec<Json>, bool)>>;
+
+fn server() -> (Server, World) {
+    let server: Server = Rc::new(RefCell::new((vec![], false)));
+    let seen = server.clone();
+    let mut w = world(move |r| {
+        let (turns, down) = seen.borrow().clone();
+        if r.method == "DELETE" {
+            reply(200, json!({ "data": {} }))
+        } else if down && r.url.contains("/transcript") {
+            status(500)
+        } else {
+            page(turns, None, Json::Null)
+        }
+    });
+    thread(&mut w, "b1", 0.0);
+    (server, w)
+}
+
+fn cut_after_the_answer_began(w: &mut World, text: &str, turn: &str, step: f64) -> shapes::ChatView {
+    send(w, "b1", text);
+    let id = thread(w, "b1", step);
+    push(w, id, frame(json!({ "type": "token", "text": "반쯤" }), 1.0, turn));
+    push(w, id, cut());
+    let resumed = thread(w, "b1", step + 0.1);
+    push(w, resumed, status(204));
+    let reread = thread(w, "b1", step + 0.2);
+    answered(w, reread)
+}
+
+#[test]
+fn a_sent_text_the_server_never_saved_stays_as_a_failed_row_and_the_partial_answer_goes() {
+    let (_, mut w) = server();
+    let v = cut_after_the_answer_began(&mut w, "안녕", "job-1", 1.0);
+    assert_eq!(texts(&v), ["failed:안녕"]);
+    assert!(v.rows[0].retryable);
+    let key = header(streams(&w)[0], "Idempotency-Key").unwrap();
+    let _: shapes::ChatView = ask(&mut w, "chatResend", &[s("b1")]);
+    thread(&mut w, "b1", 2.0);
+    let last = *streams(&w).last().unwrap();
+    assert_eq!((last.method.as_str(), header(last, "Idempotency-Key")), ("POST", Some(key)));
+}
+
+#[test]
+fn a_turn_the_server_holds_shows_once() {
+    let (server, mut w) = server();
+    server.borrow_mut().0 = vec![turn("job-1", "안녕", "답", 1.0)];
+    let v = cut_after_the_answer_began(&mut w, "안녕", "job-1", 1.0);
+    assert_eq!(texts(&v).iter().filter(|row| row.ends_with(":안녕")).count(), 1, "{:?}", texts(&v));
+    assert!(!v.rows.iter().any(|r| r.kind == "failed"));
+}
+
+#[test]
+fn a_finished_turn_or_a_cleared_chat_does_not_come_back_as_unsent() {
+    let (_, mut w) = server();
+    send(&mut w, "b1", "끝난 말");
+    let id = thread(&mut w, "b1", 1.0);
+    push(&mut w, id, token("답", 1.0));
+    push(&mut w, id, done_frame(2.0));
+    let reopened = thread(&mut w, "b1", 0.0);
+    assert!(!answered(&w, reopened).rows.iter().any(|r| r.kind == "failed"));
+
+    let (server, mut w) = server();
+    server.borrow_mut().1 = true;
+    cut_after_the_answer_began(&mut w, "지운 말", "job-2", 1.0);
+    let _: shapes::ChatView = ask(&mut w, "chatClear", &[s("b1")]);
+    server.borrow_mut().1 = false;
+    let reopened = thread(&mut w, "b1", 0.0);
+    assert!(answered(&w, reopened).rows.is_empty());
+}
+
+#[test]
+fn a_failed_read_after_the_cut_keeps_the_row_and_the_next_read_decides() {
+    let (server, mut w) = server();
+    server.borrow_mut().1 = true;
+    let v = cut_after_the_answer_began(&mut w, "안녕", "job-1", 1.0);
+    assert!(texts(&v).contains(&"user:안녕".to_string()), "{:?}", texts(&v));
+    server.borrow_mut().1 = false;
+    let reopened = thread(&mut w, "b1", 0.0);
+    assert_eq!(texts(&answered(&w, reopened)), ["failed:안녕"]);
+}
+
+#[test]
+fn two_unsaved_sends_stay_in_their_order() {
+    let (_, mut w) = server();
+    cut_after_the_answer_began(&mut w, "첫째", "job-1", 1.0);
+    let v = cut_after_the_answer_began(&mut w, "둘째", "job-2", 2.0);
+    assert_eq!(texts(&v), ["failed:첫째", "failed:둘째"]);
+}
+
+#[test]
+fn a_turn_still_running_on_the_server_is_not_an_unsent_row() {
+    let reads = Rc::new(RefCell::new(0));
+    let counted = reads.clone();
+    let mut w = world(move |r| {
+        if r.url.contains("/transcript") {
+            *counted.borrow_mut() += 1;
+        }
+        let live = if *counted.borrow() > 1 {
+            json!({ "turnId": "job-1", "lastSeq": 1 })
+        } else {
+            Json::Null
+        };
+        page(vec![], None, live)
+    });
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "안녕");
+    let id = thread(&mut w, "b1", 1.0);
+    push(&mut w, id, token("반쯤", 1.0));
+    push(&mut w, id, cut());
+    let resumed = thread(&mut w, "b1", 1.1);
+    push(&mut w, resumed, status(204));
+    thread(&mut w, "b1", 1.2);
+    assert_eq!(*reads.borrow(), 2);
+    let v = w.app.chat().sessions.of("b1").view("ko", w.now, "");
+    assert!(!v.rows.iter().any(|r| r.kind == "failed"), "{:?}", texts(&v));
 }

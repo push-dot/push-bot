@@ -238,6 +238,24 @@ test "a cut stream is resumed after one second from the last frame, without send
   expect tree missing "chat-status"
   expect tree missing "notice-err-2"
 
+test "a sent text the server did not save stays with 다시 시도 after a cut"
+  at "/bots/b1"
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    event {"type": "token", "text": "반쯤", "seq": 1, "at": "2026-12-03T00:00:01Z", "turn": "j9"}
+    fail "connection lost" after 50
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/stream?after=1" with 204
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [], "page": {"nextCursor": null, "hasMore": false}, "live": null} after 100
+  type "composer" "안녕"
+  tap "composer-send"
+  clock data
+  expect tree has "composer-stop"
+  clock +2000
+  clock data
+  expect text "user-local-1" == "안⁠녕"
+  expect tree has "user-retry-local-1"
+  expect tree missing "composer-stop"
+
 test "a 401 while resuming renews the session and reattaches at once"
   at "/bots/b1"
   clock data
