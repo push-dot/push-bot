@@ -6,6 +6,7 @@ use serde_json::{json, Value as Json};
 use super::flow::{Flow, Got, Need, Next, Reply};
 use super::App;
 use crate::shapes::{self, ContractValue};
+use crate::shared::utils::resident_number::mask_resident_numbers;
 use crate::shared::utils::text::encode_uri_component;
 
 pub const DIR: &str = "app:/data/drafts";
@@ -210,7 +211,7 @@ impl SaveDraft {
 }
 
 impl Flow for SaveDraft {
-    fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
+    fn step(&mut self, app: &mut App, _store: &mut Store, now: f64, got: Got) -> Next {
         match self.stage {
             Stage::Start => {
                 if self.session.is_empty() || self.session.len() > MAX_SESSION_ID {
@@ -251,7 +252,7 @@ impl Flow for SaveDraft {
                         user: self.user.clone(),
                         drafts: BTreeMap::new(),
                     });
-                let text = truncate_chars(&self.text, MAX_DRAFT_CHARS);
+                let text = truncate_chars(&mask_resident_numbers(&self.text, now).text, MAX_DRAFT_CHARS);
                 if text.is_empty() {
                     file.drafts.remove(&self.session);
                 } else {

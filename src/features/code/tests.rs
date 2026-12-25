@@ -1487,6 +1487,8 @@ mod sent_once {
     fn a_resident_number_is_not_kept_and_the_restored_masked_text_reuses_the_key() {
         let s = server();
         let mut w = world(&s, BTreeMap::new());
+        spawn_code(&mut w, "codeSaveDraft", &[Value::str("new"), Value::str(&format!("id {NUMBER}"))]);
+        w.settle();
         send(&mut w, "new", &format!("id {NUMBER}"), "");
         assert!(
             w.stored.values().all(|bytes| !String::from_utf8_lossy(bytes).contains(NUMBER)),
