@@ -76,6 +76,8 @@ test "the chat AI transfer sheet keeps both buttons whole at phone size with the
   clock +1
   clock settle
   expect tree has "consent-sheet"
+  scroll "consent-decline"
+  clock settle
   expect layout "consent-agree" top >= layout "consent-sheet" top
   expect layout "consent-agree" bottom <= layout "consent-sheet" bottom
   expect layout "consent-decline" top >= layout "consent-sheet" top
@@ -98,6 +100,8 @@ test "the chat AI transfer sheet keeps both buttons whole at 320 with the larges
   clock +1
   clock settle
   expect tree has "consent-sheet"
+  scroll "consent-decline"
+  clock settle
   expect layout "consent-agree" top >= layout "consent-sheet" top
   expect layout "consent-agree" bottom <= layout "consent-sheet" bottom
   expect layout "consent-decline" top >= layout "consent-sheet" top

@@ -118,7 +118,7 @@ component TermsStep
         header display=(early ? "none" : "flex") align-items="center" padding="0 16px" min-height=44
           if not gate and not early
             button press=leave appearance="none" aria-label=t("common.back") testId="terms-back" width=44 height=44 border-radius=22 display="flex" align-items="center" justify-content="center" backgroundMaterial="glass"
-              image "symbol:back" font-size="1.375rem"
+              image "symbol:back" font-size="min(1.375rem, 28px)" testId="terms-back-icon"
         TermsBody()
           column flex-shrink=0 padding="12px 24px 0"
             text keepWords(agreedVersion != "" ? t("auth.terms.changedTitle") : t("auth.terms.title")) role="heading" aria-level=1 class=h1 font-size="1.5rem" letter-spacing=-0.72 line-height="2rem" testId="title-terms"

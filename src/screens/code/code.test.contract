@@ -2676,6 +2676,8 @@ test "the Code AI transfer sheet keeps both buttons whole at phone size with the
   clock +1
   clock settle
   expect open "code-consent-dialog"
+  scroll "consent-decline"
+  clock settle
   expect layout "consent-agree" top >= layout "code-consent-dialog" top
   expect layout "consent-agree" bottom <= layout "code-consent-dialog" bottom
   expect layout "consent-decline" top >= layout "code-consent-dialog" top
@@ -2698,6 +2700,8 @@ test "the Code AI transfer sheet keeps both buttons whole at 320 with the larges
   clock +1
   clock settle
   expect open "code-consent-dialog"
+  scroll "consent-decline"
+  clock settle
   expect layout "consent-agree" top >= layout "code-consent-dialog" top
   expect layout "consent-agree" bottom <= layout "code-consent-dialog" bottom
   expect layout "consent-decline" top >= layout "code-consent-dialog" top
