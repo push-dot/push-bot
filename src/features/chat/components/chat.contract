@@ -1,3 +1,4 @@
+use keepWords from "../../../shared/components/text.contract"
 use ChatView, OlderView, MarkedView, ConsentState, CreditBanner, ChatHeader, ChatPlaceholder, Staged, Done, ReportReply, MentionView, Mentioned, PostingLink, Converted, ReviewLine, ChatFileLine, ChangeView, MentionAt, ChatRow from "./shapes.contract"
 use h3, b1, b2, c1, c2, radiusSm, radiusLg from "../../../theme/tokens.contract"
 use BlinkingMascot from "../../../shared/components/mascot.contract"
@@ -75,7 +76,7 @@ component CreditBannerView
   view
     row role="alert" margin="0 16px 7px" align-items="center" gap=10 padding="10px 10px 10px 14px" border-radius=18 background-color="push.bg2" testId="chat-credit-banner"
       image "symbol:alert" color="push.t2" font-size=20 aria-hidden=true
-      text banner.text class=c1 font-size="0.875rem" line-height="1.25rem" color="push.t1" flex=1 min-width=0 white-space="pre-wrap" testId="chat-credit-text"
+      text keepWords(banner.text) overflow-wrap="anywhere" class=c1 font-size="0.875rem" line-height="1.25rem" color="push.t1" flex=1 min-width=0 white-space="pre-wrap" testId="chat-credit-text"
       if banner.label != ""
         button press=go height=36 padding="0 14px" border-radius=18 background-color="push.t1" testId="chat-credit-action"
           text banner.label class=c1 font-size="0.875rem" font-weight=700 color="push.bg"
@@ -629,6 +630,7 @@ component ChatScreen
   action takeReturned
     if chat.returned != "" and chat.returnedSeq != returnedSeen
       draft = draft.trim() == "" ? chat.returned : `${chat.returned}\n${draft}`
+      setSelectionRange("composer", -1, -1)
       returnedSeen = chat.returnedSeq
       send returnedNoted = chatReturnedSeen(botId, chat.returnedSeq)
       refresh staged
@@ -847,7 +849,7 @@ component ChatScreen
                 image "symbol:close" font-size=16 font-weight=600
       if loadFailed and rows.length == 0
         column flex=1 align-items="center" justify-content="center" gap=8 padding="0 40px" role="alert" testId="chat-error"
-          text t("chat.loadFailed") class=b1 color="push.t2" text-align="center"
+          text keepWords(t("chat.loadFailed")) overflow-wrap="anywhere" class=b1 color="push.t2" text-align="center"
           button press=resume buttonStyle="bordered" testId="chat-retry" min-height=44
             text t("common.retry") font-size="min(1.0625rem, 17px)" font-weight=700
       else if not loaded
@@ -871,7 +873,7 @@ component ChatScreen
                   button press=toEnd display="flex" flex-direction="row" align-items="center" gap=6 min-height=40 padding="0 16px" box-sizing="border-box" border-radius=999 testId="chat-new-pill"
                     svg width=18 height=18 viewBox="0 0 24 24" aria-hidden="true"
                       path d="m6 9.5 6 6 6-6" fill="none" stroke="push.t1" stroke-width=2.4 stroke-linecap="round" stroke-linejoin="round"
-                    text t("chat.newMessages", count=unseenLabel) font-size="0.875rem" line-height="1.125rem" font-weight=600 testId="chat-new-pill-text"
+                    text keepWords(t("chat.newMessages", count=unseenLabel)) overflow-wrap="break-word" font-size="0.875rem" line-height="1.125rem" font-weight=600 testId="chat-new-pill-text"
       if (working or view.awaiting) and view.mascot != "help"
         row align-items="center" gap=10 min-height=40 padding="0 12px" role="status" aria-live="polite" testId="chat-status"
           BlinkingMascot(size=(xl ? 28 : 24), state=(stopping ? "idle" : faceMascot), body=head.body, foldDark=head.foldDark, foldLight=head.foldLight, unread=false, move=(not motion.prefersReducedMotion), delay=0)
@@ -881,18 +883,18 @@ component ChatScreen
               StatusTail(base=view.elapsed)
       if loadFailed and rows.length > 0
         row role="alert" margin="0 16px 7px" align-items="center" gap=10 padding="10px 10px 10px 14px" border-radius=18 background-color="push.bg2" testId="chat-error"
-          text t("chat.loadFailed") class=c1 font-size="min(0.875rem, 17px)" line-height="min(1.25rem, 24px)" color="push.t1" flex=1 min-width=0 white-space="pre-wrap"
+          text keepWords(t("chat.loadFailed")) overflow-wrap="anywhere" class=c1 font-size="min(0.875rem, 17px)" line-height="min(1.25rem, 24px)" color="push.t1" flex=1 min-width=0 white-space="pre-wrap"
           button press=resume buttonStyle="bordered" testId="chat-retry" min-height=44 flex-shrink=0
             text t("common.retry") font-size="min(1.0625rem, 17px)" font-weight=700
       if view.reconnectingBanner
         row role="status" aria-live="polite" margin="0 16px 7px" align-items="center" gap=10 padding="10px 10px 10px 14px" border-radius=18 background-color="push.bg2" testId="reconnect-banner"
-          text t("chat.reconnecting") class=c1 font-size="0.875rem" line-height="1.25rem" color="push.t1" flex=1 min-width=0
+          text keepWords(t("chat.reconnecting")) overflow-wrap="anywhere" class=c1 font-size="0.875rem" line-height="1.25rem" color="push.t1" flex=1 min-width=0
       if limitOut and credits.text != ""
         CreditBannerView(banner=credits, go=open(path("plan")))
       else if limitOut
         CreditBannerView(banner=CreditBanner(spent=true, text=t("chat.credits.spent"), label="", cleared=false), go=open(path("plan")))
       if actionError != ""
-        text actionError class=c1 color="push.red" padding="0 20px" role="alert" testId="chat-action-error"
+        text keepWords(actionError) overflow-wrap="anywhere" class=c1 color="push.red" padding="0 20px" role="alert" testId="chat-action-error"
       if not finding
         column gap=8 padding-left=12 padding-right=12 padding-bottom=(motion.keyboardHeight > 0 ? 10 : 6)
           if staged.items.length > 0
@@ -908,7 +910,7 @@ component ChatScreen
             column max-height=280 border-radius=26 background-color="push.bg" box-shadow="push.shadow.pop" border="1px solid push.line" overflow="hidden" animation=(motion.prefersReducedMotion ? "none" : "mentionIn 200ms cubic-bezier(0.23, 1, 0.32, 1) both") testId="mention-list"
               scroll padding=8
                 if mention.empty != ""
-                  text mention.empty class=b2 color="push.t3" padding=10 testId="mention-empty"
+                  text keepWords(mention.empty) overflow-wrap="anywhere" class=b2 color="push.t3" padding=10 testId="mention-empty"
                 for g in mention.groups key=g.title
                   text g.title class=c2 font-weight=700 color="push.t3" padding="9px 10px 5px"
                   for m in g.items key=m.id
@@ -982,7 +984,7 @@ component ChatScreen
             button press=report("harmful") commandfor=`chat-report-${botId}` command="close" testId="report-reason-harmful" width="100%" box-sizing="border-box" min-height=52 padding="0 16px" border-radius=16 background-color="push.fill" display="flex" align-items="center"
               text t("chat.report.harmful") class=b1 color="push.t1"
             button press=report("wrong") commandfor=`chat-report-${botId}` command="close" testId="report-reason-wrong" width="100%" box-sizing="border-box" min-height=52 padding="0 16px" border-radius=16 background-color="push.fill" display="flex" align-items="center"
-              text t("chat.report.wrong") class=b1 color="push.t1"
+              text keepWords(t("chat.report.wrong")) overflow-wrap="anywhere" class=b1 color="push.t1"
             button press=report("other") commandfor=`chat-report-${botId}` command="close" testId="report-reason-other" width="100%" box-sizing="border-box" min-height=52 padding="0 16px" border-radius=16 background-color="push.fill" display="flex" align-items="center"
               text t("chat.report.other") class=b1 color="push.t1"
       if reportToast != ""

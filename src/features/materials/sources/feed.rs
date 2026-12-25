@@ -117,7 +117,7 @@ impl Load {
     fn cached_or(&self, failure: ApiFailure, app: &App, store: &Store, now: f64, tab: MaterialTab) -> Next {
         if let Some(entry) = self.cache.entry_for(&app.user_id, cache::MATERIALS, &self.cache_key).cloned() {
             if let Some(page) = page_of(&entry.view) {
-                let updated = cache::updated_line(entry.saved_at, app.time_zone(store));
+                let updated = cache::updated_line_in(app_language(app), entry.saved_at, app.time_zone(store));
                 return answer(view(app, store, now, tab, &self.q, Some(&page), &updated));
             }
         }

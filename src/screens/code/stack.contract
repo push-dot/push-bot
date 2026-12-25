@@ -22,6 +22,10 @@ component CodeScreens
     pickFiles: action
     clearPicked: action
     pickModel: action
+    cost: string
+    sessionCost: string
+    pickCost: action
+    rememberCost: action
     rememberModel: action
     open: action
     follow: action
@@ -47,6 +51,10 @@ component CodeScreens
     follow(path("codePublish", sessionId))
   action openAttach
     follow(path("codeAttach", sessionId))
+  action chooseCost(value: string)
+    pickCost(sessionId, value)
+  action addKey
+    follow(path("codeKeys"))
   action chooseModel(name: string)
     pickModel(sessionId, name)
   action backToList
@@ -57,11 +65,11 @@ component CodeScreens
   view
     column flex=1 min-height=0 display="flex" flex-direction="column"
       if route == "session"
-        CodeSession(termsAgreed=termsAgreed, scope=scope, sessionId=sessionId, active=active, askPush=askPush, swap=swap, backToList=backToList, open=follow, openPlan=openPlanScreen, openModel=openModel, openPublish=openPublish, openAttach=openAttach, plan=plan, pickedModel=model, sessionModel=sessionModel, pickModel=pickModel, rememberModel=rememberModel, pickedFiles=pickedFiles, pickedSeq=pickedSeq, clearPicked=clearPicked, deleteId=deleteId, deleting=deleting, deleteError=deleteError, deleteRound=deleteRound, remove=remove, clearDeleteError=clearDeleteError, reloadCodeSessions=reloadCodeSessions, runningHint=runningHint, runningKnown=runningKnown)
+        CodeSession(termsAgreed=termsAgreed, scope=scope, sessionId=sessionId, active=active, askPush=askPush, swap=swap, backToList=backToList, open=follow, openPlan=openPlanScreen, openModel=openModel, openPublish=openPublish, openAttach=openAttach, plan=plan, pickedModel=model, sessionModel=sessionModel, pickModel=pickModel, pickedCost=cost, pickCost=pickCost, rememberCost=rememberCost, rememberModel=rememberModel, pickedFiles=pickedFiles, pickedSeq=pickedSeq, clearPicked=clearPicked, deleteId=deleteId, deleting=deleting, deleteError=deleteError, deleteRound=deleteRound, remove=remove, clearDeleteError=clearDeleteError, reloadCodeSessions=reloadCodeSessions, runningHint=runningHint, runningKnown=runningKnown)
       else if route == "codePlugins"
         CodePlugins(termsAgreed=termsAgreed, scope=scope, dark=dark, openPlan=openPlanScreen)
       else if route == "codeModel"
-        CodeModelPicker(plan=plan, picked=model, sessionModel=sessionModel, pick=chooseModel, back=back)
+        CodeModelPicker(plan=plan, picked=model, sessionModel=sessionModel, pick=chooseModel, back=back, pickedCost=cost, sessionCost=sessionCost, pickCost=chooseCost, addKey=addKey)
       else if route == "codePublish"
         CodePublishDiff(sessionId=sessionId, back=back)
       else if route == "codeAttach"

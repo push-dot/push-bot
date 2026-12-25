@@ -229,7 +229,7 @@ component SignedOutScreen
             column display="flex" flex-direction="column" align-items="center" gap=20 testId="signed-out-hero"
               column role="img" aria-label=t("auth.logo") testId="mascot-logo" margin-bottom=10
                 BlinkingMascot(size=(compact ? 104 : 148), state="idle", body="push.t1", foldDark="push.fill2", foldLight="push.t2", unread=false, move=(not window.prefersReducedMotion), delay=0)
-              text t("auth.hero") role="heading" aria-level=1 class=h1 font-size=(narrow ? "min(1.125rem, 24px)" : (medium ? "min(1.25rem, 28px)" : "min(1.5rem, 34px)")) letter-spacing=-0.72 line-height=(narrow ? "min(1.5rem, 30px)" : (medium ? "min(1.75rem, 36px)" : "min(2.0625rem, 44px)")) text-align="center" white-space="pre-line" testId="title-signed-out"
+              text keepWords(t("auth.hero")) overflow-wrap="anywhere" role="heading" aria-level=1 class=h1 font-size=(narrow ? "min(1.125rem, 24px)" : (medium ? "min(1.25rem, 28px)" : "min(1.5rem, 34px)")) letter-spacing=-0.72 line-height=(narrow ? "min(1.5rem, 30px)" : (medium ? "min(1.75rem, 36px)" : "min(2.0625rem, 44px)")) text-align="center" white-space="pre-line" testId="title-signed-out"
         column padding="14px 20px calc(var(--exact-safe-area-inset-bottom) + 88px)" gap=12 testId="sign-in-actions"
           ProviderButton(label=t("auth.signIn.google"), bg="light-dark(#FFFFFF, #131314)", fg="light-dark(#1F1F1F, #E3E3E3)", borderColor="light-dark(#747775, #8E918F)", disabled=pending(signed), press=signIn("google"), testId="start-google")
             svg viewBox="0 0 24 24" width=20 height=20 aria-hidden="true"
@@ -244,7 +244,7 @@ component SignedOutScreen
             svg viewBox="0 0 24 24" width=20 height=20 aria-hidden="true"
               path d="M12 2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.3-3.4-1.3-.4-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.4 1.1 2.9.8.1-.7.4-1.1.6-1.3-2.2-.3-4.6-1.1-4.6-5 0-1.1.4-2 1-2.7-.1-.3-.4-1.3.1-2.7 0 0 .8-.3 2.8 1a9.6 9.6 0 0 1 5 0c1.9-1.3 2.8-1 2.8-1 .5 1.4.2 2.4.1 2.7.6.7 1 1.6 1 2.7 0 3.9-2.4 4.7-4.6 5 .4.3.7.9.7 1.9V21c0 .3.2.6.7.5A10 10 0 0 0 12 2Z" fill="push.bg"
           button press=startPhone disabled=pending(signed) appearance="none" align-self="center" min-height=44 padding="0 16px" display="flex" align-items="center" justify-content="center" testId="start-phone"
-            text t("auth.signIn.phone") class=b2 font-weight=600 color="push.t2"
+            text keepWords(t("auth.signIn.phone")) overflow-wrap="anywhere" class=b2 font-weight=600 color="push.t2"
         dialog id="login-failed" role="alertdialog" aria-label=failTitle
           text t("common.tryAgainLater") testId="login-failed-body"
           button commandfor="login-failed" command="close" testId="login-failed-close"
@@ -261,7 +261,7 @@ component SignedOutScreen
           button press=phoneBack appearance="none" aria-label=t("common.back") testId="phone-back" width=44 height=44 border-radius=22 display="flex" align-items="center" justify-content="center" backgroundMaterial="glass"
             image "symbol:back" font-size="1.375rem"
         column flex=1 min-height=0 padding="12px 24px 0"
-          text t("auth.phone.title") role="heading" aria-level=1 class=h1 font-size="1.5rem" letter-spacing=-0.72 line-height="2.0625rem" testId="title-phone"
+          text keepWords(t("auth.phone.title")) overflow-wrap="anywhere" role="heading" aria-level=1 class=h1 font-size="1.5rem" letter-spacing=-0.72 line-height="2.0625rem" testId="title-phone"
           text keepWords(t("auth.phone.purpose")) class=b2 color="push.t2" white-space="pre-line" margin-top=8 testId="phone-purpose"
           row gap=8 margin-top=28
             button press=openCountry appearance="none" height=56 padding="0 16px" border-radius=20 background-color="push.bg2" display="flex" flex-direction="row" align-items="center" gap=4 aria-label=`${t("auth.phone.countryCode")} ${dialOf(country)}` testId="country-trigger"
@@ -271,13 +271,13 @@ component SignedOutScreen
             row flex=1 min-width=0 height=56 box-sizing="border-box" padding="0 14px" border-radius=20 background-color="push.bg2" border=(phoneFocused ? "2px solid push.ac" : "2px solid transparent") align-items="center"
               input value=formatPhone(country, digits) input=editPhone focus=focusPhone blur=blurPhone submit=sendCode inputmode="tel" autocomplete="tel-national" autofocus=true keyboardDoneButton=false maxlength=maxInputOf(country) placeholder=placeholderOf(country) aria-label=t("auth.phone.label") testId="phone-input" border="none" background-color="push.bg2" flex=1 min-width=0 font-size="1.1875rem" font-weight=700 letter-spacing=0.4 color="push.t1" outline="none"
           if notice != ""
-            text notice class=c1 color="push.red" role="alert" margin-top=12 testId="phone-error"
+            text keepWords(notice) overflow-wrap="anywhere" class=c1 color="push.red" role="alert" margin-top=12 testId="phone-error"
         row role="toolbar" toolbarPlacement="keyboard" padding="14px 16px 6px" testId="phone-keyboard-toolbar"
           button press=sendCode disabled=(not ready or pending(sent)) appearance="none" display="flex" flex=1 align-items="center" justify-content="center" min-height=56 border-radius=28 background-color="push.ac" opacity=(ready and not pending(sent) ? 1 : 0.45) testId="send-code"
             row align-items="center" justify-content="center" gap=8
               if pending(sent)
                 progress width=20 height=20 color="push.onFill" aria-label=t("auth.otp.sending") testId="send-code-progress"
-              text (pending(sent) ? t("common.sending") : t("auth.otp.send")) class=button color="push.onFill"
+              text keepWords((pending(sent) ? t("common.sending") : t("auth.otp.send"))) overflow-wrap="break-word" class=button color="push.onFill"
         dialog id="country-picker" aria-label=t("auth.phone.countryCode") testId="country-sheet" width="100%" box-sizing="border-box" max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"
           SheetBody(title=t("auth.phone.countryCode"), description="", titleId="country-title", testId="country-sheet-body", gap=4, page=false, scrollBody=true, scrollTitle=true, closeId="", close=openCountry, actionLabel="", action=openCountry, actionId="", actionDisabled=false, secondaryLabel="", secondary=openCountry, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
             column
@@ -291,20 +291,20 @@ component SignedOutScreen
             image "symbol:back" font-size="1.375rem"
         column flex=1 min-height=0 padding="12px 24px 0"
           if blocked
-            text t("auth.otp.blockedTitle") role="heading" aria-level=1 class=h1 font-size="1.5rem" letter-spacing=-0.72 line-height="2rem" testId="title-blocked"
+            text keepWords(t("auth.otp.blockedTitle")) overflow-wrap="anywhere" role="heading" aria-level=1 class=h1 font-size="1.5rem" letter-spacing=-0.72 line-height="2rem" testId="title-blocked"
             text keepWords(t("auth.otp.blockedBody")) class=b2 color="push.t2" margin-top=8
             row gap=8 margin-top=28 opacity=0.5
               for i in range(6) key=i
                 row flex=1 height=60 border-radius=20 background-color="push.bg2" border="2px solid transparent"
             if held and remaining > 0
-              text t("auth.otp.countdown", time=countdownOf(remaining)) class=c1 font-weight=600 color="push.t2" font-variant-numeric="tabular-nums" margin-top=16 testId="otp-countdown"
+              text keepWords(t("auth.otp.countdown", time=countdownOf(remaining))) overflow-wrap="anywhere" class=c1 font-weight=600 color="push.t2" font-variant-numeric="tabular-nums" margin-top=16 testId="otp-countdown"
             else if notice != ""
-              text notice class=c1 color="push.red" role="alert" margin-top=16 testId="otp-error"
+              text keepWords(notice) overflow-wrap="anywhere" class=c1 color="push.red" role="alert" margin-top=16 testId="otp-error"
           else
-            text t("auth.otp.title") role="heading" aria-level=1 class=h1 font-size="1.5rem" letter-spacing=-0.72 line-height="2rem" testId="title-otp"
+            text keepWords(t("auth.otp.title")) overflow-wrap="anywhere" role="heading" aria-level=1 class=h1 font-size="1.5rem" letter-spacing=-0.72 line-height="2rem" testId="title-otp"
             text class=b2 color="push.t2" margin-top=8
               text `${formatPhone(country, digits)}` font-weight=700 font-variant-numeric="tabular-nums" testId="otp-phone"
-              text t("auth.otp.sentSuffix")
+              text keepWords(t("auth.otp.sentSuffix")) overflow-wrap="anywhere"
             column position="relative" margin-top=28
               row gap=8 aria-hidden=true
                 for i in range(6) key=i
@@ -315,23 +315,23 @@ component SignedOutScreen
                       text code.slice(i, i + 1) font-size="1.5rem" line-height="1.875rem" font-weight=800 letter-spacing=-0.48 font-variant-numeric="tabular-nums"
               input value=code input=editCode submit=confirm inputmode="numeric" autocomplete="one-time-code" autofocus=true maxlength=6 aria-label=t("auth.otp.label") testId="otp-input" position="absolute" inset=0 opacity=0.02 border="none" background-color="transparent" color="transparent" outline="none"
             if otpError == "invalid"
-              text t("auth.otp.invalid") class=c1 color="push.red" role="alert" margin-top=16 testId="otp-error"
+              text keepWords(t("auth.otp.invalid")) overflow-wrap="anywhere" class=c1 color="push.red" role="alert" margin-top=16 testId="otp-error"
             else if otpError == "expired"
-              text t("auth.otp.expired") class=c1 color="push.red" role="alert" margin-top=16 testId="otp-error"
+              text keepWords(t("auth.otp.expired")) overflow-wrap="anywhere" class=c1 color="push.red" role="alert" margin-top=16 testId="otp-error"
             else if notice != ""
-              text notice class=c1 color="push.red" role="alert" margin-top=16 testId="otp-error"
+              text keepWords(notice) overflow-wrap="anywhere" class=c1 color="push.red" role="alert" margin-top=16 testId="otp-error"
             row align-items="center" gap=12 margin-top=16
               if remaining > 0
-                text t("auth.otp.countdown", time=countdownOf(remaining)) class=c1 font-weight=600 color="push.t2" font-variant-numeric="tabular-nums" flex=1 testId="otp-countdown"
+                text keepWords(t("auth.otp.countdown", time=countdownOf(remaining))) overflow-wrap="break-word" class=c1 font-weight=600 color="push.t2" font-variant-numeric="tabular-nums" flex=1 testId="otp-countdown"
               else
                 button press=resend disabled=pending(sent) appearance="none" flex=1 min-height=44 testId="otp-resend-link"
-                  text t("auth.otp.resend") class=c1 font-weight=700 color="push.acText" text-align="left"
+                  text keepWords(t("auth.otp.resend")) overflow-wrap="anywhere" class=c1 font-weight=700 color="push.acText" text-align="left"
               button press=changeNumber appearance="none" min-height=44 testId="otp-change"
                 text t("auth.otp.changeNumber") class=c1 font-weight=600 color="push.t2"
         column padding="14px 16px 6px"
           if blocked or otpError == "expired"
             button press=resend disabled=pending(sent) appearance="none" display="flex" align-items="center" justify-content="center" min-height=56 border-radius=28 background-color="push.ac" testId="otp-resend"
-              text t("auth.otp.resend") class=button color="push.onFill"
+              text keepWords(t("auth.otp.resend")) overflow-wrap="anywhere" class=button color="push.onFill"
           else
             button press=confirm disabled=(not codeFull or pending(verified)) appearance="none" display="flex" align-items="center" justify-content="center" min-height=56 border-radius=28 background-color="push.ac" opacity=(codeFull ? 1 : 0.45) testId="otp-confirm"
               text t("common.ok") class=button color="push.onFill"
@@ -375,19 +375,19 @@ component WaitingScreen
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" testId="screen-waiting"
       scroll flex=1 min-height=0
         column padding="76px 24px 0"
-          text t("auth.waiting.title") role="heading" aria-level=1 class=h1 font-size="1.5rem" letter-spacing=-0.72 line-height="2rem" testId="title-waiting"
+          text keepWords(t("auth.waiting.title")) overflow-wrap="anywhere" role="heading" aria-level=1 class=h1 font-size="1.5rem" letter-spacing=-0.72 line-height="2rem" testId="title-waiting"
           text keepWords(t("auth.waiting.body")) class=b2 color="push.t2" margin-top=8
           if inviteFailed
-            text t("auth.waiting.inviteFailed") class=c1 color="push.red" role="alert" margin-top=16 testId="invite-failed"
-          text t("auth.waiting.inviteLabel") class=b2 color="push.t2" margin-top=16 testId="waiting-invite-label"
+            text keepWords(t("auth.waiting.inviteFailed")) overflow-wrap="anywhere" class=c1 color="push.red" role="alert" margin-top=16 testId="invite-failed"
+          text keepWords(t("auth.waiting.inviteLabel")) overflow-wrap="anywhere" class=b2 color="push.t2" margin-top=16 testId="waiting-invite-label"
           input value=inviteText input=editInvite submit=submitInvite placeholder=t("auth.waiting.inviteLabel") aria-label=t("auth.waiting.inviteLabel") autocapitalize="none" autocorrect="off" testId="waiting-invite-input" min-height=52 padding="14px 16px" border-radius=16 border="none" background-color="push.bg2" class=b1 color="push.t1" outline="none" margin-top=8
           if inviteError
-            text t("auth.waiting.inviteInvalid") class=c1 color="push.red" role="alert" margin-top=8 testId="waiting-invite-error"
+            text keepWords(t("auth.waiting.inviteInvalid")) overflow-wrap="anywhere" class=c1 color="push.red" role="alert" margin-top=8 testId="waiting-invite-error"
           column margin-top=24 gap=8
             button press=recheck appearance="none" display="flex" align-items="center" justify-content="center" min-height=56 border-radius=28 background-color="push.fill" testId="waiting-recheck"
-              text t("auth.waiting.retry") class=button color="push.t1"
+              text keepWords(t("auth.waiting.retry")) overflow-wrap="anywhere" class=button color="push.t1"
             button press=leave appearance="none" display="flex" align-items="center" justify-content="center" min-height=56 border-radius=28 background-color="push.fill" testId="waiting-leave"
-              text t("auth.waiting.otherAccount") class=button color="push.t1"
+              text keepWords(t("auth.waiting.otherAccount")) overflow-wrap="anywhere" class=button color="push.t1"
       row role="toolbar" toolbarPlacement="keyboard" padding="14px 16px 6px" testId="waiting-keyboard-toolbar"
         button press=submitInvite disabled=(inviteEmpty or busy or pending(entered)) appearance="none" display="flex" flex=1 align-items="center" justify-content="center" min-height=56 border-radius=28 background-color="push.ac" opacity=(inviteEmpty or busy or pending(entered) ? 0.45 : 1) testId="waiting-enter"
           text t("auth.waiting.enter") class=button color="push.onFill"
@@ -399,7 +399,7 @@ component AccessErrorScreen
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" testId="screen-access-error"
       scroll flex=1 min-height=0
         column padding="76px 24px 0"
-          text t("auth.accessError.title") role="heading" aria-level=1 class=h1 font-size="1.5rem" letter-spacing=-0.72 line-height="2rem" testId="title-access-error"
+          text keepWords(t("auth.accessError.title")) overflow-wrap="anywhere" role="heading" aria-level=1 class=h1 font-size="1.5rem" letter-spacing=-0.72 line-height="2rem" testId="title-access-error"
           text keepWords(t("common.tryAgainLater")) class=b2 color="push.t2" margin-top=8
       column padding="14px 16px 6px"
         button press=retry appearance="none" display="flex" align-items="center" justify-content="center" min-height=56 border-radius=28 background-color="push.ac" testId="access-retry"

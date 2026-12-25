@@ -19,7 +19,9 @@ test "a document's previous versions list, compare with the latest, and restore"
   expect text "doc-title" == "기본 이력서"
   tap "doc-more"
   clock settle
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/documents/d1/versions" method GET with 200 {"data": [{"id": "v3", "number": 3, "changeNote": "세 번째", "createdAt": "2026-12-03T00:00:00Z"}, {"id": "v2", "number": 2, "changeNote": "", "createdAt": "2026-12-02T00:00:00Z"}, {"id": "v1", "number": 1, "changeNote": "첫 버전", "createdAt": "2026-12-01T00:00:00Z"}], "page": {"nextCursor": null, "hasMore": false}} after 200
   tap "doc-versions"
+  expect name "versions-loading" == "버전을 불러오는 중이에요"
   clock data
   clock settle
   expect text "versions-title" == "이전 버전"
@@ -29,15 +31,15 @@ test "a document's previous versions list, compare with the latest, and restore"
   clock data
   clock settle
   expect text "version-diff-title" == "버전 비교"
-  expect text "diff-range" == "버전 1 → 버전 3"
-  expect text "diff-counts" == "추가 1 · 삭제 1"
+  expect text "diff-range" == "버⁠전 1 → 버⁠전 3"
+  expect text "diff-counts" == "추⁠가 1 · 삭⁠제 1"
   expect text "diff-line-0-sign" == "−"
   expect text "diff-line-1-sign" == "+"
   expect text "diff-line-2-text" == "같은 줄"
   tap "version-restore"
   clock settle
   expect text "restore-title" == "이 버⁠전⁠으⁠로 되⁠돌⁠릴⁠까⁠요⁠?"
-  expect text "restore-body" == "지금 내용도 버전으로 남아서 다시 되돌릴 수 있어요."
+  expect text "restore-body" == "지⁠금 내⁠용⁠도 버⁠전⁠으⁠로 남⁠아⁠서 다⁠시 되⁠돌⁠릴 수 있⁠어⁠요⁠."
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/documents/d1/versions/v1/restore" method POST with 201 {"data": {"document": {}, "version": {}}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/profile" method GET with 200 {"data": {"displayName": "새 이름"}}
   tap "restore-confirm"
@@ -70,4 +72,45 @@ test "a failed restore shows the server's user message and keeps the sheet open"
   clock settle
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/documents/d1/versions/v1/restore" method POST times == 1
   expect tree has "restore-sheet"
-  expect text "restore-error" == "지금은 되돌릴 수 없어요"
+  expect text "restore-error" == "지⁠금⁠은 되⁠돌⁠릴 수 없⁠어⁠요"
+
+test "a document without a posting reaches its previous versions"
+  locale "ko"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/documents/d1" method GET with 200 {"data": {"id": "d1", "revision": 4, "status": "ACTIVE", "title": "기본 이력서", "kind": "RESUME", "applicationId": null, "latestVersionId": "v3"}}
+  at "/materials/view/document/d1"
+  clock data
+  clock settle
+  expect text "doc-title" == "이력서"
+  expect tree missing "doc-bar"
+  tap "doc-more"
+  clock settle
+  expect tree has "doc-remove"
+  tap "doc-versions"
+  clock data
+  clock settle
+  expect text "versions-title" == "이전 버전"
+
+test "the base profile has no delete in its menu"
+  locale "ko"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/documents/d1" method GET with 200 {"data": {"id": "d1", "revision": 4, "status": "ACTIVE", "title": "기본 이력서", "kind": "HUB_PROFILE", "applicationId": null, "latestVersionId": "v3"}}
+  at "/materials/view/document/d1"
+  clock data
+  clock settle
+  expect text "doc-title" == "지원용 프로필"
+  expect tree missing "doc-bar"
+  tap "doc-more"
+  clock settle
+  expect tree has "doc-versions"
+  expect tree missing "doc-remove"
+
+test "a base profile with a posting keeps its delete"
+  locale "ko"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/documents/d1" method GET with 200 {"data": {"id": "d1", "revision": 4, "status": "ACTIVE", "title": "기본 이력서", "kind": "HUB_PROFILE", "applicationId": "a1", "latestVersionId": "v3"}}
+  at "/materials/view/document/d1"
+  clock data
+  clock settle
+  expect text "doc-title" == "기본 이력서"
+  tap "doc-more"
+  clock settle
+  expect tree has "doc-versions"
+  expect tree has "doc-remove"

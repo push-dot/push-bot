@@ -143,7 +143,7 @@ fn rows_are_section_headers_followed_by_their_materials_with_fo_mobile_copy() {
         [
             (S, "서류", "", 3.0),
             (M, "서준_이력서", "11월 2일 · 모아페이 Bot이 만듦", 0.0),
-            (M, "기본 이력서", "Push 프로필 · 7월 15일", 0.0),
+            (M, "기본 이력서", "이력서 · 7월 15일", 0.0),
             (S, "북마크", "", 1.0),
             (M, "도토리 · 서버 개발자", "공고 · 마감 11월 12일(D-3) · 북마크 10월 30일", 0.0),
             (S, "링크", "", 1.0),
@@ -168,7 +168,7 @@ fn posting_copies_sit_under_their_base_with_the_posting_label() {
         rows,
         [
             (S, "서류", ""),
-            (M, "기본 이력서", "Push 프로필 · 7월 15일"),
+            (M, "기본 이력서", "이력서 · 7월 15일"),
             (Copy, "기본 이력서", "토스 · 백엔드 엔지니어 공고용"),
             (Copy, "기본 이력서", "당근 · 백엔드 엔지니어 공고용"),
         ]
@@ -220,11 +220,11 @@ fn a_document_without_copies_keeps_one_row_and_a_copy_without_a_posting_title_ha
     assert_eq!(view.rows.len(), 2);
     assert_eq!(
         (view.rows[1].row_type, view.rows[1].title.as_str(), view.rows[1].sub.as_str()),
-        (RowType::Material, "기본 이력서", "Push 프로필 · 7월 15일")
+        (RowType::Material, "기본 이력서", "이력서 · 7월 15일")
     );
     let p = page(vec![vec![doc(), copy("d2", "d1", "")], vec![], vec![]]);
     let view = materials_view("ko", &p, ALL, "", &now());
-    assert_eq!(view.rows[2].sub, "Push 프로필 · 7월 16일");
+    assert_eq!(view.rows[2].sub, "이력서 · 7월 16일");
 }
 
 #[test]
@@ -336,7 +336,7 @@ fn a_copy_detail_names_its_posting_and_marks_itself_a_copy() {
     assert_eq!(
         v.facts,
         [
-            fact("종류", "Push 프로필"),
+            fact("종류", "이력서"),
             fact("공고", "토스 · 백엔드 엔지니어"),
             fact("만든 곳", "직접 올림"),
             fact("수정", "7월 16일 오후 3:00"),
@@ -348,7 +348,7 @@ fn a_copy_detail_names_its_posting_and_marks_itself_a_copy() {
     assert_eq!(
         base.facts,
         [
-            fact("종류", "Push 프로필"),
+            fact("종류", "이력서"),
             fact("만든 곳", "직접 올림"),
             fact("수정", "7월 15일 오후 3:00"),
             fact("쓰인 대화", "모아페이 Bot"),
@@ -509,8 +509,28 @@ fn a_removed_original_marks_its_row_in_both_languages_and_nothing_else() {
     let en = materials_view("en", &page_of(vec![removed]), ALL, "", &now());
     assert_eq!(
         en.rows.iter().find(|r| r.id == "f1").expect("the file row").notice,
-        "We deleted the original because it contains a resident registration number. Please upload a file with the number hidden."
+        "We deleted the original because it contains a resident registration number. Upload a file with the number hidden."
     );
     let plain = materials_view("ko", &page_of(vec![file()]), ALL, "", &now());
     assert_eq!(plain.rows.iter().find(|r| r.id == "f1").expect("the file row").notice, "");
+}
+
+#[test]
+fn a_document_is_named_after_its_kind_and_an_unknown_kind_stays_a_push_profile() {
+    for (kind, name) in [
+        ("RESUME", "이력서"),
+        ("PORTFOLIO", "포트폴리오"),
+        ("COVER_LETTER", "자기소개서"),
+        ("CAREER_STATEMENT", "경력기술서"),
+        ("OTHER", "Push 프로필"),
+    ] {
+        let mut material = doc();
+        if let Material::Document { doc_kind, .. } = &mut material {
+            *doc_kind = kind.into();
+        }
+        let view = materials_view("ko", &page(vec![vec![material.clone()], vec![], vec![]]), ALL, "", &now());
+        assert_eq!(view.rows[1].sub, format!("{name} · 7월 15일"), "{kind}");
+        let sheet = detail_view("ko", Some(&detail(material)), MaterialKind::Document, "d1", &now(), "", "");
+        assert_eq!(sheet.facts[0], fact("종류", name), "{kind}");
+    }
 }

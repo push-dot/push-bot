@@ -123,6 +123,7 @@ pub fn network_failure(message: &str) -> ApiFailure {
 
 const REASON_MAX_CHARS: usize = 200;
 const HEX_TOKEN_MIN: usize = 32;
+const API_KEY_MIN: usize = 16;
 const REDACTED: &str = "[redacted]";
 
 fn find_ascii_case(haystack: &[u8], needle: &[u8]) -> Option<usize> {
@@ -151,12 +152,24 @@ fn token_prefix_len(text: &str) -> Option<usize> {
     None
 }
 
+fn api_key_len(bytes: &[u8]) -> Option<usize> {
+    let body = bytes
+        .strip_prefix(b"sk-")?
+        .iter()
+        .take_while(|&&b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+        .count();
+    (body >= API_KEY_MIN).then_some(3 + body)
+}
+
 fn redact_tokens(text: &str) -> String {
     let bytes = text.as_bytes();
     let mut out = String::with_capacity(text.len());
     let mut i = 0;
     while i < bytes.len() {
         if let Some(len) = token_prefix_len(&text[i..]) {
+            out.push_str(REDACTED);
+            i += len;
+        } else if let Some(len) = api_key_len(&bytes[i..]).filter(|_| i == 0 || !bytes[i - 1].is_ascii_alphanumeric()) {
             out.push_str(REDACTED);
             i += len;
         } else if bytes[i].is_ascii_hexdigit() {
@@ -231,6 +244,16 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    #[test]
+    fn a_made_up_api_key_is_redacted_and_a_word_with_sk_is_not() {
+        assert_eq!(redact_secrets("bad sk-test-aaaaaaaaaaaaaaaaaaaaaaaa here"), "bad [redacted] here");
+        assert_eq!(redact_secrets("sk-test-aaaaaaaaaaaaaaaaaaaaaaaa"), "[redacted]");
+        assert_eq!(
+            redact_secrets("task-attachment-upload-failed sk-short"),
+            "task-attachment-upload-failed sk-short"
+        );
+    }
 
     #[test]
     fn each_status_maps_to_the_kind_a_screen_branches_on() {

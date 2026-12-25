@@ -12,16 +12,16 @@ test "the Drive screen says what it reads and shows the empty state"
   at "/my/connections/drive"
   clock data
   expect text "title-drive-files" == "Google Drive 파일"
-  expect text "drive-picked-only" == "Push는 내가 고른 파일만 읽어요."
-  expect text "drive-pick" == "파일 고르기"
+  expect text "drive-picked-only" == "Push⁠는 내⁠가 고⁠른 파⁠일⁠만 읽⁠어⁠요⁠."
+  expect text "drive-pick" == "파⁠일 고⁠르⁠기"
   expect tree missing "drive-picker-note"
   expect tree missing "drive-types"
   tap "drive-about"
   clock settle
   expect text "drive-info-line-0" == "방⁠금 만⁠든 파⁠일⁠은 고⁠르⁠는 화⁠면⁠에 아⁠직 안 보⁠일 수 있⁠어⁠요⁠. 안 보⁠이⁠면 잠⁠시 뒤⁠에 다⁠시 열⁠어 주⁠세⁠요⁠."
   expect text "drive-info-line-1" == "Google 문⁠서⁠, 텍⁠스⁠트⁠, Markdown, CSV, JSON 파⁠일⁠을 읽⁠을 수 있⁠어⁠요⁠."
-  expect text "drive-empty-title" == "가져온 파일이 없어요"
-  expect text "drive-empty-body" == "파일을 고르면 Bot이 내용을 찾아 답할 수 있어요."
+  expect text "drive-empty-title" == "가⁠져⁠온 파⁠일⁠이 없⁠어⁠요"
+  expect text "drive-empty-body" == "파⁠일⁠을 고⁠르⁠면 Bot⁠이 내⁠용⁠을 찾⁠아 답⁠할 수 있⁠어⁠요⁠."
 
 test "the Drive screen is English on an English device"
   locale "en-US"
@@ -39,13 +39,13 @@ test "Drive files show their import state"
   answer source driveIntegration with {"enabled": true, "connected": true, "needsReauth": false, "files": [{"id": "f1", "name": "가져오는 중 파일", "mimeType": "text/plain", "status": "IMPORTING", "sourceId": "", "pickedAt": "2026-12-23T00:00:00Z"}, {"id": "f2", "name": "다 된 파일", "mimeType": "text/plain", "status": "READY", "sourceId": "s2", "pickedAt": "2026-12-23T00:00:00Z"}, {"id": "f3", "name": "실패한 파일", "mimeType": "text/plain", "status": "FAILED", "sourceId": "", "pickedAt": "2026-12-23T00:00:00Z"}], "consentRequired": false, "consentVersion": "", "consentCurrent": false}
   at "/my/connections/drive"
   clock data
-  expect text "drive-pick" == "파일 더 고르기"
+  expect text "drive-pick" == "파⁠일 더 고⁠르⁠기"
   expect text "drive-file-status-f1" == "가져오는 중"
   expect text "drive-file-status-f2" == "가져옴"
-  expect text "drive-file-status-f3" == "가져오지 못했어요"
+  expect text "drive-file-status-f3" == "가⁠져⁠오⁠지 못⁠했⁠어⁠요"
   expect tree missing "drive-import-f1"
   expect tree missing "drive-import-f2"
-  expect text "drive-import-f3" == "다시 가져오기"
+  expect text "drive-import-f3" == "다⁠시 가⁠져⁠오⁠기"
 
 test "Drive reads the list again while a file imports and stops when none is importing"
   locale "ko-KR"
@@ -86,7 +86,7 @@ test "Drive picker error shows the B3 text"
   clock data
   tap "drive-pick"
   clock data
-  expect text "toast" == "파일은 한 번에 20개, 모두 100개까지 고를 수 있어요. 고른 파일은 가져오지 않았어요."
+  expect text "toast" == "파⁠일⁠은 한 번⁠에 20⁠개⁠, 모⁠두 100⁠개⁠까⁠지 고⁠를 수 있⁠어⁠요⁠. 고⁠른 파⁠일⁠은 가⁠져⁠오⁠지 않⁠았⁠어⁠요⁠."
 
 test "Drive closing the picker shows no error"
   locale "ko-KR"
@@ -119,15 +119,15 @@ test "Drive import again shows the 415 and 404 texts"
   clock data
   tap "drive-import-f1"
   clock data
-  expect text "toast" == "읽을 수 없는 종류의 파일이에요."
+  expect text "toast" == "읽⁠을 수 없⁠는 종⁠류⁠의 파⁠일⁠이⁠에⁠요⁠."
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive/import" method POST with 404 {"error": {"code": "NOT_FOUND", "message": "x"}}
   tap "drive-import-f1"
   clock data
-  expect text "toast" == "Google Drive에서 이 파일을 열 수 없어요. 파일을 다시 골라 주세요."
+  expect text "toast" == "Google Drive⁠에⁠서 이 파⁠일⁠을 열 수 없⁠어⁠요⁠. 파⁠일⁠을 다⁠시 골⁠라 주⁠세⁠요⁠."
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive/import" method POST with 500 {"error": {"code": "INTERNAL", "message": "x"}}
   tap "drive-import-f1"
   clock data
-  expect text "toast" == "파일을 가져오지 못했어요. 잠시 뒤에 다시 해 주세요."
+  expect text "toast" == "파⁠일⁠을 가⁠져⁠오⁠지 못⁠했⁠어⁠요⁠. 잠⁠시 뒤⁠에 다⁠시 해 주⁠세⁠요⁠."
 
 test "Drive removing a file asks first, cancel sends nothing, confirm removes it"
   locale "ko-KR"
@@ -148,8 +148,8 @@ test "Drive removing a file asks first, cancel sends nothing, confirm removes it
   clock data
   expect sent driveRemoveFile times == 1
   expect sent driveRemoveFile.0 == "f1"
-  expect text "toast" == "파일을 뺐어요"
-  expect text "drive-empty-title" == "가져온 파일이 없어요"
+  expect text "toast" == "파⁠일⁠을 뺐⁠어⁠요"
+  expect text "drive-empty-title" == "가⁠져⁠온 파⁠일⁠이 없⁠어⁠요"
 
 test "Drive failed removal shows the failure text"
   locale "ko-KR"
@@ -161,7 +161,7 @@ test "Drive failed removal shows the failure text"
   clock settle
   tap "drive-remove-confirm"
   clock data
-  expect text "toast" == "파일을 빼지 못했어요. 잠시 뒤에 다시 해 주세요."
+  expect text "toast" == "파⁠일⁠을 빼⁠지 못⁠했⁠어⁠요⁠. 잠⁠시 뒤⁠에 다⁠시 해 주⁠세⁠요⁠."
 
 test "Drive disconnect asks first, cancel sends nothing, confirm disconnects"
   locale "ko-KR"
@@ -181,7 +181,7 @@ test "Drive disconnect asks first, cancel sends nothing, confirm disconnects"
   tap "drive-disconnect-confirm"
   clock data
   expect sent driveDisconnect times == 1
-  expect text "toast" == "Google Drive 연결을 끊었어요"
+  expect text "toast" == "Google Drive 연⁠결⁠을 끊⁠었⁠어⁠요"
 
 test "Drive failed disconnect shows the failure text"
   locale "ko-KR"
@@ -193,7 +193,7 @@ test "Drive failed disconnect shows the failure text"
   clock settle
   tap "drive-disconnect-confirm"
   clock data
-  expect text "toast" == "Google Drive 연결을 끊지 못했어요. 잠시 뒤에 다시 해 주세요."
+  expect text "toast" == "Google Drive 연⁠결⁠을 끊⁠지 못⁠했⁠어⁠요⁠. 잠⁠시 뒤⁠에 다⁠시 해 주⁠세⁠요⁠."
 
 test "Drive needs reauth keeps the files and offers reconnect"
   locale "ko-KR"
@@ -201,7 +201,7 @@ test "Drive needs reauth keeps the files and offers reconnect"
   answer source driveConnect with {"ok": true, "error": ""}
   at "/my/connections/drive"
   clock data
-  expect text "drive-reauth" == "다시 연결이 필요해요"
+  expect text "drive-reauth" == "다⁠시 연⁠결⁠이 필⁠요⁠해⁠요"
   expect text "drive-reconnect" == "다시 연결"
   expect text "drive-file-name-f1" == "이력서"
   tap "drive-reconnect"
@@ -294,7 +294,7 @@ test "Drive import again consent with a new version shows the update line withou
   clock data
   tap "drive-import-f1"
   clock data
-  expect text "drive-consent-blocked" == "이 연결을 쓰려면 동의가 필요해요. 앱을 최신 버전으로 업데이트해 주세요."
+  expect text "drive-consent-blocked" == "이 연⁠결⁠을 쓰⁠려⁠면 동⁠의⁠가 필⁠요⁠해⁠요⁠. 앱⁠을 최⁠신 버⁠전⁠으⁠로 업⁠데⁠이⁠트⁠해 주⁠세⁠요⁠."
   expect tree missing "toast"
 
 test "Drive import again needs reauth shows the generic error and the reconnect line"
@@ -306,8 +306,8 @@ test "Drive import again needs reauth shows the generic error and the reconnect 
   answer source driveIntegration with {"enabled": true, "connected": false, "needsReauth": true, "files": [{"id": "f1", "name": "실패한 파일", "mimeType": "text/plain", "status": "FAILED", "sourceId": "", "pickedAt": "2026-12-23T00:00:00Z"}], "consentRequired": false, "consentVersion": "", "consentCurrent": false}
   tap "drive-import-f1"
   clock data
-  expect text "toast" == "파일을 가져오지 못했어요. 잠시 뒤에 다시 해 주세요."
-  expect text "drive-reauth" == "다시 연결이 필요해요"
+  expect text "toast" == "파⁠일⁠을 가⁠져⁠오⁠지 못⁠했⁠어⁠요⁠. 잠⁠시 뒤⁠에 다⁠시 해 주⁠세⁠요⁠."
+  expect text "drive-reauth" == "다⁠시 연⁠결⁠이 필⁠요⁠해⁠요"
 
 test "Drive removing an already missing file counts as removed"
   locale "ko-KR"
@@ -321,7 +321,7 @@ test "Drive removing an already missing file counts as removed"
   tap "drive-remove-confirm"
   clock data
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive/files/f1" method DELETE times == 1
-  expect text "toast" == "파일을 뺐어요"
+  expect text "toast" == "파⁠일⁠을 뺐⁠어⁠요"
   expect tree has "drive-empty"
 
 test "the drive page of a service that is off shows one line"

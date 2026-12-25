@@ -1,0 +1,30 @@
+use c1 from "../../../theme/tokens.contract"
+use keepWords from "../../../shared/components/text.contract"
+
+fn isKeyRefusal(code: string): bool = code.startsWith("CODE_KEY_") or code == "CONNECTION_CONSENT_REQUIRED" or code == "FEATURE_DISABLED"
+
+component CodeKeyActions
+  props
+    code: string
+    change: action
+    add: action
+    retry: action
+    agree: action
+    toCredits: action
+  view
+    row gap=8 flex-wrap="wrap" width="100%"
+      if code == "CODE_KEY_REFUSED" or code == "CODE_KEY_NO_FUNDS"
+        button press=change appearance="none" retainFocus=true flex=1 min-width=140 min-height=44 padding="6px 14px" border-radius=22 background-color="push.fill" testId="code-key-change-here"
+          text keepWords(t("codeKeys.change")) class=c1 font-weight=600 color="push.t1" overflow-wrap="anywhere"
+      if code == "CODE_KEY_RATE_LIMITED" or code == "CONSENT_GIVEN"
+        button press=retry appearance="none" retainFocus=true flex=1 min-width=140 min-height=44 padding="6px 14px" border-radius=22 background-color="push.fill" testId="code-key-retry"
+          text keepWords(t("common.retry")) class=c1 font-weight=600 color="push.t1" overflow-wrap="anywhere"
+      if code == "CODE_KEY_DELETED" or code == "CODE_KEY_REQUIRED"
+        button press=add appearance="none" retainFocus=true flex=1 min-width=140 min-height=44 padding="6px 14px" border-radius=22 background-color="push.fill" testId="code-key-add-here"
+          text keepWords(t("codeKeys.choice.add")) class=c1 font-weight=600 color="push.t1" overflow-wrap="anywhere"
+      if code == "CONNECTION_CONSENT_REQUIRED"
+        button press=agree appearance="none" retainFocus=true flex=1 min-width=140 min-height=44 padding="6px 14px" border-radius=22 background-color="push.fill" testId="code-key-agree"
+          text keepWords(t("codeKeys.session.agree")) class=c1 font-weight=600 color="push.t1" overflow-wrap="anywhere"
+      if code != "CODE_KEY_CALL_LIMIT"
+        button press=toCredits appearance="none" retainFocus=true flex=1 min-width=140 min-height=44 padding="6px 14px" border-radius=22 background-color="push.fill" testId="code-key-credits"
+          text keepWords(t("codeKeys.session.toCredits")) class=c1 font-weight=600 color="push.t1" overflow-wrap="anywhere"

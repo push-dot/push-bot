@@ -25,7 +25,7 @@ test "posting copies sit under their base and open the copy"
   fail source bots
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 3, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "document", "id": "d1", "title": "이력서 v3", "docKind": "RESUME", "origin": "AI", "createdBy": null, "updatedAt": "2026-07-15T06:00:00Z", "baseDocumentId": null, "postingTitle": null}, {"kind": "document", "id": "d2", "title": "이력서 v3", "docKind": "RESUME", "origin": "AI", "createdBy": null, "updatedAt": "2026-07-16T06:00:00Z", "baseDocumentId": "d1", "postingTitle": "Backend"}, {"kind": "document", "id": "d3", "title": "이력서 v3", "docKind": "RESUME", "origin": "AI", "createdBy": null, "updatedAt": "2026-07-17T06:00:00Z", "baseDocumentId": "d1", "postingTitle": "Platform"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/document/d2" with 200 {"data": {"kind": "document", "id": "d2", "title": "이력서 v3", "docKind": "RESUME", "origin": "AI", "createdBy": null, "updatedAt": "2026-07-16T06:00:00Z", "baseDocumentId": "d1", "postingTitle": "Backend", "usedBy": []}}
-  answer source docView with {"found": true, "kind": "document", "id": "d2", "title": "이력서 v3", "fileName": "이력서 v3", "deleteBody": "이력서 v3를 서류에서 지워요. 이 서류로 지원한 기록은 남아요.", "hasPosting": false, "makeFailed": false, "making": false, "name": "", "avatar": "", "jobLine": "", "headline": "", "intro": "", "careers": [], "projects": [], "skills": [], "postingApp": "", "postingWeb": "", "isCopy": true}
+  answer source docView with {"found": true, "kind": "document", "id": "d2", "title": "이력서 v3", "docKind": "", "kindLabel": "", "fileName": "이력서 v3", "deleteBody": "이력서 v3를 서류에서 지워요. 이 서류로 지원한 기록은 남아요.", "hasPosting": false, "makeFailed": false, "making": false, "name": "", "avatar": "", "jobLine": "", "headline": [], "intro": "", "careers": [], "projects": [], "skills": [], "postingApp": "", "postingWeb": "", "sections": [], "isCopy": true}
   tap "tab-materials"
   clock +10
   clock data
@@ -33,7 +33,7 @@ test "posting copies sit under their base and open the copy"
   expect tree has "open-document-d1"
   expect tree has "open-document-d2"
   expect tree has "open-document-d3"
-  expect text "open-document-d1" == "이력서 v3Push 프로필 · 7월 15일"
+  expect text "open-document-d1" == "이력서 v3이력서 · 7월 15일"
   expect text "open-document-d2" == "이력서 v3Backend 공고용"
   expect text "open-document-d3" == "이력서 v3Platform 공고용"
   expect layout "open-document-d2" left >= layout "open-document-d1" left + 20
@@ -344,7 +344,7 @@ test "a refused link keeps the sheet and says why"
   clock data
   tap "link-submit"
   clock data
-  expect text "link-error" == "링크를 추가하지 못했어요"
+  expect text "link-error" == "링⁠크⁠를 추⁠가⁠하⁠지 못⁠했⁠어⁠요"
 
 test "deleting asks first, deletes that material, and undo restores it"
   locale "ko-KR"
@@ -362,7 +362,7 @@ test "deleting asks first, deletes that material, and undo restores it"
   tap "remove-confirm"
   clock data
   clock settle
-  expect text "toast" == "링크를 삭제했어요되돌리기"
+  expect text "toast" == "링⁠크⁠를 삭⁠제⁠했⁠어⁠요되돌리기"
   tap "toast-undo"
   clock data
   expect tree missing "toast"
@@ -383,10 +383,10 @@ test "a restore that fails says so"
   tap "remove-confirm"
   clock data
   clock settle
-  expect text "toast" == "링크를 삭제했어요되돌리기"
+  expect text "toast" == "링⁠크⁠를 삭⁠제⁠했⁠어⁠요되돌리기"
   tap "toast-undo"
   clock data
-  expect text "toast" == "되돌리지 못했어요"
+  expect text "toast" == "되⁠돌⁠리⁠지 못⁠했⁠어⁠요"
 
 test "a material a record still cites says why it cannot be deleted"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -402,7 +402,7 @@ test "a material a record still cites says why it cannot be deleted"
   tap "remove-confirm"
   clock data
   clock settle
-  expect text "toast" == "경력 기록에서 쓰고 있어 지울 수 없어요"
+  expect text "toast" == "경⁠력 기⁠록⁠에⁠서 쓰⁠고 있⁠어 지⁠울 수 없⁠어⁠요"
 
 test "a link over 2000 characters is sent whole and the server refusal is shown, not a shortened link saved"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -422,7 +422,7 @@ test "a link over 2000 characters is sent whole and the server refusal is shown,
   clock data
   tap "link-submit"
   clock data
-  expect text "link-error" == "링크를 추가하지 못했어요"
+  expect text "link-error" == "링⁠크⁠를 추⁠가⁠하⁠지 못⁠했⁠어⁠요"
 
 
 test "a search longer than 200 characters is kept as typed, as in fo-mobile"
@@ -497,12 +497,12 @@ test "a removed original's row notice is English on an English device"
   locale "en-US"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   fail source bots
-  answer source materials with {"state": "list", "title": "", "body": "", "action": "link", "actionLabel": "", "tab": "all", "q": "", "appUrl": "", "webUrl": "", "hasMore": false, "updatedAt": "", "rows": [{"key": "file:f1", "type": "material", "section": "doc", "count": 0, "countText": "0", "kind": "file", "id": "f1", "title": "resume.txt", "sub": "11/2 · Uploaded", "askTitle": "", "done": "", "notice": "We deleted the original because it contains a resident registration number. Please upload a file with the number hidden."}]}
+  answer source materials with {"state": "list", "title": "", "body": "", "action": "link", "actionLabel": "", "tab": "all", "q": "", "appUrl": "", "webUrl": "", "hasMore": false, "updatedAt": "", "rows": [{"key": "file:f1", "type": "material", "section": "doc", "count": 0, "countText": "0", "kind": "file", "id": "f1", "title": "resume.txt", "sub": "11/2 · Uploaded", "askTitle": "", "done": "", "notice": "We deleted the original because it contains a resident registration number. Upload a file with the number hidden.", "more": false}]}
   tap "tab-materials"
   clock +10
   clock data
   clock settle
-  expect text "material-notice-file-f1" == "We deleted the original because it contains a resident registration number. Please upload a file with the number hidden."
+  expect text "material-notice-file-f1" == "We deleted the original because it contains a resident registration number. Upload a file with the number hidden."
 
 test "a file with no removed original shows no notice"
   locale "ko-KR"
@@ -551,3 +551,21 @@ test "a sheet opened after a theme was chosen by hand has that theme"
   prefer color-scheme light
   clock settle
   expect sample "material-facts" at 8 8 == "#17181B" within 2
+
+test "the all tab offers the rest of a section it cuts short"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  fail source bots
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 7, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "document", "id": "d1", "title": "이력서 1", "docKind": "RESUME", "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-07-11T06:00:00Z", "baseDocumentId": null, "postingTitle": null}, {"kind": "document", "id": "d2", "title": "이력서 2", "docKind": "RESUME", "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-07-12T06:00:00Z", "baseDocumentId": null, "postingTitle": null}, {"kind": "document", "id": "d3", "title": "이력서 3", "docKind": "RESUME", "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-07-13T06:00:00Z", "baseDocumentId": null, "postingTitle": null}, {"kind": "document", "id": "d4", "title": "이력서 4", "docKind": "RESUME", "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-07-14T06:00:00Z", "baseDocumentId": null, "postingTitle": null}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
+  tap "tab-materials"
+  clock +10
+  clock data
+  clock settle
+  expect tree has "open-document-d4"
+  expect tree has "section-doc-more"
+  tap "section-doc-more"
+  clock +10
+  clock data
+  clock settle
+  expect tree missing "section-doc-more"
+  expect tree has "open-document-d4"

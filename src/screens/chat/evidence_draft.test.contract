@@ -20,7 +20,7 @@ test "an evidence draft card shows the title, summary and three options"
   clock data
   clock settle
   expect text "evidence-title-card-e1" == "프로젝트를 경력에 넣을까요?"
-  expect text "evidence-summary-card-e1" == "Code 세션에서 로그인 흐름을 고쳤어요.\n저장소 ada/app\nPR #7\n바뀐 파일 2개"
+  expect text "evidence-summary-card-e1" == "Code 세⁠션⁠에⁠서 로⁠그⁠인 흐⁠름⁠을 고⁠쳤⁠어⁠요⁠.\n저⁠장⁠소 ada/app\nPR #7\n바⁠뀐 파⁠일 2⁠개"
   expect text "evidence-option-card-e1-add" == "넣기"
   expect text "evidence-option-card-e1-edit" == "고치기"
   expect text "evidence-option-card-e1-skip" == "안 넣기"
@@ -45,7 +45,7 @@ test "add answers the card and shows 경력에 넣었어요" on web
   clock settle
   expect sent chatEvidenceAnswer times == 1
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/approvals/card-e2" method POST body.optionId == "add"
-  expect text "evidence-state-card-e2" == "경력에 넣었어요"
+  expect text "evidence-state-card-e2" == "경⁠력⁠에 넣⁠었⁠어⁠요"
 
 test "edit answers and opens the evidence editor" on web
   locale "ko-KR"

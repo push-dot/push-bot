@@ -112,13 +112,14 @@ pub fn legal_links(app: &App, store: &Store, known: &str) -> shapes::LegalLinks 
     }
 }
 
-pub fn shown_version(app: &App, kind: &str) -> (String, Option<String>) {
+pub fn shown_version(app: &App, kind: &str, known: &str) -> (String, Option<String>) {
+    let agreed = if known.is_empty() { app.auth.entry.agreed_version() } else { known };
     match kept_legal(app) {
         Some(legal) => {
-            let shown = picked(&legal, app.auth.entry.agreed_version(), kind);
+            let shown = picked(&legal, agreed, kind);
             (shown.version, Some(shown.effective_on))
         }
-        None => (app.auth.entry.agreed_version().to_string(), None),
+        None => (agreed.to_string(), None),
     }
 }
 
@@ -342,6 +343,14 @@ mod tests {
         let links = links_asked(&mut world, None);
         assert!(!links.update);
         assert_eq!(links.terms_of_service, url("terms/1.4"));
+    }
+
+    #[test]
+    fn a_terms_document_follows_the_kept_agreed_version_before_the_consents_are_read() {
+        let mut world = world_answering_legal();
+        links_after(&mut world);
+        assert_eq!(shown_version(&world.app, "termsOfService", "1.3").0, "1.3");
+        assert_eq!(shown_version(&world.app, "termsOfService", "").0, "1.4");
     }
 
     #[test]

@@ -60,7 +60,7 @@ test "services the server disabled are hidden and the empty line shows"
   expect tree missing "connection-google-row"
   expect tree missing "connection-github-row"
   expect tree missing "connection-notion-row"
-  expect text "connections-none" == "지금 연결할 수 있는 앱이 없어요."
+  expect text "connections-none" == "지⁠금 연⁠결⁠할 수 있⁠는 앱⁠이 없⁠어⁠요⁠."
   expect tree missing "connections-chip-all"
   expect tree missing "connections-search"
   expect tree missing "connections-count"
@@ -158,7 +158,7 @@ test "Google disconnect clears the connection"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
   tap "google-disconnect-confirm"
   clock data
-  expect text "toast" == "Google 연결을 끊었어요"
+  expect text "toast" == "Google 연⁠결⁠을 끊⁠었⁠어⁠요"
   expect tree has "connection-google-connect"
 
 test "a failed Google disconnect shows the failure toast"
@@ -174,7 +174,7 @@ test "a failed Google disconnect shows the failure toast"
   clock settle
   tap "google-disconnect-confirm"
   clock data
-  expect text "toast" == "Google 연결을 해제하지 못했어요."
+  expect text "toast" == "Google 연⁠결⁠을 해⁠제⁠하⁠지 못⁠했⁠어⁠요⁠."
   expect text "connection-google-open" == "연결됨"
 
 test "the Google disconnect dialog is English on an English device"
@@ -225,7 +225,7 @@ test "a failed Google reconnect keeps the reauth line and shows the retry toast"
   clock data
   tap "connection-google-reconnect"
   clock data
-  expect text "toast" == "연결하지 못했어요. 다시 시도해 주세요."
+  expect text "toast" == "연⁠결⁠하⁠지 못⁠했⁠어⁠요⁠. 다⁠시 시⁠도⁠해 주⁠세⁠요⁠."
   expect text "connection-google-reauth" == "다⁠시 연⁠결⁠이 필⁠요⁠해⁠요"
   expect tree has "connection-google-reconnect"
 
@@ -275,7 +275,7 @@ test "Notion connects and shows the connected state"
   expect tree missing "connection-notion-connect"
   tap "connection-notion-open"
   clock settle
-  expect text "connection-notion-picked" == "페이지 1개"
+  expect text "connection-notion-picked" == "페⁠이⁠지 1⁠개"
   expect tree has "connection-notion-pages"
 
 test "Notion disconnect asks first and clears the connection"
@@ -325,7 +325,7 @@ test "the 연결 row opens the connections screen"
   locale "ko-KR"
   at "/my"
   clock data
-  expect text "my-connections" == "앱 연결"
+  expect text "my-connections" == "앱 연⁠결"
   tap "my-connections"
   clock settle
   clock data
@@ -341,7 +341,7 @@ test "Notion connect cancel shows the cancel text"
   clock data
   tap "connection-notion-connect"
   clock data
-  expect text "toast" == "Notion 연결을 취소했어요. 다시 시도할 수 있어요"
+  expect text "toast" == "Notion 연⁠결⁠을 취⁠소⁠했⁠어⁠요⁠. 다⁠시 시⁠도⁠할 수 있⁠어⁠요"
 
 test "Notion connect cancel is English on an English device"
   locale "en-US"
@@ -428,7 +428,7 @@ test "Google sync retry consent opens the agreement"
   clock data
   tap "connection-google-row"
   clock settle
-  expect text "connection-google-sheet-import-failed" == "일정을 가져오지 못했어요"
+  expect text "connection-google-sheet-import-failed" == "일⁠정⁠을 가⁠져⁠오⁠지 못⁠했⁠어⁠요"
   tap "connection-google-sync-again"
   clock data
   expect text "consent-title" == "Google 캘⁠린⁠더⁠를 연⁠결⁠할⁠까⁠요⁠?"
@@ -1020,7 +1020,7 @@ test "chips, the connected count and the search filter the services"
   type "connections-search" "notion "
   expect tree has "connection-notion-row"
   type "connections-search" "zzz"
-  expect text "connections-no-results" == "검색 결과가 없어요"
+  expect text "connections-no-results" == "검⁠색 결⁠과⁠가 없⁠어⁠요"
   tap "connections-search-close"
   expect tree has "connection-github-row"
   expect tree has "connection-notion-row"
@@ -1073,7 +1073,7 @@ test "the connected filter with a chip without a connected app says so"
   clock settle
   tap "connections-count"
   tap "connections-chip-files"
-  expect text "connections-no-results" == "연결된 앱이 없어요"
+  expect text "connections-no-results" == "연⁠결⁠된 앱⁠이 없⁠어⁠요"
 
 test "Code plugins are rows of the page, counted, filtered, searched and removed from their sheet"
   locale "ko-KR"
@@ -1082,7 +1082,7 @@ test "Code plugins are rows of the page, counted, filtered, searched and removed
   at "/my/connections"
   clock data
   clock settle
-  expect text "connections-plugins" == "Code 플러그인"
+  expect text "connections-plugins" == "Code 플⁠러⁠그⁠인"
   expect text "plugin-push-app-on" == "켜짐"
   expect text "plugin-pstack-install" == "설치"
   expect text "connections-count" == "1개 연결됨"
@@ -1282,7 +1282,7 @@ test "the plugin heading starts where the apps heading does when it is the only 
   clock settle
   expect layout "connections-plugins" top == 121
 
-test "English shows the server words for a known plugin"
+test "English shows the app words for a known plugin"
   locale "en-US"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
@@ -1290,7 +1290,7 @@ test "English shows the server words for a known plugin"
   at "/my/connections"
   clock data
   clock settle
-  expect text "plugin-pstack-description" == "if you want to go fast, go deep first."
+  expect text "plugin-pstack-description" == "Plans and reviews so the code comes out more carefully."
 
 test "the plugin search finds the Korean and the server words"
   locale "ko-KR"
@@ -1316,7 +1316,7 @@ test "the GitHub sheet after a failed read offers only the line and 다시 시�
   clock settle
   tap "connection-github-row"
   clock settle
-  expect text "connection-github-sheet-line" == "불러오지 못했어요"
+  expect text "connection-github-sheet-line" == "불⁠러⁠오⁠지 못⁠했⁠어⁠요"
   expect text "connection-github-sheet-retry" == "다시 시도"
   expect tree missing "connection-github-sheet-connect"
   expect tree missing "connection-github-status"

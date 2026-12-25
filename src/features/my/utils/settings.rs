@@ -112,7 +112,7 @@ pub fn support_mail_in(language: &str, op: &LegalOperator, context: &SupportCont
     )
 }
 
-pub fn business_lines(op: &LegalOperator) -> Vec<String> {
+pub fn business_lines(language: &str, op: &LegalOperator) -> Vec<String> {
     let LegalOperator::Business(b) = op else { return vec![] };
     let Business {
         trade_name,
@@ -124,16 +124,19 @@ pub fn business_lines(op: &LegalOperator) -> Vec<String> {
         contact_email,
         hosting_provider,
     } = b;
-    vec![
-        format!("상호 {trade_name}"),
-        format!("대표자 {representative}"),
-        format!("사업자등록번호 {business_number}"),
-        format!("통신판매업 신고번호 {mail_order_number}"),
-        format!("주소 {address}"),
-        format!("대표전화 {phone}"),
-        format!("이메일 {contact_email}"),
-        format!("호스팅서비스 제공자 {hosting_provider}"),
+    [
+        ("legal.business.tradeName", trade_name),
+        ("legal.business.representative", representative),
+        ("legal.business.businessNumber", business_number),
+        ("legal.business.mailOrderNumber", mail_order_number),
+        ("legal.business.address", address),
+        ("legal.business.phone", phone),
+        ("legal.business.email", contact_email),
+        ("legal.business.hosting", hosting_provider),
     ]
+    .into_iter()
+    .map(|(key, value)| catalog_text(language, key, &[("value", value)]))
+    .collect()
 }
 
 #[cfg(test)]
@@ -199,16 +202,17 @@ mod tests {
             hosting_provider: "Cloudflare, Inc., HOSTINGER PTE LTD".into(),
             ..Business::default()
         });
-        assert_eq!(business_lines(&business)[0], "상호 데브씨와이준");
+        assert_eq!(business_lines("ko", &business)[0], "상호 데브씨와이준");
         assert_eq!(
-            business_lines(&business).last().map(String::as_str),
+            business_lines("ko", &business).last().map(String::as_str),
             Some("호스팅서비스 제공자 Cloudflare, Inc., HOSTINGER PTE LTD")
         );
         let person = LegalOperator::Individual {
             display_name: "홍길동".into(),
             contact_email: "a@b.c".into(),
         };
-        assert_eq!(business_lines(&person), Vec::<String>::new());
+        assert_eq!(business_lines("ko", &person), Vec::<String>::new());
+        assert_eq!(business_lines("en", &business)[0], "Trade name: 데브씨와이준");
         let context = SupportContext {
             version: "1.2.3",
             build: "45",

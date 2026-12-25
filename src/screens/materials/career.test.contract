@@ -17,7 +17,7 @@ test "the career tab shows a pending evidence with 확인 필요"
   clock settle
   expect tree has "evidence-row-e1"
   expect text "evidence-status-e1" == "확인 필요"
-  expect text "evidence-summary-e1" == "Code 세션에서 로그인 흐름을 고쳤어요.\n저장소 ada/app\nPR #7\n바뀐 파일 2개"
+  expect text "evidence-summary-e1" == "Code 세⁠션⁠에⁠서 로⁠그⁠인 흐⁠름⁠을 고⁠쳤⁠어⁠요⁠.\n저⁠장⁠소 ada/app\nPR #7\n바⁠뀐 파⁠일 2⁠개"
   expect tree has "evidence-row-e2"
   expect tree missing "evidence-status-e2"
 

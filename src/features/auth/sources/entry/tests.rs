@@ -946,14 +946,16 @@ fn a_refused_early_agreement_keeps_the_old_version() {
 }
 
 #[test]
-fn every_way_out_forgets_the_seen_terms_sheet() {
-    let seen = || with(&[("terms-seen", "1.4")]);
+fn every_way_out_forgets_the_account_marks() {
+    let seen = || with(&[("terms-seen", "1.4"), ("transfer-notice", "1.0")]);
     let mut world = World::new(&seen(), router(vec![]));
     world.run(SignOut::default());
     assert_eq!(world.store.get("terms-seen"), None, "sign out");
+    assert_eq!(world.store.get("transfer-notice"), None, "sign out");
     let mut world = World::new(&seen(), router(vec![]));
     world.run(AccountDeleted::default());
     assert_eq!(world.store.get("terms-seen"), None, "deleted account");
+    assert_eq!(world.store.get("transfer-notice"), None, "deleted account");
     for refresh in [
         error_with(401, "SESSION_REPLACED", "invalid refresh token", Value::Null),
         reply(200, json!({ "data": { "accessToken": "a2", "refreshToken": "r2", "expiresIn": 900 } })),
@@ -968,5 +970,6 @@ fn every_way_out_forgets_the_seen_terms_sheet() {
         );
         assert_eq!(read_access(&mut world).unwrap().kind, AccessKind::SignedOut);
         assert_eq!(world.store.get("terms-seen"), None, "unauthorized");
+        assert_eq!(world.store.get("transfer-notice"), None, "unauthorized");
     }
 }

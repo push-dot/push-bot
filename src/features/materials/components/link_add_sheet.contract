@@ -1,3 +1,4 @@
+use keepWords from "../../../shared/components/text.contract"
 use b1, c1 from "../../../theme/tokens.contract"
 use SheetBody from "../../../shared/components/sheet_body.contract"
 
@@ -44,5 +45,5 @@ component LinkAddSheet
             button press=pick(k) aria-pressed=(picked == k) testId=`link-kind-${k}` height=38 box-sizing="border-box" padding="0 14px" border-radius=19 background-color=(picked == k ? "push.t1" : "push.fill") color=(picked == k ? "push.bg" : "push.t2") -exact-press-scale=0.96
               text (k == "job" ? t("materials.link.kind.job") : k == "github" ? "GitHub" : k == "portfolio" ? t("materials.link.kind.portfolio") : k == "blog" ? t("materials.link.kind.blog") : t("materials.link.kind.other")) font-size="0.875rem" font-weight=(picked == k ? 700 : 600)
         if error != ""
-          text error class=c1 color="push.red" testId="link-error"
+          text keepWords(error) overflow-wrap="anywhere" class=c1 color="push.red" testId="link-error"
       column flex=1 min-height=0

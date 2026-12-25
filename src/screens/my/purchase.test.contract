@@ -1,6 +1,6 @@
 fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
 answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [], "careerDrafts": []}
-answer source codeLimits with {"limits": [], "blocked": null, "purchasedCredits": 0, "retryMs": 0}
+answer source codeLimits with {"limits": [], "blocked": null, "purchasedCredits": 0, "retryMs": 0, "otherSideFree": false, "ownLimits": []}
 
 answer source getDetails with [{"itemId": "push.bot.ultra.monthly", "title": "ULTRA", "price": {"currency": "KRW", "value": "149000"}, "type": "subscription", "description": "", "iconURLs": [], "subscriptionPeriod": "P1M", "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "₩149,000", "familyShareable": false, "apple": null, "android": null}, {"itemId": "push.bot.pro.monthly", "title": "PRO", "price": {"currency": "KRW", "value": "44000"}, "type": "subscription", "description": "", "iconURLs": [], "subscriptionPeriod": "P1M", "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "₩44,000", "familyShareable": false, "apple": null, "android": null}, {"itemId": "push.bot.credits.topup", "title": "크레딧 1,500", "price": {"currency": "KRW", "value": "14000"}, "type": "product", "description": "", "iconURLs": [], "subscriptionPeriod": null, "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "₩14,000", "familyShareable": false, "apple": null, "android": null}]
 answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -192,15 +192,15 @@ test "크레딧 구매 on the usage page buys credits too"
   at "/my/usage"
   clock data
   expect text "usage-percent" == "50%"
-  expect text "usage-amount" == "750 / 1,500 크레딧"
-  expect text "usage-credits-price" == "크레딧 1,500 · ₩14,000 (부가세 포함)"
+  expect text "usage-amount" == "750 / 1,500 크⁠레⁠딧"
+  expect text "usage-credits-price" == "크⁠레⁠딧 1,500 · ₩14,000 (⁠부⁠가⁠세 포⁠함⁠)"
   expect tree missing "usage-refund"
   expect tree missing "usage-credit-terms"
   expect tree missing "usage-legal"
   tap "usage-info-credits"
   clock settle
   expect text "usage-info-title" == "크레딧 안내"
-  expect text "usage-info-line-0" == "크레딧은 한 번만 결제하는 상품이에요. 사용 기한이 없고 플랜이 끝나도 남아 있어요."
+  expect text "usage-info-line-0" == "크⁠레⁠딧⁠은 한 번⁠만 결⁠제⁠하⁠는 상⁠품⁠이⁠에⁠요⁠. 사⁠용 기⁠한⁠이 없⁠고 플⁠랜⁠이 끝⁠나⁠도 남⁠아 있⁠어⁠요⁠."
   tap "usage-info-close"
   clock settle
   expect closed "usage-info-dialog"
@@ -343,7 +343,7 @@ test "without a StoreKit price the usage page shows the fallback price and keeps
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
   at "/my/usage"
   clock data
-  expect text "usage-credits-price" == "크레딧 1,500 · ₩14,000 (부가세 포함)"
+  expect text "usage-credits-price" == "크⁠레⁠딧 1,500 · ₩14,000 (⁠부⁠가⁠세 포⁠함⁠)"
   expect tree missing "usage-credits-retry"
   expect enabled "usage-credits"
 
@@ -693,8 +693,8 @@ test "the plan info buttons open the credit, paid and privacy sheets"
   tap "plan-info-credits"
   clock settle
   expect text "plan-info-title" == "크⁠레⁠딧 안⁠내"
-  expect text "plan-info-line-0" == "크레딧은 한 번만 결제하는 상품이에요. 사용 기한이 없고 플랜이 끝나도 남아 있어요."
-  expect text "plan-info-line-4" == "쓰기 시작한 크레딧과 사용량은 청약철회가 안 돼요. 환불은 App Store나 support@push.devcyjoon.tech로 요청해 주세요."
+  expect text "plan-info-line-0" == "크⁠레⁠딧⁠은 한 번⁠만 결⁠제⁠하⁠는 상⁠품⁠이⁠에⁠요⁠. 사⁠용 기⁠한⁠이 없⁠고 플⁠랜⁠이 끝⁠나⁠도 남⁠아 있⁠어⁠요⁠."
+  expect text "plan-info-line-4" == "쓰⁠기 시⁠작⁠한 크⁠레⁠딧⁠과 사⁠용⁠량⁠은 청⁠약⁠철⁠회⁠가 안 돼⁠요⁠. 환⁠불⁠은 App Store⁠나 support@push.devcyjoon.tech⁠로 요⁠청⁠해 주⁠세⁠요⁠."
   tap "plan-info-close"
   clock settle
   expect closed "plan-info-dialog"

@@ -1,3 +1,4 @@
+use keepWords from "../../../shared/components/text.contract"
 use h2, b2, c1 from "../../../theme/tokens.contract"
 use Mascot from "../../../shared/components/mascot.contract"
 use MaterialDetailView from "./material_sheet.contract"
@@ -32,8 +33,8 @@ component BotPickList
       column display="flex" flex-direction="column"
         if failed(bots)
           column align-items="center" gap=8 padding="32px 24px" role="alert" testId="bot-pick-error"
-            text t("bot.listLoadFailed") class=h2 text-align="center"
-            text t("bot.networkError") class=b2 color="push.t3" text-align="center"
+            text keepWords(t("bot.listLoadFailed")) overflow-wrap="anywhere" class=h2 text-align="center"
+            text keepWords(t("bot.networkError")) overflow-wrap="anywhere" class=b2 color="push.t3" text-align="center"
             button press=reload testId="bot-pick-retry"
               text t("common.retry") class=c1 font-weight=700
         else if pending(bots) and bots.length == 0
@@ -75,8 +76,8 @@ component SendBotSheet
             progress aria-label=t("materials.loadingAria")
         else
           column align-items="center" gap=8 padding="32px 24px" role="alert" testId="bot-pick-material-error"
-            text t("materials.loadFailed") class=h2 text-align="center"
-            text t("bot.networkError") class=b2 color="push.t3" text-align="center"
+            text keepWords(t("materials.loadFailed")) overflow-wrap="anywhere" class=h2 text-align="center"
+            text keepWords(t("bot.networkError")) overflow-wrap="anywhere" class=b2 color="push.t3" text-align="center"
             button press=retry testId="bot-pick-material-retry"
               text t("common.retry") class=c1 font-weight=700
 

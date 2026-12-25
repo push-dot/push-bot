@@ -193,10 +193,11 @@ fn tenure_refill_and_day_text() {
 #[test]
 fn ago_text_reads_minutes_hours_then_yesterday() {
     let now = KST.parse("2026-12-03T12:00:00Z").unwrap().ms;
-    assert_eq!(ago_text("2026-12-03T11:59:30Z", now, KST), "방금");
-    assert_eq!(ago_text("2026-12-03T11:30:00Z", now, KST), "30분 전");
-    assert_eq!(ago_text("2026-12-03T09:00:00Z", now, KST), "3시간 전");
-    assert_eq!(ago_text("2026-12-02T10:00:00Z", now, KST), "어제");
+    assert_eq!(ago_text_in("ko", "2026-12-03T11:59:30Z", now, KST), "방금");
+    assert_eq!(ago_text_in("ko", "2026-12-03T11:30:00Z", now, KST), "30분 전");
+    assert_eq!(ago_text_in("ko", "2026-12-03T09:00:00Z", now, KST), "3시간 전");
+    assert_eq!(ago_text_in("ko", "2026-12-02T10:00:00Z", now, KST), "어제");
+    assert_eq!(ago_text_in("en", "2026-12-03T11:30:00Z", now, KST), "30m ago");
 }
 
 #[test]

@@ -9,7 +9,7 @@ mod shapes {
     include!(concat!(env!("OUT_DIR"), "/shapes.rs"));
 }
 
-use exact_runner::{Answer, DataError, DataSource, Dispatch, InFlight, Native, Outcome, Overlaid, Store, Target, Value, Write};
+use exact_runner::{Answer, Changed, DataError, DataSource, Dispatch, InFlight, Outcome, Overlaid, Store, Target, Value, Write};
 
 use crate::app::runtime::Runtime;
 use crate::app::{App, GATE_TOPIC, UPDATE_TOPIC};
@@ -143,6 +143,7 @@ pub const RUST_SOURCES: &[&str] = &[
     "botChoices",
     "stageAttachment",
     "docView",
+    "docMarks",
     "docName",
     "docPreview",
     "docShareLink",
@@ -259,6 +260,13 @@ pub const RUST_SOURCES: &[&str] = &[
     "codeSaveDraft",
     "codeClearDraft",
     "codeDelete",
+    "codeKeys",
+    "codeKeyRuns",
+    "codeKeyDelete",
+    "codeKeySave",
+    "codeKeyNotice",
+    "codeCost",
+    "codeKeyAgree",
     "githubIntegration",
     "githubInstall",
     "githubAuthorize",
@@ -266,7 +274,7 @@ pub const RUST_SOURCES: &[&str] = &[
     "githubDisconnect",
 ];
 
-pub struct PushBot(Runtime, Native);
+pub struct PushBot(Runtime, Changed);
 
 fn eas_project_id(from_env: &str) -> String {
     if from_env.is_empty() {
@@ -284,7 +292,7 @@ impl Default for PushBot {
         };
         let keys = shared::infra::http::request_keys();
         app::crash::install();
-        PushBot(Runtime::new(App::new(base_url(API_ORIGIN), keys, expo)), Native::default())
+        PushBot(Runtime::new(App::new(base_url(API_ORIGIN), keys, expo)), Changed::default())
     }
 }
 
@@ -340,8 +348,8 @@ impl DataSource for PushBot {
         )
     }
 
-    fn native(&self) -> Option<Native> {
-        Some(self.1.clone())
+    fn changes(&mut self, changed: Changed) {
+        self.1 = changed;
     }
 
     fn configure_storage(&mut self, data: std::path::PathBuf, _cache: std::path::PathBuf, _temporary: std::path::PathBuf) -> Result<(), DataError> {
@@ -353,7 +361,12 @@ impl DataSource for PushBot {
         match source {
             "termsDocument" => {
                 let kind = args.first().and_then(Value::as_str).unwrap_or_default();
-                let (version, effective_on) = features::auth::shown_version(&self.0.app, kind);
+                let known = match args.get(1) {
+                    Some(Value::Option(inner)) => inner.as_deref(),
+                    other => other,
+                };
+                let known = known.and_then(Value::as_str).unwrap_or_default();
+                let (version, effective_on) = features::auth::shown_version(&self.0.app, kind, known);
                 Ok(features::terms::terms_document(args, &version, effective_on.as_deref()))
             }
             "siteActions" => Ok(shapes::ContractValue::to_value(&shapes::SiteActions { enabled: SITE_ACTIONS_ENABLED })),
@@ -394,7 +407,7 @@ impl DataSource for PushBot {
             let revision = app.gate.revision;
             app.gate.clear_consent();
             if app.gate.revision != revision {
-                self.1.changed(GATE_TOPIC);
+                self.1.topic(GATE_TOPIC);
             }
             return Ok(Answer::Now(shapes::ContractValue::to_value(&shapes::Done { ok: true })));
         }
@@ -428,10 +441,10 @@ impl DataSource for PushBot {
         let language = crate::shared::infra::language::app_language(&self.0.app).to_string();
         let answer = self.0.parse(target, None, store, outcome, |source, reply| shape(&language, source, reply));
         if self.0.app.update.revision != revision {
-            self.1.changed(UPDATE_TOPIC);
+            self.1.topic(UPDATE_TOPIC);
         }
         if self.0.app.gate.revision != gate {
-            self.1.changed(GATE_TOPIC);
+            self.1.topic(GATE_TOPIC);
         }
         answer?.ok_or_else(|| DataError::Unavailable("a reply with nothing to answer".into()))
     }
@@ -450,10 +463,10 @@ impl DataSource for PushBot {
         let language = crate::shared::infra::language::app_language(&self.0.app).to_string();
         let answer = self.0.parse(target, fetch, store, outcome, |source, reply| shape(&language, source, reply));
         if self.0.app.update.revision != revision {
-            self.1.changed(UPDATE_TOPIC);
+            self.1.topic(UPDATE_TOPIC);
         }
         if self.0.app.gate.revision != gate {
-            self.1.changed(GATE_TOPIC);
+            self.1.topic(GATE_TOPIC);
         }
         answer
     }
@@ -481,7 +494,11 @@ impl DataSource for PushBot {
 
     fn forgotten(&mut self, _store: &Store, in_flight: &[InFlight<'_>]) {
         self.0.forgotten_where(in_flight, |target, source| {
-            matches!(target, Target::Sent(UNTARGETED, _)) || matches!(source, "codeDelete" | "codeUpload" | "codeStop")
+            matches!(target, Target::Sent(UNTARGETED, _))
+                || matches!(
+                    source,
+                    "codeDelete" | "codeKeyDelete" | "codeKeySave" | "codeKeyAgree" | "codeUpload" | "codeStop"
+                )
         });
     }
 }

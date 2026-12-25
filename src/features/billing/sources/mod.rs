@@ -66,7 +66,7 @@ fn credits_shape(c: CreditsView) -> shapes::MyCredits {
     }
 }
 
-fn billing_value(app: &App, store: &Store, got: Fetched) -> Result<Value, ApiFailure> {
+fn billing_value(app: &App, got: Fetched) -> Result<Value, ApiFailure> {
     let b = billing(&got?.unwrap_or_default());
     let percent = usage_percent(b.billing.spent_micro_credits, b.billing.monthly_micro_credits);
     let plan = b.billing.plan.map_or("", |p| p.as_str());
@@ -80,7 +80,7 @@ fn billing_value(app: &App, store: &Store, got: Fetched) -> Result<Value, ApiFai
         plan_line: usage_plan_text_in(&app.language, plan),
         refill: refill_text_in(
             &app.language,
-            &month_day_text_in(&app.language, b.billing.credits_refill_at.as_deref(), app.time_zone(store)),
+            &month_day_text_in(&app.language, b.billing.credits_refill_at.as_deref(), app.unwatched_time_zone()),
         ),
         topup_text: topup_text_in(&app.language, b.billing.topup_micro_credits),
         open: payments_open(&b.billing),
@@ -192,7 +192,7 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
                     if plans {
                         plans_value(&app.language, got.remove(0))
                     } else {
-                        billing_value(app, store, got.remove(0))
+                        billing_value(app, got.remove(0))
                     }
                 }),
             ))

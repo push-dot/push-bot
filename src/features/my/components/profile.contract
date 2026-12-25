@@ -56,7 +56,7 @@ component MyProfileScreen
     MyPage(toast="", dismiss=back)
       if not hasData and failed(profile)
         column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
-          text t("common.loadFailed") color="push.t2" class=b1 testId="profile-failed"
+          text keepWords(t("common.loadFailed")) overflow-wrap="anywhere" color="push.t2" class=b1 testId="profile-failed"
           button press=reload testId="profile-retry"
             text t("common.retry")
       else if not hasData and not current(profile)
@@ -75,11 +75,11 @@ component MyProfileScreen
           if profile.loaded
             button press=exportPdf disabled=pending(exported) aria-busy=pending(exported) min-height=40 padding="0 16px" margin-top=8 background-color="push.fill" class=radiusButtonSmIos testId="profile-export"
               text t("profile.export") class=c1 font-size="0.875rem" font-weight=700 color="push.t1"
-            text t("profile.exportNotice") class=c1 color="push.t3" testId="profile-export-notice"
+            text keepWords(t("profile.exportNotice")) overflow-wrap="anywhere" class=c1 color="push.t3" testId="profile-export-notice"
           match exported
             case some(f)
               if not f.ok
-                text f.errorBody class=c1 color="push.red" role="alert" testId="profile-export-error"
+                text keepWords(f.errorBody) overflow-wrap="anywhere" class=c1 color="push.red" role="alert" testId="profile-export-error"
             case none
               column display="none"
         MyTitle(label=t("profile.basic"))
@@ -102,12 +102,12 @@ component MyProfileScreen
                 text c.company color="push.t2" class=b2
                 text c.period color="push.t3" class=c1
           link href=path("profileSection", "career") display="flex" align-items="center" gap=12 min-height=56 testId="profile-edit-career"
-            text (profile.careers.length == 0 ? t("profile.careerEmpty") : t("profile.careerEdit")) flex=1 class=b1 color=(profile.careers.length == 0 ? "push.t3" : "push.acText")
+            text keepWords((profile.careers.length == 0 ? t("profile.careerEmpty") : t("profile.careerEdit"))) overflow-wrap="anywhere" flex=1 class=b1 color=(profile.careers.length == 0 ? "push.t3" : "push.acText")
             Chevron(size=16, color="push.t3")
         MyTitle(label=t("profile.skills"))
         MyGroup()
           link href=path("profileSection", "skills") display="flex" align-items="center" gap=12 min-height=56 padding="12px 0" testId="profile-edit-skills"
-            text (profile.skillsText == "" ? t("profile.skillsEmpty") : profile.skillsText) flex=1 class=b1 color=(profile.skillsText == "" ? "push.t3" : "push.t1")
+            text (profile.skillsText == "" ? keepWords(t("profile.skillsEmpty")) : profile.skillsText) overflow-wrap="anywhere" flex=1 class=b1 color=(profile.skillsText == "" ? "push.t3" : "push.t1")
             Chevron(size=16, color="push.t3")
 
 component MyProfileForm
@@ -156,15 +156,15 @@ component MyProfileForm
         column gap=8 display="flex" flex-direction="column"
           text t("profile.intro") color="push.t3" class=c1 font-weight=700
           input value=introDraft input=editIntro aria-label=t("profile.intro") maxlength=500 placeholder=t("profile.introPlaceholder") testId="edit-intro"
-          text t("profile.introHint") color="push.t3" class=c2
+          text keepWords(t("profile.introHint")) overflow-wrap="anywhere" color="push.t3" class=c2
       else
         column gap=8 display="flex" flex-direction="column"
           text t("profile.skills") color="push.t3" class=c1 font-weight=700
           input value=skillsDraft input=editSkills aria-label=t("profile.skills") placeholder=t("profile.skillsPlaceholder") testId="edit-skills"
       if reason != ""
-        text reason color="push.red" class=c1 testId="edit-error"
+        text keepWords(reason) overflow-wrap="anywhere" color="push.red" class=c1 testId="edit-error"
       if ok
-        text t("profile.saved") color="push.green" class=c1 testId="edit-saved"
+        text keepWords(t("profile.saved")) overflow-wrap="anywhere" color="push.green" class=c1 testId="edit-saved"
       MyButton(label=t("common.save"), kind="primary", disabled=(not canSave), press=save, testId="edit-save")
 
 component MyCareerForm
@@ -224,14 +224,14 @@ component MyCareerForm
               text t("profile.career.down")
             column flex=1
             button press=remove(i) testId=`career-remove-${i}`
-              text t("profile.career.delete") color="push.red"
+              text keepWords(t("profile.career.delete")) overflow-wrap="anywhere" color="push.red"
       MyButton(label=t("profile.career.add"), kind="quiet", disabled=(items.length >= 30), press=add, testId="career-add")
       if reason != ""
-        text reason color="push.red" class=c1 testId="career-error"
+        text keepWords(reason) overflow-wrap="anywhere" color="push.red" class=c1 testId="career-error"
       if ok
-        text t("profile.saved") color="push.green" class=c1 testId="career-saved"
+        text keepWords(t("profile.saved")) overflow-wrap="anywhere" color="push.green" class=c1 testId="career-saved"
       if not complete
-        text t("profile.career.missing") color="push.t3" class=c1 testId="career-missing"
+        text keepWords(t("profile.career.missing")) overflow-wrap="anywhere" color="push.t3" class=c1 testId="career-missing"
       MyButton(label=t("common.save"), kind="primary", disabled=(not complete or pending(saved)), press=save, testId="career-save")
 
 component MyProfileEdit
@@ -246,7 +246,7 @@ component MyProfileEdit
     MyPage(toast="", dismiss=back)
       if not hasData and failed(profile)
         column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
-          text t("common.loadFailed") color="push.t2" class=b1 testId="profile-edit-failed"
+          text keepWords(t("common.loadFailed")) overflow-wrap="anywhere" color="push.t2" class=b1 testId="profile-edit-failed"
           button press=reload testId="profile-edit-retry"
             text t("common.retry")
       else if not hasData and not current(profile)

@@ -6,6 +6,7 @@ use crate::shared::utils::text::{keep_hangul_words, keep_parts_whole};
 pub struct Part {
     pub text: String,
     pub bold: bool,
+    pub italic: bool,
     pub route: String,
     pub mark: u8,
     pub code: bool,
@@ -271,10 +272,27 @@ fn bold_at(s: &str) -> Option<usize> {
     None
 }
 
+fn italic_at(text: &str, at: usize) -> Option<usize> {
+    let inner = text[at..].strip_prefix('*')?;
+    let before = text[..at].chars().next_back();
+    if before.is_some_and(|c| c == '*' || c.is_ascii_alphanumeric()) || inner.starts_with(|c: char| c == '*' || is_js_space(c)) {
+        return None;
+    }
+    let close = inner.find('*')?;
+    let span = &inner[..close];
+    let closes = !span.is_empty()
+        && dotted(span)
+        && !span.ends_with(is_js_space)
+        && !inner[close + 1..].starts_with('*')
+        && !["`", "](", "://"].iter().any(|mark| span.contains(mark));
+    closes.then_some(close + 2)
+}
+
 fn plain_part(text: &str) -> Part {
     Part {
         text: text.into(),
         bold: false,
+        italic: false,
         route: String::new(),
         mark: 0,
         code: false,
@@ -289,6 +307,7 @@ fn part_at(s: &str, inline_code: bool, autolink: bool) -> Option<(usize, Part)> 
                 Part {
                     text,
                     bold: false,
+                    italic: false,
                     route: String::new(),
                     mark: 0,
                     code: true,
@@ -302,6 +321,7 @@ fn part_at(s: &str, inline_code: bool, autolink: bool) -> Option<(usize, Part)> 
             Part {
                 text: s[2..end - 2].into(),
                 bold: true,
+                italic: false,
                 route: String::new(),
                 mark: 0,
                 code: false,
@@ -324,6 +344,7 @@ fn part_at(s: &str, inline_code: bool, autolink: bool) -> Option<(usize, Part)> 
                 Part {
                     text: url.clone(),
                     bold: false,
+                    italic: false,
                     route: url,
                     mark: 0,
                     code: false,
@@ -340,7 +361,14 @@ fn parts_of_with(text: &str, inline_code: bool, autolink: bool) -> Vec<Part> {
     let mut at = 0;
     while at < text.len() {
         let here = &text[at..];
-        match part_at(here, inline_code, autolink) {
+        let italic = inline_code.then(|| italic_at(text, at)).flatten().map(|end| {
+            let part = Part {
+                italic: true,
+                ..plain_part(&here[1..end - 1])
+            };
+            (end, part)
+        });
+        match italic.or_else(|| part_at(here, inline_code, autolink)) {
             Some((end, part)) => {
                 parts.push(plain_part(&text[plain_from..at]));
                 parts.push(part);
@@ -632,6 +660,7 @@ mod tests {
         Part {
             text: text.into(),
             bold,
+            italic: false,
             route: route.into(),
             mark: 0,
             code: false,
@@ -642,9 +671,19 @@ mod tests {
         Part {
             text: text.into(),
             bold: false,
+            italic: false,
             route: String::new(),
             mark: 0,
             code: true,
+        }
+    }
+
+    #[test]
+    fn a_single_star_pair_is_italic_and_sums_stay_as_typed() {
+        let italic = |text: &str| parts_of(text).iter().filter(|p| p.italic).map(|p| p.text.clone()).collect::<Vec<_>>();
+        assert_eq!(italic("*작은 오차*도 *둘*"), ["작은 오차", "둘"]);
+        for typed in ["a * b_c", "2 * 3 * 4", "3*4*5", "*열기만", "**굵게**", "`*코드*`", "*줄\n넘김*", "** *x** *"] {
+            assert!(italic(typed).is_empty(), "{typed}");
         }
     }
 

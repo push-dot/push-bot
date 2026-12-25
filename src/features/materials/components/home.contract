@@ -1,3 +1,4 @@
+use keepWords from "../../../shared/components/text.contract"
 use h1, h3, b1, b2, c1, segLabel, radiusPill, radiusSm from "../../../theme/tokens.contract"
 use CareerEvidenceList from "./career_list.contract"
 use MaterialsList, MaterialsView from "./materials_list.contract"
@@ -183,7 +184,7 @@ component MaterialsHome
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" --materials-bottom="var(--exact-safe-area-inset-bottom)"
       if searchOpen
-        MaterialsList(view=lib, loading=(not fresh and not failed(lib)), fault=fault, notice=notice, moreBusy=pending(more), moreFailed=moreFailed, open=open, remove=ask, act=emptyAction, retry=retry, more=loadMore, chat=false)
+        MaterialsList(view=lib, loading=(not fresh and not failed(lib)), fault=fault, notice=notice, moreBusy=pending(more), moreFailed=moreFailed, open=open, remove=ask, act=emptyAction, retry=retry, more=loadMore, showAll=pickTab, chat=false)
       else
         // exact-accept lower-list-beside-fixed
         row role="radiogroup" aria-label=t("materials.kindAria") margin="6px 16px 4px" padding=3 background-color="push.fill" class=radiusPill
@@ -194,21 +195,21 @@ component MaterialsHome
         if tab == "career"
           if failed(evidence)
             column flex=1 min-height=0 align-items="center" justify-content="center" gap=8 padding="40px 24px" testId="career-error"
-              text t("materials.evidence.loadFailed") class=b2 color="push.t3" text-align="center"
+              text keepWords(t("materials.evidence.loadFailed")) overflow-wrap="anywhere" class=b2 color="push.t3" text-align="center"
               button press=retry testId="career-retry"
-                text t("materials.evidence.retry") class=c1 font-weight=700
+                text keepWords(t("materials.evidence.retry")) overflow-wrap="anywhere" class=c1 font-weight=700
           else if not current(evidence)
             column flex=1 min-height=0 align-items="center" justify-content="center" padding="40px 24px" testId="career-loading"
               progress aria-label=t("materials.evidence.loading")
           else
             CareerEvidenceList(view=evidence, open=openEvidence)
         else
-          MaterialsList(view=lib, loading=(not fresh and not failed(lib)), fault=fault, notice=notice, moreBusy=pending(more), moreFailed=moreFailed, open=open, remove=ask, act=emptyAction, retry=retry, more=loadMore, chat=false)
+          MaterialsList(view=lib, loading=(not fresh and not failed(lib)), fault=fault, notice=notice, moreBusy=pending(more), moreFailed=moreFailed, open=open, remove=ask, act=emptyAction, retry=retry, more=loadMore, showAll=pickTab, chat=false)
       if tab != "career"
         SearchDock(value=text, input=search, focus=openSearch, lostFocus=closeSearch, open=searchOpen, placeholder=t("materials.search.placeholder"), label=t("materials.search.label"), testId="materials-search", clear=clearSearch, cancel=closeSearch)
       if toast != ""
         row position="absolute" left=16 right=16 bottom="calc(var(--materials-bottom) + 60px)" padding="12px 16px" align-items="center" gap=12 background-color="push.toastBg" color="push.toastText" class=radiusSm animation=(media.prefersReducedMotion ? "none" : "toastIn 250ms cubic-bezier(0.23, 1, 0.32, 1)") -exact-exit-animation=(media.prefersReducedMotion ? "none" : "toastOut 200ms cubic-bezier(0.23, 1, 0.32, 1) both") swipe=hideToast swipe-flick="up" aria-live="polite" testId="toast"
-          text toast class=c1 flex=1
+          text keepWords(toast) role="alert" aria-live="polite" overflow-wrap="anywhere" class=c1 flex=1 min-width=0
           if undoId != "" and removeError == "" and toast == aimedDone
             button press=undo testId="toast-undo"
               text t("materials.restore.confirm") class=c1 font-weight=700 color="push.acText"
@@ -217,7 +218,7 @@ component MaterialsHome
           progress aria-label=t("materials.uploading") width=16 height=16
           if scan.running
             if scan.total > 0
-              text t("files.scan.progress", page=scan.page, total=scan.total) class=c1 flex=1 testId="scan-progress"
+              text keepWords(t("files.scan.progress", page=scan.page, total=scan.total)) overflow-wrap="break-word" class=c1 flex=1 testId="scan-progress"
             else
               text t("materials.uploadingNamed", name=uploading) class=c1 flex=1 white-space="nowrap" overflow="hidden" text-overflow="ellipsis" testId="upload-name"
             button press=cancelUpload testId="upload-cancel"

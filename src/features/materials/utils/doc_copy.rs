@@ -109,6 +109,22 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_copied_version_sends_indented_and_starred_lines_as_stored() {
+        let text = "  - *둘째*  ";
+        let version = CopyVersion {
+            content: json!({ "type": "doc", "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": text }] }] }),
+            blocks: vec![CopyBlock {
+                id: "b1".into(),
+                text: text.into(),
+                evidence_refs: None,
+            }],
+        };
+        let body = copy_version_body(1.0, &version);
+        assert_eq!(body["content"], version.content);
+        assert_eq!(body["blocks"][0]["text"], text);
+    }
+
+    #[test]
     fn a_file_name_loses_only_a_known_extension_and_the_new_name_keeps_it() {
         assert_eq!(display_name("서준_이력서.pdf"), "서준_이력서");
         assert_eq!(display_name(".pdf"), ".pdf");

@@ -22,7 +22,7 @@ test "the chat menu opens this chat's materials with the bot filter"
   expect text "chat-materials-title" == "이 대화의 자료"
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials?bot=b1" method GET times == 1
   expect tree has "open-document-d1"
-  expect text "open-document-d1" == "이력서Push 프로필 · 12월 3일"
+  expect text "open-document-d1" == "이력서이력서 · 12월 3일"
 
 test "this chat's materials has its own empty state"
   locale "ko"
