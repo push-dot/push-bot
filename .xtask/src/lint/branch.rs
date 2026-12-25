@@ -1,6 +1,8 @@
 use std::process::ExitCode;
 
-const TYPES: &[&str] = &["feat", "fix", "refactor", "chore", "docs", "test"];
+const TYPES: &[&str] = &[
+    "feat", "fix", "refactor", "chore", "docs", "test", "release",
+];
 
 pub fn run(name: Option<&str>) -> ExitCode {
     let from_env = std::env::var("GITHUB_HEAD_REF")
@@ -45,6 +47,7 @@ mod tests {
             "fix/login-token-refresh",
             "refactor/src-layout",
             "docs/a1",
+            "release/fifth",
         ] {
             assert!(valid(ok), "{ok}");
         }
