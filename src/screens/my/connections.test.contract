@@ -1282,7 +1282,7 @@ test "the plugin heading starts where the apps heading does when it is the only 
   clock settle
   expect layout "connections-plugins" top == 121
 
-test "English shows the server words for a known plugin"
+test "English shows the app words for a known plugin"
   locale "en-US"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
@@ -1290,7 +1290,7 @@ test "English shows the server words for a known plugin"
   at "/my/connections"
   clock data
   clock settle
-  expect text "plugin-pstack-description" == "if you want to go fast, go deep first."
+  expect text "plugin-pstack-description" == "Plans and reviews so the code comes out more carefully."
 
 test "the plugin search finds the Korean and the server words"
   locale "ko-KR"
