@@ -249,6 +249,23 @@ jobs:
             .exact/ios-build.log
           if-no-files-found: ignore
 
+  health:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          # --base reads health.json of the base branch.
+          fetch-depth: 0
+      - run: python3 scripts/health.py --test
+      - env:
+          BASE: ${{ github.base_ref }}
+        run: |
+          if [ -n "$BASE" ]; then
+            python3 scripts/health.py --base "origin/$BASE"
+          else
+            python3 scripts/health.py
+          fi
+
   secrets:
     runs-on: ubuntu-latest
     steps:

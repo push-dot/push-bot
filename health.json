@@ -1,0 +1,19 @@
+{
+  "generated": [
+    "exact.mjs",
+    "src/features/a2ui/components/levels.contract",
+    "src/screens/a2ui/fixtures.test.contract",
+    "src/theme/tokens.contract"
+  ],
+  "exceptions": [],
+  "numbers": {
+    "files_over_500": 41,
+    "files_over_1000": 15,
+    "lines_over_500": 19514,
+    "todo": 0,
+    "lint_off": 9,
+    "any": 0,
+    "test_skipped": 0,
+    "silent_catch": 0
+  }
+}
