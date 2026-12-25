@@ -3131,3 +3131,34 @@ test "signing out brings every tab back to its first page"
   tap "tab-my"
   clock settle
   expect tree missing "title-my-account"
+
+test "at the largest text the plan line of the usage card stays in the card"
+  size 320x568
+  prefer root-font-size "53"
+  locale "ko-KR"
+  answer source meBilling with {"loaded": true, "plan": "PRO", "hasUsage": true, "percent": 0, "percentText": "0%", "amountText": "1크레딧 미만 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "topupText": "구매한 크레딧 1 미만", "open": true, "bots": [{"name": "이력서 Bot", "used": "1크레딧 미만", "percent": "0%"}], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
+  tap "tab-my"
+  clock data
+  tap "my-usage"
+  clock settle
+  clock data
+  expect layout "usage-plan" left >= 0
+  expect layout "usage-plan" right <= 320
+  expect layout "usage-plan" width >= 150
+
+test "at the largest text the current-job switch stays on the screen"
+  size 320x568
+  prefer root-font-size "53"
+  locale "en-US"
+  tap "tab-my"
+  clock data
+  tap "my-profile-home"
+  clock settle
+  tap "my-profile"
+  clock settle
+  clock data
+  tap "profile-edit-career"
+  clock settle
+  clock data
+  expect layout "career-current-0" left >= 0
+  expect layout "career-current-0" right <= 320

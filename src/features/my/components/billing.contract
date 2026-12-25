@@ -387,9 +387,9 @@ component MyUsage
       else
         if shown.hasUsage
           column margin="16px 20px 0 20px" padding="18px 16px" gap=10 background-color="push.bg2" class=radiusCard display="flex" flex-direction="column"
-            row display="flex" align-items="baseline" justify-content="space-between"
+            row display="flex" flex-wrap="wrap" align-items="baseline" justify-content="space-between"
               text shown.percentText class=h1 font-size="2.125rem" line-height="2.5rem" letter-spacing=-1.02 font-variant-numeric="tabular-nums" testId="usage-percent"
-              text keepWords(shown.planLine) color="push.t3" class=c1 testId="usage-plan" overflow-wrap="break-word"
+              text keepWords(shown.planLine) color="push.t3" class=c1 testId="usage-plan" min-width=0 overflow-wrap="break-word"
             column height=6 border-radius=3 background-color="push.fill2" overflow="hidden" role="progressbar" aria-valuenow=shown.percent aria-valuemin=0 aria-valuemax=100 aria-label=t("billing.usage.thisMonth") testId="usage-track"
               column height=6 border-radius=3 background-color="push.ac" width=shown.percentText
             text keepWords(shown.amountText) color="push.t3" class=c1 font-variant-numeric="tabular-nums" testId="usage-amount" overflow-wrap="anywhere"
