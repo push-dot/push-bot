@@ -1503,6 +1503,66 @@ test "a HEIC file picked as a file asks for the photo row"
   expect text "code-staged-error-IMG_0412.HEIC" == "IMG_0412.HEIC: HEIC 사⁠진⁠은 '⁠사⁠진⁠'⁠에⁠서 골⁠라 주⁠세⁠요⁠."
   expect sent codeUpload times == 0
 
+test "a refused file's error stays in its own scroll and its name takes two lines at the largest text"
+  size 320x568
+  locale "ko-KR"
+  prefer root-font-size "53"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  at "/code/new"
+  clock data
+  tap "composer-attach"
+  clock settle
+  tap "code-attach-file"
+  pick "code-attach-file-input" "fixtures/IMG_0412.HEIC"
+  clock settle
+  clock data
+  expect layout "code-staged-errors" height <= 171
+  expect layout "code-staged-IMG_0412.HEIC" height >= 80
+  expect layout "composer-send" bottom <= 568
+
+test "the model name stays beside the other composer buttons at the largest text"
+  size 320x568
+  locale "ko-KR"
+  prefer root-font-size "53"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  at "/code/new"
+  clock data
+  tap "composer"
+  clock settle
+  expect layout "composer-model" height <= 44
+  expect layout "composer-model" right <= layout "composer-mention" left
+  expect layout "composer-send" right <= 320
+  expect name "composer-model" == "모델, Sonnet"
+
+test "a short file name keeps the Code chip's height"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/attachments" method POST with 201 {"data": {"id": "att-1", "name": "hello.txt", "mediaType": "text/plain", "kind": "text", "sizeBytes": 17, "createdAt": "2026-12-16T00:00:00Z"}}
+  at "/code/new"
+  clock data
+  tap "composer-attach"
+  clock settle
+  tap "code-attach-file"
+  pick "code-attach-file-input" "fixtures/hello.txt"
+  clock settle
+  clock data
+  expect layout "code-chip-hello.txt" height == 46 within 0.5
+
+test "a long Code file name takes two lines and leaves send on the screen"
+  size 320x568
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/attachments" method POST with 201 {"data": {"id": "att-1", "name": "made-up-meeting-notes-for-the-long-file-name-check.txt", "mediaType": "text/plain", "kind": "text", "sizeBytes": 17, "createdAt": "2026-12-16T00:00:00Z"}}
+  at "/code/new"
+  clock data
+  tap "composer-attach"
+  clock settle
+  tap "code-attach-file"
+  pick "code-attach-file-input" "fixtures/made-up-meeting-notes-for-the-long-file-name-check.txt"
+  clock settle
+  clock data
+  expect layout "code-staged-made-up-meeting-notes-for-the-long-file-name-check.txt" height >= 32
+  expect layout "composer-send" right <= 320
+  expect layout "composer-send" bottom <= 568
+
 test "sending carries uploaded ids and clears the chips"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/attachments" method POST with 201 {"data": {"id": "att-1", "name": "hello.txt", "mediaType": "text/plain", "kind": "text", "sizeBytes": 17, "createdAt": "2026-12-16T00:00:00Z"}}
