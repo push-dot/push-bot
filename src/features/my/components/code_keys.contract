@@ -86,8 +86,8 @@ component MyCodeKeysScreen
                     button press=askDelete(r.company) popovertarget=`code-key-menu-${scope}-${r.company}` popovertargetaction="hide" role="menuitem" appearance="none" min-height=44 padding="0 12px" background-color="transparent" text-align="left" testId=`code-key-delete-${r.company}`
                       text t("common.delete") class=b1 color="push.red"
                 else
-                  row min-height=56 align-items="center" gap=12 testId=`code-key-${r.company}`
-                    text r.name class=b1 color="push.t1" flex=1 min-width=0
+                  row min-height=56 flex-wrap="wrap" align-items="center" gap=12 testId=`code-key-${r.company}`
+                    text r.name class=b1 color="push.t1" flex-grow=1 flex-shrink=1 flex-basis="8rem" min-width=0 testId=`code-key-name-${r.company}`
                     button press=edit(r.company) appearance="none" min-height=44 padding="0 12px" background-color="transparent" testId=`code-key-add-${r.company}`
                       text keepWords(t("codeKeys.add")) class=b2 color="push.acText" overflow-wrap="anywhere"
           if keys.blocked != ""

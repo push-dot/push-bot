@@ -3661,3 +3661,12 @@ test "the Code @ menu draws nothing when the file list cannot be read"
   clock data
   expect text "composer" == "@"
   expect tree missing "code-mention-list"
+
+test "at the largest text the new session title stays in its bar"
+  size 320x568
+  locale "ko-KR"
+  prefer root-font-size "53"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  at "/code/new"
+  clock data
+  expect layout "title-code-session" height <= 30
