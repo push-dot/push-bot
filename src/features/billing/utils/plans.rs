@@ -242,6 +242,7 @@ pub fn verify_failure_text_in(language: &str, failure: Option<&ApiFailure>) -> S
     let key = match failure.map(|f| f.code.as_str()) {
         Some("PAYMENTS_DISABLED") => "billing.closed",
         Some("CONFLICT") => "billing.otherAccount",
+        Some("PURCHASE_OTHER_ACCOUNT") => "billing.purchaseOtherAccount",
         _ => "billing.failed",
     };
     catalog_text(language, key, &[])
@@ -514,6 +515,12 @@ mod tests {
             verify_failure_text_in("ko", Some(&refusal(409, "CONFLICT"))),
             catalog_text("ko", "billing.otherAccount", &[])
         );
+        for language in ["ko", "en"] {
+            assert_eq!(
+                verify_failure_text_in(language, Some(&refusal(409, "PURCHASE_OTHER_ACCOUNT"))),
+                catalog_text(language, "billing.purchaseOtherAccount", &[])
+            );
+        }
         assert_eq!(
             verify_failure_text_in("ko", Some(&refusal(400, "VALIDATION_ERROR"))),
             catalog_text("ko", "billing.failed", &[])
@@ -572,6 +579,9 @@ mod tests {
         assert_eq!(refusal_of(Some(&refusal(409, "CONFLICT")), PRODUCT_TOPUP), Refusal::Final);
         assert_eq!(refusal_of(Some(&refusal(409, "ALREADY_SUBSCRIBED")), PRODUCT_PRO), Refusal::Subscribed);
         assert_eq!(refusal_of(None, PRODUCT_PRO), Refusal::Retry);
+        for item in [PRODUCT_PRO, PRODUCT_TOPUP] {
+            assert_eq!(refusal_of(Some(&refusal(409, "PURCHASE_OTHER_ACCOUNT")), item), Refusal::Retry);
+        }
         assert_eq!(
             verify_body("p", "jws"),
             json!({ "platform": "APP_STORE", "productId": "p", "signedTransaction": "jws" })

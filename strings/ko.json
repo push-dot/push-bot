@@ -1449,6 +1449,7 @@
   "billing.fallback.creditsTitle": "크레딧 1,500",
   "billing.fallback.creditsDescription": "1,500 크레딧을 충전해요",
   "billing.otherAccount": "다른 계정에 연결된 구독이에요. 구독한 Apple 계정으로 로그인해 주세요.",
+  "billing.purchaseOtherAccount": "다른 계정에서 결제한 상품이에요. 결제한 계정으로 로그인해 주세요.",
   "billing.deferredPro": "다음 결제일부터 PRO로 바뀌어요.",
   "billing.restored": "구매 항목을 복원했어요.",
   "billing.planHeader": "Push 업그레이드하기",

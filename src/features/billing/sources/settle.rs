@@ -368,7 +368,100 @@ impl Flow for Settle {
 
 #[cfg(test)]
 mod tests {
-    use super::FakeStore;
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    use exact_runner::{Outcome, Request, Response};
+    use serde_json::{json, Value};
+
+    use super::{FakeStore, Settle, Settled};
+    use crate::app::flow::Reply;
+    use crate::app::world::{signed_in, World};
+    use crate::shared::testing::reply;
+    use crate::shared::utils::catalog::catalog_text;
+
+    const PAYER: &str = "2f1c7a9e-0d6b-4c55-9a3e-6f1b2c3d4e5f";
+    const OTHER: &str = "9b0d4e21-7c3a-4f18-8a52-1d2e3f4a5b6c";
+
+    fn transaction(item: &str, token: &str) -> Value {
+        json!({
+            "acknowledged": false, "android": null, "expirationTime": null, "itemId": item,
+            "purchaseState": "purchased", "purchaseTime": 1, "purchaseToken": token, "quantity": 1, "willAutoRenew": null,
+            "apple": {
+                "appAccountToken": PAYER, "environment": "xcode", "isUpgraded": false, "jwsRepresentation": format!("jws-{token}"),
+                "originalID": token, "ownershipType": "purchased", "revocationDate": null, "revocationReason": null,
+                "signedDate": 1, "storefront": "KOR"
+            }
+        })
+    }
+
+    struct Run {
+        result: Settled,
+        verified: usize,
+        finished: Vec<String>,
+    }
+
+    fn settle(restore: bool, signed_in_as: &'static str, refusal: Option<&'static str>) -> Run {
+        let finished = Rc::new(RefCell::new(Vec::new()));
+        let seen = finished.clone();
+        let mut world = World::new(&signed_in(), move |request: &Request| {
+            Some(match refusal {
+                _ if request.url.ends_with("me/profile") => reply(200, json!({ "data": { "userId": signed_in_as } })),
+                Some(code) => reply(409, json!({ "error": { "code": code, "message": code } })),
+                None => reply(200, json!({ "data": {} })),
+            })
+        });
+        world.native = Box::new(move |request: &Request| {
+            let call: Value = serde_json::from_slice(&request.body).unwrap_or_default();
+            let transactions = json!([transaction("push.bot.pro.monthly", "plan"), transaction("push.bot.credits.topup", "pack")]);
+            let body = match call["source"].as_str().or_else(|| call["send"].as_str())? {
+                "purchasesStatus" => {
+                    json!({ "android": null, "apple": null, "available": true, "canMakePayments": true, "store": "app-store", "storefront": null })
+                }
+                "listPurchases" | "unfinishedPurchases" => transactions,
+                source @ ("acknowledge" | "consume") => {
+                    seen.borrow_mut().push(source.to_string());
+                    Value::Null
+                }
+                _ => return None,
+            };
+            Some(Outcome::Response(Response {
+                status: 200,
+                headers: vec![],
+                body: body.to_string().into_bytes(),
+            }))
+        });
+        let result = match world.run(Settle::new(restore)) {
+            Reply::Settled(Ok(result)) => result,
+            Reply::Settled(Err(e)) => panic!("{e}"),
+            _ => panic!("not settled"),
+        };
+        let verified = world.paths().iter().filter(|p| p.ends_with("billing/iap/verify")).count();
+        let finished = finished.borrow().clone();
+        Run { result, verified, finished }
+    }
+
+    #[test]
+    fn another_accounts_transaction_is_never_sent_and_never_finished() {
+        for restore in [false, true] {
+            let run = settle(restore, OTHER, Some("CONFLICT"));
+            assert_eq!(run.verified, 0);
+            assert!(run.finished.is_empty());
+            assert_eq!(run.result.ok, !restore);
+        }
+    }
+
+    #[test]
+    fn a_purchase_refused_as_another_accounts_stays_until_the_account_that_paid_gets_it() {
+        let refused = settle(false, PAYER, Some("PURCHASE_OTHER_ACCOUNT"));
+        assert_eq!(refused.verified, 2);
+        assert!(refused.finished.is_empty());
+        assert_eq!(refused.result.error, catalog_text("ko", "billing.purchaseOtherAccount", &[]));
+
+        let later = settle(false, PAYER, None);
+        assert!(later.result.ok);
+        assert_eq!(later.finished, ["acknowledge", "consume"]);
+    }
 
     #[test]
     fn a_plan_owned_again_keeps_its_place_as_the_typescript_map_did() {
