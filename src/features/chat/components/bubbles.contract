@@ -292,9 +292,9 @@ component NoticeBubble
           column testId="answer-error"
             if row.errorCode == "NEEDS_PERSON" and row.text == ""
               text keepWords(t("error.needsPerson")) overflow-wrap="anywhere" class=b1 color=ink testId=`notice-text-${row.id}`
-            else
+            else if row.text != ""
               RichText(line=row.marked, size="b1", weight=400, color=ink, linkColor=ink, xl=xl, opacity=1)
-          button press=retry(row.retryTurn) disabled=retryBusy min-height=32 padding="0 10px" border-radius=16 background-color="push.bg" margin-top=8 testId="answer-retry"
+          button press=retry(row.retryTurn) disabled=retryBusy min-height=(row.text == "" ? 44 : 32) padding="0 10px" border-radius=16 background-color="push.bg" margin-top=(row.text == "" ? 0 : 8) testId="answer-retry"
             text t("chat.bubble.resend") class=c1 font-weight=600 color="push.t1"
         else if row.errorCode == "NEEDS_PERSON" and row.text == ""
           text keepWords(t("error.needsPerson")) overflow-wrap="anywhere" class=b1 color=ink testId=`notice-text-${row.id}`
