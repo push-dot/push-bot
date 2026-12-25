@@ -19,7 +19,7 @@ mod tests;
 #[cfg(test)]
 pub mod world;
 
-use exact_runner::{Native, Store};
+use exact_runner::{Changed, Store};
 
 use crate::app::crash::Crash;
 use crate::app::diagnostics::Startup;
@@ -154,14 +154,18 @@ impl App {
         self.zone
     }
 
-    pub fn set_time_offset(&mut self, minutes: f64, native: &Native) -> bool {
+    pub fn unwatched_time_zone(&self) -> Zone {
+        self.zone
+    }
+
+    pub fn set_time_offset(&mut self, minutes: f64, changes: &Changed) -> bool {
         if !minutes.is_finite() || minutes.fract() != 0.0 || minutes.abs() > MAX_OFFSET_MIN {
             return false;
         }
         let zone = Zone::new(minutes as i32);
         if zone != self.zone {
             self.zone = zone;
-            native.changed(ZONE_TOPIC);
+            changes.topic(ZONE_TOPIC);
         }
         true
     }

@@ -1049,7 +1049,7 @@ impl ChatFlow for QuickStartSend {
                 let data = match known {
                     true => app.chat().quick.get(&format!("{bot}/{key}")).cloned().unwrap_or_default(),
                     false => match sources_of(&key, lists) {
-                        Ok(s) => items_of(app_language(app), &key, &s, &app.time_zone(store).at(now)),
+                        Ok(s) => items_of(app_language(app), &key, &s, &app.unwatched_time_zone().at(now)),
                         Err(_) => return refused(),
                     },
                 };

@@ -1218,7 +1218,7 @@ impl crate::app::flow::Flow for Thread {
                     let session = read_session(&body);
                     let messages = read_messages(&body);
                     let events = read_events(&body);
-                    let zone = app.time_zone(store);
+                    let zone = app.unwatched_time_zone();
                     let running = {
                         let slot = app.code().slot(&route);
                         if let Some(session) = session.as_ref() {
@@ -1356,7 +1356,7 @@ impl crate::app::flow::Flow for Thread {
                 if let Some(frame) = frame_of(&app.language, &message.data) {
                     let pending = matches!(&frame, Frame::PublishPending { .. });
                     let action_pending = matches!(&frame, Frame::ActionPending { .. });
-                    let zone = app.time_zone(store);
+                    let zone = app.unwatched_time_zone();
                     let slot = app.code().slot(&route);
                     if pending {
                         slot.publish_dirty = true;

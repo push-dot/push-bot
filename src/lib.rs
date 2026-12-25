@@ -9,7 +9,7 @@ mod shapes {
     include!(concat!(env!("OUT_DIR"), "/shapes.rs"));
 }
 
-use exact_runner::{Answer, DataError, DataSource, Dispatch, InFlight, Native, Outcome, Overlaid, Store, Target, Value, Write};
+use exact_runner::{Answer, Changed, DataError, DataSource, Dispatch, InFlight, Outcome, Overlaid, Store, Target, Value, Write};
 
 use crate::app::runtime::Runtime;
 use crate::app::{App, GATE_TOPIC, UPDATE_TOPIC};
@@ -273,7 +273,7 @@ pub const RUST_SOURCES: &[&str] = &[
     "githubDisconnect",
 ];
 
-pub struct PushBot(Runtime, Native);
+pub struct PushBot(Runtime, Changed);
 
 fn eas_project_id(from_env: &str) -> String {
     if from_env.is_empty() {
@@ -291,7 +291,7 @@ impl Default for PushBot {
         };
         let keys = shared::infra::http::request_keys();
         app::crash::install();
-        PushBot(Runtime::new(App::new(base_url(API_ORIGIN), keys, expo)), Native::default())
+        PushBot(Runtime::new(App::new(base_url(API_ORIGIN), keys, expo)), Changed::default())
     }
 }
 
@@ -347,8 +347,8 @@ impl DataSource for PushBot {
         )
     }
 
-    fn native(&self) -> Option<Native> {
-        Some(self.1.clone())
+    fn changes(&mut self, changed: Changed) {
+        self.1 = changed;
     }
 
     fn configure_storage(&mut self, data: std::path::PathBuf, _cache: std::path::PathBuf, _temporary: std::path::PathBuf) -> Result<(), DataError> {
@@ -406,7 +406,7 @@ impl DataSource for PushBot {
             let revision = app.gate.revision;
             app.gate.clear_consent();
             if app.gate.revision != revision {
-                self.1.changed(GATE_TOPIC);
+                self.1.topic(GATE_TOPIC);
             }
             return Ok(Answer::Now(shapes::ContractValue::to_value(&shapes::Done { ok: true })));
         }
@@ -440,10 +440,10 @@ impl DataSource for PushBot {
         let language = crate::shared::infra::language::app_language(&self.0.app).to_string();
         let answer = self.0.parse(target, None, store, outcome, |source, reply| shape(&language, source, reply));
         if self.0.app.update.revision != revision {
-            self.1.changed(UPDATE_TOPIC);
+            self.1.topic(UPDATE_TOPIC);
         }
         if self.0.app.gate.revision != gate {
-            self.1.changed(GATE_TOPIC);
+            self.1.topic(GATE_TOPIC);
         }
         answer?.ok_or_else(|| DataError::Unavailable("a reply with nothing to answer".into()))
     }
@@ -462,10 +462,10 @@ impl DataSource for PushBot {
         let language = crate::shared::infra::language::app_language(&self.0.app).to_string();
         let answer = self.0.parse(target, fetch, store, outcome, |source, reply| shape(&language, source, reply));
         if self.0.app.update.revision != revision {
-            self.1.changed(UPDATE_TOPIC);
+            self.1.topic(UPDATE_TOPIC);
         }
         if self.0.app.gate.revision != gate {
-            self.1.changed(GATE_TOPIC);
+            self.1.topic(GATE_TOPIC);
         }
         answer
     }
