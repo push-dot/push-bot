@@ -128,6 +128,7 @@ pub struct Settle {
     items: Vec<StoreItem>,
     settled: Vec<String>,
     dropped: Vec<String>,
+    mine: Option<String>,
     error: String,
     error_pending: Option<ApiFailure>,
 }
@@ -143,6 +144,7 @@ impl Settle {
             items: vec![],
             settled: vec![],
             dropped: vec![],
+            mine: None,
             error: String::new(),
             error_pending: None,
         }
@@ -204,6 +206,10 @@ impl Settle {
                 self.read(app)
             }
         }
+    }
+
+    fn other_account(&self, at: usize) -> bool {
+        self.items[at].account.is_some() && self.items[at].account != self.mine
     }
 
     fn verify(&mut self, app: &mut App, at: usize) -> Next {
@@ -320,14 +326,15 @@ impl Flow for Settle {
                 Err(e) => self.done(app, Err(e.message)),
             },
             Step::Account(at) => {
-                let mine = fetched(got).ok().flatten().map(|p| user_id(&p).to_lowercase());
-                let theirs = self.items[at].account.clone();
-                match mine {
-                    None => self.fail(&app_text(app, "billing.failed", &[])),
-                    Some(ref id) if theirs.as_ref() != Some(id) && self.restoring => self.fail(&app_text(app, "billing.otherAccount", &[])),
-                    _ => {}
+                self.mine = fetched(got).ok().flatten().map(|p| user_id(&p).to_lowercase());
+                if self.mine.is_none() {
+                    self.fail(&app_text(app, "billing.failed", &[]));
+                    return self.next_item(app, at + 1);
                 }
-                if mine.is_none() || theirs != mine {
+                if self.other_account(at) && (!self.restoring || is_consumable(&self.items[at].item_id)) {
+                    if self.restoring {
+                        self.fail(&app_text(app, "billing.purchaseOtherAccount", &[]));
+                    }
                     return self.next_item(app, at + 1);
                 }
                 self.verify(app, at)
@@ -335,7 +342,11 @@ impl Flow for Settle {
             Step::Verify(at) => match fetched(got) {
                 Ok(_) => self.finish(app, at, true),
                 Err(failure) => {
-                    let refusal = refusal_of(Some(&failure), &self.items[at].item_id);
+                    let refusal = if self.other_account(at) {
+                        Refusal::Retry
+                    } else {
+                        refusal_of(Some(&failure), &self.items[at].item_id)
+                    };
                     if refusal == Refusal::Subscribed {
                         self.step = Step::Applied(at);
                         self.error_pending = Some(failure);
@@ -442,13 +453,29 @@ mod tests {
     }
 
     #[test]
-    fn another_accounts_transaction_is_never_sent_and_never_finished() {
-        for restore in [false, true] {
-            let run = settle(restore, OTHER, Some("CONFLICT"));
-            assert_eq!(run.verified, 0);
-            assert!(run.finished.is_empty());
-            assert_eq!(run.result.ok, !restore);
+    fn the_automatic_check_never_sends_another_accounts_transaction() {
+        let run = settle(false, OTHER, Some("CONFLICT"));
+        assert!(run.result.ok);
+        assert_eq!(run.verified, 0);
+        assert!(run.finished.is_empty());
+    }
+
+    #[test]
+    fn a_restore_sends_another_accounts_subscription_and_no_refusal_finishes_it() {
+        for code in ["CONFLICT", "ALREADY_SUBSCRIBED", "PURCHASE_OTHER_ACCOUNT"] {
+            let run = settle(true, OTHER, Some(code));
+            assert!(!run.result.ok, "{code}");
+            assert_eq!(run.verified, 1, "{code}");
+            assert!(run.finished.is_empty(), "{code}");
         }
+    }
+
+    #[test]
+    fn a_restore_finishes_another_accounts_subscription_only_when_it_is_accepted() {
+        let run = settle(true, OTHER, None);
+        assert_eq!(run.verified, 1);
+        assert_eq!(run.finished, ["acknowledge"]);
+        assert_eq!(run.result.error, catalog_text("ko", "billing.purchaseOtherAccount", &[]));
     }
 
     #[test]
