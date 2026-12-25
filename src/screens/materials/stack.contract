@@ -21,10 +21,14 @@ component MaterialsScreens
     onSearch: action
     share: action
     shareError: string
+    pickedFiles: Picked[]
+    pickedSeq: number
+    pickFiles: action
+    clearPicked: action
   view
     column flex=1 min-height=0 display="flex" flex-direction="column"
       if route == "materials"
-        MaterialsHome(scope=scope, active=active, open=open, onSearch=onSearch)
+        MaterialsHome(scope=scope, active=active, open=open, onSearch=onSearch, pickedFiles=pickedFiles, pickedSeq=pickedSeq, clearPicked=clearPicked)
       else if route == "material"
         MaterialSheet(kind=kind, id=id, back=back, open=open, openInTab=openInTab)
       else if route == "docView"
@@ -44,7 +48,7 @@ component MaterialsScreens
       else if route == "linkAdd"
         LinkAddSheet(back=back)
       else if route == "importMenu"
-        ImportSheet(back=back, open=openInTab)
+        ImportSheet(back=back, open=openInTab, pick=pickFiles)
       else if route == "botPick"
         SendBotSheet(kind=kind, id=id, back=back, open=openInTab)
       else

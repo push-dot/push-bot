@@ -6,8 +6,11 @@ component ImportSheet
   props
     back: action
     open: action
+    pick: action
   action pickDoc
     showPicker("material-input")
+  action pickedDoc(files: Picked[])
+    pick(files)
     back()
   action makeBot
     open("/materials/create-bot")
@@ -21,3 +24,4 @@ component ImportSheet
         button press=makeBot testId="import-bot" display="flex" flex-direction="row" align-items="center" min-height=52 padding="0 4px" text-align="left" border-top-width=1 border-top-style="solid" border-top-color="push.line"
           text keepWords(t("materials.import.fromBot")) overflow-wrap="break-word" class=h3 font-weight=400 flex=1
           image "symbol:forward-chevron" font-size="1rem" color="push.t3" aria-hidden=true
+      input type="file" id="material-input" change=pickedDoc display="none" aria-label=t("materials.uploadAria") testId="material-input"
