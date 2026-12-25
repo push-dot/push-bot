@@ -235,7 +235,7 @@ component QuickStartSheet
           if q.segments.length > 1 and (q.docLabel == "" or listOpen) and isList
             row padding=2 class=radiusPill background-color="push.fill" testId="qs-segments"
               for s, n in q.segments key=s
-                button press=setSeg(n) role="tab" aria-selected=(n == seg) testId=`qs-seg-${n}` flex=1 height=32 class=radiusPill background-color=(n == seg ? "push.bg" : "transparent")
+                button press=setSeg(n) role="tab" aria-selected=(n == seg) testId=`qs-seg-${n}` flex=1 height=32 class=radiusPill background-color=(n == seg ? "light-dark(#FFFFFF, #4C5056)" : "transparent")
                   text s class=c1 font-weight=700 color=(n == seg ? "push.t1" : "push.t3")
           if isList and listOpen
             if visible.length == 0 and emptyText != ""

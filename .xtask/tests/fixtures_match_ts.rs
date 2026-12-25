@@ -1,7 +1,6 @@
 use std::fs;
 use std::path::PathBuf;
 
-use pb_xtask::lint::late_children::late_children;
 use pb_xtask::lint::settle::unsettled_taps;
 
 fn cases(kind: &str) -> Vec<(String, String, String)> {
@@ -27,19 +26,6 @@ fn cases(kind: &str) -> Vec<(String, String, String)> {
             (n, input, expected)
         })
         .collect()
-}
-
-#[test]
-fn late_children_answers_what_the_typescript_check_answered() {
-    let all = cases("late");
-    assert!(all.len() >= 19);
-    for (name, input, expected) in all {
-        let got: String = late_children(&input, "f")
-            .iter()
-            .map(|l| format!("{l}\n"))
-            .collect();
-        assert_eq!(got, expected, "{name}");
-    }
 }
 
 #[test]

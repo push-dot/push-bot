@@ -213,6 +213,22 @@ fn a_dismissed_apple_sheet_is_quiet_and_an_apple_failure_says_so() {
 }
 
 #[test]
+fn an_apple_sign_in_the_server_refuses_says_so_and_stores_no_session() {
+    let token = json!({ "authorization": { "id_token": "apple-jwt" } });
+    let mut world = World::new(&[], |_: &Request| {
+        Some(reply(401, json!({ "error": { "code": "UNAUTHENTICATED", "message": "invalid token" } })))
+    });
+    world.native = Box::new(move |_: &Request| {
+        Some(native(
+            json!({ "type": "identity", "id": "", "configURL": APPLE_CONFIG_URL, "isAutoSelected": false, "token": token, "handle": "h" }),
+        ))
+    });
+    assert_eq!(answer(world.run(AppleSignIn::default())), (false, "Apple 로그인에 실패했어요".into()));
+    assert!(!sent_nonce(&world).is_empty());
+    assert_eq!(Sessions::read(&world.store).unwrap(), None);
+}
+
+#[test]
 fn the_body_of_the_exchange_is_the_code_and_verifier_only() {
     let mut world = oauth_world(callback(200, "push://auth/callback?code=c1&state=s1"), session());
     world.run(OAuthSignIn::new(Provider::Google));

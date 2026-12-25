@@ -48,6 +48,7 @@ fn mascot(m: Mascot) -> &'static str {
 
 pub(crate) fn line(l: Line) -> shapes::Line {
     shapes::Line {
+        depth: f64::from(l.depth),
         parts: l
             .parts
             .into_iter()

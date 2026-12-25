@@ -340,3 +340,29 @@ test "with the server's address the new Bot consent's link opens no page inside"
   clock data
   expect tree missing "terms-document"
   expect tree has "consent-title"
+
+test "the delete Bots title wraps at the largest text"
+  locale "en-US"
+  size 320x568
+  prefer root-font-size "53"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "토스 Bot"}, "companies": [{"id": "b1", "name": "토스", "push": false, "mascot": "idle", "unreadDot": false, "line": "서류 마감이 내일이에요", "time": "30분 전", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "idle", "readA11y": "토스 Bot"}, {"id": "b2", "name": "당근", "push": false, "mascot": "work", "unreadDot": false, "line": "공고 읽는 중", "time": "30분 전", "a11y": "토스 Bot", "muted": true, "revision": 1, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "work", "readA11y": "토스 Bot"}], "pollMs": 0, "hasLimit": true, "limitTitle": "Bot을 3개까지 만들 수 있어요", "limitBody": "지금 플랜의 Bot 3개를 모두 쓰고 있어요.", "limitRows": [{"plan": "FREE", "value": "3개", "current": true}, {"plan": "PRO", "value": "10개", "current": false}], "companyNames": ["토스", "당근"], "existing": [{"postingId": "p-old", "botId": "b9"}], "companyCount": "2"}
+  answer source newSearch with {"loaded": true, "failed": false, "isLink": false, "linkStatus": "idle", "link": {"postingId": "", "company": "", "title": "", "meta": "", "line": "", "host": ""}, "rows": [{"postingId": "p1", "company": "토스", "title": "백엔드", "meta": "", "line": "토스 · 백엔드", "host": ""}], "empty": false}
+  answer source createBot with {"ok": false, "code": "BOT_LIMIT", "title": "Bot을 더 만들 수 없어요", "body": "", "botId": ""}
+  answer source deleteBot with {"ok": false, "code": "X", "title": "삭제하지 못했어요", "body": ""}
+  answer source botLimitTitles with {"rows": [{"id": "b1", "title": ""}, {"id": "b2", "title": ""}]}
+  at "/new-bot"
+  clock data
+  clock settle
+  tap "posting-input"
+  type "posting-input" "토스"
+  clock +300
+  clock data
+  tap "posting-p1"
+  tap "new-create"
+  clock data
+  clock settle
+  tap "limit-organize"
+  clock data
+  expect layout "new-title" height >= 150
+  expect layout "new-title" right <= 320

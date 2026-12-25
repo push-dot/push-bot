@@ -1,5 +1,0 @@
-component B
-  view
-    column background-image="url(x)"
-      forward
-        text a

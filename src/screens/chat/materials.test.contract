@@ -35,8 +35,8 @@ test "this chat's materials has its own empty state"
   clock data
   clock settle
   expect tree has "materials-empty"
-  expect text "materials-empty-title" == "아직 이 대화의 자료가 없어요"
-  expect text "materials-empty-body" == "이 대화에서 만든 서류·링크·북마크가 여기 모여요."
+  expect text "materials-empty-title" == "아⁠직 이 대⁠화⁠의 자⁠료⁠가 없⁠어⁠요"
+  expect text "materials-empty-body" == "이 대⁠화⁠에⁠서 만⁠든 서⁠류⁠·⁠링⁠크⁠·⁠북⁠마⁠크⁠가 여⁠기 모⁠여⁠요⁠."
   expect tree missing "materials-empty-action"
 
 test "a failed chat materials read shows the list error and retries"
