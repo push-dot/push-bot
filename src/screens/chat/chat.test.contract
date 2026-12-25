@@ -1062,6 +1062,7 @@ test "a card's 변경 asks 어떤 자료로 바꿀까요?; a listed file, a past
   clock settle
   expect tree has "pick-sheet"
   expect tree has "pick-s4"
+  expect layout "attach-file" bottom <= layout "pick-s4" top
   expect layout "pick-sheet" left >= layout "root" left
   expect layout "pick-sheet" right <= layout "root" right
   expect layout "pick-sheet" centerX == layout "root" centerX within 0.5

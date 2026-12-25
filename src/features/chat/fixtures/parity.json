@@ -2365,6 +2365,7 @@
             "tool": {
               "label": "공고 읽기",
               "status": "진행 중",
+              "state": "",
               "elapsed": "",
               "summary": "공고 읽는 중",
               "line": "공고 읽기"
@@ -2563,6 +2564,7 @@
             "tool": {
               "label": "공고 읽기",
               "status": "완료",
+              "state": "done",
               "elapsed": "3.2초",
               "summary": "공고 읽음",
               "line": "공고 읽음 · 3.2초"
@@ -2761,6 +2763,7 @@
             "tool": {
               "label": "공고 읽기",
               "status": "완료",
+              "state": "done",
               "elapsed": "3.2초",
               "summary": "공고 읽음",
               "line": "공고 읽음 · 3.2초"
@@ -3022,6 +3025,7 @@
             "tool": {
               "label": "공고 읽기",
               "status": "완료",
+              "state": "done",
               "elapsed": "3.2초",
               "summary": "공고 읽음",
               "line": "공고 읽음 · 3.2초"
@@ -3286,6 +3290,7 @@
             "tool": {
               "label": "공고 읽기",
               "status": "완료",
+              "state": "done",
               "elapsed": "3.2초",
               "summary": "공고 읽음",
               "line": "공고 읽음 · 3.2초"

@@ -174,6 +174,7 @@ pub fn row(r: ChatRow) -> shapes::ChatRow {
         tool: r.tool.map(|tool| shapes::ToolRow {
             label: tool.label,
             status: tool.status,
+            state: tool.state.into(),
             elapsed: tool.elapsed,
             summary: tool.summary,
             line: tool.line,

@@ -630,6 +630,7 @@ component ChatScreen
   action takeReturned
     if chat.returned != "" and chat.returnedSeq != returnedSeen
       draft = draft.trim() == "" ? chat.returned : `${chat.returned}\n${draft}`
+      setSelectionRange("composer", -1, -1)
       returnedSeen = chat.returnedSeq
       send returnedNoted = chatReturnedSeen(botId, chat.returnedSeq)
       refresh staged

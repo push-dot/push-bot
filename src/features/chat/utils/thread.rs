@@ -671,6 +671,11 @@ fn row_of(language: &str, item: &ChatItem, ctx: &CardContext) -> Option<ChatRow>
                 tool: Some(ToolRowView {
                     label,
                     status: tool_status_label(language, &tool.status),
+                    state: match run_outcome(&tool.status) {
+                        Some(RunOutcome::Succeeded) => "done",
+                        Some(RunOutcome::Failed | RunOutcome::Cancelled) => "failed",
+                        _ => "",
+                    },
                     elapsed: tool_elapsed(language, tool),
                     summary: tool.summary.clone(),
                     line,

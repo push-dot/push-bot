@@ -310,9 +310,9 @@ component ToolActivityBubble
   view
     row justify-content="flex-start" testId=`row-${row.id}`
       column max-width="88%" padding="11px 15px" box-sizing="border-box" class=radiusLg background-color="push.fill" color=ink animation=bubbleMotion(live) transform-origin="right bottom" testId=`tool-${row.id}`
-        if tool.status == "완료"
+        if tool.state == "done"
           text tool.line class=c1 color=ink opacity=0.6 testId=`tool-line-${row.id}`
-        else if tool.status == "실패" or tool.status == t("chat.tool.cancelled")
+        else if tool.state == "failed"
           row align-items="center" gap=6
             text tool.status class=c1 color=ink opacity=0.6 testId=`tool-status-${row.id}`
             text tool.line class=c1 color=ink opacity=0.6 testId=`tool-line-${row.id}`

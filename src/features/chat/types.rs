@@ -317,6 +317,7 @@ pub struct HandoverView {
 pub struct ToolRowView {
     pub label: String,
     pub status: String,
+    pub state: &'static str,
     pub elapsed: String,
     pub summary: String,
     pub line: String,

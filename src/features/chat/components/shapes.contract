@@ -78,6 +78,7 @@ shape EvidenceDraftView
 shape ToolRow
   label: string
   status: string
+  state: string
   elapsed: string
   summary: string
   line: string

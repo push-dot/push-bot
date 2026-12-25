@@ -108,15 +108,15 @@ component MaterialPickSheet
       else
         scroll flex=1 min-height=0 margin="0 -16px" testId="pick-body"
           column padding="0 0 8px"
+            PickGroupTitle(label=t("chat.pick.elsewhere"), count="")
+            PickNavRow(label=t("chat.pick.fromFile"), go=pickFile, disabled=pending(attached), id="attach-file")
+            text keepWords(t("upload.residentNumberNotice")) overflow-wrap="anywhere" class=c2 color="push.t3" padding="0 20px" testId="attach-file-notice"
+            PickNavRow(label=t("chat.pick.pasteLink"), go=paste, disabled=false, id="pick-paste")
             for s in lists.sections key=s.title
               if s.rows.length > 0
                 PickGroupTitle(label=s.title, count=`${s.rows.length}`)
                 for r in s.rows key=r.id
                   PickToggleRow(r=r, picked=picks.includes(r.id), toggle=toggle(r.id))
-            PickGroupTitle(label=t("chat.pick.elsewhere"), count="")
-            PickNavRow(label=t("chat.pick.fromFile"), go=pickFile, disabled=pending(attached), id="attach-file")
-            text keepWords(t("upload.residentNumberNotice")) overflow-wrap="anywhere" class=c2 color="push.t3" padding="0 20px" testId="attach-file-notice"
-            PickNavRow(label=t("chat.pick.pasteLink"), go=paste, disabled=false, id="pick-paste")
       if scan.running
         row padding="8px 20px" align-items="center" gap=8 testId="attach-scan-progress"
           if scan.total > 0
