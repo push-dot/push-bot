@@ -569,3 +569,22 @@ fn a_sent_copy_with_an_empty_profile_has_no_profile_block() {
         assert!(!sent_page(&mut w).profile, "{profile}");
     }
 }
+
+#[test]
+fn a_read_that_fails_keeps_every_loaded_row_and_says_when_they_were_saved() {
+    let online = Rc::new(Cell::new(true));
+    let flag = online.clone();
+    let mut w = world(move |_, path, _| if flag.get() { pages(path) } else { offline("net") });
+    w.app.user_id = "u1".into();
+    load(&mut w, 1.0);
+    let saved = w.now;
+    more(&mut w, 1.0);
+    online.set(false);
+    w.advance(60_000.0);
+    let line = crate::app::cache::updated_line_in("ko", saved, crate::shared::utils::time::KOREA);
+    let v = load(&mut w, 2.0);
+    assert_eq!((ids(&v), v.updated_at), (vec!["1".to_string(), "3".to_string()], line.clone()));
+    assert_eq!(load(&mut w, 2.0).updated_at, line);
+    online.set(true);
+    assert_eq!(load(&mut w, 3.0).updated_at, "");
+}

@@ -24,6 +24,7 @@ pub struct Feed {
     total: Option<f64>,
     generation: u64,
     list: u64,
+    saved_line: String,
 }
 
 impl Feed {
@@ -34,6 +35,7 @@ impl Feed {
         self.cursor = None;
         self.total = None;
         self.list += 1;
+        self.saved_line.clear();
     }
 
     fn append(&mut self, page: Page) {
@@ -52,7 +54,7 @@ impl Feed {
             has_more: self.cursor.is_some(),
             jobs_app_url: jobs.app,
             jobs_web_url: jobs.web,
-            updated_at: String::new(),
+            updated_at: self.saved_line.clone(),
         }
     }
 }
@@ -136,17 +138,26 @@ impl Load {
         fetch(None)
     }
 
-    fn cached_or(&self, failure: ApiFailure, app: &App, store: &Store) -> Next {
-        if let Some(entry) = self.cache.entry_for(&app.user_id, cache::APPLICATIONS, "").cloned() {
+    fn cached_or(&self, failure: ApiFailure, app: &mut App, store: &Store) -> Next {
+        let entry = self.cache.entry_for(&app.user_id, cache::APPLICATIONS, "").cloned();
+        let zone = app.time_zone(store);
+        let line = entry.as_ref().map(|e| cache::updated_line_in(&app.language, e.saved_at, zone));
+        let language = app.language.clone();
+        let feed = &mut app.library().applications;
+        if !feed.items.is_empty() {
+            feed.epoch = Some(self.epoch);
+            feed.saved_line = line.unwrap_or_default();
+            return answer(feed.view(&language, zone, self.epoch));
+        }
+        if let Some(entry) = entry {
             let mut cached = Feed::default();
             for body in entry.view.as_array().into_iter().flatten() {
                 if let Some(page) = page(body) {
                     cached.append(page);
                 }
             }
-            let zone = app.time_zone(store);
             let mut view = cached.view(&app.language, zone, self.epoch);
-            view.updated_at = cache::updated_line_in(&app.language, entry.saved_at, zone);
+            view.updated_at = line.unwrap_or_default();
             return answer(view);
         }
         Next::Done(Reply::Answer(Err(failure)))
@@ -218,13 +229,13 @@ impl Flow for Load {
             return self.start(&language, zone, feed);
         }
         feed.items.clear();
+        feed.saved_line.clear();
         for page in self.pages.drain(..) {
             feed.append(page);
         }
         feed.list += 1;
         feed.epoch = Some(self.epoch);
-        let mut view = feed.view(&language, zone, self.epoch);
-        view.updated_at = String::new();
+        let view = feed.view(&language, zone, self.epoch);
         let raw = Json::Array(self.raw_pages.clone());
         if let Some(need) = self.cache.save(cache::APPLICATIONS, "", raw, now, app) {
             self.pending = Some(view);

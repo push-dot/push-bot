@@ -25,6 +25,9 @@ shape ApplicationsView
   jobsWebUrl: string
   updatedAt: string
 
+shape ApplicationsPage
+  visibilityState: string
+
 shape Done
   ok: bool
 
@@ -36,6 +39,8 @@ component ApplicationsHome
     withdrawnId: string
     open: action
   state epoch = 1
+  state pulled = false
+  state quiet = false
   state webUrl = ""
   state moreKey = 0
   state large = false
@@ -46,13 +51,18 @@ component ApplicationsHome
   derive loaded = view.epoch > 0
   derive paging = pending(more)
   derive moreFailed = moreKey == epoch and match more { case some(r) => not r.ok, case none => false }
-  derive refreshing = loaded and pending(view)
+  derive refreshing = pulled and loaded and pending(view)
   action reload
+    pulled = true
+    quiet = false
     epoch = epoch + 1
-  task showRefresh when active key=active
+  resource page = exactPage() as shape ApplicationsPage else empty()
+  task reread when active and page.visibilityState == "visible" key=page.visibilityState
     after(1, comeBack)
   action comeBack
-    if loaded
+    if loaded and not pending(view)
+      pulled = false
+      quiet = not (view.updatedAt != "" and not quiet)
       epoch = epoch + 1
   action loadMore
     if loaded and view.hasMore and not paging
@@ -92,7 +102,7 @@ component ApplicationsHome
           row justify-content="space-between" align-items="baseline" padding="16px 20px 4px"
             text t("applications.listTitle") role="heading" aria-level=2 class=h2
             text countText(view.total) class=c1 color="push.t3" font-weight=600 testId="applications-count"
-          if view.updatedAt != ""
+          if view.updatedAt != "" and not quiet
             row padding="0 20px 8px"
               text view.updatedAt class=c1 color="push.t3" testId="applications-updated"
           for r in view.rows key=r.id

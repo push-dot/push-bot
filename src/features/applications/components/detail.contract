@@ -20,6 +20,9 @@ shape ApplicationDetail
   withdrawable: bool
   copy: string
 
+shape DetailPage
+  visibilityState: string
+
 shape WithdrawResult
   ok: bool
   message: string
@@ -47,11 +50,15 @@ component ApplicationDetailScreen
   derive solid = view.solid and not gone
   action reload
     epoch = epoch + 1
-  task showAgain when active key=active
+  resource page = exactPage() as shape DetailPage else empty()
+  task reread when active and page.visibilityState == "visible" key=page.visibilityState
     after(1, comeBack)
   task afterWrite when withdrawSeq > 0 key=withdrawSeq
-    after(1, comeBack)
+    after(1, readAgain)
   action comeBack
+    if loaded and not pending(view)
+      epoch = epoch + 1
+  action readAgain
     if loaded
       epoch = epoch + 1
   action openPosting
