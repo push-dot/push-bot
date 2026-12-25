@@ -1,5 +1,0 @@
-component B
-  view
-    column background-image="linear-gradient(red, blue)"
-      for b in bs key=b.id
-        text b.t

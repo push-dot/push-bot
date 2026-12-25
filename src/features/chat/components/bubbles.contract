@@ -262,20 +262,19 @@ component BotBubble
     row justify-content="flex-start" testId=`row-${row.id}`
       column max-width="88%" align-items="flex-start" gap=4
         for p, pi in botParts(row) key=pi
-          column max-width="100%" padding="11px 15px" box-sizing="border-box" class=radiusLg background-color="push.fill" color=ink animation=bubbleMotion(live) transform-origin="right bottom" aria-label=(pi == 0 ? row.label : "") testId=(pi == 0 ? `bot-${row.id}` : `bot-${row.id}-${pi + 1}`) pointerdown=aimReport(row.messageId) contextmenu=aimReport(row.messageId) contextPopover="bot-report-menu" menuOrder="fixed"
-            column gap=6
-              // exact-accept lower-key-position
-              for b, i in p key=i
-                BotBlockView(block=b, xl=xl, color=ink, muted=ink, linkColor=ink, mutedOpacity=0.6)
-              if pi == botParts(row).length - 1
-                if row.undo != ""
-                  ProfileUndo(changeId=row.undo, state=changeState, busy=undoBusy, undo=undo, ink=ink)
-                if row.sources.length > 0
-                  row flex-wrap="wrap" column-gap=10 row-gap=6 testId=`sources-${row.id}`
-                    text t("chat.bubble.sources") font-size="0.875rem" line-height="1.25rem" color=ink opacity=0.6
-                    for s in row.sources key=s.key
-                      link appearance="none" href=s.path font-size="0.875rem" line-height="1.25rem" color=ink text-decoration-line="underline" testId=`source-${s.key}`
-                        text s.title
+          column max-width="100%" gap=6 padding="11px 15px" box-sizing="border-box" class=radiusLg background-color="push.fill" color=ink animation=bubbleMotion(live) transform-origin="right bottom" aria-label=(pi == 0 ? row.label : "") testId=(pi == 0 ? `bot-${row.id}` : `bot-${row.id}-${pi + 1}`) pointerdown=aimReport(row.messageId) contextmenu=aimReport(row.messageId) contextPopover="bot-report-menu" menuOrder="fixed"
+            // exact-accept lower-key-position
+            for b, i in p key=i
+              BotBlockView(block=b, xl=xl, color=ink, muted=ink, linkColor=ink, mutedOpacity=0.6)
+            if pi == botParts(row).length - 1
+              if row.undo != ""
+                ProfileUndo(changeId=row.undo, state=changeState, busy=undoBusy, undo=undo, ink=ink)
+              if row.sources.length > 0
+                row flex-wrap="wrap" column-gap=10 row-gap=6 testId=`sources-${row.id}`
+                  text t("chat.bubble.sources") font-size="0.875rem" line-height="1.25rem" color=ink opacity=0.6
+                  for s in row.sources key=s.key
+                    link appearance="none" href=s.path font-size="0.875rem" line-height="1.25rem" color=ink text-decoration-line="underline" testId=`source-${s.key}`
+                      text s.title
 
 component NoticeBubble
   props

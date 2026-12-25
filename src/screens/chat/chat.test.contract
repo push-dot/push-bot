@@ -2361,3 +2361,21 @@ test "a cut-off answer keeps its part and sentence and adds only 다시 시도"
   expect text "notice-err-t1:2" == "다시 시도"
   expect text "answer-retry" == "다시 시도"
   expect layout "answer-retry" height >= 44
+
+test "a streamed answer that grows keeps its later part inside the bubble"
+  locale "ko-KR"
+  at "/bots/b1"
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    event {"type": "token", "text": "first part", "seq": 1, "at": "2026-12-03T00:00:01Z", "turn": "j1"}
+    event {"type": "token", "text": "\n- later part", "seq": 2, "at": "2026-12-03T00:00:02Z", "turn": "j1"} after 100
+    event {"type": "done", "operation": null, "seq": 3, "at": "2026-12-03T00:00:03Z", "turn": "j1"} after 2000
+  type "composer" "go"
+  tap "composer-send"
+  clock data
+  expect text "bot-j1:1" == "first part"
+  clock +500
+  clock data
+  clock settle
+  expect text "bot-j1:1" == "first partlater part"
+  expect layout "bot-j1:1" height >= 60
