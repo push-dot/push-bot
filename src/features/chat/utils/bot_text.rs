@@ -15,6 +15,7 @@ pub struct Part {
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Line {
     pub parts: Vec<Part>,
+    pub depth: u8,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -288,6 +289,26 @@ fn italic_at(text: &str, at: usize) -> Option<usize> {
     closes.then_some(close + 2)
 }
 
+pub fn line_depth(line: &str) -> u8 {
+    let columns: usize = line
+        .chars()
+        .map_while(|c| match c {
+            ' ' => Some(1),
+            '\t' => Some(2),
+            _ => None,
+        })
+        .sum();
+    (columns / 2).min(3) as u8
+}
+
+fn bold_italic_at(s: &str) -> Option<usize> {
+    let inner = s.strip_prefix("***")?;
+    let close = inner.find("***")?;
+    let span = &inner[..close];
+    let closes = !span.is_empty() && !span.starts_with(is_js_space) && !span.ends_with(is_js_space) && !span.contains(['*', '\n']);
+    closes.then_some(close + 6)
+}
+
 fn plain_part(text: &str) -> Part {
     Part {
         text: text.into(),
@@ -314,6 +335,16 @@ fn part_at(s: &str, inline_code: bool, autolink: bool) -> Option<(usize, Part)> 
                 },
             ));
         }
+    }
+    if let Some(end) = inline_code.then(|| bold_italic_at(s)).flatten() {
+        return Some((
+            end,
+            Part {
+                bold: true,
+                italic: true,
+                ..plain_part(&s[3..end - 3])
+            },
+        ));
     }
     if let Some(end) = bold_at(s) {
         return Some((
@@ -390,6 +421,7 @@ pub fn parts_of(text: &str) -> Vec<Part> {
 fn line_of_with(text: &str, inline_code: bool, autolink: bool) -> Line {
     Line {
         parts: parts_of_with(text, inline_code, autolink),
+        depth: 0,
     }
 }
 
@@ -476,7 +508,10 @@ fn mark_code_lines(text: &str) -> Vec<(&str, bool)> {
 }
 
 fn raw_line(text: &str) -> Line {
-    Line { parts: vec![plain_part(text)] }
+    Line {
+        parts: vec![plain_part(text)],
+        depth: 0,
+    }
 }
 
 fn split_text(text: &str, inline_code: bool, autolink: bool, fences: bool) -> Vec<Block> {
@@ -563,11 +598,18 @@ fn split_text(text: &str, inline_code: bool, autolink: bool, fences: bool) -> Ve
         }
         let item = list_kind(line);
         let last = blocks.last_mut();
+        let depth = line_depth(line);
+        let item_line = |text| Line {
+            depth,
+            ..line_of_with(text, code, links)
+        };
         match (item, last) {
-            (Some((kind, text, _)), Some(last)) if last.kind == kind => last.lines.push(line_of_with(text, code, links)),
+            (Some((kind, text, _)), Some(last)) if last.kind == kind && (kind != BlockKind::Ordered || last.lines.last().is_some_and(|l| l.depth == depth)) => {
+                last.lines.push(item_line(text))
+            }
             (Some((kind, text, level)), _) => blocks.push(Block {
                 level,
-                lines: vec![line_of_with(text, code, links)],
+                lines: vec![item_line(text)],
                 ..block(kind)
             }),
             (None, _) if js_trim(line).is_empty() => {}
@@ -619,6 +661,7 @@ pub fn keep_line_words(line: &Line) -> Line {
     let kept = keep_parts_whole(&texts);
     Line {
         parts: line.parts.iter().zip(kept).map(|(p, text)| Part { text, ..p.clone() }).collect(),
+        depth: line.depth,
     }
 }
 
@@ -641,7 +684,7 @@ pub fn keep_block_words(block: &Block) -> Block {
 }
 
 pub fn plain_line(text: &str) -> Line {
-    keep_line_words(&Line { parts: vec![plain_part(text)] })
+    keep_line_words(&raw_line(text))
 }
 
 #[cfg(test)]
@@ -742,6 +785,24 @@ mod tests {
         let block = &split_bot_text("[자료 보기](/materials/file/f1) 에서 확인")[0];
         assert_eq!((block.kind, block.route.as_str()), (BlockKind::Link, "/materials/file/f1"));
         assert_eq!(line_text(&block.lines[1]), " 에서 확인");
+    }
+
+    #[test]
+    fn a_list_line_keeps_its_depth_of_two_spaces_or_a_tab_up_to_three() {
+        let blocks = split_bot_text("- a\n  - b\n\t- c\n          - d\n• e\n  • f\n1. g\n  1. h\n2. i");
+        let depths: Vec<Vec<u8>> = blocks.iter().map(|b| b.lines.iter().map(|l| l.depth).collect()).collect();
+        assert_eq!(depths, [vec![0, 1, 1, 3], vec![0, 1], vec![0], vec![1], vec![0]]);
+        assert_eq!(
+            blocks.iter().filter(|b| b.kind == BlockKind::Ordered).map(|b| b.level).collect::<Vec<_>>(),
+            [1, 1, 2]
+        );
+    }
+
+    #[test]
+    fn three_stars_are_bold_and_italic() {
+        let parts = parts_of("***둘 다*** 끝");
+        assert_eq!((parts[0].text.as_str(), parts[0].bold, parts[0].italic), ("둘 다", true, true));
+        assert_eq!(parts[1].text, " 끝");
     }
 
     #[test]

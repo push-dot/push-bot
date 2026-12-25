@@ -1727,6 +1727,34 @@ test "an ordered answer keeps the numbers it was written with"
   expect text "ordered-14-0" == "14."
   expect text "ordered-15-0" == "15."
 
+test "a dash list has its mark and the inner line stands to the right"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "질문", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "- 첫째\n  - 안쪽 목록\n1. 순서", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": {"messageId": "a1", "text": "- 첫째\n  - 안쪽 목록\n1. 순서", "sources": []}}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
+  at "/bots/b1"
+  clock data
+  expect tree has "bot-dot-0-0"
+  expect tree has "bot-dot-1-1"
+  expect layout "bot-dot-1-1" left >= layout "bot-dot-0-0" left + 16
+  expect layout "bot-item-text-1-1" left >= layout "bot-item-text-0-0" left + 16
+  expect text "ordered-1-0" == "1."
+
+test "an inner ordered line stands to the right of the outer one"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "질문", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "1. a\n  5. b", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": {"messageId": "a1", "text": "1. a\n  5. b", "sources": []}}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
+  at "/bots/b1"
+  clock data
+  expect layout "ordered-5-0" left >= layout "ordered-1-0" left + 16
+
+test "a list mark stands beside its line at the largest text"
+  size 320x568
+  locale "ko-KR"
+  prefer root-font-size "53"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "질문", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "- 첫째", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": {"messageId": "a1", "text": "- 첫째", "sources": []}}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
+  at "/bots/b1"
+  clock data
+  expect layout "bot-dot-0-0" top >= layout "bot-item-text-0-0" top
+  expect layout "bot-dot-0-0" bottom <= layout "bot-item-text-0-0" bottom
+
 test "ordered answers keep one, two and three digit numbers at the largest text"
   size 320x568
   locale "ko-KR"
