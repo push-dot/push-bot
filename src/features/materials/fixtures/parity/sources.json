@@ -593,7 +593,7 @@
         "tab": "bookmark",
         "q": "",
         "appUrl": "push://postings",
-        "webUrl": "https://push-fo-web.youngjoon568.workers.dev/postings",
+        "webUrl": "https://push.devcyjoon.tech/jobs",
         "hasMore": false,
         "updatedAt": "",
         "rows": [],
@@ -1053,7 +1053,7 @@
         "title": "토스 · 백엔드 엔지니어",
         "shareName": "토스 · 백엔드 엔지니어",
         "openLabel": "공고로 이동",
-        "openUrl": "https://push-fo-web.youngjoon568.workers.dev/postings/p%201",
+        "openUrl": "https://push.devcyjoon.tech/postings/p%201",
         "openAppUrl": "push://postings/p%201",
         "facts": [
           {
@@ -1760,7 +1760,7 @@
         "deleteBody": "기본 이력서를 서류에서 지워요. 이 서류로 지원한 기록은 남아요.",
         "hasPosting": true,
         "postingApp": "push://postings/p9",
-        "postingWeb": "https://push-fo-web.youngjoon568.workers.dev/postings/p9",
+        "postingWeb": "https://push.devcyjoon.tech/postings/p9",
         "making": true,
         "makeFailed": false,
         "name": "김서준",
