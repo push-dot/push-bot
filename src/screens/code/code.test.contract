@@ -47,8 +47,8 @@ test "a FREE person sees the Pro gate and upgrades from it"
   tap "tab-code"
   clock data
   expect tree has "code-pro-gate"
-  expect text "code-pro-gate-title" == "Code는 Pro 전용이에요"
-  expect text "code-pro-gate-action" == "Pro로 업그레이드"
+  expect text "code-pro-gate-title" == "Code⁠는 Pro 전⁠용⁠이⁠에⁠요"
+  expect text "code-pro-gate-action" == "Pro⁠로 업⁠그⁠레⁠이⁠드"
   expect tree missing "code-empty"
   tap "code-pro-gate-action"
   clock settle
@@ -353,7 +353,7 @@ test "a Code session with no messages shows an empty state"
   tap "code-session-row-s1"
   clock data
   expect tree has "code-session-empty"
-  expect text "code-session-empty-title" == "아직 메시지가 없어요"
+  expect text "code-session-empty-title" == "아⁠직 메⁠시⁠지⁠가 없⁠어⁠요"
 
 test "a new Code session waits for the AI transfer notice and creates once after agreeing"
   locale "ko-KR"
@@ -681,13 +681,15 @@ test "the empty Code tab names the next step and starts a session"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   tap "tab-code"
   clock data
-  expect text "code-empty-title" == "아직 Code 세션이 없어요"
-  expect text "code-empty-body" == "새 세션을 시작하면 여기에 모여요."
+  expect text "code-empty-title" == "아⁠직 Code 세⁠션⁠이 없⁠어⁠요"
+  expect text "code-empty-body" == "새 세⁠션⁠을 시⁠작⁠하⁠면 여⁠기⁠에 모⁠여⁠요⁠."
   tap "code-empty-action"
   clock settle
   expect state nav.tab == "code"
   expect tree has "code-session-new"
   expect tree has "composer"
+  clock settle
+  expect layout "code-empty-title" top == 276 within 4
 
 test "Code home shows progress until the session list arrives"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -3670,3 +3672,18 @@ test "at the largest text the new session title stays in its bar"
   at "/code/new"
   clock data
   expect layout "title-code-session" height <= 30
+
+test "the empty Code tab wraps inside 320 wide at the largest text"
+  size 320x568
+  locale "ko-KR"
+  prefer root-font-size "53"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  tap "tab-code"
+  clock data
+  clock settle
+  expect layout "code-empty-title" left >= 0
+  expect layout "code-empty-title" right <= 320
+  expect layout "code-empty-body" left >= 0
+  expect layout "code-empty-body" right <= 320
+  expect layout "code-empty-action" left >= 0
+  expect layout "code-empty-action" right <= 320

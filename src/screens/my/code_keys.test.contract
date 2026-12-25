@@ -539,3 +539,14 @@ test "at the normal text size the last digits of a saved key stand beside the co
   at "/my/connections/code-keys"
   clock data
   expect layout "code-key-last4-ANTHROPIC" left >= layout "code-key-name-ANTHROPIC" right
+
+test "the not-found page starts on the screen at the largest text"
+  size 320x568
+  locale "ko-KR"
+  prefer root-font-size "53"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "serverCreditsPer30Min": 7, "keys": [], "companies": []}}
+  at "/my/connections/code-keys/xyz"
+  clock data
+  clock settle
+  expect layout "notfound-title" top >= 0
