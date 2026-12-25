@@ -3114,3 +3114,20 @@ test "Code on: the usage page for PRO"
   clock data
   clock settle
   expect tree has "usage-limits"
+
+test "signing out brings every tab back to its first page"
+  locale "ko-KR"
+  at "/my/account"
+  clock settle
+  expect tree has "title-my-account"
+  answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false}
+  clock +6000
+  clock settle
+  clock settle
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  clock +6000
+  clock settle
+  clock settle
+  tap "tab-my"
+  clock settle
+  expect tree missing "title-my-account"

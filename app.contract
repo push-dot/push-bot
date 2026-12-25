@@ -652,6 +652,19 @@ component PushBot
   action resetNavigation
     nav = go(nav, "/")
     organizingNewBot = false
+  state wasSignedIn = false
+  task noteSignIn when access.kind == "admitted" and not wasSignedIn
+    after(1, rememberSignIn)
+  action rememberSignIn
+    wasSignedIn = true
+  task leftAccount when access.kind == "signedOut" and wasSignedIn
+    after(1, clearTabs)
+  action clearTabs
+    wasSignedIn = false
+    let mine = go(select(nav, "my"), "/my")
+    let coded = go(select(mine, "code"), "/code")
+    let kept = go(select(coded, "materials"), "/materials")
+    nav = go(select(kept, "bots"), "/")
   action goHome
     nav = open(nav, "/")
   action pick(name: string)
