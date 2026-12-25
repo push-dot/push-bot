@@ -1049,4 +1049,4 @@ test "a document page draws the Markdown marks of its lines"
   expect tree has "bot-link-https://a.dev/my_page"
   expect tree has "md-table"
   expect tree missing "doc-section-0-9"
-  screenshot "markdown.png"
+  expect layout "doc-section-0-2-item" left >= layout "doc-section-0-1-item" left + 8

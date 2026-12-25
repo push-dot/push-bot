@@ -497,7 +497,7 @@ test "a removed original's row notice is English on an English device"
   locale "en-US"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   fail source bots
-  answer source materials with {"state": "list", "title": "", "body": "", "action": "link", "actionLabel": "", "tab": "all", "q": "", "appUrl": "", "webUrl": "", "hasMore": false, "updatedAt": "", "rows": [{"key": "file:f1", "type": "material", "section": "doc", "count": 0, "countText": "0", "kind": "file", "id": "f1", "title": "resume.txt", "sub": "11/2 · Uploaded", "askTitle": "", "done": "", "notice": "We deleted the original because it contains a resident registration number. Upload a file with the number hidden."}]}
+  answer source materials with {"state": "list", "title": "", "body": "", "action": "link", "actionLabel": "", "tab": "all", "q": "", "appUrl": "", "webUrl": "", "hasMore": false, "updatedAt": "", "rows": [{"key": "file:f1", "type": "material", "section": "doc", "count": 0, "countText": "0", "kind": "file", "id": "f1", "title": "resume.txt", "sub": "11/2 · Uploaded", "askTitle": "", "done": "", "notice": "We deleted the original because it contains a resident registration number. Upload a file with the number hidden.", "more": false}]}
   tap "tab-materials"
   clock +10
   clock data

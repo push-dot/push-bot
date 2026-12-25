@@ -40,7 +40,7 @@ pub fn marked_blocks(text: &str) -> Vec<Block> {
         [] => true,
         [b] if b.kind == BlockKind::Paragraph && b.lines.len() == 1 => {
             let parts = &b.lines[0].parts;
-            parts.iter().all(|p| !p.bold && !p.code && p.route.is_empty())
+            parts.iter().all(|p| !p.bold && !p.italic && !p.code && p.route.is_empty())
         }
         _ => false,
     };

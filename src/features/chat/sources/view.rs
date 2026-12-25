@@ -54,6 +54,7 @@ pub(crate) fn line(l: Line) -> shapes::Line {
             .map(|p| shapes::Part {
                 text: p.text,
                 bold: p.bold,
+                italic: p.italic,
                 route: p.route,
                 mark: f64::from(p.mark),
                 code: p.code,

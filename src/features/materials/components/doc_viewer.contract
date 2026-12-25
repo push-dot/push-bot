@@ -126,6 +126,7 @@ component ProfileSection
 
 shape DocMark
   value: string
+  depth: number
   blocks: Block[]
 
 shape DocMarks
@@ -143,7 +144,7 @@ component DocMarked
     else
       column display="flex" flex-direction="column" gap=4 min-width=0 testId=testId
         for m in found.slice(0, 1) key=m.value
-          column display="flex" flex-direction="column" gap=4
+          column display="flex" flex-direction="column" gap=4 padding-left=(m.depth * 16)
             // exact-accept lower-key-position
             for b, bi in m.blocks key=bi
               if b.kind == "paragraph"
@@ -153,7 +154,7 @@ component DocMarked
               else if b.kind == "list" or b.kind == "bullets" or b.kind == "ordered"
                 // exact-accept lower-key-position
                 for l, i in b.lines key=i
-                  row display="flex" align-items="flex-start" gap=8
+                  row display="flex" align-items="flex-start" gap=8 testId=`${testId}-item`
                     text (b.kind == "ordered" ? `${(b.level > 0 ? b.level : 1) + i}.` : "•") class=b2 color="push.t2" flex-shrink=0
                     column flex=1 min-width=0
                       RichText(line=l, size="b2", weight=400, color="push.t2", linkColor="push.t2", xl=false, opacity=1)

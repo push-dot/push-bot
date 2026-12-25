@@ -63,7 +63,9 @@ pub fn marks(sections: Vec<shapes::DocSection>, careers: Vec<shapes::ProfileCare
     for value in texts {
         let blocks = marked_blocks(&value);
         if !blocks.is_empty() && !items.iter().any(|item| item.value == value) {
+            let spaces = value.len() - value.trim_start_matches(' ').len();
             items.push(shapes::DocMark {
+                depth: (spaces / 2).min(3) as f64,
                 blocks: blocks.into_iter().map(block_shape).collect(),
                 value,
             });

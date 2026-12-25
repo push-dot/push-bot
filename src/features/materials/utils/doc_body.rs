@@ -102,9 +102,60 @@ fn is_inline(n: &Json) -> bool {
     n.get("type").and_then(Json::as_str) == Some("hardBreak") || (n.get("text").is_some_and(Json::is_string) && n.get("content").is_none())
 }
 
-fn push_lines(heading: bool, text: &str, lines: &mut Vec<(bool, String)>) {
-    let text = if heading { text.replace('\n', " ") } else { text.to_string() };
-    lines.push((heading, js_trim(&text).to_string()));
+struct Raw {
+    heading: bool,
+    marker: String,
+    text: String,
+}
+
+fn is_list_line(text: &str) -> bool {
+    let rest = js_trim(text);
+    let digits = rest.len() - rest.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+    let after = if digits > 0 {
+        rest[digits..].strip_prefix(['.', ')'])
+    } else {
+        rest.strip_prefix(['-', '*', '•'])
+    };
+    after.is_some_and(|a| a.starts_with(is_js_space))
+}
+
+fn trimmed_line(line: &str) -> &str {
+    if is_list_line(line) {
+        line.trim_end_matches(is_js_space)
+    } else {
+        js_trim(line)
+    }
+}
+
+fn push_lines(heading: bool, text: &str, lines: &mut Vec<Raw>) {
+    let text = if heading {
+        js_trim(&text.replace('\n', " ")).to_string()
+    } else {
+        trimmed_line(text).to_string()
+    };
+    lines.push(Raw {
+        heading,
+        marker: String::new(),
+        text,
+    });
+}
+
+fn visit_list(node: &Json, ordered: bool, lines: &mut Vec<Raw>) {
+    let start = node["attrs"]["start"].as_u64().unwrap_or(1);
+    for (number, item) in (start..).zip(node["content"].as_array().into_iter().flatten()) {
+        let mut own = vec![];
+        visit(item, &mut own);
+        own.retain(|line: &Raw| !line.text.is_empty());
+        for (at, mut line) in own.into_iter().enumerate() {
+            let lead = match at {
+                0 if ordered => format!("{number}. "),
+                0 => "- ".to_string(),
+                _ => "  ".to_string(),
+            };
+            line.marker.insert_str(0, &lead);
+            lines.push(line);
+        }
+    }
 }
 
 pub fn numbered(texts: impl IntoIterator<Item = String>) -> Vec<DocLine> {
@@ -112,7 +163,7 @@ pub fn numbered(texts: impl IntoIterator<Item = String>) -> Vec<DocLine> {
 }
 
 fn text_lines(text: &str) -> impl Iterator<Item = String> + '_ {
-    text.split('\n').map(js_trim).filter(|line| !line.is_empty()).map(str::to_string)
+    text.split('\n').map(trimmed_line).filter(|line| !line.is_empty()).map(str::to_string)
 }
 
 fn is_truthy(n: &Json) -> bool {
@@ -125,7 +176,7 @@ fn is_truthy(n: &Json) -> bool {
     }
 }
 
-fn visit(node: &Json, lines: &mut Vec<(bool, String)>) {
+fn visit(node: &Json, lines: &mut Vec<Raw>) {
     if !is_truthy(node) {
         return;
     }
@@ -144,6 +195,7 @@ fn visit(node: &Json, lines: &mut Vec<(bool, String)>) {
         }
         Json::Object(_) => match node.get("type").and_then(Json::as_str) {
             Some(kind @ ("heading" | "paragraph")) => push_lines(kind == "heading", &node_text(node), lines),
+            Some(kind @ ("bulletList" | "orderedList")) => visit_list(node, kind == "orderedList", lines),
             _ => {
                 push_lines(false, node.get("text").and_then(Json::as_str).unwrap_or_default(), lines);
                 visit(node.get("content").unwrap_or(&Json::Null), lines);
@@ -261,7 +313,7 @@ pub fn body_of(language: &str, content: &Json, blocks: &[String]) -> DocBody {
     let mut sections: Vec<DocSection> = vec![];
     let mut current = Section::Intro;
     let mut own = 0;
-    for (heading, text) in &lines {
+    for Raw { heading, marker, text } in &lines {
         if *heading {
             current = section_of(text);
             match current {
@@ -274,10 +326,12 @@ pub fn body_of(language: &str, content: &Json, blocks: &[String]) -> DocBody {
             }
             continue;
         }
-        let text = js_trim(without_bullet(text)).to_string();
+        let text = trimmed_line(without_bullet(text));
         if text.is_empty() {
             continue;
         }
+        let kept = matches!(current, Section::Intro | Section::Other);
+        let text = if kept { format!("{marker}{text}") } else { js_trim(text).to_string() };
         if current == Section::Careers {
             if !is_rule(&text) {
                 careers.push(unwrapped(&text).to_string());
@@ -285,6 +339,7 @@ pub fn body_of(language: &str, content: &Json, blocks: &[String]) -> DocBody {
             continue;
         }
         for line in text_lines(&text) {
+            let line = if kept { line } else { js_trim(&line).to_string() };
             if is_rule(&line) && !matches!(current, Section::Intro | Section::Other) {
                 continue;
             }
@@ -301,7 +356,7 @@ pub fn body_of(language: &str, content: &Json, blocks: &[String]) -> DocBody {
             }
         }
     }
-    if lines.iter().all(|(_, text)| text.is_empty()) {
+    if lines.iter().all(|line| line.text.is_empty()) {
         intro = blocks.iter().filter(|b| !b.is_empty()).cloned().collect();
         if !intro.is_empty() {
             open_section(&mut sections, Section::Intro, "");
@@ -350,6 +405,25 @@ mod tests {
 
     fn line(kind: &str, text: &str) -> Json {
         json!({ "type": kind, "content": [{ "type": "text", "text": text }] })
+    }
+
+    #[test]
+    fn real_and_typed_lists_keep_their_marks_and_depth() {
+        let item = |text: &str, inner: Json| json!({ "type": "listItem", "content": [line("paragraph", text), inner] });
+        let ordered = json!({ "type": "orderedList", "attrs": { "start": 3 }, "content": [item("셋째", Json::Null)] });
+        let content = json!({ "type": "doc", "content": [
+            line("heading", "취미"),
+            { "type": "bulletList", "content": [item("첫째", ordered)] },
+            line("paragraph", "  - 둘째"),
+            line("heading", "Skills"),
+            { "type": "bulletList", "content": [item("Go", Json::Null)] },
+        ]});
+        let body = body_of("ko", &content, &[]);
+        assert_eq!(
+            body.sections[0].lines.iter().map(|l| l.text.as_str()).collect::<Vec<_>>(),
+            ["- 첫째", "  3. 셋째", "  - 둘째"]
+        );
+        assert_eq!(body.skills.iter().map(|k| k.text.as_str()).collect::<Vec<_>>(), ["Go"]);
     }
 
     #[test]

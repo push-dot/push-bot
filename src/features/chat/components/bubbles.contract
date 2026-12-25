@@ -44,6 +44,8 @@ component RichText
           text p.text font-family="ui-monospace, monospace" color=(p.mark == 2 ? "push.bg" : color) background-color=markFill(p.mark) border-radius=4
         else if p.route != ""
           text p.text href=p.route color=(p.mark == 2 ? "push.bg" : linkColor) text-decoration-line="underline" background-color=markFill(p.mark) border-radius=4 testId=`bot-link-${p.route}`
+        else if p.italic
+          text p.text font-style="italic" color=(p.mark == 2 ? "push.bg" : color) background-color=markFill(p.mark) border-radius=4
         else if p.bold
           text p.text font-weight=700 color=(p.mark == 2 ? "push.bg" : color) background-color=markFill(p.mark) border-radius=4
         else
@@ -69,6 +71,8 @@ component RichLines
             text p.text font-family="ui-monospace, monospace" color=(p.mark == 2 ? "push.bg" : color) background-color=markFill(p.mark) border-radius=4
           else if p.route != ""
             text p.text href=p.route color=(p.mark == 2 ? "push.bg" : linkColor) text-decoration-line="underline" background-color=markFill(p.mark) border-radius=4 testId=`bot-link-${p.route}`
+          else if p.italic
+            text p.text font-style="italic" color=(p.mark == 2 ? "push.bg" : color) background-color=markFill(p.mark) border-radius=4
           else if p.bold
             text p.text font-weight=700 color=(p.mark == 2 ? "push.bg" : color) background-color=markFill(p.mark) border-radius=4
           else
