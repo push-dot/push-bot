@@ -220,7 +220,7 @@ test "GitHub: an installed account without user authorization asks to authorize"
   answer source githubRepos with {"loaded": true, "connected": true, "items": [], "error": ""}
   clock data
   expect text "code-github-user" == "mona 계⁠정⁠으⁠로 인⁠증⁠됨"
-  expect text "code-github-repos-empty" == "접근할 수 있는 저장소가 없어요."
+  expect text "code-github-repos-empty" == "접⁠근⁠할 수 있⁠는 저⁠장⁠소⁠가 없⁠어⁠요⁠."
 
 test "GitHub: authorize without an installation returns to the install step"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -1238,11 +1238,11 @@ test "an action_pending stream event loads pending action cards"
   expect text "action-pr-act-merge-1" == "PR #241"
   expect text "action-mergeable-act-merge-1" == "머지할 수 있어요"
   expect text "action-checks-act-merge-1" == "체크 3개 통과 · 0개 실패 · 0개 대기"
-  expect text "action-method-act-merge-1" == "squash 머지"
+  expect text "action-method-act-merge-1" == "squash 머⁠지"
   expect text "action-title-act-issue-1" == "로그인 오류를 고쳐요"
-  expect text "action-body-act-issue-1" == "로그인 버튼을 누르면 아무 반응이 없어요."
+  expect text "action-body-act-issue-1" == "로⁠그⁠인 버⁠튼⁠을 누⁠르⁠면 아⁠무 반⁠응⁠이 없⁠어⁠요⁠."
   expect text "action-target-act-comment-1" == "이슈 #13"
-  expect text "action-body-act-comment-1" == "재현 절차를 댓글로 남길게요."
+  expect text "action-body-act-comment-1" == "재⁠현 절⁠차⁠를 댓⁠글⁠로 남⁠길⁠게⁠요⁠."
 
 test "an approval is sent once while it is in flight"
   locale "ko-KR"
@@ -1324,7 +1324,7 @@ test "discarding an action asks for confirmation and shows the note"
   clock data
   clock settle
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions/act-merge-1/discard" method POST has header "Idempotency-Key"
-  expect text "action-discarded-act-merge-1" == "제안을 취소했어요."
+  expect text "action-discarded-act-merge-1" == "제⁠안⁠을 취⁠소⁠했⁠어⁠요⁠."
   expect tree missing "action-approve-act-merge-1"
 
 test "an ACTION_NOT_PENDING approve re-reads the action state"
@@ -1355,7 +1355,7 @@ test "an action GITHUB_NOT_CONNECTED error keeps the buttons"
   tap "action-approve-act-merge-1"
   clock data
   clock settle
-  expect text "action-error-act-merge-1" == "GitHub를 연결해 주세요. Code 홈 위쪽 연결 버튼에서 연결할 수 있어요."
+  expect text "action-error-act-merge-1" == "GitHub⁠를 연⁠결⁠해 주⁠세⁠요⁠. Code 홈 위⁠쪽 연⁠결 버⁠튼⁠에⁠서 연⁠결⁠할 수 있⁠어⁠요⁠."
   expect tree has "action-approve-act-merge-1"
   expect tree has "action-discard-act-merge-1"
 
@@ -1370,7 +1370,7 @@ test "an action PR_NOT_FROM_SESSION error keeps the buttons"
   tap "action-approve-act-merge-1"
   clock data
   clock settle
-  expect text "action-error-act-merge-1" == "이 세션에서 만든 PR만 머지할 수 있어요."
+  expect text "action-error-act-merge-1" == "이 세⁠션⁠에⁠서 만⁠든 PR⁠만 머⁠지⁠할 수 있⁠어⁠요⁠."
   expect tree has "action-approve-act-merge-1"
 
 test "an action PR_NOT_MERGEABLE error keeps the buttons"
@@ -1384,7 +1384,7 @@ test "an action PR_NOT_MERGEABLE error keeps the buttons"
   tap "action-approve-act-merge-1"
   clock data
   clock settle
-  expect text "action-error-act-merge-1" == "지금은 머지할 수 없는 PR이에요."
+  expect text "action-error-act-merge-1" == "지⁠금⁠은 머⁠지⁠할 수 없⁠는 PR⁠이⁠에⁠요⁠."
   expect tree has "action-approve-act-merge-1"
 
 test "an action CHECKS_FAILING error keeps the buttons"
@@ -1398,7 +1398,7 @@ test "an action CHECKS_FAILING error keeps the buttons"
   tap "action-approve-act-merge-1"
   clock data
   clock settle
-  expect text "action-error-act-merge-1" == "체크가 끝나야 머지할 수 있어요."
+  expect text "action-error-act-merge-1" == "체⁠크⁠가 끝⁠나⁠야 머⁠지⁠할 수 있⁠어⁠요⁠."
   expect tree has "action-approve-act-merge-1"
 
 test "an action BRANCH_PROTECTED error keeps the buttons"
@@ -1412,7 +1412,7 @@ test "an action BRANCH_PROTECTED error keeps the buttons"
   tap "action-approve-act-merge-1"
   clock data
   clock settle
-  expect text "action-error-act-merge-1" == "브랜치 보호 설정 때문에 머지할 수 없어요."
+  expect text "action-error-act-merge-1" == "브⁠랜⁠치 보⁠호 설⁠정 때⁠문⁠에 머⁠지⁠할 수 없⁠어⁠요⁠."
   expect tree has "action-approve-act-merge-1"
 
 test "a 502 GITHUB_CALL_FAILED approve shows the Korean failure"
@@ -1427,7 +1427,7 @@ test "a 502 GITHUB_CALL_FAILED approve shows the Korean failure"
   tap "action-approve-act-merge-1"
   clock data
   clock settle
-  expect text "action-failed-act-merge-1" == "GitHub에서 처리하지 못했어요."
+  expect text "action-failed-act-merge-1" == "GitHub⁠에⁠서 처⁠리⁠하⁠지 못⁠했⁠어⁠요⁠."
   expect tree missing "action-approve-act-merge-1"
   expect tree missing "action-discard-act-merge-1"
 
@@ -1440,7 +1440,7 @@ test "a FAILED action ignores the server's English message"
   clock data
   clock settle
   expect tree has "action-card-act-merge-1"
-  expect text "action-failed-act-merge-1" == "GitHub에서 처리하지 못했어요."
+  expect text "action-failed-act-merge-1" == "GitHub⁠에⁠서 처⁠리⁠하⁠지 못⁠했⁠어⁠요⁠."
   expect tree missing "action-approve-act-merge-1"
 
 test "the Code composer shows the attach button left of the model"
@@ -1682,7 +1682,7 @@ test "an action GITHUB_PERMISSION_REQUIRED error keeps the buttons"
   tap "action-approve-act-merge-1"
   clock data
   clock settle
-  expect text "action-error-act-merge-1" == "GitHub 권한이 더 필요해요. Code 홈 위쪽 연결 버튼에서 권한을 다시 허용해 주세요."
+  expect text "action-error-act-merge-1" == "GitHub 권⁠한⁠이 더 필⁠요⁠해⁠요⁠. Code 홈 위⁠쪽 연⁠결 버⁠튼⁠에⁠서 권⁠한⁠을 다⁠시 허⁠용⁠해 주⁠세⁠요⁠."
   expect tree has "action-approve-act-merge-1"
   expect tree has "action-discard-act-merge-1"
 
@@ -1697,7 +1697,7 @@ test "an action GITHUB_REPO_NOT_ALLOWED error keeps the buttons"
   tap "action-approve-act-merge-1"
   clock data
   clock settle
-  expect text "action-error-act-merge-1" == "이 저장소에는 접근 권한이 없어요. GitHub 앱 설정에서 저장소를 허용해 주세요."
+  expect text "action-error-act-merge-1" == "이 저⁠장⁠소⁠에⁠는 접⁠근 권⁠한⁠이 없⁠어⁠요⁠. GitHub 앱 설⁠정⁠에⁠서 저⁠장⁠소⁠를 허⁠용⁠해 주⁠세⁠요⁠."
   expect tree has "action-approve-act-merge-1"
   expect tree has "action-discard-act-merge-1"
 
@@ -1827,7 +1827,7 @@ test "the attach sheet shows the upload notice before the picker"
   at "/code/new/attach"
   clock data
   clock settle
-  expect text "code-attach-notice" == "주민등록번호는 가리고 올려 주세요."
+  expect text "code-attach-notice" == "주⁠민⁠등⁠록⁠번⁠호⁠는 가⁠리⁠고 올⁠려 주⁠세⁠요⁠."
   scroll "code-attach-notice"
   clock settle
   expect layout "code-attach-notice" left >= layout "attach-sheet" left
@@ -2028,7 +2028,7 @@ test "a Code session row deletes from its long-press menu"
   tap "code-row-menu-delete"
   clock settle
   expect open "code-session-delete-dialog"
-  expect text "code-session-delete-body" == "대화와 첨부한 파일이 지워지고 되돌릴 수 없어요. GitHub에 있는 코드는 그대로 있어요."
+  expect text "code-session-delete-body" == "대⁠화⁠와 첨⁠부⁠한 파⁠일⁠이 지⁠워⁠지⁠고 되⁠돌⁠릴 수 없⁠어⁠요⁠. GitHub⁠에 있⁠는 코⁠드⁠는 그⁠대⁠로 있⁠어⁠요⁠."
   tap "code-session-delete-cancel"
   clock settle
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method DELETE times == 0
@@ -2063,7 +2063,7 @@ test "an open running Code session stops and deletes from the header menu"
   tap "code-session-menu-delete"
   clock settle
   expect open "code-session-delete-dialog"
-  expect text "code-session-delete-running" == "진행 중인 작업도 멈춰요."
+  expect text "code-session-delete-running" == "진⁠행 중⁠인 작⁠업⁠도 멈⁠춰⁠요⁠."
   answer source codeSessions with {"loaded": true, "error": "", "items": []}
   tap "code-session-delete-confirm"
   clock data
@@ -2365,7 +2365,7 @@ test "the Code session menu and delete sheet fit 320 by 568 at the largest text"
   expect layout "code-session-delete-cancel" bottom <= 568
   expect layout "code-session-delete-confirm-label" width <= layout "code-session-delete-confirm" width
   expect layout "code-session-delete-cancel-label" width <= layout "code-session-delete-cancel" width
-  expect text "code-session-delete-body" == "대화와 첨부한 파일이 지워지고 되돌릴 수 없어요. GitHub에 있는 코드는 그대로 있어요."
+  expect text "code-session-delete-body" == "대⁠화⁠와 첨⁠부⁠한 파⁠일⁠이 지⁠워⁠지⁠고 되⁠돌⁠릴 수 없⁠어⁠요⁠. GitHub⁠에 있⁠는 코⁠드⁠는 그⁠대⁠로 있⁠어⁠요⁠."
 
 test "going back from a Code session sends no delete"
   locale "ko-KR"

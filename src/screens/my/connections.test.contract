@@ -1316,7 +1316,7 @@ test "the GitHub sheet after a failed read offers only the line and 다시 시�
   clock settle
   tap "connection-github-row"
   clock settle
-  expect text "connection-github-sheet-line" == "불러오지 못했어요"
+  expect text "connection-github-sheet-line" == "불⁠러⁠오⁠지 못⁠했⁠어⁠요"
   expect text "connection-github-sheet-retry" == "다시 시도"
   expect tree missing "connection-github-sheet-connect"
   expect tree missing "connection-github-status"
