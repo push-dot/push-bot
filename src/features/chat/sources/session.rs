@@ -1,3 +1,4 @@
+use crate::app::sent::Kept;
 use crate::shared::utils::text::same_message_text;
 use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 
@@ -26,6 +27,7 @@ pub struct Outgoing {
     pub chips: Option<Vec<String>>,
     pub key: String,
     pub upload_key: String,
+    pub restored: bool,
     pub tapped_at: f64,
     pub known_turns: Option<HashSet<String>>,
 }
@@ -107,6 +109,7 @@ pub struct Session {
     pub sending_tap_at: f64,
     pub accepted: HashSet<String>,
     unseen: Vec<(Option<String>, FailedSend)>,
+    pub restored: bool,
     pub send_diag: Option<SendDiag>,
     pub completed_diags: Vec<SendDiag>,
     pub retrying: bool,
@@ -160,6 +163,7 @@ impl Session {
             sending_tap_at: 0.0,
             accepted: HashSet::new(),
             unseen: vec![],
+            restored: false,
             send_diag: None,
             completed_diags: vec![],
             retrying: false,
@@ -488,6 +492,58 @@ impl Session {
         self.failed_sends.sort_by_key(|failed| local_order(&failed.id));
     }
 
+    pub fn unconfirmed(&self) -> Vec<(String, Kept)> {
+        let known: Vec<String> = self.known_turn_ids().into_iter().collect();
+        let waiting = self.held.iter().chain(&self.consent).chain(&self.pending).chain(&self.inflight);
+        let sending = self.sending.iter().map(|body| (&self.sending_key, body));
+        let failed = self
+            .failed_sends
+            .iter()
+            .chain(self.unseen.iter().map(|(_, sent)| sent))
+            .map(|sent| (&sent.key, &sent.body));
+        waiting
+            .map(|body| (&body.key, body))
+            .chain(sending)
+            .chain(failed)
+            .filter_map(|(key, body)| {
+                let key = if key.is_empty() { &body.key } else { key };
+                (!key.is_empty()).then(|| (key.clone(), kept_of(key, body, &known)))
+            })
+            .collect()
+    }
+
+    pub fn restore(&mut self, entries: Vec<Kept>) {
+        self.restored = true;
+        for kept in entries {
+            if self.unconfirmed().iter().any(|(key, _)| *key == kept.key) {
+                continue;
+            }
+            self.sent += 1;
+            let id = format!("local-{}", self.sent);
+            self.failed_sends.push(FailedSend {
+                id,
+                key: kept.key.clone(),
+                body: Outgoing {
+                    text: kept.text,
+                    attachments: vec![],
+                    intent: kept.body.as_ref().and_then(|body| body.get("intent")?.as_str().map(str::to_string)),
+                    file: None,
+                    scan: None,
+                    chips: None,
+                    key: kept.key,
+                    upload_key: String::new(),
+                    restored: true,
+                    tapped_at: kept.at,
+                    known_turns: Some(kept.known.into_iter().collect()),
+                },
+                retryable: true,
+                needs_consent: false,
+                fresh_key: false,
+                error_rows: vec![],
+            });
+        }
+    }
+
     fn error_ids(&self) -> impl Iterator<Item = &str> {
         self.state.items.iter().filter(|item| matches!(item, ChatItem::Error { .. })).map(ChatItem::id)
     }
@@ -565,7 +621,7 @@ impl Session {
         if self.sending_id == id && self.sending.is_some() {
             self.fail_sending(now, status, error, false);
             if let Some(failed) = self.failed_sends.iter_mut().find(|failed| failed.id == id) {
-                failed.fresh_key = fresh_key;
+                failed.fresh_key = fresh_key && !failed.body.restored;
             }
             return;
         }
@@ -1001,6 +1057,17 @@ impl Sessions {
             .or_else(|| self.by_bot.values_mut().find_map(|s| s.orphans.pop_first()))
     }
 
+    pub fn restored(&self, bot: &str) -> bool {
+        self.by_bot.get(bot).is_some_and(|s| s.restored)
+    }
+
+    pub fn unconfirmed(&self) -> Vec<(String, String, Kept)> {
+        self.by_bot
+            .iter()
+            .flat_map(|(bot, session)| session.unconfirmed().into_iter().map(|(key, kept)| (bot.clone(), key, kept)))
+            .collect()
+    }
+
     pub fn is(&self, bot: &str, epoch: u64) -> bool {
         self.by_bot.get(bot).is_some_and(|s| s.epoch == epoch)
     }
@@ -1014,9 +1081,27 @@ impl Sessions {
         let mut s = Session::fresh(self.epochs, &self.language);
         s.version = version + 1.0;
         s.loaded = true;
+        s.restored = true;
         self.by_bot.insert(bot.into(), s);
         self.of(bot)
     }
+}
+
+fn kept_of(key: &str, body: &Outgoing, known: &[String]) -> Kept {
+    let mut kept = Kept::message(
+        body.tapped_at,
+        &body.text,
+        body.known_turns
+            .as_ref()
+            .map_or_else(|| known.to_vec(), |turns| turns.iter().cloned().collect()),
+    );
+    kept.known.sort();
+    kept.raw = None;
+    kept.key = key.into();
+    kept.body = body.intent.as_ref().map(|intent| json!({ "intent": intent }));
+    kept.at = body.tapped_at;
+    kept.files = body.file.is_some() || !body.attachments.is_empty();
+    kept
 }
 
 fn local_order(id: &str) -> u64 {

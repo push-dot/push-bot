@@ -3,6 +3,7 @@ mod card;
 mod core;
 #[cfg(test)]
 mod gap_tests;
+mod kept;
 mod owned;
 #[cfg(test)]
 mod parity;
@@ -81,6 +82,7 @@ pub struct Chat {
     mentions: Option<Mentionable>,
     reads: u64,
     sessions: session::Sessions,
+    kept: kept::ChatKept,
 }
 
 impl Chat {

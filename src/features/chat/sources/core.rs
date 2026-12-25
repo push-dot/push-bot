@@ -34,7 +34,21 @@ struct Change {
 }
 
 impl ChatFlow for Change {
+    fn again(&mut self, app: &mut App, now: f64) -> Option<crate::app::flow::Next> {
+        let mut again = Change {
+            bot: self.bot.clone(),
+            change: None,
+        };
+        Some(again.run(app, now))
+    }
+
     fn step(&mut self, app: &mut App, _store: &mut Store, now: f64, _got: crate::app::flow::Got) -> crate::app::flow::Next {
+        self.run(app, now)
+    }
+}
+
+impl Change {
+    fn run(&mut self, app: &mut App, now: f64) -> crate::app::flow::Next {
         if let Some(change) = self.change.take() {
             change(app, &self.bot, now);
         }
@@ -88,6 +102,7 @@ pub fn outgoing(app: &mut App, bot: &str, text: &str, quick: Option<(String, Str
         chips: (!staged.is_empty()).then(|| staged.iter().map(|a| a.title.clone()).collect()),
         key: String::new(),
         upload_key: String::new(),
+        restored: false,
         tapped_at: 0.0,
         known_turns: None,
     }
@@ -109,9 +124,11 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
         "chatSend" => {
             let text = text(args, 1);
             let upload_key = upload_key(app, store, &bot);
+            let key = app.auth.key(store);
             now_flow(bot, move |app, bot, at| {
                 let mut body = outgoing(app, bot, &text, None);
                 body.upload_key = upload_key;
+                body.key = key;
                 app.chat().sessions.of(bot).send(body, at);
             })
         }

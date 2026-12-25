@@ -1550,6 +1550,17 @@ mod sent_once {
     }
 
     #[test]
+    fn a_send_claims_the_folder_so_a_later_draft_keeps_the_key() {
+        let s = server();
+        let mut w = world(&s, BTreeMap::new());
+        w.stored.insert(crate::app::drafts::LAST_USER.into(), br#"{"userId":"other"}"#.to_vec());
+        send(&mut w, "new", "hello", "");
+        spawn_code(&mut w, "codeSaveDraft", &[Value::str("new"), Value::str("next")]);
+        w.settle();
+        assert!(w.stored.keys().any(|path| path.ends_with(".send.json")), "{:?}", w.stored.keys());
+    }
+
+    #[test]
     fn another_account_does_not_get_the_kept_key() {
         let s = server();
         let mut w = world(&s, BTreeMap::new());

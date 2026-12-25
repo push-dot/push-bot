@@ -1077,6 +1077,7 @@ impl ChatFlow for QuickStartSend {
                 let upload_key = super::core::upload_key(app, store, &bot);
                 let mut body = super::core::outgoing(app, &bot, &sent.message, Some((sent.intent, sent.document_id)));
                 body.upload_key = upload_key;
+                body.key = app.auth.key(store);
                 let ready_key = format!("{bot}/{key}/{refresh}");
                 app.chat().quick_ready.insert(ready_key, body);
                 answer(shapes::DoneShapes { ok: true })

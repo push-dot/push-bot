@@ -442,6 +442,10 @@ impl Thread {
 }
 
 impl ChatFlow for Thread {
+    fn again(&mut self, app: &mut App, now: f64) -> Option<Next> {
+        Some(Next::Done(view_of(app, &self.bot, now, "")))
+    }
+
     fn bot(&self) -> Option<&str> {
         Some(&self.bot)
     }
@@ -464,6 +468,7 @@ impl ChatFlow for Thread {
                     .and_then(|v| transcript(&v).ok_or_else(|| crate::shared::api::errors::malformed_failure(200)));
                 match read {
                     Ok(page) => {
+                        super::kept::restore(app, &bot);
                         let s = app.chat().sessions.of(&bot);
                         s.opened(page.turns, page.next_cursor, page.live.as_ref(), now);
                         let live = page.live;
@@ -609,7 +614,7 @@ impl ChatFlow for Thread {
                                         s.fail_sending(now, status, error_kind, false);
                                         if let Some(failed) = s.failed_sends.iter_mut().find(|failed| failed.id == *local) {
                                             failed.retryable = retryable;
-                                            failed.fresh_key = fresh_key;
+                                            failed.fresh_key = fresh_key && !failed.body.restored;
                                         }
                                     }
                                 }
@@ -1082,6 +1087,10 @@ impl Resend {
 }
 
 impl ChatFlow for Resend {
+    fn again(&mut self, app: &mut App, now: f64) -> Option<Next> {
+        Some(Next::Done(view_of(app, &self.bot, now, "")))
+    }
+
     fn bot(&self) -> Option<&str> {
         Some(&self.bot)
     }
@@ -1366,6 +1375,10 @@ impl Stop {
 }
 
 impl ChatFlow for Stop {
+    fn again(&mut self, app: &mut App, now: f64) -> Option<Next> {
+        Some(Next::Done(view_of(app, &self.bot, now, "")))
+    }
+
     fn bot(&self) -> Option<&str> {
         Some(&self.bot)
     }
@@ -1426,6 +1439,10 @@ impl Clear {
 }
 
 impl ChatFlow for Clear {
+    fn again(&mut self, app: &mut App, now: f64) -> Option<Next> {
+        Some(Next::Done(view_of(app, &self.bot, now, "")))
+    }
+
     fn bot(&self) -> Option<&str> {
         Some(&self.bot)
     }
@@ -1441,6 +1458,7 @@ impl ChatFlow for Clear {
         match data_of(got) {
             Ok(_) => {
                 let language = app_language(app).to_string();
+                app.chat().kept.forget(&self.bot);
                 Next::Done(answer(app.chat().sessions.cleared(&self.bot).view(&language, now, "")))
             }
             Err(f) => Next::Done(Reply::Answer(Err(f))),

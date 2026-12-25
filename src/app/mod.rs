@@ -11,6 +11,7 @@ mod native_tests;
 #[cfg(test)]
 pub mod parity;
 pub mod runtime;
+pub mod sent;
 pub mod seq;
 pub mod steps;
 #[cfg(test)]

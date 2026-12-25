@@ -116,6 +116,56 @@ fn done(ok: bool) -> Next {
     answer(shapes::Done { ok })
 }
 
+#[derive(Debug)]
+enum ClaimAt {
+    Marker,
+    Cleared,
+    Made,
+    Done,
+}
+
+#[derive(Debug)]
+pub struct Claim {
+    pub user: String,
+    at: ClaimAt,
+}
+
+impl Claim {
+    pub fn new(user: &str) -> (Claim, Need) {
+        let claim = Claim {
+            user: user.into(),
+            at: ClaimAt::Marker,
+        };
+        (claim, read_last_user())
+    }
+
+    pub fn step(&mut self, got: &Got) -> Option<Need> {
+        match self.at {
+            ClaimAt::Marker => {
+                let last = stored_user(got);
+                if last == self.user {
+                    None
+                } else if last.is_empty() {
+                    self.at = ClaimAt::Made;
+                    Some(make_dir())
+                } else {
+                    self.at = ClaimAt::Cleared;
+                    Some(clear())
+                }
+            }
+            ClaimAt::Cleared => {
+                self.at = ClaimAt::Made;
+                Some(make_dir())
+            }
+            ClaimAt::Made => {
+                self.at = ClaimAt::Done;
+                Some(write_last_user(&self.user))
+            }
+            ClaimAt::Done => None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Stage {
     Start,

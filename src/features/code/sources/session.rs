@@ -4,9 +4,9 @@ use exact_runner::{Store, Value};
 use serde_json::{json, Value as Json};
 
 use super::keys;
-use super::sent::{self, Kept};
-use crate::app::drafts::SaveDraft;
+use crate::app::drafts::{Claim, SaveDraft};
 use crate::app::flow::{data_of, Flow, Got, Need, Next, Reply};
+use crate::app::sent::{self, Kept};
 use crate::app::App;
 use crate::features::chat::{block_shape, keep_block_words, split_bot_text, split_user_text, Block, BlockKind, NEEDS_PERSON};
 use crate::features::code::api::{
@@ -970,6 +970,7 @@ enum Step {
 }
 
 enum Keep {
+    Claim(Claim),
     Read,
     Dir(Box<Got>),
     Write,
@@ -1034,8 +1035,9 @@ impl Thread {
         if app.user_id.is_empty() {
             return self.kept_then(app, after);
         }
-        self.at = Step::Keep(Keep::Read, after);
-        Next::Need(sent::read(&app.user_id))
+        let (claim, need) = Claim::new(&app.user_id);
+        self.at = Step::Keep(Keep::Claim(claim), after);
+        Next::Need(need)
     }
 
     fn kept_then(&mut self, app: &mut App, after: After) -> Next {
@@ -1276,6 +1278,16 @@ impl Thread {
                 let id = if slot.view.id.is_empty() { route } else { slot.view.id.clone() };
                 self.load(&id)
             }
+            (Step::Keep(Keep::Claim(mut claim), after), got) => match claim.step(&got) {
+                Some(need) => {
+                    self.at = Step::Keep(Keep::Claim(claim), after);
+                    Next::Need(need)
+                }
+                None => {
+                    self.at = Step::Keep(Keep::Read, after);
+                    Next::Need(sent::read(&app.user_id, sent::CODE))
+                }
+            },
             (Step::Keep(Keep::Read, after), got) => {
                 if matches!(after, After::Create(..)) {
                     let kept = sent::found(&got, &app.user_id, &route);
@@ -1358,7 +1370,7 @@ impl Thread {
             },
             (Step::Loading, got @ Got::Api(Ok(_))) if !app.user_id.is_empty() && !app.code().slot(&route).recalled => {
                 self.at = Step::Recall(Box::new(got));
-                Next::Need(sent::read(&app.user_id))
+                Next::Need(sent::read(&app.user_id, sent::CODE))
             }
             (Step::Loading, Got::Api(result)) => match data_of(Got::Api(result.clone())) {
                 Ok(Some(body)) => {
@@ -1378,7 +1390,14 @@ impl Thread {
                         slot.view.error_reason.clear();
                         slot.view.error_opens_at.clear();
                         slot.view.error_key_source.clear();
-                        if let Some(kept) = slot.kept.clone().filter(|kept| kept.stored_in(&messages)) {
+                        if let Some(kept) = slot.kept.clone().filter(|kept| {
+                            kept.stored_in(
+                                messages
+                                    .iter()
+                                    .filter(|message| message.role == "user")
+                                    .map(|message| (message.id.as_str(), message.body.as_str())),
+                            )
+                        }) {
                             slot.view.taken = kept.text;
                             slot.unsure = false;
                             accept(slot);

@@ -1,9 +1,10 @@
+use std::collections::BTreeMap;
+
 use exact_runner::Store;
 use serde_json::{json, Map, Value as Json};
 
 use crate::app::flow::{Got, Need};
 use crate::app::App;
-use crate::features::code::api::MessageWire;
 use crate::shared::utils::resident_number::mask_resident_numbers;
 use crate::shared::utils::text::{encode_uri_component, same_message_text};
 
@@ -14,6 +15,8 @@ pub struct Kept {
     pub body: Option<Json>,
     pub key: String,
     pub known: Vec<String>,
+    pub at: f64,
+    pub files: bool,
 }
 
 impl Kept {
@@ -32,6 +35,7 @@ impl Kept {
             body: Some(masked),
             key: same.map_or_else(|| app.auth.key(store), |kept| kept.key.clone()),
             known: vec![],
+            ..Kept::default()
         }
     }
 
@@ -44,21 +48,22 @@ impl Kept {
         }
     }
 
-    pub fn stored_in(&self, messages: &[MessageWire]) -> bool {
+    pub fn stored_in<'a>(&self, said: impl IntoIterator<Item = (&'a str, &'a str)>) -> bool {
         let sent = self.raw.as_deref().unwrap_or(&self.text);
-        messages
-            .iter()
-            .any(|message| message.role == "user" && !self.known.contains(&message.id) && same_message_text(&message.body, sent))
+        said.into_iter()
+            .any(|(id, body)| !self.known.iter().any(|known| known == id) && same_message_text(body, sent))
     }
 
     fn to_json(&self) -> Json {
-        json!({ "text": self.text, "body": self.body, "key": self.key, "known": self.known })
+        json!({ "text": self.text, "body": self.body, "key": self.key, "known": self.known, "at": self.at, "files": self.files })
     }
 
     fn from_json(value: &Json) -> Option<Kept> {
         Some(Kept {
             text: value.get("text")?.as_str()?.into(),
             raw: None,
+            at: value.get("at").and_then(Json::as_f64).unwrap_or_default(),
+            files: value.get("files").and_then(Json::as_bool).unwrap_or_default(),
             body: value.get("body").filter(|body| !body.is_null()).cloned(),
             key: value.get("key")?.as_str()?.into(),
             known: value
@@ -71,12 +76,15 @@ impl Kept {
     }
 }
 
-fn path(user: &str) -> String {
-    format!("{}/{}.send.json", crate::app::drafts::DIR, encode_uri_component(user))
+pub const CODE: &str = "send";
+pub const CHAT: &str = "chat";
+
+fn path(user: &str, owner: &str) -> String {
+    format!("{}/{}.{owner}.json", crate::app::drafts::DIR, encode_uri_component(user))
 }
 
-pub fn read(user: &str) -> Need {
-    Need::Storage("fs.readFile", json!({ "path": path(user) }))
+pub fn read(user: &str, owner: &str) -> Need {
+    Need::Storage("fs.readFile", json!({ "path": path(user, owner) }))
 }
 
 pub fn make_dir() -> Need {
@@ -97,6 +105,23 @@ fn file_of(got: &Got, user: &str) -> Map<String, Json> {
         .unwrap_or_default()
 }
 
+pub fn all(got: &Got, user: &str) -> BTreeMap<String, Kept> {
+    file_of(got, user)
+        .iter()
+        .filter_map(|(route, value)| Some((route.clone(), Kept::from_json(value)?)))
+        .collect()
+}
+
+pub fn write_all(user: &str, owner: &str, entries: &BTreeMap<String, Kept>) -> Need {
+    let sends: Map<String, Json> = entries.iter().map(|(route, kept)| (route.clone(), kept.to_json())).collect();
+    put(user, owner, sends)
+}
+
+fn put(user: &str, owner: &str, sends: Map<String, Json>) -> Need {
+    let text = json!({ "userId": user, "sends": sends }).to_string();
+    Need::Storage("fs.atomicWriteFile", json!({ "path": path(user, owner), "text": text }))
+}
+
 pub fn found(got: &Got, user: &str, route: &str) -> Option<Kept> {
     file_of(got, user).get(route).and_then(Kept::from_json)
 }
@@ -107,6 +132,5 @@ pub fn write(got: &Got, user: &str, route: &str, kept: Option<&Kept>) -> Need {
         Some(kept) => sends.insert(route.into(), kept.to_json()),
         None => sends.remove(route),
     };
-    let text = json!({ "userId": user, "sends": sends }).to_string();
-    Need::Storage("fs.atomicWriteFile", json!({ "path": path(user), "text": text }))
+    put(user, CODE, sends)
 }
