@@ -1577,5 +1577,6 @@
   "codeKeys.session.agree": "동의하기",
   "codeKeys.session.toCredits": "Push 크레딧으로 계속하기",
   "codeKeys.session.toOwn": "내 API 키로 계속하기",
-  "codeKeys.publish.noCard": "내 API 키를 쓴 세션에서는 경력 카드가 생기지 않아요."
+  "codeKeys.publish.noCard": "내 API 키를 쓴 세션에서는 경력 카드가 생기지 않아요.",
+  "codeKeys.usage.title": "내 API 키로 쓴 Code"
 }

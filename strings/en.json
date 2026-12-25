@@ -1576,5 +1576,6 @@
   "codeKeys.session.agree": "Agree",
   "codeKeys.session.toCredits": "Continue with Push credits",
   "codeKeys.session.toOwn": "Continue with your API key",
-  "codeKeys.publish.noCard": "Sessions that used your API key do not create a career card."
+  "codeKeys.publish.noCard": "Sessions that used your API key do not create a career card.",
+  "codeKeys.usage.title": "Code with your API key"
 }

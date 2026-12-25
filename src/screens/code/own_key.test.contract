@@ -6,7 +6,7 @@ answer source meBilling with {"loaded": true, "plan": "PRO", "hasUsage": true, "
 answer source getDetails with []
 answer source codeSessions with {"loaded": true, "error": "", "items": []}
 answer source codeConsents with {"off": false}
-answer source codeLimits with {"limits": [], "blocked": null, "purchasedCredits": 0, "retryMs": 0, "otherSideFree": false}
+answer source codeLimits with {"limits": [], "blocked": null, "purchasedCredits": 0, "retryMs": 0, "otherSideFree": false, "ownLimits": []}
 answer source githubIntegration with {"loaded": true, "enabled": true, "connected": false, "accountLogin": "", "userAuthorized": false, "userLogin": "", "error": ""}
 answer source mePlans with {"loaded": true, "header": "Push 업그레이드하기", "plan": "FREE", "open": true, "footer": "upgrade", "noticeTitle": "", "noticeBody": "", "manageUrl": "", "subscriptionTerms": ["PRO와 ULTRA는 1개월 구독이에요."], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}, "cards": [{"key": "ULTRA", "priceText": "₩149,000 / 1개월", "priceUnavailable": false, "badge": "추천", "current": false, "buyable": true, "itemId": "push.bot.ultra.monthly", "features": ["PRO의 4배 사용량", "역량 보완 프로젝트 무제한"], "modelNote": "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요", "modelNoteAfter": 1}, {"key": "PRO", "priceText": "₩44,000 / 1개월", "priceUnavailable": false, "badge": "", "current": false, "buyable": true, "itemId": "push.bot.pro.monthly", "features": ["FREE의 15배 사용량"], "modelNote": "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요", "modelNoteAfter": 1}, {"key": "FREE", "priceText": "무료", "priceUnavailable": false, "badge": "지금 쓰는 중", "current": true, "buyable": false, "itemId": "", "features": ["기본 사용량"], "modelNote": "", "modelNoteAfter": -1}]}
 answer source codeFlag with {"known": true, "enabled": true}
@@ -282,7 +282,7 @@ test "the limit of the own key blocks the own key and not Push credits"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "model": "openai/gpt-6-luna", "keySource": "OWN_KEY", "messages": [], "events": []}}
-  answer source codeLimits with {"limits": [], "blocked": {"limit": "WEEK", "reason": "USED", "opensAt": "2099-01-01T00:00:00Z", "keySource": "OWN_KEY", "text": "막혔어요"}, "purchasedCredits": 0, "retryMs": 0, "otherSideFree": true}
+  answer source codeLimits with {"limits": [], "blocked": {"limit": "WEEK", "reason": "USED", "opensAt": "2099-01-01T00:00:00Z", "keySource": "OWN_KEY", "text": "막혔어요"}, "purchasedCredits": 0, "retryMs": 0, "otherSideFree": true, "ownLimits": []}
   answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 200
     event {"type": "done", "seq": 1, "at": "2026-12-13T00:00:00Z"}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "keys": [{"company": "OPENAI", "last4": "0000", "savedAt": "2026-01-01T00:00:00Z", "status": "OK"}], "companies": [{"company": "OPENAI", "models": ["openai/gpt-6-luna"], "defaultModel": "openai/gpt-6-luna", "consentRequired": false, "consentVersion": "1.0"}]}}
@@ -302,7 +302,7 @@ test "at the limit of Push credits a saved key can be chosen by tap"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "model": "openai/gpt-6-luna", "keySource": "CREDITS", "messages": [], "events": []}}
-  answer source codeLimits with {"limits": [], "blocked": {"limit": "WEEK", "reason": "USED", "opensAt": "2099-01-01T00:00:00Z", "keySource": "CREDITS", "text": "막혔어요"}, "purchasedCredits": 0, "retryMs": 0, "otherSideFree": true}
+  answer source codeLimits with {"limits": [], "blocked": {"limit": "WEEK", "reason": "USED", "opensAt": "2099-01-01T00:00:00Z", "keySource": "CREDITS", "text": "막혔어요"}, "purchasedCredits": 0, "retryMs": 0, "otherSideFree": true, "ownLimits": []}
   answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 200
     event {"type": "done", "seq": 1, "at": "2026-12-13T00:00:00Z"}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "keys": [{"company": "OPENAI", "last4": "0000", "savedAt": "2026-01-01T00:00:00Z", "status": "OK"}], "companies": [{"company": "OPENAI", "models": ["openai/gpt-6-luna"], "defaultModel": "openai/gpt-6-luna", "consentRequired": false, "consentVersion": "1.0"}]}}
@@ -318,7 +318,7 @@ test "at the limit of Push credits a saved key can be chosen by tap"
   expect tree has "composer-own-key"
   expect sent codeSend times == 0
 
-test "after a rate limit the message goes back into the input and nothing is sent"
+test "after a rate limit one tap sends the text again on the same key"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
@@ -334,10 +334,30 @@ test "after a rate limit the message goes back into the input and nothing is sen
   tap "code-key-retry"
   clock settle
   clock data
+  expect sent codeSend times == 1
+  expect sent codeSend.1 == "이어서"
+  expect sent codeSend.7 == ""
+
+test "after a rate limit a message with files goes back into the input and nothing is sent"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "model": "openai/gpt-6-luna", "keySource": "OWN_KEY", "messages": [{"id": "m1", "role": "user", "body": "이어서", "attachments": [{"id": "a1", "name": "a.png", "kind": "IMAGE", "sizeBytes": 10, "mediaType": "image/png"}]}], "events": [{"seq": 1, "kind": "error", "payload": {"type": "error", "code": "CODE_KEY_RATE_LIMITED", "message": "server", "details": {"company": "OPENAI"}}}]}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 200
+    event {"type": "done", "seq": 1, "at": "2026-12-13T00:00:00Z"}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "keys": [{"company": "OPENAI", "last4": "0000", "savedAt": "2026-01-01T00:00:00Z", "status": "OK"}], "companies": [{"company": "OPENAI", "models": ["openai/gpt-6-luna"], "defaultModel": "openai/gpt-6-luna", "consentRequired": false, "consentVersion": "1.0"}]}}
+  at "/code/s1"
+  clock data
+  clock settle
+  tap "composer"
+  clock settle
+  tap "code-key-retry"
+  clock settle
+  clock data
   expect text "composer" == "이어서"
   expect sent codeSend times == 0
 
-test "what was typed meanwhile stays in the input after the retry"
+test "what was typed meanwhile stays in the input while the retry sends"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
@@ -357,6 +377,7 @@ test "what was typed meanwhile stays in the input after the retry"
   clock settle
   clock data
   expect text "composer" == "새 글"
+  expect sent codeSend.1 == "이어서"
 
 test "a gone key does not bring an answered message back"
   locale "ko-KR"
@@ -381,7 +402,7 @@ test "with both sides used up the limit offers neither"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "model": "openai/gpt-6-luna", "keySource": "OWN_KEY", "messages": [], "events": []}}
-  answer source codeLimits with {"limits": [], "blocked": {"limit": "WEEK", "reason": "USED", "opensAt": "2099-01-01T00:00:00Z", "keySource": "OWN_KEY", "text": "막혔어요"}, "purchasedCredits": 0, "retryMs": 0, "otherSideFree": false}
+  answer source codeLimits with {"limits": [], "blocked": {"limit": "WEEK", "reason": "USED", "opensAt": "2099-01-01T00:00:00Z", "keySource": "OWN_KEY", "text": "막혔어요"}, "purchasedCredits": 0, "retryMs": 0, "otherSideFree": false, "ownLimits": []}
   answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 200
     event {"type": "done", "seq": 1, "at": "2026-12-13T00:00:00Z"}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "keys": [{"company": "OPENAI", "last4": "0000", "savedAt": "2026-01-01T00:00:00Z", "status": "OK"}], "companies": [{"company": "OPENAI", "models": ["openai/gpt-6-luna"], "defaultModel": "openai/gpt-6-luna", "consentRequired": false, "consentVersion": "1.0"}]}}

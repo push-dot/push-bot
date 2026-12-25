@@ -10,7 +10,7 @@ answer source access with {"kind": "admitted", "step": "", "inviteFailed": false
 answer source meBilling with {"loaded": true, "plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "1월 5일에 다시 채워져요.", "topupText": "", "open": true, "bots": [], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
 answer source codeSessions with {"loaded": true, "error": "", "items": []}
 answer source codeConsents with {"off": false}
-answer source codeLimits with {"limits": [], "blocked": null, "purchasedCredits": 0, "retryMs": 0, "otherSideFree": false}
+answer source codeLimits with {"limits": [], "blocked": null, "purchasedCredits": 0, "retryMs": 0, "otherSideFree": false, "ownLimits": []}
 answer source getDetails with []
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/publish" method GET with 404 {"error": {"code": "NO_PUBLISH", "message": "none"}}
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions" method GET with 200 {"data": []}
@@ -19,7 +19,7 @@ answer source codeFlag with {"known": true, "enabled": true}
 
 test "a USED five-hour block puts text 5 where the composer stands"
   locale "ko-KR"
-  answer source codeLimits with {"limits": [], "blocked": {"limit": "FIVE_HOURS", "reason": "USED", "opensAt": "2026-01-01T11:20:00Z", "keySource": "CREDITS", "text": "5시간 한도를 다 썼어요. 오후 8:20에 다시 쓸 수 있어요."}, "purchasedCredits": 0, "retryMs": 0, "otherSideFree": false}
+  answer source codeLimits with {"limits": [], "blocked": {"limit": "FIVE_HOURS", "reason": "USED", "opensAt": "2026-01-01T11:20:00Z", "keySource": "CREDITS", "text": "5시간 한도를 다 썼어요. 오후 8:20에 다시 쓸 수 있어요."}, "purchasedCredits": 0, "retryMs": 0, "otherSideFree": false, "ownLimits": []}
   tap "tab-code"
   clock data
   tap "new-code-session"
@@ -29,19 +29,19 @@ test "a USED five-hour block puts text 5 where the composer stands"
 
 test "a USED week block puts text 6 and an unknown limit puts text 9"
   locale "ko-KR"
-  answer source codeLimits with {"limits": [], "blocked": {"limit": "WEEK", "reason": "USED", "opensAt": "2026-01-01T11:20:00Z", "keySource": "CREDITS", "text": "주간 한도를 다 썼어요. 오후 8:20에 다시 쓸 수 있어요."}, "purchasedCredits": 0, "retryMs": 0, "otherSideFree": false}
+  answer source codeLimits with {"limits": [], "blocked": {"limit": "WEEK", "reason": "USED", "opensAt": "2026-01-01T11:20:00Z", "keySource": "CREDITS", "text": "주간 한도를 다 썼어요. 오후 8:20에 다시 쓸 수 있어요."}, "purchasedCredits": 0, "retryMs": 0, "otherSideFree": false, "ownLimits": []}
   tap "tab-code"
   clock data
   tap "new-code-session"
   clock settle
   expect text "code-limit-blocked-text" == "주간 한도를 다 썼어요. 오후 8:20에 다시 쓸 수 있어요."
-  answer source codeLimits with {"limits": [], "blocked": {"limit": "MONTH", "reason": "USED", "opensAt": "2026-01-01T11:20:00Z", "keySource": "CREDITS", "text": "Code를 쓸 수 있는 만큼 다 썼어요. 한도가 다시 채워지면 이어서 할 수 있어요."}, "purchasedCredits": 0, "retryMs": 0, "otherSideFree": false}
+  answer source codeLimits with {"limits": [], "blocked": {"limit": "MONTH", "reason": "USED", "opensAt": "2026-01-01T11:20:00Z", "keySource": "CREDITS", "text": "Code를 쓸 수 있는 만큼 다 썼어요. 한도가 다시 채워지면 이어서 할 수 있어요."}, "purchasedCredits": 0, "retryMs": 0, "otherSideFree": false, "ownLimits": []}
   clock data
   expect text "code-limit-blocked-text" == "Code를 쓸 수 있는 만큼 다 썼어요. 한도가 다시 채워지면 이어서 할 수 있어요."
 
 test "a RUNNING block keeps the input"
   locale "ko-KR"
-  answer source codeLimits with {"limits": [], "blocked": {"limit": "WEEK", "reason": "RUNNING", "opensAt": "", "keySource": "CREDITS", "text": "다른 Code 작업이 끝나면 다시 보내 주세요."}, "purchasedCredits": 0, "retryMs": 0, "otherSideFree": false}
+  answer source codeLimits with {"limits": [], "blocked": {"limit": "WEEK", "reason": "RUNNING", "opensAt": "", "keySource": "CREDITS", "text": "다른 Code 작업이 끝나면 다시 보내 주세요."}, "purchasedCredits": 0, "retryMs": 0, "otherSideFree": false, "ownLimits": []}
   tap "tab-code"
   clock data
   tap "new-code-session"
@@ -57,18 +57,18 @@ test "the typed draft returns when the input comes back"
   clock settle
   type "composer" "hello"
   expect text "composer" == "hello"
-  answer source codeLimits with {"limits": [], "blocked": {"limit": "FIVE_HOURS", "reason": "USED", "opensAt": "2026-01-01T11:20:00Z", "keySource": "CREDITS", "text": "5시간 한도를 다 썼어요. 오후 8:20에 다시 쓸 수 있어요."}, "purchasedCredits": 0, "retryMs": 0, "otherSideFree": false}
+  answer source codeLimits with {"limits": [], "blocked": {"limit": "FIVE_HOURS", "reason": "USED", "opensAt": "2026-01-01T11:20:00Z", "keySource": "CREDITS", "text": "5시간 한도를 다 썼어요. 오후 8:20에 다시 쓸 수 있어요."}, "purchasedCredits": 0, "retryMs": 0, "otherSideFree": false, "ownLimits": []}
   clock data
   expect tree missing "composer"
   expect text "code-limit-blocked-text" == "5시간 한도를 다 썼어요. 오후 8:20에 다시 쓸 수 있어요."
-  answer source codeLimits with {"limits": [], "blocked": null, "purchasedCredits": 0, "retryMs": 0, "otherSideFree": false}
+  answer source codeLimits with {"limits": [], "blocked": null, "purchasedCredits": 0, "retryMs": 0, "otherSideFree": false, "ownLimits": []}
   clock data
   expect tree has "composer"
   expect text "composer" == "hello"
 
 test "a running run keeps its stop button and the sentence comes when it ends"
   locale "ko-KR"
-  answer source codeLimits with {"limits": [], "blocked": {"limit": "FIVE_HOURS", "reason": "USED", "opensAt": "2026-01-01T11:20:00Z", "keySource": "CREDITS", "text": "5시간 한도를 다 썼어요. 오후 8:20에 다시 쓸 수 있어요."}, "purchasedCredits": 0, "retryMs": 0, "otherSideFree": false}
+  answer source codeLimits with {"limits": [], "blocked": {"limit": "FIVE_HOURS", "reason": "USED", "opensAt": "2026-01-01T11:20:00Z", "keySource": "CREDITS", "text": "5시간 한도를 다 썼어요. 오후 8:20에 다시 쓸 수 있어요."}, "purchasedCredits": 0, "retryMs": 0, "otherSideFree": false, "ownLimits": []}
   answer source codeThread with {"loaded": true, "stopping": false, "id": "new", "title": "새 세션", "status": "running", "deleted": false, "error": "", "errorCode": "", "errorAttachment": "", "errorLimit": "", "errorReason": "", "errorOpensAt": "", "errorKeySource": "", "running": true, "note": "", "purchasedCredits": false, "lines": [], "live": "", "liveBlocks": [], "liveParagraphs": [], "seq": 0, "sent": 0, "version": 1, "link": "", "delayMs": 0, "planGate": false, "modelRejected": false, "model": "", "publish": {"id": "", "status": "", "repo": "", "branch": "", "baseBranch": "", "commitSha": "", "title": "", "summary": "", "summaryLines": [], "files": [], "totals": {"files": 0, "added": 0, "removed": 0}, "diff": "", "diffTruncated": false, "pullRequest": {"number": 0, "url": ""}, "publishedAs": "", "error": {"code": "", "message": ""}, "createdAt": "", "publishedAt": ""}, "hasPublish": false, "publishError": "", "actions": [], "userInk": "", "botInk": "", "chipInk": ""}
   tap "tab-code"
   clock data
@@ -84,7 +84,7 @@ test "a running run keeps its stop button and the sentence comes when it ends"
 
 test "blocked null at 100 percent keeps the input and shows the purchased credits line"
   locale "ko-KR"
-  answer source codeLimits with {"limits": [{"limit": "FIVE_HOURS", "percent": 100, "label": "5시간 한도 100% 사용", "resetText": "2시간 뒤 다시 채워져요", "started": true, "endsAt": "2026-01-01T02:00:00Z"}], "blocked": null, "purchasedCredits": 6000, "retryMs": 0, "otherSideFree": false}
+  answer source codeLimits with {"limits": [{"limit": "FIVE_HOURS", "percent": 100, "label": "5시간 한도 100% 사용", "resetText": "2시간 뒤 다시 채워져요", "started": true, "endsAt": "2026-01-01T02:00:00Z"}], "blocked": null, "purchasedCredits": 6000, "retryMs": 0, "otherSideFree": false, "ownLimits": []}
   answer source codeThread with {"loaded": true, "stopping": false, "id": "new", "title": "새 세션", "status": "idle", "deleted": false, "error": "", "errorCode": "", "errorAttachment": "", "errorLimit": "", "errorReason": "", "errorOpensAt": "", "errorKeySource": "", "running": false, "note": "", "purchasedCredits": true, "lines": [], "live": "", "liveBlocks": [], "liveParagraphs": [], "seq": 0, "sent": 0, "version": 1, "link": "", "delayMs": 0, "planGate": false, "modelRejected": false, "model": "", "publish": {"id": "", "status": "", "repo": "", "branch": "", "baseBranch": "", "commitSha": "", "title": "", "summary": "", "summaryLines": [], "files": [], "totals": {"files": 0, "added": 0, "removed": 0}, "diff": "", "diffTruncated": false, "pullRequest": {"number": 0, "url": ""}, "publishedAs": "", "error": {"code": "", "message": ""}, "createdAt": "", "publishedAt": ""}, "hasPublish": false, "publishError": "", "actions": [], "userInk": "", "botInk": "", "chipInk": ""}
   tap "tab-code"
   clock data
@@ -150,7 +150,7 @@ test "a live run on purchased credits shows text 8 once"
   expect text "code-purchased" == "구매한 크레딧으로 이어서 쓰고 있어요."
 test "English blocked and purchased credit texts"
   locale "en-US"
-  answer source codeLimits with {"limits": [], "blocked": {"limit": "FIVE_HOURS", "reason": "USED", "opensAt": "2026-01-01T11:20:00Z", "keySource": "CREDITS", "text": "You've reached your 5-hour limit. You can use Code again at 8:20 PM."}, "purchasedCredits": 6000, "retryMs": 0, "otherSideFree": false}
+  answer source codeLimits with {"limits": [], "blocked": {"limit": "FIVE_HOURS", "reason": "USED", "opensAt": "2026-01-01T11:20:00Z", "keySource": "CREDITS", "text": "You've reached your 5-hour limit. You can use Code again at 8:20 PM."}, "purchasedCredits": 6000, "retryMs": 0, "otherSideFree": false, "ownLimits": []}
   answer source codeThread with {"loaded": true, "stopping": false, "id": "new", "title": "New session", "status": "idle", "deleted": false, "error": "", "errorCode": "", "errorAttachment": "", "errorLimit": "", "errorReason": "", "errorOpensAt": "", "errorKeySource": "", "running": false, "note": "", "purchasedCredits": true, "lines": [], "live": "", "liveBlocks": [], "liveParagraphs": [], "seq": 0, "sent": 0, "version": 1, "link": "", "delayMs": 0, "planGate": false, "modelRejected": false, "model": "", "publish": {"id": "", "status": "", "repo": "", "branch": "", "baseBranch": "", "commitSha": "", "title": "", "summary": "", "summaryLines": [], "files": [], "totals": {"files": 0, "added": 0, "removed": 0}, "diff": "", "diffTruncated": false, "pullRequest": {"number": 0, "url": ""}, "publishedAs": "", "error": {"code": "", "message": ""}, "createdAt": "", "publishedAt": ""}, "hasPublish": false, "publishError": "", "actions": [], "userInk": "", "botInk": "", "chipInk": ""}
   tap "tab-code"
   clock data

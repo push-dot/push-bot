@@ -1,5 +1,5 @@
 fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
-answer source codeLimits with {"limits": [], "blocked": null, "purchasedCredits": 0, "retryMs": 0, "otherSideFree": false}
+answer source codeLimits with {"limits": [], "blocked": null, "purchasedCredits": 0, "retryMs": 0, "otherSideFree": false, "ownLimits": []}
 answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
 answer source pushRegister with {"token": "ExponentPushToken[aa]"}
 answer source subscribePush with {"apple": {"deviceToken": "aa", "appId": "app.push.bot", "installationId": "i1"}, "android": null}

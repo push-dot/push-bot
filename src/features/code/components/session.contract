@@ -251,6 +251,7 @@ component CodeSession
   derive payingCompany = cost == "ANTHROPIC" or cost == "OPENAI" ? cost : ownCompany
   derive askedFailed = (isKeyRefusal(view.errorCode) and view.errorCode != "CODE_KEY_CALL_LIMIT") or view.errorCode == "CODE_LIMIT_REACHED"
   derive keyErrorHidden = cost == "CREDITS" and (view.errorCode.startsWith("CODE_KEY_") or (isKeyRefusal(view.errorCode) and sessionCost != "CREDITS"))
+  derive askedHadFiles = match first(sortBy(view.lines.filter(l => l.role == "user"), (l, i) => i, "desc")) { case some(l) => l.attachments.length > 0, case none => false }
   state termsDue = false
   derive savedCompany = match first(savedKeys(keys).filter(r => r.company == payingCompany).concat(savedKeys(keys))) { case some(r) => r.company, case none => "" }
   derive keyGone = cost != "CREDITS" and cost != "OWN" and current(keys) and not failed(keys) and keys.rows.filter(r => r.company == cost and r.saved).length == 0
@@ -430,6 +431,16 @@ component CodeSession
   action keepAsked
     if askedFailed
       putBack(lastAsked)
+  action askAgain
+    if askedHadFiles
+      keepAsked()
+    else if not view.running and not pending(sent) and lastAsked != ""
+      let noFiles = attached.filter(a => false)
+      termsDue = true
+      sentDraft = lastAsked
+      sentIds = noFiles.map(a => a.id)
+      sentFiles = noFiles
+      send sent = codeSend(sessionId, lastAsked, modelId(offered, model), noFiles.map(a => a.id), noFiles.map(a => a.name), noFiles.map(a => a.kind), noFiles.map(a => a.size), keySourceArg(pickedCost))
   action toCredits
     pickCost(sessionId, "CREDITS")
     keepAsked()
@@ -672,7 +683,7 @@ component CodeSession
           column gap=8 padding="0 16px 4px" testId="code-key-refusal"
             if not isKeyRefusal(view.errorCode)
               text keepWords(t("codeKeys.session.deleted")) class=c1 color="push.red" role="alert" testId="code-key-gone" overflow-wrap="anywhere"
-            CodeKeyActions(code=refusedCode, change=changeKey, add=addKey, retry=keepAsked, agree=agreeKey, toCredits=toCredits)
+            CodeKeyActions(code=refusedCode, change=changeKey, add=addKey, retry=askAgain, agree=agreeKey, toCredits=toCredits)
         if reconnectShown and view.link == "resume"
           row role="status" aria-live="polite" margin="0 16px 7px" align-items="center" gap=10 padding="10px 10px 10px 14px" border-radius=18 background-color="push.bg2" testId="code-reconnect"
             text t("chat.reconnecting") class=c1 font-size="0.875rem" line-height="1.25rem" color="push.t1" flex=1 min-width=0

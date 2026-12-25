@@ -363,6 +363,12 @@ fn code_limits_value(language: &str, zone: crate::shared::utils::time::Zone, now
     let blocked = chosen.as_ref().map(|blocked| block_shape(language, now, zone, blocked));
     Ok(shapes::CodeLimits {
         limits: wire.limits.iter().map(|row| row_shape(language, now, zone, row)).collect(),
+        own_limits: wire
+            .own_key
+            .iter()
+            .flat_map(|own| &own.limits)
+            .map(|row| row_shape(language, now, zone, row))
+            .collect(),
         blocked,
         purchased_credits: wire.purchased_micro_credits,
         retry_ms: retry_ms(&chosen, now, zone),

@@ -19,3 +19,4 @@ shape CodeLimits
   purchasedCredits: number
   retryMs: number
   otherSideFree: bool
+  ownLimits: CodeLimitRow[]
