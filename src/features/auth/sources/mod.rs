@@ -71,7 +71,7 @@ fn subscription(value: Option<&Value>) -> Json {
         return Json::Null;
     };
     json!({
-        "apple": s.apple.map(|a| json!({ "deviceToken": a.device_token, "appId": a.app_id, "installationId": a.installation_id })),
+        "apple": s.apple.map(|a| json!({ "deviceToken": a.device_token, "appId": a.app_id, "installationId": a.installation_id, "environment": a.environment })),
         "android": s.android.map(|a| json!({ "token": a.token, "appId": a.app_id, "installationId": a.installation_id })),
     })
 }

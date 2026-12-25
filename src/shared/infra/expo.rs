@@ -21,6 +21,17 @@ fn device_id(installation: &str) -> String {
     format!("{}-{}-{}-{}-{}", &hex[..8], &hex[8..12], &hex[12..16], &hex[16..20], &hex[20..])
 }
 
+fn phone_environment_over_build_setting(device: &Value, stated: bool) -> Result<bool, String> {
+    match device.get("environment") {
+        None | Some(Value::Null) => Ok(stated),
+        Some(read) if read == "development" => Ok(true),
+        Some(read) if read == "production" => Ok(false),
+        Some(read) => Err(format!(
+            "subscription.apple.environment must be \"development\", \"production\" or null, not {read}"
+        )),
+    }
+}
+
 fn text<'a>(value: &'a Value, name: &str) -> &'a str {
     value.get(name).and_then(Value::as_str).unwrap_or_default()
 }
@@ -31,7 +42,13 @@ pub fn request(subscription: &Value, expo: &Expo) -> Result<Request, String> {
         .get("android")
         .filter(|a| !text(a, "token").is_empty() && !text(a, "installationId").is_empty());
     let (kind, platform, token, device, development) = match (apple, android) {
-        (Some(a), _) => ("apns", "Apple", text(a, "deviceToken"), a, expo.development),
+        (Some(a), _) => (
+            "apns",
+            "Apple",
+            text(a, "deviceToken"),
+            a,
+            phone_environment_over_build_setting(a, expo.development)?,
+        ),
         (None, Some(a)) => ("fcm", "Android", text(a, "token"), a, false),
         (None, None) => return Err("Expo push needs an APNs device token, or an Android FCM token and installationId".into()),
     };
