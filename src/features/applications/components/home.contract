@@ -75,7 +75,7 @@ component ApplicationsHome
       if not loaded and failed(view)
         column flex=1 align-items="center" justify-content="center" gap=8 padding="0 40px" testId="applications-error"
           text keepWords(t("applications.loadFailed")) overflow-wrap="anywhere" class=b1 color="push.t2" text-align="center"
-          button press=reload buttonStyle="bordered" testId="applications-retry"
+          button press=reload min-height=44 buttonStyle="bordered" testId="applications-retry"
             text t("common.retry")
       else if not loaded
         column role="progressbar" aria-label=t("common.loading") testId="applications-loading"

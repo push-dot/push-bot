@@ -75,7 +75,7 @@ component ApplicationSentScreen
       if not loaded and failed(view)
         column flex=1 align-items="center" justify-content="center" gap=8 padding="0 40px" testId="sent-error"
           text keepWords(t("common.loadFailed")) overflow-wrap="anywhere" class=b1 color="push.t2" text-align="center"
-          button press=reload buttonStyle="bordered" testId="sent-retry"
+          button press=reload min-height=44 buttonStyle="bordered" testId="sent-retry"
             text keepWords(t("common.retry"))
       else if not loaded
         column role="progressbar" aria-label=t("common.loading") gap=8 padding="16px 20px" testId="sent-loading"

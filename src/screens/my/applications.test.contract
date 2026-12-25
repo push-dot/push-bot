@@ -50,6 +50,7 @@ test "a failed first load says so and offers a retry"
   clock data
   expect tree has "applications-error"
   expect text "applications-retry" == "다시 시도"
+  expect layout "applications-retry" height >= 44
   tap "applications-retry"
   clock data
   expect tree has "applications-error"
@@ -292,6 +293,7 @@ test "a page that cannot be read offers a retry"
   clock data
   expect tree has "application-error"
   expect text "application-retry" == "다⁠시 시⁠도"
+  expect layout "application-retry" height >= 44
 
 test "an application notification opens its page"
   locale "ko-KR"
@@ -313,6 +315,9 @@ test "a kept copy adds its row to the page and the row opens what was sent"
   at "/my/applications/a1"
   clock data
   expect text "application-sent" == "회⁠사⁠에 보⁠낸 서⁠류"
+  expect layout "application-posting" height >= 44
+  expect layout "application-sent" height >= 44
+  expect layout "application-withdraw" height >= 44
   tap "application-sent"
   clock data
   clock settle
@@ -335,6 +340,7 @@ test "a copy that cannot be read leaves a retry in the place of its row"
   clock data
   expect tree has "application-sent-failed"
   expect text "application-sent-retry" == "다⁠시 시⁠도"
+  expect layout "application-sent-retry" height >= 44
   expect tree missing "application-sent"
 
 test "a sent page that cannot be read offers a retry"
@@ -345,6 +351,7 @@ test "a sent page that cannot be read offers a retry"
   clock data
   expect tree has "sent-error"
   expect text "sent-retry" == "다⁠시 시⁠도"
+  expect layout "sent-retry" height >= 44
 
 test "a file that cannot be opened says so below the files and keeps the page"
   locale "ko-KR"

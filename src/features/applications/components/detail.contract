@@ -75,7 +75,7 @@ component ApplicationDetailScreen
       if not loaded and failed(view)
         column flex=1 align-items="center" justify-content="center" gap=8 padding="0 40px" testId="application-error"
           text keepWords(t("common.loadFailed")) overflow-wrap="anywhere" class=b1 color="push.t2" text-align="center"
-          button press=reload buttonStyle="bordered" testId="application-retry"
+          button press=reload min-height=44 buttonStyle="bordered" testId="application-retry"
             text keepWords(t("common.retry"))
       else if not loaded
         column role="progressbar" aria-label=t("common.loading") gap=8 padding="16px 20px" testId="application-loading"
@@ -98,18 +98,18 @@ component ApplicationDetailScreen
                 text badge class=c2 font-weight=700 color=(solid ? "push.bg" : "push.t2") testId="application-stage"
               text view.date class=c1 color="push.t3" testId="application-date"
             if view.appUrl != "" or view.sourceUrl != ""
-              button press=openPosting buttonStyle="bordered" testId="application-posting"
+              button press=openPosting min-height=44 buttonStyle="bordered" testId="application-posting"
                 text keepWords(t("materials.viewPosting"))
             if view.copy == "kept"
-              button press=openCopy buttonStyle="bordered" testId="application-sent"
+              button press=openCopy min-height=44 buttonStyle="bordered" testId="application-sent"
                 text keepWords(t("applications.sent.title"))
             else if view.copy == "failed"
               column align-items="center" gap=8 role="alert" testId="application-sent-failed"
                 text keepWords(t("common.loadFailed")) overflow-wrap="anywhere" class=c1 color="push.t3"
-                button press=reload buttonStyle="bordered" testId="application-sent-retry"
+                button press=reload min-height=44 buttonStyle="bordered" testId="application-sent-retry"
                   text keepWords(t("common.retry"))
             if view.withdrawable and not gone
-              button press=ask destructive=true disabled=busy buttonStyle="bordered" testId="application-withdraw"
+              button press=ask destructive=true disabled=busy min-height=44 buttonStyle="bordered" testId="application-withdraw"
                 text keepWords(t("applications.withdraw.button"))
       dialog id=`withdraw-${applicationId}` role="alertdialog" aria-label=t("applications.withdraw.confirmTitle")
         text t("applications.withdraw.confirmBody")
