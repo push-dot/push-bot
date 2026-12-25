@@ -1,1 +1,2 @@
 use ApplicationsHome from "./components/home.contract"
+use ApplicationDetailScreen, WithdrawResult from "./components/detail.contract"

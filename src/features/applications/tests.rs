@@ -330,3 +330,113 @@ fn a_cache_older_than_seven_days_or_from_another_version_is_not_used() {
     online_again.set(false);
     assert_eq!(fails(&mut w, "applications", &[n(1.0)]).kind, ErrorKind::Network);
 }
+
+fn one(stage: &str, sent: Option<bool>) -> exact_runner::Outcome {
+    let mut body = app("a1", stage, APPLIED);
+    body["revision"] = json!(4);
+    body["postingId"] = json!("post-1");
+    if let Some(sent) = sent {
+        body["sentToCompany"] = json!(sent);
+    }
+    reply(200, json!({ "data": body }))
+}
+
+fn detail(w: &mut World) -> shapes::ApplicationDetail {
+    ask(w, "application", &[exact_runner::Value::str("a1"), n(0.0)])
+}
+
+#[test]
+fn the_page_reads_one_application_with_its_date_badge_revision_and_posting_links() {
+    let mut w = world(|_, _, _| one("APPLIED", Some(true)));
+    let d = detail(&mut w);
+    assert_eq!(w.paths(), ["GET /applications/a1"]);
+    assert_eq!(
+        (
+            d.company.as_str(),
+            d.title.as_str(),
+            d.badge.as_str(),
+            d.date.as_str(),
+            d.revision,
+            d.app_url.as_str()
+        ),
+        ("푸시", "공고 a1", "지원함", "10월 14일", 4.0, "push://postings/post-1")
+    );
+    assert!(d.sent && d.withdrawable);
+}
+
+#[test]
+fn only_an_application_sent_through_push_and_not_final_can_be_withdrawn() {
+    for (stage, sent, can) in [
+        ("APPLIED", Some(true), true),
+        ("SCREENING", Some(true), true),
+        ("INTERVIEW", Some(true), true),
+        ("OFFER", Some(true), true),
+        ("ACCEPTED", Some(true), false),
+        ("REJECTED", Some(true), false),
+        ("WITHDRAWN", Some(true), false),
+        ("APPLIED", Some(false), false),
+        ("APPLIED", None, false),
+    ] {
+        let mut w = world(move |_, _, _| one(stage, sent));
+        let d = detail(&mut w);
+        assert_eq!((d.withdrawable, d.sent), (can, sent == Some(true)), "{stage} {sent:?}");
+    }
+}
+
+#[test]
+fn a_page_that_cannot_be_read_fails() {
+    let mut w = world(|_, _, _| error(404, "NOT_FOUND"));
+    assert_eq!(fails(&mut w, "application", &[exact_runner::Value::str("a1"), n(0.0)]).status, 404);
+}
+
+fn withdraw(w: &mut World) -> shapes::WithdrawResult {
+    ask(
+        w,
+        "withdrawApplication",
+        &[exact_runner::Value::str("a1"), n(4.0), exact_runner::Value::str("APPLIED")],
+    )
+}
+
+const DONE: &str = "지원을 취소했어요.";
+const FAILED: &str = "지원을 취소하지 못했어요. 잠시 후 다시 시도해 주세요.";
+const CHANGED: &str = "그사이 전형 단계가 바뀌었어요. 확인하고 다시 시도해 주세요.";
+
+#[test]
+fn withdrawing_patches_once_with_the_revision_that_was_read() {
+    let sent = Rc::new(RefCell::new(Json::Null));
+    let seen = sent.clone();
+    let mut w = world(move |_, _, body| {
+        *seen.borrow_mut() = body.clone();
+        one("WITHDRAWN", Some(true))
+    });
+    let r = withdraw(&mut w);
+    assert_eq!((r.ok, r.message.as_str()), (true, DONE));
+    assert_eq!(w.paths(), ["PATCH /applications/a1"]);
+    assert_eq!(*sent.borrow(), json!({ "expectedRevision": 4, "stage": "WITHDRAWN" }));
+}
+
+#[test]
+fn a_conflict_reads_again_and_never_patches_twice() {
+    for code in ["REVISION_CONFLICT", "INVALID_TRANSITION"] {
+        for (stage, ok, message) in [("WITHDRAWN", true, DONE), ("INTERVIEW", false, CHANGED), ("APPLIED", false, FAILED)] {
+            let mut w = world(move |method, _, _| if method == "PATCH" { error(409, code) } else { one(stage, Some(true)) });
+            let r = withdraw(&mut w);
+            assert_eq!((r.ok, r.message.as_str()), (ok, message), "{code} {stage}");
+            assert_eq!(w.paths(), ["PATCH /applications/a1", "GET /applications/a1"]);
+        }
+    }
+}
+
+#[test]
+fn a_withdrawal_that_fails_says_so_in_one_sentence() {
+    let mut w = world(|_, _, _| error(500, "INTERNAL"));
+    assert_eq!(withdraw(&mut w).message, FAILED);
+    assert_eq!(w.calls.len(), 1);
+
+    let mut w = world(|method, _, _| error(if method == "PATCH" { 409 } else { 500 }, "REVISION_CONFLICT"));
+    let r = withdraw(&mut w);
+    assert_eq!((r.ok, r.message.as_str()), (false, FAILED));
+
+    let mut w = world(|_, _, _| offline("offline"));
+    assert_eq!(withdraw(&mut w).message, FAILED);
+}

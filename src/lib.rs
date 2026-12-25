@@ -158,6 +158,8 @@ pub const RUST_SOURCES: &[&str] = &[
     "archiveCareerEvidence",
     "applications",
     "moreApplications",
+    "application",
+    "withdrawApplication",
     "saveFile",
     "previewFile",
     "dropPreview",

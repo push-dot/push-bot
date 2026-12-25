@@ -1,14 +1,15 @@
 use exact_runner::{Store, Value};
 use serde_json::Value as Json;
 
-use super::api::{fetch, page, page_from, raw_page_from, Page};
+use super::api::{application_detail, detail, fetch, page, page_from, raw_page_from, withdraw, Detail, Page};
 use crate::app::cache::{self, CacheRead};
-use crate::app::flow::{Flow, Got, Next, Reply};
+use crate::app::flow::{data_of, Flow, Got, Next, Reply};
 use crate::app::App;
-use crate::features::applications::{posting_id_of, row_of_in, Application};
+use crate::features::applications::{month_day_in, posting_id_of, row_of_in, Application, ApplicationStage};
 use crate::shapes::{self, ContractValue};
-use crate::shared::api::errors::{is_aborted, ApiFailure, ErrorKind};
+use crate::shared::api::errors::{is_aborted, malformed_failure, ApiFailure, ErrorKind};
 use crate::shared::infra::secret::Sessions;
+use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::links::{jobs_links, posting_links};
 
 #[derive(Debug, Default)]
@@ -52,14 +53,17 @@ impl Feed {
     }
 }
 
-fn item(language: &str, a: &Application) -> shapes::ApplicationItem {
+fn links_of(a: &Application) -> (String, String) {
     let posting_id = posting_id_of(a);
-    let (app_url, web_url) = if posting_id.is_empty() {
-        (String::new(), String::new())
-    } else {
-        let links = posting_links(&posting_id);
-        (links.app, links.web)
-    };
+    if posting_id.is_empty() {
+        return (String::new(), String::new());
+    }
+    let links = posting_links(&posting_id);
+    (links.app, links.web)
+}
+
+fn item(language: &str, a: &Application) -> shapes::ApplicationItem {
+    let (app_url, web_url) = links_of(a);
     let row = row_of_in(language, a);
     shapes::ApplicationItem {
         id: row.id,
@@ -74,6 +78,10 @@ fn item(language: &str, a: &Application) -> shapes::ApplicationItem {
         app_url,
         web_url,
     }
+}
+
+fn text(args: &[Value], at: usize) -> String {
+    args.get(at).and_then(Value::as_str).unwrap_or_default().to_string()
 }
 
 fn answer(v: impl ContractValue) -> Next {
@@ -253,13 +261,103 @@ impl Flow for More {
     }
 }
 
-pub const SOURCES: [&str; 2] = ["applications", "moreApplications"];
+fn page_of_one(language: &str, d: Detail) -> shapes::ApplicationDetail {
+    let a = &d.application;
+    let (app_url, web_url) = links_of(a);
+    let row = row_of_in(language, a);
+    let closed = matches!(a.stage, ApplicationStage::Accepted | ApplicationStage::Rejected | ApplicationStage::Withdrawn);
+    shapes::ApplicationDetail {
+        id: row.id,
+        company: a.company.clone(),
+        title: row.title,
+        initial: row.initial,
+        brand: row.brand,
+        badge: row.badge,
+        solid: row.solid,
+        date: month_day_in(language, Some(a.applied_at.as_deref().unwrap_or(&a.created_at))),
+        stage: d.stage,
+        revision: d.revision,
+        source_url: row.source_url,
+        app_url,
+        web_url,
+        sent: d.sent,
+        withdrawable: d.sent && !closed,
+    }
+}
+
+fn read_one(got: Got) -> Result<Detail, ApiFailure> {
+    data_of(got)?.as_ref().and_then(application_detail).ok_or_else(|| malformed_failure(200))
+}
+
+pub struct One {
+    id: String,
+}
+
+impl Flow for One {
+    fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
+        if got == Got::Start {
+            return detail(&self.id);
+        }
+        match read_one(got) {
+            Ok(d) => answer(page_of_one(&app.language, d)),
+            Err(failure) => Next::Done(Reply::Answer(Err(failure))),
+        }
+    }
+}
+
+pub struct Withdraw {
+    id: String,
+    revision: f64,
+    stage: String,
+    reading: bool,
+}
+
+fn told(app: &App, ok: bool, key: &str) -> Next {
+    answer(shapes::WithdrawResult {
+        ok,
+        message: catalog_text(&app.language, key, &[]),
+    })
+}
+
+impl Flow for Withdraw {
+    fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
+        const DONE: &str = "applications.withdraw.done";
+        const FAILED: &str = "applications.withdraw.failed";
+        if got == Got::Start {
+            return withdraw(&self.id, self.revision);
+        }
+        if self.reading {
+            return match read_one(got) {
+                Ok(d) if d.application.stage == ApplicationStage::Withdrawn => told(app, true, DONE),
+                Ok(d) if d.stage != self.stage => told(app, false, "applications.withdraw.stageChanged"),
+                _ => told(app, false, FAILED),
+            };
+        }
+        match data_of(got) {
+            Ok(_) => told(app, true, DONE),
+            Err(f) if matches!(f.code.as_str(), "REVISION_CONFLICT" | "INVALID_TRANSITION") => {
+                self.reading = true;
+                detail(&self.id)
+            }
+            Err(_) => told(app, false, FAILED),
+        }
+    }
+}
+
+pub const SOURCES: [&str; 4] = ["applications", "moreApplications", "application", "withdrawApplication"];
 
 pub fn flow(source: &str, args: &[Value]) -> Option<Box<dyn Flow>> {
     let epoch = args.first().and_then(Value::as_number).unwrap_or_default();
     Some(match source {
         "applications" => Box::new(Load::new(epoch)),
         "moreApplications" => Box::new(More::new(epoch)),
+        "application" => Box::new(One { id: text(args, 0) }),
+        "withdrawApplication" => Box::new(Withdraw {
+            id: text(args, 0),
+            revision: args.get(1).and_then(Value::as_number).unwrap_or_default(),
+            stage: text(args, 2),
+            reading: false,
+        }),
         _ => return None,
     })
 }

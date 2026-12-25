@@ -108,12 +108,17 @@ test "a row made from a pasted job takes presses when the list gave its original
   expect enabled "application-a1"
   expect enabled "application-a2"
 
-test "a row with no posting and no original link is disabled from the first showing"
+test "a row with no posting and no original link still opens its page"
+  locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source applications with {"epoch": 1, "updatedAt": "", "total": 1, "hasMore": false, "jobsAppUrl": "push://jobs", "jobsWebUrl": "https://push-fo-web.youngjoon568.workers.dev/jobs", "rows": [{"id": "a2", "sourceUrl": "", "initial": "푸", "brand": "#1F3A8A", "title": "공고 a2", "meta": "푸시 · 10월 14일", "badge": "지원함", "solid": false, "label": "푸시 공고 a2 지원함", "appUrl": "", "webUrl": ""}]}
   at "/my/applications"
   clock data
-  expect disabled "application-a2"
+  expect enabled "application-a2"
+  tap "application-a2"
+  clock data
+  clock settle
+  expect text "title-application" == "지원 상세"
 
 test "the applications empty state uses the English catalog on an English device"
   locale "en-US"
@@ -165,3 +170,136 @@ test "at the normal size, an applied posting title grows with the text"
   clock settle
   expect layout "application-title-a1" height <= 24
   expect layout "application-badge-a1" left >= layout "application-title-a1" right
+
+test "a row opens the application page with its company, stage and date"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source applications with {"epoch": 1, "updatedAt": "", "total": 1, "hasMore": false, "jobsAppUrl": "push://jobs", "jobsWebUrl": "https://example.com/jobs", "rows": [{"id": "a1", "sourceUrl": "", "initial": "푸", "brand": "#1F3A8A", "title": "백엔드 엔지니어", "meta": "푸시 · 10월 14일", "badge": "지원함", "solid": false, "label": "푸시 백엔드 엔지니어 지원함", "appUrl": "push://postings/p1", "webUrl": "https://example.com/p1"}]}
+  answer source application with {"id": "a1", "company": "푸시", "title": "백엔드 엔지니어", "initial": "푸", "brand": "#1F3A8A", "badge": "지원함", "solid": false, "date": "10월 14일", "stage": "APPLIED", "revision": 4, "sourceUrl": "", "appUrl": "push://postings/p1", "webUrl": "https://example.com/p1", "sent": true, "withdrawable": true}
+  at "/my/applications"
+  clock data
+  tap "application-a1"
+  clock data
+  clock settle
+  expect text "title-application" == "지원 상세"
+  expect text "application-company" == "푸⁠시"
+  expect text "application-title" == "백⁠엔⁠드 엔⁠지⁠니⁠어"
+  expect text "application-stage" == "지원함"
+  expect text "application-date" == "10월 14일"
+  expect text "application-posting" == "공⁠고 보⁠기"
+  expect text "application-withdraw" == "지⁠원 취⁠소⁠하⁠기"
+
+test "an application that was not sent through Push has no withdraw button"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source applications with {"epoch": 1, "updatedAt": "", "total": 1, "hasMore": false, "jobsAppUrl": "push://jobs", "jobsWebUrl": "https://example.com/jobs", "rows": [{"id": "a1", "sourceUrl": "", "initial": "푸", "brand": "#1F3A8A", "title": "백엔드 엔지니어", "meta": "푸시 · 10월 14일", "badge": "지원함", "solid": false, "label": "푸시 백엔드 엔지니어 지원함", "appUrl": "push://postings/p1", "webUrl": "https://example.com/p1"}]}
+  answer source application with {"id": "a1", "company": "푸시", "title": "백엔드 엔지니어", "initial": "푸", "brand": "#1F3A8A", "badge": "지원함", "solid": false, "date": "10월 14일", "stage": "APPLIED", "revision": 4, "sourceUrl": "", "appUrl": "push://postings/p1", "webUrl": "https://example.com/p1", "sent": false, "withdrawable": false}
+  at "/my/applications"
+  clock data
+  tap "application-a1"
+  clock data
+  clock settle
+  expect tree has "application-posting"
+  expect tree missing "application-withdraw"
+
+test "keeping the application sends nothing"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source applications with {"epoch": 1, "updatedAt": "", "total": 1, "hasMore": false, "jobsAppUrl": "push://jobs", "jobsWebUrl": "https://example.com/jobs", "rows": [{"id": "a1", "sourceUrl": "", "initial": "푸", "brand": "#1F3A8A", "title": "백엔드 엔지니어", "meta": "푸시 · 10월 14일", "badge": "지원함", "solid": false, "label": "푸시 백엔드 엔지니어 지원함", "appUrl": "push://postings/p1", "webUrl": "https://example.com/p1"}]}
+  answer source application with {"id": "a1", "company": "푸시", "title": "백엔드 엔지니어", "initial": "푸", "brand": "#1F3A8A", "badge": "지원함", "solid": false, "date": "10월 14일", "stage": "APPLIED", "revision": 4, "sourceUrl": "", "appUrl": "push://postings/p1", "webUrl": "https://example.com/p1", "sent": true, "withdrawable": true}
+  answer source withdrawApplication with {"ok": true, "message": "지원을 취소했어요."}
+  at "/my/applications"
+  clock data
+  tap "application-a1"
+  clock data
+  clock settle
+  tap "application-withdraw"
+  clock settle
+  tap "application-withdraw-keep"
+  clock data
+  clock settle
+  expect sent withdrawApplication times == 0
+  expect text "application-stage" == "지원함"
+
+test "withdrawing sends the revision once, says so and changes the stage on the page and in the list"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source applications with {"epoch": 1, "updatedAt": "", "total": 1, "hasMore": false, "jobsAppUrl": "push://jobs", "jobsWebUrl": "https://example.com/jobs", "rows": [{"id": "a1", "sourceUrl": "", "initial": "푸", "brand": "#1F3A8A", "title": "백엔드 엔지니어", "meta": "푸시 · 10월 14일", "badge": "지원함", "solid": false, "label": "푸시 백엔드 엔지니어 지원함", "appUrl": "push://postings/p1", "webUrl": "https://example.com/p1"}]}
+  answer source application with {"id": "a1", "company": "푸시", "title": "백엔드 엔지니어", "initial": "푸", "brand": "#1F3A8A", "badge": "지원함", "solid": false, "date": "10월 14일", "stage": "APPLIED", "revision": 4, "sourceUrl": "", "appUrl": "push://postings/p1", "webUrl": "https://example.com/p1", "sent": true, "withdrawable": true}
+  answer source withdrawApplication with {"ok": true, "message": "지원을 취소했어요."}
+  at "/my/applications"
+  clock data
+  tap "application-a1"
+  clock data
+  clock settle
+  tap "application-withdraw"
+  clock settle
+  tap "application-withdraw-confirm"
+  clock data
+  clock settle
+  expect sent withdrawApplication times == 1
+  expect sent withdrawApplication.1 == 4
+  expect text "toast" == "지⁠원⁠을 취⁠소⁠했⁠어⁠요⁠."
+  expect text "application-stage" == "지원 취소"
+  expect tree missing "application-withdraw"
+  back
+  clock data
+  clock settle
+  expect text "application-badge-a1" == "지원 취소"
+
+test "a refused withdrawal says so and keeps the stage"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source applications with {"epoch": 1, "updatedAt": "", "total": 1, "hasMore": false, "jobsAppUrl": "push://jobs", "jobsWebUrl": "https://example.com/jobs", "rows": [{"id": "a1", "sourceUrl": "", "initial": "푸", "brand": "#1F3A8A", "title": "백엔드 엔지니어", "meta": "푸시 · 10월 14일", "badge": "지원함", "solid": false, "label": "푸시 백엔드 엔지니어 지원함", "appUrl": "push://postings/p1", "webUrl": "https://example.com/p1"}]}
+  answer source application with {"id": "a1", "company": "푸시", "title": "백엔드 엔지니어", "initial": "푸", "brand": "#1F3A8A", "badge": "지원함", "solid": false, "date": "10월 14일", "stage": "APPLIED", "revision": 4, "sourceUrl": "", "appUrl": "push://postings/p1", "webUrl": "https://example.com/p1", "sent": true, "withdrawable": true}
+  answer source withdrawApplication with {"ok": false, "message": "지원을 취소하지 못했어요. 잠시 후 다시 시도해 주세요."}
+  at "/my/applications"
+  clock data
+  tap "application-a1"
+  clock data
+  clock settle
+  tap "application-withdraw"
+  clock settle
+  tap "application-withdraw-confirm"
+  clock data
+  clock settle
+  expect tree has "toast"
+  expect text "application-stage" == "지원함"
+  expect tree has "application-withdraw"
+
+test "the withdraw window reads in English on an English device"
+  locale "en-US"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source applications with {"epoch": 1, "updatedAt": "", "total": 1, "hasMore": false, "jobsAppUrl": "push://jobs", "jobsWebUrl": "https://example.com/jobs", "rows": [{"id": "a1", "sourceUrl": "", "initial": "푸", "brand": "#1F3A8A", "title": "백엔드 엔지니어", "meta": "푸시 · 10월 14일", "badge": "지원함", "solid": false, "label": "푸시 백엔드 엔지니어 지원함", "appUrl": "push://postings/p1", "webUrl": "https://example.com/p1"}]}
+  answer source application with {"id": "a1", "company": "푸시", "title": "백엔드 엔지니어", "initial": "푸", "brand": "#1F3A8A", "badge": "지원함", "solid": false, "date": "10월 14일", "stage": "APPLIED", "revision": 4, "sourceUrl": "", "appUrl": "push://postings/p1", "webUrl": "https://example.com/p1", "sent": true, "withdrawable": true}
+  at "/my/applications"
+  clock data
+  tap "application-a1"
+  clock data
+  clock settle
+  tap "application-withdraw"
+  clock settle
+  expect text "title-application" == "Application"
+  expect text "application-withdraw" == "Withdraw application"
+  expect text "application-withdraw-keep" == "Keep it"
+  expect text "application-withdraw-confirm" == "Withdraw"
+
+test "a page that cannot be read offers a retry"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
+  at "/my/applications/a1"
+  clock data
+  expect tree has "application-error"
+  expect text "application-retry" == "다⁠시 시⁠도"
+
+test "an application notification opens its page"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source application with {"id": "a1", "company": "푸시", "title": "백엔드 엔지니어", "initial": "푸", "brand": "#1F3A8A", "badge": "지원함", "solid": false, "date": "10월 14일", "stage": "APPLIED", "revision": 4, "sourceUrl": "", "appUrl": "push://postings/p1", "webUrl": "https://example.com/p1", "sent": true, "withdrawable": true}
+  at "/notification/activity/a1"
+  clock data
+  clock settle
+  clock data
+  expect text "title-application" == "지원 상세"
+  expect text "application-stage" == "지원함"
