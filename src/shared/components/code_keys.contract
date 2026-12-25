@@ -35,6 +35,7 @@ shape CodeKeySaved
   terms: bool
   consent: bool
   consented: bool
+  keep: bool
 
 shape CodeKeyNotice
   text: string

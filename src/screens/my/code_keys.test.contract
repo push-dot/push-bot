@@ -473,3 +473,37 @@ test "from a session with the feature off the page says so"
   expect tree missing "consent-heading-stored"
   expect disabled "code-key-agree"
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/connections/anthropic" method PUT times == 0
+
+test "a failed agreement keeps the typed key until the sheet is closed"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "serverCreditsPer30Min": 7, "keys": [], "companies": [{"company": "ANTHROPIC", "models": [], "defaultModel": null, "consentRequired": true, "consentVersion": "1.0"}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/connections/anthropic" method PUT with 500 {"error": {"code": "INTERNAL", "message": "x"}}
+  at "/my/connections/code-keys"
+  clock data
+  tap "code-key-add-ANTHROPIC"
+  clock settle
+  clock data
+  type "code-key-input" "sk-test-aaaaaaaaaaaaaaaaaaaaaaaa"
+  tap "code-key-save"
+  clock settle
+  expect text "consent-title" == "내 Anthropic API 키를 저장할까요?"
+  tap "code-key-agree"
+  clock settle
+  clock data
+  clock settle
+  expect tree has "code-key-error"
+  expect text "code-key-input" == "sk-test-aaaaaaaaaaaaaaaaaaaaaaaa"
+  tap "code-key-close"
+  clock settle
+  tap "code-key-add-ANTHROPIC"
+  clock settle
+  clock data
+  expect text "code-key-input" == ""
+
+test "the agreement for a saved key asks about using it, not saving it"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "serverCreditsPer30Min": 7, "keys": [], "companies": [{"company": "ANTHROPIC", "models": [], "defaultModel": null, "consentRequired": true, "consentVersion": "1.0"}]}}
+  at "/my/connections/code-keys/ANTHROPIC?from=session"
+  clock data
+  clock settle
+  expect text "consent-title" == "내 Anthropic API 키를 쓰는 데 동의할까요?"

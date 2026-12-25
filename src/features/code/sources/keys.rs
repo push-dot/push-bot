@@ -10,7 +10,7 @@ use crate::features::code::api::{
 use crate::features::code::utils::{display_name, duration_text};
 use crate::features::my::CODE_KEY_CONSENT_VERSION;
 use crate::shapes::{self, ContractValue};
-use crate::shared::api::errors::ApiFailure;
+use crate::shared::api::errors::{ApiFailure, ErrorKind};
 use crate::shared::utils::catalog::catalog_text;
 
 const COMPANIES: [(&str, &str, &str); 2] = [(COMPANY_ANTHROPIC, "Anthropic", "anthropic/"), (COMPANY_OPENAI, "OpenAI", "openai/")];
@@ -147,8 +147,20 @@ fn answered(ok: bool, error: String, terms: bool, consent: bool, consented: bool
         terms,
         consent,
         consented,
+        keep: false,
     }
     .to_value())))
+}
+
+fn held(next: Next) -> Next {
+    let Next::Done(Reply::Answer(Ok(value))) = next else {
+        return next;
+    };
+    let Some(mut reply) = shapes::CodeKeySaved::from_value(&value) else {
+        return Next::Done(Reply::Answer(Ok(value)));
+    };
+    reply.keep = true;
+    Next::Done(Reply::Answer(Ok(reply.to_value())))
 }
 
 fn save_error(language: &str, now: f64, name: &str, failure: &ApiFailure) -> Next {
@@ -239,9 +251,9 @@ impl Flow for Save {
                     match failure.code.as_str() {
                         "TERMS_UPDATE_REQUIRED" => saved(false, String::new(), true, false),
                         "FEATURE_DISABLED" | "PLAN_REQUIRED" | "CONSENT_REQUIRED" => {
-                            saved(false, catalog_text(&app.language, "codeKeys.unusable", &[]), false, false)
+                            held(saved(false, catalog_text(&app.language, "codeKeys.unusable", &[]), false, false))
                         }
-                        _ => saved(false, catalog_text(&app.language, "connections.consent.failed", &[]), false, false),
+                        _ => held(saved(false, catalog_text(&app.language, "connections.consent.failed", &[]), false, false)),
                     }
                 }
             },
@@ -254,10 +266,14 @@ impl Flow for Save {
                     Next::Done(Reply::Answer(Ok(value))) if self.agree => {
                         let reply = shapes::CodeKeySaved::from_value(&value);
                         match reply {
+                            Some(reply) if failure.kind == ErrorKind::Network => {
+                                held(answered(reply.ok, reply.error, reply.terms, reply.consent, !reply.consent))
+                            }
                             Some(reply) => answered(reply.ok, reply.error, reply.terms, reply.consent, !reply.consent),
                             None => failed(&app.language),
                         }
                     }
+                    other if failure.kind == ErrorKind::Network => held(other),
                     other => other,
                 },
             },

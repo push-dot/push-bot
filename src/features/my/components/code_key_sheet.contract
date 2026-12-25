@@ -35,7 +35,7 @@ fn openaiSections(): ConsentSection[] = [
 ]
 
 fn codeConsentSections(company: string): ConsentSection[] = company == "OPENAI" ? openaiSections() : anthropicSections()
-fn codeConsentTitle(company: string): string = company == "OPENAI" ? t("codeKeys.consent.openai.title") : t("codeKeys.consent.anthropic.title")
+fn codeConsentTitle(company: string, saved: bool): string = company == "OPENAI" ? (saved ? t("codeKeys.consent.openai.agreeTitle") : t("codeKeys.consent.openai.title")) : (saved ? t("codeKeys.consent.anthropic.agreeTitle") : t("codeKeys.consent.anthropic.title"))
 
 component MyCodeKeyScreen
   props
@@ -77,11 +77,9 @@ component MyCodeKeyScreen
     if canSave
       if consented or not row.consentRequired
         send sent = codeKeySave(company, key, false)
-        key = ""
       else if row.consentCurrent
         agreeing = true
       else
-        key = ""
         error = t("connections.consentRequired")
   action agree
     if canAgree
@@ -90,7 +88,6 @@ component MyCodeKeyScreen
         send sent = codeKeyAgree(company)
       else
         send sent = codeKeySave(company, key, true)
-        key = ""
   action act
     if step
       agree()
@@ -110,7 +107,8 @@ component MyCodeKeyScreen
   action afterSave
     match sent
       case some(r)
-        key = ""
+        if not r.keep and not r.consent
+          key = ""
         agreeing = false
         consented = (consented or r.consented) and not r.consent
         if r.ok
@@ -124,7 +122,6 @@ component MyCodeKeyScreen
           error = r.error
           refresh keys
       case none
-        key = ""
         error = agreeOnly ? t("connections.consent.failed") : t("codeKeys.save.failed")
   view
     SheetBody(title="", description="", titleId="code-key-title", testId="code-key-add", gap=12, page=true, scrollBody=false, scrollTitle=true, closeId="code-key-close", close=back, actionLabel=(pending(sent) ? t("codeKeys.saving") : agreeOnly ? t("codeKeys.session.agree") : agreeing ? t("codeKeys.consent.agree") : t("codeKeys.save")), action=act, actionId=(step ? "code-key-agree" : "code-key-save"), actionDisabled=(step ? not canAgree : not canSave), secondaryLabel=(step ? t("connections.consent.notNow") : ""), secondary=notNow, secondaryId="code-key-not-now", secondaryDisabled=false, slimAction=false, actionTone="brand")
@@ -133,7 +130,7 @@ component MyCodeKeyScreen
           column padding="8px 8px 24px" display="flex" flex-direction="column"
             if offered
               column gap=20 display="flex" flex-direction="column"
-                ConsentBody(title=codeConsentTitle(company), sections=codeConsentSections(company), note="")
+                ConsentBody(title=codeConsentTitle(company, agreeOnly), sections=codeConsentSections(company), note="")
                 button press=openPrivacy testId="code-key-privacy" min-height=44 padding="8px 0" align-self="flex-start"
                   text keepWords(t("connections.consent.privacy")) class=b2 color="push.acText" overflow-wrap="anywhere"
             else if failed(keys)
