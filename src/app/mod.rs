@@ -12,6 +12,8 @@ pub mod runtime;
 pub mod seq;
 pub mod steps;
 #[cfg(test)]
+mod native_tests;
+#[cfg(test)]
 mod stream_tests;
 pub mod task;
 #[cfg(test)]

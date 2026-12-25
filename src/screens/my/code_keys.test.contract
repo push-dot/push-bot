@@ -53,7 +53,7 @@ test "the delete sheet warns about a running job and deletes"
   tap "code-key-delete-confirm"
   clock settle
   clock data
-  expect text "toast" == "키를 지웠어요"
+  expect text "toast" == "키⁠를 지⁠웠⁠어⁠요"
 
 test "an unread session list does not block deleting a key"
   locale "ko-KR"
@@ -70,7 +70,7 @@ test "an unread session list does not block deleting a key"
   tap "code-key-delete-confirm"
   clock settle
   clock data
-  expect text "toast" == "키를 지웠어요"
+  expect text "toast" == "키⁠를 지⁠웠⁠어⁠요"
 
 test "asking again reads the sessions again"
   locale "ko-KR"
@@ -109,7 +109,7 @@ test "deleting the last key while the server says off leaves only the toast"
   tap "code-key-delete-confirm"
   clock settle
   clock data
-  expect text "toast" == "키를 지웠어요"
+  expect text "toast" == "키⁠를 지⁠웠⁠어⁠요"
   expect tree missing "code-key-ANTHROPIC"
   expect tree missing "code-keys-blocked"
   expect tree missing "code-keys-intro"
@@ -130,7 +130,7 @@ test "adding a key sends it once and says it was saved"
   clock settle
   clock data
   expect tree missing "code-key-input"
-  expect text "toast" == "키를 저장했어요"
+  expect text "toast" == "키⁠를 저⁠장⁠했⁠어⁠요"
 
 test "a refused key leaves an empty field and the reason"
   locale "ko-KR"
@@ -213,7 +213,7 @@ test "changing a saved key opens the same sheet without a new agreement"
   tap "code-key-save"
   clock settle
   clock data
-  expect text "toast" == "키를 저장했어요"
+  expect text "toast" == "키⁠를 저⁠장⁠했⁠어⁠요"
 
 test "a key typed before the app was away is gone on the way back"
   locale "ko-KR"
@@ -404,7 +404,7 @@ test "from a session the agreement is recorded without a key"
   clock settle
   expect tree has "consent-heading-stored"
   expect tree missing "code-key-input"
-  expect text "code-key-agree" == "동의하기"
+  expect text "code-key-agree" == "동⁠의⁠하⁠기"
   tap "code-key-agree"
   clock settle
   clock data

@@ -2303,7 +2303,7 @@ test "a code session card that opens a deleted session shows the deleted state"
   clock data
   expect state nav.tab == "code"
   expect tree has "code-session-deleted"
-  expect text "code-session-deleted-text" == "지운 세션이에요"
+  expect text "code-session-deleted-text" == "지⁠운 세⁠션⁠이⁠에⁠요"
   expect tree missing "code-session-error"
 
 test "with the server's address the chat consent's link opens no page inside"

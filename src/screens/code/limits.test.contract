@@ -25,7 +25,7 @@ test "a USED five-hour block puts text 5 where the composer stands"
   tap "new-code-session"
   clock settle
   expect tree missing "composer"
-  expect text "code-limit-blocked-text" == "5시간 한도를 다 썼어요. 오후 8:20에 다시 쓸 수 있어요."
+  expect text "code-limit-blocked-text" == "5⁠시⁠간 한⁠도⁠를 다 썼⁠어⁠요⁠. 오⁠후 8:20⁠에 다⁠시 쓸 수 있⁠어⁠요⁠."
 
 test "a USED week block puts text 6 and an unknown limit puts text 9"
   locale "ko-KR"
@@ -34,10 +34,10 @@ test "a USED week block puts text 6 and an unknown limit puts text 9"
   clock data
   tap "new-code-session"
   clock settle
-  expect text "code-limit-blocked-text" == "주간 한도를 다 썼어요. 오후 8:20에 다시 쓸 수 있어요."
+  expect text "code-limit-blocked-text" == "주⁠간 한⁠도⁠를 다 썼⁠어⁠요⁠. 오⁠후 8:20⁠에 다⁠시 쓸 수 있⁠어⁠요⁠."
   answer source codeLimits with {"limits": [], "blocked": {"limit": "MONTH", "reason": "USED", "opensAt": "2026-01-01T11:20:00Z", "keySource": "CREDITS", "text": "Code를 쓸 수 있는 만큼 다 썼어요. 한도가 다시 채워지면 이어서 할 수 있어요."}, "purchasedCredits": 0, "retryMs": 0, "otherSideFree": false, "ownLimits": []}
   clock data
-  expect text "code-limit-blocked-text" == "Code를 쓸 수 있는 만큼 다 썼어요. 한도가 다시 채워지면 이어서 할 수 있어요."
+  expect text "code-limit-blocked-text" == "Code⁠를 쓸 수 있⁠는 만⁠큼 다 썼⁠어⁠요⁠. 한⁠도⁠가 다⁠시 채⁠워⁠지⁠면 이⁠어⁠서 할 수 있⁠어⁠요⁠."
 
 test "a RUNNING block keeps the input"
   locale "ko-KR"
@@ -60,7 +60,7 @@ test "the typed draft returns when the input comes back"
   answer source codeLimits with {"limits": [], "blocked": {"limit": "FIVE_HOURS", "reason": "USED", "opensAt": "2026-01-01T11:20:00Z", "keySource": "CREDITS", "text": "5시간 한도를 다 썼어요. 오후 8:20에 다시 쓸 수 있어요."}, "purchasedCredits": 0, "retryMs": 0, "otherSideFree": false, "ownLimits": []}
   clock data
   expect tree missing "composer"
-  expect text "code-limit-blocked-text" == "5시간 한도를 다 썼어요. 오후 8:20에 다시 쓸 수 있어요."
+  expect text "code-limit-blocked-text" == "5⁠시⁠간 한⁠도⁠를 다 썼⁠어⁠요⁠. 오⁠후 8:20⁠에 다⁠시 쓸 수 있⁠어⁠요⁠."
   answer source codeLimits with {"limits": [], "blocked": null, "purchasedCredits": 0, "retryMs": 0, "otherSideFree": false, "ownLimits": []}
   clock data
   expect tree has "composer"
@@ -80,7 +80,7 @@ test "a running run keeps its stop button and the sentence comes when it ends"
   answer source codeThread with {"loaded": true, "stopping": false, "id": "new", "title": "새 세션", "status": "idle", "deleted": false, "error": "", "errorCode": "", "errorAttachment": "", "errorLimit": "", "errorReason": "", "errorOpensAt": "", "errorKeySource": "", "running": false, "note": "", "purchasedCredits": false, "lines": [], "live": "", "liveBlocks": [], "liveParagraphs": [], "seq": 0, "sent": 0, "version": 2, "link": "", "delayMs": 0, "planGate": false, "modelRejected": false, "model": "", "publish": {"id": "", "status": "", "repo": "", "branch": "", "baseBranch": "", "commitSha": "", "title": "", "summary": "", "summaryLines": [], "files": [], "totals": {"files": 0, "added": 0, "removed": 0}, "diff": "", "diffTruncated": false, "pullRequest": {"number": 0, "url": ""}, "publishedAs": "", "error": {"code": "", "message": ""}, "createdAt": "", "publishedAt": ""}, "hasPublish": false, "publishError": "", "actions": [], "userInk": "", "botInk": "", "chipInk": ""}
   clock data
   expect tree missing "composer"
-  expect text "code-limit-blocked-text" == "5시간 한도를 다 썼어요. 오후 8:20에 다시 쓸 수 있어요."
+  expect text "code-limit-blocked-text" == "5⁠시⁠간 한⁠도⁠를 다 썼⁠어⁠요⁠. 오⁠후 8:20⁠에 다⁠시 쓸 수 있⁠어⁠요⁠."
 
 test "blocked null at 100 percent keeps the input and shows the purchased credits line"
   locale "ko-KR"
@@ -92,7 +92,7 @@ test "blocked null at 100 percent keeps the input and shows the purchased credit
   clock settle
   expect tree has "composer"
   expect tree missing "code-limit-blocked"
-  expect text "code-purchased" == "구매한 크레딧으로 이어서 쓰고 있어요."
+  expect text "code-purchased" == "구⁠매⁠한 크⁠레⁠딧⁠으⁠로 이⁠어⁠서 쓰⁠고 있⁠어⁠요⁠."
 
 test "a stored CODE_LIMIT_REACHED shows text 5 and never the server message"
   locale "ko-KR"
@@ -104,7 +104,7 @@ test "a stored CODE_LIMIT_REACHED shows text 5 and never the server message"
   tap "code-session-row-s1"
   clock settle
   clock data
-  expect text "code-session-error" == "5시간 한도를 다 썼어요. 1월 2일 오후 3:20에 다시 쓸 수 있어요."
+  expect text "code-session-error" == "5⁠시⁠간 한⁠도⁠를 다 썼⁠어⁠요⁠. 1⁠월 2⁠일 오⁠후 3:20⁠에 다⁠시 쓸 수 있⁠어⁠요⁠."
 
 test "a stored RUNNING refusal shows text 7"
   locale "ko-KR"
@@ -115,7 +115,7 @@ test "a stored RUNNING refusal shows text 7"
   tap "code-session-row-s1"
   clock settle
   clock data
-  expect text "code-session-error" == "다른 Code 작업이 끝나면 다시 보내 주세요."
+  expect text "code-session-error" == "다⁠른 Code 작⁠업⁠이 끝⁠나⁠면 다⁠시 보⁠내 주⁠세⁠요⁠."
 
 test "a live CODE_LIMIT_REACHED shows text 6"
   locale "ko-KR"
@@ -130,7 +130,7 @@ test "a live CODE_LIMIT_REACHED shows text 6"
   type "composer" "hello"
   tap "composer-send"
   clock data
-  expect text "code-session-error" == "주간 한도를 다 썼어요. 1월 2일 오후 3:20에 다시 쓸 수 있어요."
+  expect text "code-session-error" == "주⁠간 한⁠도⁠를 다 썼⁠어⁠요⁠. 1⁠월 2⁠일 오⁠후 3:20⁠에 다⁠시 쓸 수 있⁠어⁠요⁠."
 
 test "a live run on purchased credits shows text 8 once"
   locale "ko-KR"
@@ -147,7 +147,7 @@ test "a live run on purchased credits shows text 8 once"
   type "composer" "hello"
   tap "composer-send"
   clock data
-  expect text "code-purchased" == "구매한 크레딧으로 이어서 쓰고 있어요."
+  expect text "code-purchased" == "구⁠매⁠한 크⁠레⁠딧⁠으⁠로 이⁠어⁠서 쓰⁠고 있⁠어⁠요⁠."
 test "English blocked and purchased credit texts"
   locale "en-US"
   answer source codeLimits with {"limits": [], "blocked": {"limit": "FIVE_HOURS", "reason": "USED", "opensAt": "2026-01-01T11:20:00Z", "keySource": "CREDITS", "text": "You've reached your 5-hour limit. You can use Code again at 8:20 PM."}, "purchasedCredits": 6000, "retryMs": 0, "otherSideFree": false, "ownLimits": []}
