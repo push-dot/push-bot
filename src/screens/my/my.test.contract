@@ -2467,6 +2467,8 @@ test "the AI transfer agreement keeps its buttons in view at the largest text si
   clock settle
   expect open "ai-transfer-agree-dialog"
   expect layout "ai-transfer-agree-dialog" height <= layout "root" height - 16
+  scroll "consent-decline"
+  clock settle
   expect layout "consent-agree" bottom <= layout "root" bottom
   expect layout "consent-decline" bottom <= layout "root" bottom
   expect layout "consent-agree" left >= layout "root" left
@@ -2692,6 +2694,8 @@ test "account: the AI transfer agreement keeps both buttons whole at phone size 
   type "account-ai-transfer" "true"
   clock settle
   expect open "ai-transfer-agree-dialog"
+  scroll "consent-decline"
+  clock settle
   expect layout "consent-agree" top >= layout "ai-transfer-agree-dialog" top
   expect layout "consent-agree" bottom <= layout "ai-transfer-agree-dialog" bottom
   expect layout "consent-decline" top >= layout "ai-transfer-agree-dialog" top
@@ -2714,6 +2718,8 @@ test "account: the AI transfer agreement keeps both buttons whole at 320 with th
   type "account-ai-transfer" "true"
   clock settle
   expect open "ai-transfer-agree-dialog"
+  scroll "consent-decline"
+  clock settle
   expect layout "consent-agree" top >= layout "ai-transfer-agree-dialog" top
   expect layout "consent-agree" bottom <= layout "ai-transfer-agree-dialog" bottom
   expect layout "consent-decline" top >= layout "ai-transfer-agree-dialog" top
@@ -3162,3 +3168,28 @@ test "at the largest text the current-job switch stays on the screen"
   clock data
   expect layout "career-current-0" left >= 0
   expect layout "career-current-0" right <= 320
+
+test "at the largest text, a notification switch moves under its name when the row is narrow"
+  size 320x568
+  prefer root-font-size "53"
+  prefer safe-area "20 0 0 0"
+  locale "en-US"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  at "/my/notifications"
+  clock data
+  clock settle
+  clock +400
+  clock data
+  clock settle
+  expect layout "notify-bot" left <= 99
+
+test "at the normal size, a notification switch moves under its name when the row is narrow"
+  locale "en-US"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  at "/my/notifications"
+  clock data
+  clock settle
+  clock +400
+  clock data
+  clock settle
+  expect layout "notify-bot" left >= 251

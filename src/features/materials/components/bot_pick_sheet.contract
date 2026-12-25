@@ -3,6 +3,7 @@ use h2, b2, c1 from "../../../theme/tokens.contract"
 use Mascot from "../../../shared/components/mascot.contract"
 use MaterialDetailView from "./material_sheet.contract"
 use SheetBody from "../../../shared/components/sheet_body.contract"
+use TextSizeProbe from "../../../shared/components/text_size_probe.contract"
 
 shape BotChoice
   id: string
@@ -24,13 +25,17 @@ component BotPickList
     pick: action
     back: action
   resource bots = botChoices() as shape BotChoice[] else empty()
+  state large = false
+  action measure(w: number, h: number)
+    large = h >= 28
   action reload
     refresh bots
   action noop
     refresh bots
   view
     SheetBody(title=title, description=subtitle, titleId="bot-pick-title", testId="bot-pick-sheet", gap=8, page=false, scrollBody=true, scrollTitle=true, closeId="", close=noop, actionLabel="", action=noop, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
-      column display="flex" flex-direction="column"
+      column display="flex" flex-direction="column" position="relative"
+        TextSizeProbe(fit=measure)
         if failed(bots)
           column align-items="center" gap=8 padding="32px 24px" role="alert" testId="bot-pick-error"
             text keepWords(t("bot.listLoadFailed")) overflow-wrap="anywhere" class=h2 text-align="center"
@@ -42,9 +47,9 @@ component BotPickList
             progress aria-label=t("bot.home.loading")
         for b in bots key=b.id
           row testId=`bot-${b.id}`
-            button press=pick(b.id) text-align="left" flex=1 display="flex" align-items="center" gap=12 padding="10px 8px" aria-label=b.name testId=`pick-${b.id}`
+            button press=pick(b.id) text-align="left" flex=1 display="flex" flex-wrap="wrap" align-items="center" gap=12 padding="10px 8px" aria-label=b.name testId=`pick-${b.id}`
               Mascot(size=40, state="idle", body=b.body, foldDark=b.foldDark, foldLight=b.foldLight, unread=false, move=false, delay=0, eyes="auto")
-              text b.name font-size="1rem" line-height="1.5rem" font-weight=700 text-align="left" flex=1 min-width=0 line-clamp=1
+              text b.name font-size="1rem" line-height="1.5rem" font-weight=700 text-align="left" flex-grow=1 flex-shrink=1 flex-basis="8rem" min-width=0 line-clamp=(large ? 3 : 1) overflow-wrap="break-word"
               image "symbol:forward-chevron" font-size="1rem" color="push.t3" aria-hidden=true
 
 component SendBotSheet

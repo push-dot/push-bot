@@ -33,17 +33,17 @@ component LinkAddSheet
     url = url
   view
     SheetBody(title=t("materials.link.title"), description="", titleId="link-title", testId="link-sheet", gap=12, page=true, scrollBody=false, scrollTitle=true, closeId="link-close", close=back, actionLabel=t("materials.link.add"), action=submit, actionId="link-submit", actionDisabled=(not current(draft) or not draft.valid or pending(added)), secondaryLabel="", secondary=noop, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
-      column display="flex" flex-direction="column" gap=16
-        row align-items="center" gap=10 height=52 box-sizing="border-box" padding="0 16px" border-radius=26 backgroundMaterial="glass" box-shadow="push.shadow.glass" testId="link-url-field"
-          image "symbol:link" font-size=17 font-weight=600 color=(url != "" ? "push.t1" : "push.t3") aria-hidden=true
-          input value=url input=edit placeholder="https://" aria-label=t("materials.link.urlAria") autofocus=true inputmode="url" flex=1 min-width=0 border="none" background-color="transparent" class=b1 color="push.t1" testId="link-url"
-          if url != ""
-            button press=edit("") aria-label=t("materials.link.clearAria") testId="link-clear" width=44 height=44 display="flex" align-items="center" justify-content="center"
-              image "symbol:sf/xmark.circle.fill" font-size=18 color="push.t4" aria-hidden=true
-        row flex-wrap="wrap" gap=8
-          for k in ["job", "github", "portfolio", "blog", "other"] key=k
-            button press=pick(k) aria-pressed=(picked == k) testId=`link-kind-${k}` height=38 box-sizing="border-box" padding="0 14px" border-radius=19 background-color=(picked == k ? "push.t1" : "push.fill") color=(picked == k ? "push.bg" : "push.t2") -exact-press-scale=0.96
-              text (k == "job" ? t("materials.link.kind.job") : k == "github" ? "GitHub" : k == "portfolio" ? t("materials.link.kind.portfolio") : k == "blog" ? t("materials.link.kind.blog") : t("materials.link.kind.other")) font-size="0.875rem" font-weight=(picked == k ? 700 : 600)
-        if error != ""
-          text keepWords(error) overflow-wrap="anywhere" class=c1 color="push.red" testId="link-error"
-      column flex=1 min-height=0
+      scroll flex=1 min-height=0 margin="-12px -16px 0" testId="link-scroll"
+        column flex-shrink=0 display="flex" flex-direction="column" gap=16 padding="12px 16px 0"
+          row align-items="center" gap=10 min-height=52 flex-shrink=0 box-sizing="border-box" padding="4px 16px" border-radius=26 backgroundMaterial="glass" box-shadow="push.shadow.glass" testId="link-url-field"
+            image "symbol:link" font-size=17 font-weight=600 color=(url != "" ? "push.t1" : "push.t3") aria-hidden=true
+            input value=url input=edit placeholder="https://" aria-label=t("materials.link.urlAria") autofocus=true inputmode="url" flex=1 min-width=0 border="none" background-color="transparent" class=b1 color="push.t1" testId="link-url"
+            if url != ""
+              button press=edit("") aria-label=t("materials.link.clearAria") testId="link-clear" width=44 height=44 display="flex" align-items="center" justify-content="center"
+                image "symbol:sf/xmark.circle.fill" font-size=18 color="push.t4" aria-hidden=true
+          row flex-wrap="wrap" gap=8
+            for k in ["job", "github", "portfolio", "blog", "other"] key=k
+              button press=pick(k) aria-pressed=(picked == k) testId=`link-kind-${k}` min-height=38 max-width="100%" flex-shrink=0 box-sizing="border-box" padding="0 14px" border-radius=19 background-color=(picked == k ? "push.t1" : "push.fill") color=(picked == k ? "push.bg" : "push.t2") -exact-press-scale=0.96
+                text (k == "job" ? t("materials.link.kind.job") : k == "github" ? "GitHub" : k == "portfolio" ? t("materials.link.kind.portfolio") : k == "blog" ? t("materials.link.kind.blog") : t("materials.link.kind.other")) font-size="0.875rem" font-weight=(picked == k ? 700 : 600)
+          if error != ""
+            text keepWords(error) overflow-wrap="anywhere" class=c1 color="push.red" testId="link-error"

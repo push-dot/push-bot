@@ -2404,3 +2404,31 @@ test "a streamed answer that grows keeps its later part inside the bubble"
   clock settle
   expect text "bot-j1:1" == "first partlater part"
   expect layout "bot-j1:1" height >= 60
+
+test "at the largest text, the consent actions scroll with the notice"
+  size 320x568
+  prefer root-font-size "53"
+  prefer safe-area "20 0 0 0"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  at "/bots/b1/consent"
+  clock data
+  clock settle
+  clock +400
+  clock data
+  clock settle
+  expect layout "consent-sheet-scroll" height >= 401
+  expect layout "consent-title" height >= 301
+  expect layout "consent-title" right <= layout "consent-sheet" right
+
+test "at the normal size, the consent actions scroll with the notice"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  at "/bots/b1/consent"
+  clock data
+  clock settle
+  clock +400
+  clock data
+  clock settle
+  expect layout "consent-agree" top >= layout "consent-sheet-scroll" bottom
+  expect layout "consent-decline" top >= layout "consent-agree" bottom

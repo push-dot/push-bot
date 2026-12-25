@@ -113,8 +113,8 @@ component MyNotificationsScreen
           progress aria-label=t("settings.notifications.loading")
       else
         MyGroup()
-          button press=allowNotifications display="flex" align-items="center" gap=12 min-height=56 testId="notify-allow" aria-label=t("settings.notifications.allow")
-            text t("settings.notifications.allow") flex=1 class=b1 line-height="1.375rem" color="push.t1" text-align="left"
+          button press=allowNotifications display="flex" flex-wrap="wrap" align-items="center" gap=12 min-height=56 testId="notify-allow" aria-label=t("settings.notifications.allow")
+            text t("settings.notifications.allow") flex-grow=1 flex-shrink=1 flex-basis="8rem" min-width=0 overflow-wrap="break-word" class=b1 line-height="1.375rem" color="push.t1" text-align="left"
             Chevron(size=16, color="push.t3")
           MySwitch(label=t("settings.notifications.bot"), sub="", learn="", href="", on=botOn, first=false, testId="notify-bot", toggle=toggleBot, learnAction=hideWriteError, loaded=settings.loaded)
           MySwitch(label=t("settings.notifications.product"), sub=t("settings.notifications.productSub"), learn="", href="", on=productOn, first=false, testId="notify-product", toggle=toggleProduct, learnAction=hideWriteError, loaded=settings.loaded)

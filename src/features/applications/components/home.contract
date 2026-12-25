@@ -1,6 +1,7 @@
 use keepWords from "../../../shared/components/text.contract"
 use h1, h2, h3, b1, c1, c2, radiusSm, radiusXs, radiusMd, radiusPill from "../../../theme/tokens.contract"
 use EmptyState from "../../../shared/components/empty_state.contract"
+use TextSizeProbe from "../../../shared/components/text_size_probe.contract"
 
 shape ApplicationItem
   id: string
@@ -35,6 +36,9 @@ component ApplicationsHome
   state epoch = 1
   state webUrl = ""
   state moreKey = 0
+  state large = false
+  action measure(w: number, h: number)
+    large = h >= 28
   resource view = applications(epoch) as shape ApplicationsView else empty()
   mutation more as shape Done refreshes view
   derive loaded = view.epoch > 0
@@ -69,6 +73,7 @@ component ApplicationsHome
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1"
       column id="opener" change=opened display="none"
+      TextSizeProbe(fit=measure)
       if not loaded and failed(view)
         column flex=1 align-items="center" justify-content="center" gap=8 padding="0 40px" testId="applications-error"
           text keepWords(t("applications.loadFailed")) overflow-wrap="anywhere" class=b1 color="push.t2" text-align="center"
@@ -101,8 +106,8 @@ component ApplicationsHome
                   else
                     image "symbol:sf/building.2" font-size=22 color="push.onFill" aria-hidden=true
                 column flex-grow=1 flex-shrink=1 flex-basis="8rem" min-width=0 align-items="flex-start"
-                  text r.title line-clamp=1 text-align="left" class=b1 font-size=16 line-height="24px" font-weight=700 color="push.t1" testId=`application-title-${r.id}`
-                  text r.meta line-clamp=1 text-align="left" class=c1 color="push.t3"
+                  text r.title line-clamp=(large ? 2 : 1) overflow-wrap="break-word" text-align="left" class=b1 font-size="max(16px, calc(1rem - 1px))" line-height="max(24px, calc(1rem + 7px))" font-weight=700 color="push.t1" testId=`application-title-${r.id}`
+                  text r.meta line-clamp=(large ? 2 : 1) text-align="left" class=c1 color="push.t3"
                 row align-items="center" justify-content="center" min-height=22 padding="0 7px" background-color=(r.solid ? "push.t1" : "push.fill") class=radiusXs
                   text r.badge class=c2 font-weight=700 color=(r.solid ? "push.bg" : "push.t2") testId=`application-badge-${r.id}`
           if moreFailed and not paging

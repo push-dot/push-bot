@@ -599,3 +599,62 @@ test "the materials kind segments are 44 high"
   clock data
   clock settle
   expect layout "tab-all" height >= 44
+
+test "at the largest text, the link sheet rows keep their height and scroll above the 추가 button"
+  size 320x568
+  prefer root-font-size "53"
+  prefer safe-area "20 0 0 0"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  at "/materials/link"
+  clock data
+  clock settle
+  clock +400
+  clock data
+  clock settle
+  expect layout "link-kind-job" height >= 60
+  expect layout "link-url-field" bottom <= layout "link-kind-job" top
+  expect layout "link-scroll" bottom <= layout "link-submit" top
+  expect layout "link-url-field" height >= 61
+  expect layout "link-url" bottom <= layout "link-url-field" bottom
+  expect layout "link-kind-job" right <= layout "link-url-field" right
+
+test "at the normal size, the link sheet rows keep their height and scroll above the 추가 button"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  at "/materials/link"
+  clock data
+  clock settle
+  clock +400
+  clock data
+  clock settle
+  expect layout "link-kind-job" height == 38
+  expect layout "link-kind-job" top == layout "link-kind-github" top
+  expect layout "link-url-field" height == 52
+  expect layout "link-url-field" bottom <= layout "link-kind-job" top
+
+test "at the largest text, the import title stays inside the sheet"
+  size 320x568
+  prefer root-font-size "53"
+  prefer safe-area "20 0 0 0"
+  locale "en-US"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  at "/materials/import"
+  clock data
+  clock settle
+  clock +400
+  clock data
+  clock settle
+  expect layout "import-title" height >= 201
+  expect layout "import-title" right <= layout "import-sheet" right
+
+test "at the normal size, the import title stays inside the sheet"
+  locale "en-US"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  at "/materials/import"
+  clock data
+  clock settle
+  clock +400
+  clock data
+  clock settle
+  expect layout "import-title" height <= 28
