@@ -26,7 +26,7 @@ test "a secure request that is gone says so instead of loading forever"
   clock data
   clock settle
   expect tree has "secure-sheet"
-  expect text "secure-missing" == "요청을 찾지 못했어요. 채팅에서 다시 열어 주세요."
+  expect text "secure-missing" == "요⁠청⁠을 찾⁠지 못⁠했⁠어⁠요⁠. 채⁠팅⁠에⁠서 다⁠시 열⁠어 주⁠세⁠요⁠."
   expect tree has "secure-missing-close"
   expect tree has "secure-close"
   tap "secure-missing-close"

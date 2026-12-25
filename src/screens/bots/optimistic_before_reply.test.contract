@@ -41,7 +41,7 @@ test "a refused delete brings the row back with a toast; a deleted one stays gon
   clock data
   clock settle
   expect tree has "bot-row-b1"
-  expect text "toast" == "지울 수 없어요"
+  expect text "toast" == "지⁠울 수 없⁠어⁠요"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1" with 200 {"data": {}}
   tap "bot-row-b1" contextmenu
   clock settle
@@ -113,5 +113,5 @@ test "revoking a site takes it away, and a refusal brings it back with a toast"
   clock data
   clock settle
   expect tree has "site-s2"
-  expect text "toast" == "처리하지 못했어요"
+  expect text "toast" == "처⁠리⁠하⁠지 못⁠했⁠어⁠요"
 

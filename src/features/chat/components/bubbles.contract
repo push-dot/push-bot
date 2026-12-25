@@ -44,6 +44,8 @@ component RichText
           text p.text font-family="ui-monospace, monospace" color=(p.mark == 2 ? "push.bg" : color) background-color=markFill(p.mark) border-radius=4
         else if p.route != ""
           text p.text href=p.route color=(p.mark == 2 ? "push.bg" : linkColor) text-decoration-line="underline" background-color=markFill(p.mark) border-radius=4 testId=`bot-link-${p.route}`
+        else if p.italic
+          text p.text font-style="italic" color=(p.mark == 2 ? "push.bg" : color) background-color=markFill(p.mark) border-radius=4
         else if p.bold
           text p.text font-weight=700 color=(p.mark == 2 ? "push.bg" : color) background-color=markFill(p.mark) border-radius=4
         else
@@ -69,6 +71,8 @@ component RichLines
             text p.text font-family="ui-monospace, monospace" color=(p.mark == 2 ? "push.bg" : color) background-color=markFill(p.mark) border-radius=4
           else if p.route != ""
             text p.text href=p.route color=(p.mark == 2 ? "push.bg" : linkColor) text-decoration-line="underline" background-color=markFill(p.mark) border-radius=4 testId=`bot-link-${p.route}`
+          else if p.italic
+            text p.text font-style="italic" color=(p.mark == 2 ? "push.bg" : color) background-color=markFill(p.mark) border-radius=4
           else if p.bold
             text p.text font-weight=700 color=(p.mark == 2 ? "push.bg" : color) background-color=markFill(p.mark) border-radius=4
           else
@@ -185,7 +189,7 @@ component UserBubbleBody
               image "symbol:document" color=chipInk font-size=16 aria-hidden=true
               text keepWords(f.title) class=c1 font-weight=600 line-height="1.4375rem" color=chipInk flex-shrink=1 min-width=0 aria-label=keepWords(f.title) testId=`user-file-title-${row.id}-${i}`
             if f.reason != ""
-              text unreadText(f.reason) class=c1 line-height="1.25rem" color=chipInk margin-top=6 aria-label=unreadText(f.reason) testId=`user-file-reason-${row.id}-${i}`
+              text keepWords(unreadText(f.reason)) overflow-wrap="anywhere" class=c1 line-height="1.25rem" color=chipInk margin-top=6 aria-label=unreadText(f.reason) testId=`user-file-reason-${row.id}-${i}`
               if f.notice
                 button press=openNotice(f.updated) min-height=32 margin-top=8 padding="0 12px" border-radius=16 background-color="push.t1" testId=`user-file-notice-${row.id}-${i}`
                   text t("chat.unread.notice") class=c1 font-weight=600 color="push.bg"
@@ -242,7 +246,7 @@ component FailedUserBubble
     column align-items="flex-end"
       UserBubble(row=row, live=live, xl=xl, bubble=bubble, ink=ink, chipInk=chipInk, openNotice=openNotice)
       row align-items="center" gap=8 margin-top=6
-        text t("chat.bubble.sendFailed") class=c1 color="push.t2" testId=`user-failed-${row.id}`
+        text keepWords(t("chat.bubble.sendFailed")) overflow-wrap="break-word" class=c1 color="push.t2" testId=`user-failed-${row.id}`
         if row.retryable
           button press=retry(row.id) min-height=32 padding="0 10px" border-radius=16 background-color="push.fill" testId=`user-retry-${row.id}`
             text t("chat.bubble.resend") class=c1 font-weight=600 color="push.t1"
@@ -290,13 +294,13 @@ component NoticeBubble
         if row.retry
           column testId="answer-error"
             if row.errorCode == "NEEDS_PERSON" and row.text == ""
-              text t("error.needsPerson") class=b1 color=ink testId=`notice-text-${row.id}`
+              text keepWords(t("error.needsPerson")) overflow-wrap="anywhere" class=b1 color=ink testId=`notice-text-${row.id}`
             else
               RichText(line=row.marked, size="b1", weight=400, color=ink, linkColor=ink, xl=xl, opacity=1)
           button press=retry(row.retryTurn) disabled=retryBusy min-height=32 padding="0 10px" border-radius=16 background-color="push.bg" margin-top=8 testId="answer-retry"
             text t("chat.bubble.resend") class=c1 font-weight=600 color="push.t1"
         else if row.errorCode == "NEEDS_PERSON" and row.text == ""
-          text t("error.needsPerson") class=b1 color=ink testId=`notice-text-${row.id}`
+          text keepWords(t("error.needsPerson")) overflow-wrap="anywhere" class=b1 color=ink testId=`notice-text-${row.id}`
         else
           RichText(line=row.marked, size="b1", weight=400, color=ink, linkColor=ink, xl=xl, opacity=1)
 
@@ -310,9 +314,9 @@ component ToolActivityBubble
   view
     row justify-content="flex-start" testId=`row-${row.id}`
       column max-width="88%" padding="11px 15px" box-sizing="border-box" class=radiusLg background-color="push.fill" color=ink animation=bubbleMotion(live) transform-origin="right bottom" testId=`tool-${row.id}`
-        if tool.status == "완료"
+        if tool.state == "done"
           text tool.line class=c1 color=ink opacity=0.6 testId=`tool-line-${row.id}`
-        else if tool.status == "실패" or tool.status == t("chat.tool.cancelled")
+        else if tool.state == "failed"
           row align-items="center" gap=6
             text tool.status class=c1 color=ink opacity=0.6 testId=`tool-status-${row.id}`
             text tool.line class=c1 color=ink opacity=0.6 testId=`tool-line-${row.id}`

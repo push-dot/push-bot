@@ -1,0 +1,160 @@
+use b1, b2, c1 from "../../../theme/tokens.contract"
+use SheetBody from "../../../shared/components/sheet_body.contract"
+use SecureField from "../../../shared/components/secure_field.contract"
+use ConsentBody, ConsentSection from "../../../shared/components/consent_body.contract"
+use LegalLinks, legalUrl from "../../terms/index.contract"
+use keepWords from "../../../shared/components/text.contract"
+use CodeKeys, CodeKeyRow, CodeKeySaved from "../../../shared/components/code_keys.contract"
+
+shape CodeKeyPage
+  visibilityState: string
+
+fn isCodeCompany(company: string): bool = ["ANTHROPIC", "OPENAI"].includes(company)
+
+fn codeCompanyName(company: string): string = company == "OPENAI" ? "OpenAI" : "Anthropic"
+fn keyRow(keys: CodeKeys, company: string): CodeKeyRow = match first(keys.rows.filter(r => r.company == company)) { case some(r) => r, case none => CodeKeyRow(company=company, name="", saved=false, consentRequired=true, consentCurrent=true, last4="", note="", models=[], defaultModel="") }
+
+fn anthropicSections(): ConsentSection[] = [
+  ConsentSection(id="stored", heading=t("codeKeys.consent.heading.stored"), body=t("codeKeys.consent.anthropic.stored")),
+  ConsentSection(id="use", heading=t("codeKeys.consent.heading.use"), body=t("codeKeys.consent.anthropic.use")),
+  ConsentSection(id="sends", heading=t("codeKeys.consent.heading.sends"), body=t("codeKeys.consent.anthropic.sends")),
+  ConsentSection(id="kept", heading=t("codeKeys.consent.anthropic.keptHeading"), body=t("codeKeys.consent.anthropic.kept")),
+  ConsentSection(id="cost", heading=t("codeKeys.consent.heading.cost"), body=t("codeKeys.consent.anthropic.cost")),
+  ConsentSection(id="key", heading=t("codeKeys.consent.heading.key"), body=t("codeKeys.consent.anthropic.key")),
+  ConsentSection(id="refuse", heading=t("codeKeys.consent.heading.refuse"), body=t("codeKeys.consent.anthropic.refuse"))
+]
+
+fn openaiSections(): ConsentSection[] = [
+  ConsentSection(id="stored", heading=t("codeKeys.consent.heading.stored"), body=t("codeKeys.consent.openai.stored")),
+  ConsentSection(id="use", heading=t("codeKeys.consent.heading.use"), body=t("codeKeys.consent.openai.use")),
+  ConsentSection(id="sends", heading=t("codeKeys.consent.heading.sends"), body=t("codeKeys.consent.openai.sends")),
+  ConsentSection(id="kept", heading=t("codeKeys.consent.openai.keptHeading"), body=t("codeKeys.consent.openai.kept")),
+  ConsentSection(id="cost", heading=t("codeKeys.consent.heading.cost"), body=t("codeKeys.consent.openai.cost")),
+  ConsentSection(id="key", heading=t("codeKeys.consent.heading.key"), body=t("codeKeys.consent.openai.key")),
+  ConsentSection(id="refuse", heading=t("codeKeys.consent.heading.refuse"), body=t("codeKeys.consent.openai.refuse"))
+]
+
+fn codeConsentSections(company: string): ConsentSection[] = company == "OPENAI" ? openaiSections() : anthropicSections()
+fn codeConsentTitle(company: string, saved: bool): string = company == "OPENAI" ? (saved ? t("codeKeys.consent.openai.agreeTitle") : t("codeKeys.consent.openai.title")) : (saved ? t("codeKeys.consent.anthropic.agreeTitle") : t("codeKeys.consent.anthropic.title"))
+
+component MyCodeKeyScreen
+  props
+    company: string
+    agreeOnly: bool
+    termsAgreed: option<string>
+    open: action
+    back: action
+    swap: action
+  resource keys = codeKeys() as shape CodeKeys else empty()
+  resource page = exactPage() as shape CodeKeyPage
+  mutation sent as shape CodeKeySaved then afterSave
+  state key = ""
+  state error = ""
+  state agreeing = false
+  state consented = false
+  resource links = legalLinks(termsAgreed) as shape LegalLinks else empty()
+  derive row = keyRow(keys, company)
+  derive ready = current(keys) and not failed(keys)
+  derive canSave = ready and keys.available and key.trim() != "" and not pending(sent)
+  derive step = agreeing or agreeOnly
+  derive offered = ready and keys.available and row.consentCurrent
+  derive canAgree = offered and not pending(sent) and (agreeOnly or key.trim() != "")
+  task forget when page.visibilityState == "hidden"
+    after(1, clear)
+  task returned when page.visibilityState == "visible" key=page.visibilityState
+    after(1, clear)
+  task sendFailed when failed(sent)
+    after(1, showFailed)
+  action clear
+    key = ""
+    agreeing = false
+  action showFailed
+    error = agreeOnly ? t("connections.consent.failed") : t("codeKeys.save.failed")
+  action edit(v: string)
+    key = v
+    error = ""
+  action save
+    if canSave
+      if consented or not row.consentRequired
+        send sent = codeKeySave(company, key, false)
+      else if row.consentCurrent
+        agreeing = true
+      else
+        error = t("connections.consentRequired")
+  action agree
+    if canAgree
+      error = ""
+      if agreeOnly
+        send sent = codeKeyAgree(company)
+      else
+        send sent = codeKeySave(company, key, true)
+  action act
+    if step
+      agree()
+    else
+      save()
+  action retryKeys
+    refresh keys
+  action openPrivacy
+    if legalUrl(links, "privacyPolicy") != ""
+      openURL(legalUrl(links, "privacyPolicy"))
+    else
+      open(path("terms", "privacyPolicy"))
+  action notNow
+    key = ""
+    agreeing = false
+    back()
+  action afterSave
+    match sent
+      case some(r)
+        if not r.keep and not r.consent
+          key = ""
+        agreeing = false
+        consented = (consented or r.consented) and not r.consent
+        if r.ok
+          back()
+        else if r.terms
+          swap(path("termsUpdate"))
+        else if r.consent
+          error = t("codeKeys.save.failed")
+          refresh keys
+        else
+          error = r.error
+          refresh keys
+      case none
+        error = agreeOnly ? t("connections.consent.failed") : t("codeKeys.save.failed")
+  view
+    SheetBody(title="", description="", titleId="code-key-title", testId="code-key-add", gap=12, page=true, scrollBody=false, scrollTitle=true, closeId="code-key-close", close=back, actionLabel=(pending(sent) ? t("codeKeys.saving") : agreeOnly ? t("codeKeys.session.agree") : agreeing ? t("codeKeys.consent.agree") : t("codeKeys.save")), action=act, actionId=(step ? "code-key-agree" : "code-key-save"), actionDisabled=(step ? not canAgree : not canSave), secondaryLabel=(step ? t("connections.consent.notNow") : ""), secondary=notNow, secondaryId="code-key-not-now", secondaryDisabled=false, slimAction=false, actionTone="brand")
+      if step
+        scroll flex=1 min-height=0 testId="code-key-consent"
+          column padding="8px 8px 24px" display="flex" flex-direction="column"
+            if offered
+              column gap=20 display="flex" flex-direction="column"
+                ConsentBody(title=codeConsentTitle(company, agreeOnly), sections=codeConsentSections(company), note="")
+                button press=openPrivacy testId="code-key-privacy" min-height=44 padding="8px 0" align-self="flex-start"
+                  text keepWords(t("connections.consent.privacy")) class=b2 color="push.acText" overflow-wrap="anywhere"
+            else if failed(keys)
+              column align-items="center" gap=12 padding="24px" display="flex" flex-direction="column" testId="code-key-failed"
+                text keepWords(t("common.loadFailed")) class=b1 color="push.t2" text-align="center" overflow-wrap="anywhere"
+                button press=retryKeys appearance="none" min-height=44 padding="0 16px" border-radius=22 background-color="push.fill" testId="code-key-retry-load"
+                  text keepWords(t("common.retry")) class=c1 font-weight=700 color="push.t1" overflow-wrap="anywhere"
+            else if not current(keys)
+              column align-items="center" padding="24px" display="flex" flex-direction="column" testId="code-key-loading"
+                progress aria-label=t("common.loading")
+            else if not keys.available
+              text keepWords(t("codeKeys.unusable")) class=b2 color="push.t2" overflow-wrap="anywhere" testId="code-key-off"
+            else if not row.consentCurrent
+              text keepWords(t("connections.consentRequired")) class=b2 color="push.t2" overflow-wrap="anywhere" testId="code-key-version"
+            if error != ""
+              text keepWords(error) class=c1 color="push.red" role="alert" overflow-wrap="anywhere" testId="code-key-error"
+      else
+        scroll flex=1 min-height=0
+          column gap=8 padding-top=8 display="flex" flex-direction="column"
+            SecureField(label=t("codeKeys.field"), value=key, edit=edit, submit=save, secure=true, autofill="off", numeric=false, focus=true, testId="code-key-input")
+            text keepWords(t("codeKeys.hidden")) class=c1 color="push.t3" padding="0 16px" testId="code-key-hidden" overflow-wrap="anywhere"
+            column gap=4 display="flex" flex-direction="column" padding="0 8px"
+              text keepWords(t("codeKeys.cost", company=codeCompanyName(company))) class=c1 color="push.t2" testId="code-key-cost" overflow-wrap="anywhere"
+              if keys.credits != ""
+                text keepWords(keys.credits) class=c1 color="push.t2" testId="code-key-credits" overflow-wrap="anywhere"
+              if error != ""
+                text keepWords(error) class=c1 color="push.red" role="alert" testId="code-key-error" overflow-wrap="anywhere"

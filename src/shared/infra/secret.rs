@@ -8,20 +8,17 @@ pub fn kept(store: &Store, name: &str) -> Option<String> {
     store.read(name).ok().flatten().filter(|v| !v.is_empty()).map(str::to_string)
 }
 
-fn transfer_notice_mark(user: &str) -> String {
-    format!("{user}:{AI_TRANSFER_VERSION}")
+pub fn transfer_notice_dismissed(store: &Store) -> bool {
+    kept(store, TRANSFER_NOTICE_SECRET).is_some_and(|mark| mark == AI_TRANSFER_VERSION)
 }
 
-pub fn transfer_notice_dismissed(store: &Store, user: &str) -> bool {
-    kept(store, TRANSFER_NOTICE_SECRET).is_some_and(|mark| mark == transfer_notice_mark(user))
+pub fn dismiss_transfer_notice(store: &mut Store) {
+    let _ = store.set(TRANSFER_NOTICE_SECRET, AI_TRANSFER_VERSION);
 }
 
-pub fn dismiss_transfer_notice(store: &mut Store, user: &str) {
-    let _ = store.set(TRANSFER_NOTICE_SECRET, &transfer_notice_mark(user));
-}
-
-pub fn forget_terms_seen(store: &mut Store) {
+pub fn forget_account_marks(store: &mut Store) {
     let _ = store.forget(TERMS_SEEN_SECRET);
+    let _ = store.forget(TRANSFER_NOTICE_SECRET);
 }
 
 #[derive(Debug, Default)]
@@ -52,7 +49,7 @@ impl Sessions {
     pub fn clear(&mut self, store: &mut Store) -> Result<(), StoreError> {
         let signing_out = !matches!(Sessions::read(store), Ok(None));
         store.forget(SESSION_SECRET)?;
-        forget_terms_seen(store);
+        forget_account_marks(store);
         self.sign_in += u64::from(signing_out);
         Ok(())
     }
@@ -73,12 +70,13 @@ mod tests {
     }
 
     #[test]
-    fn a_dismissed_transfer_notice_is_kept_per_account_and_version() {
-        let mut s = store(&[]);
-        assert!(!transfer_notice_dismissed(&s, "u1"));
-        dismiss_transfer_notice(&mut s, "u1");
-        assert!(transfer_notice_dismissed(&s, "u1"));
-        assert!(!transfer_notice_dismissed(&s, "u2"));
+    fn a_dismissed_transfer_notice_is_kept_until_the_account_signs_out() {
+        let mut s = store(&[("session", "a")]);
+        assert!(!transfer_notice_dismissed(&s));
+        dismiss_transfer_notice(&mut s);
+        assert!(transfer_notice_dismissed(&s));
+        Sessions::default().clear(&mut s).unwrap();
+        assert!(!transfer_notice_dismissed(&s));
     }
 
     #[test]

@@ -2,6 +2,7 @@ use h1, h3, b1, b2, c1, c2, headerEdge, radiusButtonIos, radiusPill, radiusXs fr
 use Reply from "./home.contract"
 use SavedFile from "../../files/index.contract"
 use keepWords from "../../../shared/components/text.contract"
+use Block, BotBlockView, RichText from "../../chat/index.contract"
 
 component DocAvatar
   props
@@ -26,16 +27,28 @@ component DocBadge
 keyframes breathe
   50% opacity=0.4
 
+shape DocLine
+  id: string
+  text: string
+
 shape ProfileProject
+  id: string
   name: string
   description: string
 
 shape ProfileCareer
+  id: string
   company: string
   role: string
   period: string
-  description: string
+  lines: DocLine[]
   ended: bool
+
+shape DocSection
+  id: string
+  kind: string
+  heading: string
+  lines: DocLine[]
 
 shape DocPreview
   state: string
@@ -48,6 +61,8 @@ shape DocView
   kind: string
   id: string
   title: string
+  docKind: string
+  kindLabel: string
   fileName: string
   deleteBody: string
   hasPosting: bool
@@ -58,11 +73,12 @@ shape DocView
   name: string
   avatar: string
   jobLine: string
-  headline: string
+  headline: DocLine[]
   intro: string
   careers: ProfileCareer[]
   projects: ProfileProject[]
-  skills: string[]
+  skills: DocLine[]
+  sections: DocSection[]
   isCopy: bool
 
 shape DocReply
@@ -108,6 +124,43 @@ component ProfileSection
             image "symbol:pencil"
       children
 
+shape DocMark
+  value: string
+  depth: number
+  blocks: Block[]
+
+shape DocMarks
+  items: DocMark[]
+
+component DocMarked
+  props
+    value: string
+    marks: DocMark[]
+    testId: string
+  derive found = marks.filter(m => m.value == value)
+  view
+    if found.length == 0
+      text keepWords(value) class=b2 color="push.t2" testId=testId
+    else
+      column display="flex" flex-direction="column" gap=4 min-width=0 testId=testId
+        for m in found.slice(0, 1) key=m.value
+          column display="flex" flex-direction="column" gap=4 padding-left=(m.depth * 16)
+            // exact-accept lower-key-position
+            for b, bi in m.blocks key=bi
+              if b.kind == "paragraph"
+                // exact-accept lower-key-position
+                for l, i in b.lines key=i
+                  RichText(line=l, size="b2", weight=400, color="push.t2", linkColor="push.t2", xl=false, opacity=1)
+              else if b.kind == "list" or b.kind == "bullets" or b.kind == "ordered"
+                // exact-accept lower-key-position
+                for l, i in b.lines key=i
+                  row display="flex" align-items="flex-start" gap=8 testId=`${testId}-item`
+                    text (b.kind == "ordered" ? `${(b.level > 0 ? b.level : 1) + i}.` : "•") class=b2 color="push.t2" flex-shrink=0
+                    column flex=1 min-width=0
+                      RichText(line=l, size="b2", weight=400, color="push.t2", linkColor="push.t2", xl=false, opacity=1)
+              else
+                BotBlockView(block=b, xl=false, color="push.t2", muted="push.t3", linkColor="push.t2", mutedOpacity=1)
+
 component DocViewer
   props
     kind: string
@@ -120,6 +173,7 @@ component DocViewer
     shareError: string
   resource doc = docView(kind, id, jobId) as shape DocView
   resource pv = docPreview(kind, id) as shape DocPreview
+  resource marked = docMarks(doc.sections, doc.careers, doc.projects) as shape DocMarks else empty()
   resource media = exactViewport() as shape Media else empty()
   state webUrl = ""
   state originalPath = ""
@@ -264,7 +318,7 @@ component DocViewer
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color=(file ? "push.bg2" : "push.bg") color="push.t1" position="relative" testId="doc-viewer"
       if doc.found
         if shareError != ""
-          text shareError class=c1 color="push.red" role="alert" text-align="center" padding="0 20px 8px" testId="doc-share-error"
+          text keepWords(shareError) overflow-wrap="anywhere" class=c1 color="push.red" role="alert" text-align="center" padding="0 20px 8px" testId="doc-share-error"
         if file
           column flex=1 min-height=0 padding="0 0 112px 0" display="flex" flex-direction="column"
             if pv.notice != ""
@@ -273,7 +327,7 @@ component DocViewer
               column width="100%" height=420 background-color="push.fill2" animation=(media.prefersReducedMotion ? "none" : "breathe 1.6s ease-in-out infinite") opacity=(media.prefersReducedMotion ? 0.6 : 1) role="progressbar" aria-label=t("materials.loading") testId="doc-paper-loading"
             else if pv.state == "failed"
               column align-items="center" gap=12 margin-top=80 display="flex" flex-direction="column"
-                text t("materials.previewFailed") class=b2 color="push.t3" testId="doc-preview-failed"
+                text keepWords(t("materials.previewFailed")) overflow-wrap="anywhere" class=b2 color="push.t3" testId="doc-preview-failed"
                 button press=retryPreview min-height=44 padding="0 16px" background-color="push.fill" class=radiusPill testId="doc-preview-retry"
                   text t("common.retry") class=c1 font-weight=700
             else if originalPath == ""
@@ -295,93 +349,102 @@ component DocViewer
               column align-items="center" gap=8 padding=(doc.hasPosting ? "0 20px 0" : "4px 20px 0") display="flex" flex-direction="column" testId="doc-profile"
                 DocAvatar(url=doc.avatar, name=doc.name, size=84)
                 text doc.name class=h1 text-align="center" margin-top=6 testId="doc-profile-name"
-                if doc.headline != ""
-                  text doc.headline class=b2 color="push.t2" text-align="center" testId="doc-profile-headline"
+                for l in doc.headline key=l.id
+                  text keepWords(l.text) class=b2 color="push.t2" text-align="center" testId=(l.id == "0" ? "doc-profile-headline" : `doc-profile-headline-${l.id}`)
                 row gap=8 margin-top=4 display="flex" testId="doc-badges"
                   if doc.jobLine != ""
                     DocBadge(label=doc.jobLine, testId="doc-badge-job")
                   if not doc.hasPosting
-                    DocBadge(label=t("materials.applicationProfile"), testId="doc-profile-badge")
+                    DocBadge(label=(doc.kindLabel != "" ? doc.kindLabel : t("materials.applicationProfile")), testId="doc-profile-badge")
                 if doc.hasPosting
-                  text t("materials.aiGenerated") class=c1 color="push.t3" testId="doc-ai-generated"
+                  text keepWords(t("materials.aiGenerated")) overflow-wrap="anywhere" class=c1 color="push.t3" testId="doc-ai-generated"
                 column align-items="center" gap=8 margin-top=10 display="flex" flex-direction="column"
                   if sharePath != ""
                     if shareExpiresAt != ""
-                      text t("materials.shareExpiry", date=shareExpiresAt) class=c1 color="push.t3" testId="doc-share-expiry"
+                      text keepWords(t("materials.shareExpiry", date=shareExpiresAt)) overflow-wrap="anywhere" class=c1 color="push.t3" testId="doc-share-expiry"
                     else
-                      text t("materials.shareCreated") class=c1 color="push.t3" testId="doc-share-expiry"
+                      text keepWords(t("materials.shareCreated")) overflow-wrap="anywhere" class=c1 color="push.t3" testId="doc-share-expiry"
                     button press=askRevokeShareLink padding="0 18px" min-height=40 background-color="push.fill" class=radiusPill testId="doc-share-revoke"
                       text t("materials.revokeLink") class=c1 font-weight=700 color="push.red"
                   else
                     button press=createShareLink disabled=pending(shareLink) padding="0 18px" min-height=40 background-color="push.fill" class=radiusPill testId="doc-share-link"
-                      text t("materials.createShareLink") class=c1 font-weight=700
+                      text keepWords(t("materials.createShareLink")) overflow-wrap="anywhere" class=c1 font-weight=700
                   if shareLinkError != ""
-                    text shareLinkError class=c1 color="push.red" role="alert" testId="doc-share-link-error"
+                    text keepWords(shareLinkError) overflow-wrap="anywhere" class=c1 color="push.red" role="alert" testId="doc-share-link-error"
                 if doc.hasPosting
                   column gap=6 align-items="center" margin-top=10 display="flex" flex-direction="column"
                     row gap=8 display="flex"
                       button press=open("/my/profile/basic") padding="0 18px" min-height=40 background-color="push.fill" class=radiusPill testId="doc-edit-basic"
-                        text t("materials.editBasic") class=c1 font-weight=700
+                        text keepWords(t("materials.editBasic")) overflow-wrap="anywhere" class=c1 font-weight=700
                       button press=share padding="0 18px" min-height=40 background-color="push.fill" class=radiusPill testId="doc-export"
                         text t("materials.export") class=c1 font-weight=700
-                    text t("materials.exportNotice") class=c1 color="push.t3" testId="doc-export-notice"
-                else if not doc.isCopy and not based
+                    text keepWords(t("materials.exportNotice")) overflow-wrap="anywhere" class=c1 color="push.t3" testId="doc-export-notice"
+                else if doc.docKind == "HUB_PROFILE" and not doc.isCopy and not based
                   button press=askBase disabled=pending(baseSet) padding="0 18px" min-height=40 margin-top=10 background-color="push.ac" class=radiusPill testId="doc-set-base"
-                    text t("materials.setBase") class=c1 font-weight=700 color="push.onFill"
+                    text keepWords(t("materials.setBase")) overflow-wrap="anywhere" class=c1 font-weight=700 color="push.onFill"
               if doc.making
                 row align-items="center" justify-content="center" gap=8 padding-top=20 testId="doc-making"
                   progress aria-label=t("materials.creating") width=16 height=16
                   text t("materials.creating") class=b2 color="push.t3"
-              else if doc.makeFailed and doc.intro == "" and doc.careers.length == 0 and doc.projects.length == 0 and doc.skills.length == 0
-                text t("materials.makeFailed") class=b2 color="push.t3" text-align="center" margin-top=40 role="alert" testId="doc-make-failed"
-              else if doc.intro == "" and doc.careers.length == 0 and doc.projects.length == 0 and doc.skills.length == 0
-                text t("materials.emptyProfile") class=b2 color="push.t3" text-align="center" margin-top=40 testId="doc-empty"
+              else if doc.makeFailed and doc.intro == "" and doc.careers.length == 0 and doc.projects.length == 0 and doc.skills.length == 0 and doc.sections.filter(s => s.kind == "other").length == 0
+                text keepWords(t("materials.makeFailed")) overflow-wrap="anywhere" class=b2 color="push.t3" text-align="center" margin-top=40 role="alert" testId="doc-make-failed"
+              else if doc.intro == "" and doc.careers.length == 0 and doc.projects.length == 0 and doc.skills.length == 0 and doc.sections.filter(s => s.kind == "other").length == 0
+                text keepWords(t("materials.emptyProfile")) overflow-wrap="anywhere" class=b2 color="push.t3" text-align="center" margin-top=40 testId="doc-empty"
               column gap=24 padding-top=24 display="flex" flex-direction="column"
-                if doc.intro != "" and not doc.making
-                  ProfileSection(title=t("materials.section.intro"), editPath=(doc.hasPosting ? "/my/profile/intro" : ""), open=open)
-                    text keepWords(doc.intro) class=b2 color="push.t2" testId="doc-intro"
-                if doc.careers.length > 0
-                  ProfileSection(title=t("materials.section.career"), editPath=(doc.hasPosting ? "/my/profile/career" : ""), open=open)
-                    for c in doc.careers key=`${c.company}-${c.role}-${c.period}`
-                      row gap=16 testId="doc-career"
-                        column align-items="center" padding-top=8 display="flex" flex-direction="column"
-                          column width=10 height=10 border-radius=5 background-color=(c.ended ? "push.t4" : "push.ac")
-                          column flex=1 width=2 margin-top=4 background-color="push.line"
-                        column flex=1 min-width=0 gap=4 padding-bottom=12 display="flex" flex-direction="column"
-                          text `${c.company} · ${c.role}` class=b1 font-weight=700
-                          if c.period != ""
-                            text c.period class=c1 color="push.t3"
-                          if c.description != ""
-                            column gap=2 display="flex" flex-direction="column" testId="doc-career-lines"
-                              for line in c.description.split("\n") key=line
-                                text keepWords(line) class=b2 color="push.t2"
-                if doc.projects.length > 0
-                  ProfileSection(title=t("materials.section.projects"), editPath="", open=open)
-                    for p in doc.projects key=p.name
-                      column gap=4 padding-bottom=12 display="flex" flex-direction="column" testId="doc-project"
-                        text p.name class=b1 font-weight=700
-                        if p.description != ""
-                          text keepWords(p.description) class=b2 color="push.t2"
-                if doc.skills.length > 0
-                  ProfileSection(title=t("materials.section.skills"), editPath=(doc.hasPosting ? "/my/profile/skills" : ""), open=open)
-                    row flex-wrap="wrap" gap=8
-                      for k in doc.skills key=k
-                        text k class=c1 font-weight=600 padding="6px 12px" background-color="push.fill" border-radius=999
+                for s in doc.sections key=s.id
+                  if s.kind == "intro" and doc.intro != "" and not doc.making
+                    ProfileSection(title=t("materials.section.intro"), editPath=(doc.hasPosting ? "/my/profile/intro" : ""), open=open)
+                      column gap=8 display="flex" flex-direction="column"
+                        for l in s.lines key=l.id
+                          DocMarked(marks=marked.items, value=l.text, testId=(l.id == "0" ? "doc-intro" : `doc-intro-${l.id}`))
+                  if s.kind == "career" and doc.careers.length > 0
+                    ProfileSection(title=t("materials.section.career"), editPath=(doc.hasPosting ? "/my/profile/career" : ""), open=open)
+                      for c in doc.careers key=c.id
+                        row gap=16 testId="doc-career"
+                          column align-items="center" padding-top=8 display="flex" flex-direction="column"
+                            column width=10 height=10 border-radius=5 background-color=(c.ended ? "push.t4" : "push.ac")
+                            column flex=1 width=2 margin-top=4 background-color="push.line"
+                          column flex=1 min-width=0 gap=4 padding-bottom=12 display="flex" flex-direction="column"
+                            text (c.role == "" ? c.company : `${c.company} · ${c.role}`) class=b1 font-weight=700 testId=`doc-career-title-${c.id}`
+                            if c.period != ""
+                              text c.period class=c1 color="push.t3"
+                            if c.lines.length > 0
+                              column gap=2 display="flex" flex-direction="column" testId="doc-career-lines"
+                                for l in c.lines key=l.id
+                                  DocMarked(marks=marked.items, value=l.text, testId=`doc-career-line-${c.id}-${l.id}`)
+                  if s.kind == "projects" and doc.projects.length > 0
+                    ProfileSection(title=t("materials.section.projects"), editPath="", open=open)
+                      for p in doc.projects key=p.id
+                        column gap=4 padding-bottom=12 display="flex" flex-direction="column" testId="doc-project"
+                          text p.name class=b1 font-weight=700
+                          if p.description != ""
+                            DocMarked(marks=marked.items, value=p.description, testId="doc-project-description")
+                  if s.kind == "skills" and doc.skills.length > 0
+                    ProfileSection(title=t("materials.section.skills"), editPath=(doc.hasPosting ? "/my/profile/skills" : ""), open=open)
+                      row flex-wrap="wrap" gap=8
+                        for k in doc.skills key=k.id
+                          text k.text testId=`doc-skill-${k.id}` class=c1 font-weight=600 padding="6px 12px" background-color="push.fill" border-radius=999
+                  if s.kind == "other"
+                    column padding="0 20px" gap=8 display="flex" flex-direction="column" testId="doc-section"
+                      if s.heading != ""
+                        text keepWords(s.heading) role="heading" aria-level=3 class=h3 testId=`doc-section-${s.id}`
+                      for l in s.lines key=l.id
+                        DocMarked(marks=marked.items, value=l.text, testId=`doc-section-${s.id}-${l.id}`)
         if menu
           column position="absolute" left=0 right=0 bottom=0 padding="14px 16px 6px" gap=8 testId="doc-bar"
             if file and pv.state == "unreadable"
-              text t("materials.unreadable") class=c1 color="push.t3" text-align="center" testId="doc-unreadable"
+              text keepWords(t("materials.unreadable")) overflow-wrap="anywhere" class=c1 color="push.t3" text-align="center" testId="doc-unreadable"
             row gap=8
               button press=open(`/materials/send/${kind}/${id}`) disabled=gone min-height=56 padding="0 20px" background-color="push.iosSheetButtonFill" class=radiusButtonIos testId="doc-send"
-                text t("materials.sendToBot") class=h3
+                text keepWords(t("materials.sendToBot")) overflow-wrap="anywhere" class=h3
               if file
                 button press=open(`/docs/${id}/to-profile`) disabled=(gone or pv.state == "unreadable") flex=1 min-height=56 background-color="push.ac" class=radiusButtonIos testId="doc-to-profile"
-                  text t("materials.toProfile") class=h3 color="push.onFill" text-align="center"
+                  text keepWords(t("materials.toProfile")) overflow-wrap="anywhere" class=h3 color="push.onFill" text-align="center"
       else if pending(doc)
         progress aria-label=t("materials.loading") testId="doc-loading"
       else
         column align-items="center" gap=12 margin-top=80 role="alert" testId="doc-error"
-          text t("materials.docLoadFailed") class=b2 color="push.t3"
+          text keepWords(t("materials.docLoadFailed")) overflow-wrap="anywhere" class=b2 color="push.t3"
           if failed(doc)
             button press=reload testId="doc-retry"
               text t("common.retry") class=c1 font-weight=700
@@ -409,12 +472,13 @@ component DocViewer
           button role="menuitem" press=open(path("docVersions", id)) popovertarget="doc-menu" popovertargetaction="hide" testId="doc-versions"
             image "symbol:sf/clock"
             text t("materials.versions.menu")
-          button role="menuitem" press=askRemove popovertarget="doc-menu" popovertargetaction="hide" testId="doc-remove"
-            image "symbol:delete"
-            text t("materials.deleteAction")
+          if doc.docKind != "HUB_PROFILE" or doc.hasPosting
+            button role="menuitem" press=askRemove popovertarget="doc-menu" popovertargetaction="hide" testId="doc-remove"
+              image "symbol:delete"
+              text t("materials.deleteAction")
       if toast != ""
         row position="absolute" left=16 right=16 bottom=88 padding="12px 16px" align-items="center" gap=12 background-color="push.toastBg" color="push.toastText" border-radius=12 animation=(media.prefersReducedMotion ? "none" : "toastIn 250ms cubic-bezier(0.23, 1, 0.32, 1)") -exact-exit-animation=(media.prefersReducedMotion ? "none" : "toastOut 200ms cubic-bezier(0.23, 1, 0.32, 1) both") swipe=clearToast swipe-flick="up" aria-live="polite" testId="toast"
-          text toast class=c1 flex=1
+          text keepWords(toast) role="alert" aria-live="polite" overflow-wrap="anywhere" class=c1 flex=1 min-width=0
           if gone and removeError == "" and toast == t("materials.deleted")
             button press=undo testId="toast-undo"
               text t("materials.restore.confirm") class=c1 font-weight=700 color="push.acText"

@@ -1,3 +1,4 @@
+use keepWords from "../../../shared/components/text.contract"
 use b1, b2, c1 from "../../../theme/tokens.contract"
 use MyPage, MyButton from "./parts.contract"
 use Reply from "./shapes.contract"
@@ -42,27 +43,27 @@ component MyDeleteScreen
   view
     MyPage(toast="", dismiss=back)
       column padding="16px 24px 0 24px" gap=12 display="flex" flex-direction="column"
-        text t("my.delete.notice") class=b1 font-weight=700 testId="delete-notice"
-        text t("my.delete.restore") color="push.t2" class=b2
-        text t("my.delete.connections") color="push.t2" class=b2 testId="delete-connections"
-        text t("my.delete.subscription") color="push.t2" class=b2 testId="delete-subscription"
+        text keepWords(t("my.delete.notice")) overflow-wrap="anywhere" class=b1 font-weight=700 testId="delete-notice"
+        text keepWords(t("my.delete.restore")) overflow-wrap="anywhere" color="push.t2" class=b2
+        text keepWords(t("my.delete.connections")) overflow-wrap="anywhere" color="push.t2" class=b2 testId="delete-connections"
+        text keepWords(t("my.delete.subscription")) overflow-wrap="anywhere" color="push.t2" class=b2 testId="delete-subscription"
         link href="https://apps.apple.com/account/subscriptions" testId="delete-subscription-link"
-          text t("billing.manageSubscription") color="push.acText" class=b2 font-weight=700
+          text keepWords(t("billing.manageSubscription")) overflow-wrap="anywhere" color="push.acText" class=b2 font-weight=700
       column padding="24px 20px 0 20px" gap=12 display="flex" flex-direction="column"
         if sent
-          text t("my.delete.codePrompt") color="push.t2" class=c1
+          text keepWords(t("my.delete.codePrompt")) overflow-wrap="anywhere" color="push.t2" class=c1
           input value=code input=editCode aria-label=t("auth.otp.label") maxlength=6 inputmode="numeric" autocomplete="one-time-code" testId="delete-code"
           MyButton(label=t("my.delete.submit"), kind="danger", disabled=(not codeReady or pending(deleting)), press=askDelete, testId="delete-submit")
           if deleteError != ""
-            text deleteError color="push.red" class=c1 testId="delete-error"
+            text keepWords(deleteError) overflow-wrap="anywhere" color="push.red" class=c1 testId="delete-error"
           MyButton(label=t("auth.otp.resend"), kind="quiet", disabled=(pending(sending) or pending(deleting)), press=sendCode, testId="delete-resend")
           if sendError != ""
-            text sendError color="push.red" class=c1 testId="delete-send-error"
+            text keepWords(sendError) overflow-wrap="anywhere" color="push.red" class=c1 testId="delete-send-error"
         else
-          text t("my.delete.verify") color="push.t2" class=c1
+          text keepWords(t("my.delete.verify")) overflow-wrap="anywhere" color="push.t2" class=c1
           MyButton(label=t("auth.otp.send"), kind="primary", disabled=pending(sending), press=sendCode, testId="delete-send")
           if sendError != ""
-            text sendError color="push.red" class=c1 testId="delete-send-error"
+            text keepWords(sendError) overflow-wrap="anywhere" color="push.red" class=c1 testId="delete-send-error"
       dialog id=`delete-account-${scope}` role="alertdialog" aria-label=t("my.delete.title")
         text t("my.delete.notice")
         button press=deleteAccount destructive=true commandfor=`delete-account-${scope}` command="close" testId="delete-confirm"

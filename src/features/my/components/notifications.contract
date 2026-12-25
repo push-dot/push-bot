@@ -1,3 +1,4 @@
+use keepWords from "../../../shared/components/text.contract"
 use b1, c1 from "../../../theme/tokens.contract"
 use MyPage, MyGroup, MySwitch from "./parts.contract"
 use Chevron from "../../../shared/components/chevron.contract"
@@ -104,7 +105,7 @@ component MyNotificationsScreen
     MyPage(toast=toast, dismiss=hideToast)
       if not settings.loaded and failed(settings)
         column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
-          text t("common.loadFailed") color="push.t2" class=b1 testId="notifications-failed"
+          text keepWords(t("common.loadFailed")) overflow-wrap="anywhere" color="push.t2" class=b1 testId="notifications-failed"
           button press=reload testId="notifications-retry"
             text t("common.retry")
       else if not settings.loaded and not current(settings)
@@ -119,12 +120,12 @@ component MyNotificationsScreen
           MySwitch(label=t("settings.notifications.product"), sub=t("settings.notifications.productSub"), learn="", href="", on=productOn, first=false, testId="notify-product", toggle=toggleProduct, learnAction=hideWriteError, loaded=settings.loaded)
         if deniedNotice
           column padding="12px 24px 0 24px" gap=8 display="flex" flex-direction="column" align-items="flex-start"
-            text t("settings.notifications.denied") color="push.t2" class=c1 testId="notify-denied"
+            text keepWords(t("settings.notifications.denied")) overflow-wrap="anywhere" color="push.t2" class=c1 testId="notify-denied"
             button press=openSettings testId="notify-open-settings"
               text t("settings.notifications.openSettings") color="push.acText" class=c1
         if askError != ""
-          text askError color="push.red" class=c1 padding="8px 24px 0 24px" testId="notify-ask-error"
+          text keepWords(askError) overflow-wrap="anywhere" color="push.red" class=c1 padding="8px 24px 0 24px" testId="notify-ask-error"
         if pushError != "" and not storeInstall
-          text t("settings.notifications.registerError", error=pushError) color="push.t3" class=c1 padding="8px 24px 0 24px" testId="notify-register-error"
+          text keepWords(t("settings.notifications.registerError", error=pushError)) overflow-wrap="anywhere" color="push.t3" class=c1 padding="8px 24px 0 24px" testId="notify-register-error"
         if writeError != ""
-          text writeError color="push.red" class=c1 padding="8px 24px 0 24px" testId="notifications-error"
+          text keepWords(writeError) overflow-wrap="anywhere" color="push.red" class=c1 padding="8px 24px 0 24px" testId="notifications-error"

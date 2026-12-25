@@ -33,12 +33,12 @@ test "an otp request has one masked code field and a send button"
   tap "composer-send"
   clock data
   clock settle
-  expect text "vault-note-r2" == "한 번만 쓰고 바로 지워요"
+  expect text "vault-note-r2" == "한 번⁠만 쓰⁠고 바⁠로 지⁠워⁠요"
   tap "vault-open-r2"
   clock settle
   expect tree has "secure-code"
   expect tree missing "secure-password"
-  expect text "secure-save" == "보내기"
+  expect text "secure-save" == "보⁠내⁠기"
 
 test "a request for a 주민등록번호 renders the refusal and no input"
   locale "ko-KR"
@@ -52,7 +52,7 @@ test "a request for a 주민등록번호 renders the refusal and no input"
   tap "composer-send"
   clock data
   clock settle
-  expect text "vault-refused-title-r3" == "이 정보는 받지 않아요"
+  expect text "vault-refused-title-r3" == "이 정⁠보⁠는 받⁠지 않⁠아⁠요"
   expect text "vault-refused-body-r3" == "주민등록번호와 카드 번호는 받지 않아요. 여기에 입력하지 마세요."
   expect tree missing "vault-open-r3"
   expect sent chatVaultCancel times == 1
@@ -69,7 +69,7 @@ test "a 고유식별정보 request is refused and never shows the consent card"
   tap "composer-send"
   clock data
   clock settle
-  expect text "vault-refused-title-r4" == "이 정보는 받지 않아요"
+  expect text "vault-refused-title-r4" == "이 정⁠보⁠는 받⁠지 않⁠아⁠요"
   expect text "vault-refused-body-r4" == "여권, 운전면허, 외국인등록번호는 받지 않아요. 여기에 입력하지 마세요."
   expect tree missing "vault-open-r4"
   expect tree missing "secure-consent-title"
@@ -95,7 +95,7 @@ test "the server refusing a value keeps the sheet open and clears the field"
   clock data
   clock settle
   expect tree has "secure-sheet"
-  expect text "secure-error" == "주민등록번호와 카드 번호는 받지 않아요. 여기에 입력하지 마세요."
+  expect text "secure-error" == "주⁠민⁠등⁠록⁠번⁠호⁠와 카⁠드 번⁠호⁠는 받⁠지 않⁠아⁠요⁠. 여⁠기⁠에 입⁠력⁠하⁠지 마⁠세⁠요⁠."
   expect text "secure-value" == ""
 
 test "a secret use card asks its question in body style"
@@ -177,7 +177,7 @@ test "a secret use card shows its title and denies without a device check" on we
   clock data
   clock settle
   expect text "vault-title-u3" == "사⁠람⁠인⁠에⁠서 저⁠장⁠한 정⁠보⁠를 써⁠도 될⁠까⁠요⁠?"
-  expect text "vault-note-u3" == "사람인 로그인"
+  expect text "vault-note-u3" == "사⁠람⁠인 로⁠그⁠인"
   expect text "vault-approve-u3" == "실행"
   expect text "vault-deny-u3" == "닫기"
   tap "vault-deny-u3"

@@ -17,7 +17,7 @@ use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::{ApiFailure, ErrorKind};
 use crate::shared::api::session::session_of;
 use crate::shared::infra::constants::INVITE_SECRET;
-use crate::shared::infra::secret::{forget_terms_seen, kept, Sessions};
+use crate::shared::infra::secret::{forget_account_marks, kept, Sessions};
 
 #[derive(Debug, Default)]
 pub struct Entry {
@@ -230,7 +230,7 @@ impl Flow for AccessFlow {
                 Some(Err(failure)) => {
                     if let Some(next) = signed_out_on_unauthorized(&failure) {
                         app.user_id.clear();
-                        forget_terms_seen(store);
+                        forget_account_marks(store);
                         self.0 = AccessStep::ClearCache(next);
                         return Next::Need(crate::app::cache::clear());
                     }
@@ -259,7 +259,7 @@ impl Flow for AccessFlow {
                 Some(Err(failure)) => {
                     if let Some(next) = signed_out_on_unauthorized(&failure) {
                         app.user_id.clear();
-                        forget_terms_seen(store);
+                        forget_account_marks(store);
                         self.0 = AccessStep::ClearCache(next);
                         return Next::Need(crate::app::cache::clear());
                     }

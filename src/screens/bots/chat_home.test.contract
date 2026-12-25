@@ -118,7 +118,7 @@ test "a refused mute is put back and a conflict says why in a toast"
   tap "bot-menu-mute"
   clock data
   clock settle
-  expect text "toast" == "다시 열어 주세요"
+  expect text "toast" == "다⁠시 열⁠어 주⁠세⁠요"
   clock +4000
   expect tree missing "toast"
 
@@ -132,16 +132,16 @@ test "the same toast again restarts its 4 s timer"
   tap "bot-menu-mute"
   clock data
   clock settle
-  expect text "toast" == "다시 열어 주세요"
+  expect text "toast" == "다⁠시 열⁠어 주⁠세⁠요"
   clock +1500
   tap "bot-row-b1" contextmenu
   clock settle
   tap "bot-menu-mute"
   clock data
   clock settle
-  expect text "toast" == "다시 열어 주세요"
+  expect text "toast" == "다⁠시 열⁠어 주⁠세⁠요"
   clock +2500
-  expect text "toast" == "다시 열어 주세요"
+  expect text "toast" == "다⁠시 열⁠어 주⁠세⁠요"
   clock +1500
   expect tree missing "toast"
 
@@ -172,7 +172,7 @@ test "an empty search says so, and closing the search brings the home back"
   type "home-search" "없는회사"
   clock +300
   clock data
-  expect text "bot-search-message" == "검색 결과가 없어요"
+  expect text "bot-search-message" == "검⁠색 결⁠과⁠가 없⁠어⁠요"
   tap "home-search-close"
   clock settle
   expect tree has "bot-hero"
@@ -247,7 +247,7 @@ test "a failed search keeps the field and shows no hits"
   clock settle
   expect tree has "home-search"
   expect tree missing "search-bot-b1"
-  expect text "bot-search-message" == "검색하지 못했어요"
+  expect text "bot-search-message" == "검⁠색⁠하⁠지 못⁠했⁠어⁠요"
   expect tree has "bot-search-retry"
 
 test "a search shows pending before its failure" on macos, ios, linux, android, windows
@@ -376,7 +376,7 @@ test "the home drawer labels are English on an English device"
   expect text "home-drawer-library" == "Library"
   expect text "home-drawer-connections" == "App connections"
   expect text "home-drawer-my" == "My"
-  expect text "home-drawer-new-bot" == "Add bot"
+  expect text "home-drawer-new-bot" == "Add Bot"
 
 test "the drawer shows the tab icons and no visible close X"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}

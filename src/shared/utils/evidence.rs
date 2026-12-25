@@ -4,10 +4,6 @@ const REPO_LABEL: &str = "저장소: ";
 const PR_LABEL: &str = "PR: ";
 const FILES_LABEL: &str = "바뀐 파일 ";
 
-pub fn evidence_summary_lines(raw: &str) -> String {
-    evidence_summary_lines_in("ko", raw)
-}
-
 pub fn evidence_summary_lines_in(language: &str, raw: &str) -> String {
     if raw.contains('\n') {
         return raw.split('\n').map(|part| format_part_in(language, part)).collect::<Vec<_>>().join("\n");
@@ -68,10 +64,6 @@ fn label_parts(raw: &str) -> Option<Vec<String>> {
     Some(parts)
 }
 
-fn format_part(part: &str) -> String {
-    format_part_in("ko", part)
-}
-
 fn format_part_in(language: &str, part: &str) -> String {
     let trimmed = part.trim();
     if let Some(repo) = trimmed.strip_prefix(REPO_LABEL) {
@@ -93,7 +85,7 @@ fn format_part_in(language: &str, part: &str) -> String {
         if let Some((count, list)) = facts.split_once(": ") {
             if let Some(number) = count.strip_suffix('개') {
                 if !number.is_empty() && number.chars().all(|c| c.is_ascii_digit()) && !list.is_empty() {
-                    return catalog_text(language, "shared.evidence.files", &[("count", count)]);
+                    return catalog_text(language, "shared.evidence.files", &[("count", number)]);
                 }
             }
         }
@@ -116,7 +108,23 @@ fn pr_line(url: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::evidence_summary_lines;
+    use super::evidence_summary_lines_in;
+
+    fn evidence_summary_lines(raw: &str) -> String {
+        evidence_summary_lines_in("ko", raw)
+    }
+
+    #[test]
+    fn labels_follow_the_language() {
+        assert_eq!(
+            evidence_summary_lines_in("en", "Fixed sign-in. 저장소: ada/app 바뀐 파일 2개: src/a.ts, src/b.ts"),
+            "Fixed sign-in.\nRepo ada/app\nFiles changed: 2"
+        );
+        assert_eq!(
+            evidence_summary_lines_in("en", "저장소: ada/app 바뀐 파일 없음"),
+            "Repo ada/app\nNo files changed"
+        );
+    }
 
     #[test]
     fn formats_the_server_summary_into_lines() {

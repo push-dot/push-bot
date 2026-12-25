@@ -1,3 +1,4 @@
+use keepWords from "../../../shared/components/text.contract"
 use b2, c1 from "../../../theme/tokens.contract"
 use SheetBody from "../../../shared/components/sheet_body.contract"
 
@@ -36,4 +37,4 @@ component CrashReportSheet
             text t("crash.startupDiagnostics") class=c1 color="push.t3"
             text diagnostics class=c1 color="push.t2" line-clamp=5 white-space="pre-wrap" testId="crash-diagnostics"
         if notice != ""
-          text notice class=b2 color="push.t2" testId="crash-notice"
+          text keepWords(notice) overflow-wrap="anywhere" class=b2 color="push.t2" testId="crash-notice"

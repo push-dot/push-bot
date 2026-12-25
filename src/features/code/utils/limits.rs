@@ -106,9 +106,9 @@ pub fn retry_ms(blocked: &Option<CodeLimitBlockWire>, now: f64, zone: Zone) -> f
     let Some(at) = blocked.opens_at.as_deref().and_then(|opens_at| zone.parse(opens_at)) else {
         return 0.0;
     };
-    let left = at.ms - now;
+    let left = (at.ms - now).ceil();
     if left > 0.0 {
-        left
+        left.min(f64::from(i32::MAX))
     } else {
         30_000.0
     }
@@ -200,6 +200,8 @@ mod tests {
             })
         };
         assert_eq!(retry_ms(&block("USED", "2026-12-23T11:20:00Z"), now, KOREA), 20.0 * 60_000.0);
+        assert_eq!(retry_ms(&block("USED", "2026-12-23T11:20:00Z"), now + 0.3, KOREA), 20.0 * 60_000.0);
+        assert_eq!(retry_ms(&block("USED", "2099-01-01T00:00:00Z"), now, KOREA), 2_147_483_647.0);
         assert_eq!(retry_ms(&block("USED", "2026-12-23T10:00:00Z"), now, KOREA), 30_000.0);
         assert_eq!(retry_ms(&block("RUNNING", "2026-12-23T11:20:00Z"), now, KOREA), 0.0);
         assert_eq!(retry_ms(&None, now, KOREA), 0.0);

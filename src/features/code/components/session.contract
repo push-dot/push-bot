@@ -4,7 +4,11 @@ use ScanProgress from "../../files/index.contract"
 use ConsentView from "../../bots/index.contract"
 use Done from "../../auth/index.contract"
 use CodeComposer, Staged from "./composer.contract"
-use currentModel, modelId, CodeModel from "./model_picker.contract"
+use modelId from "./model_picker.contract"
+use CodeKeyActions, isKeyRefusal from "./key_actions.contract"
+use keepWords from "../../../shared/components/text.contract"
+use CodeModel, CodeKeys, CodeCost from "../../../shared/components/code_keys.contract"
+use savedKeys, companyOf, sessionCostOf, costOf, keySourceArg, costModels, costDefault, chosenIn from "./cost.contract"
 use MentionAt, MentionView from "../../chat/index.contract"
 use CodePublish, PublishCard from "./publish.contract"
 use CodeAction, ActionCard from "./actions.contract"
@@ -21,6 +25,7 @@ shape CodeAttachment
   id: string
   name: string
   kind: string
+  format: string
   size: string
   notice: string
 
@@ -92,7 +97,7 @@ shape CodeSessionView
   chipInk: string
 
 fn newer(a: CodeSessionView, b: option<CodeSessionView>): CodeSessionView = match b { case some(v) => (v.version > a.version ? v : a), case none => a }
-fn attachmentSymbol(kind: string): string = kind == "이미지" ? "symbol:photo" : kind == "PDF" ? "symbol:document" : "symbol:doc.text"
+fn attachmentSymbol(kind: string): string = kind == "image" ? "symbol:photo" : kind == "pdf" ? "symbol:document" : "symbol:doc.text"
 fn codeParts(line: CodeLine): Block[][] = line.paragraphs.length > 0 ? line.paragraphs : [line.blocks]
 fn liveParts(view: CodeSessionView): Block[][] = view.liveParagraphs.length > 0 ? view.liveParagraphs : [view.liveBlocks]
 fn codeErrorText(code: string, message: string): string = code == "NEEDS_PERSON" and message == "" ? t("error.needsPerson") : message
@@ -124,6 +129,9 @@ component CodeSession
     pickedModel: string
     sessionModel: string
     pickModel: action
+    pickedCost: string
+    pickCost: action
+    rememberCost: action
     rememberModel: action
     openPublish: action
     pickedFiles: Picked[]
@@ -173,7 +181,6 @@ component CodeSession
   resource thread = codeThread(sessionId, step) as shape CodeSessionView else empty()
   resource models = codeModels() as shape CodeModel[] else empty()
   resource page = exactPage() as shape SessionPage else empty()
-  resource limits = codeLimits(clock.epochAtZero, termsAgreed) as shape CodeLimits else empty()
   resource savedDraft = codeDraft(sessionId) as shape CodeDraft else empty()
   resource aiConsent = codeConsents(active) when active as shape CodeConsent else empty()
   derive consentNeeded = not consentGranted and current(aiConsent) and aiConsent.off
@@ -188,6 +195,10 @@ component CodeSession
     after(1, openConsent)
   task syncConsent when active and current(aiConsent) and not aiConsent.off key=`${active}:${aiConsent.off}`
     after(1, syncConsentFlags)
+  task rereadKeys when active and view.errorCode == "CONNECTION_CONSENT_REQUIRED" key=active
+    after(1, refreshKeys)
+  action refreshKeys
+    refresh keys
   task activeLimits when active key=active
     after(1, reloadLimits)
   task runLimits when view.loaded key=view.running
@@ -239,11 +250,35 @@ component CodeSession
   derive blockedReason = match limits.blocked { case some(b) => b.reason, case none => "" }
   derive blockedText = match limits.blocked { case some(b) => b.text, case none => "" }
   derive blockedOpensAt = match limits.blocked { case some(b) => b.opensAt, case none => "" }
-  derive limitBlocked = not failed(limits) and blockedReason == "USED" and not view.running
+  derive blockedSide = match limits.blocked { case some(b) => b.keySource, case none => "" }
+  derive limitBlocked = not failed(limits) and blockedReason == "USED" and (blockedSide == "OWN_KEY") == (cost != "CREDITS") and not view.running
+  derive ownCompany = companyOf(view.model)
+  derive payingCompany = cost == "ANTHROPIC" or cost == "OPENAI" ? cost : ownCompany
+  derive askedFailed = (isKeyRefusal(view.errorCode) and view.errorCode != "CODE_KEY_CALL_LIMIT") or view.errorCode == "CODE_LIMIT_REACHED"
+  derive keyErrorHidden = cost == "CREDITS" and (view.errorCode.startsWith("CODE_KEY_") or (isKeyRefusal(view.errorCode) and sessionCost != "CREDITS"))
+  derive askedHadFiles = match first(sortBy(view.lines.filter(l => l.role == "user"), (l, i) => i, "desc")) { case some(l) => l.attachments.length > 0, case none => false }
+  state termsDue = false
+  derive savedCompany = match first(savedKeys(keys).filter(r => r.company == payingCompany).concat(savedKeys(keys))) { case some(r) => r.company, case none => "" }
+  derive keyGone = cost != "CREDITS" and cost != "OWN" and current(keys) and not failed(keys) and keys.rows.filter(r => r.company == cost and r.saved).length == 0
+  derive agreedNow = view.errorCode == "CONNECTION_CONSENT_REQUIRED" and current(keys) and not failed(keys) and keys.rows.filter(r => r.company == payingCompany and not r.consentRequired).length > 0
+  derive refusedCode = cost == "CREDITS" or view.running ? "" : (agreedNow ? "CONSENT_GIVEN" : (isKeyRefusal(view.errorCode) ? view.errorCode : (keyGone ? "CODE_KEY_DELETED" : "")))
+  derive lastAsked = match first(sortBy(view.lines.filter(l => l.role == "user"), (l, i) => i, "desc")) { case some(l) => l.body, case none => "" }
+  task newerTerms when view.errorCode == "TERMS_UPDATE_REQUIRED" and termsDue key=view.version
+    after(1, goTerms)
   derive limitsRetryKey = `${limitsRound}|${blockedReason}|${limits.retryMs}|${blockedOpensAt}`
   derive currentDraft = draftSession == sessionId ? draft : ""
-  derive canSend = currentDraft.trim() != "" and view.loaded and not view.running and not pending(sent) and not pending(uploaded) and queue.length == 0
-  derive model = currentModel(plan, pickedModel, sessionModel, models)
+  derive canSend = costReady and (pickedCost == "" or pickedCost == "CREDITS" or modelId(offered, model) != "") and currentDraft.trim() != "" and view.loaded and not view.running and not pending(sent) and not pending(uploaded) and queue.length == 0
+  resource keys = codeKeys() as shape CodeKeys else empty()
+  resource costRead = codeCost(sessionId, view.version, clock.epochAtZero) as shape CodeCost else empty()
+  derive sessionCost = sessionCostOf(costRead.keySource, view.model)
+  derive costReady = current(costRead) or failed(costRead)
+  derive shownModel = model != "" ? model : costRead.modelName
+  resource limits = codeLimits(clock.epochAtZero, termsAgreed, cost != "CREDITS") as shape CodeLimits else empty()
+  derive cost = costOf(pickedCost, sessionCost)
+  derive offered = costModels(cost, models, plan, keys)
+  derive model = chosenIn(offered, pickedModel, sessionModel, costDefault(cost, plan, keys))
+  task sessionCost when view.loaded and current(costRead) key=sessionCost
+    after(1, rememberSessionCost)
   resource mentionAt = chatMentionAt(currentDraft) as shape MentionAt else empty()
   resource files = codeFiles(sessionId, mentionAt.query) when mentionAt.open as shape MentionView else empty()
   task modelRejected when view.modelRejected key=view.modelRejected
@@ -296,12 +331,14 @@ component CodeSession
   action resume
     if sessionId == "new" and view.id != ""
       reloadCodeSessions()
+      pickCost("new", "")
       swap(path("session", view.id))
     else
       step = step + 1
   action goCreated
     if canFollow
       reloadCodeSessions()
+      pickCost("new", "")
       swap(path("session", view.id))
   action restoreDraftNow
     if draftSession != sessionId
@@ -393,6 +430,48 @@ component CodeSession
     sentFiles = []
   action useDefaultModel
     pickModel(sessionId, "")
+  action putBack(text: string)
+    if currentDraft == ""
+      draftSession = sessionId
+      draft = text
+      setSelectionRange("composer", -1, -1)
+  action keepAsked
+    if askedFailed
+      putBack(lastAsked)
+  action askAgain
+    if askedHadFiles
+      keepAsked()
+    else if not view.running and not pending(sent) and lastAsked != ""
+      let noFiles = attached.filter(a => false)
+      termsDue = true
+      sentDraft = lastAsked
+      sentIds = noFiles.map(a => a.id)
+      sentFiles = noFiles
+      send sent = codeSend(sessionId, lastAsked, modelId(offered, model), noFiles.map(a => a.id), noFiles.map(a => a.name), noFiles.map(a => a.kind), noFiles.map(a => a.size), keySourceArg(pickedCost))
+  action toCredits
+    pickCost(sessionId, "CREDITS")
+    keepAsked()
+  action toOwnKey
+    pickCost(sessionId, savedCompany)
+  action changeKey
+    if payingCompany == ""
+      open(path("codeKeys"))
+    else
+      open(path("codeKey", payingCompany))
+  action addKey
+    if cost == "OWN"
+      open(path("codeKeys"))
+    else
+      open(path("codeKey", cost))
+  action agreeKey
+    if payingCompany != ""
+      open(path("codeKey", payingCompany) + "?from=session")
+  action goTerms
+    termsDue = false
+    putBack(sentDraft)
+    open(path("termsUpdate"))
+  action rememberSessionCost
+    rememberCost(sessionId, sessionCost)
   action rememberSessionModel
     rememberModel(sessionId, view.model)
   action moved(x: number, y: number, e: ScrollEvent)
@@ -408,12 +487,13 @@ component CodeSession
         sendNow()
   action sendNow
     away = false
+    termsDue = true
     let doneFiles = attached.filter(a => a.status == "done")
     let doneIds = doneFiles.map(a => a.id)
     sentDraft = currentDraft
     sentFiles = doneFiles
     sentIds = doneIds
-    send sent = codeSend(sessionId, currentDraft.trim(), modelId(models, model), doneIds, doneFiles.map(a => a.name), doneFiles.map(a => a.kind), doneFiles.map(a => a.size))
+    send sent = codeSend(sessionId, currentDraft.trim(), modelId(offered, model), doneIds, doneFiles.map(a => a.name), doneFiles.map(a => a.kind), doneFiles.map(a => a.size), keySourceArg(pickedCost))
   action agreeConsent()
     consentFailed = false
     send granted = agreeConsents()
@@ -530,7 +610,7 @@ component CodeSession
     column flex=1 min-height=0 display="flex" flex-direction="column" position="relative" background-color="push.bg" color="push.t1" testId=`code-session-${sessionId}`
       if view.deleted
         column flex=1 align-items="center" justify-content="center" display="flex" flex-direction="column" padding="0 32px" testId="code-session-deleted"
-          text t("code.session.deleted") class=b1 color="push.t2" text-align="center" testId="code-session-deleted-text"
+          text keepWords(t("code.session.deleted")) class=b1 color="push.t2" text-align="center" testId="code-session-deleted-text" overflow-wrap="anywhere"
       else if sessionId != "new" and not view.loaded
         column flex=1 align-items="center" justify-content="center" display="flex" flex-direction="column" testId="code-session-loading"
           progress aria-label=t("code.sessions.loading")
@@ -554,10 +634,10 @@ component CodeSession
                           column gap=4 padding-top=6
                             for a in line.attachments key=a.id
                               row align-items="center" gap=6 max-width="100%" padding="4px 10px" border-radius=14 background-color="push.bg"
-                                image attachmentSymbol(a.kind) font-size=14 color=view.chipInk aria-hidden=true
+                                image attachmentSymbol(a.format) font-size=14 color=view.chipInk aria-hidden=true
                                 text `${a.name} · ${a.size}` class=c1 color=view.chipInk white-space="nowrap" overflow="hidden" text-overflow="ellipsis" flex-shrink=1 min-width=0 testId=`code-line-${line.id}-att-${a.id}`
                                 if a.notice != ""
-                                  text a.notice class=c2 color=view.chipInk testId=`code-att-notice-${a.id}`
+                                  text keepWords(a.notice) class=c2 color=view.chipInk testId=`code-att-notice-${a.id}` overflow-wrap="anywhere"
                     else
                       column max-width="85%" align-items="flex-start" gap=4
                         for p, pi in codeParts(line) key=pi
@@ -569,10 +649,10 @@ component CodeSession
                               column gap=4 padding-top=6
                                 for a in line.attachments key=a.id
                                   row align-items="center" gap=6 max-width="100%" padding="4px 10px" border-radius=14 background-color="push.bg"
-                                    image attachmentSymbol(a.kind) font-size=14 color=view.chipInk aria-hidden=true
+                                    image attachmentSymbol(a.format) font-size=14 color=view.chipInk aria-hidden=true
                                     text `${a.name} · ${a.size}` class=c1 color=view.chipInk white-space="nowrap" overflow="hidden" text-overflow="ellipsis" flex-shrink=1 min-width=0 testId=`code-line-${line.id}-att-${a.id}`
                                     if a.notice != ""
-                                      text a.notice class=c2 color=view.chipInk testId=`code-att-notice-${a.id}`
+                                      text keepWords(a.notice) class=c2 color=view.chipInk testId=`code-att-notice-${a.id}` overflow-wrap="anywhere"
               if view.live != ""
                 row display="flex" justify-content="flex-start"
                   column max-width="85%" align-items="flex-start" gap=4
@@ -582,39 +662,50 @@ component CodeSession
                         for b, i in p key=i
                           BotBlockView(block=b, xl=false, color=view.botInk, muted=view.botInk, linkColor=view.botInk, mutedOpacity=0.6)
               if view.hasPublish
-                PublishCard(publish=view.publish, publishError=view.publishError, busy=pending(approved) or pending(discarded), approve=approve, askDiscard=askDiscard, openDiff=openDiff)
+                PublishCard(ownKey=costRead.usedOwnKey, publish=view.publish, publishError=view.publishError, busy=pending(approved) or pending(discarded), approve=approve, askDiscard=askDiscard, openDiff=openDiff)
               for action in view.actions key=action.id
                 ActionCard(action=action, busy=pending(actionApproved) or pending(actionDiscarded), approve=approveAction, discard=discardAction)
               column id="code-transcript-end"
               if pending(stopped) or view.stopping
-                text t("chat.status.stopping") class=c1 color="push.t3" testId="code-status"
+                text keepWords(t("chat.status.stopping")) class=c1 color="push.t3" testId="code-status" overflow-wrap="anywhere"
               else if view.note != ""
                 text view.note class=c1 color="push.t3" testId="code-status"
               else if view.status == "cancelled" and not view.running and not pending(sent)
-                text t("code.stopped") class=c1 color="push.t3" testId="code-stopped"
+                text keepWords(t("code.stopped")) class=c1 color="push.t3" testId="code-stopped" overflow-wrap="anywhere"
               else if unanswered
-                text t("chat.status.thinking") class=c1 color="push.t3" testId="code-status"
+                text keepWords(t("chat.status.thinking")) class=c1 color="push.t3" testId="code-status" overflow-wrap="anywhere"
               if view.purchasedCredits
-                text t("code.limit.purchased") class=c1 color="push.t3" testId="code-purchased"
+                text keepWords(t("code.limit.purchased")) class=c1 color="push.t3" testId="code-purchased" overflow-wrap="anywhere"
               if shownDeleteError != ""
-                text shownDeleteError class=c1 color="push.red" role="alert" testId="code-session-error"
+                text keepWords(shownDeleteError) class=c1 color="push.red" role="alert" testId="code-session-error" overflow-wrap="anywhere"
               if deleteError != ""
-                text deleteError class=c1 color="push.red" role="alert" testId="code-session-error"
-              else if codeErrorText(view.errorCode, view.error) != ""
+                text keepWords(deleteError) class=c1 color="push.red" role="alert" testId="code-session-error" overflow-wrap="anywhere"
+              else if codeErrorText(view.errorCode, view.error) != "" and not keyErrorHidden and not agreedNow
                 column gap=8 align-items="flex-start"
-                  text codeErrorText(view.errorCode, view.error) class=c1 color="push.red" role="alert" testId="code-session-error"
+                  text keepWords((isKeyRefusal(view.errorCode) ? keepWords(codeErrorText(view.errorCode, view.error)) : codeErrorText(view.errorCode, view.error))) class=c1 color="push.red" role="alert" testId="code-session-error" overflow-wrap="anywhere"
                   if view.errorCode == "STREAM_LOST"
                     button press=retrySession min-height=32 padding="0 10px" border-radius=16 background-color="push.bg" testId="code-session-retry"
-                      text t("common.retry") class=c1 font-weight=600 color="push.t1"
+                      text keepWords(t("common.retry")) class=c1 font-weight=600 color="push.t1" overflow-wrap="anywhere"
+        if refusedCode != ""
+          column gap=8 padding="0 16px 4px" testId="code-key-refusal"
+            if not isKeyRefusal(view.errorCode)
+              text keepWords(t("codeKeys.session.deleted")) class=c1 color="push.red" role="alert" testId="code-key-gone" overflow-wrap="anywhere"
+            CodeKeyActions(code=refusedCode, change=changeKey, add=addKey, retry=askAgain, agree=agreeKey, toCredits=toCredits)
         if reconnectShown and view.link == "resume"
           row role="status" aria-live="polite" margin="0 16px 7px" align-items="center" gap=10 padding="10px 10px 10px 14px" border-radius=18 background-color="push.bg2" testId="code-reconnect"
-            text t("chat.reconnecting") class=c1 font-size="0.875rem" line-height="1.25rem" color="push.t1" flex=1 min-width=0
+            text keepWords(t("chat.reconnecting")) class=c1 font-size="0.875rem" line-height="1.25rem" color="push.t1" flex=1 min-width=0 overflow-wrap="break-word"
         column padding="8px 12px 12px" flex-shrink=0
           if limitBlocked
             column padding="14px 16px" background-color="push.fill" class=radiusLg testId="code-limit-blocked"
-              text blockedText class=b2 color="push.t2" testId="code-limit-blocked-text"
+              text keepWords(blockedText) class=b2 color="push.t2" testId="code-limit-blocked-text" overflow-wrap="anywhere"
+              if cost != "CREDITS" and limits.otherSideFree
+                button press=toCredits appearance="none" align-self="stretch" min-height=44 margin-top=10 padding="6px 14px" border-radius=22 background-color="push.bg" testId="code-limit-credits"
+                  text keepWords(t("codeKeys.session.toCredits")) class=c1 font-weight=600 color="push.t1" overflow-wrap="anywhere"
+              else if cost == "CREDITS" and limits.otherSideFree and keys.available and savedCompany != ""
+                button press=toOwnKey appearance="none" align-self="stretch" min-height=44 margin-top=10 padding="6px 14px" border-radius=22 background-color="push.bg" testId="code-limit-own"
+                  text keepWords(t("codeKeys.session.toOwn")) class=c1 font-weight=600 color="push.t1" overflow-wrap="anywhere"
           else
-            CodeComposer(draft=currentDraft, running=view.running, canSend=canSend, model=model, mentionOpen=mentionAt.open, mentionEmpty=files.empty, mentionGroups=files.groups, attached=attached, errorAttachment=view.errorAttachment, errorText=view.error, edit=edit, send=send, stop=stop, startMention=startMention, openModel=openModel, pickFile=pickFile, attach=attach, unstage=unstage, readingPath=readingPath, readingPage=readingPage, readingTotal=readingTotal)
+            CodeComposer(ownKey=(cost != "CREDITS"), draft=currentDraft, running=view.running, canSend=canSend, model=shownModel, mentionOpen=mentionAt.open, mentionEmpty=files.empty, mentionGroups=files.groups, attached=attached, errorAttachment=view.errorAttachment, errorText=view.error, edit=edit, send=send, stop=stop, startMention=startMention, openModel=openModel, pickFile=pickFile, attach=attach, unstage=unstage, readingPath=readingPath, readingPage=readingPage, readingTotal=readingTotal)
       if sessionId != "new"
         column id=`code-session-menu-${scope}` popover="auto" role="menu" background-color="push.sheet" border-radius=16 padding=8 testId="code-session-menu"
           button press=askDelete popovertarget=`code-session-menu-${scope}` popovertargetaction="hide" destructive=true testId="code-session-menu-delete" padding="12px 16px"

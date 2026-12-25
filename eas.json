@@ -52,7 +52,8 @@
       "distribution": "store",
       "autoIncrement": true,
       "env": {
-        "PUSH_BOT_API_ORIGIN": "https://push-be.youngjoon568.workers.dev"
+        "PUSH_BOT_API_ORIGIN": "https://push-be.youngjoon568.workers.dev",
+        "EXACT_DEV_MENU": "0"
       },
       "ios": {
         "config": "eas-ios.yml"

@@ -1,3 +1,4 @@
+use keepWords from "../../../shared/components/text.contract"
 use h3, b2, c1 from "../../../theme/tokens.contract"
 use Mascot from "../../../shared/components/mascot.contract"
 use Skeleton from "../../../shared/components/skeleton.contract"
@@ -131,6 +132,10 @@ component ChatHome
     scope: string
     open: action
     onSearch: action
+    overlay: action
+  state menuOpen = false
+  state deleteOpen = false
+  derive covered = menuOpen or deleteOpen
   state text = ""
   state q = ""
   state searchOpen = false
@@ -196,6 +201,14 @@ component ChatHome
           toastSeq = toastSeq + 1
       case none
         toast = toast
+  task reportCover key=covered
+    after(1, tellCover)
+  action tellCover
+    overlay(covered)
+  action menuToggled(e: ToggleEvent)
+    menuOpen = e.newState == "open"
+  action deleteClosed
+    deleteOpen = false
   action hideToast
     toast = ""
     toastSeq = toastSeq + 1
@@ -237,6 +250,7 @@ component ChatHome
   action closeNotice
     send noticeClosed = dismissNotice(notice.key)
   action askDelete
+    deleteOpen = true
     showModal(`bot-delete-${scope}`)
   action confirmDelete
     send removed = deleteBot(aimed)
@@ -248,16 +262,16 @@ component ChatHome
             EmptyArea(areaId="bot-search-area", testId="bot-search")
               column align-items="center" gap=12 padding="0 24px"
                 if hint
-                  text t("bot.home.searchHint") color="push.t3" font-size=15 line-height="22px" text-align="center" testId="bot-search-message"
+                  text keepWords(t("bot.home.searchHint")) overflow-wrap="anywhere" color="push.t3" font-size=15 line-height="22px" text-align="center" testId="bot-search-message"
                 else if searchPending
                   progress aria-label=t("bot.home.searching") testId="bot-search-progress"
-                  text t("bot.home.searching") color="push.t3" font-size=15 line-height="22px" text-align="center" testId="bot-search-message"
+                  text keepWords(t("bot.home.searching")) overflow-wrap="anywhere" color="push.t3" font-size=15 line-height="22px" text-align="center" testId="bot-search-message"
                 else if searchFailed
-                  text t("bot.home.searchFailed") color="push.t3" font-size=15 line-height="22px" text-align="center" testId="bot-search-message"
+                  text keepWords(t("bot.home.searchFailed")) overflow-wrap="anywhere" color="push.t3" font-size=15 line-height="22px" text-align="center" testId="bot-search-message"
                   button press=retrySearch min-height=40 padding="8px 14px" border-radius=20 background-color="push.fill" display="flex" align-items="center" justify-content="center" -exact-press-scale=0.97 testId="bot-search-retry"
                     text t("common.retry") class=c1 font-size="0.875rem" line-height="1.5rem" font-weight=700 letter-spacing=-0.32 color="push.t1" white-space="nowrap"
                 else
-                  text t("bot.home.noResults") color="push.t3" font-size=15 line-height="22px" text-align="center" testId="bot-search-message"
+                  text keepWords(t("bot.home.noResults")) overflow-wrap="anywhere" color="push.t3" font-size=15 line-height="22px" text-align="center" testId="bot-search-message"
           else
             scroll flex=1 min-height=0 padding-bottom=150 -exact-scroll-edge-effect-style="top right bottom left soft" testId="bot-search-scroll"
               column display="flex" flex-direction="column"
@@ -271,8 +285,8 @@ component ChatHome
                   MessageRow(message=m, query=q, index=i, live=move, open=openMessage, testId=`search-message-${m.messageId}`)
       else if not data.loaded and (data.failed or failed(data))
         column padding="48px 36px 0" gap=8 align-items="center" role="alert" testId="bots-error"
-          text t("bot.listLoadFailed") class=h3 text-align="center"
-          text t("bot.networkError") class=b2 color="push.t3" text-align="center"
+          text keepWords(t("bot.listLoadFailed")) overflow-wrap="anywhere" class=h3 text-align="center"
+          text keepWords(t("bot.networkError")) overflow-wrap="anywhere" class=b2 color="push.t3" text-align="center"
           Button(label=t("common.retry"), variant="secondary", size="sm", icon="", press=reload, disabled=false, pending=false, testId="bots-error-retry")
       else if not data.loaded
         HomeLoading()
@@ -293,7 +307,7 @@ component ChatHome
                   image "symbol:close" font-size=14 color="push.t3"
             if data.hasPush
               column width="100%" box-sizing="border-box" padding="0 20px"
-                button press=openChat(data.push.id) pointerdown=aim(data.push.id) contextmenu=aim(data.push.id) contextPopover="bot-menu" menuOrder="fixed" -exact-lift-background="transparent" -exact-press-scale=0.97 aria-label=data.push.a11y appearance="none" color="push.t1" width="100%" box-sizing="border-box" display="flex" flex-direction="column" align-items="center" margin-top=(agendaVisible ? 12.72 : 0) padding="2px 12px 14px" testId="bot-hero"
+                button press=openChat(data.push.id) pointerdown=aim(data.push.id) contextmenu=aim(data.push.id) contextPopover="bot-menu" menuOrder="fixed" -exact-lift-background="transparent" -exact-press-scale=0.97 aria-label=data.push.a11y appearance="none" color="push.t1" width="100%" box-sizing="border-box" display="flex" flex-direction="column" align-items="center" margin-top=(agendaVisible or notice.shown ? 12.72 : 0) padding="2px 12px 14px" testId="bot-hero"
                   Mascot(size=96, state=data.push.mascot, body=data.push.body, foldDark=data.push.foldDark, foldLight=data.push.foldLight, unread=false, move=move, delay=0, eyes="auto")
                   row align-items="center" gap=6 margin-top=10
                     text "Push Bot" font-size="1.0625rem" line-height="1.5rem" font-weight=700 testId="bot-hero-name"
@@ -305,14 +319,14 @@ component ChatHome
       if toast != ""
         Toast(message=toast, dismiss=hideToast, seq=toastSeq)
       SearchDock(value=text, input=type, focus=openSearch, lostFocus=closeSearch, open=searchOpen, placeholder=t("bot.home.searchPlaceholder"), label=t("bot.home.searchLabel"), testId="home-search", clear=clearSearch, cancel=closeSearch)
-      column id="bot-menu" popover="auto" role="menu" width=300 gap=4 padding=8 background-color="push.bg" border-radius=28 testId="bot-menu"
+      column id="bot-menu" popover="auto" toggle=menuToggled role="menu" width=300 gap=4 padding=8 background-color="push.bg" border-radius=28 testId="bot-menu"
         button contextPreview=true press=openChat(aimed) popovertarget="bot-menu" popovertargetaction="hide" aria-label=rowName display="flex" flex-direction="column" align-items="stretch" text-align="left" width="100%" box-sizing="border-box" padding=20 gap=16 background-color="push.bg" border-radius=28 testId="bot-preview"
           row align-items="center" gap=12 width="100%"
             Mascot(size=64, state=rowMascot, body=rowBody, foldDark=rowFoldDark, foldLight=rowFoldLight, unread=rowUnread, move=move, delay=0, eyes="auto")
             column flex=1 min-width=0 gap=2
               text rowName class=h3 line-clamp=2
               text rowTime class=c1 color="push.t3"
-          text (rowLine != "" ? rowLine : t("bot.home.noConversation")) class=b2 color=(rowLine != "" ? "push.t2" : "push.t3") line-clamp=5
+          text (rowLine != "" ? rowLine : keepWords(t("bot.home.noConversation"))) overflow-wrap="anywhere" class=b2 color=(rowLine != "" ? "push.t2" : "push.t3") line-clamp=5
         if not rowPush
           button press=openProfile popovertarget="bot-menu" popovertargetaction="hide" testId="bot-menu-profile"
             image "symbol:sf/person" aria-hidden=true
@@ -330,7 +344,7 @@ component ChatHome
           button press=askDelete destructive=true popovertarget="bot-menu" popovertargetaction="hide" testId="bot-menu-delete"
             image "symbol:sf/trash" aria-hidden=true
             text t("bot.delete")
-      dialog id=`bot-delete-${scope}` role="alertdialog" aria-label=t("bot.home.deleteTitle")
+      dialog id=`bot-delete-${scope}` role="alertdialog" aria-label=t("bot.home.deleteTitle") close=deleteClosed
         text t("bot.home.deleteBody")
         button press=confirmDelete destructive=true commandfor=`bot-delete-${scope}` command="close" testId="bot-delete-confirm"
           text t("bot.delete")

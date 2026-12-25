@@ -1,4 +1,5 @@
-use SignedOutScreen, WaitingScreen, AccessErrorScreen, TermsUpdateSheet, Done, PushDevice from "./src/features/auth/index.contract"
+use keepWords from "./src/shared/components/text.contract"
+use SignedOutScreen, WaitingScreen, AccessErrorScreen, TermsUpdateAlert, Done, PushDevice from "./src/features/auth/index.contract"
 use BotsScreens, isBotsSheet, ownsBots, botsDetent from "./src/screens/bots/stack.contract"
 use ConsentView, SuggestionReply from "./src/features/bots/index.contract"
 use ChatScreens, isChatSheet, ownsChat, chatDetent, isQuickInput from "./src/screens/chat/stack.contract"
@@ -6,7 +7,7 @@ use MaterialsScreens, isMaterialsSheet, ownsMaterials, materialsDetent from "./s
 use DocView from "./src/features/materials/index.contract"
 use CodeScreens, ownsCode, isCodeSheet, codeDetent from "./src/screens/code/stack.contract"
 use MyScreens, ownsMy, isMySheet, myDetent from "./src/screens/my/stack.contract"
-use PurchaseRecovery, MyBilling, MyProfile, ConnectionGrant, ConnectionGrantUse, consentServiceName, isConnectionService from "./src/features/my/index.contract"
+use PurchaseRecovery, MyBilling, MyProfile, ConnectionGrant, ConnectionGrantUse, codeCompanyName, isCodeCompany, consentServiceName, isConnectionService from "./src/features/my/index.contract"
 use NotFoundScreen from "./src/screens/shared/notfound.contract"
 use CodeUnavailableScreen from "./src/screens/shared/unavailable.contract"
 use A2uiTestHarness from "./src/features/a2ui/index.contract"
@@ -165,6 +166,8 @@ routes nav
     inviteLink "/my/invite/link"
     vault "/my/vault"
     connections "/my/connections"
+    codeKeys "/my/connections/code-keys"
+    codeKey "/my/connections/code-keys/:service"
     notionPages "/my/connections/notion"
     driveFiles "/my/connections/drive"
     connectionConsent "/my/connections/consent/:service"
@@ -186,6 +189,8 @@ component PushBot
   state pushError = ""
   state codePicks: CodeModelChoice[] = []
   state codeSessionModels: CodeModelChoice[] = []
+  state codeCosts: CodeModelChoice[] = []
+  state codeSessionCosts: CodeModelChoice[] = []
   state codePicked: CodePick[] = []
   state codePickSeq = 0
   state codeDeleteId = ""
@@ -223,6 +228,10 @@ component PushBot
     codePicks = codePicks.filter(c => c.sessionId != sessionId).concat([CodeModelChoice(sessionId=sessionId, model=name)])
   action setCodeSessionModel(sessionId: string, name: string)
     codeSessionModels = codeSessionModels.filter(c => c.sessionId != sessionId).concat([CodeModelChoice(sessionId=sessionId, model=name)])
+  action setCodeCost(sessionId: string, value: string)
+    codeCosts = codeCosts.filter(c => c.sessionId != sessionId).concat([CodeModelChoice(sessionId=sessionId, model=value)])
+  action setCodeSessionCost(sessionId: string, value: string)
+    codeSessionCosts = codeSessionCosts.filter(c => c.sessionId != sessionId).concat([CodeModelChoice(sessionId=sessionId, model=value)])
   action setCodePicked(sessionId: string, files: Picked[])
     let next = codePickSeq + 1
     codePickSeq = next
@@ -402,21 +411,22 @@ component PushBot
   mutation docSaved as shape SavedFile then afterDocSave
   mutation termsSeen as shape Done
   state termsSheetHeld = false
+  state homeCovered = false
+  action coverHome(covered: bool)
+    homeCovered = covered
   task holdTermsSheet when showConsentGate and not termsSheetHeld
     after(1, holdTerms)
   action holdTerms
     termsSheetHeld = true
-  task offerTermsSheet when links.updateSheet and access.kind == "admitted" and top(nav).name == "bots" and depth(nav) == 1 and not updateRequired and not showConsentGate and not drawerOpen and not searching and not termsSheetHeld and not crash.pending and not pending(opened)
+  task offerTermsSheet when links.updateSheet and access.kind == "admitted" and top(nav).name == "bots" and depth(nav) == 1 and not updateRequired and not showConsentGate and not drawerOpen and not searching and not termsSheetHeld and not crash.pending and not pending(opened) and not homeCovered and not gate.termsRequired and not pushAskedPending
     after(1000, showTermsSheet)
   action showTermsSheet
     termsSheetHeld = true
     showModal("terms-update-sheet")
   action openTermsUpdate
-    close("terms-update-sheet")
     send termsSeen = termsUpdateSeen(links.updateVersion)
     nav = push(nav, path("termsUpdate"))
   action laterTermsUpdate
-    close("terms-update-sheet")
     send termsSeen = termsUpdateSeen(links.updateVersion)
   task redirectTermsNotice when links.update and top(nav).name == "terms" and top(nav).params.section == "termsOfService"
     after(1, toTermsUpdate)
@@ -643,6 +653,19 @@ component PushBot
   action resetNavigation
     nav = go(nav, "/")
     organizingNewBot = false
+  state wasSignedIn = false
+  task noteSignIn when access.kind == "admitted" and not wasSignedIn
+    after(1, rememberSignIn)
+  action rememberSignIn
+    wasSignedIn = true
+  task leftAccount when access.kind == "signedOut" and wasSignedIn
+    after(1, clearTabs)
+  action clearTabs
+    wasSignedIn = false
+    let mine = select(select(nav, "my"), "my")
+    let coded = select(select(mine, "code"), "code")
+    let kept = select(select(coded, "materials"), "materials")
+    nav = select(select(kept, "bots"), "bots")
   action goHome
     nav = open(nav, "/")
   action pick(name: string)
@@ -691,7 +714,7 @@ component PushBot
               if t.name != "code" or codeTab or nav.tab == "code"
                 column role="tabpanel" id=`panel-${t.name}` position="absolute" inset=0
                   for e in t.stack key=e.id
-                    column navigationKey=`${e.id}` navigationPresentation=(isCrashReport(e.name) or isBotsSheet(e.name) or isChatSheet(e.name) or isMaterialsSheet(e.name) or isMySheet(e.name) or isCodeSheet(e.name) ? "modal" : "push") navigationSizing="page" navigationBar=(((e.name == "bots" or e.name == "materials") and searching) ? "none" : (e.name == "bots" or e.name == "chat" ? "transparent" : (e.name == "notfound" or e.name == "unavailable" or (e.name == "connectionConsent" and not isConnectionService(e.params.service))) ? "none" : "auto")) navigationDetent=(isCrashReport(e.name) ? "fit-content" : ownsMaterials(e.name) ? materialsDetent(e.name) : ownsChat(e.name) ? chatDetent(e.name, e.params.qs) : ownsMy(e.name) ? myDetent(e.name) : ownsCode(e.name) ? codeDetent(e.name) : botsDetent(e.name)) navigationGrabber="visible" position="absolute" inset=0 display="flex" flex-direction="column"
+                    column navigationKey=`${e.id}` navigationPresentation=(isCrashReport(e.name) or isBotsSheet(e.name) or isChatSheet(e.name) or isMaterialsSheet(e.name) or isMySheet(e.name) or isCodeSheet(e.name) ? "modal" : "push") navigationSizing="page" navigationBar=(((e.name == "bots" or e.name == "materials") and searching) ? "none" : (e.name == "bots" or e.name == "chat" ? "transparent" : (e.name == "notfound" or e.name == "unavailable" or (e.name == "connectionConsent" and not isConnectionService(e.params.service)) or (e.name == "codeKey" and not isCodeCompany(e.params.service))) ? "none" : "auto")) navigationDetent=(isCrashReport(e.name) ? "fit-content" : ownsMaterials(e.name) ? materialsDetent(e.name) : ownsChat(e.name) ? chatDetent(e.name, e.params.qs) : ownsMy(e.name) ? myDetent(e.name) : ownsCode(e.name) ? codeDetent(e.name) : botsDetent(e.name)) navigationGrabber="visible" position="absolute" inset=0 display="flex" flex-direction="column"
                       if e.name == "materials" and not searching
                         MaterialsHeader()
                       else if e.name == "bots" and not searching
@@ -707,7 +730,7 @@ component PushBot
                       else if e.name == "materials" or e.name == "bots"
                         text "" display="none"
                       else if e.name == "docView"
-                        DocViewHeader(title=(not docHead.found ? t("documents.viewTitle") : e.params.kind == "file" or docHead.hasPosting or docHead.isCopy ? docHead.title : t("documents.applicationProfile")), found=docHead.found, menu=(e.params.kind == "file" or docHead.hasPosting), shareDisabled=pending(docSaved), back=back, share=shareDoc)
+                        DocViewHeader(title=(not docHead.found ? t("documents.viewTitle") : e.params.kind == "file" or docHead.hasPosting or docHead.isCopy ? docHead.title : docHead.kindLabel != "" ? docHead.kindLabel : t("documents.applicationProfile")), found=docHead.found, menu=(e.params.kind == "file" or docHead.found), shareDisabled=pending(docSaved), back=back, share=shareDoc)
                       else if e.name == "docVersions"
                         TitleHeader(title=t("materials.versions.title"), testId="versions-title")
                       else if e.name == "docVersionDiff"
@@ -768,6 +791,12 @@ component PushBot
                         TitleHeader(title=t("my.vault"), testId="title-my-vault")
                       else if e.name == "connections"
                         ConnectionsHeader(count=connectionsCount, only=connectionsOnly, toggle=toggleConnectionsOnly)
+                      else if e.name == "codeKeys"
+                        TitleHeader(title=t("codeKeys.title"), testId="title-code-keys")
+                      else if e.name == "codeKey" and isCodeCompany(e.params.service)
+                        ModalTitleHeader(title=t("codeKeys.add.title", company=codeCompanyName(e.params.service)), titleId="code-key-title", closeId="code-key-close", back=back)
+                      else if e.name == "codeKey"
+                        text "" display="none"
                       else if e.name == "notionPages"
                         TitleHeader(title=t("notion.title"), testId="title-notion-pages")
                       else if e.name == "driveFiles"
@@ -799,9 +828,9 @@ component PushBot
                       else if ownsChat(e.name)
                         ChatScreens(termsAgreed=access.termsVersion, route=e.name, botId=e.params.botId, updated=(searchParam(e, "updated") == "1"), qs=e.params.qs, requestId=e.params.requestId, at=searchParam(e, "at"), sessionChanged=sessionChanged, back=back, open=follow, openCodeSession=openCodeSession, openPlanScreen=openPlanScreen, plan=chatPlan.plan, swap=swap, active=(top(nav).name == e.name), askPush=askPush, pushState=pushPermission.state, pushPrompted=pushPrompted, markPushPrompted=markPushPrompted, onFind=setFinding, finding=findChat, findQuery=findQuery, editFind=editFinding, findWant=findWant, findOrdinal=findOrdinal, findCount=findHitIds.length, findLabel=findLabel, olderFind=olderFinding, newerFind=newerFinding, quickSendSeq=quickSendSeq, quickSendGo=quickSendGo, quickSendBot=quickSendBot, quickSendQs=quickSendQs, noteQuickSend=noteQuickSend, consumeQuickSend=consumeQuickSend)
                       else if ownsBots(e.name)
-                        BotsScreens(termsAgreed=access.termsVersion, route=e.name, scope=`${e.id}`, botId=e.params.botId, postingId=e.params.postingId, color=e.params.color, sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openApplications=openApplications, recordOutcome=recordOutcome, noteStarted=noteStarted, openBot=openBot, openBotClosingSheet=openBotClosingSheet, toPlan=toPlan, pushState=pushPermission.state, askPush=askPush, organizing=organizingNewBot, setOrganizing=setOrganizingNewBot, onSearch=setSearching)
+                        BotsScreens(termsAgreed=access.termsVersion, route=e.name, scope=`${e.id}`, botId=e.params.botId, postingId=e.params.postingId, color=e.params.color, sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openApplications=openApplications, recordOutcome=recordOutcome, noteStarted=noteStarted, openBot=openBot, openBotClosingSheet=openBotClosingSheet, toPlan=toPlan, pushState=pushPermission.state, askPush=askPush, organizing=organizingNewBot, setOrganizing=setOrganizingNewBot, onSearch=setSearching, overlay=coverHome)
                       else if ownsCode(e.name)
-                        CodeScreens(termsAgreed=access.termsVersion, route=e.name, scope=`${e.id}`, dark=darkLook, active=(top(nav).name == e.name), canGoBack=(depth(nav) > 1), sessionId=e.params.sessionId, askPush=askPush, plan=codePlan.plan, model=chosenModel(codePicks, e.params.sessionId), sessionModel=chosenModel(codeSessionModels, e.params.sessionId), pickedFiles=chosenPick(codePicked, e.params.sessionId).files, pickedSeq=chosenPick(codePicked, e.params.sessionId).seq, pickFiles=setCodePicked, clearPicked=clearCodePicked, pickModel=setCodeModel, rememberModel=setCodeSessionModel, open=openCode, follow=follow, openPlanScreen=openPlanScreen, swap=swap, back=back, deleteId=codeDeleteId, deleting=pending(codeDeleted), deleteError=codeDeleteError, deleteRound=codeDeleteRound, remove=deleteCodeSession, clearDeleteError=clearCodeDeleteError, codeListReload=codeListReload, deletedIds=codeDeletedIds, seenList=codeListSeen, markSeen=markCodeListSeen, reloadCodeSessions=reloadCodeSessions, runningHint=searchParam(e, "running") == "1", runningKnown=searchParam(e, "running") != "")
+                        CodeScreens(termsAgreed=access.termsVersion, route=e.name, scope=`${e.id}`, dark=darkLook, active=(top(nav).name == e.name), canGoBack=(depth(nav) > 1), sessionId=e.params.sessionId, askPush=askPush, plan=codePlan.plan, model=chosenModel(codePicks, e.params.sessionId), sessionModel=chosenModel(codeSessionModels, e.params.sessionId), pickedFiles=chosenPick(codePicked, e.params.sessionId).files, pickedSeq=chosenPick(codePicked, e.params.sessionId).seq, pickFiles=setCodePicked, clearPicked=clearCodePicked, pickModel=setCodeModel, cost=chosenModel(codeCosts, e.params.sessionId), sessionCost=chosenModel(codeSessionCosts, e.params.sessionId), pickCost=setCodeCost, rememberCost=setCodeSessionCost, rememberModel=setCodeSessionModel, open=openCode, follow=follow, openPlanScreen=openPlanScreen, swap=swap, back=back, deleteId=codeDeleteId, deleting=pending(codeDeleted), deleteError=codeDeleteError, deleteRound=codeDeleteRound, remove=deleteCodeSession, clearDeleteError=clearCodeDeleteError, codeListReload=codeListReload, deletedIds=codeDeletedIds, seenList=codeListSeen, markSeen=markCodeListSeen, reloadCodeSessions=reloadCodeSessions, runningHint=searchParam(e, "running") == "1", runningKnown=searchParam(e, "running") != "")
                       else if ownsMaterials(e.name)
                         MaterialsScreens(route=e.name, scope=`${e.id}`, kind=e.params.kind, id=e.params.id, versionId=e.params.versionId, jobId=searchParam(e, "jobId"), sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openInTab=openInTab, onSearch=setSearching, share=shareDoc, shareError=docShareError)
                       else if ownsMy(e.name)
@@ -866,7 +895,7 @@ component PushBot
         column position="absolute" inset=0 z-index=50 display="flex" flex-direction="column" background-color="push.bg" testId="consent-gate"
           ConsentView(failed=gateFailed, busy=pending(gateAgreed), updated=gate.transferUpdateRequired, agree=agreeGate, decline=declineGate, readMore=openGateTerms, prefix="gate-")
       A2uiTestHarness()
-      TermsUpdateSheet(date=links.updateDate, open=openTermsUpdate, later=laterTermsUpdate)
+      TermsUpdateAlert(date=links.updateDate, open=openTermsUpdate, later=laterTermsUpdate)
       if crashToast != ""
         Toast(message=crashToast, dismiss=clearCrashToast, seq=crashToastSeq)
 
@@ -876,8 +905,8 @@ component UpdateRequiredScreen
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" testId="screen-update-required"
       column flex=1 min-height=0 align-items="center" justify-content="center" gap=12 padding="0 24px"
-        text t("update.required.title") role="heading" aria-level=1 class=h1 font-size="1.5rem" letter-spacing=-0.72 line-height="2rem" text-align="center" testId="update-required-title"
-        text t("update.required.body") class=b2 color="push.t2" text-align="center" testId="update-required-body"
+        text keepWords(t("update.required.title")) overflow-wrap="anywhere" role="heading" aria-level=1 class=h1 font-size="1.5rem" letter-spacing=-0.72 line-height="2rem" text-align="center" testId="update-required-title"
+        text keepWords(t("update.required.body")) overflow-wrap="anywhere" class=b2 color="push.t2" text-align="center" testId="update-required-body"
       column padding="14px 16px 24px"
         button press=update appearance="none" display="flex" align-items="center" justify-content="center" min-height=56 border-radius=28 background-color="push.ac" testId="update-required-cta"
           text t("update.required.action") class=button color="push.onFill"

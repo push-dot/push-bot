@@ -32,7 +32,7 @@ component GitHubSheet
       column display="flex" flex-direction="column" gap=12
         SheetHeading(tile=tile, title="GitHub", titleId=titleId, testId=testId)
         if failed
-          text t("common.loadFailed") class=c1 color="push.t2" testId=`${testId}-sheet-line`
+          text keepWords(t("common.loadFailed")) overflow-wrap="anywhere" class=c1 color="push.t2" testId=`${testId}-sheet-line`
           button press=retry disabled=busy appearance="none" min-height=56 border-radius=28 background-color="push.ac" testId=`${testId}-sheet-retry`
             text t("common.retry") class=b1 font-weight=700 color="push.onFill"
         else
@@ -47,9 +47,9 @@ component GitHubSheet
                 text t("connections.pill.connect") class=b1 font-weight=700 color="push.onFill"
             else if not github.userAuthorized
               button press=authorize disabled=busy appearance="none" min-height=56 border-radius=28 background-color="push.ac" testId=`${testId}-sheet-authorize`
-                text t("github.authorize") class=b1 font-weight=700 color="push.onFill"
+                text keepWords(t("github.authorize")) overflow-wrap="anywhere" class=b1 font-weight=700 color="push.onFill"
             if github.connected and not github.userAuthorized
-              text t("github.reposNeedAuth") class=c1 color="push.t3" testId=`${testId}-need-auth`
+              text keepWords(t("github.reposNeedAuth")) overflow-wrap="anywhere" class=c1 color="push.t3" testId=`${testId}-need-auth`
             if github.connected and github.userAuthorized
               if userLine != ""
                 text keepWords(userLine) class=c1 color="push.t3" testId=`${testId}-user`
@@ -57,11 +57,11 @@ component GitHubSheet
                 if not reposCurrent
                   progress aria-label=t("github.reposLoading")
                 else if repos.error != ""
-                  text repos.error class=c1 color="push.t3" testId=`${testId}-repos-error`
+                  text keepWords(repos.error) overflow-wrap="anywhere" class=c1 color="push.t3" testId=`${testId}-repos-error`
                   button press=reloadRepos testId=`${testId}-repos-retry` padding="8px 16px" background-color="push.fill" class=radiusPill
                     text t("common.retry") class=c1 font-weight=700
                 else if repos.items.length == 0
-                  text t("github.reposEmpty") class=c1 color="push.t3" testId=`${testId}-repos-empty`
+                  text keepWords(t("github.reposEmpty")) overflow-wrap="anywhere" class=c1 color="push.t3" testId=`${testId}-repos-empty`
                 else
                   for repo in repos.items key=repo.fullName
                     row display="flex" align-items="center" gap=8 testId=`${testId}-repo-${repo.fullName}`

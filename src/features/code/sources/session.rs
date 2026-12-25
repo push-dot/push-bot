@@ -3,6 +3,7 @@ use std::collections::HashMap;
 use exact_runner::{Store, Value};
 use serde_json::{json, Value as Json};
 
+use super::keys;
 use crate::app::drafts::SaveDraft;
 use crate::app::flow::{data_of, Flow, Got, Need, Next, Reply};
 use crate::app::App;
@@ -99,6 +100,8 @@ struct View {
     plan_gate: bool,
     model_rejected: bool,
     model: String,
+    key_source: String,
+    used_own_key: bool,
     publish: PublishWire,
     has_publish: bool,
     publish_error: String,
@@ -144,6 +147,8 @@ impl View {
             plan_gate: false,
             model_rejected: false,
             model: String::new(),
+            key_source: String::new(),
+            used_own_key: false,
             publish: PublishWire::default(),
             has_publish: false,
             publish_error: String::new(),
@@ -222,8 +227,10 @@ struct Slot {
     view: View,
     pending: Option<String>,
     pending_model: String,
+    pending_key_source: String,
     pending_attachments: Vec<String>,
     accepted: bool,
+    unstarted_line: Option<String>,
     resume: bool,
     cancel: bool,
     terminal: bool,
@@ -245,8 +252,10 @@ impl Slot {
             view: View::fresh_in(language, route),
             pending: None,
             pending_model: String::new(),
+            pending_key_source: String::new(),
             pending_attachments: Vec::new(),
             accepted: false,
+            unstarted_line: None,
             resume: false,
             cancel: false,
             terminal: false,
@@ -264,12 +273,21 @@ fn consent_refusal(code: &str) -> bool {
     matches!(code, "CONSENT_REQUIRED" | "AI_TRANSFER_UPDATE_REQUIRED")
 }
 
+fn mark_unstarted(slot: &mut Slot) {
+    slot.unstarted_line = slot.view.lines.last().filter(|line| line.id.starts_with("local-")).map(|line| line.id.clone());
+}
+
+fn surely_refused(status: u16) -> bool {
+    (400..500).contains(&status) && status != 408
+}
+
 fn clear_consent_send(slot: &mut Slot) {
     if !slot.accepted && slot.view.lines.last().is_some_and(|line| line.id.starts_with("local-")) {
         slot.view.lines.pop();
     }
     slot.pending = None;
     slot.pending_model.clear();
+    slot.pending_key_source.clear();
     slot.pending_attachments.clear();
     slot.view.error.clear();
     slot.view.error_code.clear();
@@ -308,6 +326,18 @@ impl Desk {
 
     pub fn end_reading(&mut self, id: &str) {
         self.readings.remove(id);
+    }
+
+    pub fn model(&mut self, route: &str) -> String {
+        self.slot(route).view.model.clone()
+    }
+
+    pub fn used_own_key(&mut self, route: &str) -> bool {
+        self.slot(route).view.used_own_key
+    }
+
+    pub fn key_source(&mut self, route: &str) -> String {
+        self.slot(route).view.key_source.clone()
     }
 
     pub fn set_language(&mut self, language: &str) {
@@ -352,9 +382,18 @@ fn emit(view: &View) -> Next {
     Next::Emit(Reply::Answer(Ok(view.value())))
 }
 
+const TITLE_CHARS: usize = 40;
+
 fn title_of(text: &str) -> String {
     let line = text.lines().next().unwrap_or("").trim();
-    let title: String = line.chars().take(40).collect();
+    let mut title: String = line.chars().take(TITLE_CHARS).collect();
+    if line.chars().count() > TITLE_CHARS {
+        if let Some(space) = title.rfind(' ').filter(|&at| title[..at].chars().count() >= TITLE_CHARS / 2) {
+            title.truncate(space);
+        }
+        title.truncate(title.trim_end().len());
+        title.push('…');
+    }
     if title.is_empty() {
         "Code".into()
     } else {
@@ -365,6 +404,13 @@ fn title_of(text: &str) -> String {
 fn with_model(mut body: Json, model: &str) -> Json {
     if !model.is_empty() {
         body["model"] = json!(model);
+    }
+    body
+}
+
+fn with_key_source(mut body: Json, key_source: &str) -> Json {
+    if !key_source.is_empty() {
+        body["keySource"] = json!(key_source);
     }
     body
 }
@@ -417,6 +463,10 @@ fn model_rejected_outcome(outcome: &exact_runner::Outcome) -> bool {
 
 fn accept(slot: &mut Slot) {
     if !slot.accepted {
+        if !slot.pending_key_source.is_empty() {
+            slot.view.key_source = slot.pending_key_source.clone();
+        }
+        slot.view.used_own_key |= slot.view.key_source == "OWN_KEY";
         slot.accepted = true;
         slot.view.sent += 1.0;
         slot.view.bump();
@@ -447,6 +497,7 @@ fn attachment_shape_in(language: &str, attachment: &AttachmentWire) -> shapes::C
         id: attachment.id.clone(),
         name: attachment.name.clone(),
         kind: kind_label(language, &attachment.kind),
+        format: attachment.kind.to_ascii_lowercase(),
         size: size_label(attachment.size_bytes),
         notice: match attachment.original_removed_reason.as_deref() {
             Some("RESIDENT_NUMBER") => catalog_text(language, "upload.originalRemoved", &[]),
@@ -512,6 +563,7 @@ enum Frame {
         reason: String,
         opens_at: Option<String>,
         key_source: String,
+        company: String,
     },
     Cancelled {
         seq: f64,
@@ -589,6 +641,7 @@ fn frame_of(language: &str, data: &str) -> Option<Frame> {
                     .map(str::to_string)
                     .filter(|at| !at.is_empty()),
                 key_source: details.and_then(|d| d.get("keySource")).and_then(Json::as_str).unwrap_or_default().to_string(),
+                company: details.and_then(|d| d.get("company")).and_then(Json::as_str).unwrap_or_default().to_string(),
             }
         }
         "cancelled" => Frame::Cancelled { seq },
@@ -682,6 +735,14 @@ fn apply_saved(language: &str, now: f64, zone: Zone, view: &mut View, messages: 
             view.error_opens_at = event.error_opens_at.clone().unwrap_or_default();
             view.error_key_source = event.error_key_source.clone();
             view.error = refusal_text(language, &event.error_reason, &event.error_limit, event.error_opens_at.as_deref(), now, zone);
+        }
+        let own = view.key_source == "OWN_KEY";
+        if let Some(text) = (event.kind == "error")
+            .then(|| keys::refusal_text(language, &event.error_code, &event.error_company, &view.model, own))
+            .flatten()
+        {
+            view.error_code = event.error_code.clone();
+            view.error = text;
         }
         if event.kind == "done" || event.kind == "error" || event.kind == "cancelled" {
             next_run = true;
@@ -798,6 +859,7 @@ fn apply_frame(language: &str, now: f64, zone: Zone, view: &mut View, frame: Fra
             reason,
             opens_at,
             key_source,
+            company,
         } => {
             view.seq = view.seq.max(seq);
             view.running = false;
@@ -807,7 +869,10 @@ fn apply_frame(language: &str, now: f64, zone: Zone, view: &mut View, frame: Fra
             view.error_reason = reason;
             view.error_opens_at = opens_at.clone().unwrap_or_default();
             view.error_key_source = key_source;
-            view.error = if view.error_code == "CODE_LIMIT_REACHED" {
+            let own = view.key_source == "OWN_KEY";
+            view.error = if let Some(text) = keys::refusal_text(language, &view.error_code, &company, &view.model, own) {
+                text
+            } else if view.error_code == "CODE_LIMIT_REACHED" {
                 refusal_text(language, &view.error_reason, &view.error_limit, opens_at.as_deref(), now, zone)
             } else if view.error_code == NEEDS_PERSON {
                 user_message
@@ -973,13 +1038,15 @@ impl Thread {
         slot.view.link.clear();
         let model = slot.pending_model.clone();
         let attachments = slot.pending_attachments.clone();
+        let key_source = slot.pending_key_source.clone();
         if slot.view.id.is_empty() {
             let body = with_attachments(with_model(json!({ "title": title_of(&text), "text": text }), &model), &attachments);
+            let body = with_key_source(body, &key_source);
             self.at = Step::Creating;
             return post_create(body);
         }
         let id = slot.view.id.clone();
-        let body = with_attachments(with_model(json!({ "text": text }), &model), &attachments);
+        let body = with_key_source(with_attachments(with_model(json!({ "text": text }), &model), &attachments), &key_source);
         let _ = store;
         self.open_stream(message_stream(app, &id, &body, token))
     }
@@ -1043,7 +1110,18 @@ impl Thread {
         slot.view.error_reason.clear();
         slot.view.error_opens_at.clear();
         slot.view.error_key_source.clear();
-        slot.view.error = if code == NEEDS_PERSON { user_message.unwrap_or_default() } else { message };
+        let own = slot.pending_key_source == "OWN_KEY" || (slot.pending_key_source.is_empty() && slot.view.key_source == "OWN_KEY");
+        let model = if slot.pending_model.is_empty() {
+            &slot.view.model
+        } else {
+            &slot.pending_model
+        };
+        let keyed = keys::refusal_text(&slot.view.language, code, "", model, own);
+        slot.view.error = match keyed {
+            Some(text) => text,
+            None if code == NEEDS_PERSON => user_message.unwrap_or_default(),
+            None => message,
+        };
         slot.view.running = false;
         slot.view.stopping = false;
         slot.view.loaded = true;
@@ -1123,6 +1201,8 @@ impl crate::app::flow::Flow for Thread {
                             }
                             slot.view.status = session.outcome.clone().unwrap_or_else(|| session.status.clone());
                             slot.view.model = session.model.clone().unwrap_or_default();
+                            slot.view.key_source = session.key_source.clone();
+                            slot.view.used_own_key = used_own_key(&session);
                             slot.view.loaded = true;
                             accept(slot);
                             (slot.cancel, session.id.clone())
@@ -1138,6 +1218,9 @@ impl crate::app::flow::Flow for Thread {
                 },
                 Ok(None) => self.fail_send(app, "", app_text(app, SEND_FAILED, &[]), None),
                 Err(failure) => {
+                    if surely_refused(failure.status) {
+                        mark_unstarted(app.code().slot(&route));
+                    }
                     if is_attachment_failure(&failure) || failure.status == 413 {
                         let (message, id) = send_failure(&app.language, &failure);
                         let slot = app.code().slot(&route);
@@ -1158,7 +1241,7 @@ impl crate::app::flow::Flow for Thread {
                     let session = read_session(&body);
                     let messages = read_messages(&body);
                     let events = read_events(&body);
-                    let zone = app.time_zone(store);
+                    let zone = app.unwatched_time_zone();
                     let running = {
                         let slot = app.code().slot(&route);
                         if let Some(session) = session.as_ref() {
@@ -1296,7 +1379,7 @@ impl crate::app::flow::Flow for Thread {
                 if let Some(frame) = frame_of(&app.language, &message.data) {
                     let pending = matches!(&frame, Frame::PublishPending { .. });
                     let action_pending = matches!(&frame, Frame::ActionPending { .. });
-                    let zone = app.time_zone(store);
+                    let zone = app.unwatched_time_zone();
                     let slot = app.code().slot(&route);
                     if pending {
                         slot.publish_dirty = true;
@@ -1348,6 +1431,9 @@ impl crate::app::flow::Flow for Thread {
                     }
                     if is_attachment_failure(&failure) || failure.status == 413 {
                         let (message, id) = send_failure(&slot.view.language, &failure);
+                        if !slot.accepted {
+                            mark_unstarted(slot);
+                        }
                         slot.view.error_attachment = id;
                         return self.fail_send(app, "", message, None);
                     }
@@ -1356,6 +1442,9 @@ impl crate::app::flow::Flow for Thread {
                     accept(slot);
                 }
                 if model_rejected_outcome(&outcome) {
+                    if !slot.accepted {
+                        mark_unstarted(slot);
+                    }
                     slot.view.model_rejected = true;
                     slot.view.error = catalog_text(&slot.view.language, MODEL_NOT_ALLOWED_MESSAGE, &[]);
                     slot.view.running = false;
@@ -1405,11 +1494,17 @@ fn stream_gone(outcome: &exact_runner::Outcome) -> bool {
         )
 }
 
+fn used_own_key(session: &SessionWire) -> bool {
+    session.used_own_key.unwrap_or(session.key_source == "OWN_KEY")
+}
+
 fn fill_session(view: &mut View, session: &SessionWire) {
     view.id = session.id.clone();
     view.title = session.title.clone();
     view.status = session.outcome.clone().unwrap_or_else(|| session.status.clone());
     view.model = session.model.clone().unwrap_or_default();
+    view.key_source = session.key_source.clone();
+    view.used_own_key = used_own_key(session);
     view.from_bot_plan = session.is_bot_plan();
 }
 
@@ -1445,6 +1540,7 @@ pub struct Send {
     route: String,
     text: String,
     model: String,
+    key_source: String,
     attachments: Vec<String>,
     files: Vec<AttachmentWire>,
 }
@@ -1455,9 +1551,15 @@ impl Send {
             route: route.into(),
             text: text.into(),
             model: model.into(),
+            key_source: String::new(),
             attachments,
             files,
         }
+    }
+
+    pub fn on_key_source(mut self, key_source: &str) -> Send {
+        self.key_source = key_source.into();
+        self
     }
 }
 
@@ -1465,6 +1567,9 @@ impl crate::app::flow::Flow for Send {
     fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, _got: Got) -> Next {
         let default_title = app_text(app, "code.session.new", &[]);
         let slot = app.code().slot(&self.route);
+        if let Some(dead) = slot.unstarted_line.take() {
+            slot.view.lines.retain(|line| line.id != dead);
+        }
         slot.view.lines.push(Line {
             id: format!("local-{}", slot.view.lines.len() + 1),
             role: "user".into(),
@@ -1480,6 +1585,7 @@ impl crate::app::flow::Flow for Send {
         }
         slot.pending = Some(self.text.clone());
         slot.pending_model = self.model.clone();
+        slot.pending_key_source = self.key_source.clone();
         slot.pending_attachments = self.attachments.clone();
         slot.accepted = false;
         slot.view.error.clear();
@@ -2047,6 +2153,35 @@ mod tests {
             .flat_map(|b| b.lines.iter())
             .map(|l| l.parts.iter().map(|p| p.text.as_str()).collect())
             .collect()
+    }
+
+    #[test]
+    fn a_long_title_is_cut_between_words_and_says_so() {
+        assert_eq!(
+            title_of("Answer in two sentences what this repository does"),
+            "Answer in two sentences what this…"
+        );
+        assert_eq!(
+            title_of("이 저장소가 하는 일을 두 문장으로 알려 주고 테스트를 돌리는 방법도 함께 알려 주세요"),
+            "이 저장소가 하는 일을 두 문장으로 알려 주고 테스트를 돌리는 방법도…"
+        );
+        assert_eq!(title_of(&"가".repeat(41)), format!("{}…", "가".repeat(40)));
+        assert_eq!(title_of(&"a".repeat(40)), "a".repeat(40));
+    }
+
+    #[test]
+    fn an_english_picture_keeps_its_untranslated_format() {
+        let attachment = AttachmentWire {
+            id: "a1".into(),
+            name: "a.png".into(),
+            media_type: "image/png".into(),
+            kind: "image".into(),
+            size_bytes: 10.0,
+            created_at: String::new(),
+            original_removed_reason: None,
+        };
+        let shown = attachment_shape_in("en", &attachment);
+        assert_eq!((shown.kind.as_str(), shown.format.as_str()), ("Image", "image"));
     }
 
     #[test]

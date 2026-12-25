@@ -1,3 +1,4 @@
+use keepWords from "../../../shared/components/text.contract"
 use b1, b2, c1 from "../../../theme/tokens.contract"
 use MyPage, MyGroup, MyFact, MySwitch from "./parts.contract"
 use Reply, MarketingReply, MySettings, MyPhone, AiTransferState, AiTransferReply from "./shapes.contract"
@@ -176,7 +177,7 @@ component MyAccountScreen
     MyPage(toast=toast, dismiss=hideToast)
       if not hasData and (failed(settings) or failed(profile))
         column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
-          text t("common.loadFailed") color="push.t2" class=b1 testId="account-failed"
+          text keepWords(t("common.loadFailed")) overflow-wrap="anywhere" color="push.t2" class=b1 testId="account-failed"
           button press=reload testId="account-retry"
             text t("common.retry")
       else if not hasData and (not current(settings) or not current(profile))
@@ -193,7 +194,7 @@ component MyAccountScreen
           MySwitch(label=t("my.account.marketing"), sub=t("my.account.marketingSub"), learn=t("common.learnMore"), href="", on=settings.marketing, first=false, testId="account-marketing", toggle=toggleMarketing, learnAction=openMarketingNotice, loaded=settings.loaded)
           AiTransferRow(label=t("my.account.aiTransfer"), sub=aiSub, learn=t("my.account.aiTransferLink"), busyLabel=t("my.account.aiTransferBusy"), on=aiOn, busy=aiBusy, testId="account-ai-transfer", toggle=toggleAiTransfer, openNotice=openAiNotice)
           if aiError != ""
-            text aiError color="push.red" class=c1 padding="0 0 8px 0" testId="account-ai-transfer-error"
+            text keepWords(aiError) overflow-wrap="anywhere" color="push.red" class=c1 padding="0 0 8px 0" testId="account-ai-transfer-error"
           column display="flex" flex-direction="column"
             column height=1 background-color="push.line"
             button press=askLogout display="flex" align-items="center" gap=12 min-height=56 padding="8px 0" box-sizing="border-box" testId="account-logout"
@@ -217,4 +218,4 @@ component MyAccountScreen
           TransferNoticeBody(updated=false, readMore=readAiNotice, prefix="")
       dialog id=`ai-transfer-agree-${scope}` testId="ai-transfer-agree-dialog" width="100%" box-sizing="border-box" cancel=closeAiAgree max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"
         ConsentView(failed=aiAgreeFailed, busy=pending(aiAgreed), updated=(current(aiTransfer) and aiTransfer.on and not aiTransfer.valid), agree=agreeAiTransfer, decline=closeAiAgree, readMore=readAiAgree, prefix="")
-      NoticeSheet(dialogId=`account-notice-${scope}`, testId="account-notice", title=noticeTitle, lines=[], docKind=notice, openSeq=noticeSeq, close=closeNotice)
+      NoticeSheet(termsAgreed=termsAgreed, dialogId=`account-notice-${scope}`, testId="account-notice", title=noticeTitle, lines=[], docKind=notice, openSeq=noticeSeq, close=closeNotice)

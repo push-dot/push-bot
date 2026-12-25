@@ -1,3 +1,4 @@
+use keepWords from "../../../shared/components/text.contract"
 use b1, b2, c1 from "../../../theme/tokens.contract"
 use SheetBody from "../../../shared/components/sheet_body.contract"
 
@@ -71,8 +72,8 @@ component EvidenceEditSheet
           progress aria-label=t("materials.evidence.loading")
       else
         column flex=1 min-height=0 align-items="center" justify-content="center" gap=8 padding="32px 24px" testId="evidence-edit-error"
-          text t("materials.evidence.loadFailed") class=b2 color="push.t3" text-align="center"
+          text keepWords(t("materials.evidence.loadFailed")) overflow-wrap="anywhere" class=b2 color="push.t3" text-align="center"
           button press=retry testId="evidence-edit-retry"
-            text t("materials.evidence.retry") class=c1 font-weight=700
+            text keepWords(t("materials.evidence.retry")) overflow-wrap="anywhere" class=c1 font-weight=700
       if error != ""
-        text error class=c1 color="push.red" role="alert" testId="evidence-edit-save-error"
+        text keepWords(error) overflow-wrap="anywhere" class=c1 color="push.red" role="alert" testId="evidence-edit-save-error"

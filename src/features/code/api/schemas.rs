@@ -1,6 +1,6 @@
 use serde_json::Value as Json;
 
-use crate::shared::api::contract::read::{flag, list, number, opt_text, text};
+use crate::shared::api::contract::read::{flag, list, number, opt_number, opt_text, text};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PluginWire {
@@ -48,8 +48,10 @@ pub struct SessionWire {
     pub status: String,
     pub outcome: Option<String>,
     pub model: Option<String>,
+    pub key_source: String,
     pub conversation_id: Option<String>,
     pub approval_id: Option<String>,
+    pub used_own_key: Option<bool>,
 }
 
 impl SessionWire {
@@ -89,6 +91,7 @@ pub struct EventWire {
     pub error_reason: String,
     pub error_opens_at: Option<String>,
     pub error_key_source: String,
+    pub error_company: String,
     pub purchased_credits: bool,
 }
 
@@ -98,11 +101,13 @@ pub fn session(v: &Json) -> Option<SessionWire> {
         return None;
     }
     Some(SessionWire {
+        used_own_key: v.get("usedOwnKey").and_then(Json::as_bool),
         id,
         title: text(v, "title"),
         status: text(v, "status"),
         outcome: opt_text(v, "outcome").filter(|outcome| !outcome.is_empty()),
         model: v.get("model").and_then(Json::as_str).map(str::to_string),
+        key_source: text(v, "keySource"),
         conversation_id: opt_text(v, "conversationId"),
         approval_id: opt_text(v, "approvalId"),
     })
@@ -224,6 +229,7 @@ pub fn events(body: &Json) -> Vec<EventWire> {
                             .map(str::to_string)
                             .filter(|at| !at.is_empty()),
                         error_key_source: details.and_then(|d| d.get("keySource")).and_then(Json::as_str).unwrap_or_default().to_string(),
+                        error_company: details.and_then(|d| d.get("company")).and_then(Json::as_str).unwrap_or_default().to_string(),
                         purchased_credits: payload.and_then(|p| p.get("purchasedCredits")).and_then(Json::as_bool).unwrap_or_default(),
                     })
                 })
@@ -513,6 +519,67 @@ pub fn publish(v: &Json) -> Option<PublishWire> {
         created_at: text(v, "createdAt"),
         published_at: text(v, "publishedAt"),
     })
+}
+
+pub const COMPANY_ANTHROPIC: &str = "ANTHROPIC";
+pub const COMPANY_OPENAI: &str = "OPENAI";
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CodeKeyWire {
+    pub company: String,
+    pub last4: String,
+    pub status: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CodeKeyCompanyWire {
+    pub company: String,
+    pub models: Vec<String>,
+    pub default_model: Option<String>,
+    pub consent_required: bool,
+    pub consent_version: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct CodeKeysWire {
+    pub available: bool,
+    pub reason: Option<String>,
+    pub server_credits_per_30_min: Option<f64>,
+    pub keys: Vec<CodeKeyWire>,
+    pub companies: Vec<CodeKeyCompanyWire>,
+}
+
+fn known_company(v: &Json) -> Option<String> {
+    let company = v.get("company")?.as_str()?;
+    (company == COMPANY_ANTHROPIC || company == COMPANY_OPENAI).then(|| company.to_string())
+}
+
+fn code_key(v: &Json) -> Option<CodeKeyWire> {
+    Some(CodeKeyWire {
+        company: known_company(v)?,
+        last4: text(v, "last4"),
+        status: text(v, "status"),
+    })
+}
+
+fn code_key_company(v: &Json) -> Option<CodeKeyCompanyWire> {
+    Some(CodeKeyCompanyWire {
+        company: known_company(v)?,
+        models: list(v.get("models"), |model| model.as_str().map(str::to_string)),
+        default_model: opt_text(v, "defaultModel").filter(|model| !model.is_empty()),
+        consent_required: v.get("consentRequired").and_then(Json::as_bool).unwrap_or(true),
+        consent_version: text(v, "consentVersion"),
+    })
+}
+
+pub fn code_keys(v: &Json) -> CodeKeysWire {
+    CodeKeysWire {
+        available: flag(v, "available"),
+        reason: opt_text(v, "reason"),
+        server_credits_per_30_min: opt_number(v, "serverCreditsPer30Min"),
+        keys: list(v.get("keys"), code_key),
+        companies: list(v.get("companies"), code_key_company),
+    }
 }
 
 pub const LIMIT_FIVE_HOURS: &str = "FIVE_HOURS";

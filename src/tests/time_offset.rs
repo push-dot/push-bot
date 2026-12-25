@@ -2,7 +2,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use exact_kernel::{Kernel, PropId};
-use exact_runner::{Answer, DataError, DataSource, Event, Native, Runner, Store, Value};
+use exact_runner::{Answer, Changed, DataError, DataSource, Event, Runner, Store, Value};
 use push_bot_data::app::App;
 use push_bot_data::shared::utils::time::month_day;
 
@@ -10,7 +10,7 @@ const INSTANT: f64 = 1_795_623_000_000.0;
 
 struct Probe {
     app: App,
-    native: Native,
+    changes: Changed,
     reads: usize,
 }
 
@@ -19,8 +19,8 @@ impl DataSource for Probe {
         Err(DataError::UnknownSource(source.into()))
     }
 
-    fn native(&self) -> Option<Native> {
-        Some(self.native.clone())
+    fn changes(&mut self, changed: Changed) {
+        self.changes = changed;
     }
 
     fn answer(&mut self, store: &mut Store, source: &str, args: &[Value]) -> Result<Answer, DataError> {
@@ -38,7 +38,7 @@ impl DataSource for Probe {
             "setTimeOffset" => {
                 let ok = self
                     .app
-                    .set_time_offset(args.first().and_then(Value::as_number).unwrap_or(f64::NAN), &self.native);
+                    .set_time_offset(args.first().and_then(Value::as_number).unwrap_or(f64::NAN), &self.changes);
                 Ok(Answer::Now(Value::record(vec![Value::Bool(ok)])))
             }
             _ => Err(DataError::UnknownSource(source.into())),
@@ -63,7 +63,7 @@ fn boot() -> Runner<Probe> {
     let plan = contract::compile_path(&file).expect("the fixture compiles");
     let probe = Probe {
         app: App::new("https://api.test/api/v1", |_| String::new(), Default::default()),
-        native: Native::default(),
+        changes: Changed::noop(),
         reads: 0,
     };
     let mut r = Runner::boot(plan, probe, Kernel::with_monospace(), Default::default(), "/").expect("the fixture boots");

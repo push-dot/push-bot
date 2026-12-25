@@ -2,6 +2,7 @@ use b1, b2, c1, radiusLg from "../../../theme/tokens.contract"
 use ChatRow from "./shapes.contract"
 use SheetBody from "../../../shared/components/sheet_body.contract"
 use keepWords from "../../../shared/components/text.contract"
+use SecureField from "../../../shared/components/secure_field.contract"
 
 shape VaultRequest
   found: bool
@@ -46,7 +47,7 @@ component VaultCard
       column display="flex" flex-direction="column" gap=12
         if r.vault.flow == "secureInput" and r.vault.refused
           column display="flex" flex-direction="column" gap=4
-            text t("chat.vault.refusedTitle") class=b2 font-weight=700 color="push.t1" testId=`vault-refused-title-${r.vault.requestId}`
+            text keepWords(t("chat.vault.refusedTitle")) overflow-wrap="anywhere" class=b2 font-weight=700 color="push.t1" testId=`vault-refused-title-${r.vault.requestId}`
             text refusalBody(r.vault.title) class=c1 color="push.t2" testId=`vault-refused-body-${r.vault.requestId}`
         else
           column display="flex" flex-direction="column" gap=4 testId=(r.vault.flow == "secretUse" ? `vault-title-question-${r.vault.requestId}` : `vault-title-field-${r.vault.requestId}`)
@@ -57,7 +58,7 @@ component VaultCard
             if r.vault.site != "" and r.vault.flow == "secureInput"
               text r.vault.site class=c1 color="push.t3" testId=`vault-site-${r.vault.requestId}`
             if r.vault.note != ""
-              text r.vault.note class=c1 color="push.t3" testId=`vault-note-${r.vault.requestId}`
+              text keepWords(r.vault.note) overflow-wrap="anywhere" class=c1 color="push.t3" testId=`vault-note-${r.vault.requestId}`
           if r.vault.status == "pending"
             if r.vault.flow == "secureInput"
               column display="flex" flex-direction="column" gap=8
@@ -71,21 +72,6 @@ component VaultCard
                   VaultPill(label=t("chat.vault.close"), primary=false, disabled=busy, press=deny(r.vault.requestId), testId=`vault-deny-${r.vault.requestId}`)
           else if vaultClosed(r.vault.status) != ""
             text vaultClosed(r.vault.status) class=c1 color="push.t3" testId=`vault-state-${r.vault.requestId}`
-
-component SecureField
-  props
-    label: string
-    value: string
-    edit: action
-    submit: action
-    secure: bool
-    autofill: string
-    numeric: bool
-    focus: bool
-    testId: string
-  view
-    row align-items="center" gap=10 height=52 box-sizing="border-box" padding="0 16px" border-radius=26 backgroundMaterial="glass" box-shadow="push.shadow.glass" testId=`${testId}-field`
-      input value=value input=edit submit=submit type=(secure ? "password" : "text") autocomplete=autofill inputmode=(numeric ? "numeric" : "text") autocapitalize="none" autocorrect="off" spellcheck=false writingsuggestions=false autofocus=focus placeholder=label aria-label=label testId=testId flex=1 min-width=0 border="none" background-color="transparent" class=b1 color="push.t1"
 
 component SecureInputSheet
   props
@@ -142,14 +128,14 @@ component SecureInputSheet
           if not req.found and not req.missing
             column testId="secure-loading"
           else if req.missing
-            text t("chat.vault.missing") class=b1 color="push.t2" testId="secure-missing"
+            text keepWords(t("chat.vault.missing")) overflow-wrap="anywhere" class=b1 color="push.t2" testId="secure-missing"
             button press=back min-height=48 padding="0 16px" border-radius=24 background-color="push.fill" display="flex" align-items="center" justify-content="center" testId="secure-missing-close"
               text t("chat.vault.close") class=b1 font-weight=700 color="push.t1"
           else if req.refused
-            text t("chat.vault.refusedTitle") class=b2 font-weight=700 testId="secure-refused-title"
+            text keepWords(t("chat.vault.refusedTitle")) overflow-wrap="anywhere" class=b2 font-weight=700 testId="secure-refused-title"
             text refusalBody(req.label) class=c1 color="push.t2" testId="secure-refused-body"
           else if not open
-            text (req.status == "expired" ? t("chat.vault.expired") : t("chat.vault.closed")) class=b1 color="push.t2" testId="secure-closed"
+            text keepWords((req.status == "expired" ? t("chat.vault.expired") : t("chat.vault.closed"))) overflow-wrap="anywhere" class=b1 color="push.t2" testId="secure-closed"
           else
             if req.site != ""
               text req.site class=c1 color="push.t3" testId="secure-site"
@@ -160,6 +146,6 @@ component SecureInputSheet
               SecureField(label=t("chat.vault.code"), value=code, edit=editCode, submit=save, secure=true, autofill="one-time-code", numeric=true, focus=true, testId="secure-code")
             else
               SecureField(label=req.label, value=value, edit=editValue, submit=save, secure=true, autofill="off", numeric=false, focus=true, testId="secure-value")
-            text t("chat.vault.hint") class=c1 color="push.t3" padding="0 4px" testId="secure-hint"
+            text keepWords(t("chat.vault.hint")) overflow-wrap="anywhere" class=c1 color="push.t3" padding="0 4px" testId="secure-hint"
             if error != ""
-              text error class=c1 color="push.red" role="alert" padding="0 4px" testId="secure-error"
+              text keepWords(error) overflow-wrap="anywhere" class=c1 color="push.red" role="alert" padding="0 4px" testId="secure-error"

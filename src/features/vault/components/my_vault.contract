@@ -1,3 +1,4 @@
+use keepWords from "../../../shared/components/text.contract"
 use b1, c1 from "../../../theme/tokens.contract"
 use MyPage, MyGroup, MyTitle, MyNote from "../../my/index.contract"
 use authenticate, LocalAuthentication from "@exact/local-auth"
@@ -73,7 +74,7 @@ component MyVaultScreen
     MyPage(toast=toast, dismiss=hideToast)
       if vault.failed
         column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
-          text t("common.loadFailed") color="push.t2" class=b1 testId="vault-failed"
+          text keepWords(t("common.loadFailed")) overflow-wrap="anywhere" color="push.t2" class=b1 testId="vault-failed"
           button press=reload testId="vault-retry"
             text t("common.retry")
       else if not current(vault)
@@ -83,7 +84,7 @@ component MyVaultScreen
         MyNote(text=t("vault.intro"), testId="vault-intro")
         MyTitle(label=t("vault.savedTitle"))
         if vault.secrets.length == 0
-          text t("vault.savedEmpty") color="push.t3" class=c1 padding="0 24px" testId="vault-secrets-empty"
+          text keepWords(t("vault.savedEmpty")) overflow-wrap="anywhere" color="push.t3" class=c1 padding="0 24px" testId="vault-secrets-empty"
         else
           MyGroup()
             for s, i in vault.secrets key=s.secretRef
@@ -93,12 +94,12 @@ component MyVaultScreen
                 row display="flex" align-items="center" gap=12 min-height=64 padding="12px 0" testId=`vault-secret-${i}`
                   column flex=1 min-width=0 display="flex" flex-direction="column" gap=2
                     text s.label class=b1 font-weight=700 color="push.t1" testId=`vault-secret-label-${i}`
-                    text s.note class=c1 color="push.t3" testId=`vault-secret-note-${i}`
+                    text keepWords(s.note) overflow-wrap="anywhere" class=c1 color="push.t3" testId=`vault-secret-note-${i}`
                   button press=askDelete(s.secretRef, s.deleteTitle) disabled=pending(removed) testId=`vault-secret-delete-${i}`
                     text t("common.delete") class=c1 color="push.red" font-weight=700
         MyTitle(label=t("vault.sitesTitle"))
         if vault.sites.length == 0
-          text t("vault.sitesEmpty") color="push.t3" class=c1 padding="0 24px" testId="vault-sites-empty"
+          text keepWords(t("vault.sitesEmpty")) overflow-wrap="anywhere" color="push.t3" class=c1 padding="0 24px" testId="vault-sites-empty"
         else
           MyGroup()
             for s, i in vault.sites key=s.domain
@@ -107,12 +108,12 @@ component MyVaultScreen
                   column height=1 background-color="push.line"
                 column display="flex" flex-direction="column" gap=6 padding="12px 0" testId=`vault-site-${i}`
                   text s.name class=b1 font-weight=700 color="push.t1" testId=`vault-site-name-${i}`
-                  text s.note class=c1 color="push.t3" testId=`vault-site-note-${i}`
+                  text keepWords(s.note) overflow-wrap="anywhere" class=c1 color="push.t3" testId=`vault-site-note-${i}`
                   row display="flex" gap=16
                     button press=askDisconnect(s.domain, s.disconnectTitle) disabled=pending(left) testId=`vault-site-disconnect-${i}`
                       text t("connections.disconnect") class=c1 color="push.red" font-weight=700
         if writeError != ""
-          text writeError color="push.red" class=c1 padding="8px 24px 0 24px" role="alert" testId="vault-error"
+          text keepWords(writeError) overflow-wrap="anywhere" color="push.red" class=c1 padding="8px 24px 0 24px" role="alert" testId="vault-error"
       dialog id=`vault-delete-${scope}` role="alertdialog" aria-label=targetTitle
         text t("vault.deleteBody")
         button press=drop destructive=true commandfor=`vault-delete-${scope}` command="close" testId="vault-delete-confirm"

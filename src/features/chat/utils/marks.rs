@@ -129,6 +129,7 @@ pub fn mark_row(row: &ChatRow, query: &str, current: i64) -> ChatRow {
                 parts: vec![Part {
                     text: row.text.clone(),
                     bold: false,
+                    italic: false,
                     route: String::new(),
                     mark: MARK_NONE,
                     code: false,

@@ -1,3 +1,4 @@
+use keepWords from "../../../shared/components/text.contract"
 use b1, b2, c1 from "../../../theme/tokens.contract"
 use MyPage from "./parts.contract"
 use TermsBody, TermsText from "../../terms/index.contract"
@@ -9,22 +10,23 @@ fn isPaid(section: string): bool = section == "paidService"
 component MyLegalScreen
   props
     section: string
+    termsAgreed: option<string>
     back: action
   resource desk = meDesk() as shape MyDesk else empty()
   view
     MyPage(toast="", dismiss=back)
       if failed(desk)
         column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
-          text t("common.loadFailed") color="push.t2" class=b1 testId="legal-failed"
+          text keepWords(t("common.loadFailed")) overflow-wrap="anywhere" color="push.t2" class=b1 testId="legal-failed"
       else if not current(desk)
         column align-items="center" padding="40px 24px" display="flex" flex-direction="column" testId="legal-loading"
           progress aria-label=t("legal.loading")
       else
         column display="flex" flex-direction="column" testId="my-legal"
-          TermsBody(kind=(isPaid(section) ? "paidTerms" : section), bottom=8, showTitle=true)
+          TermsBody(kind=(isPaid(section) ? "paidTerms" : section), termsAgreed=termsAgreed, bottom=8, showTitle=true)
           if desk.business.length > 0
-            column gap=2 padding="24px 24px 0 24px" display="flex" flex-direction="column" aria-label="사업자 정보" testId="legal-business"
-              text "사업자 정보" color="push.t3" font-weight=700 class=c1
+            column gap=2 padding="24px 24px 0 24px" display="flex" flex-direction="column" aria-label=t("legal.business.title") testId="legal-business"
+              text t("legal.business.title") color="push.t3" font-weight=700 class=c1
               for line in desk.business key=line
                 text line color="push.t3" class=c1 user-select="text"
 
@@ -35,9 +37,10 @@ component NoticeSheet
     title: string
     lines: string[]
     docKind: string
+    termsAgreed: option<string>
     openSeq: number
     close: action
-  resource doc = termsDocument(docKind) when docKind != "" as shape TermsText else empty()
+  resource doc = termsDocument(docKind, termsAgreed) when docKind != "" as shape TermsText else empty()
   resource desk = meDesk() when docKind != "" as shape MyDesk else empty()
   action retry
     refresh doc
@@ -51,7 +54,7 @@ component NoticeSheet
         if docKind != ""
           if failed(doc)
             column align-items="center" gap=12 padding="24px 0" display="flex" flex-direction="column" testId=`${testId}-error`
-              text t("common.loadFailed") color="push.t2" class=b1
+              text keepWords(t("common.loadFailed")) overflow-wrap="anywhere" color="push.t2" class=b1
               button press=retry testId=`${testId}-retry` min-height=44 padding="8px 16px" background-color="push.fill" border-radius=18 display="flex" align-items="center" justify-content="center"
                 text t("common.retry") class=c1 font-weight=700 text-align="center"
           else if not current(doc)
@@ -59,12 +62,12 @@ component NoticeSheet
               progress aria-label=t("legal.loading")
           else
             column display="flex" flex-direction="column" gap=12
-              TermsBody(kind=docKind, bottom=0, showTitle=false)
+              TermsBody(kind=docKind, termsAgreed=termsAgreed, bottom=0, showTitle=false)
               if desk.business.length > 0
-                column gap=2 padding="24px 0 0 0" display="flex" flex-direction="column" aria-label="사업자 정보" testId="legal-business"
-                  text "사업자 정보" color="push.t3" font-weight=700 class=c1
+                column gap=2 padding="24px 0 0 0" display="flex" flex-direction="column" aria-label=t("legal.business.title") testId="legal-business"
+                  text t("legal.business.title") color="push.t3" font-weight=700 class=c1
                   for line in desk.business key=line
                     text line color="push.t3" class=c1 user-select="text"
         else
           for line, i in lines key=i
-            text line class=b2 color="push.t2" line-height="1.5rem" testId=`${testId}-line-${i}`
+            text keepWords(line) overflow-wrap="anywhere" class=b2 color="push.t2" line-height="1.5rem" testId=`${testId}-line-${i}`

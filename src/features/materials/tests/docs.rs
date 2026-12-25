@@ -74,18 +74,22 @@ fn a_push_document_reads_its_body_its_name_and_whether_its_job_is_still_running(
         (v.name.as_str(), v.avatar.as_str(), v.job_line.as_str()),
         ("김서준", "https://api.test/files/me.png", "개발 · 3년차")
     );
-    assert_eq!((v.headline.as_str(), v.intro.as_str()), ("서버 개발자", "백엔드 개발자예요"));
+    assert_eq!((v.headline[0].text.as_str(), v.intro.as_str()), ("서버 개발자", "백엔드 개발자예요"));
     assert_eq!(
         v.careers,
         [shapes::ProfileCareer {
+            id: "0".into(),
             company: "모아페이".into(),
             role: "백엔드".into(),
             period: "2021년 3월 – 현재".into(),
-            description: "결제".into(),
+            lines: vec![shapes::DocLine {
+                id: "0".into(),
+                text: "결제".into()
+            }],
             ended: false
         }]
     );
-    assert_eq!(v.skills, ["Go", "SQL"]);
+    assert_eq!(v.skills.iter().map(|k| k.text.as_str()).collect::<Vec<_>>(), ["Go", "SQL"]);
     assert_eq!(
         w.paths(),
         [
@@ -583,4 +587,19 @@ fn an_unknown_file_that_becomes_removed_reads_the_new_name_and_type_on_the_next_
     assert_eq!(second.notice, keep_hangul_words("주민등록번호를 가리고 글자만 저장했어요."));
     let renamed = view(&mut w, "file", "f1", "");
     assert_eq!((renamed.title.as_str(), renamed.file_name.as_str()), ("이력서", "이력서.txt"));
+}
+
+#[test]
+fn a_document_page_takes_its_kind_from_the_document_answer() {
+    let mut w = world(|_, path, _| match base(path) {
+        "/documents/d1" => {
+            let mut head = head();
+            head["kind"] = json!("COVER_LETTER");
+            data(head)
+        }
+        "/documents/d1/versions" => data(json!([])),
+        _ => data(json!({})),
+    });
+    let v = view(&mut w, "document", "d1", "");
+    assert_eq!((v.doc_kind.as_str(), v.kind_label.as_str()), ("COVER_LETTER", "자기소개서"));
 }

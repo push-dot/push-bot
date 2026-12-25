@@ -332,10 +332,6 @@ pub fn refill_text_in(language: &str, day: &str) -> String {
     }
 }
 
-pub fn ago_text(iso: &str, now: f64, zone: Zone) -> String {
-    ago_text_in("ko", iso, now, zone)
-}
-
 pub fn ago_text_in(language: &str, iso: &str, now: f64, zone: Zone) -> String {
     let Some(at) = zone.parse(iso) else {
         return catalog_text(language, "usage.ago.now", &[]);

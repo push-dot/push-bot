@@ -54,4 +54,4 @@ test "a run that ends reads the limits again and shows the blocked sentence"
   clock +100
   clock data
   expect tree missing "composer"
-  expect text "code-limit-blocked-text" == "5시간 한도를 다 썼어요. 오전 11:00에 다시 쓸 수 있어요."
+  expect text "code-limit-blocked-text" == "5⁠시⁠간 한⁠도⁠를 다 썼⁠어⁠요⁠. 오⁠전 11:00⁠에 다⁠시 쓸 수 있⁠어⁠요⁠."
