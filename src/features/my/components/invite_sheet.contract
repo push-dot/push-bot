@@ -1,3 +1,4 @@
+use keepWords from "../../../shared/components/text.contract"
 use b1, b2, c1 from "../../../theme/tokens.contract"
 use SheetBody from "../../../shared/components/sheet_body.contract"
 use MyInvites, MyInviteReply from "./invite.contract"
@@ -26,17 +27,17 @@ component MyInviteSheet
       column testId="invite-sheet-body" display="flex" flex-direction="column" gap=14
         if failed(invites)
           column align-items="center" gap=12 padding="16px 0 0" display="flex" flex-direction="column"
-            text t("common.loadFailed") color="push.t2" class=b1 testId="invite-sheet-failed"
+            text keepWords(t("common.loadFailed")) overflow-wrap="anywhere" color="push.t2" class=b1 testId="invite-sheet-failed"
             button press=reload testId="invite-sheet-retry"
               text t("common.retry")
         else if not current(invites)
           column align-items="center" padding="16px 0 0" display="flex" flex-direction="column" testId="invite-sheet-loading"
             progress aria-label=t("common.loadingLong")
         else if invites.loaded and not invites.admitted
-          text t("invite.closed") color="push.t3" class=b2 testId="invite-sheet-closed"
+          text keepWords(t("invite.closed")) overflow-wrap="anywhere" color="push.t3" class=b2 testId="invite-sheet-closed"
         else
           column gap=12 display="flex" flex-direction="column"
-            text t("invite.limit") color="push.t2" class=b2
+            text keepWords(t("invite.limit")) overflow-wrap="anywhere" color="push.t2" class=b2
             text invites.leftText class=b1 font-weight=700 testId="invite-sheet-left"
             if hasLink
               column gap=8 display="flex" flex-direction="column"
@@ -49,6 +50,6 @@ component MyInviteSheet
                     text t("invite.share") class=b2 font-size="min(0.9375rem, 15px)" font-weight=700 color="push.onFill"
             else
               button press=make disabled=(invites.left == 0 or pending(made)) testId="invite-sheet-make" min-height=52 border-radius=14 background-color=(invites.left == 0 ? "push.fill2" : "push.ac") display="flex" align-items="center" justify-content="center"
-                text (invites.left == 0 ? t("invite.noneLeft") : pending(made) ? t("invite.creating") : t("invite.create")) class=b1 font-weight=700 color=(invites.left == 0 ? "push.t3" : "push.onFill")
+                text keepWords((invites.left == 0 ? t("invite.noneLeft") : pending(made) ? t("invite.creating") : t("invite.create"))) overflow-wrap="anywhere" class=b1 font-weight=700 color=(invites.left == 0 ? "push.t3" : "push.onFill")
             if reason != ""
-              text reason color="push.red" class=c1 testId="invite-sheet-error"
+              text keepWords(reason) overflow-wrap="anywhere" color="push.red" class=c1 testId="invite-sheet-error"

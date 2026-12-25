@@ -187,7 +187,7 @@ component MyHomeLive
               MySwitch(label=t("my.memory"), sub="", learn="", href="", on=settings.conversationMemory, first=false, testId="my-memory", toggle=toggleMemory, learnAction=hideToast, loaded=settings.loaded)
               MyRow(label=t("my.memory.saved"), value="", href=path("memory"), first=false, bold=false, testId="my-memory-saved")
             if saveError != ""
-              text saveError color="push.red" class=c1 padding="8px 24px 0 24px" testId="my-save-error"
+              text keepWords(saveError) overflow-wrap="anywhere" color="push.red" class=c1 padding="8px 24px 0 24px" testId="my-save-error"
             MyTitle(label=t("my.section.app"))
             MyGroup()
               MyRow(label=t("settings.notifications.title"), value="", href=path("notifications"), first=true, bold=false, testId="my-notifications")
@@ -206,12 +206,12 @@ component MyHomeLive
               MyRow(label=t("my.licenses"), value="", href=path("terms", "openSourceLicenses"), first=false, bold=false, testId="my-licenses")
             column margin="12px 20px 0" padding="0 16px" background-color="push.bg2" class=radiusCard display="flex" flex-direction="column"
               button press=pickScreenshot testId="my-support-screenshot" display="flex" flex-direction="row" align-items="center" gap=12 min-height=56
-                text t("my.screenshot") flex=1 class=b1 color="push.t1" text-align="left"
+                text keepWords(t("my.screenshot")) overflow-wrap="break-word" flex=1 class=b1 color="push.t1" text-align="left"
                 image "symbol:photo" font-size=16 color="push.t3" aria-hidden=true
-              text t("upload.residentNumberNotice") class=c2 color="push.t3" padding="0 0 12px 0" testId="my-support-screenshot-notice"
+              text keepWords(t("upload.residentNumberNotice")) overflow-wrap="anywhere" class=c2 color="push.t3" padding="0 0 12px 0" testId="my-support-screenshot-notice"
               if shotError != ""
 
-                text shotError color="push.red" class=c1 padding="0 0 12px 0" testId="my-support-screenshot-error"
+                text keepWords(shotError) overflow-wrap="anywhere" color="push.red" class=c1 padding="0 0 12px 0" testId="my-support-screenshot-error"
               input type="file" id="my-support-screenshot-input" accept="image/png,image/jpeg,image/gif,image/webp" change=pickedScreenshot cancel=cancelScreenshot display="none" aria-label=t("my.screenshot.aria") testId="my-support-screenshot-input"
       dialog id=`memory-off-${scope}` aria-label=t("my.memory.offTitle") testId="memory-off-dialog" width="100%" box-sizing="border-box" max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"
         SheetBody(title=keepWords(t("my.memory.offTitle")), description="", titleId="memory-off-title", testId="memory-off-sheet", gap=12, page=false, scrollBody=true, scrollTitle=true, closeId="", close=cancelMemoryOff, actionLabel=t("my.memory.offConfirm"), action=confirmMemoryOff, actionId="memory-off-confirm", actionDisabled=memorySending, secondaryLabel=t("common.cancel"), secondary=cancelMemoryOff, secondaryId="memory-off-cancel", secondaryDisabled=false, slimAction=false, actionTone="brand")
@@ -226,4 +226,4 @@ component MyHomeLive
             text keepWords(settings.memoryCoversSaved ? t("my.memory.onBody3") : t("my.memory.onBody3Short")) font-size="0.9375rem" line-height="1.375rem" color="push.t2" testId="memory-on-body-3"
             text keepWords(t("my.memory.onBody4")) font-size="0.9375rem" line-height="1.375rem" color="push.t2" testId="memory-on-body-4"
             column height=1 testId="memory-on-end"
-      NoticeSheet(dialogId=`my-notice-${scope}`, testId="my-notice", title=noticeTitle, lines=[], docKind=noticeDoc, openSeq=noticeSeq, close=closeNotice)
+      NoticeSheet(termsAgreed=termsAgreed, dialogId=`my-notice-${scope}`, testId="my-notice", title=noticeTitle, lines=[], docKind=noticeDoc, openSeq=noticeSeq, close=closeNotice)

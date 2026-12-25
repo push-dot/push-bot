@@ -1,0 +1,41 @@
+shape CodeModel
+  name: string
+  id: string
+  ultra: bool
+
+shape CodeKeyRow
+  company: string
+  name: string
+  saved: bool
+  consentRequired: bool
+  consentCurrent: bool
+  last4: string
+  note: string
+  models: CodeModel[]
+  defaultModel: string
+
+shape CodeKeys
+  shown: bool
+  available: bool
+  credits: string
+  blocked: string
+  rows: CodeKeyRow[]
+
+shape CodeCost
+  keySource: string
+  usedOwnKey: bool
+  modelName: string
+
+shape CodeKeyRuns
+  running: bool
+
+shape CodeKeySaved
+  ok: bool
+  error: string
+  terms: bool
+  consent: bool
+  consented: bool
+  keep: bool
+
+shape CodeKeyNotice
+  text: string

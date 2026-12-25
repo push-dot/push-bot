@@ -19,7 +19,7 @@ test "a site submit card shows the host, button, fields, secret and warning"
   clock data
   clock settle
   expect text "tool-action-title-card-4" == "사이트에서 제출해요"
-  expect text "tool-action-summary-card-4" == "지원서를 보내기 전에 한 번 더 확인해 주세요."
+  expect text "tool-action-summary-card-4" == "지⁠원⁠서⁠를 보⁠내⁠기 전⁠에 한 번 더 확⁠인⁠해 주⁠세⁠요⁠."
   expect text "tool-action-row-value-card-4-0" == "example.co.kr"
   expect text "tool-action-row-value-card-4-1" == "지원하기"
   expect text "tool-action-row-value-card-4-2" == "김푸시"
@@ -44,13 +44,13 @@ test "a site submit card with 7 fields shows 4 and an inline 3개 더 보기 tog
   clock settle
   expect tree has "tool-action-row-card-7-5"
   expect tree missing "tool-action-row-card-7-6"
-  expect text "tool-action-more-card-7" == "3개 더 보기"
+  expect text "tool-action-more-card-7" == "3⁠개 더 보⁠기"
   expect tree has "tool-action-more-slot-card-7-3"
   tap "tool-action-more-card-7"
   clock settle
   expect tree has "tool-action-row-card-7-6"
   expect text "tool-action-row-value-card-7-6" == "010-1234-5678"
-  expect text "tool-action-more-card-7" == "접기"
+  expect text "tool-action-more-card-7" == "접⁠기"
   expect tree has "tool-action-more-slot-card-7-6"
   expect tree missing "tool-action-more-slot-card-7-3"
   tap "tool-action-more-card-7"
@@ -86,7 +86,7 @@ test "a site submit card without rows shows the title and summary"
   clock data
   clock settle
   expect text "tool-action-title-card-no-rows" == "사이트에서 제출해요"
-  expect text "tool-action-summary-card-no-rows" == "지원서를 보내기 전에 한 번 더 확인해 주세요."
+  expect text "tool-action-summary-card-no-rows" == "지⁠원⁠서⁠를 보⁠내⁠기 전⁠에 한 번 더 확⁠인⁠해 주⁠세⁠요⁠."
   expect tree missing "tool-action-row-card-no-rows-0"
   expect tree has "tool-action-option-card-no-rows-approve"
 
@@ -131,7 +131,7 @@ test "mock-site-7 opens answerable and cancel shows the closed state"
   clock data
   clock settle
   expect sent chatAnswer times == 1
-  expect text "tool-action-state-mock-site-7" == "닫았어요"
+  expect text "tool-action-state-mock-site-7" == "닫⁠았⁠어⁠요"
 
 test "mock-site-0 opens with an answerable card"
   locale "ko-KR"
@@ -145,7 +145,7 @@ test "mock-site-0 opens with an answerable card"
   clock data
   clock settle
   expect sent chatAnswer times == 1
-  expect text "tool-action-state-mock-site-0" == "닫았어요"
+  expect text "tool-action-state-mock-site-0" == "닫⁠았⁠어⁠요"
 
 test "mock-site-no-rows opens with an answerable card"
   locale "ko-KR"
@@ -160,7 +160,7 @@ test "mock-site-no-rows opens with an answerable card"
   clock data
   clock settle
   expect sent chatAnswer times == 1
-  expect text "tool-action-state-mock-site-no-rows" == "닫았어요"
+  expect text "tool-action-state-mock-site-no-rows" == "닫⁠았⁠어⁠요"
 
 test "reject answers without a device check" on web
   locale "ko-KR"
@@ -179,7 +179,7 @@ test "reject answers without a device check" on web
   clock settle
   expect sent chatAnswer times == 1
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/approvals/card-r" method POST body.optionId == "reject"
-  expect text "tool-action-state-card-r" == "닫았어요"
+  expect text "tool-action-state-card-r" == "닫⁠았⁠어⁠요"
 
 test "approve sends nothing when the device check cannot complete" on web
   at "/bots/b1"

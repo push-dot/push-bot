@@ -18,3 +18,5 @@ shape CodeLimits
   blocked: option<CodeLimitBlock>
   purchasedCredits: number
   retryMs: number
+  otherSideFree: bool
+  ownLimits: CodeLimitRow[]

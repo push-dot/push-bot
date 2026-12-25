@@ -1,3 +1,4 @@
+use keepWords from "../../../shared/components/text.contract"
 use b2, c1, radiusLg from "../../../theme/tokens.contract"
 use EvidenceDraftView from "./shapes.contract"
 use A2uiPushButton, A2uiTitle from "../../a2ui/index.contract"
@@ -14,9 +15,9 @@ component EvidenceCard
   view
     column width="100%" box-sizing="border-box" gap=12 padding=12 background-color="push.bg2" class=radiusLg testId=`evidence-card-${view.id}`
       A2uiTitle(text=view.title, testId=`evidence-title-${view.id}`)
-      text view.summaryLines class=b2 color="push.t2" white-space="pre-line" testId=`evidence-summary-${view.id}`
+      text keepWords(view.summaryLines) overflow-wrap="anywhere" class=b2 color="push.t2" white-space="pre-line" testId=`evidence-summary-${view.id}`
       if view.answer != ""
-        text answeredText(view.answer) class=c1 color="push.t3" testId=`evidence-state-${view.id}`
+        text keepWords(answeredText(view.answer)) overflow-wrap="anywhere" class=c1 color="push.t3" testId=`evidence-state-${view.id}`
       else
         row gap=8 width="100%" opacity=(view.answerable ? 1 : 0.45)
           for o, i in view.options key=o.id

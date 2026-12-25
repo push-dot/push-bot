@@ -15,9 +15,9 @@ test "the 나 tab says it is loading until the profile arrives"
   expect tree missing "my-plan"
   clock settle
   expect tree missing "home-loading"
-  expect text "my-plan" == "구독관리"
+  expect text "my-plan" == "구⁠독⁠관⁠리"
   expect text "my-account-name" == "김푸시"
-  expect text "my-usage" == "크레딧 0% 사용"
+  expect text "my-usage" == "크⁠레⁠딧 0% 사⁠용"
 
 test "a failed billing read leaves the plan row out instead of showing FREE to a paying person"
   locale "ko-KR"
@@ -25,7 +25,7 @@ test "a failed billing read leaves the plan row out instead of showing FREE to a
   tap "tab-my"
   clock settle
   expect text "my-account-name" == "김푸시"
-  expect text "my-plan" == "구독관리"
+  expect text "my-plan" == "구⁠독⁠관⁠리"
   expect tree missing "my-usage"
 
 test "memories: 모두 지우기 is not there while the list is still loading"

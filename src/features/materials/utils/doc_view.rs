@@ -1,6 +1,6 @@
 use url::Url;
 
-use super::doc_body::{DocBody, ProfileCareer, ProfileProject};
+use super::doc_body::{numbered, DocBody, DocLine, DocSection, ProfileCareer, ProfileProject};
 use super::doc_copy::delete_doc_body;
 use crate::features::materials::constants::JOINER;
 use crate::shared::utils::catalog::catalog_text;
@@ -21,6 +21,8 @@ pub struct DocView {
     pub kind: String,
     pub id: String,
     pub title: String,
+    pub doc_kind: String,
+    pub kind_label: String,
     pub file_name: String,
     pub delete_body: String,
     pub has_posting: bool,
@@ -31,11 +33,12 @@ pub struct DocView {
     pub name: String,
     pub avatar: String,
     pub job_line: String,
-    pub headline: String,
+    pub headline: Vec<DocLine>,
     pub intro: String,
     pub careers: Vec<ProfileCareer>,
     pub projects: Vec<ProfileProject>,
-    pub skills: Vec<String>,
+    pub skills: Vec<DocLine>,
+    pub sections: Vec<DocSection>,
     pub is_copy: bool,
 }
 
@@ -95,11 +98,23 @@ pub fn file_view(language: &str, id: &str, file_name: &str) -> DocView {
     }
 }
 
+pub fn kind_label(language: &str, doc_kind: &str) -> Option<String> {
+    let key = match doc_kind {
+        "RESUME" => "materials.docKind.resume",
+        "PORTFOLIO" => "materials.docKind.portfolio",
+        "COVER_LETTER" => "materials.docKind.coverLetter",
+        "CAREER_STATEMENT" => "materials.docKind.careerStatement",
+        _ => return None,
+    };
+    Some(catalog_text(language, key, &[]))
+}
+
 #[allow(clippy::too_many_arguments)]
 pub fn document_view(
     language: &str,
     id: &str,
     title: &str,
+    doc_kind: &str,
     has_posting: bool,
     is_copy: bool,
     posting: Option<&PostingLinks>,
@@ -113,6 +128,8 @@ pub fn document_view(
         kind: "document".into(),
         id: id.into(),
         title: title.into(),
+        doc_kind: doc_kind.into(),
+        kind_label: kind_label(language, doc_kind).unwrap_or_default(),
         file_name: title.into(),
         delete_body: delete_doc_body(language, title),
         has_posting,
@@ -123,11 +140,12 @@ pub fn document_view(
         name: who.name.clone(),
         avatar: who.avatar.clone(),
         job_line: who.job_line.clone(),
-        headline: body.headline.clone(),
+        headline: numbered(body.headline.split('\n').filter(|l| !l.is_empty()).map(str::to_string)),
         intro: body.intro.clone(),
         careers: body.careers.clone(),
         projects: body.projects.clone(),
         skills: body.skills.clone(),
+        sections: body.sections.clone(),
         is_copy,
     }
 }

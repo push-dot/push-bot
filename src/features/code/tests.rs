@@ -843,3 +843,414 @@ fn own_key_limits_are_read_and_kept_apart() {
     assert_eq!(own.limits[0].limit, "FIVE_HOURS");
     assert_eq!(own.blocked.unwrap().key_source, "OWN_KEY");
 }
+
+#[test]
+fn code_keys_read_the_saved_keys_and_what_each_company_offers() {
+    let wire = super::api::code_keys(&json!({
+        "available": false, "reason": "PLAN_REQUIRED", "serverCreditsPer30Min": 12,
+        "keys": [{"company": "OPENAI", "last4": "0000", "savedAt": "2026-12-23T12:00:00Z", "status": "REFUSED"}],
+        "companies": [{"company": "ANTHROPIC", "models": ["anthropic/claude-sonnet-5-5"], "defaultModel": null, "consentRequired": false, "consentVersion": "1.0"}]
+    }));
+    assert!(!wire.available);
+    assert_eq!(wire.reason.as_deref(), Some("PLAN_REQUIRED"));
+    assert_eq!(wire.server_credits_per_30_min, Some(12.0));
+    assert_eq!(
+        (wire.keys[0].company.as_str(), wire.keys[0].last4.as_str(), wire.keys[0].status.as_str()),
+        ("OPENAI", "0000", "REFUSED")
+    );
+    assert_eq!(wire.companies[0].models, ["anthropic/claude-sonnet-5-5"]);
+    assert_eq!(wire.companies[0].default_model, None);
+    assert!(!wire.companies[0].consent_required);
+    assert_eq!(wire.companies[0].consent_version, "1.0");
+}
+
+#[test]
+fn an_unknown_company_reason_or_status_and_a_missing_field_still_read() {
+    let wire = super::api::code_keys(&json!({
+        "available": false, "reason": "SOMETHING_NEW",
+        "keys": [{"company": "DEEPSEEK", "last4": "0000", "status": "OK"}, {"company": "ANTHROPIC", "status": "SOMETHING_NEW"}, "text"],
+        "companies": [{"company": "DEEPSEEK"}, {"company": "OPENAI"}]
+    }));
+    assert_eq!(wire.reason.as_deref(), Some("SOMETHING_NEW"));
+    assert_eq!(wire.server_credits_per_30_min, None);
+    assert_eq!(wire.keys.len(), 1);
+    assert_eq!(
+        (wire.keys[0].company.as_str(), wire.keys[0].last4.as_str(), wire.keys[0].status.as_str()),
+        ("ANTHROPIC", "", "SOMETHING_NEW")
+    );
+    assert_eq!(wire.companies.len(), 1);
+    assert!(wire.companies[0].models.is_empty());
+    assert!(wire.companies[0].consent_required);
+    let empty = super::api::code_keys(&json!({}));
+    assert!(!empty.available && empty.keys.is_empty() && empty.companies.is_empty());
+}
+
+fn run_keys(world: &mut World, source: &str, args: &[Value]) -> Value {
+    let flow = start_flow(world, source, args);
+    let id = world.spawn_boxed(flow);
+    world.settle();
+    super::shape(world.done.remove(&id).unwrap()).unwrap()
+}
+
+fn key_rows(available: bool, reason: serde_json::Value, keys: serde_json::Value) -> shapes::CodeKeys {
+    let mut world = World::new(&signed_in(), move |request: &exact_runner::Request| {
+        (request.url.replace(BASE, "") == "/me/code-keys")
+            .then(|| reply(200, json!({"data": {"available": available, "reason": reason, "keys": keys, "companies": []}})))
+    });
+    shapes::CodeKeys::from_value(&run_keys(&mut world, "codeKeys", &[])).unwrap()
+}
+
+#[test]
+fn the_key_page_offers_both_companies_only_while_the_server_allows_it() {
+    let none = key_rows(true, serde_json::Value::Null, json!([]));
+    assert!(none.shown && none.blocked.is_empty());
+    assert_eq!(
+        none.rows.iter().map(|r| (r.name.as_str(), r.saved)).collect::<Vec<_>>(),
+        [("Anthropic", false), ("OpenAI", false)]
+    );
+    let off = key_rows(false, json!("NOT_AVAILABLE"), json!([]));
+    assert!(!off.shown && off.rows.is_empty() && off.blocked.is_empty());
+    let free = key_rows(false, json!("PLAN_REQUIRED"), json!([{"company": "OPENAI", "last4": "0000", "status": "OK"}]));
+    assert!(free.shown);
+    assert_eq!((free.rows.len(), free.rows[0].last4.as_str()), (1, "0000"));
+    assert_eq!(free.blocked, "PRO나 ULTRA에서 다시 쓸 수 있어요.");
+    let other = key_rows(
+        false,
+        json!("SOMETHING_NEW"),
+        json!([{"company": "ANTHROPIC", "last4": "1111", "status": "REFUSED"}]),
+    );
+    assert_eq!(other.blocked, "지금은 이 키를 쓸 수 없어요.");
+    assert_eq!(other.rows[0].note, "쓸 수 없는 키예요");
+}
+
+#[test]
+fn only_a_running_own_key_session_of_that_company_counts_as_using_the_key() {
+    let session = |status: &str, source: &str, model: &str| json!([{"id": "s1", "title": "t", "status": status, "keySource": source, "model": model}]);
+    for (list, expected) in [
+        (session("running", "OWN_KEY", "anthropic/claude-sonnet-5-5"), true),
+        (session("idle", "OWN_KEY", "anthropic/claude-sonnet-5-5"), false),
+        (session("running", "CREDITS", "anthropic/claude-sonnet-5-5"), false),
+        (session("running", "OWN_KEY", "openai/gpt-6-luna"), false),
+    ] {
+        let body = list.clone();
+        let mut world = World::new(&signed_in(), move |request: &exact_runner::Request| {
+            (request.url.replace(BASE, "") == "/code/sessions").then(|| reply(200, json!({"data": body})))
+        });
+        let runs = shapes::CodeKeyRuns::from_value(&run_keys(&mut world, "codeKeyRuns", &[Value::str("ANTHROPIC")])).unwrap();
+        assert_eq!(runs.running, expected, "{list}");
+    }
+}
+
+#[test]
+fn deleting_a_key_names_the_company_and_says_when_it_failed() {
+    for (status, ok) in [(204, true), (503, false)] {
+        let mut world = World::new(&signed_in(), move |request: &exact_runner::Request| {
+            (request.url.replace(BASE, "") == "/me/code-keys/OPENAI" && request.method == "DELETE").then(|| reply(status, json!({})))
+        });
+        let done = shapes::ReplyShapes::from_value(&run_keys(&mut world, "codeKeyDelete", &[Value::str("OPENAI")])).unwrap();
+        assert_eq!(done.ok, ok);
+        assert_eq!(done.error.is_empty(), ok);
+        assert_eq!(world.paths(), ["DELETE /me/code-keys/OPENAI"]);
+    }
+}
+
+const MADE_UP_KEY: &str = "sk-test-aaaaaaaaaaaaaaaaaaaaaaaa";
+
+fn save_key(status: u16, body: serde_json::Value) -> (World, shapes::CodeKeySaved) {
+    let mut world = World::new(&signed_in(), move |request: &exact_runner::Request| {
+        (request.url.replace(BASE, "") == "/me/code-keys/ANTHROPIC" && request.method == "PUT").then(|| reply(status, body.clone()))
+    });
+    let value = run_keys(&mut world, "codeKeySave", &[Value::str("ANTHROPIC"), Value::str(MADE_UP_KEY)]);
+    let saved = shapes::CodeKeySaved::from_value(&value).unwrap();
+    (world, saved)
+}
+
+fn refusal(code: &str, details: serde_json::Value) -> serde_json::Value {
+    json!({"error": {"code": code, "message": format!("refused {MADE_UP_KEY}"), "details": details}})
+}
+
+#[test]
+fn every_save_error_has_its_text_and_none_repeats_the_key() {
+    let cases = [
+        (422, "CODE_KEY_INVALID", json!({}), "이 키는 쓸 수 없어요. Anthropic에서 키를 확인해 주세요."),
+        (
+            400,
+            "VALIDATION_ERROR",
+            json!({"field": "key"}),
+            "이 키는 쓸 수 없어요. Anthropic에서 키를 확인해 주세요.",
+        ),
+        (
+            502,
+            "CODE_KEY_CHECK_FAILED",
+            json!({}),
+            "Anthropic에서 답이 없어 키를 확인하지 못했어요. 잠시 뒤에 다시 넣어 주세요.",
+        ),
+        (
+            429,
+            "RATE_LIMITED",
+            json!({"retryAfterSec": 120}),
+            "키를 너무 여러 번 넣었어요. 2분 뒤에 다시 해 주세요.",
+        ),
+        (429, "RATE_LIMITED", json!({}), "키를 저장하지 못했어요. 키를 다시 넣어 주세요."),
+        (
+            403,
+            "CODE_KEY_NOT_ALLOWED",
+            json!({}),
+            "Anthropic에서 이 요청을 막아서 키를 저장하지 못했어요. Anthropic 계정의 권한을 확인해 주세요.",
+        ),
+        (403, "CONSENT_REQUIRED", json!({}), "지금은 이 키를 쓸 수 없어요."),
+        (403, "PLAN_REQUIRED", json!({}), "지금은 이 키를 쓸 수 없어요."),
+        (403, "FEATURE_DISABLED", json!({}), "지금은 이 키를 쓸 수 없어요."),
+        (503, "UNAVAILABLE", json!({}), "키를 저장하지 못했어요. 키를 다시 넣어 주세요."),
+    ];
+    for (status, code, details, text) in cases {
+        let (world, saved) = save_key(status, refusal(code, details));
+        assert!(!saved.ok && !saved.terms && !saved.consent, "{code}");
+        assert_eq!(saved.error, text, "{code}");
+        assert!(!world.app.code_key_saved);
+    }
+    let terms = save_key(403, refusal("TERMS_UPDATE_REQUIRED", json!({"version": "1.4"}))).1;
+    assert!(terms.terms && terms.error.is_empty());
+    let consent = save_key(403, refusal("CONNECTION_CONSENT_REQUIRED", json!({"service": "anthropic"}))).1;
+    assert!(consent.consent && consent.error.is_empty());
+}
+
+#[test]
+fn a_saved_key_is_sent_once_and_announced_once() {
+    let (mut world, saved) = save_key(200, json!({"data": {"company": "ANTHROPIC", "last4": "0000", "status": "OK"}}));
+    assert!(saved.ok && saved.error.is_empty());
+    assert_eq!(world.paths(), ["PUT /me/code-keys/ANTHROPIC"]);
+    let notice = |world: &mut World| {
+        let started = super::sources::start(&mut world.app, &mut world.store, "codeKeyNotice", &[]).unwrap().unwrap();
+        let Start::Now(value) = started else { panic!("not an answer") };
+        shapes::CodeKeyNotice::from_value(&value).unwrap().text
+    };
+    assert_eq!(notice(&mut world), "키를 저장했어요");
+    assert_eq!(notice(&mut world), "");
+}
+
+#[test]
+fn an_empty_key_and_an_unknown_company_send_nothing() {
+    for args in [["ANTHROPIC", "  "], ["DEEPSEEK", MADE_UP_KEY]] {
+        let mut world = World::new(&signed_in(), |_: &exact_runner::Request| None);
+        let value = run_keys(&mut world, "codeKeySave", &[Value::str(args[0]), Value::str(args[1])]);
+        assert!(!shapes::CodeKeySaved::from_value(&value).unwrap().ok);
+        assert!(world.paths().is_empty());
+    }
+}
+
+#[test]
+fn a_typed_key_is_not_kept_after_success_or_failure() {
+    for (status, body) in [(200, json!({"data": {}})), (422, refusal("CODE_KEY_INVALID", json!({})))] {
+        let (world, _) = save_key(status, body);
+        let diagnostics = format!("{:?}", world.app.startup);
+        assert!(!diagnostics.contains(MADE_UP_KEY), "{diagnostics}");
+        assert!(!world.stored.values().any(|bytes| String::from_utf8_lossy(bytes).contains(MADE_UP_KEY)));
+        for name in ["session", "invite", "push-token", "notice", "transfer-notice", "legal", "terms-seen"] {
+            assert!(world.store.read(name).ok().flatten().is_none_or(|kept| !kept.contains(MADE_UP_KEY)), "{name}");
+        }
+    }
+}
+
+#[test]
+fn a_send_names_the_key_source_only_when_the_person_chose_one() {
+    for (chosen, expected) in [("", None), ("OWN_KEY", Some("OWN_KEY")), ("CREDITS", Some("CREDITS"))] {
+        let mut world = World::new(&signed_in(), |_: &exact_runner::Request| None);
+        let args = [
+            Value::str("new"),
+            Value::str("x"),
+            Value::str("openai/gpt-6-luna"),
+            Value::list(vec![]),
+            Value::list(vec![]),
+            Value::list(vec![]),
+            Value::list(vec![]),
+            Value::str(chosen),
+        ];
+        spawn_code(&mut world, "codeSend", &args);
+        spawn_code(&mut world, "codeThread", &[Value::str("new")]);
+        world.settle();
+        let body = &world.calls.iter().find(|call| call.path == "/code/sessions").expect("a create").body;
+        assert_eq!(body.get("keySource").and_then(serde_json::Value::as_str), expected, "{body}");
+    }
+}
+
+#[test]
+fn two_models_with_one_family_name_are_told_apart_by_their_id() {
+    let companies = json!([{"company": "ANTHROPIC", "models": ["anthropic/claude-sonnet-5-5", "anthropic/claude-sonnet-6", "anthropic/claude-haiku-5-5"], "defaultModel": "anthropic/claude-sonnet-6", "consentRequired": false, "consentVersion": "1.0"}]);
+    let mut world = World::new(&signed_in(), move |request: &exact_runner::Request| {
+        (request.url.replace(BASE, "") == "/me/code-keys")
+            .then(|| reply(200, json!({"data": {"available": true, "reason": null, "keys": [], "companies": companies}})))
+    });
+    let page = shapes::CodeKeys::from_value(&run_keys(&mut world, "codeKeys", &[])).unwrap();
+    let row = &page.rows[0];
+    assert_eq!(
+        row.models.iter().map(|m| m.name.as_str()).collect::<Vec<_>>(),
+        ["claude-sonnet-5-5", "claude-sonnet-6", "Haiku"]
+    );
+    assert_eq!(row.default_model, "claude-sonnet-6");
+}
+
+#[test]
+fn a_session_gets_the_limit_of_the_side_that_pays() {
+    for (own, expected) in [(false, "CREDITS"), (true, "OWN_KEY")] {
+        let block = |source: &str| json!({"limit": "WEEK", "reason": "USED", "opensAt": "2099-01-01T00:00:00Z", "keySource": source});
+        let body = json!({"limits": [], "purchasedMicroCredits": 0, "blocked": block("CREDITS"), "ownKey": {"limits": [], "blocked": block("OWN_KEY")}});
+        let mut world = World::new(&signed_in(), move |request: &exact_runner::Request| {
+            (request.url.replace(BASE, "") == "/me/code-limits").then(|| reply(200, json!({"data": body})))
+        });
+        let value = run_keys(&mut world, "codeLimits", &[Value::Number(0.0), Value::str("1.3"), Value::Bool(own)]);
+        let limits = shapes::CodeLimits::from_value(&value).unwrap();
+        assert_eq!(limits.blocked.expect("a block").key_source, expected);
+    }
+}
+
+#[test]
+fn every_key_error_of_a_run_has_its_text() {
+    let text = |code: &str, own: bool| super::sources::keys::refusal_text("ko", code, "OPENAI", "", own);
+    for code in [
+        "CODE_KEY_REFUSED",
+        "CODE_KEY_NO_FUNDS",
+        "CODE_KEY_RATE_LIMITED",
+        "CODE_KEY_DELETED",
+        "CODE_KEY_REQUIRED",
+        "CODE_KEY_NOT_ALLOWED",
+        "CODE_KEY_CALL_LIMIT",
+        "CONNECTION_CONSENT_REQUIRED",
+        "FEATURE_DISABLED",
+    ] {
+        let said = text(code, true).expect(code);
+        assert!(!said.is_empty() && !said.contains('{') && !said.starts_with("codeKeys."), "{code}: {said}");
+    }
+    assert_eq!(text("CONNECTION_CONSENT_REQUIRED", false), None);
+    assert_eq!(text("FEATURE_DISABLED", false), None);
+    assert_eq!(text("CODE_LIMIT_REACHED", true), None);
+}
+
+#[test]
+fn a_session_says_it_used_a_key_from_the_server_field_or_else_from_its_key_source() {
+    for (field, source, expected) in [
+        (Some(true), "CREDITS", true),
+        (Some(false), "OWN_KEY", false),
+        (None, "OWN_KEY", true),
+        (None, "CREDITS", false),
+    ] {
+        let mut session = json!({"id": "s1", "title": "t", "status": "idle", "keySource": source, "messages": [], "events": []});
+        if let Some(value) = field {
+            session["usedOwnKey"] = json!(value);
+        }
+        let mut world = World::new(&signed_in(), move |request: &exact_runner::Request| {
+            (request.url.replace(BASE, "") == "/code/sessions/s1").then(|| reply(200, json!({"data": session.clone()})))
+        });
+        spawn_code(&mut world, "codeThread", &[Value::str("s1")]);
+        world.settle();
+        assert_eq!(world.app.code().used_own_key("s1"), expected, "{field:?} {source}");
+    }
+}
+
+#[test]
+fn a_limit_offers_the_other_side_only_while_it_is_free() {
+    let block = |source: &str| json!({"limit": "WEEK", "reason": "USED", "opensAt": "2099-01-01T00:00:00Z", "keySource": source});
+    let cases = [
+        (false, block("CREDITS"), block("OWN_KEY"), false),
+        (false, block("CREDITS"), serde_json::Value::Null, true),
+        (true, block("CREDITS"), block("OWN_KEY"), false),
+        (true, serde_json::Value::Null, block("OWN_KEY"), true),
+    ];
+    for (own, credits, key, expected) in cases {
+        let body = json!({"limits": [], "purchasedMicroCredits": 0, "blocked": credits, "ownKey": {"limits": [], "blocked": key}});
+        let mut world = World::new(&signed_in(), move |request: &exact_runner::Request| {
+            (request.url.replace(BASE, "") == "/me/code-limits").then(|| reply(200, json!({"data": body.clone()})))
+        });
+        let value = run_keys(&mut world, "codeLimits", &[Value::Number(0.0), Value::str("1.3"), Value::Bool(own)]);
+        assert_eq!(shapes::CodeLimits::from_value(&value).unwrap().other_side_free, expected, "{own}");
+    }
+}
+
+fn agree_and_save(consent_status: u16, consent_body: serde_json::Value, key_status: u16, key_body: serde_json::Value) -> (World, shapes::CodeKeySaved) {
+    let mut world = World::new(&signed_in(), move |request: &exact_runner::Request| {
+        match (request.method.as_str(), request.url.replace(BASE, "").as_str()) {
+            ("PUT", "/me/consents/connections/anthropic") => Some(reply(consent_status, consent_body.clone())),
+            ("PUT", "/me/code-keys/ANTHROPIC") => Some(reply(key_status, key_body.clone())),
+            _ => None,
+        }
+    });
+    let value = run_keys(
+        &mut world,
+        "codeKeySave",
+        &[Value::str("ANTHROPIC"), Value::str(MADE_UP_KEY), Value::Bool(true)],
+    );
+    let saved = shapes::CodeKeySaved::from_value(&value).unwrap();
+    (world, saved)
+}
+
+fn assert_key_not_kept(world: &World) {
+    let diagnostics = format!("{:?}", world.app.startup);
+    assert!(!diagnostics.contains(MADE_UP_KEY), "{diagnostics}");
+    assert!(!world.stored.values().any(|bytes| String::from_utf8_lossy(bytes).contains(MADE_UP_KEY)));
+    for name in ["session", "invite", "push-token", "notice", "transfer-notice", "legal", "terms-seen"] {
+        assert!(world.store.read(name).ok().flatten().is_none_or(|kept| !kept.contains(MADE_UP_KEY)), "{name}");
+    }
+}
+
+#[test]
+fn a_first_key_records_the_agreement_before_the_key_goes_out() {
+    let (world, saved) = agree_and_save(200, json!({"data": {}}), 200, json!({"data": {}}));
+    assert!(saved.ok && saved.consented);
+    assert_eq!(world.paths(), ["PUT /me/consents/connections/anthropic", "PUT /me/code-keys/ANTHROPIC"]);
+    assert_eq!(world.calls[0].body["version"], json!("1.0"));
+    assert_eq!(world.calls[0].body["language"], json!("ko"));
+    assert!(!world.calls[0].body.to_string().contains(MADE_UP_KEY));
+    assert_key_not_kept(&world);
+}
+
+#[test]
+fn a_refused_agreement_sends_no_key() {
+    for (status, code, text) in [
+        (403, "FEATURE_DISABLED", "지금은 이 키를 쓸 수 없어요."),
+        (500, "INTERNAL", "동의를 저장하지 못했어요. 다시 시도해 주세요."),
+    ] {
+        let (world, saved) = agree_and_save(status, refusal(code, json!({})), 200, json!({"data": {}}));
+        assert!(!saved.ok && !saved.consented);
+        assert_eq!(saved.error, text, "{code}");
+        assert_eq!(world.paths(), ["PUT /me/consents/connections/anthropic"]);
+        assert_key_not_kept(&world);
+    }
+}
+
+#[test]
+fn a_key_refused_after_the_agreement_leaves_it_recorded() {
+    let (world, saved) = agree_and_save(200, json!({"data": {}}), 422, refusal("CODE_KEY_INVALID", json!({})));
+    assert!(!saved.ok && saved.consented);
+    assert_eq!(saved.error, "이 키는 쓸 수 없어요. Anthropic에서 키를 확인해 주세요.");
+    assert_key_not_kept(&world);
+}
+
+#[test]
+fn agreeing_from_a_session_records_only_the_agreement() {
+    let mut world = World::new(&signed_in(), |request: &exact_runner::Request| {
+        (request.method == "PUT").then(|| reply(200, json!({"data": {}})))
+    });
+    let saved = shapes::CodeKeySaved::from_value(&run_keys(&mut world, "codeKeyAgree", &[Value::str("OPENAI")])).unwrap();
+    assert!(saved.ok && saved.consented);
+    assert_eq!(world.paths(), ["PUT /me/consents/connections/openai"]);
+}
+
+#[test]
+fn the_agreement_is_offered_only_for_the_version_the_app_shows() {
+    for (version, expected) in [(Some("1.0"), true), (Some("1.1"), false), (None, false)] {
+        let mut company = json!({"company": "ANTHROPIC", "models": [], "defaultModel": null, "consentRequired": true});
+        if let Some(version) = version {
+            company["consentVersion"] = json!(version);
+        }
+        let mut world = World::new(&signed_in(), move |request: &exact_runner::Request| {
+            (request.url.replace(BASE, "") == "/me/code-keys").then(|| {
+                reply(
+                    200,
+                    json!({"data": {"available": true, "reason": null, "keys": [], "companies": [company.clone()]}}),
+                )
+            })
+        });
+        let page = shapes::CodeKeys::from_value(&run_keys(&mut world, "codeKeys", &[])).unwrap();
+        assert_eq!(page.rows[0].consent_current, expected, "{version:?}");
+    }
+}

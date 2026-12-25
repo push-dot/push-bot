@@ -1,12 +1,14 @@
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 
-use exact_runner::{Answer, DataSource, Target, Value};
+use exact_kernel::Kernel;
+use exact_runner::{Answer, Changed, DataError, DataSource, Runner, Store, Target, Value};
 
-use crate::app::App;
+use crate::app::{App, ZONE_TOPIC};
 use crate::shared::infra::constants::{ENV_FILES, ORIGIN_SETTING, TRUST_SETTING};
 use crate::shared::infra::http::{Exchange, Method, Options, API_ORIGIN};
 use crate::shared::infra::origin::resolve_origin;
-use crate::shared::testing::header;
+use crate::shared::testing::{header, reply};
 use crate::{shapes, PushBot};
 
 #[test]
@@ -85,7 +87,7 @@ fn face_id_purpose_names_the_saved_login_it_unlocks() {
     let ko: serde_json::Value = serde_json::from_str(include_str!("../../strings/ko.json")).unwrap();
     let en: serde_json::Value = serde_json::from_str(include_str!("../../strings/en.json")).unwrap();
     assert_eq!(ko["purpose.vault"], "Bot이 저장한 로그인 정보를 쓰기 전에 Face ID로 본인인지 확인해요.");
-    assert_eq!(en["purpose.vault"], "Face ID confirms it is you before Bot uses a login you saved.");
+    assert_eq!(en["purpose.vault"], "Face ID checks it's you before Bot uses a saved login.");
 }
 
 #[test]
@@ -101,6 +103,19 @@ fn the_english_table_has_every_korean_key_except_the_fallback_proof() {
         .filter(|key| !fallback_proof_keys.contains(key) && en.get(*key).is_none())
         .collect();
     assert!(missing.is_empty(), "English is missing: {missing:?}");
+}
+
+#[test]
+fn the_english_table_holds_no_korean() {
+    let en: serde_json::Value = serde_json::from_str(include_str!("../../strings/en.json")).unwrap();
+    let korean: Vec<&str> = en
+        .as_object()
+        .unwrap()
+        .iter()
+        .filter(|(_, text)| text.as_str().unwrap_or_default().chars().any(|c| ('가'..='힣').contains(&c)))
+        .map(|(key, _)| key.as_str())
+        .collect();
+    assert!(korean.is_empty(), "Korean in the English table: {korean:?}");
 }
 
 #[test]
@@ -394,4 +409,74 @@ fn every_file_the_scan_reader_answers_with_lies_below_a_granted_read_path() {
     for path in answered {
         assert!(readable.iter().any(|root| path.starts_with(&format!("{root}/"))), "{path}");
     }
+}
+
+struct Watcher {
+    handle: Arc<Mutex<Changed>>,
+    reads: Arc<Mutex<usize>>,
+}
+
+impl DataSource for Watcher {
+    fn query(&mut self, source: &str, _: &[Value]) -> Result<Value, DataError> {
+        Err(DataError::UnknownSource(source.into()))
+    }
+
+    fn changes(&mut self, changed: Changed) {
+        *self.handle.lock().unwrap() = changed;
+    }
+
+    fn answer(&mut self, store: &mut Store, _: &str, _: &[Value]) -> Result<Answer, DataError> {
+        store.observe_topic(ZONE_TOPIC);
+        *self.reads.lock().unwrap() += 1;
+        Ok(Answer::Now(Value::record(vec![Value::str("")])))
+    }
+}
+
+fn watched_bot() -> (PushBot, Runner<Watcher>, Arc<Mutex<usize>>) {
+    let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/time/app.contract");
+    let plan = contract::compile_path(&file).expect("the fixture compiles");
+    let (handle, reads) = (Arc::new(Mutex::new(Changed::noop())), Arc::new(Mutex::new(0)));
+    let watcher = Watcher {
+        handle: handle.clone(),
+        reads: reads.clone(),
+    };
+    let mut runner = Runner::boot(plan, watcher, Kernel::with_monospace(), Default::default(), "/").expect("the fixture boots");
+    runner.listen(Arc::new(|| {}));
+    let mut bot = PushBot::default();
+    bot.changes(handle.lock().unwrap().clone());
+    (bot, runner, reads)
+}
+
+#[test]
+fn a_new_time_zone_is_announced_on_the_handle_the_runner_gives() {
+    let (mut bot, mut runner, reads) = watched_bot();
+    let mut store = crate::shared::testing::store(&[]);
+    bot.answer_for(Target::Mutation(0), &mut store, "setTimeOffset", &[Value::Number(-300.0)])
+        .unwrap();
+    assert!(runner.has_announced());
+    assert!(runner.apply_announced().1.is_none());
+    assert_eq!(*reads.lock().unwrap(), 2);
+}
+
+#[test]
+fn a_reply_that_leaves_the_legal_and_update_gates_as_they_were_announces_nothing() {
+    let (mut bot, mut runner, _) = watched_bot();
+    let mut store = crate::shared::testing::store(&[(
+        "session",
+        &serde_json::json!({"accessToken":"a","refreshToken":"r","accessExpiresAt": 9_000_000.0}).to_string(),
+    )]);
+    store.set_epoch_at_zero(1_000_000.0);
+    let mut answered = |bot: &mut PushBot| {
+        let request = match bot.answer_for(Target::Resource(0), &mut store, "bots", &[]) {
+            Ok(Answer::Later(request)) => request,
+            other => panic!("expected the bots request, got {other:?}"),
+        };
+        let outcome = reply(200, serde_json::json!({"data": []}));
+        let _ = bot.parse_fetch_for(Target::Resource(0), request.fetch, &mut store, "bots", &[], outcome);
+    };
+    answered(&mut bot);
+    assert!(runner.has_announced());
+    assert!(runner.apply_announced().1.is_none());
+    answered(&mut bot);
+    assert!(!runner.has_announced());
 }

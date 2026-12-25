@@ -1,0 +1,518 @@
+fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
+answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "PRO", "usage": "", "toneKey": "as_is", "toneOptions": [{"key": "as_is", "label": "그대로"}], "accessKey": "AUTO", "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": ""}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
+answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [], "careerDrafts": []}
+answer source meBilling with {"loaded": true, "plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "topupText": "", "open": true, "bots": [{"name": "이력서 Bot", "used": "200 크레딧", "percent": "30%"}], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
+answer source getDetails with []
+answer source codeSessions with {"loaded": true, "error": "", "items": []}
+answer source codeConsents with {"off": false}
+answer source codeLimits with {"limits": [], "blocked": null, "purchasedCredits": 0, "retryMs": 0, "otherSideFree": false, "ownLimits": []}
+answer source githubIntegration with {"loaded": true, "enabled": true, "connected": false, "accountLogin": "", "userAuthorized": false, "userLogin": "", "error": ""}
+answer source mePlans with {"loaded": true, "header": "Push 업그레이드하기", "plan": "FREE", "open": true, "footer": "upgrade", "noticeTitle": "", "noticeBody": "", "manageUrl": "", "subscriptionTerms": ["PRO와 ULTRA는 1개월 구독이에요."], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}, "cards": [{"key": "ULTRA", "priceText": "₩149,000 / 1개월", "priceUnavailable": false, "badge": "추천", "current": false, "buyable": true, "itemId": "push.bot.ultra.monthly", "features": ["PRO의 4배 사용량", "역량 보완 프로젝트 무제한"], "modelNote": "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요", "modelNoteAfter": 1}, {"key": "PRO", "priceText": "₩44,000 / 1개월", "priceUnavailable": false, "badge": "", "current": false, "buyable": true, "itemId": "push.bot.pro.monthly", "features": ["FREE의 15배 사용량"], "modelNote": "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요", "modelNoteAfter": 1}, {"key": "FREE", "priceText": "무료", "priceUnavailable": false, "badge": "지금 쓰는 중", "current": true, "buyable": false, "itemId": "", "features": ["기본 사용량"], "modelNote": "", "modelNoteAfter": -1}]}
+answer source codeFlag with {"known": true, "enabled": true}
+
+test "choosing the own key shows its models and the sign, and sends both"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "model": "anthropic/claude-haiku-5-5", "keySource": "CREDITS", "messages": [], "events": []}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 200
+    event {"type": "done", "seq": 1, "at": "2026-12-13T00:00:00Z"}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "keys": [{"company": "OPENAI", "last4": "0000", "savedAt": "2026-01-01T00:00:00Z", "status": "OK"}], "companies": [{"company": "OPENAI", "models": ["openai/gpt-6-luna"], "defaultModel": "openai/gpt-6-luna", "consentRequired": false, "consentVersion": "1.0"}]}}
+  at "/code/s1"
+  clock data
+  clock settle
+  tap "composer"
+  clock settle
+  expect tree missing "composer-own-key"
+  tap "composer-model"
+  clock settle
+  clock data
+  expect text "cost-title" == "AI 비⁠용"
+  tap "cost-OPENAI"
+  clock settle
+  expect tree has "model-option-Luna"
+  expect tree missing "model-option-Haiku"
+  expect tree has "model-check-Luna"
+  tap "model-option-Luna"
+  clock settle
+  expect text "composer-own-key" == "내 API 키"
+  type "composer" "이어서"
+  tap "composer-send"
+  clock data
+  expect sent codeSend.2 == "openai/gpt-6-luna"
+  expect sent codeSend.7 == "OWN_KEY"
+
+test "an own key session keeps its choice after a restart and names no new source"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "model": "openai/gpt-6-luna", "keySource": "OWN_KEY", "messages": [], "events": []}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 200
+    event {"type": "done", "seq": 1, "at": "2026-12-13T00:00:00Z"}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "keys": [{"company": "OPENAI", "last4": "0000", "savedAt": "2026-01-01T00:00:00Z", "status": "OK"}], "companies": [{"company": "OPENAI", "models": ["openai/gpt-6-luna"], "defaultModel": "openai/gpt-6-luna", "consentRequired": false, "consentVersion": "1.0"}]}}
+  at "/code/s1"
+  clock data
+  clock settle
+  tap "composer"
+  clock settle
+  expect text "composer-own-key" == "내 API 키"
+  expect text "composer-model" == "Luna"
+  type "composer" "이어서"
+  tap "composer-send"
+  clock data
+  expect sent codeSend.2 == "openai/gpt-6-luna"
+  expect sent codeSend.7 == ""
+
+test "no choice of cost while the server says off"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "model": "anthropic/claude-haiku-5-5", "messages": [], "events": []}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 200
+    event {"type": "done", "seq": 1, "at": "2026-12-13T00:00:00Z"}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": false, "reason": null, "keys": [{"company": "OPENAI", "last4": "0000", "savedAt": "2026-01-01T00:00:00Z", "status": "OK"}], "companies": [{"company": "OPENAI", "models": ["openai/gpt-6-luna"], "defaultModel": "openai/gpt-6-luna", "consentRequired": false, "consentVersion": "1.0"}]}}
+  at "/code/s1"
+  clock data
+  clock settle
+  tap "composer"
+  clock settle
+  tap "composer-model"
+  clock settle
+  clock data
+  expect tree missing "cost-title"
+  expect tree missing "cost-add-key"
+  expect tree has "model-option-Haiku"
+
+test "without a saved key the choice is one line to add a key"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "model": "anthropic/claude-haiku-5-5", "messages": [], "events": []}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 200
+    event {"type": "done", "seq": 1, "at": "2026-12-13T00:00:00Z"}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "keys": [], "companies": [{"company": "OPENAI", "models": ["openai/gpt-6-luna"], "defaultModel": "openai/gpt-6-luna", "consentRequired": false, "consentVersion": "1.0"}]}}
+  at "/code/s1"
+  clock data
+  clock settle
+  tap "composer"
+  clock settle
+  tap "composer-model"
+  clock settle
+  clock data
+  expect tree missing "cost-title"
+  tap "cost-add-key"
+  clock settle
+  clock data
+  expect tree has "title-code-keys"
+
+test "a session whose key was deleted can still be moved to Push credits"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "model": "openai/gpt-6-luna", "keySource": "OWN_KEY", "messages": [], "events": []}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 200
+    event {"type": "done", "seq": 1, "at": "2026-12-13T00:00:00Z"}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "keys": [], "companies": [{"company": "OPENAI", "models": ["openai/gpt-6-luna"], "defaultModel": "openai/gpt-6-luna", "consentRequired": false, "consentVersion": "1.0"}]}}
+  at "/code/s1"
+  clock data
+  clock settle
+  tap "composer"
+  clock settle
+  tap "composer-model"
+  clock settle
+  clock data
+  tap "cost-CREDITS"
+  clock settle
+  tap "model-option-Sonnet"
+  clock settle
+  expect tree missing "composer-own-key"
+  type "composer" "이어서"
+  tap "composer-send"
+  clock data
+  expect sent codeSend.7 == "CREDITS"
+
+test "an own key session of an unknown company never shows credits"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "model": "deepseek/deepseek-v4.1-flash-1017", "keySource": "OWN_KEY", "messages": [], "events": []}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 200
+    event {"type": "done", "seq": 1, "at": "2026-12-13T00:00:00Z"}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "keys": [{"company": "OPENAI", "last4": "0000", "savedAt": "2026-01-01T00:00:00Z", "status": "OK"}], "companies": [{"company": "OPENAI", "models": ["openai/gpt-6-luna"], "defaultModel": "openai/gpt-6-luna", "consentRequired": false, "consentVersion": "1.0"}]}}
+  at "/code/s1"
+  clock data
+  clock settle
+  tap "composer"
+  clock settle
+  expect tree has "composer-own-key"
+  tap "composer-model"
+  clock settle
+  clock data
+  expect tree has "cost-CREDITS"
+  expect tree has "cost-OPENAI"
+  expect tree missing "cost-check"
+  tap "code-model-close"
+  clock settle
+  tap "composer"
+  clock settle
+  type "composer" "이어서"
+  tap "composer-send"
+  clock data
+  expect sent codeSend.2 == ""
+  expect sent codeSend.7 == ""
+
+test "with keys off an own key session can still move to Push credits"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "model": "openai/gpt-6-luna", "keySource": "OWN_KEY", "messages": [], "events": []}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 200
+    event {"type": "done", "seq": 1, "at": "2026-12-13T00:00:00Z"}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": false, "reason": null, "keys": [{"company": "OPENAI", "last4": "0000", "savedAt": "2026-01-01T00:00:00Z", "status": "OK"}], "companies": [{"company": "OPENAI", "models": ["openai/gpt-6-luna"], "defaultModel": "openai/gpt-6-luna", "consentRequired": false, "consentVersion": "1.0"}]}}
+  at "/code/s1"
+  clock data
+  clock settle
+  tap "composer"
+  clock settle
+  tap "composer-model"
+  clock settle
+  clock data
+  expect tree has "cost-CREDITS"
+  expect tree missing "cost-OPENAI"
+  tap "cost-CREDITS"
+  clock settle
+  tap "model-option-Sonnet"
+  clock settle
+  tap "composer"
+  clock settle
+  type "composer" "이어서"
+  tap "composer-send"
+  clock data
+  expect sent codeSend.7 == "CREDITS"
+
+test "without the key list the composer keeps the model of the session"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "model": "openai/gpt-6-luna", "keySource": "OWN_KEY", "messages": [], "events": []}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 200
+    event {"type": "done", "seq": 1, "at": "2026-12-13T00:00:00Z"}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 500 {"error": {"code": "INTERNAL", "message": "x"}}
+  at "/code/s1"
+  clock data
+  clock settle
+  tap "composer"
+  clock settle
+  expect text "composer-model" == "Luna"
+  type "composer" "이어서"
+  tap "composer-send"
+  clock data
+  expect sent codeSend.2 == ""
+  expect sent codeSend.7 == ""
+
+test "a refused key offers to change it or to use Push credits, and sends nothing"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "model": "openai/gpt-6-luna", "keySource": "OWN_KEY", "messages": [], "events": [{"seq": 1, "kind": "error", "payload": {"type": "error", "code": "CODE_KEY_REFUSED", "message": "server", "details": {"company": "OPENAI"}}}]}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 200
+    event {"type": "done", "seq": 1, "at": "2026-12-13T00:00:00Z"}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "keys": [{"company": "OPENAI", "last4": "0000", "savedAt": "2026-01-01T00:00:00Z", "status": "OK"}], "companies": [{"company": "OPENAI", "models": ["openai/gpt-6-luna"], "defaultModel": "openai/gpt-6-luna", "consentRequired": false, "consentVersion": "1.0"}]}}
+  at "/code/s1"
+  clock data
+  clock settle
+  tap "composer"
+  clock settle
+  expect tree has "code-key-change-here"
+  tap "code-key-credits"
+  clock settle
+  clock data
+  expect tree missing "composer-own-key"
+  expect tree missing "code-key-refusal"
+  expect tree missing "code-session-error"
+  expect sent codeSend times == 0
+  tap "composer"
+  clock settle
+  tap "composer-model"
+  clock settle
+  clock data
+  tap "cost-OPENAI"
+  clock settle
+  tap "code-model-close"
+  clock settle
+  clock data
+  expect tree has "code-session-error"
+
+test "a request the company blocked offers only Push credits"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "model": "openai/gpt-6-luna", "keySource": "OWN_KEY", "messages": [], "events": [{"seq": 1, "kind": "error", "payload": {"type": "error", "code": "CODE_KEY_NOT_ALLOWED", "message": "server", "details": {"company": "OPENAI"}}}]}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 200
+    event {"type": "done", "seq": 1, "at": "2026-12-13T00:00:00Z"}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "keys": [{"company": "OPENAI", "last4": "0000", "savedAt": "2026-01-01T00:00:00Z", "status": "OK"}], "companies": [{"company": "OPENAI", "models": ["openai/gpt-6-luna"], "defaultModel": "openai/gpt-6-luna", "consentRequired": false, "consentVersion": "1.0"}]}}
+  at "/code/s1"
+  clock data
+  clock settle
+  tap "composer"
+  clock settle
+  expect tree has "code-key-credits"
+  expect tree missing "code-key-change-here"
+
+test "a session whose key is gone says so before any send"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "model": "openai/gpt-6-luna", "keySource": "OWN_KEY", "messages": [], "events": []}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 200
+    event {"type": "done", "seq": 1, "at": "2026-12-13T00:00:00Z"}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "keys": [], "companies": [{"company": "OPENAI", "models": ["openai/gpt-6-luna"], "defaultModel": "openai/gpt-6-luna", "consentRequired": false, "consentVersion": "1.0"}]}}
+  at "/code/s1"
+  clock data
+  clock settle
+  tap "composer"
+  clock settle
+  expect tree has "code-key-gone"
+  expect tree has "code-key-add-here"
+  expect tree has "code-key-credits"
+
+test "the limit of the own key blocks the own key and not Push credits"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "model": "openai/gpt-6-luna", "keySource": "OWN_KEY", "messages": [], "events": []}}
+  answer source codeLimits with {"limits": [], "blocked": {"limit": "WEEK", "reason": "USED", "opensAt": "2099-01-01T00:00:00Z", "keySource": "OWN_KEY", "text": "막혔어요"}, "purchasedCredits": 0, "retryMs": 0, "otherSideFree": true, "ownLimits": []}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 200
+    event {"type": "done", "seq": 1, "at": "2026-12-13T00:00:00Z"}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "keys": [{"company": "OPENAI", "last4": "0000", "savedAt": "2026-01-01T00:00:00Z", "status": "OK"}], "companies": [{"company": "OPENAI", "models": ["openai/gpt-6-luna"], "defaultModel": "openai/gpt-6-luna", "consentRequired": false, "consentVersion": "1.0"}]}}
+  at "/code/s1"
+  clock data
+  clock settle
+  clock data
+  expect tree has "code-limit-blocked"
+  tap "code-limit-credits"
+  clock settle
+  clock data
+  expect tree missing "code-limit-blocked"
+  expect sent codeSend times == 0
+
+test "at the limit of Push credits a saved key can be chosen by tap"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "model": "openai/gpt-6-luna", "keySource": "CREDITS", "messages": [], "events": []}}
+  answer source codeLimits with {"limits": [], "blocked": {"limit": "WEEK", "reason": "USED", "opensAt": "2099-01-01T00:00:00Z", "keySource": "CREDITS", "text": "막혔어요"}, "purchasedCredits": 0, "retryMs": 0, "otherSideFree": true, "ownLimits": []}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 200
+    event {"type": "done", "seq": 1, "at": "2026-12-13T00:00:00Z"}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "keys": [{"company": "OPENAI", "last4": "0000", "savedAt": "2026-01-01T00:00:00Z", "status": "OK"}], "companies": [{"company": "OPENAI", "models": ["openai/gpt-6-luna"], "defaultModel": "openai/gpt-6-luna", "consentRequired": false, "consentVersion": "1.0"}]}}
+  at "/code/s1"
+  clock data
+  clock settle
+  clock data
+  expect tree has "code-limit-blocked"
+  tap "code-limit-own"
+  clock settle
+  clock data
+  expect tree missing "code-limit-blocked"
+  expect tree has "composer-own-key"
+  expect sent codeSend times == 0
+
+test "after a rate limit one tap sends the text again on the same key"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "model": "openai/gpt-6-luna", "keySource": "OWN_KEY", "messages": [{"id": "m1", "role": "user", "body": "이어서"}], "events": [{"seq": 1, "kind": "error", "payload": {"type": "error", "code": "CODE_KEY_RATE_LIMITED", "message": "server", "details": {"company": "OPENAI"}}}]}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 200
+    event {"type": "done", "seq": 1, "at": "2026-12-13T00:00:00Z"}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "keys": [{"company": "OPENAI", "last4": "0000", "savedAt": "2026-01-01T00:00:00Z", "status": "OK"}], "companies": [{"company": "OPENAI", "models": ["openai/gpt-6-luna"], "defaultModel": "openai/gpt-6-luna", "consentRequired": false, "consentVersion": "1.0"}]}}
+  at "/code/s1"
+  clock data
+  clock settle
+  tap "composer"
+  clock settle
+  tap "code-key-retry"
+  clock settle
+  clock data
+  expect sent codeSend times == 1
+  expect sent codeSend.1 == "이어서"
+  expect sent codeSend.7 == ""
+
+test "after a rate limit a message with files goes back into the input and nothing is sent"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "model": "openai/gpt-6-luna", "keySource": "OWN_KEY", "messages": [{"id": "m1", "role": "user", "body": "이어서", "attachments": [{"id": "a1", "name": "a.png", "kind": "IMAGE", "sizeBytes": 10, "mediaType": "image/png"}]}], "events": [{"seq": 1, "kind": "error", "payload": {"type": "error", "code": "CODE_KEY_RATE_LIMITED", "message": "server", "details": {"company": "OPENAI"}}}]}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 200
+    event {"type": "done", "seq": 1, "at": "2026-12-13T00:00:00Z"}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "keys": [{"company": "OPENAI", "last4": "0000", "savedAt": "2026-01-01T00:00:00Z", "status": "OK"}], "companies": [{"company": "OPENAI", "models": ["openai/gpt-6-luna"], "defaultModel": "openai/gpt-6-luna", "consentRequired": false, "consentVersion": "1.0"}]}}
+  at "/code/s1"
+  clock data
+  clock settle
+  tap "composer"
+  clock settle
+  tap "code-key-retry"
+  clock settle
+  clock data
+  expect text "composer" == "이어서"
+  expect sent codeSend times == 0
+
+test "what was typed meanwhile stays in the input while the retry sends"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "model": "openai/gpt-6-luna", "keySource": "OWN_KEY", "messages": [{"id": "m1", "role": "user", "body": "이어서"}], "events": [{"seq": 1, "kind": "error", "payload": {"type": "error", "code": "CODE_KEY_RATE_LIMITED", "message": "server", "details": {"company": "OPENAI"}}}]}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 200
+    event {"type": "done", "seq": 1, "at": "2026-12-13T00:00:00Z"}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "keys": [{"company": "OPENAI", "last4": "0000", "savedAt": "2026-01-01T00:00:00Z", "status": "OK"}], "companies": [{"company": "OPENAI", "models": ["openai/gpt-6-luna"], "defaultModel": "openai/gpt-6-luna", "consentRequired": false, "consentVersion": "1.0"}]}}
+  at "/code/s1"
+  clock data
+  clock settle
+  tap "composer"
+  clock settle
+  tap "composer"
+  clock settle
+  type "composer" "새 글"
+  tap "code-key-retry"
+  clock settle
+  clock data
+  expect text "composer" == "새 글"
+  expect sent codeSend.1 == "이어서"
+
+test "a gone key does not bring an answered message back"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "model": "openai/gpt-6-luna", "keySource": "OWN_KEY", "messages": [{"id": "m1", "role": "user", "body": "지난 글"}], "events": []}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 200
+    event {"type": "done", "seq": 1, "at": "2026-12-13T00:00:00Z"}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "keys": [], "companies": [{"company": "OPENAI", "models": ["openai/gpt-6-luna"], "defaultModel": "openai/gpt-6-luna", "consentRequired": false, "consentVersion": "1.0"}]}}
+  at "/code/s1"
+  clock data
+  clock settle
+  tap "composer"
+  clock settle
+  tap "code-key-credits"
+  clock settle
+  clock data
+  expect text "composer" == ""
+
+test "with both sides used up the limit offers neither"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "model": "openai/gpt-6-luna", "keySource": "OWN_KEY", "messages": [], "events": []}}
+  answer source codeLimits with {"limits": [], "blocked": {"limit": "WEEK", "reason": "USED", "opensAt": "2099-01-01T00:00:00Z", "keySource": "OWN_KEY", "text": "막혔어요"}, "purchasedCredits": 0, "retryMs": 0, "otherSideFree": false, "ownLimits": []}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 200
+    event {"type": "done", "seq": 1, "at": "2026-12-13T00:00:00Z"}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "keys": [{"company": "OPENAI", "last4": "0000", "savedAt": "2026-01-01T00:00:00Z", "status": "OK"}], "companies": [{"company": "OPENAI", "models": ["openai/gpt-6-luna"], "defaultModel": "openai/gpt-6-luna", "consentRequired": false, "consentVersion": "1.0"}]}}
+  at "/code/s1"
+  clock data
+  clock settle
+  clock data
+  expect tree has "code-limit-blocked"
+  expect tree missing "code-limit-credits"
+  expect tree missing "code-limit-own"
+
+test "a refusal of a picked company changes the key of that company"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "model": "anthropic/claude-haiku-5-5", "keySource": "CREDITS", "messages": [], "events": []}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 200
+    event {"type": "error", "seq": 1, "code": "CODE_KEY_REFUSED", "message": "server", "details": {"company": "OPENAI"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "keys": [{"company": "OPENAI", "last4": "0000", "savedAt": "2026-01-01T00:00:00Z", "status": "OK"}], "companies": [{"company": "OPENAI", "models": ["openai/gpt-6-luna"], "defaultModel": "openai/gpt-6-luna", "consentRequired": false, "consentVersion": "1.0"}]}}
+  at "/code/s1"
+  clock data
+  clock settle
+  tap "composer"
+  clock settle
+  tap "composer-model"
+  clock settle
+  clock data
+  tap "cost-OPENAI"
+  clock settle
+  tap "model-option-Luna"
+  clock settle
+  tap "composer"
+  clock settle
+  type "composer" "이어서"
+  tap "composer-send"
+  clock data
+  clock settle
+  tap "code-key-change-here"
+  clock settle
+  clock data
+  expect text "code-key-title" == "OpenAI API 키 추가"
+
+test "newer terms open once for one send"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "model": "anthropic/claude-haiku-5-5", "keySource": "CREDITS", "messages": [], "events": []}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 200
+    event {"type": "error", "seq": 1, "code": "TERMS_UPDATE_REQUIRED", "message": "server", "details": {"company": "OPENAI"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "keys": [{"company": "OPENAI", "last4": "0000", "savedAt": "2026-01-01T00:00:00Z", "status": "OK"}], "companies": [{"company": "OPENAI", "models": ["openai/gpt-6-luna"], "defaultModel": "openai/gpt-6-luna", "consentRequired": false, "consentVersion": "1.0"}]}}
+  at "/code/s1"
+  clock data
+  clock settle
+  tap "composer"
+  clock settle
+  type "composer" "이어서"
+  tap "composer-send"
+  clock data
+  clock settle
+  expect tree has "title-terms-update"
+  back
+  clock settle
+  clock data
+  prefer visibility-state hidden
+  prefer visibility-state visible
+  clock settle
+  clock data
+  expect tree missing "title-terms-update"
+
+test "a session that used a key and went back to credits still says no career card"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "model": "openai/gpt-6-luna", "keySource": "CREDITS", "usedOwnKey": true, "messages": [], "events": [{"seq": 1, "kind": "publish_pending", "payload": {"type": "publish_pending", "publishId": "p1", "files": [{"path": "a.rs", "status": "M", "additions": 1, "deletions": 0}], "totals": {"files": 1, "additions": 1, "deletions": 0}}}]}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 200
+    event {"type": "done", "seq": 1, "at": "2026-12-13T00:00:00Z"}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "keys": [{"company": "OPENAI", "last4": "0000", "savedAt": "2026-01-01T00:00:00Z", "status": "OK"}], "companies": [{"company": "OPENAI", "models": ["openai/gpt-6-luna"], "defaultModel": "openai/gpt-6-luna", "consentRequired": false, "consentVersion": "1.0"}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/publish" method GET with 200 {"data": {"id": "p1", "status": "PENDING", "title": "t", "summary": "s", "files": [{"path": "a.rs", "status": "M", "additions": 1, "deletions": 0}], "totals": {"files": 1, "additions": 1, "deletions": 0}}}
+  at "/code/s1"
+  clock data
+  clock settle
+  expect tree has "publish-own-key"
+
+test "after the agreement the retry stands where 동의하기 stood and nothing is sent without the tap"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "model": "openai/gpt-6-luna", "keySource": "OWN_KEY", "messages": [{"id": "m1", "role": "user", "body": "이어서"}], "events": [{"seq": 1, "kind": "error", "payload": {"type": "error", "code": "CONNECTION_CONSENT_REQUIRED", "message": "server", "details": {"company": "OPENAI"}}}]}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 200
+    event {"type": "done", "seq": 1, "at": "2026-12-13T00:00:00Z"}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "keys": [{"company": "OPENAI", "last4": "0000", "savedAt": "2026-01-01T00:00:00Z", "status": "OK"}], "companies": [{"company": "OPENAI", "models": ["openai/gpt-6-luna"], "defaultModel": "openai/gpt-6-luna", "consentRequired": true, "consentVersion": "1.0"}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/connections/openai" method PUT with 200 {"data": {}}
+  at "/code/s1"
+  clock data
+  clock settle
+  expect tree has "code-key-agree"
+  expect tree missing "code-key-retry"
+  tap "code-key-agree"
+  clock data
+  clock settle
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "keys": [{"company": "OPENAI", "last4": "0000", "savedAt": "2026-01-01T00:00:00Z", "status": "OK"}], "companies": [{"company": "OPENAI", "models": ["openai/gpt-6-luna"], "defaultModel": "openai/gpt-6-luna", "consentRequired": false, "consentVersion": "1.0"}]}}
+  tap "code-key-agree"
+  clock settle
+  clock data
+  clock settle
+  expect tree missing "code-key-agree"
+  expect tree missing "code-session-error"
+  expect tree has "code-key-retry"
+  expect sent codeSend times == 0
+  tap "code-key-retry"
+  clock settle
+  clock data
+  expect sent codeSend times == 1

@@ -1,4 +1,4 @@
-use MyHome, MyMemoriesScreen, MyProfileHub, MyProfileScreen, MyProfileEdit, MyInviteSheet, MyAccountScreen, MyConnectionsScreen, NotionPagesScreen, DriveFilesScreen, MyNotificationsScreen, MyThemeScreen, MyDeleteScreen, MyLegalScreen, MyUsage, MyPlan from "../../features/my/index.contract"
+use MyHome, MyMemoriesScreen, MyProfileHub, MyProfileScreen, MyProfileEdit, MyInviteSheet, MyAccountScreen, MyConnectionsScreen, NotionPagesScreen, DriveFilesScreen, MyNotificationsScreen, MyThemeScreen, MyDeleteScreen, MyLegalScreen, MyUsage, MyPlan, MyCodeKeysScreen, MyCodeKeyScreen, isCodeCompany from "../../features/my/index.contract"
 use ConnectionConsentScreen, ConnectionGrant, ConnectionGrantUse, isConnectionService from "../../features/my/index.contract"
 use ApplicationsHome from "../../features/applications/index.contract"
 use TermsDocument from "../../features/terms/index.contract"
@@ -6,9 +6,9 @@ use TermsStep from "../../features/auth/index.contract"
 use MyVaultScreen from "../../features/vault/index.contract"
 use NotFoundScreen from "../shared/notfound.contract"
 
-fn ownsMy(route: string): bool = ["my", "applications", "profileSection", "plan", "usage", "memory", "account", "connections", "notionPages", "driveFiles", "connectionConsent", "notifications", "theme", "inviteLink", "vault", "deleteAccount", "terms", "termsUpdate"].includes(route)
-fn isMySheet(route: string): bool = ["inviteLink"].includes(route)
-fn myDetent(route: string): string = isMySheet(route) ? "fit-content" : ""
+fn ownsMy(route: string): bool = ["my", "applications", "profileSection", "plan", "usage", "memory", "account", "connections", "codeKeys", "codeKey", "notionPages", "driveFiles", "connectionConsent", "notifications", "theme", "inviteLink", "vault", "deleteAccount", "terms", "termsUpdate"].includes(route)
+fn isMySheet(route: string): bool = ["inviteLink", "codeKey"].includes(route)
+fn myDetent(route: string): string = route == "inviteLink" ? "fit-content" : ""
 fn isLegal(section: string): bool = ["termsOfService", "privacyPolicy", "paidService", "marketingConsent", "openSourceLicenses"].includes(section)
 
 component MyScreens
@@ -67,6 +67,12 @@ component MyScreens
         MyAccountScreen(termsAgreed=agreedVersion, scope=scope, sessionChanged=sessionChanged, active=active, birthDate=birthDate, country=country, open=open)
       else if route == "connections"
         MyConnectionsScreen(termsAgreed=agreedVersion, codeOn=codeOn, dark=dark, only=connectionsOnly, report=reportConnections, back=back, scope=scope, active=active, open=open, consentGrant=consentGrant, consumedGrant=consumedGrant, consumedGrantSeq=consumedGrantSeq, consumedGrantOrigin=consumedGrantOrigin, consumeConsent=consumeConsent, clearConsumed=clearConsumed)
+      else if route == "codeKeys"
+        MyCodeKeysScreen(scope=scope, active=active, open=open)
+      else if route == "codeKey" and isCodeCompany(service)
+        MyCodeKeyScreen(company=service, agreeOnly=(consentOrigin == "session"), termsAgreed=agreedVersion, open=open, back=back, swap=swap)
+      else if route == "codeKey"
+        NotFoundScreen(home=goHome)
       else if route == "notionPages"
         NotionPagesScreen(termsAgreed=agreedVersion, scope=scope, back=back, active=active, open=open, connectionsBelow=connectionsBelow, consentGrant=consentGrant, consumedGrant=consumedGrant, consumedGrantSeq=consumedGrantSeq, consumedGrantOrigin=consumedGrantOrigin, consumeConsent=consumeConsent, clearConsumed=clearConsumed)
       else if route == "driveFiles"
@@ -94,8 +100,8 @@ component MyScreens
       else if route == "termsUpdate"
         TermsStep(language=language, agreedVersion=(match agreedVersion { case some(v) => v, case none => "" }), early=true, gate=false, leave=back, done=agreedTerms)
       else if route == "terms" and isLegal(section)
-        MyLegalScreen(section=section, back=back)
+        MyLegalScreen(section=section, termsAgreed=agreedVersion, back=back)
       else if route == "terms"
-        TermsDocument(kind=section, canAgree=false, showBar=false, close=back, agree=back)
+        TermsDocument(kind=section, termsAgreed=agreedVersion, canAgree=false, showBar=false, close=back, agree=back)
       else
         MyHome(termsAgreed=agreedVersion, active=active, theme=theme, siteActions=siteActions, scope=scope)

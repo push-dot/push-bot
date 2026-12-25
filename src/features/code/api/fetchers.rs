@@ -1,7 +1,7 @@
 use exact_runner::Outcome;
 use serde_json::json;
 
-use crate::app::flow::Need;
+use crate::app::flow::{api, Need, Next};
 use crate::app::steps::Fetch;
 use crate::features::code::constants::SEND_FAILED;
 use crate::shared::api::errors::{failure_from, ApiFailure};
@@ -90,6 +90,30 @@ pub fn get_sessions() -> Fetch {
 
 pub fn get_consents() -> Fetch {
     Fetch::new(Method::Get, "me/consents")
+}
+
+pub fn get_code_keys() -> Fetch {
+    Fetch::new(Method::Get, "me/code-keys")
+}
+
+pub fn code_key_path(company: &str) -> String {
+    format!("me/code-keys/{company}")
+}
+
+pub fn put_code_key(company: &str, key: &str) -> Next {
+    api(Method::Put, code_key_path(company), Some(json!({ "key": key })))
+}
+
+pub fn put_code_consent(company: &str, version: &str, language: &str) -> Next {
+    api(
+        Method::Put,
+        format!("me/consents/connections/{}", company.to_ascii_lowercase()),
+        Some(json!({ "version": version, "language": language })),
+    )
+}
+
+pub fn delete_code_key(company: &str) -> Fetch {
+    Fetch::new(Method::Delete, code_key_path(company))
 }
 
 pub fn get_code_limits() -> Fetch {

@@ -1,3 +1,4 @@
+use keepWords from "../../../shared/components/text.contract"
 use b1, b2, c1, radiusLg from "../../../theme/tokens.contract"
 
 shape CareerEvidenceRow
@@ -19,7 +20,7 @@ component CareerEvidenceList
   view
     if view.items.length == 0
       column flex=1 min-height=0 align-items="center" justify-content="center" padding="40px 24px" testId="career-empty"
-        text t("materials.career.empty") class=b2 color="push.t3" text-align="center"
+        text keepWords(t("materials.career.empty")) overflow-wrap="anywhere" class=b2 color="push.t3" text-align="center"
     else
       scroll flex=1 min-height=0 testId="career-list"
         column padding="8px 16px 150px" gap=8 display="flex" flex-direction="column"
@@ -30,4 +31,4 @@ component CareerEvidenceList
                   text item.title class=b1 color="push.t1" flex=1 text-align="left"
                   if item.needsReview
                     text item.statusLabel class=c1 color="push.acText" testId=`evidence-status-${item.id}`
-                text item.summaryLines class=b2 color="push.t2" text-align="left" white-space="pre-line" testId=`evidence-summary-${item.id}`
+                text keepWords(item.summaryLines) overflow-wrap="anywhere" class=b2 color="push.t2" text-align="left" white-space="pre-line" testId=`evidence-summary-${item.id}`

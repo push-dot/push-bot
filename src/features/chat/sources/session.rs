@@ -230,6 +230,7 @@ impl Session {
         let mut view = chat_view(
             &thread,
             Extra {
+                language: language.into(),
                 rows,
                 version: self.version,
                 sending: self.pending.is_some() || self.answer.is_some(),

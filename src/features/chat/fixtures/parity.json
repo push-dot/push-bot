@@ -2006,6 +2006,7 @@
                 {
                   "text": "검⁠토⁠해 줘",
                   "bold": false,
+                  "italic": false,
                   "route": "",
                   "mark": 0,
                   "code": false
@@ -2097,6 +2098,7 @@
                 {
                   "text": "검⁠토⁠해 줘",
                   "bold": false,
+                  "italic": false,
                   "route": "",
                   "mark": 0,
                   "code": false
@@ -2147,6 +2149,7 @@
                       {
                         "text": "좋⁠아⁠요⁠,",
                         "bold": false,
+                        "italic": false,
                         "route": "",
                         "mark": 0,
                         "code": false
@@ -2248,6 +2251,7 @@
                 {
                   "text": "검⁠토⁠해 줘",
                   "bold": false,
+                  "italic": false,
                   "route": "",
                   "mark": 0,
                   "code": false
@@ -2298,6 +2302,7 @@
                       {
                         "text": "좋⁠아⁠요⁠,",
                         "bold": false,
+                        "italic": false,
                         "route": "",
                         "mark": 0,
                         "code": false
@@ -2365,6 +2370,7 @@
             "tool": {
               "label": "공고 읽기",
               "status": "진행 중",
+              "state": "",
               "elapsed": "",
               "summary": "공고 읽는 중",
               "line": "공고 읽기"
@@ -2446,6 +2452,7 @@
                 {
                   "text": "검⁠토⁠해 줘",
                   "bold": false,
+                  "italic": false,
                   "route": "",
                   "mark": 0,
                   "code": false
@@ -2496,6 +2503,7 @@
                       {
                         "text": "좋⁠아⁠요⁠,",
                         "bold": false,
+                        "italic": false,
                         "route": "",
                         "mark": 0,
                         "code": false
@@ -2563,6 +2571,7 @@
             "tool": {
               "label": "공고 읽기",
               "status": "완료",
+              "state": "done",
               "elapsed": "3.2초",
               "summary": "공고 읽음",
               "line": "공고 읽음 · 3.2초"
@@ -2644,6 +2653,7 @@
                 {
                   "text": "검⁠토⁠해 줘",
                   "bold": false,
+                  "italic": false,
                   "route": "",
                   "mark": 0,
                   "code": false
@@ -2694,6 +2704,7 @@
                       {
                         "text": "좋⁠아⁠요⁠,",
                         "bold": false,
+                        "italic": false,
                         "route": "",
                         "mark": 0,
                         "code": false
@@ -2761,6 +2772,7 @@
             "tool": {
               "label": "공고 읽기",
               "status": "완료",
+              "state": "done",
               "elapsed": "3.2초",
               "summary": "공고 읽음",
               "line": "공고 읽음 · 3.2초"
@@ -2804,6 +2816,7 @@
                       {
                         "text": "볼⁠게⁠요",
                         "bold": false,
+                        "italic": false,
                         "route": "",
                         "mark": 0,
                         "code": false
@@ -2905,6 +2918,7 @@
                 {
                   "text": "검⁠토⁠해 줘",
                   "bold": false,
+                  "italic": false,
                   "route": "",
                   "mark": 0,
                   "code": false
@@ -2955,6 +2969,7 @@
                       {
                         "text": "좋⁠아⁠요⁠,",
                         "bold": false,
+                        "italic": false,
                         "route": "",
                         "mark": 0,
                         "code": false
@@ -3022,6 +3037,7 @@
             "tool": {
               "label": "공고 읽기",
               "status": "완료",
+              "state": "done",
               "elapsed": "3.2초",
               "summary": "공고 읽음",
               "line": "공고 읽음 · 3.2초"
@@ -3065,6 +3081,7 @@
                       {
                         "text": "볼⁠게⁠요",
                         "bold": false,
+                        "italic": false,
                         "route": "",
                         "mark": 0,
                         "code": false
@@ -3169,6 +3186,7 @@
                 {
                   "text": "검⁠토⁠해 줘",
                   "bold": false,
+                  "italic": false,
                   "route": "",
                   "mark": 0,
                   "code": false
@@ -3219,6 +3237,7 @@
                       {
                         "text": "좋⁠아⁠요⁠,",
                         "bold": false,
+                        "italic": false,
                         "route": "",
                         "mark": 0,
                         "code": false
@@ -3286,6 +3305,7 @@
             "tool": {
               "label": "공고 읽기",
               "status": "완료",
+              "state": "done",
               "elapsed": "3.2초",
               "summary": "공고 읽음",
               "line": "공고 읽음 · 3.2초"
@@ -3329,6 +3349,7 @@
                       {
                         "text": "볼⁠게⁠요",
                         "bold": false,
+                        "italic": false,
                         "route": "",
                         "mark": 0,
                         "code": false
@@ -3576,6 +3597,7 @@
                 {
                   "text": "공⁠고 봐 줘",
                   "bold": false,
+                  "italic": false,
                   "route": "",
                   "mark": 0,
                   "code": false
@@ -3667,6 +3689,7 @@
                 {
                   "text": "공⁠고 봐 줘",
                   "bold": false,
+                  "italic": false,
                   "route": "",
                   "mark": 0,
                   "code": false
@@ -3758,6 +3781,7 @@
                 {
                   "text": "공⁠고 봐 줘",
                   "bold": false,
+                  "italic": false,
                   "route": "",
                   "mark": 0,
                   "code": false
@@ -3808,6 +3832,7 @@
                       {
                         "text": "읽⁠었⁠어⁠요",
                         "bold": false,
+                        "italic": false,
                         "route": "",
                         "mark": 0,
                         "code": false
@@ -4074,6 +4099,7 @@
                 {
                   "text": "계⁠속",
                   "bold": false,
+                  "italic": false,
                   "route": "",
                   "mark": 0,
                   "code": false
@@ -4165,6 +4191,7 @@
                 {
                   "text": "계⁠속",
                   "bold": false,
+                  "italic": false,
                   "route": "",
                   "mark": 0,
                   "code": false
@@ -4215,6 +4242,7 @@
                       {
                         "text": "하⁠는 중",
                         "bold": false,
+                        "italic": false,
                         "route": "",
                         "mark": 0,
                         "code": false
@@ -4316,6 +4344,7 @@
                 {
                   "text": "계⁠속",
                   "bold": false,
+                  "italic": false,
                   "route": "",
                   "mark": 0,
                   "code": false
@@ -4366,6 +4395,7 @@
                       {
                         "text": "하⁠는 중",
                         "bold": false,
+                        "italic": false,
                         "route": "",
                         "mark": 0,
                         "code": false
@@ -4470,6 +4500,7 @@
                 {
                   "text": "계⁠속",
                   "bold": false,
+                  "italic": false,
                   "route": "",
                   "mark": 0,
                   "code": false
@@ -4520,6 +4551,7 @@
                       {
                         "text": "하⁠는 중",
                         "bold": false,
+                        "italic": false,
                         "route": "",
                         "mark": 0,
                         "code": false
@@ -4825,6 +4857,7 @@
                 {
                   "text": "서⁠류 봐 줘",
                   "bold": false,
+                  "italic": false,
                   "route": "",
                   "mark": 0,
                   "code": false
@@ -4916,6 +4949,7 @@
                 {
                   "text": "서⁠류 봐 줘",
                   "bold": false,
+                  "italic": false,
                   "route": "",
                   "mark": 0,
                   "code": false
@@ -5010,6 +5044,7 @@
                 {
                   "text": "서⁠류 봐 줘",
                   "bold": false,
+                  "italic": false,
                   "route": "",
                   "mark": 0,
                   "code": false
@@ -5060,6 +5095,7 @@
                       {
                         "text": "봤⁠어⁠요",
                         "bold": false,
+                        "italic": false,
                         "route": "",
                         "mark": 0,
                         "code": false
@@ -5312,6 +5348,7 @@
                 {
                   "text": "이⁠전 계⁠정",
                   "bold": false,
+                  "italic": false,
                   "route": "",
                   "mark": 0,
                   "code": false
@@ -5441,6 +5478,7 @@
                 {
                   "text": "다⁠음 계⁠정",
                   "bold": false,
+                  "italic": false,
                   "route": "",
                   "mark": 0,
                   "code": false
@@ -5532,6 +5570,7 @@
                 {
                   "text": "다⁠음 계⁠정",
                   "bold": false,
+                  "italic": false,
                   "route": "",
                   "mark": 0,
                   "code": false
@@ -5620,6 +5659,7 @@
                 {
                   "text": "다⁠음 계⁠정",
                   "bold": false,
+                  "italic": false,
                   "route": "",
                   "mark": 0,
                   "code": false
@@ -5670,6 +5710,7 @@
                       {
                         "text": "다⁠음 계⁠정⁠의 답",
                         "bold": false,
+                        "italic": false,
                         "route": "",
                         "mark": 0,
                         "code": false
@@ -5904,6 +5945,7 @@
                 {
                   "text": "해 줘",
                   "bold": false,
+                  "italic": false,
                   "route": "",
                   "mark": 0,
                   "code": false
@@ -5995,6 +6037,7 @@
                 {
                   "text": "해 줘",
                   "bold": false,
+                  "italic": false,
                   "route": "",
                   "mark": 0,
                   "code": false
@@ -6045,6 +6088,7 @@
                       {
                         "text": "하⁠는 중",
                         "bold": false,
+                        "italic": false,
                         "route": "",
                         "mark": 0,
                         "code": false
@@ -6146,6 +6190,7 @@
                 {
                   "text": "해 줘",
                   "bold": false,
+                  "italic": false,
                   "route": "",
                   "mark": 0,
                   "code": false
@@ -6196,6 +6241,7 @@
                       {
                         "text": "하⁠는 중",
                         "bold": false,
+                        "italic": false,
                         "route": "",
                         "mark": 0,
                         "code": false
@@ -6258,6 +6304,7 @@
                 {
                   "text": "중⁠지⁠했⁠어⁠요⁠. 고⁠치⁠던 내⁠용⁠은 반⁠영⁠하⁠지 않⁠았⁠어⁠요⁠.",
                   "bold": false,
+                  "italic": false,
                   "route": "",
                   "mark": 0,
                   "code": false
@@ -6346,6 +6393,7 @@
                 {
                   "text": "해 줘",
                   "bold": false,
+                  "italic": false,
                   "route": "",
                   "mark": 0,
                   "code": false
@@ -6396,6 +6444,7 @@
                       {
                         "text": "하⁠는 중",
                         "bold": false,
+                        "italic": false,
                         "route": "",
                         "mark": 0,
                         "code": false
@@ -6458,6 +6507,7 @@
                 {
                   "text": "중⁠지⁠했⁠어⁠요⁠. 고⁠치⁠던 내⁠용⁠은 반⁠영⁠하⁠지 않⁠았⁠어⁠요⁠.",
                   "bold": false,
+                  "italic": false,
                   "route": "",
                   "mark": 0,
                   "code": false
@@ -6662,6 +6712,7 @@
                 {
                   "text": "봐 줘",
                   "bold": false,
+                  "italic": false,
                   "route": "",
                   "mark": 0,
                   "code": false
@@ -6750,6 +6801,7 @@
                 {
                   "text": "20MB⁠까⁠지 올⁠릴 수 있⁠어⁠요⁠. 크⁠기⁠를 줄⁠여⁠서 다⁠시 올⁠려 주⁠세⁠요⁠.",
                   "bold": false,
+                  "italic": false,
                   "route": "",
                   "mark": 0,
                   "code": false

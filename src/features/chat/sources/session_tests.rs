@@ -488,6 +488,38 @@ fn a_link_quick_start_posts_messages_stream_after_hub_profile_loads() {
 }
 
 #[test]
+fn a_quick_start_sent_without_its_pick_list_does_not_watch_the_time_zone() {
+    let hub = json!({
+        "data": [{ "id": "hub1", "title": "기본 프로필" }],
+        "page": { "nextCursor": Json::Null, "hasMore": false }
+    });
+    let mut w = world(move |r| {
+        if r.url.contains("/documents") && r.url.contains("HUB_PROFILE") {
+            reply(200, hub.clone())
+        } else {
+            empty()
+        }
+    });
+    thread(&mut w, "b1", 1.0);
+    let args = [
+        s("b1"),
+        s("link"),
+        s(""),
+        s("https://toss.im/jobs/1"),
+        s(""),
+        Value::Bool(false),
+        s(""),
+        s(""),
+        s(""),
+        n(1.0),
+    ];
+    w.store.take_topics();
+    let started: shapes::DoneShapes = ask(&mut w, "chatQuickStart", &args);
+    assert!(started.ok);
+    assert!(!w.store.take_topics().contains(&crate::app::ZONE_TOPIC.to_string()));
+}
+
+#[test]
 fn a_quick_start_sent_while_a_run_works_keeps_its_intent_and_document_in_the_queue() {
     let mut w = world(|_| empty());
     thread(&mut w, "b1", 0.0);

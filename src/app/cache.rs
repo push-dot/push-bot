@@ -203,10 +203,6 @@ impl CacheRead {
     }
 }
 
-pub fn updated_line(saved_at: f64, zone: Zone) -> String {
-    updated_line_in("ko", saved_at, zone)
-}
-
 pub fn updated_line_in(language: &str, saved_at: f64, zone: Zone) -> String {
     catalog_text(language, "app.updated", &[("time", &clock_text_in(language, &zone.at(saved_at)))])
 }
@@ -312,6 +308,7 @@ mod tests {
     fn the_updated_line_reads_as_a_korean_clock() {
         let zone = Zone::new(540);
         let at = zone.parse("2026-12-21T15:20:00+09:00").unwrap().ms;
-        assert_eq!(updated_line(at, zone), "마지막 업데이트 오후 3:20");
+        assert_eq!(updated_line_in("ko", at, zone), "마지막 업데이트 오후 3:20");
+        assert_eq!(updated_line_in("en", at, zone), "Last updated PM 3:20");
     }
 }

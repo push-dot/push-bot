@@ -1,3 +1,4 @@
+use keepWords from "../../../shared/components/text.contract"
 use b1, b2, c1 from "../../../theme/tokens.contract"
 use DocReply from "./doc_viewer.contract"
 use SheetBody from "../../../shared/components/sheet_body.contract"
@@ -54,16 +55,16 @@ component DocRenameSheet
               button press=clear aria-label=t("materials.rename.clear") testId="doc-rename-clear" width=44 height=44 display="flex" align-items="center" justify-content="center"
                 image "symbol:sf/xmark.circle.fill" font-size=18 color="push.t4" aria-hidden=true
           text `${info.count}/40` class=c1 color=(over ? "push.red" : "push.t3") text-align="right" padding="0 4px" testId="doc-rename-count"
-          text t("materials.rename.hint") class=c1 color="push.t3" padding="0 4px"
+          text keepWords(t("materials.rename.hint")) overflow-wrap="anywhere" class=c1 color="push.t3" padding="0 4px"
         column flex=1 min-height=0
       else if pending(doc)
         column flex=1 min-height=0 align-items="center" justify-content="center" padding="32px 24px" testId="doc-rename-loading"
           progress aria-label=t("materials.rename.loading")
       else
         column flex=1 min-height=0 align-items="center" justify-content="center" gap=8 padding="32px 24px" role="alert" testId="doc-rename-load-error"
-          text (failed(doc) ? t("materials.rename.loadFailed") : t("materials.rename.notFound")) class=b2 color="push.t3" text-align="center"
+          text keepWords((failed(doc) ? t("materials.rename.loadFailed") : t("materials.rename.notFound"))) overflow-wrap="anywhere" class=b2 color="push.t3" text-align="center"
           if failed(doc)
             button press=retry testId="doc-rename-retry"
               text t("common.retry") class=c1 font-weight=700
       if error != ""
-        text error class=c1 color="push.red" role="alert" testId="doc-rename-error"
+        text keepWords(error) overflow-wrap="anywhere" class=c1 color="push.red" role="alert" testId="doc-rename-error"

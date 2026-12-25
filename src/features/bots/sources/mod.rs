@@ -760,10 +760,7 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
                 Some(url) => post_link_preview(&url),
                 None => search_postings(&query).whole(),
             };
-            flow(Steps::new(vec![fetch], move |app, store, _, mut got| {
-                let _ = app.time_zone(store);
-                new_search_data(app, link, got.remove(0))
-            }))
+            flow(Steps::new(vec![fetch], move |app, store, _, mut got| new_search_data(app, link, got.remove(0))))
         }
         "patchBot" => {
             let revision = number(args, 1).max(sync(app).revisions.get(&id).copied().unwrap_or_default());

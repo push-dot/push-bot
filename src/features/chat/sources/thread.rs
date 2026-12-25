@@ -1551,7 +1551,7 @@ impl PageBack {
                 all.extend(rows_of(&language, &s.state.items, &CardContext::default()));
                 let focus = s.focus_of(&all, &self.want);
                 answer(shapes::OlderView {
-                    rows: super::view::rows(older),
+                    rows: super::view::rows(&language, older),
                     has_more: s.cursor.is_some(),
                     focus_id: focus,
                 })
@@ -1566,7 +1566,7 @@ impl PageBack {
                     .map(|r| mark_row(r, query, if r.id == focus { *ordinal as i64 } else { -1 }))
                     .collect();
                 rows.extend(s.queued_rows());
-                let view = super::view::rows(rows);
+                let view = super::view::rows(&language, rows);
                 answer(shapes::MarkedView { rows: view })
             }
         }

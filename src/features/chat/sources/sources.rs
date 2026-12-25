@@ -437,12 +437,12 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
             let off = match notice {
                 TransferNotice::None => false,
                 TransferNotice::Required => true,
-                TransferNotice::Updated => !transfer_notice_dismissed(store, &app.user_id),
+                TransferNotice::Updated => !transfer_notice_dismissed(store),
             };
             answer(shapes::ConsentState { off, updated })
         })),
         "dismissTransferNotice" => {
-            dismiss_transfer_notice(_store, &app.user_id);
+            dismiss_transfer_notice(_store);
             now_value(shapes::DoneShapes { ok: true })
         }
         "chatMatches" => flow(Steps::new(vec![get_matches(&bot, &text(args, 1))], |_, _, _, mut got| {
@@ -1049,7 +1049,7 @@ impl ChatFlow for QuickStartSend {
                 let data = match known {
                     true => app.chat().quick.get(&format!("{bot}/{key}")).cloned().unwrap_or_default(),
                     false => match sources_of(&key, lists) {
-                        Ok(s) => items_of(app_language(app), &key, &s, &app.time_zone(store).at(now)),
+                        Ok(s) => items_of(app_language(app), &key, &s, &app.unwatched_time_zone().at(now)),
                         Err(_) => return refused(),
                     },
                 };

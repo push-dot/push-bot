@@ -7,6 +7,8 @@ pub mod flow;
 pub mod kit;
 pub mod library;
 #[cfg(test)]
+mod native_tests;
+#[cfg(test)]
 pub mod parity;
 pub mod runtime;
 pub mod seq;
@@ -19,7 +21,7 @@ mod tests;
 #[cfg(test)]
 pub mod world;
 
-use exact_runner::{Native, Store};
+use exact_runner::{Changed, Store};
 
 use crate::app::crash::Crash;
 use crate::app::diagnostics::Startup;
@@ -67,6 +69,7 @@ pub struct App {
     pub notion_importing: Vec<(String, f64)>,
     pub connection_grant: Option<ConnectionGrant>,
     pub connection_grant_seq: u64,
+    pub code_key_saved: bool,
     pub ai_transfer_off_at: f64,
     pub logs: Vec<String>,
 }
@@ -94,6 +97,7 @@ impl App {
             notion_importing: Vec::new(),
             connection_grant: None,
             connection_grant_seq: 0,
+            code_key_saved: false,
             ai_transfer_off_at: 0.0,
             logs: Vec::new(),
         }
@@ -152,14 +156,18 @@ impl App {
         self.zone
     }
 
-    pub fn set_time_offset(&mut self, minutes: f64, native: &Native) -> bool {
+    pub fn unwatched_time_zone(&self) -> Zone {
+        self.zone
+    }
+
+    pub fn set_time_offset(&mut self, minutes: f64, changes: &Changed) -> bool {
         if !minutes.is_finite() || minutes.fract() != 0.0 || minutes.abs() > MAX_OFFSET_MIN {
             return false;
         }
         let zone = Zone::new(minutes as i32);
         if zone != self.zone {
             self.zone = zone;
-            native.changed(ZONE_TOPIC);
+            changes.topic(ZONE_TOPIC);
         }
         true
     }

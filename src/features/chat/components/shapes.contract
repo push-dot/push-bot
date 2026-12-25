@@ -2,6 +2,7 @@ use A2uiView from "../../a2ui/index.contract"
 shape Part
   text: string
   bold: bool
+  italic: bool
   route: string
   mark: number
   code: bool
@@ -78,6 +79,7 @@ shape EvidenceDraftView
 shape ToolRow
   label: string
   status: string
+  state: string
   elapsed: string
   summary: string
   line: string

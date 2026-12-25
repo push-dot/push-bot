@@ -94,5 +94,5 @@ test "a failed save keeps the updated notice open with the error"
   tap "consent-agree"
   clock data
   clock +1
-  expect text "consent-error" == "동의를 바꾸지 못했어요. 잠시 뒤에 다시 해 주세요."
+  expect text "consent-error" == "동⁠의⁠를 바⁠꾸⁠지 못⁠했⁠어⁠요⁠. 잠⁠시 뒤⁠에 다⁠시 해 주⁠세⁠요⁠."
   expect tree has "consent-sheet"

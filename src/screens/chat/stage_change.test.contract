@@ -60,4 +60,4 @@ test "an already resolved stage change answer closes quietly" on web
   clock settle
   expect sent chatAnswer times == 1
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/approvals/card-stage-r" method POST body.optionId == "reject"
-  expect text "tool-action-state-card-stage-r" == "이미 답한 요청이에요."
+  expect text "tool-action-state-card-stage-r" == "이⁠미 답⁠한 요⁠청⁠이⁠에⁠요⁠."

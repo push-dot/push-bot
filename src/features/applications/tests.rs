@@ -301,7 +301,10 @@ fn offline_shows_the_last_application_list_and_when_it_was_saved() {
     online.set(false);
     let cached = load(&mut w, 1.0);
     assert_eq!(ids(&cached), ["1"]);
-    assert_eq!(cached.updated_at, crate::app::cache::updated_line(w.now, crate::shared::utils::time::KOREA));
+    assert_eq!(
+        cached.updated_at,
+        crate::app::cache::updated_line_in("ko", w.now, crate::shared::utils::time::KOREA)
+    );
 }
 
 #[test]

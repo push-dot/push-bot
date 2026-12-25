@@ -1,3 +1,4 @@
+use keepWords from "../../shared/components/text.contract"
 use b2, c1, h3 from "../../theme/tokens.contract"
 
 component NotFoundScreen
@@ -5,7 +6,7 @@ component NotFoundScreen
     home: action
   view
     column flex=1 min-height=0 align-items="center" justify-content="center" gap=12 padding="0 24px" testId="notfound-screen"
-      text t("notFound.title") role="heading" aria-level=1 class=h3 color="push.t1" text-align="center" testId="notfound-title"
-      text t("notFound.body") class=b2 color="push.t3" text-align="center" testId="notfound-body"
+      text keepWords(t("notFound.title")) overflow-wrap="anywhere" role="heading" aria-level=1 class=h3 color="push.t1" text-align="center" testId="notfound-title"
+      text keepWords(t("notFound.body")) overflow-wrap="anywhere" class=b2 color="push.t3" text-align="center" testId="notfound-body"
       button press=home min-height=44 padding="8px 20px" border-radius=22 background-color="push.fill" display="flex" align-items="center" justify-content="center" -exact-press-scale=0.97 testId="notfound-home"
         text t("notFound.home") class=c1 font-size="0.875rem" line-height="1.5rem" font-weight=700 color="push.t1"
