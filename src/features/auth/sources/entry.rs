@@ -496,7 +496,7 @@ impl ClearShared {
 
 fn forget(app: &mut App, store: &mut Store) {
     app.user_id.clear();
-    app.startup.clear_memory();
+    app.startup.wipe();
     app.crash.clear();
     let auth = &mut app.auth;
     auth.push.forget(store);

@@ -6,10 +6,14 @@ component Native
   resource push = pushProbe() as shape Probe
   resource details = detailsProbe() as shape Probe
   resource clipboard = clipboardProbe() as shape Probe
+  resource apple = appleProbe() as shape Probe
+  mutation signed as shape Probe refreshes apple
   mutation pasted as shape Probe refreshes clipboard
   mutation copied as shape Probe refreshes clipboard
   action paste
     send pasted = clipboardRead()
+  action signIn
+    send signed = appleSignIn()
   action copy
     send copied = clipboardWrite("https://toss.im/career")
   view
@@ -18,6 +22,9 @@ component Native
       text push.text testId="push"
       text details.text testId="details"
       text clipboard.text testId="clipboard"
+      text apple.text testId="apple"
+      button press=signIn testId="apple-button"
+        text "Apple"
       button press=paste testId="paste"
         text "Paste"
       button press=copy testId="copy"

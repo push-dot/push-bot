@@ -1,15 +1,18 @@
 use exact_data::auth::{open_auth_session, reply as auth_reply};
+use exact_data::modules::ModuleValue;
 use exact_runner::{Outcome, Store};
 use serde_json::{json, Value};
 
+use crate::app::diagnostics::{failure_code, note_sign_in};
 use crate::app::flow::{data_of, Flow, Got, Need, Next, Reply};
 use crate::app::App;
 use crate::features::auth::api::{get_oauth_start, post_apple_native, post_exchange};
-use crate::features::auth::constants::{APPLE_CANCELLED, APPLE_CLIENT_ID, APPLE_CONFIG_URL, AUTH_CALLBACK, AUTH_CANCELLED};
+use crate::features::auth::constants::{APPLE_CLIENT_ID, APPLE_CONFIG_URL, AUTH_CALLBACK, AUTH_CANCELLED};
 use crate::features::auth::{callback_code, login_failed_in, pkce_challenge, sha256_hex, Provider};
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::session::session_of;
-use crate::shared::infra::native::sign_in::{IdentityCredentialRequestOptions, IdentityOptions, IdentityProviderParams, IdentityProviderRequestOptions};
+use crate::shared::infra::native::sign_in::{IdentityCredentialRequestOptions, IdentityProviderParams, IdentityProviderRequestOptions};
+use crate::shared::infra::secret::Sessions;
 
 fn signed_in(ok: bool, message: String) -> Next {
     Next::Done(Reply::Answer(Ok(shapes::SignInReply { ok, message }.to_value())))
@@ -93,23 +96,22 @@ impl Flow for OAuthSignIn {
     }
 }
 
-pub(crate) fn apple_request(nonce: &str) -> Option<exact_runner::Request> {
-    let options = IdentityOptions {
-        identity: IdentityCredentialRequestOptions {
-            mode: Some("active".into()),
-            providers: vec![IdentityProviderRequestOptions {
-                config_u_r_l: APPLE_CONFIG_URL.into(),
-                client_id: APPLE_CLIENT_ID.into(),
-                params: Some(IdentityProviderParams {
-                    nonce: Some(sha256_hex(nonce)),
-                    code_challenge: None,
-                }),
-                ..IdentityProviderRequestOptions::default()
-            }],
-            ..IdentityCredentialRequestOptions::default()
-        },
+pub fn apple_request(nonce: &str) -> Option<exact_runner::Request> {
+    let identity = IdentityCredentialRequestOptions {
+        mode: Some("active".into()),
+        providers: vec![IdentityProviderRequestOptions {
+            config_u_r_l: APPLE_CONFIG_URL.into(),
+            client_id: APPLE_CLIENT_ID.into(),
+            params: Some(IdentityProviderParams {
+                nonce: Some(sha256_hex(nonce)),
+                code_challenge: None,
+            }),
+            ..IdentityProviderRequestOptions::default()
+        }],
+        ..IdentityCredentialRequestOptions::default()
     };
-    crate::shared::infra::native::sign_in::identity(&options).ok()
+    let identity = identity.encode().ok()??;
+    Some(exact_data::modules::request("passkeys", "send", "get", json!({ "identity": identity })))
 }
 
 pub fn apple_token(credential: &Value) -> Value {
@@ -131,17 +133,31 @@ pub(crate) enum AppleCode {
     Failed,
 }
 
-pub(crate) fn apple_authorization_code(outcome: &Outcome) -> AppleCode {
-    match exact_data::modules::reply("sign-in.identity", outcome) {
-        Ok(credential) => {
-            let token = apple_token(&credential);
-            match token["authorization"]["code"].as_str().filter(|code| !code.is_empty()) {
-                Some(code) => AppleCode::Code(code.to_string()),
-                None => AppleCode::Failed,
-            }
+fn apple_credential(app: &mut App, outcome: &Outcome) -> Result<Value, AppleCode> {
+    exact_data::modules::reply("passkeys.get", outcome).map_err(|error| {
+        let body = match outcome {
+            Outcome::Response(response) => serde_json::from_slice::<Value>(&response.body).unwrap_or_default(),
+            _ => Value::Null,
+        };
+        let apple = body["apple"]["code"].as_str();
+        if error.code == "AbortError" || apple == Some("canceled") {
+            return AppleCode::Cancelled;
         }
-        Err(error) if APPLE_CANCELLED.contains(&error.code.as_str()) => AppleCode::Cancelled,
-        Err(_) => AppleCode::Failed,
+        note_sign_in(app, "reply", &error.code, apple);
+        AppleCode::Failed
+    })
+}
+
+pub(crate) fn apple_authorization_code(app: &mut App, outcome: &Outcome) -> AppleCode {
+    match apple_credential(app, outcome) {
+        Ok(credential) => match apple_token(&credential)["authorization"]["code"].as_str().filter(|code| !code.is_empty()) {
+            Some(code) => AppleCode::Code(code.to_string()),
+            None => {
+                note_sign_in(app, "token", "", None);
+                AppleCode::Failed
+            }
+        },
+        Err(stopped) => stopped,
     }
 }
 
@@ -165,16 +181,19 @@ fn apple_failed(app: &App) -> Next {
     signed_in(false, login_failed_in(&app.language, Provider::Apple))
 }
 
-fn apple_answer(app: &App, outcome: &Outcome, nonce: &str) -> Next {
-    match exact_data::modules::reply("sign-in.identity", outcome) {
+fn apple_answer(app: &mut App, outcome: &Outcome, nonce: &str) -> Next {
+    match apple_credential(app, outcome) {
         Ok(credential) => {
             let token = apple_token(&credential);
             match token["authorization"]["id_token"].as_str().filter(|t| !t.is_empty()) {
                 Some(identity_token) => post_apple_native(identity_token, nonce, apple_full_name(&token)),
-                None => apple_failed(app),
+                None => {
+                    note_sign_in(app, "token", "", None);
+                    apple_failed(app)
+                }
             }
         }
-        Err(error) if APPLE_CANCELLED.contains(&error.code.as_str()) => signed_in(false, String::new()),
+        Err(AppleCode::Cancelled) => signed_in(false, String::new()),
         Err(_) => apple_failed(app),
     }
 }
@@ -189,12 +208,28 @@ impl Flow for AppleSignIn {
                         self.0 = AppleStep::Asking(nonce);
                         Next::Need(Need::Native(request))
                     }
-                    None => apple_failed(app),
+                    None => {
+                        note_sign_in(app, "request", "", None);
+                        apple_failed(app)
+                    }
                 }
             }
             (AppleStep::Asking(nonce), Got::Native(outcome)) => apple_answer(app, &outcome, &nonce),
-            (AppleStep::Asking(_), _) => apple_failed(app),
-            (AppleStep::Exchanging, got) => finish(app, store, now, got, Provider::Apple),
+            (AppleStep::Asking(_), _) => {
+                note_sign_in(app, "request", "", None);
+                apple_failed(app)
+            }
+            (AppleStep::Exchanging, got) => {
+                let refused = match &got {
+                    Got::Api(Err(failure)) => Some(failure_code(failure)),
+                    _ => None,
+                };
+                let next = finish(app, store, now, got, Provider::Apple);
+                if Sessions::load(store).is_none() {
+                    note_sign_in(app, "server", refused.as_deref().unwrap_or_default(), None);
+                }
+                next
+            }
         }
     }
 }

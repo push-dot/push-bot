@@ -274,6 +274,14 @@ pub fn put_terms_consent(body: Json) -> Fetch {
     Fetch::new(Method::Put, "me/consents/terms").body(body)
 }
 
+pub fn get_profile_next() -> Next {
+    api(Method::Get, "me/profile", None)
+}
+
+pub fn patch_profile_next(body: Json) -> Next {
+    api(Method::Patch, "me/profile", Some(body))
+}
+
 pub fn get_contact() -> Next {
     api(Method::Get, "me/contact", None)
 }

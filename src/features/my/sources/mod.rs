@@ -8,12 +8,14 @@ mod feedback;
 mod google;
 mod notion;
 mod overlay;
+mod profile_write;
 
 pub use drive::{DriveConnect, CALLBACK as DRIVE_CALLBACK};
 pub use google::GoogleReconnect;
 pub use notion::{NotionConnect, CALLBACK as NOTION_CALLBACK};
 pub use overlay::overlay;
 
+use self::profile_write::ProfileWrite;
 use super::api::{
     careers, delete_conversation_memories, delete_drive, delete_drive_file, delete_google, delete_me, delete_memories, delete_memory, delete_memory_topic,
     delete_notion, delete_notion_page, get_bot_access, get_consents, get_contact, get_drive_integration, get_google_integration, get_invites, get_me,
@@ -22,7 +24,7 @@ use super::api::{
     profile_documents, profile_list_gather, put_ai_transfer_agree, put_ai_transfer_off, put_consents, put_terms_consent, read_all, skills_counted, sync_google,
     tenure, usage_csv_next, usage_csv_written, usage_summary, usage_summary_next, usage_summary_response, user_id,
 };
-use crate::app::diagnostics::{note_dropped, DropLog, StepKind, Tracked, ValuePark};
+use crate::app::diagnostics::{failure_code, note_dropped, note_sign_in, DropLog, SignInLog, StepKind, Tracked, ValuePark};
 use crate::app::flow::{data_of, Flow, Got, Need, Next, Reply};
 use crate::app::runtime::Start;
 use crate::app::seq::Then;
@@ -35,11 +37,11 @@ use crate::features::auth::{AccountDeleted, SignOut};
 use crate::features::billing::{billing as billing_of, get_billing};
 use crate::features::materials::avatar_src;
 use crate::features::my::{
-    aggregate_models, ago_text_in, career_period_in, careers_from_drafts, consent_version_is_current, count_text_in, credits_text_in, current_role,
-    google_connection_state, google_synced_text_in, has_usage, invites_left_text_in, parse_tenure, reduce_in, reply_for_in, skills_fit, skills_from_text,
-    tenure_text, tenure_text_in, to_career_draft, to_e164, usage_bucket_label, usage_line_text_in, usage_percent, usage_range, usage_tokens_text, CareerDraft,
-    GoogleLinkState, MemoryEditEvent, MemoryEditState, ServerMemory, Tenure, UsagePeriod, ACCESS_MODES, AI_TRANSFER_OFF_TIMEOUT_MS, DEFAULT_ACCESS_MODE,
-    INVITE_LIMIT, TONES,
+    aggregate_models, ago_text_in, career_period_in, careers_changed, careers_from_drafts, careers_write, consent_version_is_current, count_text_in,
+    credits_text_in, current_role, google_connection_state, google_synced_text_in, has_usage, invites_left_text_in, parse_tenure, reduce_in, reply_for_in,
+    skills_changed, skills_write, tenure_text, tenure_text_in, to_career_draft, to_e164, usage_bucket_label, usage_line_text_in, usage_percent, usage_range,
+    usage_tokens_text, CareerDraft, GoogleLinkState, MemoryEditEvent, MemoryEditState, ServerMemory, Tenure, UsagePeriod, ACCESS_MODES,
+    AI_TRANSFER_OFF_TIMEOUT_MS, DEFAULT_ACCESS_MODE, INVITE_LIMIT, TONES,
 };
 use crate::features::my::{
     business_lines, failed_text_in, marketing_opt_in_notice_in, marketing_result_in, paid_lines, phone_text, support_body_in, support_mail_in, SupportContext,
@@ -387,7 +389,7 @@ fn base_card(language: &str, profile: &Json) -> Option<shapes::MyProfileCard> {
         initial: initial_of(&name),
         name,
         role: current_role(&json_text(profile, "headline"), &jobs),
-        detail: tenure_text_in(language, tenure(profile)),
+        detail: tenure(profile).map(|y| tenure_text_in(language, Some(y))).unwrap_or_default(),
         kind: "base".into(),
     })
 }
@@ -771,6 +773,7 @@ fn ai_transfer_state(app: &mut App, store: &Store, now: f64, mut got: Vec<Fetche
 }
 
 enum SettingsStep {
+    SignIns(String),
     Read,
     Run(Steps),
 }
@@ -794,13 +797,28 @@ impl Flow for Settings {
     fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Next {
         match &mut self.step {
             SettingsStep::Read => {
-                let diagnostics = match got {
+                let startup = match got {
                     Got::Start => return Next::Need(Need::Storage("fs.readFile", json!({ "path": crate::app::diagnostics::FILE }))),
                     Got::Storage(Ok(value)) => stored_json(&value)
                         .map(|value| crate::app::diagnostics::startup_diagnostics(&value))
                         .unwrap_or_default(),
                     _ => String::new(),
                 };
+                self.step = SettingsStep::SignIns(startup);
+                Next::Need(Need::Storage("fs.readFile", json!({ "path": crate::app::diagnostics::SIGN_IN_FILE })))
+            }
+            SettingsStep::SignIns(startup) => {
+                let sign_ins = match got {
+                    Got::Storage(Ok(value)) => stored_json(&value)
+                        .map(|value| crate::app::diagnostics::sign_in_diagnostics(&value))
+                        .unwrap_or_default(),
+                    _ => String::new(),
+                };
+                let diagnostics = [std::mem::take(startup), sign_ins]
+                    .into_iter()
+                    .filter(|part| !part.is_empty())
+                    .collect::<Vec<_>>()
+                    .join("\n");
                 let steps = Steps::new(vec![get_settings().or_stop(), get_consents()], move |app, _, _, got| {
                     settings_value(app, got, &diagnostics)
                 })
@@ -877,6 +895,7 @@ struct DeleteAccount {
     code: String,
     step: Delete,
     forget: AccountDeleted,
+    apple: bool,
 }
 
 impl DeleteAccount {
@@ -912,7 +931,7 @@ impl Flow for DeleteAccount {
             },
             Delete::Verify => match data_of(got).and_then(|v| session_of(&v.unwrap_or_default(), now)) {
                 Ok(session) => {
-                    let _ = app.auth.sessions.save(store, &session);
+                    let _ = app.auth.sessions.renew(store, session);
                     self.step = Delete::Provider;
                     get_me()
                 }
@@ -931,21 +950,28 @@ impl Flow for DeleteAccount {
                             self.step = Delete::Apple;
                             Next::Need(Need::Native(request))
                         }
-                        None => Self::error(&app_text(app, "my.delete.appleFailed", &[])),
+                        None => {
+                            note_sign_in(app, "request", "", None);
+                            Self::error(&app_text(app, "my.delete.appleFailed", &[]))
+                        }
                     }
                 }
                 Err(f) => answer(reply_value_in(app, Some(&f), "my.reply.deleteFailed", "my.reply.later")),
             },
             Delete::Apple => match got {
-                Got::Native(outcome) => match apple_authorization_code(&outcome) {
+                Got::Native(outcome) => match apple_authorization_code(app, &outcome) {
                     AppleCode::Code(code) => {
                         self.step = Delete::Remove;
+                        self.apple = true;
                         delete_me(Some(&code))
                     }
                     AppleCode::Cancelled => Self::error(&app_text(app, "my.delete.appleCancelled", &[])),
                     AppleCode::Failed => Self::error(&app_text(app, "my.delete.appleFailed", &[])),
                 },
-                _ => Self::error(&app_text(app, "my.delete.appleFailed", &[])),
+                _ => {
+                    note_sign_in(app, "request", "", None);
+                    Self::error(&app_text(app, "my.delete.appleFailed", &[]))
+                }
             },
             Delete::Remove => match data_of(got) {
                 Ok(_) => {
@@ -955,7 +981,12 @@ impl Flow for DeleteAccount {
                         need => need,
                     }
                 }
-                Err(f) => answer(reply_value_in(app, Some(&f), "my.reply.deleteFailed", "my.reply.later")),
+                Err(f) => {
+                    if self.apple {
+                        note_sign_in(app, "server", &failure_code(&f), None);
+                    }
+                    answer(reply_value_in(app, Some(&f), "my.reply.deleteFailed", "my.reply.later"))
+                }
             },
             Delete::Forget => match self.forget.step(app, store, now, got) {
                 Next::Done(_) => answer(ok()),
@@ -1233,41 +1264,53 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
             StepKind::Me,
         ))),
         "meProfiles" => flow(ProfileList::new()),
-        "meSaveProfile" => {
-            let section = text(args, 0);
-            let body = match section.as_str() {
-                "basic" => match parse_tenure(&text(args, 3)) {
-                    Tenure::Invalid => return now_value(reply_value_in(app, Some(&invalid("TENURE_INVALID")), "my.reply.later", "my.reply.later")),
-                    tenure => json!({
-                        "displayName": text(args, 1),
-                        "headline": text(args, 2),
-                        "tenureYears": match tenure { Tenure::Years(y) => json!(y), _ => Json::Null },
-                    }),
-                },
-                "intro" => json!({ "intro": text(args, 4) }),
-                _ => {
-                    let skills = skills_from_text(&text(args, 5));
-                    if !skills_fit(&skills) {
-                        return now_value(reply_value_in(app, Some(&invalid("SKILLS_INVALID")), "my.reply.later", "my.reply.later"));
+        "meSaveProfile" => match text(args, 0).as_str() {
+            "basic" => {
+                let tenure = parse_tenure(&text(args, 3));
+                let mut body = serde_json::Map::new();
+                for (key, now, was) in [("displayName", 1, 6), ("headline", 2, 7)] {
+                    if text(args, now).trim() != text(args, was).trim() {
+                        body.insert(key.into(), json!(text(args, now)));
                     }
-                    json!({ "skills": skills })
+                }
+                if tenure != parse_tenure(&text(args, 8)) {
+                    let years = match tenure {
+                        Tenure::Invalid => return now_value(reply_value_in(app, Some(&invalid("TENURE_INVALID")), "my.reply.later", "my.reply.later")),
+                        Tenure::Years(y) => json!(y),
+                        Tenure::Clear => Json::Null,
+                    };
+                    body.insert("tenureYears".into(), years);
+                }
+                if body.is_empty() {
+                    return now_value(ok());
+                }
+                flow(write(app.language.clone(), patch_profile(Json::Object(body)), None))
+            }
+            "intro" if text(args, 4) == text(args, 9) => now_value(ok()),
+            "intro" => flow(write(app.language.clone(), patch_profile(json!({ "intro": text(args, 4) })), None)),
+            _ => {
+                let (mine, base) = (text(args, 5), text(args, 10));
+                if !skills_changed(&base, &mine) {
+                    return now_value(ok());
+                }
+                flow(ProfileWrite::new(move |read| skills_write(read, &base, &mine)))
+            }
+        },
+        "meSaveCareers" => {
+            let drafts = |i: usize| -> Vec<CareerDraft> {
+                match args.get(i) {
+                    Some(Value::List(items)) => items.iter().filter_map(draft_of).collect(),
+                    _ => vec![],
                 }
             };
-            flow(write(app.language.clone(), patch_profile(body), None))
-        }
-        "meSaveCareers" => {
-            let drafts: Vec<CareerDraft> = match args.first() {
-                Some(Value::List(items)) => items.iter().filter_map(draft_of).collect(),
-                _ => vec![],
-            };
-            let Some(careers) = careers_from_drafts(&drafts) else {
+            let (mine, base) = (drafts(0), drafts(1));
+            if !careers_changed(&base, &mine) {
+                return now_value(ok());
+            }
+            if careers_from_drafts(&mine).is_none() {
                 return now_value(reply_value_in(app, Some(&invalid("CAREER_INVALID")), "my.reply.later", "my.reply.later"));
-            };
-            let careers: Vec<Json> = careers
-                .iter()
-                .map(|c| json!({ "company": c.company, "role": c.role, "startedOn": c.started_on, "endedOn": c.ended_on, "description": c.description }))
-                .collect();
-            flow(write(app.language.clone(), patch_profile(json!({ "careers": careers })), None))
+            }
+            flow(ProfileWrite::new(move |read| careers_write(read, &base, &mine)))
         }
         "meInvites" => flow(Invites {
             step: 0,
@@ -1395,11 +1438,12 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
                 }),
             })
         }
-        "meDeleteAccount" => flow(DeleteAccount {
+        "meDeleteAccount" => flow(SignInLog::new(DeleteAccount {
             code: text(args, 0),
             step: Delete::Contact,
             forget: AccountDeleted::default(),
-        }),
+            apple: false,
+        })),
         "mePhone" => flow(Steps::new(vec![get_phone()], |_, _, _, got| {
             let raw = match got.first() {
                 Some(Ok(Some(contact))) => json_text(contact, "phone"),
@@ -1683,6 +1727,10 @@ mod profile_list_tests {
         let roles: Vec<&str> = list.items.iter().map(|card| card.role.as_str()).collect();
         assert_eq!(roles, ["개발자", "토스 · 서버 개발자", "당근 · 백엔드 엔지니어 외 1곳", "지원한 곳이 없어요"]);
         assert_eq!(list.items[0].detail, "3년차");
+        let mut unsaved = profile();
+        unsaved.as_object_mut().expect("profile").remove("tenureYears");
+        let bare = cards(profiles_value("ko", ok(unsaved), Some(&materials()), &heads(), &applications()).expect("cards"));
+        assert_eq!(bare.items[0].detail, "");
         assert_eq!(
             list.items.iter().map(|card| card.id.as_str()).collect::<Vec<_>>(),
             ["base", "doc-resume", "doc-intro", "doc-plain"]

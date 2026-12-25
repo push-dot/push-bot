@@ -288,7 +288,7 @@
       },
       {
         "appUrl": "push://postings/p%201",
-        "webUrl": "https://push-fo-web.youngjoon568.workers.dev/postings/p%201"
+        "webUrl": "https://personal.push.devcyjoon.tech/postings/p%201"
       },
       {
         "url": "",
@@ -4633,7 +4633,58 @@
         "stoppedUnsent": false
       },
       {
-        "rows": [],
+        "rows": [
+          {
+            "id": "local-1",
+            "messageId": "",
+            "kind": "failed",
+            "text": "계속",
+            "errorCode": "",
+            "retryable": true,
+            "retry": false,
+            "retryTurn": "",
+            "blocks": [],
+            "paragraphs": [],
+            "sources": [],
+            "surfaceKind": "",
+            "url": "",
+            "marked": {
+              "parts": [
+                {
+                  "text": "계⁠속",
+                  "bold": false,
+                  "italic": false,
+                  "route": "",
+                  "mark": 0,
+                  "code": false
+                }
+              ]
+            },
+            "live": false,
+            "card": [],
+            "toolAction": null,
+            "handover": null,
+            "tool": null,
+            "evidence": null,
+            "undo": "",
+            "label": "",
+            "files": [],
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
+          }
+        ],
         "running": false,
         "status": "",
         "mascot": "idle",

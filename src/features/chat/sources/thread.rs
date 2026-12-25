@@ -336,6 +336,7 @@ impl Thread {
                         Next::Need(check)
                     }
                     None => {
+                        let need = crate::features::files::keyed(crate::features::files::upload_need(&file), &body.upload_key);
                         self.at = Step::Uploading {
                             body,
                             stream,
@@ -343,7 +344,7 @@ impl Thread {
                             local,
                             scan: None,
                         };
-                        Next::Need(crate::features::files::upload_need(&file))
+                        Next::Need(need)
                     }
                 },
                 None => self.token(false, Then::Send { body, stream, send, local }),
@@ -441,6 +442,10 @@ impl Thread {
 }
 
 impl ChatFlow for Thread {
+    fn again(&mut self, app: &mut App, now: f64) -> Option<Next> {
+        Some(Next::Done(view_of(app, &self.bot, now, "")))
+    }
+
     fn bot(&self) -> Option<&str> {
         Some(&self.bot)
     }
@@ -463,6 +468,7 @@ impl ChatFlow for Thread {
                     .and_then(|v| transcript(&v).ok_or_else(|| crate::shared::api::errors::malformed_failure(200)));
                 match read {
                     Ok(page) => {
+                        super::kept::restore(app, &bot, &page.turns, now);
                         let s = app.chat().sessions.of(&bot);
                         s.opened(page.turns, page.next_cursor, page.live.as_ref(), now);
                         let live = page.live;
@@ -608,7 +614,7 @@ impl ChatFlow for Thread {
                                         s.fail_sending(now, status, error_kind, false);
                                         if let Some(failed) = s.failed_sends.iter_mut().find(|failed| failed.id == *local) {
                                             failed.retryable = retryable;
-                                            failed.fresh_key = fresh_key;
+                                            failed.fresh_key = fresh_key && !failed.body.restored;
                                         }
                                     }
                                 }
@@ -747,7 +753,7 @@ impl ChatFlow for Thread {
                 let reading = app.library().files.next_id(now);
                 app.chat().sessions.of(&bot).rereading = Some(reading.clone());
                 let reader = ScanReader::new(file, reading.clone());
-                self.reread(app, now, Got::Start, body, stream, send, local, reading, reader)
+                self.reread(app, store, now, Got::Start, body, stream, send, local, reading, reader)
             }
             (
                 Step::Rereading {
@@ -759,7 +765,7 @@ impl ChatFlow for Thread {
                     reader,
                 },
                 got,
-            ) => self.reread(app, now, got, body, stream, send, local, reading, reader),
+            ) => self.reread(app, store, now, got, body, stream, send, local, reading, reader),
             (
                 Step::Uploading {
                     mut body,
@@ -837,7 +843,7 @@ impl ChatFlow for Thread {
 
 impl Thread {
     fn upload_scan(&mut self, body: Outgoing, stream: u64, send: u64, local: String, scan: ScannedUpload) -> Next {
-        let need = device_upload_need(&scan.content_type, &scan.body_path);
+        let need = crate::features::files::keyed(device_upload_need(&scan.content_type, &scan.body_path), &body.upload_key);
         self.at = Step::Uploading {
             body,
             stream,
@@ -852,6 +858,7 @@ impl Thread {
     fn reread(
         &mut self,
         app: &mut App,
+        store: &Store,
         now: f64,
         got: Got,
         body: Outgoing,
@@ -896,6 +903,16 @@ impl Thread {
                 }
                 if let Some(failed) = s.failed_sends.iter_mut().find(|failed| failed.id == local) {
                     s.orphans.extend(failed.body.scan.replace(scan.clone()).map(|old| old.body_path));
+                }
+                let key = app.auth.key(store);
+                let mut body = body;
+                body.upload_key = key.clone();
+                let s = app.chat().sessions.of(&self.bot);
+                if let Some(sending) = s.sending.as_mut().filter(|_| s.sending_id == local) {
+                    sending.upload_key = key.clone();
+                }
+                if let Some(failed) = s.failed_sends.iter_mut().find(|failed| failed.id == local) {
+                    failed.body.upload_key = key;
                 }
                 return self.upload_scan(body, stream, send, local, scan);
             }
@@ -1070,6 +1087,10 @@ impl Resend {
 }
 
 impl ChatFlow for Resend {
+    fn again(&mut self, app: &mut App, now: f64) -> Option<Next> {
+        Some(Next::Done(view_of(app, &self.bot, now, "")))
+    }
+
     fn bot(&self) -> Option<&str> {
         Some(&self.bot)
     }
@@ -1354,6 +1375,10 @@ impl Stop {
 }
 
 impl ChatFlow for Stop {
+    fn again(&mut self, app: &mut App, now: f64) -> Option<Next> {
+        Some(Next::Done(view_of(app, &self.bot, now, "")))
+    }
+
     fn bot(&self) -> Option<&str> {
         Some(&self.bot)
     }
@@ -1414,6 +1439,10 @@ impl Clear {
 }
 
 impl ChatFlow for Clear {
+    fn again(&mut self, app: &mut App, now: f64) -> Option<Next> {
+        Some(Next::Done(view_of(app, &self.bot, now, "")))
+    }
+
     fn bot(&self) -> Option<&str> {
         Some(&self.bot)
     }

@@ -27,6 +27,7 @@ component CodeHome
   props
     scope: string
     plan: string
+    planWaiting: bool
     active: bool
     open: action
     deleteId: string
@@ -106,9 +107,9 @@ component CodeHome
     column flex=1 min-height=0 display="flex" flex-direction="column"
       if plan == "FREE"
         ProGate(title=t("code.pro.title"), body=t("code.pro.body"), actionLabel=t("code.pro.action"), testId="code-pro-gate", act=open(path("plan")))
-      else if (failed(sessions) or sessions.error != "") and shownItems.length == 0
+      else if not planWaiting and (failed(sessions) or sessions.error != "") and shownItems.length == 0
         ScreenError(testId="code-sessions-error", titleTestId="code-sessions-error-title", retryTestId="code-sessions-retry", retry=reload)
-      else if not current(sessions) and shownItems.length == 0
+      else if (planWaiting or not current(sessions)) and shownItems.length == 0
         column flex=1 align-items="center" justify-content="center" display="flex" flex-direction="column" testId="code-sessions-loading"
           progress aria-label=t("code.sessions.loading")
       else if shownItems.length == 0

@@ -139,7 +139,7 @@ impl Flow for Load {
             return Next::Need(self.cache.start(app));
         }
         if let Some(pending) = self.pending.take() {
-            if let Some(need) = self.cache.next_write() {
+            if let Some(need) = self.cache.next_write(app.auth.sessions.sign_in()) {
                 self.pending = Some(pending);
                 return Next::Need(need);
             }
@@ -194,7 +194,7 @@ impl Flow for Load {
         feed.shown += 1;
         let page = feed.page.clone();
         let view = view(app, store, now, tab, &self.q, page.as_ref(), "");
-        if let Some(need) = self.cache.save(cache::MATERIALS, &self.cache_key, raw, now, &app.version, &app.user_id) {
+        if let Some(need) = self.cache.save(cache::MATERIALS, &self.cache_key, raw, now, app) {
             self.pending = Some(view);
             return Next::Need(need);
         }

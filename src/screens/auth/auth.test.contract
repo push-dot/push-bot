@@ -735,4 +735,120 @@ test "at the largest text the terms button stands under the terms"
   clock data
   clock settle
   expect layout "terms-start" top >= layout "open-policy" bottom
+  expect layout "terms-back-icon" height <= 44
 
+test "at the largest text, the phone page scrolls under its back button and shows the whole number"
+  size 320x568
+  prefer root-font-size "53"
+  prefer safe-area "20 0 0 0"
+  locale "ko-KR"
+  clock settle
+  tap "start-phone"
+  clock settle
+  type "phone-input" "01012345678"
+  clock settle
+  expect layout "send-code" top >= layout "phone-purpose" bottom
+  expect layout "phone-input" width >= 200
+  expect layout "phone-back-icon" height <= 44
+  scroll "send-code"
+  clock settle
+  expect layout "send-code" bottom <= layout "root" bottom
+  expect layout "phone-back" top >= layout "root" top
+  expect layout "phone-back" bottom <= layout "phone-scroll" top
+
+test "at the normal size, the phone page scrolls under its back button and shows the whole number"
+  locale "ko-KR"
+  clock settle
+  tap "start-phone"
+  clock settle
+  type "phone-input" "01012345678"
+  clock settle
+  expect layout "send-code" top >= layout "phone-purpose" bottom
+  expect layout "phone-input" left >= layout "country-trigger" right
+
+test "at the largest text, the phone link is no larger than the sign-in buttons"
+  size 320x568
+  prefer root-font-size "53"
+  prefer safe-area "20 0 0 0"
+  locale "ko-KR"
+  clock settle
+  expect layout "start-phone" height <= 72
+
+test "at the normal size, the phone link is no larger than the sign-in buttons"
+  locale "ko-KR"
+  clock settle
+  expect layout "start-phone" height == 44
+
+test "text left in the composer is there when the chat is opened again"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/verify" method POST with 200 {"data": {"accessToken": "a", "refreshToken": "r", "expiresIn": 900, "created": false, "user": {"id": "u", "displayName": "u", "locale": "ko"}}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method GET with 200 {"data": {"updatedAt": null, "terms": {"version": "1.3", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x", "marketing": false, "marketingAt": null}}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/bot-access" method GET with 200 {"data": {"status": "ADMITTED", "source": "OPEN", "invitesLeft": 2, "phoneVerified": true, "joinedAt": "x", "admittedAt": "x"}}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "b1", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "Push Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "Push Bot"}, "companies": [], "pollMs": 0, "hasLimit": false, "limitTitle": "", "limitBody": "", "limitRows": [], "companyNames": [], "existing": [], "companyCount": "0"}
+  tap "start-phone"
+  type "phone-input" "01012345678"
+  tap "send-code"
+  clock data
+  clock settle
+  type "otp-input" "123456"
+  tap "otp-confirm"
+  clock data
+  clock settle
+  tap "bot-hero"
+  clock data
+  clock settle
+  type "composer" "쓰던 글"
+  clock +1500
+  clock data
+  back
+  clock data
+  clock settle
+  tap "bot-hero"
+  clock data
+  clock +100
+  clock settle
+  expect text "composer" == "쓰던 글"
+
+test "a sent text does not come back to the composer when the chat is opened again"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/verify" method POST with 200 {"data": {"accessToken": "a", "refreshToken": "r", "expiresIn": 900, "created": false, "user": {"id": "u", "displayName": "u", "locale": "ko"}}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method GET with 200 {"data": {"updatedAt": null, "terms": {"version": "1.3", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x", "marketing": false, "marketingAt": null}}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/bot-access" method GET with 200 {"data": {"status": "ADMITTED", "source": "OPEN", "invitesLeft": 2, "phoneVerified": true, "joinedAt": "x", "admittedAt": "x"}}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "b1", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "Push Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "Push Bot"}, "companies": [], "pollMs": 0, "hasLimit": false, "limitTitle": "", "limitBody": "", "limitRows": [], "companyNames": [], "existing": [], "companyCount": "0"}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    fail "connection lost"
+  tap "start-phone"
+  type "phone-input" "01012345678"
+  tap "send-code"
+  clock data
+  clock settle
+  type "otp-input" "123456"
+  tap "otp-confirm"
+  clock data
+  clock settle
+  tap "bot-hero"
+  clock data
+  clock settle
+  type "composer" "보낸 글"
+  clock +1500
+  tap "composer-send"
+  clock data
+  clock +1500
+  back
+  clock data
+  clock settle
+  tap "bot-hero"
+  clock data
+  clock +100
+  clock settle
+  expect text "composer" == ""
+
+test "at the largest text the sign-in labels stay on one line"
+  size 320x568
+  prefer root-font-size "53"
+  clock settle
+  expect layout "start-github-label" height <= 30
+  expect layout "start-apple-label" height <= 30
+  expect layout "start-google-label" height <= 30

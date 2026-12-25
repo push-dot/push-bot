@@ -6,6 +6,7 @@ use serde_json::{json, Value as Json};
 use super::flow::{Flow, Got, Need, Next, Reply};
 use super::App;
 use crate::shapes::{self, ContractValue};
+use crate::shared::utils::resident_number::mask_resident_numbers;
 use crate::shared::utils::text::encode_uri_component;
 
 pub const DIR: &str = "app:/data/drafts";
@@ -115,6 +116,56 @@ fn done(ok: bool) -> Next {
     answer(shapes::Done { ok })
 }
 
+#[derive(Debug)]
+enum ClaimAt {
+    Marker,
+    Cleared,
+    Made,
+    Done,
+}
+
+#[derive(Debug)]
+pub struct Claim {
+    pub user: String,
+    at: ClaimAt,
+}
+
+impl Claim {
+    pub fn new(user: &str) -> (Claim, Need) {
+        let claim = Claim {
+            user: user.into(),
+            at: ClaimAt::Marker,
+        };
+        (claim, read_last_user())
+    }
+
+    pub fn step(&mut self, got: &Got) -> Option<Need> {
+        match self.at {
+            ClaimAt::Marker => {
+                let last = stored_user(got);
+                if last == self.user {
+                    None
+                } else if last.is_empty() {
+                    self.at = ClaimAt::Made;
+                    Some(make_dir())
+                } else {
+                    self.at = ClaimAt::Cleared;
+                    Some(clear())
+                }
+            }
+            ClaimAt::Cleared => {
+                self.at = ClaimAt::Made;
+                Some(make_dir())
+            }
+            ClaimAt::Made => {
+                self.at = ClaimAt::Done;
+                Some(write_last_user(&self.user))
+            }
+            ClaimAt::Done => None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Stage {
     Start,
@@ -210,7 +261,7 @@ impl SaveDraft {
 }
 
 impl Flow for SaveDraft {
-    fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
+    fn step(&mut self, app: &mut App, _store: &mut Store, now: f64, got: Got) -> Next {
         match self.stage {
             Stage::Start => {
                 if self.session.is_empty() || self.session.len() > MAX_SESSION_ID {
@@ -251,7 +302,7 @@ impl Flow for SaveDraft {
                         user: self.user.clone(),
                         drafts: BTreeMap::new(),
                     });
-                let text = truncate_chars(&self.text, MAX_DRAFT_CHARS);
+                let text = truncate_chars(&mask_resident_numbers(&self.text, now).text, MAX_DRAFT_CHARS);
                 if text.is_empty() {
                     file.drafts.remove(&self.session);
                 } else {

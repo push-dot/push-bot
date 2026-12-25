@@ -516,3 +516,49 @@ test "after the agreement the retry stands where 동의하기 stood and nothing 
   clock settle
   clock data
   expect sent codeSend times == 1
+
+test "at the largest text, the refused key sentence and its buttons can be scrolled into view"
+  size 320x568
+  prefer root-font-size "53"
+  prefer safe-area "20 0 0 0"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "model": "openai/gpt-6-luna", "keySource": "OWN_KEY", "messages": [], "events": [{"seq": 1, "kind": "error", "payload": {"type": "error", "code": "CODE_KEY_REFUSED", "message": "server", "details": {"company": "OPENAI"}}}]}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 200
+    event {"type": "done", "seq": 1, "at": "2026-12-13T00:00:00Z"}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "keys": [{"company": "OPENAI", "last4": "0000", "savedAt": "2026-01-01T00:00:00Z", "status": "OK"}], "companies": [{"company": "OPENAI", "models": ["openai/gpt-6-luna"], "defaultModel": "openai/gpt-6-luna", "consentRequired": false, "consentVersion": "1.0"}]}}
+  at "/code/s1"
+  clock data
+  clock settle
+  tap "composer"
+  clock settle
+  expect tree has "code-key-change-here"
+  clock +400
+  clock settle
+  expect layout "code-key-credits" top >= layout "code-key-change-here" bottom
+  scroll "code-session-error"
+  clock settle
+  expect layout "code-session-error" bottom <= layout "code-key-change-here" top
+  scroll "code-key-refusal"
+  clock settle
+  expect layout "code-key-credits" bottom <= layout "code-transcript" bottom + 16
+
+test "at the normal size, the refused key sentence and its buttons can be scrolled into view"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "model": "openai/gpt-6-luna", "keySource": "OWN_KEY", "messages": [], "events": [{"seq": 1, "kind": "error", "payload": {"type": "error", "code": "CODE_KEY_REFUSED", "message": "server", "details": {"company": "OPENAI"}}}]}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 200
+    event {"type": "done", "seq": 1, "at": "2026-12-13T00:00:00Z"}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "keys": [{"company": "OPENAI", "last4": "0000", "savedAt": "2026-01-01T00:00:00Z", "status": "OK"}], "companies": [{"company": "OPENAI", "models": ["openai/gpt-6-luna"], "defaultModel": "openai/gpt-6-luna", "consentRequired": false, "consentVersion": "1.0"}]}}
+  at "/code/s1"
+  clock data
+  clock settle
+  tap "composer"
+  clock settle
+  expect tree has "code-key-change-here"
+  clock +400
+  clock settle
+  expect layout "code-key-change-here" top == layout "code-key-credits" top
+  expect layout "code-key-change-here" top >= layout "code-transcript" bottom

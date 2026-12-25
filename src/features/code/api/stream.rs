@@ -14,12 +14,13 @@ use crate::shared::infra::http::{url_of, Method, Options};
 
 const EVENT_STREAM: &str = "text/event-stream";
 
-pub fn post_create(body: Json) -> Next {
+pub fn post_create(body: Json, key: &str) -> Next {
     Next::Need(Need::Api(
         Method::Post,
         sessions_path().into(),
         Options {
             body: Some(body),
+            headers: vec![("Idempotency-Key".into(), key.into())],
             ..Options::default()
         },
     ))

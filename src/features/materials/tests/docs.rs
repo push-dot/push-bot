@@ -118,7 +118,7 @@ fn a_push_document_of_a_posting_opens_it_in_the_push_app_then_on_the_web() {
     let v = view(&mut posting_doc(json!({ "id": "a1", "jobId": "p1" })), "document", "d1", "");
     assert_eq!(
         (v.has_posting, v.posting_app.as_str(), v.posting_web.as_str()),
-        (true, "push://postings/p1", "https://push-fo-web.youngjoon568.workers.dev/postings/p1")
+        (true, "push://postings/p1", "https://personal.push.devcyjoon.tech/postings/p1")
     );
 }
 

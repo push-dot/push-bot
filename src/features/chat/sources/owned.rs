@@ -1,3 +1,4 @@
+use super::kept::{Persist, Step as Saving};
 use exact_runner::{DataError, Store, Value};
 
 use crate::app::diagnostics::SendLog;
@@ -20,6 +21,10 @@ pub trait ChatFlow: Send {
     }
 
     fn cancel(&mut self, _app: &mut App) {}
+
+    fn again(&mut self, _app: &mut App, _now: f64) -> Option<Next> {
+        None
+    }
 }
 
 impl ChatFlow for Steps {
@@ -36,6 +41,7 @@ struct Owned<F> {
     sign_in: u64,
     epoch: Option<u64>,
     flow: F,
+    kept: Persist,
 }
 
 impl<F: ChatFlow> Owned<F> {
@@ -48,6 +54,30 @@ impl<F: ChatFlow> Owned<F> {
 
 impl<F: ChatFlow> Flow for Owned<F> {
     fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Next {
+        let got = match self.kept.step(app, now, got) {
+            Saving::Go(got) => got,
+            Saving::Wait(next) => return next,
+            Saving::Written => {
+                if app.auth.sessions.sign_in() != self.sign_in {
+                    return self.flow.stale(app, now);
+                }
+                return self.flow.again(app, now).expect("a flow that keeps texts answers again");
+            }
+        };
+        let next = self.run(app, store, now, got);
+        if matches!(next, Next::Done(_)) && self.kept.dirty(app, now) && self.flow.again(app, now).is_some() {
+            return self.kept.write(&app.user_id);
+        }
+        next
+    }
+
+    fn cancel(&mut self, app: &mut App) {
+        self.flow.cancel(app)
+    }
+}
+
+impl<F: ChatFlow> Owned<F> {
+    fn run(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Next {
         if got == Got::Start {
             self.sign_in = app.auth.sessions.sign_in();
             let chat = app.chat();
@@ -56,10 +86,6 @@ impl<F: ChatFlow> Flow for Owned<F> {
             return self.flow.stale(app, now);
         }
         self.flow.step(app, store, now, got)
-    }
-
-    fn cancel(&mut self, app: &mut App) {
-        self.flow.cancel(app)
     }
 }
 
@@ -72,11 +98,30 @@ impl From<Started> for Start {
 }
 
 pub fn owned(flow: impl ChatFlow + 'static) -> Option<Result<Started, DataError>> {
-    Some(Ok(Started(Start::Flow(Box::new(Owned { sign_in: 0, epoch: None, flow })))))
+    Some(Ok(Started(Start::Flow(Box::new(Owned {
+        sign_in: 0,
+        epoch: None,
+        flow,
+        kept: Persist::default(),
+    })))))
+}
+
+pub fn boxed(flow: impl ChatFlow + 'static) -> Box<dyn Flow> {
+    Box::new(Owned {
+        sign_in: 0,
+        epoch: None,
+        flow,
+        kept: Persist::default(),
+    })
 }
 
 pub fn logged(flow: impl ChatFlow + 'static) -> Option<Result<Started, DataError>> {
-    Some(Ok(Started(Start::Flow(Box::new(SendLog::new(Owned { sign_in: 0, epoch: None, flow }))))))
+    Some(Ok(Started(Start::Flow(Box::new(SendLog::new(Owned {
+        sign_in: 0,
+        epoch: None,
+        flow,
+        kept: Persist::default(),
+    }))))))
 }
 
 pub fn plain(flow: impl ChatFlow + 'static) -> Option<Result<Started, DataError>> {

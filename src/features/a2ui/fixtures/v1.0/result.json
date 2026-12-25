@@ -47,7 +47,7 @@
             "actions": [
               {
                 "id": "apply",
-                "label": "모아페이에 바로 지원하기"
+                "label": "모아페이 공고에서 지원하기"
               },
               {
                 "id": "convert",

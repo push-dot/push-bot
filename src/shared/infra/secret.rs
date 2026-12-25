@@ -46,6 +46,13 @@ impl Sessions {
         Ok(())
     }
 
+    pub fn renew(&mut self, store: &mut Store, mut session: Session) -> Result<(), StoreError> {
+        if session.user_id.is_empty() {
+            session.user_id = Sessions::load(store).map(|present| present.user_id).unwrap_or_default();
+        }
+        self.save(store, &session)
+    }
+
     pub fn clear(&mut self, store: &mut Store) -> Result<(), StoreError> {
         let signing_out = !matches!(Sessions::read(store), Ok(None));
         store.forget(SESSION_SECRET)?;
@@ -66,6 +73,7 @@ mod tests {
             access_token: access_token.into(),
             refresh_token: "r".into(),
             access_expires_at: 1.0,
+            user_id: String::new(),
         }
     }
 

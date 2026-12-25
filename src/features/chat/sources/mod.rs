@@ -3,6 +3,7 @@ mod card;
 mod core;
 #[cfg(test)]
 mod gap_tests;
+mod kept;
 mod owned;
 #[cfg(test)]
 mod parity;
@@ -29,6 +30,10 @@ use crate::features::chat::ReviewLine;
 use crate::features::chat::{MentionGroup, QsData};
 use crate::features::my::BillingLike;
 pub use session::{Outgoing, SendDiag};
+
+pub fn forgetting(bot: String, delete: crate::app::steps::Steps) -> Box<dyn crate::app::flow::Flow> {
+    owned::boxed(kept::ForgetBot::new(bot, delete))
+}
 pub use sources::{shape, SOURCES};
 
 pub fn start(
@@ -81,6 +86,7 @@ pub struct Chat {
     mentions: Option<Mentionable>,
     reads: u64,
     sessions: session::Sessions,
+    kept: kept::ChatKept,
 }
 
 impl Chat {

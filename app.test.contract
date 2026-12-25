@@ -509,13 +509,13 @@ test "a server without the field counts as Code on"
   clock settle
   expect tree has "tab-code"
 
-test "a failed first read shows no Code tab and no error"
+test "a failed first read keeps the Code tab and shows no error"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 500 {"error": {"code": "INTERNAL", "message": "x"}}
   clock data
   clock settle
-  expect tree missing "tab-code"
+  expect tree has "tab-code"
   expect tree missing "unavailable-line"
 
 test "a link into Code while Code is off shows one line and the way home"
@@ -605,8 +605,8 @@ test "another account signing in after a deleted one starts with nothing kept"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   clock settle
   expect state codeKept == ""
-  expect tree missing "tab-code"
+  expect tree has "tab-code"
   clock data
   clock settle
   expect state codeKept == ""
-  expect tree missing "tab-code"
+  expect tree has "tab-code"

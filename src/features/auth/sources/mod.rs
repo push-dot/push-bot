@@ -14,7 +14,7 @@ use exact_runner::failure::FailureCode;
 use exact_runner::{DataError, Store, Value};
 use serde_json::{json, Value as Json};
 
-use crate::app::diagnostics::{AccessPark, StepKind, Tracked};
+use crate::app::diagnostics::{AccessPark, SignInLog, StepKind, Tracked};
 use crate::app::flow::{PhoneReply, Reply};
 use crate::app::runtime::Start;
 use crate::app::{App, GATE_TOPIC};
@@ -96,7 +96,7 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
             code: text(args, 1),
         })),
         "signInWith" => match Provider::from_name(&text(args, 0)) {
-            Some(Provider::Apple) => flow(Box::new(AppleSignIn::default())),
+            Some(Provider::Apple) => flow(Box::new(SignInLog::new(AppleSignIn::default()))),
             Some(provider) => flow(Box::new(OAuthSignIn::new(provider))),
             None => Some(Err(failed("unknown sign-in provider"))),
         },

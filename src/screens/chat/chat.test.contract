@@ -14,7 +14,7 @@ test "a chat opens at its address inside the Bot tab with the greeting and the g
   clock data
   expect state nav.tab == "bots"
   expect text "chat-title" == "Push Bot"
-  expect text "chat-greeting" == "안⁠녕⁠하⁠세⁠요⁠. Push Bot⁠이⁠에⁠요⁠. 공⁠고 찾⁠기⁠부⁠터 서⁠류⁠, 지⁠원⁠까⁠지 함⁠께 챙⁠길⁠게⁠요⁠. 무⁠엇⁠부⁠터 할⁠까⁠요⁠?"
+  expect text "chat-greeting" == "안⁠녕⁠하⁠세⁠요⁠. Push Bot⁠이⁠에⁠요⁠. 공⁠고 찾⁠기⁠부⁠터 서⁠류 준⁠비⁠, 지⁠원 현⁠황 정⁠리⁠까⁠지 함⁠께⁠할⁠게⁠요⁠. 무⁠엇⁠부⁠터 할⁠까⁠요⁠?"
   expect tree has "composer-send"
   expect tree missing "composer-stop"
 
@@ -237,6 +237,24 @@ test "a cut stream is resumed after one second from the last frame, without send
   expect text "bot-j1:1" == "첫 줄 이⁠어⁠서"
   expect tree missing "chat-status"
   expect tree missing "notice-err-2"
+
+test "a sent text the server did not save stays with 다시 시도 after a cut"
+  at "/bots/b1"
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    event {"type": "token", "text": "반쯤", "seq": 1, "at": "2026-12-03T00:00:01Z", "turn": "j9"}
+    fail "connection lost" after 50
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/stream?after=1" with 204
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [], "page": {"nextCursor": null, "hasMore": false}, "live": null} after 100
+  type "composer" "안녕"
+  tap "composer-send"
+  clock data
+  expect tree has "composer-stop"
+  clock +2000
+  clock data
+  expect text "user-local-1" == "안⁠녕"
+  expect tree has "user-retry-local-1"
+  expect tree missing "composer-stop"
 
 test "a 401 while resuming renews the session and reattaches at once"
   at "/bots/b1"
@@ -1013,6 +1031,7 @@ test "a card's 변경 asks 어떤 자료로 바꿀까요?; a listed file, a past
     event {"type": "status", "text": "답을 기다려요", "phase": "waiting", "since": "2026-12-03T00:00:00Z", "for": "answer", "cardId": "00000000-0000-4000-8000-00000000c0de", "seq": 2, "at": "2026-12-03T00:00:02Z", "turn": "j1"}
     event {"type": "done", "operation": null, "awaiting": "choice", "seq": 3, "at": "2026-12-03T00:00:03Z", "turn": "j1"}
   type "composer" "분석해 줘"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "j1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "분석해 줘", "attachments": []}, "answer": null, "events": [{"type": "a2ui", "kind": "choice", "surfaceId": "00000000-0000-4000-8000-00000000c0de", "messages": [{"version": "v0.9.1", "createSurface": {"surfaceId": "00000000-0000-4000-8000-00000000c0de", "catalogId": "https://push.app/a2ui/catalogs/push/v1/catalog.json"}}, {"version": "v0.9.1", "updateComponents": {"surfaceId": "00000000-0000-4000-8000-00000000c0de", "components": [{"id": "root", "component": "PushChoice", "questions": [{"id": "q", "title": "이대로 분석을 시작할까요?", "choices": [{"id": "ready", "label": "시작하기", "recommended": true}, {"id": "doc", "label": "포트폴리오.pdf", "change": true}], "detail": "공고와 이력서를 비교해요."}], "answer": "pick", "open": {"path": "/open"}, "picked": {"path": "/picked"}, "selected": {"path": "/selected"}}]}}, {"version": "v0.9.1", "updateDataModel": {"surfaceId": "00000000-0000-4000-8000-00000000c0de", "path": "/", "value": {"open": true, "picked": [], "selected": {"q": []}}}}], "seq": 1, "at": "2026-12-03T00:00:01Z", "turn": "j1"}], "assistant": null}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
   tap "composer-send"
   clock data
   tap "a2ui-root-change-doc"
@@ -1271,6 +1290,9 @@ test "the link sheet posts from the quick route while the chat driver stays moun
   clock data
   clock settle
   expect tree missing "quick-sheet"
+  clock +700
+  clock data
+  clock settle
   expect text "user-local-1" == "https://toss.im/jobs/1 공⁠고⁠에 맞⁠춰 기⁠본 프⁠로⁠필⁠을 고⁠쳐 주⁠세⁠요"
 
 test "the link sheet takes an address and sends it with the 기본 프로필 hub document"
@@ -1286,6 +1308,9 @@ test "the link sheet takes an address and sends it with the 기본 프로필 hub
     event {"type": "done", "operation": null, "seq": 1, "at": "2026-12-03T00:00:02Z", "turn": "j1"}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/documents?kind=HUB_PROFILE" with 200 {"data": [{"id": "hub1", "title": "기본 프로필"}], "page": {"nextCursor": null, "hasMore": false}}
   tap "qs-go"
+  clock data
+  clock settle
+  clock +700
   clock data
   clock settle
   expect text "user-local-1" == "https://toss.im/jobs/1 공⁠고⁠에 맞⁠춰 기⁠본 프⁠로⁠필⁠을 고⁠쳐 주⁠세⁠요"
@@ -2379,3 +2404,42 @@ test "a streamed answer that grows keeps its later part inside the bubble"
   clock settle
   expect text "bot-j1:1" == "first partlater part"
   expect layout "bot-j1:1" height >= 60
+
+test "at the largest text, the consent actions scroll with the notice"
+  size 320x568
+  prefer root-font-size "53"
+  prefer safe-area "20 0 0 0"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  at "/bots/b1/consent"
+  clock data
+  clock settle
+  clock +400
+  clock data
+  clock settle
+  expect layout "consent-sheet-scroll" height >= 401
+  expect layout "consent-title" height >= 301
+  expect layout "consent-title" right <= layout "consent-sheet" right
+
+test "at the normal size, the consent actions scroll with the notice"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  at "/bots/b1/consent"
+  clock data
+  clock settle
+  clock +400
+  clock data
+  clock settle
+  expect layout "consent-agree" top >= layout "consent-sheet-scroll" bottom
+  expect layout "consent-decline" top >= layout "consent-agree" bottom
+
+test "at the largest text an answer bubble takes the full row"
+  size 320x568
+  prefer root-font-size "53"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "j1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "질문", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "A hypothetical interviewer question about internationalization", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": {"messageId": "m2", "text": "A hypothetical interviewer question about internationalization", "createdAt": "2026-12-03T00:00:01Z", "attachments": []}}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
+  at "/bots/b1"
+  clock data
+  clock settle
+  clock +1000
+  clock settle
+  expect layout "bot-j1:1" width >= 270

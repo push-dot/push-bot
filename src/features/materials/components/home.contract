@@ -29,6 +29,9 @@ component MaterialsHome
     active: bool
     open: action
     onSearch: action
+    pickedFiles: Picked[]
+    pickedSeq: number
+    clearPicked: action
   state tab = "all"
   state q = ""
   state text = ""
@@ -106,6 +109,12 @@ component MaterialsHome
       openURL(lib.appUrl, "opener")
   action askImport
     open("/materials/import")
+  task intake when pickedSeq > 0 and pickedFiles.length > 0 key=pickedSeq
+    after(1, takePicked)
+  action takePicked
+    let files = pickedFiles
+    clearPicked()
+    pickedDoc(files)
   action pickedDoc(files: Picked[])
     match files.at(0)
       case some(f)
@@ -226,7 +235,6 @@ component MaterialsHome
           else
             text t("materials.uploadingNamed", name=uploading) class=c1 flex=1 white-space="nowrap" overflow="hidden" text-overflow="ellipsis" testId="upload-name"
       column id="opener" change=opened display="none"
-      input type="file" id="material-input" change=pickedDoc display="none" aria-label=t("materials.uploadAria") testId="material-input"
       dialog id=`upload-alert-${scope}` role="alertdialog" aria-label=alertTitle
         text alertBody testId="upload-alert-body"
         button commandfor=`upload-alert-${scope}` command="close" testId="upload-alert-ok"

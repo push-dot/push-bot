@@ -32,7 +32,7 @@ use crate::shared::infra::secret::{dismiss_transfer_notice, transfer_notice_dism
 use crate::shared::utils::links::posting_links;
 use crate::shared::utils::names::display_name;
 
-pub const SOURCES: [&str; 62] = [
+pub const SOURCES: [&str; 64] = [
     "chatLocal",
     "chatPlaceholder",
     "chatVaultRequest",
@@ -73,6 +73,8 @@ pub const SOURCES: [&str; 62] = [
     "chatUnstage",
     "chatNoticeSeen",
     "chatReturnedSeen",
+    "chatDraft",
+    "chatSaveDraft",
     "chatChips",
     "chatQuick",
     "chatQuickCached",
@@ -501,10 +503,11 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
                 .collect();
             now_value(shapes::Staged { items })
         }
+        "chatDraft" => flow(super::kept::Field::read(&bot)),
+        "chatSaveDraft" => flow(super::kept::Field::save(&bot, text(args, 1))),
         "chatReturnedSeen" => {
             let seq = args.get(1).and_then(Value::as_number).unwrap_or_default();
-            app.chat().sessions.of(&bot).returned.retain(|(held, _)| *held > seq);
-            now_value(shapes::DoneShapes { ok: true })
+            flow(super::kept::Field::seen(&bot, seq, text(args, 2)))
         }
         "chatNoticeSeen" => {
             let seq = args.get(1).and_then(Value::as_number).unwrap_or_default();
@@ -1074,7 +1077,10 @@ impl ChatFlow for QuickStartSend {
                 let Some(sent) = start_of(app_language(app), &key, &input) else {
                     return refused();
                 };
-                let body = super::core::outgoing(app, &bot, &sent.message, Some((sent.intent, sent.document_id)));
+                let upload_key = super::core::upload_key(app, store, &bot);
+                let mut body = super::core::outgoing(app, &bot, &sent.message, Some((sent.intent, sent.document_id)));
+                body.upload_key = upload_key;
+                body.key = app.auth.key(store);
                 let ready_key = format!("{bot}/{key}/{refresh}");
                 app.chat().quick_ready.insert(ready_key, body);
                 answer(shapes::DoneShapes { ok: true })

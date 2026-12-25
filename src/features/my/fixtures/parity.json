@@ -977,23 +977,23 @@
       },
       {
         "source": "meSaveProfile",
-        "args": ["basic", "이푸시", "프론트", "5", "", ""]
+        "args": ["basic", "이푸시", "프론트", "5", "", "", "김푸시", "백엔드 개발자", "3", "", ""]
       },
       {
         "source": "meSaveProfile",
-        "args": ["basic", "이푸시", "프론트", "", "", ""]
+        "args": ["basic", "이푸시", "프론트", "", "", "", "김푸시", "백엔드 개발자", "3", "", ""]
       },
       {
         "source": "meSaveProfile",
-        "args": ["basic", "이푸시", "프론트", "25", "", ""]
+        "args": ["basic", "이푸시", "프론트", "25", "", "", "김푸시", "백엔드 개발자", "3", "", ""]
       },
       {
         "source": "meSaveProfile",
-        "args": ["intro", "", "", "", "새 소개", ""]
+        "args": ["intro", "", "", "", "새 소개", "", "", "", "", "안녕하세요", ""]
       },
       {
         "source": "meSaveProfile",
-        "args": ["skills", "", "", "", "", "Go, Rust,  , TS"]
+        "args": ["skills", "", "", "", "", "Go, Rust,  , TS", "", "", "", "", "Go, Rust"]
       }
     ],
     "requests": [
@@ -1030,6 +1030,12 @@
         "body": {
           "intro": "새 소개"
         }
+      },
+      {
+        "method": "GET",
+        "path": "/me/profile",
+        "authorization": "Bearer t",
+        "body": null
       },
       {
         "method": "PATCH",

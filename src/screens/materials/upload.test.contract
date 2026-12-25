@@ -7,6 +7,7 @@ answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "�
 fail source bots
 
 test "서류 올리기 on an empty list uploads the picked file and the list reads it back"
+  locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/sources" method POST with 201 {"data": {"id": "s9", "fileName": "이력서.pdf", "mimeType": "application/pdf", "size": 45, "status": "STORED", "jobId": "j9"}}
   tap "tab-materials"
@@ -15,10 +16,11 @@ test "서류 올리기 on an empty list uploads the picked file and the list rea
   clock settle
   tap "materials-empty-action"
   clock settle
-  expect text "import-title" == "서류 가져오기"
+  expect text "import-title" == "서⁠류 가⁠져⁠오⁠기"
   tap "import-file"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "file", "id": "s9", "title": "이력서.pdf", "mimeType": "application/pdf", "size": 45, "pageCount": 1, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-12-03T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
   pick "material-input" "../chat/fixtures/resume.pdf"
+  clock settle
   clock data
   clock settle
   expect tree has "open-file-s9"
@@ -35,16 +37,19 @@ test "a file picked while another uploads waits with the others picked after it 
   clock settle
   tap "import-file"
   pick "material-input" "../chat/fixtures/resume.pdf"
+  clock settle
   expect tree has "upload-toast"
   tap "materials-empty-action"
   clock +300
   tap "import-file"
   pick "material-input" "../chat/fixtures/photo.png"
+  clock settle
   expect text "toast" == "올리는 중"
   tap "materials-empty-action"
   clock +300
   tap "import-file"
   pick "material-input" "../chat/fixtures/resume.pdf"
+  clock settle
   clock +60000
   clock data
   clock settle
@@ -68,6 +73,7 @@ test "서류 올리기 refuses a file that is not PDF or Word, and a refused upl
   clock settle
   tap "import-file"
   pick "material-input" "../chat/fixtures/photo.png"
+  clock settle
   clock data
   expect text "upload-alert-body" == "PDF, Word 파일만 올릴 수 있어요."
   tap "upload-alert-ok"
@@ -76,6 +82,7 @@ test "서류 올리기 refuses a file that is not PDF or Word, and a refused upl
   clock settle
   tap "import-file"
   pick "material-input" "../chat/fixtures/resume.pdf"
+  clock settle
   clock data
 
 test "서류 올리기 says what to upload when the file has no readable text"
@@ -90,6 +97,7 @@ test "서류 올리기 says what to upload when the file has no readable text"
   clock settle
   tap "import-file"
   pick "material-input" "../chat/fixtures/resume.pdf"
+  clock settle
   clock data
   expect text "upload-alert-body" == "글자를 선택할 수 있는 PDF나 Word 파일로 올려 주세요."
   expect tree missing "open-file-s9"
@@ -101,6 +109,7 @@ test "서류 올리기 says what to upload when the file has no readable text"
   clock settle
   tap "import-file"
   pick "material-input" "../chat/fixtures/resume.pdf"
+  clock settle
   clock data
   clock settle
   expect tree has "open-file-s9"
@@ -118,6 +127,7 @@ test "an unreadable upload says what to upload in English"
   clock settle
   tap "import-file"
   pick "material-input" "../chat/fixtures/resume.pdf"
+  clock settle
   clock data
   expect text "upload-alert-body" == "Upload a PDF or Word file with text you can select."
 
@@ -132,6 +142,7 @@ test "서류 올리기 storage quota alert shows only the size detail"
   clock settle
   tap "import-file"
   pick "material-input" "../chat/fixtures/resume.pdf"
+  clock settle
   clock data
   expect text "upload-alert-body" == "1.0GB 중 1.0GB를 쓰고 있어요. 파일을 지우고 다시 올려 주세요."
 
@@ -169,6 +180,7 @@ test "the + menu offers 서류 올리기 on a list that has materials; a type pu
   expect tree has "import-bot"
   tap "import-file"
   pick "material-input" "../chat/fixtures/resume.pdf"
+  clock settle
   clock data
   expect text "upload-alert-body" == "PDF, Word 파일만 올릴 수 있어요."
 
@@ -217,6 +229,7 @@ test "scan progress shows the file name until the page count is known"
   clock settle
   tap "import-file"
   pick "material-input" "../chat/fixtures/resume.pdf"
+  clock settle
   clock data
   answer source scanProgress with {"id": "u1", "running": true, "page": 0, "total": 0}
   clock data
@@ -226,3 +239,30 @@ test "scan progress shows the file name until the page count is known"
   clock data
   expect text "scan-progress" == "3⁠쪽 중 3⁠쪽⁠을 읽⁠고 있⁠어⁠요"
   expect tree has "upload-cancel"
+
+test "the import sheet stays until a file is chosen, and a double tap uploads once"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
+  answer source uploadFile with {"ok": true, "id": "s9", "name": "이력서.pdf", "errorTitle": "", "errorBody": "", "notice": ""}
+  tap "tab-materials"
+  clock +10
+  clock data
+  clock settle
+  tap "materials-empty-action"
+  clock settle
+  expect text "import-title" == "서⁠류 가⁠져⁠오⁠기"
+  tap "import-file"
+  clock settle
+  expect tree has "import-sheet"
+  tap "import-file"
+  clock settle
+  expect tree has "import-sheet"
+  expect sent uploadFile times == 0
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "file", "id": "s9", "title": "이력서.pdf", "mimeType": "application/pdf", "size": 45, "pageCount": 1, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-12-03T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
+  pick "material-input" "../chat/fixtures/resume.pdf"
+  clock settle
+  clock data
+  clock settle
+  expect tree missing "import-sheet"
+  expect sent uploadFile times == 1
+  expect tree missing "upload-toast"

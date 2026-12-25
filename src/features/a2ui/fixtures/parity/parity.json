@@ -6697,14 +6697,21 @@
               ],
               "actions": [
                 {
-                  "label": "모⁠아⁠페⁠이⁠에 바⁠로 지⁠원⁠하⁠기",
+                  "label": "모⁠아⁠페⁠이 공⁠고⁠에⁠서 지⁠원⁠하⁠기",
                   "primary": true,
                   "press": {
                     "kind": "local",
                     "optionId": "",
                     "optionIds": [],
                     "edits": [],
-                    "effect": { "type": "send", "documentId": "", "postingId": "", "text": "모아페이에 바로 지원해 줘", "name": "", "lines": [] }
+                    "effect": {
+                      "type": "send",
+                      "documentId": "",
+                      "postingId": "",
+                      "text": "모아페이 공고 링크를 보여 줘. 직접 지원할게",
+                      "name": "",
+                      "lines": []
+                    }
                   }
                 },
                 {
@@ -6903,7 +6910,7 @@
               ],
               "actions": [
                 {
-                  "label": "모⁠아⁠페⁠이⁠에 바⁠로 지⁠원⁠하⁠기",
+                  "label": "모⁠아⁠페⁠이 공⁠고⁠에⁠서 지⁠원⁠하⁠기",
                   "primary": true,
                   "press": {
                     "kind": "ignore",
@@ -14384,14 +14391,21 @@
               ],
               "actions": [
                 {
-                  "label": "모⁠아⁠페⁠이⁠에 바⁠로 지⁠원⁠하⁠기",
+                  "label": "모⁠아⁠페⁠이 공⁠고⁠에⁠서 지⁠원⁠하⁠기",
                   "primary": true,
                   "press": {
                     "kind": "local",
                     "optionId": "",
                     "optionIds": [],
                     "edits": [],
-                    "effect": { "type": "send", "documentId": "", "postingId": "", "text": "모아페이에 바로 지원해 줘", "name": "", "lines": [] }
+                    "effect": {
+                      "type": "send",
+                      "documentId": "",
+                      "postingId": "",
+                      "text": "모아페이 공고 링크를 보여 줘. 직접 지원할게",
+                      "name": "",
+                      "lines": []
+                    }
                   }
                 },
                 {
@@ -14590,7 +14604,7 @@
               ],
               "actions": [
                 {
-                  "label": "모⁠아⁠페⁠이⁠에 바⁠로 지⁠원⁠하⁠기",
+                  "label": "모⁠아⁠페⁠이 공⁠고⁠에⁠서 지⁠원⁠하⁠기",
                   "primary": true,
                   "press": {
                     "kind": "ignore",

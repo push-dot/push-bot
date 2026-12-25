@@ -32,6 +32,10 @@ impl<F: ChatFlow> ChatFlow for Sweep<F> {
         self.flow.stale(app, now)
     }
 
+    fn again(&mut self, app: &mut App, now: f64) -> Option<Next> {
+        self.flow.again(app, now)
+    }
+
     fn cancel(&mut self, app: &mut App) {
         self.flow.cancel(app)
     }

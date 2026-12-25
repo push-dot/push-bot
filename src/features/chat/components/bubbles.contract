@@ -208,10 +208,10 @@ component UserBubble
   view
     row justify-content="flex-end" testId=`row-${row.id}`
       if row.files.length > 0
-        column max-width="calc(82% + 30px)" padding="11px 15px" box-sizing="border-box" class=radiusLg background-color=bubble animation=bubbleMotion(live) transform-origin="right bottom" testId=`user-${row.id}`
+        column max-width=(xl ? "100%" : "calc(82% + 30px)") padding="11px 15px" box-sizing="border-box" class=radiusLg background-color=bubble animation=bubbleMotion(live) transform-origin="right bottom" testId=`user-${row.id}`
           UserBubbleBody(row=row, xl=xl, ink=ink, chipInk=chipInk, openNotice=openNotice)
       else
-        column max-width="calc(82% + 30px)" padding="11px 15px" box-sizing="border-box" class=radiusLg background-color=bubble animation=bubbleMotion(live) transform-origin="right bottom" aria-label=(row.label == "" ? row.text : `${row.text} ${row.label}`) testId=`user-${row.id}`
+        column max-width=(xl ? "100%" : "calc(82% + 30px)") padding="11px 15px" box-sizing="border-box" class=radiusLg background-color=bubble animation=bubbleMotion(live) transform-origin="right bottom" aria-label=(row.label == "" ? row.text : `${row.text} ${row.label}`) testId=`user-${row.id}`
           UserBubbleBody(row=row, xl=xl, ink=ink, chipInk=chipInk, openNotice=openNotice)
 
 component SendingUserBubble
@@ -260,7 +260,7 @@ component BotBubble
     aimReport: action
   view
     row justify-content="flex-start" testId=`row-${row.id}`
-      column max-width="88%" align-items="flex-start" gap=4
+      column max-width=(xl ? "100%" : "88%") align-items="flex-start" gap=4
         for p, pi in botParts(row) key=pi
           column max-width="100%" gap=6 padding="11px 15px" box-sizing="border-box" class=radiusLg background-color="push.fill" color=ink animation=bubbleMotion(live) transform-origin="right bottom" aria-label=(pi == 0 ? row.label : "") testId=(pi == 0 ? `bot-${row.id}` : `bot-${row.id}-${pi + 1}`) pointerdown=aimReport(row.messageId) contextmenu=aimReport(row.messageId) contextPopover="bot-report-menu" menuOrder="fixed"
             // exact-accept lower-key-position
@@ -286,7 +286,7 @@ component NoticeBubble
     retryBusy: bool
   view
     row justify-content="flex-start" testId=`row-${row.id}`
-      column max-width="88%" padding="11px 15px" box-sizing="border-box" class=radiusLg background-color="push.fill" color=ink animation=bubbleMotion(live) transform-origin="right bottom" testId=`notice-${row.id}`
+      column max-width=(xl ? "100%" : "88%") padding="11px 15px" box-sizing="border-box" class=radiusLg background-color="push.fill" color=ink animation=bubbleMotion(live) transform-origin="right bottom" testId=`notice-${row.id}`
         if row.retry
           column testId="answer-error"
             if row.errorCode == "NEEDS_PERSON" and row.text == ""
@@ -309,7 +309,7 @@ component ToolActivityBubble
     ink: string
   view
     row justify-content="flex-start" testId=`row-${row.id}`
-      column max-width="88%" padding="11px 15px" box-sizing="border-box" class=radiusLg background-color="push.fill" color=ink animation=bubbleMotion(live) transform-origin="right bottom" testId=`tool-${row.id}`
+      column max-width=(xl ? "100%" : "88%") padding="11px 15px" box-sizing="border-box" class=radiusLg background-color="push.fill" color=ink animation=bubbleMotion(live) transform-origin="right bottom" testId=`tool-${row.id}`
         if tool.state == "done"
           text tool.line class=c1 color=ink opacity=0.6 testId=`tool-line-${row.id}`
         else if tool.state == "failed"
@@ -329,7 +329,7 @@ component ReadOffBubble
     open: action
   view
     row justify-content="flex-start" testId=`row-${row.id}`
-      column max-width="88%" padding="11px 15px" box-sizing="border-box" class=radiusLg background-color="push.fill" color=ink animation=bubbleMotion(live) transform-origin="right bottom" testId=`read-off-${row.id}`
+      column max-width=(xl ? "100%" : "88%") padding="11px 15px" box-sizing="border-box" class=radiusLg background-color="push.fill" color=ink animation=bubbleMotion(live) transform-origin="right bottom" testId=`read-off-${row.id}`
         column testId=`read-off-text-${row.id}`
           RichText(line=row.marked, size="b1", weight=400, color=ink, linkColor=ink, xl=xl, opacity=1)
         row gap=8 margin-top=12

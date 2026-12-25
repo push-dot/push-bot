@@ -6,6 +6,7 @@ use super::flow::{Got, Need};
 use crate::app::App;
 use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::constants::DAY_MS;
+use crate::shared::utils::resident_number::mask_resident_numbers;
 use crate::shared::utils::text::encode_uri_component;
 use crate::shared::utils::time::{clock_text_in, Zone};
 
@@ -113,10 +114,12 @@ pub struct CacheRead {
     last_user: String,
     lists: Lists,
     writes: VecDeque<Need>,
+    sign_in: u64,
 }
 
 impl CacheRead {
     pub fn start(&mut self, app: &mut App) -> Need {
+        self.sign_in = app.auth.sessions.sign_in();
         if app.library.take_cache_clear() {
             self.stage = Stage::Clear;
             self.user = app.user_id.clone();
@@ -171,13 +174,9 @@ impl CacheRead {
         self.lists.get(key, sub)
     }
 
-    pub fn save(&mut self, key: &str, sub: &str, view: Value, now: f64, version: &str, current_user: &str) -> Option<Need> {
-        let user = if current_user.is_empty() {
-            self.user.clone()
-        } else {
-            current_user.to_string()
-        };
-        if user.is_empty() || self.user.is_empty() {
+    pub fn save(&mut self, key: &str, sub: &str, view: Value, now: f64, app: &App) -> Option<Need> {
+        let user = if app.user_id.is_empty() { self.user.clone() } else { app.user_id.clone() };
+        if user.is_empty() || self.user.is_empty() || app.auth.sessions.sign_in() != self.sign_in || mask_resident_numbers(sub, now).found {
             return None;
         }
         if self.user != user {
@@ -186,10 +185,18 @@ impl CacheRead {
             self.writes.push_back(clear());
         }
         self.user = user;
-        if !self.lists.put(key, sub, Entry { saved_at: now, view }) {
+        if !self.lists.put(
+            key,
+            sub,
+            Entry {
+                saved_at: now,
+                view: masked(view, now),
+            },
+        ) {
             return None;
         }
-        let value = self.lists.to_json(&self.user, version);
+        let value = self.lists.to_json(&self.user, &app.version);
+        self.writes.push_back(make_dir());
         self.writes.push_back(write_user(&self.user, &value));
         if self.last_user != self.user {
             self.writes.push_back(write_last_user(&self.user));
@@ -198,7 +205,10 @@ impl CacheRead {
         self.writes.pop_front()
     }
 
-    pub fn next_write(&mut self) -> Option<Need> {
+    pub fn next_write(&mut self, sign_in: u64) -> Option<Need> {
+        if sign_in != self.sign_in {
+            self.writes.clear();
+        }
         self.writes.pop_front()
     }
 }
@@ -237,6 +247,19 @@ fn write_last_user(user: &str) -> Need {
         "fs.atomicWriteFile",
         json!({ "path": LAST_USER, "text": json!({ "userId": user }).to_string() }),
     )
+}
+
+fn masked(value: Value, now: f64) -> Value {
+    match value {
+        Value::String(text) => Value::String(mask_resident_numbers(&text, now).text),
+        Value::Array(items) => items.into_iter().map(|item| masked(item, now)).collect(),
+        Value::Object(fields) => Value::Object(fields.into_iter().map(|(key, item)| (key, masked(item, now))).collect()),
+        other => other,
+    }
+}
+
+fn make_dir() -> Need {
+    Need::Storage("fs.mkdir", json!({ "path": DIR }))
 }
 
 pub fn clear() -> Need {
@@ -300,8 +323,30 @@ mod tests {
     #[test]
     fn a_list_is_not_written_over_a_users_cache_that_was_never_read() {
         let mut cache = CacheRead::default();
-        assert!(cache.save(MATERIALS, "doc|", json!({ "rows": [] }), 1.0, "1.0.0", "u1").is_none());
+        assert!(cache.save(MATERIALS, "doc|", json!({ "rows": [] }), 1.0, &app_of("u1")).is_none());
         assert!(cache.writes.is_empty());
+    }
+
+    fn app_of(user: &str) -> App {
+        let mut app = App::new("https://api.test/api/v1", |_| "key".into(), Default::default());
+        app.user_id = user.into();
+        app
+    }
+
+    #[test]
+    fn a_write_that_arrives_after_sign_out_is_dropped() {
+        let ready = |sign_in| CacheRead {
+            stage: Stage::Ready,
+            user: "u1".into(),
+            sign_in,
+            ..CacheRead::default()
+        };
+        let app = app_of("u1");
+        let mut queued = ready(0);
+        assert!(queued.save(MATERIALS, "doc|", json!({}), 1.0, &app).is_some());
+        assert!(queued.next_write(1).is_none());
+        assert!(queued.next_write(0).is_none());
+        assert!(ready(1).save(MATERIALS, "doc|", json!({}), 1.0, &app_of("")).is_none());
     }
 
     #[test]

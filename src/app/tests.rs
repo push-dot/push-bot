@@ -265,8 +265,7 @@ fn a_426_from_an_api_call_updates_the_gate_source() {
 
 const KOREAN_EXEMPTIONS: &[(&str, &str)] = &[
     ("src/features/a2ui/constants.rs:에 바로 지원하기", "server A2UI label suffix parsing"),
-    ("src/features/chat/components/bubbles.contract:완료", "server tool status comparison"),
-    ("src/features/chat/components/bubbles.contract:실패", "server tool status comparison"),
+    ("src/features/a2ui/constants.rs: 공고에서 지원하기", "server A2UI label suffix parsing"),
     ("src/features/chat/components/vault.contract:여권", "server secret kind detection"),
     ("src/features/chat/utils/header.rs:봇", "bot name suffix comparison"),
     ("src/features/chat/utils/quick_start_items.rs:이력서", "app-assigned default document name"),
@@ -277,7 +276,6 @@ const KOREAN_EXEMPTIONS: &[(&str, &str)] = &[
     ("src/features/chat/utils/thread.rs:누를 버튼", "server tool card row comparison"),
     ("src/features/chat/utils/thread.rs:되돌릴 수 없어요", "server tool card row comparison"),
     ("src/features/chat/utils/thread.rs:사이트", "server tool card row comparison"),
-    ("src/features/code/components/session.contract:이미지", "server attachment kind comparison"),
     ("src/features/materials/constants.rs:소개", "document section alias parsing"),
     ("src/features/materials/constants.rs:경력", "document section alias parsing"),
     ("src/features/materials/constants.rs:프로젝트", "document section alias parsing"),

@@ -5,7 +5,8 @@ use ConsentView from "../../bots/index.contract"
 use Done from "../../auth/index.contract"
 use CodeComposer, Staged from "./composer.contract"
 use modelId from "./model_picker.contract"
-use CodeKeyActions, isKeyRefusal from "./key_actions.contract"
+use CodeKeyRefusal, isKeyRefusal from "./key_actions.contract"
+use TextSizeProbe from "../../../shared/components/text_size_probe.contract"
 use keepWords from "../../../shared/components/text.contract"
 use CodeModel, CodeKeys, CodeCost from "../../../shared/components/code_keys.contract"
 use savedKeys, companyOf, sessionCostOf, costOf, keySourceArg, costModels, costDefault, chosenIn from "./cost.contract"
@@ -82,6 +83,7 @@ shape CodeSessionView
   liveParagraphs: Block[][]
   seq: number
   sent: number
+  taken: string
   version: number
   link: string
   delayMs: number
@@ -158,6 +160,10 @@ component CodeSession
   state sentFiles: Staged[] = []
   state step = 0
   state reconnectShown = false
+  state large = false
+  action measure(w: number, h: number)
+    large = h >= 28
+  derive emptyShown = view.loaded and queue.length == 0 and not pending(sent) and not pending(uploaded) and sessionId != "new" and view.lines.length == 0 and view.live == "" and not view.running and not view.hasPublish and view.actions.length == 0 and view.note == "" and codeErrorText(view.errorCode, view.error) == ""
   state dueFor = -1
   state firedFor = -1
   state away = false
@@ -420,7 +426,7 @@ component CodeSession
     attached = attached.filter(f => f.path != path)
     queue = queue.filter(f => f.path != path)
   action clearSent
-    if currentDraft == sentDraft
+    if currentDraft == sentDraft or (view.taken != "" and currentDraft.trim() == view.taken)
       draft = ""
       send clearedDraft = codeClearDraft(sessionId)
     else
@@ -615,7 +621,8 @@ component CodeSession
         column flex=1 align-items="center" justify-content="center" display="flex" flex-direction="column" testId="code-session-loading"
           progress aria-label=t("code.sessions.loading")
       else
-        if view.loaded and queue.length == 0 and not pending(sent) and not pending(uploaded) and sessionId != "new" and view.lines.length == 0 and view.live == "" and not view.running and not view.hasPublish and view.actions.length == 0 and view.note == "" and codeErrorText(view.errorCode, view.error) == ""
+        TextSizeProbe(fit=measure)
+        if emptyShown
           EmptyState(areaId="code-session-empty-area", testId="code-session-empty", title=t("code.session.empty.title"), body=t("code.session.empty.body"), actionLabel="", actionTestId="code-session-empty-action", act=focusComposer)
         else
           scroll background-color="push.bg" flex=1 min-height=0 class=headerEdge testId="code-transcript" scrollFollowEnd=true scroll-restoration="manual" scroll=moved
@@ -686,11 +693,11 @@ component CodeSession
                   if view.errorCode == "STREAM_LOST"
                     button press=retrySession min-height=32 padding="0 10px" border-radius=16 background-color="push.bg" testId="code-session-retry"
                       text keepWords(t("common.retry")) class=c1 font-weight=600 color="push.t1" overflow-wrap="anywhere"
-        if refusedCode != ""
-          column gap=8 padding="0 16px 4px" testId="code-key-refusal"
-            if not isKeyRefusal(view.errorCode)
-              text keepWords(t("codeKeys.session.deleted")) class=c1 color="push.red" role="alert" testId="code-key-gone" overflow-wrap="anywhere"
-            CodeKeyActions(code=refusedCode, change=changeKey, add=addKey, retry=askAgain, agree=agreeKey, toCredits=toCredits)
+              if large and refusedCode != ""
+                column margin="0 -16px"
+                  CodeKeyRefusal(code=refusedCode, gone=(not isKeyRefusal(view.errorCode)), change=changeKey, add=addKey, retry=askAgain, agree=agreeKey, toCredits=toCredits)
+        if refusedCode != "" and (not large or emptyShown)
+          CodeKeyRefusal(code=refusedCode, gone=(not isKeyRefusal(view.errorCode)), change=changeKey, add=addKey, retry=askAgain, agree=agreeKey, toCredits=toCredits)
         if reconnectShown and view.link == "resume"
           row role="status" aria-live="polite" margin="0 16px 7px" align-items="center" gap=10 padding="10px 10px 10px 14px" border-radius=18 background-color="push.bg2" testId="code-reconnect"
             text keepWords(t("chat.reconnecting")) class=c1 font-size="0.875rem" line-height="1.25rem" color="push.t1" flex=1 min-width=0 overflow-wrap="break-word"

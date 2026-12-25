@@ -4,8 +4,9 @@ use exact_runner::{Store, Value};
 use serde_json::{json, Value as Json};
 
 use super::keys;
-use crate::app::drafts::SaveDraft;
+use crate::app::drafts::{Claim, SaveDraft};
 use crate::app::flow::{data_of, Flow, Got, Need, Next, Reply};
+use crate::app::sent::{self, Kept};
 use crate::app::App;
 use crate::features::chat::{block_shape, keep_block_words, split_bot_text, split_user_text, Block, BlockKind, NEEDS_PERSON};
 use crate::features::code::api::{
@@ -94,6 +95,7 @@ struct View {
     live: String,
     seq: f64,
     sent: f64,
+    taken: String,
     version: f64,
     link: String,
     delay_ms: f64,
@@ -141,6 +143,7 @@ impl View {
             live: String::new(),
             seq: 0.0,
             sent: 0.0,
+            taken: String::new(),
             version: if route == "new" { 1.0 } else { 0.0 },
             link: String::new(),
             delay_ms: 0.0,
@@ -201,6 +204,7 @@ impl View {
                 .collect(),
             seq: self.seq,
             sent: self.sent,
+            taken: self.taken.clone(),
             version: self.version,
             link: self.link.clone(),
             delay_ms: self.delay_ms,
@@ -230,6 +234,10 @@ struct Slot {
     pending_key_source: String,
     pending_attachments: Vec<String>,
     accepted: bool,
+    kept: Option<Kept>,
+    recalled: bool,
+    forget: bool,
+    unsure: bool,
     unstarted_line: Option<String>,
     resume: bool,
     cancel: bool,
@@ -255,6 +263,10 @@ impl Slot {
             pending_key_source: String::new(),
             pending_attachments: Vec::new(),
             accepted: false,
+            kept: None,
+            recalled: false,
+            forget: false,
+            unsure: false,
             unstarted_line: None,
             resume: false,
             cancel: false,
@@ -462,7 +474,8 @@ fn model_rejected_outcome(outcome: &exact_runner::Outcome) -> bool {
 }
 
 fn accept(slot: &mut Slot) {
-    if !slot.accepted {
+    if !slot.accepted && !slot.unsure {
+        slot.forget = slot.kept.is_some();
         if !slot.pending_key_source.is_empty() {
             slot.view.key_source = slot.pending_key_source.clone();
         }
@@ -736,6 +749,10 @@ fn apply_saved(language: &str, now: f64, zone: Zone, view: &mut View, messages: 
             view.error_key_source = event.error_key_source.clone();
             view.error = refusal_text(language, &event.error_reason, &event.error_limit, event.error_opens_at.as_deref(), now, zone);
         }
+        if event.kind == "error" && event.error_code == "RUN_LOST" {
+            view.error_code = event.error_code.clone();
+            view.error = event.error_message.clone();
+        }
         let own = view.key_source == "OWN_KEY";
         if let Some(text) = (event.kind == "error")
             .then(|| keys::refusal_text(language, &event.error_code, &event.error_company, &view.model, own))
@@ -879,6 +896,7 @@ fn apply_frame(language: &str, now: f64, zone: Zone, view: &mut View, frame: Fra
             } else {
                 message
             };
+            view.note.clear();
             view.link.clear();
             true
         }
@@ -947,6 +965,22 @@ enum Step {
     Actions(AfterActions),
     Cancelling,
     Streaming,
+    Keep(Keep, After),
+    Recall(Box<Got>),
+}
+
+enum Keep {
+    Claim(Claim),
+    Read,
+    Dir(Box<Got>),
+    Write,
+}
+
+enum After {
+    Create(String, Json),
+    Message(String, Json, Option<String>),
+    Created(bool, String),
+    Done,
 }
 
 pub struct Thread {
@@ -989,6 +1023,43 @@ impl Thread {
         Next::Need(Need::Token(false))
     }
 
+    fn key_create(&self, app: &mut App, store: &Store, now: f64, text: &str, body: &Json, filed: Option<Kept>) {
+        let held = app.code().slot(&self.route).kept.clone().filter(|kept| kept.body.is_some()).or(filed);
+        let next = Kept::create(app, store, now, held.as_ref(), text, body);
+        let slot = app.code().slot(&self.route);
+        slot.unsure = held.is_some_and(|held| held.key == next.key && held.raw.is_none() && next.text != text);
+        slot.kept = Some(next);
+    }
+
+    fn keep(&mut self, app: &mut App, after: After) -> Next {
+        if app.user_id.is_empty() {
+            return self.kept_then(app, after);
+        }
+        let (claim, need) = Claim::new(&app.user_id);
+        self.at = Step::Keep(Keep::Claim(claim), after);
+        Next::Need(need)
+    }
+
+    fn kept_then(&mut self, app: &mut App, after: After) -> Next {
+        match after {
+            After::Create(_, body) => {
+                let key = app.code().slot(&self.route).kept.as_ref().map(|kept| kept.key.clone()).unwrap_or_default();
+                self.at = Step::Creating;
+                post_create(body, &key)
+            }
+            After::Message(id, body, token) => self.open_stream(message_stream(app, &id, &body, token.as_deref())),
+            After::Created(cancel, session_id) => {
+                self.adopt_session_route(app);
+                if cancel {
+                    self.at = Step::Cancelling;
+                    return post_cancel(&session_id);
+                }
+                self.token(Then::Follow)
+            }
+            After::Done => self.done(app),
+        }
+    }
+
     fn open_stream(&mut self, request: exact_runner::Request) -> Next {
         self.at = Step::Streaming;
         Next::Need(Need::Stream(request))
@@ -1000,6 +1071,7 @@ impl Thread {
         let id = slot.view.id.clone();
         slot.resume = false;
         slot.reload = false;
+        slot.terminal = false;
         slot.view.link.clear();
         slot.view.running = true;
         if id.is_empty() {
@@ -1011,7 +1083,7 @@ impl Thread {
         self.open_stream(active_stream(app, &id, seq_n, token))
     }
 
-    fn begin_send(&mut self, app: &mut App, store: &Store, token: Option<&str>, text: String) -> Next {
+    fn begin_send(&mut self, app: &mut App, store: &Store, now: f64, token: Option<&str>, text: String) -> Next {
         self.following = false;
         let default_title = app_text(app, "code.session.new", &[]);
         let slot = app.code().slot(&self.route);
@@ -1042,13 +1114,23 @@ impl Thread {
         if slot.view.id.is_empty() {
             let body = with_attachments(with_model(json!({ "title": title_of(&text), "text": text }), &model), &attachments);
             let body = with_key_source(body, &key_source);
-            self.at = Step::Creating;
-            return post_create(body);
+            if app.user_id.is_empty() {
+                self.key_create(app, store, now, &text, &body, None);
+            }
+            return self.keep(app, After::Create(text, body));
         }
         let id = slot.view.id.clone();
         let body = with_key_source(with_attachments(with_model(json!({ "text": text }), &model), &attachments), &key_source);
+        let known = slot
+            .view
+            .lines
+            .iter()
+            .filter(|line| !line.id.starts_with("local-"))
+            .map(|line| line.id.clone())
+            .collect();
+        slot.kept = Some(Kept::message(now, &text, known));
         let _ = store;
-        self.open_stream(message_stream(app, &id, &body, token))
+        self.keep(app, After::Message(id, body, token.map(str::to_string)))
     }
 
     fn retry(&mut self, app: &mut App, now: f64, reload: bool) -> Next {
@@ -1075,6 +1157,7 @@ impl Thread {
             slot.gone_once = false;
             slot.view.running = false;
             slot.view.link.clear();
+            slot.view.note.clear();
             slot.view.error_code = STREAM_LOST_CODE.into();
             slot.view.error = catalog_text(&slot.view.language, STREAM_LOST, &[]);
             slot.view.bump();
@@ -1162,6 +1245,16 @@ impl Thread {
 
 impl crate::app::flow::Flow for Thread {
     fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Next {
+        let next = self.advance(app, store, now, got);
+        if matches!(next, Next::Done(_)) && app.code().slot(&self.route).forget {
+            return self.keep(app, After::Done);
+        }
+        next
+    }
+}
+
+impl Thread {
+    fn advance(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Next {
         let route = self.route.clone();
         match (std::mem::replace(&mut self.at, Step::Start), got) {
             (Step::Start, _) => {
@@ -1185,8 +1278,49 @@ impl crate::app::flow::Flow for Thread {
                 let id = if slot.view.id.is_empty() { route } else { slot.view.id.clone() };
                 self.load(&id)
             }
+            (Step::Keep(Keep::Claim(mut claim), after), got) => match claim.step(&got) {
+                Some(need) => {
+                    self.at = Step::Keep(Keep::Claim(claim), after);
+                    Next::Need(need)
+                }
+                None => {
+                    self.at = Step::Keep(Keep::Read, after);
+                    Next::Need(sent::read(&app.user_id, sent::CODE))
+                }
+            },
+            (Step::Keep(Keep::Read, after), got) => {
+                if matches!(after, After::Create(..)) {
+                    let kept = sent::found(&got, &app.user_id, &route);
+                    if let After::Create(text, body) = &after {
+                        self.key_create(app, store, now, text, body, kept);
+                    }
+                }
+                self.at = Step::Keep(Keep::Dir(Box::new(got)), after);
+                Next::Need(sent::make_dir())
+            }
+            (Step::Keep(Keep::Dir(file), after), _) => {
+                let slot = app.code().slot(&route);
+                let kept = slot.kept.clone().filter(|_| !slot.forget);
+                if slot.forget {
+                    slot.forget = false;
+                    if !slot.unsure {
+                        slot.kept = None;
+                    }
+                }
+                self.at = Step::Keep(Keep::Write, after);
+                Next::Need(sent::write(&file, &app.user_id, &route, kept.as_ref()))
+            }
+            (Step::Keep(Keep::Write, after), _) => self.kept_then(app, after),
+            (Step::Recall(loaded), got) => {
+                let kept = sent::found(&got, &app.user_id, &route);
+                let slot = app.code().slot(&route);
+                slot.recalled = true;
+                slot.kept = slot.kept.take().or(kept);
+                self.at = Step::Loading;
+                self.advance(app, store, now, *loaded)
+            }
             (Step::Token(then), Got::Access(token)) => match then {
-                Then::Send(text) => self.begin_send(app, store, token.as_deref(), text),
+                Then::Send(text) => self.begin_send(app, store, now, token.as_deref(), text),
                 Then::Follow => self.follow(app, token.as_deref()),
             },
             (Step::Creating, Got::Api(result)) => match data_of(Got::Api(result)) {
@@ -1205,21 +1339,19 @@ impl crate::app::flow::Flow for Thread {
                             slot.view.used_own_key = used_own_key(&session);
                             slot.view.loaded = true;
                             accept(slot);
+                            slot.forget = slot.kept.is_some();
                             (slot.cancel, session.id.clone())
                         };
-                        self.adopt_session_route(app);
-                        if cancel {
-                            self.at = Step::Cancelling;
-                            return post_cancel(&session_id);
-                        }
-                        self.token(Then::Follow)
+                        self.keep(app, After::Created(cancel, session_id))
                     }
                     None => self.fail_send(app, "", app_text(app, SEND_FAILED, &[]), None),
                 },
                 Ok(None) => self.fail_send(app, "", app_text(app, SEND_FAILED, &[]), None),
                 Err(failure) => {
                     if surely_refused(failure.status) {
-                        mark_unstarted(app.code().slot(&route));
+                        let slot = app.code().slot(&route);
+                        mark_unstarted(slot);
+                        slot.forget = slot.kept.is_some();
                     }
                     if is_attachment_failure(&failure) || failure.status == 413 {
                         let (message, id) = send_failure(&app.language, &failure);
@@ -1236,6 +1368,10 @@ impl crate::app::flow::Flow for Thread {
                     }
                 }
             },
+            (Step::Loading, got @ Got::Api(Ok(_))) if !app.user_id.is_empty() && !app.code().slot(&route).recalled => {
+                self.at = Step::Recall(Box::new(got));
+                Next::Need(sent::read(&app.user_id, sent::CODE))
+            }
             (Step::Loading, Got::Api(result)) => match data_of(Got::Api(result.clone())) {
                 Ok(Some(body)) => {
                     let session = read_session(&body);
@@ -1254,6 +1390,19 @@ impl crate::app::flow::Flow for Thread {
                         slot.view.error_reason.clear();
                         slot.view.error_opens_at.clear();
                         slot.view.error_key_source.clear();
+                        if let Some(kept) = slot.kept.clone().filter(|kept| {
+                            kept.stored_in(
+                                messages
+                                    .iter()
+                                    .filter(|message| message.role == "user")
+                                    .map(|message| (message.id.as_str(), message.body.as_str())),
+                            )
+                        }) {
+                            slot.view.taken = kept.text;
+                            slot.unsure = false;
+                            accept(slot);
+                            slot.forget = true;
+                        }
                         apply_saved(&language, now, zone, &mut slot.view, messages, events);
                         slot.view.loaded = true;
                         slot.view.deleted = false;
@@ -1425,6 +1574,9 @@ impl crate::app::flow::Flow for Thread {
                     return self.done(app);
                 }
                 if let Some(failure) = outcome_failure(&outcome) {
+                    if !slot.accepted && surely_refused(failure.status) {
+                        slot.forget = slot.kept.is_some();
+                    }
                     if consent_refusal(&failure.code) && !slot.accepted {
                         let message = failure_text(&slot.view.language, &failure, SEND_FAILED);
                         return self.fail_send(app, &failure.code, message, failure.user_message.clone());
@@ -1588,6 +1740,8 @@ impl crate::app::flow::Flow for Send {
         slot.pending_key_source = self.key_source.clone();
         slot.pending_attachments = self.attachments.clone();
         slot.accepted = false;
+        slot.unsure = false;
+        slot.view.taken.clear();
         slot.view.error.clear();
         slot.view.error_code.clear();
         slot.view.error_attachment.clear();
@@ -2438,6 +2592,85 @@ mod tests {
         assert_eq!(view.lines[0].body, "허용되지 않은 주소라 막았어요");
         assert_eq!(view.lines[0].id, "network-blocked-3");
         assert!(view.note.is_empty());
+    }
+
+    const LOST_KO: &str = "서버가 작업을 놓쳤어요. 쓴 크레딧은 없어요.";
+    const LOST_EN: &str = "The server lost this run. No credits were used.";
+
+    fn lost_event(seq: f64, message: &str) -> EventWire {
+        EventWire {
+            seq,
+            kind: "error".into(),
+            error_code: "RUN_LOST".into(),
+            error_message: message.into(),
+            error_reason: "FREE".into(),
+            ..EventWire::default()
+        }
+    }
+
+    fn live(view: &mut View, data: serde_json::Value) {
+        let frame = frame_of("ko", &data.to_string()).unwrap();
+        apply_frame("ko", limit_now(), crate::shared::utils::time::KOREA, view, frame);
+    }
+
+    #[test]
+    fn a_live_lost_run_shows_the_servers_sentence_and_drops_the_progress_line() {
+        for message in [LOST_KO, LOST_EN] {
+            let mut view = View::fresh_in("ko", "s1");
+            live(&mut view, json!({ "type": "status", "phase": "plugins", "seq": 1 }));
+            assert!(!view.note.is_empty());
+            let files = json!([{ "path": "a.rs", "status": "modified", "added": 1, "removed": 0 }]);
+            let totals = json!({ "files": 1, "added": 1, "removed": 0 });
+            live(
+                &mut view,
+                json!({ "type": "publish_pending", "publishId": "p1", "seq": 2, "files": files, "totals": totals }),
+            );
+            live(
+                &mut view,
+                json!({ "type": "error", "code": "RUN_LOST", "message": message, "details": { "reason": "CHANGES" }, "seq": 3 }),
+            );
+            assert_eq!((view.error.as_str(), view.note.as_str()), (message, ""));
+            assert_eq!((view.status.as_str(), view.running), ("failed", false));
+            assert!(view.has_publish);
+        }
+    }
+
+    #[test]
+    fn a_saved_lost_run_shows_the_sentence_until_a_next_run_starts() {
+        for message in [LOST_KO, LOST_EN] {
+            let mut view = View::fresh_in("ko", "s1");
+            apply_saved(
+                "ko",
+                0.0,
+                crate::shared::utils::time::KOREA,
+                &mut view,
+                Vec::new(),
+                vec![lost_event(1.0, message)],
+            );
+            assert_eq!((view.error_code.as_str(), view.error.as_str()), ("RUN_LOST", message));
+
+            let next = EventWire {
+                seq: 2.0,
+                kind: "status".into(),
+                ..EventWire::default()
+            };
+            let mut view = View::fresh_in("ko", "s1");
+            apply_saved(
+                "ko",
+                0.0,
+                crate::shared::utils::time::KOREA,
+                &mut view,
+                Vec::new(),
+                vec![lost_event(1.0, message), next],
+            );
+            assert_eq!((view.error_code.as_str(), view.error.as_str()), ("", ""));
+        }
+    }
+
+    #[test]
+    fn a_saved_cancelled_run_with_reason_lost_shows_no_error() {
+        let view = reopened(&[("user", "q1")], &[("cancelled", "")]);
+        assert_eq!(view.error, "");
     }
 
     #[test]

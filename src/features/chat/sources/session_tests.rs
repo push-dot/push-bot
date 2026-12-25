@@ -550,8 +550,14 @@ pub fn refreshing(count: Rc<RefCell<u32>>, rest: impl Fn(&Request) -> Outcome + 
 #[test]
 fn a_401_renews_the_session_before_reattaching_and_a_204_rereads_the_transcript() {
     let refreshed = Rc::new(RefCell::new(0));
-    let mut w = world(refreshing(refreshed.clone(), |_| {
-        page(vec![turn("t1", "안녕", "끝났어요", 1.0)], None, Json::Null)
+    let reads = RefCell::new(0);
+    let mut w = world(refreshing(refreshed.clone(), move |_| {
+        *reads.borrow_mut() += 1;
+        let mut turns = vec![turn("t1", "안녕", "끝났어요", 1.0)];
+        if *reads.borrow() > 1 {
+            turns.insert(0, turn("t2", "계속", "이어서 했어요", 2.0));
+        }
+        page(turns, None, Json::Null)
     }));
     thread(&mut w, "b1", 0.0);
     send(&mut w, "b1", "계속");
@@ -564,7 +570,7 @@ fn a_401_renews_the_session_before_reattaching_and_a_204_rereads_the_transcript(
     assert_eq!(header(streams(&w)[1], "Authorization").as_deref(), Some("Bearer new"));
     assert_eq!(push(&mut w, second, status(204)).link, "reload");
     let reread = thread(&mut w, "b1", 3.0);
-    assert_eq!(texts(&answered(&w, reread)), ["user:안녕", "bot:끝났어요"]);
+    assert_eq!(texts(&answered(&w, reread)), ["user:안녕", "bot:끝났어요", "user:계속", "bot:이어서 했어요"]);
 }
 
 #[test]
@@ -2908,7 +2914,12 @@ fn a_file_send_refused_before_acceptance_reads_nothing_more() {
 
 #[test]
 fn a_follow_stream_404_reloads_the_finished_answer_once() {
-    let mut w = world(|_| page(vec![turn("t2", "계속", "끝났어요", 2.0)], None, Json::Null));
+    let reads = RefCell::new(0);
+    let mut w = world(move |_| {
+        *reads.borrow_mut() += 1;
+        let saved = *reads.borrow() > 1;
+        page(if saved { vec![turn("job-1", "계속", "끝났어요", 2.0)] } else { vec![] }, None, Json::Null)
+    });
     thread(&mut w, "b1", 0.0);
     send(&mut w, "b1", "계속");
     let id = thread(&mut w, "b1", 1.0);
@@ -3175,6 +3186,7 @@ const NEW_BODY: &str = "app:/tmp/picked/upload-2.multipart";
 struct ScanLog {
     ops: Vec<Json>,
     uploads: Vec<Option<String>>,
+    keys: Vec<Option<String>>,
     second_text: Option<&'static str>,
     held: Option<&'static str>,
 }
@@ -3192,6 +3204,8 @@ fn scan_send(upload_statuses: &'static [u16]) -> (World, Rc<RefCell<ScanLog>>, u
         if r.url.contains("/sources") {
             let mut log = seen.borrow_mut();
             log.uploads.push(r.body_from.clone());
+            log.keys
+                .push(r.headers.iter().find(|(name, _)| name == "Idempotency-Key").map(|(_, value)| value.clone()));
             match upload_statuses.get(log.uploads.len() - 1) {
                 Some(status) => reply(*status, json!({"error": {"code": "INTERNAL", "message": "down"}})),
                 None => reply(201, json!({"data": {"id": "s1", "fileName": "scan.txt"}})),
@@ -3265,6 +3279,19 @@ fn a_body_file_gone_at_retry_is_read_again_once_and_the_message_goes_out_once() 
     assert_eq!(log.uploads, [Some(BODY.to_string()), Some(NEW_BODY.to_string())]);
     assert_eq!((log.count("pdfText"), log.count("readScan"), log.count("writeUpload")), (2, 2, 2));
     assert_eq!(streams(&w).len(), 1);
+}
+
+#[test]
+fn a_scan_read_again_uploads_with_a_new_key_and_keeps_it_for_the_next_try() {
+    let (mut w, log, _) = scan_send(&[503, 503]);
+    w.stored.remove(BODY);
+    resend(&mut w);
+    w.stored.insert(NEW_BODY.into(), b"body".to_vec());
+    resend(&mut w);
+    let keys = log.borrow().keys.clone();
+    assert_eq!(keys.len(), 3, "{keys:?}");
+    assert_ne!(keys[0], keys[1]);
+    assert_eq!(keys[1], keys[2]);
 }
 
 #[test]
@@ -3897,4 +3924,554 @@ fn a_send_lost_before_any_answer_shows_the_failed_message_alone() {
     let v = push(&mut w, id, cut());
     assert_eq!(texts(&v), ["failed:네"]);
     assert!(v.rows[0].retryable);
+}
+
+type Server = Rc<RefCell<(Vec<Json>, bool)>>;
+
+fn server() -> (Server, World) {
+    let server: Server = Rc::new(RefCell::new((vec![], false)));
+    let seen = server.clone();
+    let mut w = world(move |r| {
+        let (turns, down) = seen.borrow().clone();
+        if r.method == "DELETE" {
+            reply(200, json!({ "data": {} }))
+        } else if down && r.url.contains("/transcript") {
+            status(500)
+        } else {
+            page(turns, None, Json::Null)
+        }
+    });
+    thread(&mut w, "b1", 0.0);
+    (server, w)
+}
+
+fn cut_after_the_answer_began(w: &mut World, text: &str, turn: &str, step: f64) -> shapes::ChatView {
+    send(w, "b1", text);
+    let id = thread(w, "b1", step);
+    push(w, id, frame(json!({ "type": "token", "text": "반쯤" }), 1.0, turn));
+    push(w, id, cut());
+    let resumed = thread(w, "b1", step + 0.1);
+    push(w, resumed, status(204));
+    let reread = thread(w, "b1", step + 0.2);
+    answered(w, reread)
+}
+
+#[test]
+fn a_sent_text_the_server_never_saved_stays_as_a_failed_row_and_the_partial_answer_goes() {
+    let (_, mut w) = server();
+    let v = cut_after_the_answer_began(&mut w, "안녕", "job-1", 1.0);
+    assert_eq!(texts(&v), ["failed:안녕"]);
+    assert!(v.rows[0].retryable);
+    let key = header(streams(&w)[0], "Idempotency-Key").unwrap();
+    let _: shapes::ChatView = ask(&mut w, "chatResend", &[s("b1")]);
+    thread(&mut w, "b1", 2.0);
+    let last = *streams(&w).last().unwrap();
+    assert_eq!((last.method.as_str(), header(last, "Idempotency-Key")), ("POST", Some(key)));
+}
+
+#[test]
+fn a_turn_the_server_holds_shows_once() {
+    let (server, mut w) = server();
+    server.borrow_mut().0 = vec![turn("job-1", "안녕", "답", 1.0)];
+    let v = cut_after_the_answer_began(&mut w, "안녕", "job-1", 1.0);
+    assert_eq!(texts(&v).iter().filter(|row| row.ends_with(":안녕")).count(), 1, "{:?}", texts(&v));
+    assert!(!v.rows.iter().any(|r| r.kind == "failed"));
+}
+
+#[test]
+fn a_finished_turn_or_a_cleared_chat_does_not_come_back_as_unsent() {
+    let (_, mut w) = server();
+    send(&mut w, "b1", "끝난 말");
+    let id = thread(&mut w, "b1", 1.0);
+    push(&mut w, id, token("답", 1.0));
+    push(&mut w, id, done_frame(2.0));
+    let reopened = thread(&mut w, "b1", 0.0);
+    assert!(!answered(&w, reopened).rows.iter().any(|r| r.kind == "failed"));
+
+    let (server, mut w) = server();
+    server.borrow_mut().1 = true;
+    cut_after_the_answer_began(&mut w, "지운 말", "job-2", 1.0);
+    let _: shapes::ChatView = ask(&mut w, "chatClear", &[s("b1")]);
+    server.borrow_mut().1 = false;
+    let reopened = thread(&mut w, "b1", 0.0);
+    assert!(answered(&w, reopened).rows.is_empty());
+}
+
+#[test]
+fn a_failed_read_after_the_cut_keeps_the_row_and_the_next_read_decides() {
+    let (server, mut w) = server();
+    server.borrow_mut().1 = true;
+    let v = cut_after_the_answer_began(&mut w, "안녕", "job-1", 1.0);
+    assert!(texts(&v).contains(&"user:안녕".to_string()), "{:?}", texts(&v));
+    server.borrow_mut().1 = false;
+    let reopened = thread(&mut w, "b1", 0.0);
+    assert_eq!(texts(&answered(&w, reopened)), ["failed:안녕"]);
+}
+
+#[test]
+fn two_unsaved_sends_stay_in_their_order() {
+    let (_, mut w) = server();
+    cut_after_the_answer_began(&mut w, "첫째", "job-1", 1.0);
+    let v = cut_after_the_answer_began(&mut w, "둘째", "job-2", 2.0);
+    assert_eq!(texts(&v), ["failed:첫째", "failed:둘째"]);
+}
+
+#[test]
+fn a_turn_still_running_on_the_server_is_not_an_unsent_row() {
+    let reads = Rc::new(RefCell::new(0));
+    let counted = reads.clone();
+    let mut w = world(move |r| {
+        if r.url.contains("/transcript") {
+            *counted.borrow_mut() += 1;
+        }
+        let live = if *counted.borrow() > 1 {
+            json!({ "turnId": "job-1", "lastSeq": 1 })
+        } else {
+            Json::Null
+        };
+        page(vec![], None, live)
+    });
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "안녕");
+    let id = thread(&mut w, "b1", 1.0);
+    push(&mut w, id, token("반쯤", 1.0));
+    push(&mut w, id, cut());
+    let resumed = thread(&mut w, "b1", 1.1);
+    push(&mut w, resumed, status(204));
+    thread(&mut w, "b1", 1.2);
+    assert_eq!(*reads.borrow(), 2);
+    let v = w.app.chat().sessions.of("b1").view("ko", w.now, "");
+    assert!(!v.rows.iter().any(|r| r.kind == "failed"), "{:?}", texts(&v));
+}
+
+fn upload_keys(w: &World) -> Vec<String> {
+    w.calls
+        .iter()
+        .filter(|c| c.path.contains("/sources"))
+        .filter_map(|c| header(c, "Idempotency-Key"))
+        .collect()
+}
+
+#[test]
+fn a_second_try_of_a_message_with_a_file_uploads_it_with_the_same_key_and_another_file_gets_a_new_one() {
+    let mut w = world(|r| if r.url.contains("/sources") { cut() } else { empty() });
+    thread(&mut w, "b1", 0.0);
+    stage_file(&mut w, "b1");
+    send(&mut w, "b1", "검토해 줘");
+    thread(&mut w, "b1", 1.0);
+    let _: shapes::ChatView = ask(&mut w, "chatResend", &[s("b1")]);
+    thread(&mut w, "b1", 2.0);
+    stage_file(&mut w, "b1");
+    send(&mut w, "b1", "다른 파일");
+    thread(&mut w, "b1", 3.0);
+    let keys = upload_keys(&w);
+    assert_eq!(keys.len(), 3, "{keys:?}");
+    assert_eq!(keys[0], keys[1]);
+    assert_ne!(keys[2], keys[0]);
+}
+
+fn kept_world(turns: Vec<Json>, stored: std::collections::BTreeMap<String, Vec<u8>>) -> World {
+    let mut w = world(move |r| {
+        if r.url.contains("/sources") {
+            cut()
+        } else {
+            page(turns.clone(), None, Json::Null)
+        }
+    });
+    w.app.user_id = "u1".into();
+    w.stored = stored;
+    w.now = 1_797_916_800_000.0;
+    thread(&mut w, "b1", 0.0);
+    w
+}
+
+fn signed_in_as(w: &mut World, user_id: &str) {
+    let present = crate::shared::infra::secret::Sessions::load(&w.store).expect("signed in");
+    let session = crate::shared::api::session::Session {
+        user_id: user_id.into(),
+        ..present
+    };
+    w.app.auth.sessions.save(&mut w.store, &session).unwrap();
+}
+
+fn started_again(user_id: &str, stored: std::collections::BTreeMap<String, Vec<u8>>) -> World {
+    let mut w = world(|_| empty());
+    w.stored = stored;
+    w.now = 1_797_916_800_000.0;
+    signed_in_as(&mut w, user_id);
+    w.app.take_user(&w.store);
+    w
+}
+
+#[test]
+fn an_app_started_again_knows_its_account_from_the_session_and_shows_its_rows() {
+    let stored = closed_before_an_answer("보낸 글").stored.clone();
+    let mut mine = started_again("u1", stored.clone());
+    thread(&mut mine, "b1", 0.0);
+    assert_eq!(rows_now(&mut mine).len(), 1);
+
+    let mut other = started_again("u2", stored.clone());
+    thread(&mut other, "b1", 0.0);
+    assert!(rows_now(&mut other).is_empty());
+    assert!(!chat_file(&other).contains("보낸 글"));
+
+    let mut unknown = started_again("", stored);
+    thread(&mut unknown, "b1", 0.0);
+    assert!(rows_now(&mut unknown).is_empty());
+    assert!(chat_file(&unknown).contains("보낸 글"));
+    let session = crate::shared::api::session::Session {
+        access_token: "new".into(),
+        refresh_token: "r2".into(),
+        access_expires_at: unknown.now + 600_000.0,
+        user_id: "u1".into(),
+    };
+    unknown.app.auth.sessions.renew(&mut unknown.store, session.clone()).unwrap();
+    unknown
+        .app
+        .auth
+        .sessions
+        .renew(
+            &mut unknown.store,
+            crate::shared::api::session::Session {
+                user_id: String::new(),
+                ..session
+            },
+        )
+        .unwrap();
+    unknown.app.take_user(&unknown.store);
+    assert_eq!(unknown.app.user_id, "u1");
+    thread(&mut unknown, "b1", 0.0);
+    assert_eq!(rows_now(&mut unknown).len(), 1);
+}
+
+fn closed_before_an_answer(text: &str) -> World {
+    let mut w = kept_world(vec![], Default::default());
+    send(&mut w, "b1", text);
+    thread(&mut w, "b1", 1.0);
+    w
+}
+
+fn rows_now(w: &mut World) -> Vec<String> {
+    texts(&{
+        let now = w.now;
+        w.app.chat().sessions.of("b1").view("ko", now, "")
+    })
+}
+
+fn chat_file(w: &World) -> String {
+    String::from_utf8(w.stored.get("app:/data/drafts/u1.chat.json").cloned().unwrap_or_default()).unwrap()
+}
+
+#[test]
+fn a_sent_text_is_on_the_phone_before_the_post_and_comes_back_after_a_close_with_its_key() {
+    let w = closed_before_an_answer("안녕");
+    let key = header(streams(&w)[0], "Idempotency-Key").unwrap();
+    assert!(chat_file(&w).contains("안녕"));
+    let mut again = kept_world(vec![], w.stored.clone());
+    assert_eq!(rows_now(&mut again), ["failed:안녕"]);
+    assert!(streams(&again).is_empty(), "nothing is sent by itself");
+    let _: shapes::ChatView = ask(&mut again, "chatResend", &[s("b1")]);
+    thread(&mut again, "b1", 2.0);
+    assert_eq!(header(streams(&again)[0], "Idempotency-Key"), Some(key));
+}
+
+#[test]
+fn a_text_the_server_saved_is_not_restored_and_one_turn_settles_one_of_two_equal_texts() {
+    let mut w = closed_before_an_answer("네");
+    send(&mut w, "b1", "네");
+    thread(&mut w, "b1", 2.0);
+    let mut one = kept_world(vec![turn("t1", "네", "답", 1.0)], w.stored.clone());
+    assert_eq!(rows_now(&mut one).iter().filter(|row| *row == "failed:네").count(), 1);
+    let w = closed_before_an_answer("안녕");
+    let mut saved = kept_world(vec![turn("t2", "안녕", "답", 1.0)], w.stored.clone());
+    assert_eq!(rows_now(&mut saved), ["user:안녕", "bot:답"]);
+    assert!(!chat_file(&saved).contains("안녕"), "{}", chat_file(&saved));
+}
+
+#[test]
+fn texts_closed_while_held_or_while_a_file_uploads_are_on_the_phone() {
+    let mut w = kept_world(vec![], Default::default());
+    send(&mut w, "b1", "첫째");
+    send(&mut w, "b1", "둘째");
+    assert!(chat_file(&w).contains("첫째") && chat_file(&w).contains("둘째"), "{}", chat_file(&w));
+    let mut w = kept_world(vec![], Default::default());
+    stage_file(&mut w, "b1");
+    send(&mut w, "b1", "파일 글");
+    assert!(chat_file(&w).contains("파일 글"), "{}", chat_file(&w));
+    thread(&mut w, "b1", 1.0);
+    assert!(chat_file(&w).contains("파일 글"), "{}", chat_file(&w));
+}
+
+#[test]
+fn a_resident_number_is_only_written_masked_and_goes_again_masked_with_the_same_key() {
+    let w = closed_before_an_answer("번호 900101-1234567");
+    assert!(
+        chat_file(&w).contains("900101-1******") && !chat_file(&w).contains("1234567"),
+        "{}",
+        chat_file(&w)
+    );
+    let key = header(streams(&w)[0], "Idempotency-Key").unwrap();
+    let mut again = kept_world(vec![], w.stored.clone());
+    let _: shapes::ChatView = ask(&mut again, "chatResend", &[s("b1")]);
+    thread(&mut again, "b1", 2.0);
+    assert_eq!(streams(&again)[0].body, json!({ "text": "번호 900101-1******" }));
+    assert_eq!(header(streams(&again)[0], "Idempotency-Key"), Some(key));
+}
+
+#[test]
+fn a_restored_row_answered_409_keeps_its_key_and_is_not_sent_again_by_itself() {
+    let w = closed_before_an_answer("안녕");
+    let key = header(streams(&w)[0], "Idempotency-Key").unwrap();
+    let mut again = kept_world(vec![], w.stored.clone());
+    for step in [2.0, 3.0] {
+        let _: shapes::ChatView = ask(&mut again, "chatResend", &[s("b1")]);
+        let id = thread(&mut again, "b1", step);
+        let sent = streams(&again).len();
+        push(
+            &mut again,
+            id,
+            reply(409, json!({ "error": { "code": "IDEMPOTENCY_CONFLICT", "message": "conflict" } })),
+        );
+        assert_eq!(streams(&again).len(), sent);
+    }
+    let keys: Vec<_> = streams(&again).iter().map(|call| header(call, "Idempotency-Key")).collect();
+    assert_eq!(keys, [Some(key.clone()), Some(key)]);
+}
+
+#[test]
+fn another_account_gets_nothing_back_and_a_broken_file_stops_neither_a_send_nor_the_chat() {
+    let w = closed_before_an_answer("안녕");
+    let mut other = world(|_| empty());
+    other.app.user_id = "u2".into();
+    other.stored = w.stored.clone();
+    thread(&mut other, "b1", 0.0);
+    assert!(rows_now(&mut other).is_empty());
+    let mut stored = w.stored.clone();
+    stored.insert("app:/data/drafts/u1.chat.json".into(), b"not json".to_vec());
+    let mut broken = kept_world(vec![], stored);
+    assert!(rows_now(&mut broken).is_empty());
+    send(&mut broken, "b1", "그래도 가요");
+    thread(&mut broken, "b1", 1.0);
+    assert_eq!(streams(&broken).len(), 1);
+}
+
+#[test]
+fn a_first_read_before_the_account_is_known_deletes_no_kept_text() {
+    let w = closed_before_an_answer("안녕");
+    let mut again = world(|_| empty());
+    again.stored = w.stored.clone();
+    thread(&mut again, "b1", 0.0);
+    again.app.user_id = "u1".into();
+    thread(&mut again, "b1", 0.0);
+    assert_eq!(rows_now(&mut again), ["failed:안녕"]);
+    assert!(chat_file(&again).contains("안녕"), "{}", chat_file(&again));
+}
+
+fn as_user(user: &str, stored: std::collections::BTreeMap<String, Vec<u8>>) -> World {
+    let mut w = world(|_| empty());
+    w.app.user_id = user.into();
+    w.stored = stored;
+    thread(&mut w, "b1", 0.0);
+    w
+}
+
+#[test]
+fn another_account_removes_the_texts_and_its_own_survive_its_first_draft() {
+    let a = closed_before_an_answer("갑의 글");
+    let mut b = as_user("u2", a.stored.clone());
+    assert!(chat_file(&b).is_empty(), "{}", chat_file(&b));
+    send(&mut b, "b1", "을의 글");
+    b.run(crate::app::drafts::SaveDraft::new("s1", "초안"));
+    assert!(
+        b.stored
+            .get("app:/data/drafts/u2.chat.json")
+            .is_some_and(|file| String::from_utf8_lossy(file).contains("을의 글")),
+        "{:?}",
+        b.stored.keys()
+    );
+}
+
+fn with_uploads(stored: std::collections::BTreeMap<String, Vec<u8>>) -> World {
+    let mut w = world(|r| {
+        if r.url.contains("/sources") {
+            reply(201, json!({ "data": { "id": "s9" } }))
+        } else {
+            empty()
+        }
+    });
+    w.app.user_id = "u1".into();
+    w.stored = stored;
+    thread(&mut w, "b1", 0.0);
+    w
+}
+
+#[test]
+fn a_text_with_a_file_leaves_the_phone_when_accepted_or_cleared() {
+    let mut w = with_uploads(Default::default());
+    stage_file(&mut w, "b1");
+    send(&mut w, "b1", "파일 글");
+    let id = thread(&mut w, "b1", 1.0);
+    assert!(chat_file(&w).contains("파일 글"));
+    push(&mut w, id, token("답", 1.0));
+    push(&mut w, id, done_frame(2.0));
+    thread(&mut w, "b1", 2.0);
+    assert!(!chat_file(&w).contains("파일 글"), "accepted: {}", chat_file(&w));
+
+    let mut w = kept_world(vec![], Default::default());
+    stage_file(&mut w, "b1");
+    send(&mut w, "b1", "파일 글");
+    thread(&mut w, "b1", 1.0);
+    let mut again = kept_world(vec![], w.stored.clone());
+    assert!(chat_file(&again).contains("파일 글"));
+    let _: shapes::ChatView = ask(&mut again, "chatClear", &[s("b1")]);
+    assert!(!chat_file(&again).contains("파일 글"), "cleared: {}", chat_file(&again));
+}
+
+const DAY: f64 = 86_400_000.0;
+
+fn field(w: &mut World) -> String {
+    ask::<shapes::ChatDraft>(w, "chatDraft", &[s("b1")]).text
+}
+
+fn typed(w: &mut World, text: &str) {
+    let _: shapes::Done = ask(w, "chatSaveDraft", &[s("b1"), s(text)]);
+}
+
+fn closed_during_an_upload(texts: &[&str]) -> std::collections::BTreeMap<String, Vec<u8>> {
+    let mut w = kept_world(vec![], Default::default());
+    for (at, text) in texts.iter().enumerate() {
+        w.now += 1.0;
+        stage_file(&mut w, "b1");
+        send(&mut w, "b1", text);
+        thread(&mut w, "b1", at as f64 + 1.0);
+    }
+    w.stored.clone()
+}
+
+fn returned_now(w: &mut World) -> String {
+    let now = w.now;
+    w.app.chat().sessions.of("b1").view("ko", now, "").returned
+}
+
+#[test]
+fn the_field_is_saved_masked_and_comes_back_and_a_sent_one_does_not() {
+    let mut w = kept_world(vec![], Default::default());
+    typed(&mut w, "번호 900101-1234567");
+    assert!(!chat_file(&w).contains("1234567"), "{}", chat_file(&w));
+    let mut again = kept_world(vec![], w.stored.clone());
+    assert_eq!(field(&mut again), "번호 900101-1******");
+    let saved = chat_file(&again);
+    again.now += DAY;
+    assert_eq!(field(&mut again), "번호 900101-1******");
+    assert_eq!(chat_file(&again), saved);
+    send(&mut again, "b1", "번호 900101-1******");
+    typed(&mut again, "");
+    assert_eq!(field(&mut kept_world(vec![], again.stored.clone())), "");
+    typed(&mut again, "쓰다 지움");
+    typed(&mut again, "");
+    assert!(!chat_file(&again).contains("쓰다 지움"));
+}
+
+#[test]
+fn a_text_with_a_file_that_the_server_lacks_goes_to_the_empty_field_and_stays_there_after_a_close() {
+    let mut again = kept_world(vec![], closed_during_an_upload(&["파일 글"]));
+    assert_eq!(returned_now(&mut again), "파일 글");
+    assert!(rows_now(&mut again).is_empty());
+    assert!(
+        chat_file(&again).contains("chat:b1:draft") && !chat_file(&again).contains("\"files\":true"),
+        "{}",
+        chat_file(&again)
+    );
+    let mut third = kept_world(vec![], again.stored.clone());
+    assert_eq!((field(&mut third), returned_now(&mut third)), ("파일 글".into(), String::new()));
+}
+
+#[test]
+fn two_returned_texts_go_by_age_in_front_of_the_newer_draft() {
+    let stored = closed_during_an_upload(&["첫째", "둘째"]);
+    let mut again = world(|_| empty());
+    again.app.user_id = "u1".into();
+    again.now = 1_797_916_800_000.0;
+    again.stored = stored;
+    typed(&mut again, "새 초안");
+    thread(&mut again, "b1", 0.0);
+    assert_eq!(returned_now(&mut again), "첫째\n둘째");
+    assert!(chat_file(&again).contains("첫째\\n둘째\\n새 초안"), "{}", chat_file(&again));
+    let seq = {
+        let now = again.now;
+        again.app.chat().sessions.of("b1").view("ko", now, "").returned_seq
+    };
+    let _: shapes::DoneShapes = ask(&mut again, "chatReturnedSeen", &[s("b1"), n(seq), s("첫째\n둘째\n새 초안")]);
+    assert_eq!(field(&mut kept_world(vec![], again.stored.clone())), "첫째\n둘째\n새 초안");
+}
+
+#[test]
+fn a_text_the_server_saved_does_not_go_back_to_the_field_and_an_old_one_does() {
+    let mut saved = kept_world(vec![turn("t1", "파일 글", "답", 1.0)], closed_during_an_upload(&["파일 글"]));
+    assert_eq!(returned_now(&mut saved), "");
+    assert!(!chat_file(&saved).contains("파일 글"), "{}", chat_file(&saved));
+
+    let w = closed_before_an_answer("오래된 글");
+    let mut late = world(|_| empty());
+    late.app.user_id = "u1".into();
+    late.stored = w.stored.clone();
+    late.now = w.now + 30.0 * DAY;
+    thread(&mut late, "b1", 0.0);
+    assert_eq!(returned_now(&mut late), "오래된 글");
+    assert!(rows_now(&mut late).is_empty());
+}
+
+#[test]
+fn a_deleted_bot_or_account_leaves_no_text_and_an_expired_session_keeps_them() {
+    let mut w = closed_before_an_answer("보낸 글");
+    typed(&mut w, "초안 글");
+    let stored = w.stored.clone();
+
+    let mut bot = kept_world(vec![], stored.clone());
+    bot.spawn_boxed(crate::features::chat::forgetting(
+        "b1".into(),
+        crate::app::steps::Steps::new(vec![], |_, _, _, _| {
+            Ok(shapes::Reply {
+                ok: true,
+                code: String::new(),
+                title: String::new(),
+                body: String::new(),
+            }
+            .to_value())
+        }),
+    ));
+    bot.settle();
+    assert!(
+        !chat_file(&bot).contains("보낸 글") && !chat_file(&bot).contains("초안 글"),
+        "{}",
+        chat_file(&bot)
+    );
+
+    let mut account = kept_world(vec![], stored.clone());
+    assert_eq!(account.run(crate::features::auth::AccountDeleted::default()), Reply::SignedOut);
+    assert!(chat_file(&account).is_empty());
+
+    let mut expired = kept_world(vec![], stored);
+    expired.app.auth.sessions.clear(&mut expired.store).unwrap();
+    assert!(chat_file(&expired).contains("보낸 글"));
+}
+
+#[test]
+fn a_draft_asked_for_before_the_user_is_known_is_not_lost() {
+    let mut w = kept_world(vec![], Default::default());
+    typed(&mut w, "남은 글");
+    let mut cold = world(|_| empty());
+    cold.stored = w.stored.clone();
+    assert_eq!(field(&mut cold), "");
+    cold.app.user_id = "u1".into();
+    assert_eq!(field(&mut cold), "남은 글");
+    assert!(chat_file(&cold).contains("남은 글"), "{}", chat_file(&cold));
+}
+
+#[test]
+fn a_file_sent_without_text_returns_no_line_and_leaves_the_phone() {
+    let mut again = kept_world(vec![], closed_during_an_upload(&["", "파일 글", ""]));
+    assert_eq!(returned_now(&mut again), "파일 글");
+    let file = chat_file(&again);
+    assert!(file.contains("\"text\":\"파일 글\"") && file.matches("chat:b1:").count() == 1, "{file}");
 }

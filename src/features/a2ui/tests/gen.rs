@@ -424,7 +424,7 @@ fn interactions() -> Vec<(String, &'static str, Vec<String>)> {
                 s("tap \"a2ui-document-share\""),
                 s("expect text \"a2ui-preview-effect\" == \"share|00000000-0000-4000-8000-00000000d0c1||이력서_모아페이_백엔드.pdf|0\""),
                 s("tap \"a2ui-document-action-0\""),
-                s("expect text \"a2ui-preview-effect\" == \"send||모아페이에 바로 지원해 줘||0\""),
+                s("expect text \"a2ui-preview-effect\" == \"send||모아페이 공고 링크를 보여 줘. 직접 지원할게||0\""),
             ],
         ),
         (

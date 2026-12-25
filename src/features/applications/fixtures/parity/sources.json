@@ -139,7 +139,7 @@
             "solid": false,
             "label": "푸시 공고 1 지원함",
             "appUrl": "push://postings/p%201",
-            "webUrl": "https://push-fo-web.youngjoon568.workers.dev/postings/p%201"
+            "webUrl": "https://personal.push.devcyjoon.tech/postings/p%201"
           },
           {
             "id": "4",
@@ -159,7 +159,7 @@
         "hasMore": true,
         "updatedAt": "",
         "jobsAppUrl": "push://jobs",
-        "jobsWebUrl": "https://push-fo-web.youngjoon568.workers.dev/jobs"
+        "jobsWebUrl": "https://personal.push.devcyjoon.tech/jobs"
       },
       {
         "ok": true
@@ -178,7 +178,7 @@
             "solid": false,
             "label": "푸시 공고 1 지원함",
             "appUrl": "push://postings/p%201",
-            "webUrl": "https://push-fo-web.youngjoon568.workers.dev/postings/p%201"
+            "webUrl": "https://personal.push.devcyjoon.tech/postings/p%201"
           },
           {
             "id": "4",
@@ -204,14 +204,14 @@
             "solid": true,
             "label": "푸시 공고 3 합격",
             "appUrl": "push://postings/job-3",
-            "webUrl": "https://push-fo-web.youngjoon568.workers.dev/postings/job-3"
+            "webUrl": "https://personal.push.devcyjoon.tech/postings/job-3"
           }
         ],
         "total": 3,
         "hasMore": false,
         "updatedAt": "",
         "jobsAppUrl": "push://jobs",
-        "jobsWebUrl": "https://push-fo-web.youngjoon568.workers.dev/jobs"
+        "jobsWebUrl": "https://personal.push.devcyjoon.tech/jobs"
       },
       {
         "ok": true
@@ -230,7 +230,7 @@
             "solid": false,
             "label": "푸시 공고 1 지원함",
             "appUrl": "push://postings/p%201",
-            "webUrl": "https://push-fo-web.youngjoon568.workers.dev/postings/p%201"
+            "webUrl": "https://personal.push.devcyjoon.tech/postings/p%201"
           },
           {
             "id": "4",
@@ -256,14 +256,14 @@
             "solid": true,
             "label": "푸시 공고 3 합격",
             "appUrl": "push://postings/job-3",
-            "webUrl": "https://push-fo-web.youngjoon568.workers.dev/postings/job-3"
+            "webUrl": "https://personal.push.devcyjoon.tech/postings/job-3"
           }
         ],
         "total": 3,
         "hasMore": false,
         "updatedAt": "",
         "jobsAppUrl": "push://jobs",
-        "jobsWebUrl": "https://push-fo-web.youngjoon568.workers.dev/jobs"
+        "jobsWebUrl": "https://personal.push.devcyjoon.tech/jobs"
       }
     ]
   },

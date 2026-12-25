@@ -1,3 +1,5 @@
+use crate::app::sent::Kept;
+use crate::shared::utils::text::same_message_text;
 use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 
 use serde_json::{json, Value as Json};
@@ -24,6 +26,8 @@ pub struct Outgoing {
     pub scan: Option<crate::features::files::ScannedUpload>,
     pub chips: Option<Vec<String>>,
     pub key: String,
+    pub upload_key: String,
+    pub restored: bool,
     pub tapped_at: f64,
     pub known_turns: Option<HashSet<String>>,
 }
@@ -104,6 +108,9 @@ pub struct Session {
     pub sending_accept_at: f64,
     pub sending_tap_at: f64,
     pub accepted: HashSet<String>,
+    unseen: Vec<(Option<String>, FailedSend)>,
+    pub restored: bool,
+    pub own: Option<String>,
     pub send_diag: Option<SendDiag>,
     pub completed_diags: Vec<SendDiag>,
     pub retrying: bool,
@@ -156,6 +163,9 @@ impl Session {
             sending_accept_at: 0.0,
             sending_tap_at: 0.0,
             accepted: HashSet::new(),
+            unseen: vec![],
+            restored: false,
+            own: None,
             send_diag: None,
             completed_diags: vec![],
             retrying: false,
@@ -370,6 +380,7 @@ impl Session {
             .chain(self.consent.take())
             .chain(self.inflight.take())
             .chain(std::mem::take(&mut self.held))
+            .chain(std::mem::take(&mut self.unseen).into_iter().map(|(_, sent)| sent.body))
             .collect();
         for body in &bodies {
             self.orphan(Some(body));
@@ -424,7 +435,9 @@ impl Session {
         if self.sending_id == local {
             if let Some(body) = self.sending.take() {
                 self.unread_file_turn = body.file.is_some() || body.attachments.iter().any(|(kind, _)| kind == "file");
-                self.orphan(Some(&body));
+                if !self.unseen.iter().any(|(_, sent)| sent.id == local) {
+                    self.orphan(Some(&body));
+                }
             }
             self.sending_accept_at = 0.0;
             self.sending_retry = false;
@@ -440,6 +453,98 @@ impl Session {
             }
         }
         self.inflight = None;
+    }
+
+    fn accept_streamed(&mut self, local: &str, turn: Option<String>, now: f64) {
+        if let Some(body) = self.sending.clone().filter(|_| self.sending_id == local) {
+            self.unseen.push((
+                turn,
+                FailedSend {
+                    id: local.into(),
+                    body,
+                    key: self.sending_key.clone(),
+                    retryable: true,
+                    needs_consent: false,
+                    fresh_key: false,
+                    error_rows: vec![],
+                },
+            ));
+        }
+        self.accept_sending(local, now, Some(200));
+    }
+
+    fn settle_unseen(&mut self, held: impl Fn(Option<&str>) -> bool) {
+        let (gone, kept): (Vec<_>, Vec<_>) = std::mem::take(&mut self.unseen).into_iter().partition(|(turn, _)| held(turn.as_deref()));
+        self.unseen = kept;
+        for (_, sent) in gone {
+            self.orphan(Some(&sent.body));
+        }
+    }
+
+    fn fail_unseen(&mut self, turns: &[Turn], live: Option<&str>) {
+        self.settle_unseen(|turn| turn.is_some_and(|turn| live == Some(turn) || turns.iter().any(|read| read.id == turn)));
+        for (turn, sent) in std::mem::take(&mut self.unseen) {
+            if let Some(turn) = turn {
+                self.claimed_turns.remove(&turn);
+                self.stream_turns.remove(&turn);
+            }
+            self.accepted.remove(&sent.id);
+            self.failed_sends.push(sent);
+        }
+        self.failed_sends.sort_by_key(|failed| local_order(&failed.id));
+    }
+
+    pub fn unconfirmed(&self) -> Vec<(String, Kept)> {
+        let known: Vec<String> = self.known_turn_ids().into_iter().collect();
+        let waiting = self.held.iter().chain(&self.consent).chain(&self.pending).chain(&self.inflight);
+        let sending = self.sending.iter().map(|body| (&self.sending_key, body));
+        let failed = self
+            .failed_sends
+            .iter()
+            .chain(self.unseen.iter().map(|(_, sent)| sent))
+            .map(|sent| (&sent.key, &sent.body));
+        waiting
+            .map(|body| (&body.key, body))
+            .chain(sending)
+            .chain(failed)
+            .filter_map(|(key, body)| {
+                let key = if key.is_empty() { &body.key } else { key };
+                (!key.is_empty()).then(|| (key.clone(), kept_of(key, body, &known)))
+            })
+            .collect()
+    }
+
+    pub fn restore(&mut self, entries: Vec<Kept>, held: HashSet<String>) {
+        self.restored = true;
+        self.claimed_turns.extend(held);
+        for kept in entries {
+            if self.unconfirmed().iter().any(|(key, _)| *key == kept.key) {
+                continue;
+            }
+            self.sent += 1;
+            let id = format!("local-{}", self.sent);
+            self.failed_sends.push(FailedSend {
+                id,
+                key: kept.key.clone(),
+                body: Outgoing {
+                    text: kept.text,
+                    attachments: vec![],
+                    intent: kept.body.as_ref().and_then(|body| body.get("intent")?.as_str().map(str::to_string)),
+                    file: None,
+                    scan: None,
+                    chips: None,
+                    key: kept.key,
+                    upload_key: String::new(),
+                    restored: true,
+                    tapped_at: kept.at,
+                    known_turns: Some(kept.known.into_iter().collect()),
+                },
+                retryable: true,
+                needs_consent: false,
+                fresh_key: false,
+                error_rows: vec![],
+            });
+        }
     }
 
     fn error_ids(&self) -> impl Iterator<Item = &str> {
@@ -519,7 +624,7 @@ impl Session {
         if self.sending_id == id && self.sending.is_some() {
             self.fail_sending(now, status, error, false);
             if let Some(failed) = self.failed_sends.iter_mut().find(|failed| failed.id == id) {
-                failed.fresh_key = fresh_key;
+                failed.fresh_key = fresh_key && !failed.body.restored;
             }
             return;
         }
@@ -667,6 +772,7 @@ impl Session {
         let previous = self.state.liveness.clone();
         let previous_reread = self.state.liveness.reread_ms;
         let old_items = std::mem::take(&mut self.state.items);
+        self.fail_unseen(&turns, live.map(|live| live.turn_id.as_str()));
         let mut used = self.claimed_turns.clone();
         let mut candidates: Vec<(String, Outgoing)> = self.failed_sends.iter().map(|failed| (failed.id.clone(), failed.body.clone())).collect();
         if let Some(body) = &self.sending {
@@ -801,6 +907,9 @@ impl Session {
             return;
         }
         if let ChatAction::Frame(event) = &action {
+            if matches!(event.frame, Frame::Done { .. }) {
+                self.settle_unseen(|turn| turn == event.turn.as_deref());
+            }
             if let Some(seq) = event.seq {
                 self.seen = self.seen.max(seq);
             }
@@ -845,7 +954,7 @@ impl Session {
                 text,
                 masked,
             });
-            self.accept_sending(local, now, Some(200));
+            self.accept_streamed(local, turn.clone(), now);
             if let Some(turn) = turn {
                 self.stream_turns.insert(turn.clone());
                 self.claimed_turns.insert(turn);
@@ -861,7 +970,7 @@ impl Session {
             let mine = self.sending_id == local && self.sending.is_some();
             let keepalive = matches!(&event.frame, Frame::Notice { text } if text.is_empty());
             if mine && !keepalive && event.turn.is_some() {
-                self.accept_sending(local, now, Some(200));
+                self.accept_streamed(local, event.turn.clone(), now);
                 if let Some(turn) = &event.turn {
                     self.claimed_turns.insert(turn.clone());
                 }
@@ -951,12 +1060,40 @@ impl Sessions {
             .or_else(|| self.by_bot.values_mut().find_map(|s| s.orphans.pop_first()))
     }
 
+    pub fn give_text(&mut self, bot: &str, text: String) {
+        self.notices += 1;
+        let seq = self.notices as f64;
+        let s = self.of(bot);
+        s.returned.push((seq, text));
+        s.version += 1.0;
+    }
+
+    pub fn forget(&mut self, bot: &str) {
+        self.cleared(bot).own = Some(String::new());
+    }
+
+    pub fn each(&mut self) -> impl Iterator<Item = (&String, &mut Session)> {
+        self.by_bot.iter_mut()
+    }
+
+    pub fn restored(&self, bot: &str) -> bool {
+        self.by_bot.get(bot).is_some_and(|s| s.restored)
+    }
+
+    pub fn unconfirmed(&self) -> Vec<(String, String, Kept)> {
+        self.by_bot
+            .iter()
+            .flat_map(|(bot, session)| session.unconfirmed().into_iter().map(|(key, kept)| (bot.clone(), key, kept)))
+            .collect()
+    }
+
     pub fn is(&self, bot: &str, epoch: u64) -> bool {
         self.by_bot.get(bot).is_some_and(|s| s.epoch == epoch)
     }
 
     pub fn cleared(&mut self, bot: &str) -> &mut Session {
         let version = self.of(bot).version;
+        let own = self.of(bot).own.take();
         if let Some(old) = self.by_bot.remove(bot) {
             self.orphans.extend(old.into_orphans());
         }
@@ -964,9 +1101,28 @@ impl Sessions {
         let mut s = Session::fresh(self.epochs, &self.language);
         s.version = version + 1.0;
         s.loaded = true;
+        s.restored = true;
+        s.own = own;
         self.by_bot.insert(bot.into(), s);
         self.of(bot)
     }
+}
+
+fn kept_of(key: &str, body: &Outgoing, known: &[String]) -> Kept {
+    let mut kept = Kept::message(
+        body.tapped_at,
+        &body.text,
+        body.known_turns
+            .as_ref()
+            .map_or_else(|| known.to_vec(), |turns| turns.iter().cloned().collect()),
+    );
+    kept.known.sort();
+    kept.raw = None;
+    kept.key = key.into();
+    kept.body = body.intent.as_ref().map(|intent| json!({ "intent": intent }));
+    kept.at = body.tapped_at;
+    kept.files = body.file.is_some() || !body.attachments.is_empty();
+    kept
 }
 
 fn local_order(id: &str) -> u64 {
@@ -980,10 +1136,6 @@ fn local_item(id: &str, body: &Outgoing) -> ChatItem {
         chips: body.chips.clone().filter(|chips| !chips.is_empty()),
         attachments: vec![],
     }
-}
-
-fn same_message_text(stored: &str, sent: &str) -> bool {
-    stored == sent || (stored.chars().count() == sent.chars().count() && stored.chars().zip(sent.chars()).all(|(stored, sent)| stored == '*' || stored == sent))
 }
 
 pub(crate) fn claim_turn<'a>(turns: &'a [Turn], body: &Outgoing, used: &mut HashSet<String>) -> Option<&'a Turn> {

@@ -2,6 +2,7 @@ pub const MICRO_CREDITS_PER_CREDIT: f64 = 6000.0;
 pub const PERCENT_MAX: f64 = 100.0;
 pub const TENURE_MAX: f64 = 20.0;
 pub const SKILLS_MAX: usize = 50;
+pub const CAREERS_MAX: usize = 30;
 pub const SKILL_LENGTH_MAX: usize = 40;
 pub const INVITE_LIMIT: usize = 2;
 pub const MINUTES_PER_HOUR: f64 = 60.0;

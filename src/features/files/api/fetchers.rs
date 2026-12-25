@@ -1,3 +1,4 @@
+use crate::shared::infra::constants::IDEMPOTENCY_KEY_HEADER;
 use unicode_normalization::UnicodeNormalization;
 
 use crate::app::flow::{api, Need, Next};
@@ -31,6 +32,15 @@ pub fn device_upload_need(content_type: &str, path: &str) -> Need {
             ..Options::default()
         },
     )
+}
+
+pub fn keyed(mut need: Need, key: &str) -> Need {
+    if let Need::Api(_, _, options) = &mut need {
+        if !key.is_empty() {
+            options.headers.push((IDEMPOTENCY_KEY_HEADER.into(), key.into()));
+        }
+    }
+    need
 }
 
 pub fn upload_need(picked: &Picked) -> Need {

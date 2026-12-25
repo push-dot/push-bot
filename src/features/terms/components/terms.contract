@@ -41,7 +41,7 @@ component TermsDocument
       if showBar
         header display="flex" align-items="center" padding="0 16px" min-height=44
           button press=close appearance="none" aria-label=t("common.close") testId="terms-close" width=44 height=44 border-radius=22 display="flex" align-items="center" justify-content="center" backgroundMaterial="glass"
-            image "symbol:back" font-size="1.375rem"
+            image "symbol:back" font-size="min(1.375rem, 28px)"
       scroll flex=1 min-height=0
         TermsBody(kind=kind, termsAgreed=termsAgreed, bottom=(canAgree ? 120 : 24), showTitle=true)
       if canAgree

@@ -41,6 +41,7 @@ fn run_delete(w: &mut World) -> (bool, String) {
         code: "123456".into(),
         step: Delete::Contact,
         forget: AccountDeleted::default(),
+        apple: false,
     });
     match reply {
         Reply::Answer(Ok(value)) => {
@@ -66,7 +67,7 @@ fn an_apple_account_sends_the_reauthorization_code_in_the_delete_body() {
     let mut w = world("apple");
     w.native = Box::new(|request: &Request| {
         let call: Json = serde_json::from_slice(&request.body).unwrap_or_default();
-        if call["send"] == "identity" {
+        if call["extension"] == "passkeys" && call["send"] == "get" {
             let token = json!({ "authorization": { "id_token": "apple-jwt", "code": "apple-code" } }).to_string();
             Some(native(json!({
                 "type": "identity",
@@ -89,9 +90,30 @@ fn an_apple_account_sends_the_reauthorization_code_in_the_delete_body() {
 #[test]
 fn cancelling_the_apple_check_stops_the_delete_and_says_why() {
     let mut w = world("apple");
-    w.native = Box::new(|_| Some(native(json!({ "error": "NetworkError" }))));
+    w.native = Box::new(|request: &Request| {
+        let call: Json = serde_json::from_slice(&request.body).unwrap_or_default();
+        assert_eq!((call["extension"].as_str(), call["send"].as_str()), (Some("passkeys"), Some("get")));
+        Some(native(json!({ "error": "NetworkError", "apple": { "code": "canceled" } })))
+    });
     let (ok, error) = run_delete(&mut w);
     assert!(!ok);
     assert_eq!(error, "Apple 확인을 마쳐야 탈퇴할 수 있어요");
     assert!(!w.paths().iter().any(|path| path == "DELETE /me"));
+}
+
+#[test]
+fn a_failed_apple_check_before_the_delete_is_kept_for_support() {
+    let mut w = world("apple");
+    w.native = Box::new(|_| Some(native(json!({ "error": "IdentityCredentialError", "apple": { "code": "failed" } }))));
+    w.run(crate::app::diagnostics::SignInLog::new(DeleteAccount {
+        code: "123456".into(),
+        step: Delete::Contact,
+        forget: AccountDeleted::default(),
+        apple: false,
+    }));
+    let kept = String::from_utf8_lossy(&w.stored[crate::app::diagnostics::SIGN_IN_FILE]).into_owned();
+    assert!(
+        kept.contains(r#""apple":"failed""#) && kept.contains(r#""code":"IdentityCredentialError""#),
+        "{kept}"
+    );
 }

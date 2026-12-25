@@ -1045,6 +1045,47 @@ fn a_tool_action_row_shows_the_host_and_marks_only_the_fields_between_button_and
 }
 
 #[test]
+fn an_english_thinking_line_shows_the_thinking_mascot() {
+    let v = status("Thinking", "thinking", json!({}));
+    assert_eq!((v.status.as_str(), v.mascot), ("생각 중", Mascot::Think));
+}
+
+fn card_of(labels: [&str; 3]) -> crate::features::chat::ToolActionView {
+    let row = |label: &str| ToolActionRow {
+        label: label.into(),
+        value: "server value".into(),
+    };
+    let s = ChatState {
+        items: vec![ChatItem::ToolAction {
+            card: tool_card(Some(labels.iter().map(|label| row(label)).collect())),
+            answer: None,
+        }],
+        ..empty_chat()
+    };
+    view(&s).rows.into_iter().find_map(|r| r.tool_action).unwrap()
+}
+
+#[test]
+fn an_english_button_row_opens_the_numbered_fields() {
+    assert_eq!(card_of(["Button to click", "Name", "되돌릴 수 없어요"]).field_count, 1);
+}
+
+#[test]
+fn an_english_warning_row_closes_the_numbered_fields() {
+    assert_eq!(card_of(["누를 버튼", "Name", "This can't be undone"]).field_count, 1);
+}
+
+#[test]
+fn a_form_field_called_site_keeps_what_will_be_sent() {
+    assert_eq!(card_of(["누를 버튼", "Site", "되돌릴 수 없어요"]).rows[1].value, "server value");
+}
+
+#[test]
+fn an_english_site_row_shows_the_real_host() {
+    assert_eq!(card_of(["Site", "Name", "Other"]).rows[0].value, "example.co.kr");
+}
+
+#[test]
 fn site_action_cards_are_hidden_while_site_actions_are_off() {
     let mut tool = tool_card(None);
     tool.tool = "site_submit".into();

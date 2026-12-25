@@ -1,5 +1,6 @@
 use h3, b2, c1, button from "../../../theme/tokens.contract"
-use SheetBody from "../../../shared/components/sheet_body.contract"
+use SheetBody, SheetActions from "../../../shared/components/sheet_body.contract"
+use TextSizeProbe from "../../../shared/components/text_size_probe.contract"
 use keepWords from "../../../shared/components/text.contract"
 
 component TransferNoticeBody
@@ -48,11 +49,17 @@ component ConsentView
     decline: action
     readMore: action
     prefix: string
+  state large = false
+  action measure(w: number, h: number)
+    large = h >= 28
   action confirm
     agree()
   view
     column display="flex" flex-direction="column" flex-grow=1 min-height=0 background-color="push.sheet"
-      SheetBody(title=keepWords(t("bot.consent.title")), description="", titleId=`${prefix}consent-title`, testId=`${prefix}consent-sheet`, gap=14, page=false, scrollBody=true, scrollTitle=true, closeId="", close=decline, actionLabel=t("bot.consent.agree"), action=confirm, actionId=`${prefix}consent-agree`, actionDisabled=busy, secondaryLabel=t("bot.consent.decline"), secondary=decline, secondaryId=`${prefix}consent-decline`, secondaryDisabled=busy, slimAction=false, actionTone="brand")
+      SheetBody(title=keepWords(t("bot.consent.title")), description="", titleId=`${prefix}consent-title`, testId=`${prefix}consent-sheet`, gap=14, page=false, scrollBody=true, scrollTitle=true, closeId="", close=decline, actionLabel=(large ? "" : t("bot.consent.agree")), action=confirm, actionId=`${prefix}consent-agree`, actionDisabled=busy, secondaryLabel=(large ? "" : t("bot.consent.decline")), secondary=decline, secondaryId=`${prefix}consent-decline`, secondaryDisabled=busy, slimAction=false, actionTone="brand")
+        TextSizeProbe(fit=measure)
         TransferNoticeBody(updated=updated, readMore=readMore, prefix=prefix)
         if failed
           text keepWords(t("bot.consent.error")) overflow-wrap="anywhere" class=c1 color="push.red" role="alert" testId=`${prefix}consent-error`
+        if large
+          SheetActions(actionLabel=t("bot.consent.agree"), action=confirm, actionId=`${prefix}consent-agree`, actionDisabled=busy, actionTone="brand", secondaryLabel=t("bot.consent.decline"), secondary=decline, secondaryId=`${prefix}consent-decline`, secondaryDisabled=busy, slimAction=false, gap=14)

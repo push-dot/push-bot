@@ -1,4 +1,4 @@
-use crate::features::a2ui::constants::APPLY_SUFFIX;
+use crate::features::a2ui::constants::APPLY_LABELS;
 use crate::features::a2ui::types::{DiffLine, NodeKind, PushDocument, Surface};
 use crate::shared::api::contract::A2uiResultActionId;
 use crate::shared::utils::catalog::catalog_text;
@@ -75,7 +75,19 @@ fn option_label(surface: &Surface, option_id: &str) -> Option<String> {
 }
 
 pub fn apply_company(label: Option<&str>) -> Option<String> {
-    label?.strip_suffix(APPLY_SUFFIX).filter(|company| !company.is_empty()).map(str::to_string)
+    let label = label?;
+    APPLY_LABELS
+        .iter()
+        .find_map(|(prefix, suffix)| label.strip_prefix(prefix)?.strip_suffix(suffix))
+        .filter(|company| !company.is_empty())
+        .map(str::to_string)
+}
+
+pub fn apply_button(language: &str, label: &str) -> String {
+    match apply_company(Some(label)) {
+        Some(company) => catalog_text(language, "a2ui.apply.button", &[("company", &company)]),
+        None => catalog_text(language, "a2ui.apply.buttonPlain", &[]),
+    }
 }
 
 pub fn apply_text(language: &str, company: Option<&str>) -> String {

@@ -85,3 +85,31 @@ test "a denied permission does not show the sheet"
   clock +100
   clock data
   expect tree missing "notify-prompt"
+
+test "at the largest text, the notify actions scroll with the prompt"
+  size 320x568
+  prefer root-font-size "53"
+  prefer safe-area "20 0 0 0"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  at "/bots/b1/notify"
+  clock data
+  clock settle
+  clock +400
+  clock data
+  clock settle
+  expect layout "notify-prompt-scroll" height >= 401
+  expect layout "notify-prompt-title" right <= layout "notify-prompt" right
+  expect layout "notify-accept" top >= layout "notify-prompt-title" bottom
+
+test "at the normal size, the notify actions scroll with the prompt"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  at "/bots/b1/notify"
+  clock data
+  clock settle
+  clock +400
+  clock data
+  clock settle
+  expect layout "notify-accept" top >= layout "notify-prompt-scroll" bottom
+  expect layout "notify-later" top >= layout "notify-accept" bottom

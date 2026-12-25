@@ -1,0 +1,5 @@
+component TextSizeProbe
+  props
+    fit: action
+  view
+    column position="absolute" width="1rem" height="1rem" visibility="hidden" aria-hidden=true resize=fit testId="text-size-probe"

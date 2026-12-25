@@ -208,7 +208,7 @@ impl Refresher {
         let renewed = match exchange_reply(outcome) {
             Ok(grant) if same_sign_in && stored != Ok(false) => {
                 own.rotated.insert(flight.access_token);
-                sessions.save(store, &session_from_grant(&grant, now)).is_ok()
+                sessions.renew(store, session_from_grant(&grant, now)).is_ok()
             }
             Ok(_) => false,
             Err(refused) => {
