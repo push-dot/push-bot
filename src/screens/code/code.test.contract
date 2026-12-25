@@ -369,9 +369,8 @@ test "a new Code session waits for the AI transfer notice and creates once after
   clock settle
   expect open "code-consent-dialog"
   expect tree has "consent-code"
-  expect tree has "consent-gmail"
+  expect tree missing "consent-gmail"
   expect text "consent-code-data" == "보⁠내⁠는 항⁠목⁠: 요⁠청⁠, 고⁠른 저⁠장⁠소⁠의 코⁠드⁠, 첨⁠부⁠한 파⁠일⁠과 이⁠미⁠지"
-  expect text "consent-gmail-data" == "보⁠내⁠는 항⁠목⁠: 메⁠일 메⁠타⁠데⁠이⁠터⁠(⁠보⁠낸 사⁠람⁠, 제⁠목⁠, 본⁠문 일⁠부⁠, 받⁠은 시⁠각⁠)"
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST times == 0
   tap "consent-agree"
   clock data

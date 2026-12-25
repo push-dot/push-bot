@@ -36,15 +36,6 @@ component TransferNoticeBody
         text keepWords(t("bot.consent.codeRetention")) class=b2 color="push.t2" testId=`${prefix}consent-code-retention` overflow-wrap="anywhere"
         text keepWords(t("bot.consent.codeRefusal")) class=b2 color="push.t2" testId=`${prefix}consent-code-refuse` overflow-wrap="anywhere"
         text keepWords(t("bot.consent.codeContact")) class=b2 color="push.t2" testId=`${prefix}consent-code-contact` overflow-wrap="anywhere"
-      column testId=`${prefix}consent-gmail`
-        text keepWords(t("bot.consent.gmail")) role="heading" aria-level=3 class=h3 margin-top=8
-        text keepWords(t("bot.consent.country")) class=b2 color="push.t2" testId=`${prefix}consent-gmail-country` overflow-wrap="anywhere"
-        text keepWords(t("bot.consent.gmailRecipients")) class=b2 color="push.t2" testId=`${prefix}consent-gmail-recipients` overflow-wrap="anywhere"
-        text keepWords(t("bot.consent.gmailData")) class=b2 color="push.t2" testId=`${prefix}consent-gmail-data` overflow-wrap="anywhere"
-        text keepWords(t("bot.consent.gmailTiming")) class=b2 color="push.t2" testId=`${prefix}consent-gmail-timing` overflow-wrap="anywhere"
-        text keepWords(t("bot.consent.gmailRetention")) class=b2 color="push.t2" testId=`${prefix}consent-gmail-retention` overflow-wrap="anywhere"
-        text keepWords(t("bot.consent.gmailRefusal")) class=b2 color="push.t2" testId=`${prefix}consent-gmail-refuse` overflow-wrap="anywhere"
-        text keepWords(t("bot.consent.gmailContact")) class=b2 color="push.t2" testId=`${prefix}consent-gmail-contact` overflow-wrap="anywhere"
       button press=readMore aria-label=t("bot.consent.readMore") testId=`${prefix}consent-detail` align-self="flex-start" margin-top=5 padding=0 -exact-hit-slop=12
         text t("bot.consent.readMore") class=c1 font-weight=600 text-decoration-line="underline"
 
