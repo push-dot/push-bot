@@ -23,7 +23,10 @@ use crate::shared::utils::names::display_name;
 use crate::shared::utils::text::{encode_uri_component, keep_hangul_words, split_paragraphs};
 
 pub const READ_OFF_CODE: &str = "FILES_READ_OFF";
-const STORED_THINKING: [&str; 2] = ["생각 중", "생각하는 중…"];
+const STORED_THINKING: [&str; 3] = ["생각 중", "생각하는 중…", "Thinking"];
+const CARD_BUTTON: [&str; 2] = ["누를 버튼", "Button to click"];
+const CARD_WARNING: [&str; 2] = ["되돌릴 수 없어요", "This can't be undone"];
+const CARD_SITE: [&str; 2] = ["사이트", "Site"];
 const QUEUE_BUSY: &str = "QUEUE_BUSY";
 const BILLING_LOCKED: &str = "BILLING_LOCKED";
 const TURN_INTERRUPTED: &str = "TURN_INTERRUPTED";
@@ -548,8 +551,8 @@ fn host_of(url: &str) -> Option<String> {
 
 fn tool_action_view(card: &ToolActionCard, answer: Option<ToolAnswer>, answerable: bool) -> ToolActionView {
     let raw = card.rows.clone().unwrap_or_default();
-    let button = raw.iter().position(|row| row.label == "누를 버튼");
-    let warning = raw.iter().position(|row| row.label == "되돌릴 수 없어요");
+    let button = raw.iter().position(|row| CARD_BUTTON.contains(&row.label.as_str()));
+    let warning = raw.iter().position(|row| CARD_WARNING.contains(&row.label.as_str()));
     let fields = match (button, warning) {
         (Some(button), Some(warning)) if button < warning => Some(button + 1..warning),
         _ => None,
@@ -564,7 +567,7 @@ fn tool_action_view(card: &ToolActionCard, answer: Option<ToolAnswer>, answerabl
             if is_field {
                 field_count += 1;
             }
-            let value = if row.label == "사이트" {
+            let value = if !is_field && CARD_SITE.contains(&row.label.as_str()) {
                 host_of(&card.args.url).unwrap_or_else(|| row.value.clone())
             } else {
                 row.value.clone()
