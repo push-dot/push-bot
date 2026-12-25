@@ -1,5 +1,5 @@
 use keepWords from "./src/shared/components/text.contract"
-use SignedOutScreen, WaitingScreen, AccessErrorScreen, TermsUpdateSheet, Done, PushDevice from "./src/features/auth/index.contract"
+use SignedOutScreen, WaitingScreen, AccessErrorScreen, TermsUpdateAlert, Done, PushDevice from "./src/features/auth/index.contract"
 use BotsScreens, isBotsSheet, ownsBots, botsDetent from "./src/screens/bots/stack.contract"
 use ConsentView, SuggestionReply from "./src/features/bots/index.contract"
 use ChatScreens, isChatSheet, ownsChat, chatDetent, isQuickInput from "./src/screens/chat/stack.contract"
@@ -411,21 +411,22 @@ component PushBot
   mutation docSaved as shape SavedFile then afterDocSave
   mutation termsSeen as shape Done
   state termsSheetHeld = false
+  state homeCovered = false
+  action coverHome(covered: bool)
+    homeCovered = covered
   task holdTermsSheet when showConsentGate and not termsSheetHeld
     after(1, holdTerms)
   action holdTerms
     termsSheetHeld = true
-  task offerTermsSheet when links.updateSheet and access.kind == "admitted" and top(nav).name == "bots" and depth(nav) == 1 and not updateRequired and not showConsentGate and not drawerOpen and not searching and not termsSheetHeld and not crash.pending and not pending(opened)
+  task offerTermsSheet when links.updateSheet and access.kind == "admitted" and top(nav).name == "bots" and depth(nav) == 1 and not updateRequired and not showConsentGate and not drawerOpen and not searching and not termsSheetHeld and not crash.pending and not pending(opened) and not homeCovered and not gate.termsRequired and not pushAskedPending
     after(1000, showTermsSheet)
   action showTermsSheet
     termsSheetHeld = true
     showModal("terms-update-sheet")
   action openTermsUpdate
-    close("terms-update-sheet")
     send termsSeen = termsUpdateSeen(links.updateVersion)
     nav = push(nav, path("termsUpdate"))
   action laterTermsUpdate
-    close("terms-update-sheet")
     send termsSeen = termsUpdateSeen(links.updateVersion)
   task redirectTermsNotice when links.update and top(nav).name == "terms" and top(nav).params.section == "termsOfService"
     after(1, toTermsUpdate)
@@ -827,7 +828,7 @@ component PushBot
                       else if ownsChat(e.name)
                         ChatScreens(termsAgreed=access.termsVersion, route=e.name, botId=e.params.botId, updated=(searchParam(e, "updated") == "1"), qs=e.params.qs, requestId=e.params.requestId, at=searchParam(e, "at"), sessionChanged=sessionChanged, back=back, open=follow, openCodeSession=openCodeSession, openPlanScreen=openPlanScreen, plan=chatPlan.plan, swap=swap, active=(top(nav).name == e.name), askPush=askPush, pushState=pushPermission.state, pushPrompted=pushPrompted, markPushPrompted=markPushPrompted, onFind=setFinding, finding=findChat, findQuery=findQuery, editFind=editFinding, findWant=findWant, findOrdinal=findOrdinal, findCount=findHitIds.length, findLabel=findLabel, olderFind=olderFinding, newerFind=newerFinding, quickSendSeq=quickSendSeq, quickSendGo=quickSendGo, quickSendBot=quickSendBot, quickSendQs=quickSendQs, noteQuickSend=noteQuickSend, consumeQuickSend=consumeQuickSend)
                       else if ownsBots(e.name)
-                        BotsScreens(termsAgreed=access.termsVersion, route=e.name, scope=`${e.id}`, botId=e.params.botId, postingId=e.params.postingId, color=e.params.color, sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openApplications=openApplications, recordOutcome=recordOutcome, noteStarted=noteStarted, openBot=openBot, openBotClosingSheet=openBotClosingSheet, toPlan=toPlan, pushState=pushPermission.state, askPush=askPush, organizing=organizingNewBot, setOrganizing=setOrganizingNewBot, onSearch=setSearching)
+                        BotsScreens(termsAgreed=access.termsVersion, route=e.name, scope=`${e.id}`, botId=e.params.botId, postingId=e.params.postingId, color=e.params.color, sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openApplications=openApplications, recordOutcome=recordOutcome, noteStarted=noteStarted, openBot=openBot, openBotClosingSheet=openBotClosingSheet, toPlan=toPlan, pushState=pushPermission.state, askPush=askPush, organizing=organizingNewBot, setOrganizing=setOrganizingNewBot, onSearch=setSearching, overlay=coverHome)
                       else if ownsCode(e.name)
                         CodeScreens(termsAgreed=access.termsVersion, route=e.name, scope=`${e.id}`, dark=darkLook, active=(top(nav).name == e.name), canGoBack=(depth(nav) > 1), sessionId=e.params.sessionId, askPush=askPush, plan=codePlan.plan, model=chosenModel(codePicks, e.params.sessionId), sessionModel=chosenModel(codeSessionModels, e.params.sessionId), pickedFiles=chosenPick(codePicked, e.params.sessionId).files, pickedSeq=chosenPick(codePicked, e.params.sessionId).seq, pickFiles=setCodePicked, clearPicked=clearCodePicked, pickModel=setCodeModel, cost=chosenModel(codeCosts, e.params.sessionId), sessionCost=chosenModel(codeSessionCosts, e.params.sessionId), pickCost=setCodeCost, rememberCost=setCodeSessionCost, rememberModel=setCodeSessionModel, open=openCode, follow=follow, openPlanScreen=openPlanScreen, swap=swap, back=back, deleteId=codeDeleteId, deleting=pending(codeDeleted), deleteError=codeDeleteError, deleteRound=codeDeleteRound, remove=deleteCodeSession, clearDeleteError=clearCodeDeleteError, codeListReload=codeListReload, deletedIds=codeDeletedIds, seenList=codeListSeen, markSeen=markCodeListSeen, reloadCodeSessions=reloadCodeSessions, runningHint=searchParam(e, "running") == "1", runningKnown=searchParam(e, "running") != "")
                       else if ownsMaterials(e.name)
@@ -894,7 +895,7 @@ component PushBot
         column position="absolute" inset=0 z-index=50 display="flex" flex-direction="column" background-color="push.bg" testId="consent-gate"
           ConsentView(failed=gateFailed, busy=pending(gateAgreed), updated=gate.transferUpdateRequired, agree=agreeGate, decline=declineGate, readMore=openGateTerms, prefix="gate-")
       A2uiTestHarness()
-      TermsUpdateSheet(date=links.updateDate, open=openTermsUpdate, later=laterTermsUpdate)
+      TermsUpdateAlert(date=links.updateDate, open=openTermsUpdate, later=laterTermsUpdate)
       if crashToast != ""
         Toast(message=crashToast, dismiss=clearCrashToast, seq=crashToastSeq)
 

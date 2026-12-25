@@ -132,6 +132,10 @@ component ChatHome
     scope: string
     open: action
     onSearch: action
+    overlay: action
+  state menuOpen = false
+  state deleteOpen = false
+  derive covered = menuOpen or deleteOpen
   state text = ""
   state q = ""
   state searchOpen = false
@@ -197,6 +201,14 @@ component ChatHome
           toastSeq = toastSeq + 1
       case none
         toast = toast
+  task reportCover key=covered
+    after(1, tellCover)
+  action tellCover
+    overlay(covered)
+  action menuToggled(e: ToggleEvent)
+    menuOpen = e.newState == "open"
+  action deleteClosed
+    deleteOpen = false
   action hideToast
     toast = ""
     toastSeq = toastSeq + 1
@@ -238,6 +250,7 @@ component ChatHome
   action closeNotice
     send noticeClosed = dismissNotice(notice.key)
   action askDelete
+    deleteOpen = true
     showModal(`bot-delete-${scope}`)
   action confirmDelete
     send removed = deleteBot(aimed)
@@ -306,7 +319,7 @@ component ChatHome
       if toast != ""
         Toast(message=toast, dismiss=hideToast, seq=toastSeq)
       SearchDock(value=text, input=type, focus=openSearch, lostFocus=closeSearch, open=searchOpen, placeholder=t("bot.home.searchPlaceholder"), label=t("bot.home.searchLabel"), testId="home-search", clear=clearSearch, cancel=closeSearch)
-      column id="bot-menu" popover="auto" role="menu" width=300 gap=4 padding=8 background-color="push.bg" border-radius=28 testId="bot-menu"
+      column id="bot-menu" popover="auto" toggle=menuToggled role="menu" width=300 gap=4 padding=8 background-color="push.bg" border-radius=28 testId="bot-menu"
         button contextPreview=true press=openChat(aimed) popovertarget="bot-menu" popovertargetaction="hide" aria-label=rowName display="flex" flex-direction="column" align-items="stretch" text-align="left" width="100%" box-sizing="border-box" padding=20 gap=16 background-color="push.bg" border-radius=28 testId="bot-preview"
           row align-items="center" gap=12 width="100%"
             Mascot(size=64, state=rowMascot, body=rowBody, foldDark=rowFoldDark, foldLight=rowFoldLight, unread=rowUnread, move=move, delay=0, eyes="auto")
@@ -331,7 +344,7 @@ component ChatHome
           button press=askDelete destructive=true popovertarget="bot-menu" popovertargetaction="hide" testId="bot-menu-delete"
             image "symbol:sf/trash" aria-hidden=true
             text t("bot.delete")
-      dialog id=`bot-delete-${scope}` role="alertdialog" aria-label=t("bot.home.deleteTitle")
+      dialog id=`bot-delete-${scope}` role="alertdialog" aria-label=t("bot.home.deleteTitle") close=deleteClosed
         text t("bot.home.deleteBody")
         button press=confirmDelete destructive=true commandfor=`bot-delete-${scope}` command="close" testId="bot-delete-confirm"
           text t("bot.delete")
