@@ -35,10 +35,10 @@ component ApplicationDetailScreen
     withdrawSeq: number
     busy: bool
     note: string
-    noteFailed: bool
     withdraw: action
     open: action
   state epoch = 1
+  state seenSeq = withdrawSeq
   state webUrl = ""
   state large = false
   action measure(w: number, h: number)
@@ -48,6 +48,7 @@ component ApplicationDetailScreen
   derive gone = withdrawnId != "" and withdrawnId == view.id
   derive badge = gone ? t("applications.stage.withdrawn") : view.badge
   derive solid = view.solid and not gone
+  derive noted = note != "" and withdrawSeq > seenSeq and not busy
   action reload
     epoch = epoch + 1
   resource page = exactPage() as shape DetailPage else empty()
@@ -120,9 +121,9 @@ component ApplicationDetailScreen
             if view.withdrawable and not gone
               button press=ask destructive=true disabled=busy min-height=44 buttonStyle="bordered" testId="application-withdraw"
                 text keepWords(t("applications.withdraw.button"))
-            if note != "" and noteFailed
+            if noted and not gone
               text keepWords(note) role="alert" overflow-wrap="anywhere" class=c1 color="push.red" text-align="center" testId="application-withdraw-failed"
-            else if note != ""
+            else if noted
               text keepWords(note) role="status" overflow-wrap="anywhere" class=c1 color="push.t3" text-align="center" testId="application-withdraw-done"
       dialog id=`withdraw-${applicationId}` role="alertdialog" aria-label=t("applications.withdraw.confirmTitle")
         text t("applications.withdraw.confirmBody")
