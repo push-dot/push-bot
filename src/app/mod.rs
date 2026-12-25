@@ -22,6 +22,7 @@ mod tests;
 #[cfg(test)]
 pub mod world;
 
+use crate::shared::infra::secret::Sessions;
 use exact_runner::{Changed, Store};
 
 use crate::app::crash::Crash;
@@ -76,6 +77,12 @@ pub struct App {
 }
 
 impl App {
+    pub fn take_user(&mut self, store: &Store) {
+        if self.user_id.is_empty() {
+            self.user_id = Sessions::load(store).map(|session| session.user_id).unwrap_or_default();
+        }
+    }
+
     pub fn new(base: impl Into<String>, keys: impl FnMut(&Store) -> String + Send + 'static, expo: Expo) -> App {
         App {
             auth: Auth::new(base, keys),

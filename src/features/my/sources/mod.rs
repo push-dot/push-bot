@@ -912,7 +912,7 @@ impl Flow for DeleteAccount {
             },
             Delete::Verify => match data_of(got).and_then(|v| session_of(&v.unwrap_or_default(), now)) {
                 Ok(session) => {
-                    let _ = app.auth.sessions.save(store, &session);
+                    let _ = app.auth.sessions.renew(store, session);
                     self.step = Delete::Provider;
                     get_me()
                 }

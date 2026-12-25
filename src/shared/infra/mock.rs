@@ -57,6 +57,7 @@ fn session() -> Session {
         access_token: "mock-access".into(),
         refresh_token: "mock-refresh".into(),
         access_expires_at: NEVER_EXPIRES,
+        user_id: String::new(),
     }
 }
 

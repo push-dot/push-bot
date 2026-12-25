@@ -384,6 +384,7 @@ impl DataSource for PushBot {
     }
 
     fn answer_for(&mut self, target: Target, store: &mut Store, source: &str, args: &[Value]) -> Result<Answer, DataError> {
+        self.0.app.take_user(store);
         if source == "setTimeOffset" {
             let minutes = args.first().and_then(Value::as_number).unwrap_or(f64::NAN);
             let ok = self.0.app.set_time_offset(minutes, &self.1);
@@ -579,6 +580,15 @@ mod iphone_storage_tests {
         assert!(phone.ask().storage.is_some());
         phone.forgotten_as_the_iphone_names_reads(1);
         assert_eq!(phone.fetched(), Some(0));
+    }
+
+    #[test]
+    fn a_started_app_takes_the_account_of_the_saved_session() {
+        let session = r#"{"accessToken":"a","refreshToken":"r","accessExpiresAt":1,"userId":"u7"}"#.to_string();
+        let mut store = app::world::World::new(&[("session", session)], |_| None).store;
+        let mut bot = PushBot::default();
+        let _ = bot.answer_for(TARGET, &mut store, "setTimeOffset", &[Value::Number(0.0)]);
+        assert_eq!(bot.0.app.user_id, "u7");
     }
 
     #[test]

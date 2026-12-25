@@ -8,6 +8,7 @@ pub struct Session {
     pub access_token: String,
     pub refresh_token: String,
     pub access_expires_at: f64,
+    pub user_id: String,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -15,6 +16,7 @@ pub struct SessionGrant {
     pub access_token: String,
     pub refresh_token: String,
     pub expires_in: f64,
+    pub user_id: String,
 }
 
 pub fn session_from_grant(grant: &SessionGrant, now: f64) -> Session {
@@ -22,6 +24,7 @@ pub fn session_from_grant(grant: &SessionGrant, now: f64) -> Session {
         access_token: grant.access_token.clone(),
         refresh_token: grant.refresh_token.clone(),
         access_expires_at: now + grant.expires_in * 1_000.0,
+        user_id: grant.user_id.clone(),
     }
 }
 
@@ -39,6 +42,7 @@ pub fn parse_grant(value: &Value) -> Option<SessionGrant> {
         access_token: text(value, "accessToken")?,
         refresh_token: text(value, "refreshToken")?,
         expires_in,
+        user_id: value.get("user").and_then(|user| text(user, "id")).unwrap_or_default(),
     })
 }
 
@@ -52,6 +56,7 @@ pub fn parse_session(raw: Option<&str>) -> Option<Session> {
         access_token: text(&value, "accessToken")?,
         refresh_token: text(&value, "refreshToken")?,
         access_expires_at: value.get("accessExpiresAt").and_then(Value::as_f64)?,
+        user_id: text(&value, "userId").unwrap_or_default(),
     })
 }
 
@@ -64,8 +69,13 @@ fn number(n: f64) -> Value {
 }
 
 pub fn session_json(session: &Session) -> String {
+    let user = if session.user_id.is_empty() {
+        String::new()
+    } else {
+        format!(r#","userId":{}"#, json!(session.user_id))
+    };
     format!(
-        r#"{{"accessToken":{},"refreshToken":{},"accessExpiresAt":{}}}"#,
+        r#"{{"accessToken":{},"refreshToken":{},"accessExpiresAt":{}{user}}}"#,
         json!(session.access_token),
         json!(session.refresh_token),
         number(session.access_expires_at)
@@ -81,6 +91,7 @@ mod tests {
             access_token: "a".into(),
             refresh_token: "r".into(),
             access_expires_at,
+            user_id: String::new(),
         }
     }
 
@@ -90,6 +101,7 @@ mod tests {
             access_token: "a".into(),
             refresh_token: "r".into(),
             expires_in: 900.0,
+            user_id: String::new(),
         };
         assert_eq!(session_from_grant(&grant, 1_000.0), session(901_000.0));
     }
@@ -117,13 +129,26 @@ mod tests {
     }
 
     #[test]
+    fn a_session_keeps_the_account_id_the_token_answer_named() {
+        let answer = json!({ "accessToken": "a", "refreshToken": "r", "expiresIn": 1, "user": { "id": "u1" } });
+        let named = session_of(&answer, 0.0).unwrap();
+        assert_eq!(named.user_id, "u1");
+        assert_eq!(parse_session(Some(&session_json(&named))), Some(named));
+        assert_eq!(
+            parse_session(Some(r#"{"accessToken":"a","refreshToken":"r","accessExpiresAt":1}"#)),
+            Some(session(1.0))
+        );
+    }
+
+    #[test]
     fn a_refresh_grant_is_read_only_when_every_field_has_its_type() {
         assert_eq!(
             parse_grant(&json!({ "accessToken": "a", "refreshToken": "r", "expiresIn": 900 })),
             Some(SessionGrant {
                 access_token: "a".into(),
                 refresh_token: "r".into(),
-                expires_in: 900.0
+                expires_in: 900.0,
+                user_id: String::new()
             })
         );
         for bad in [

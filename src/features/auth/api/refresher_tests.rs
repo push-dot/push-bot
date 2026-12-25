@@ -17,6 +17,7 @@ fn session(n: u32) -> Session {
         access_token: format!("a{n}"),
         refresh_token: format!("r{n}"),
         access_expires_at: 0.0,
+        user_id: String::new(),
     }
 }
 
@@ -289,7 +290,8 @@ fn a_401_refreshes_the_session_once_and_retries_the_request_with_the_new_token()
         Some(Session {
             access_token: "new".into(),
             refresh_token: "r2".into(),
-            access_expires_at: NOW + 900_000.0
+            access_expires_at: NOW + 900_000.0,
+            user_id: String::new(),
         })
     );
 }
@@ -411,4 +413,22 @@ fn a_thaw_lets_the_sign_in_refresh_again() {
     assert_eq!(s.ask("a1"), Ask::Now(false));
     s.refresh.thaw(&s.sessions);
     assert_eq!(s.start("a1").1, "r1");
+}
+
+#[test]
+fn a_refresh_answer_without_a_user_keeps_the_account_of_the_session() {
+    let mut s = Setup::new();
+    s.sessions
+        .save(
+            &mut s.store,
+            &Session {
+                user_id: "u1".into(),
+                ..session(1)
+            },
+        )
+        .unwrap();
+    let (flight, _) = s.start("a1");
+    assert!(s.answer(flight, grant(2)));
+    let kept = Sessions::load(&s.store).unwrap();
+    assert_eq!((kept.access_token.as_str(), kept.user_id.as_str()), ("a2", "u1"));
 }

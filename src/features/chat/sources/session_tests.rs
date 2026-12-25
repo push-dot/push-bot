@@ -4085,6 +4085,65 @@ fn kept_world(turns: Vec<Json>, stored: std::collections::BTreeMap<String, Vec<u
     w
 }
 
+fn signed_in_as(w: &mut World, user_id: &str) {
+    let present = crate::shared::infra::secret::Sessions::load(&w.store).expect("signed in");
+    let session = crate::shared::api::session::Session {
+        user_id: user_id.into(),
+        ..present
+    };
+    w.app.auth.sessions.save(&mut w.store, &session).unwrap();
+}
+
+fn started_again(user_id: &str, stored: std::collections::BTreeMap<String, Vec<u8>>) -> World {
+    let mut w = world(|_| empty());
+    w.stored = stored;
+    w.now = 1_797_916_800_000.0;
+    signed_in_as(&mut w, user_id);
+    w.app.take_user(&w.store);
+    w
+}
+
+#[test]
+fn an_app_started_again_knows_its_account_from_the_session_and_shows_its_rows() {
+    let stored = closed_before_an_answer("보낸 글").stored.clone();
+    let mut mine = started_again("u1", stored.clone());
+    thread(&mut mine, "b1", 0.0);
+    assert_eq!(rows_now(&mut mine).len(), 1);
+
+    let mut other = started_again("u2", stored.clone());
+    thread(&mut other, "b1", 0.0);
+    assert!(rows_now(&mut other).is_empty());
+    assert!(!chat_file(&other).contains("보낸 글"));
+
+    let mut unknown = started_again("", stored);
+    thread(&mut unknown, "b1", 0.0);
+    assert!(rows_now(&mut unknown).is_empty());
+    assert!(chat_file(&unknown).contains("보낸 글"));
+    let session = crate::shared::api::session::Session {
+        access_token: "new".into(),
+        refresh_token: "r2".into(),
+        access_expires_at: unknown.now + 600_000.0,
+        user_id: "u1".into(),
+    };
+    unknown.app.auth.sessions.renew(&mut unknown.store, session.clone()).unwrap();
+    unknown
+        .app
+        .auth
+        .sessions
+        .renew(
+            &mut unknown.store,
+            crate::shared::api::session::Session {
+                user_id: String::new(),
+                ..session
+            },
+        )
+        .unwrap();
+    unknown.app.take_user(&unknown.store);
+    assert_eq!(unknown.app.user_id, "u1");
+    thread(&mut unknown, "b1", 0.0);
+    assert_eq!(rows_now(&mut unknown).len(), 1);
+}
+
 fn closed_before_an_answer(text: &str) -> World {
     let mut w = kept_world(vec![], Default::default());
     send(&mut w, "b1", text);
