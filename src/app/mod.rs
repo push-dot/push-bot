@@ -74,6 +74,7 @@ pub struct App {
     pub code_key_saved: bool,
     pub ai_transfer_off_at: f64,
     pub logs: Vec<String>,
+    pub web: bool,
 }
 
 impl App {
@@ -108,6 +109,7 @@ impl App {
             code_key_saved: false,
             ai_transfer_off_at: 0.0,
             logs: Vec::new(),
+            web: cfg!(target_arch = "wasm32"),
         }
     }
 

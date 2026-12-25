@@ -514,7 +514,7 @@ impl Flow for Upload {
                 }
                 if self.purpose == UploadPurpose::Material && is_pdf(&self.picked) {
                     let mut reader = ScanReader::new(self.picked.clone(), self.id.clone());
-                    let read = reader.step(now, got);
+                    let read = reader.step(now, got, app.web);
                     self.reader = Some(reader);
                     self.step = UploadStep::Read;
                     return self.after_read(app, read);
@@ -526,7 +526,7 @@ impl Flow for Upload {
                 let Some(reader) = &mut self.reader else {
                     return self.cancelled();
                 };
-                let read = reader.step(now, got);
+                let read = reader.step(now, got, app.web);
                 self.after_read(app, read)
             }
             UploadStep::Send => {

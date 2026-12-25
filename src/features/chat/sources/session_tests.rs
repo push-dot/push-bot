@@ -4487,3 +4487,73 @@ fn a_file_sent_without_text_returns_no_line_and_leaves_the_phone() {
     let file = chat_file(&again);
     assert!(file.contains("\"text\":\"파일 글\"") && file.matches("chat:b1:").count() == 1, "{file}");
 }
+
+fn silent_reader(w: &mut World, silent_at: &'static str, how: usize) {
+    w.native = Box::new(move |r| {
+        let call: Json = serde_json::from_slice(&r.body).unwrap_or_default();
+        let answer = |status: u16, body: Vec<u8>| Outcome::Response(exact_runner::Response { status, headers: vec![], body });
+        Some(match call["op"].as_str().unwrap_or_default() {
+            op if op == silent_at => match how {
+                0 => answer(500, br#"{"ok":true}"#.to_vec()),
+                1 => answer(200, b"{".to_vec()),
+                _ => Outcome::Failed {
+                    kind: exact_runner::FailureKind::Unsupported,
+                    message: "no answer".into(),
+                },
+            },
+            "pdfText" => answer(200, br#"{"ok":true,"pageCount":1,"pages":[{"index":0,"chars":0,"picture":true}]}"#.to_vec()),
+            _ => answer(200, br#"{"ok":true}"#.to_vec()),
+        })
+    });
+}
+
+fn silences() -> impl Iterator<Item = (&'static str, usize)> {
+    ["pdfText", "readScan"].into_iter().flat_map(|op| (0..3).map(move |how| (op, how)))
+}
+
+#[test]
+fn when_the_reader_gives_no_answer_nothing_is_attached_to_the_chat() {
+    for (silent_at, how) in silences() {
+        let uploads = Rc::new(RefCell::new(0));
+        let seen = uploads.clone();
+        let mut w = world(move |r| {
+            *seen.borrow_mut() += u32::from(r.url.contains("/sources"));
+            empty()
+        });
+        silent_reader(&mut w, silent_at, how);
+        let attached: shapes::Uploaded = ask(
+            &mut w,
+            "chatAttach",
+            &[s("b1"), s("app:/tmp/picked/1.pdf"), s("이력서.pdf"), s("application/pdf"), n(3.0)],
+        );
+        assert_eq!(
+            (attached.ok, attached.error_title.as_str()),
+            (false, "글자를 읽을 수 없는 파일이에요"),
+            "{silent_at} {how}"
+        );
+        let staged: shapes::Staged = ask(&mut w, "chatStaged", &[s("b1")]);
+        assert!(staged.items.is_empty() && *uploads.borrow() == 0, "{silent_at} {how}");
+        assert!(w.removed_picks.iter().any(|path| path == "app:/tmp/picked/1.pdf"), "{silent_at} {how}");
+    }
+}
+
+#[test]
+fn when_the_reader_gives_no_answer_at_a_retry_nothing_is_sent_and_the_message_stays_to_try_again() {
+    for (silent_at, how) in silences() {
+        let (mut w, log, _) = scan_send(&[503]);
+        w.stored.remove(BODY);
+        silent_reader(&mut w, silent_at, how);
+        let id = resend(&mut w);
+        let v = answered(&w, id);
+        assert_eq!(log.borrow().uploads.len(), 1, "{silent_at} {how}");
+        assert!(streams(&w).is_empty(), "{silent_at} {how}");
+        let kept: Vec<_> = w.app.chat().sessions.of("b1").failed_sends.iter().map(|f| f.body.text.clone()).collect();
+        assert_eq!(kept, ["검토해 줘"], "{silent_at} {how}");
+        assert!(v.rows.iter().any(|r| r.kind == "failed" && r.retryable), "{silent_at} {how}");
+        assert!(
+            v.rows.iter().any(|r| r.kind == "notice" && r.text.contains("글자를 읽을 수 없는 파일")),
+            "{silent_at} {how}"
+        );
+        assert!(w.removed_picks.is_empty(), "{silent_at} {how}");
+    }
+}

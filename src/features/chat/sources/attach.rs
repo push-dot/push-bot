@@ -105,7 +105,7 @@ impl ChatFlow for Attach {
             }
         }
         let reader = self.reader.get_or_insert_with(|| ScanReader::new(self.picked.clone(), self.id.clone()));
-        match reader.step(now, got) {
+        match reader.step(now, got, app.web) {
             Read::Need(need) => Next::Need(need),
             Read::Raw => {
                 self.stage_raw(app);

@@ -23,6 +23,14 @@ pub fn native_json(got: Got) -> Option<Json> {
     }
 }
 
+fn unanswered(web: bool) -> Read {
+    if web {
+        Read::Raw
+    } else {
+        Read::Unreadable
+    }
+}
+
 pub fn native_op(body: Json) -> Need {
     Need::Native(Request::native(body.to_string().into_bytes()))
 }
@@ -81,7 +89,7 @@ impl ScanReader {
         }
     }
 
-    pub fn step(&mut self, now: f64, got: Got) -> Read {
+    pub fn step(&mut self, now: f64, got: Got, web: bool) -> Read {
         match self.step {
             ReadStep::Start => {
                 if !is_pdf(&self.picked) {
@@ -92,7 +100,7 @@ impl ScanReader {
             }
             ReadStep::Info => {
                 let Some(value) = native_json(got) else {
-                    return Read::Raw;
+                    return unanswered(web);
                 };
                 if value.get("ok").and_then(Json::as_bool) != Some(true) {
                     return match value.get("error").and_then(Json::as_str) {
@@ -115,7 +123,7 @@ impl ScanReader {
             }
             ReadStep::Scan => {
                 let Some(value) = native_json(got) else {
-                    return Read::Raw;
+                    return unanswered(web);
                 };
                 if value.get("ok").and_then(Json::as_bool) != Some(true) {
                     return match value.get("error").and_then(Json::as_str) {
