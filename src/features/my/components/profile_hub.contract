@@ -1,3 +1,4 @@
+use keepWords from "../../../shared/components/text.contract"
 use b1, c1, radiusCard from "../../../theme/tokens.contract"
 use MyPage, MyGroup, MyRow, MySwitch from "./parts.contract"
 use ProfileCard from "./profile_card.contract"
@@ -41,7 +42,7 @@ component MyProfileHub
     MyPage(toast="", dismiss=reload)
       if not hasData and failed(settings)
         column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
-          text t("common.loadFailed") color="push.t2" class=b1 testId="profile-hub-failed"
+          text keepWords(t("common.loadFailed")) overflow-wrap="anywhere" color="push.t2" class=b1 testId="profile-hub-failed"
           button press=reload testId="profile-hub-retry"
             text t("common.retry")
       else if not hasData and not current(settings)
@@ -50,7 +51,7 @@ component MyProfileHub
       else
         if failed(profiles)
           column align-items="center" gap=8 margin="0 20px" padding=16 background-color="push.bg2" class=radiusCard display="flex" flex-direction="column" testId="profile-list-failed"
-            text t("profile.loadFailed") color="push.t2" class=b1
+            text keepWords(t("profile.loadFailed")) overflow-wrap="anywhere" color="push.t2" class=b1
             button press=reload testId="profile-list-retry"
               text t("common.retry")
         else if not current(profiles)
@@ -58,7 +59,7 @@ component MyProfileHub
             progress aria-label=t("profile.loading")
         else if profiles.items.length == 0
           link href=path("profileSection", "view") display="flex" align-items="center" margin="0 20px" padding=16 min-height=76 background-color="push.bg2" class=radiusCard testId="profile-list-empty" aria-label=t("profile.empty")
-            text t("profile.empty") flex=1 class=b1 color="push.t3"
+            text keepWords(t("profile.empty")) overflow-wrap="anywhere" flex=1 class=b1 color="push.t3"
             Chevron(size=16, color="push.t3")
         else
           column display="flex" flex-direction="column" gap=12 testId="profile-cards"
@@ -69,4 +70,4 @@ component MyProfileHub
             MySwitch(label=t("profile.public"), sub="", learn="", href="", on=settings.profilePublic, first=true, testId="my-profile-public", toggle=togglePublic, learnAction=reload, loaded=settings.loaded)
             MyRow(label=t("applications.title"), value="", href=path("applications"), first=false, bold=false, testId="my-applications")
         if writeError != ""
-          text writeError color="push.red" class=c1 padding="8px 24px 0 24px" testId="my-write-error"
+          text keepWords(writeError) overflow-wrap="anywhere" color="push.red" class=c1 padding="8px 24px 0 24px" testId="my-write-error"

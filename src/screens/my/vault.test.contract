@@ -11,9 +11,9 @@ test "the 로그인 정보 screen lists saved secrets and connected sites withou
   expect text "title-my-vault" == "로그인 정보"
   expect text "vault-intro" == "Bot⁠이 쓰⁠는 로⁠그⁠인 정⁠보⁠예⁠요⁠. 저⁠장⁠한 값⁠은 앱⁠에⁠서⁠도 볼 수 없⁠어⁠요⁠."
   expect text "vault-secret-label-0" == "사람인 로그인"
-  expect text "vault-secret-note-0" == "사람인 · saramin.co.kr · 아직 쓰지 않았어요"
+  expect text "vault-secret-note-0" == "사⁠람⁠인 · saramin.co.kr · 아⁠직 쓰⁠지 않⁠았⁠어⁠요"
   expect text "vault-site-name-0" == "사람인"
-  expect text "vault-site-note-1" == "2일 전 로그인"
+  expect text "vault-site-note-1" == "2⁠일 전 로⁠그⁠인"
 
 test "deleting a saved secret asks first and sends nothing when closed"
   at "/my/vault"

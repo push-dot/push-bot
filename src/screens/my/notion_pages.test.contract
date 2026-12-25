@@ -17,14 +17,14 @@ test "pick a new page and import it"
   expect text "title-notion-pages" == "Notion 페이지"
   expect text "notion-title-p1" == "이미 가져온 페이지"
   expect text "notion-status-p1" == "가져옴"
-  expect text "notion-import" == "0개 가져오기"
+  expect text "notion-import" == "0⁠개 가⁠져⁠오⁠기"
   tap "notion-page-p2"
-  expect text "notion-import" == "1개 가져오기"
+  expect text "notion-import" == "1⁠개 가⁠져⁠오⁠기"
   tap "notion-import"
   clock data
   expect text "toast" == "1⁠개 가⁠져⁠왔⁠어⁠요"
   expect text "notion-status-p2" == "가져옴"
-  expect text "notion-import" == "0개 가져오기"
+  expect text "notion-import" == "0⁠개 가⁠져⁠오⁠기"
 
 test "a page picked but not imported starts checked and is imported"
   locale "ko-KR"
@@ -35,7 +35,7 @@ test "a page picked but not imported starts checked and is imported"
   clock data
   clock +300
   clock data
-  expect text "notion-import" == "1개 가져오기"
+  expect text "notion-import" == "1⁠개 가⁠져⁠오⁠기"
   tap "notion-import"
   clock data
   expect text "toast" == "1⁠개 가⁠져⁠왔⁠어⁠요"
@@ -52,13 +52,13 @@ test "unchecking an unimported pick removes only it from the PUT"
   clock data
   clock +300
   clock data
-  expect text "notion-import" == "1개 가져오기"
+  expect text "notion-import" == "1⁠개 가⁠져⁠오⁠기"
   tap "notion-page-p1"
-  expect text "notion-import" == "0개 가져오기"
+  expect text "notion-import" == "0⁠개 가⁠져⁠오⁠기"
   tap "notion-page-p2"
-  expect text "notion-import" == "0개 가져오기"
+  expect text "notion-import" == "0⁠개 가⁠져⁠오⁠기"
   tap "notion-page-p3"
-  expect text "notion-import" == "1개 가져오기"
+  expect text "notion-import" == "1⁠개 가⁠져⁠오⁠기"
   tap "notion-import"
   clock data
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion/pages" method PUT body.pageIds.0 == "p2"
@@ -141,7 +141,7 @@ test "a reconnect error stops the queue and leaves unsent pages checked"
   expect tree has "notion-reconnect"
   expect text "notion-status-p2" == "실패"
   expect tree missing "notion-status-p3"
-  expect text "notion-import" == "2개 가져오기"
+  expect text "notion-import" == "2⁠개 가⁠져⁠오⁠기"
 
 test "a not-connected import stops and points back to connections"
   locale "ko-KR"
@@ -157,7 +157,7 @@ test "a not-connected import stops and points back to connections"
   tap "notion-import"
   clock data
   expect sent notionImportPage times == 1
-  expect text "notion-search-error" == "Notion을 먼저 연결해 주세요"
+  expect text "notion-search-error" == "Notion⁠을 먼⁠저 연⁠결⁠해 주⁠세⁠요"
   expect tree has "notion-back-connections"
 
 test "leaving during an import does not send the same page twice"
@@ -271,7 +271,7 @@ test "one hundred picks disables the rest"
   clock +300
   clock data
   tap "notion-page-new-1"
-  expect text "notion-limit" == "페이지는 100개까지 고를 수 있어요"
+  expect text "notion-limit" == "페⁠이⁠지⁠는 100⁠개⁠까⁠지 고⁠를 수 있⁠어⁠요"
   expect disabled "notion-page-new-2"
 
 test "the picker is English on an English device"
@@ -293,7 +293,7 @@ test "a disabled Notion feature points back to connections"
   clock data
   clock +300
   clock data
-  expect text "notion-search-error" == "Notion을 먼저 연결해 주세요"
+  expect text "notion-search-error" == "Notion⁠을 먼⁠저 연⁠결⁠해 주⁠세⁠요"
   expect tree has "notion-back-connections"
   tap "notion-back-connections"
   clock data
@@ -308,7 +308,7 @@ test "picks stay across searches and are imported together"
   clock +300
   clock data
   tap "notion-page-p1"
-  expect text "notion-import" == "1개 가져오기"
+  expect text "notion-import" == "1⁠개 가⁠져⁠오⁠기"
   answer source notionSearch with {"ok": true, "error": "", "reconnect": false, "toConnections": false, "seq": 2, "stale": false, "append": false, "pages": [{"key": "p2", "id": "p2", "title": "둘째 페이지", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}], "hasMore": false, "nextCursor": ""}
   tap "notion-search"
   clock settle
@@ -317,7 +317,7 @@ test "picks stay across searches and are imported together"
   clock data
   expect tree has "notion-page-p2"
   tap "notion-page-p2"
-  expect text "notion-import" == "2개 가져오기"
+  expect text "notion-import" == "2⁠개 가⁠져⁠오⁠기"
   answer source notionSavePages with {"ok": true, "error": "", "reconnect": false, "toConnections": false, "tooMany": false, "pageIds": ["p1", "p2"]}
   answer source notionImportPage with {"pageId": "p2", "ok": true, "error": "", "reconnect": false, "toConnections": false, "skipped": false, "sourceId": "src-p2", "title": "둘째 페이지", "text": "본문", "key": "key-p2"}
   tap "notion-import"
@@ -333,9 +333,9 @@ test "an unchecked picked page stays removed after a new search"
   clock data
   clock +300
   clock data
-  expect text "notion-import" == "1개 가져오기"
+  expect text "notion-import" == "1⁠개 가⁠져⁠오⁠기"
   tap "notion-page-p1"
-  expect text "notion-import" == "0개 가져오기"
+  expect text "notion-import" == "0⁠개 가⁠져⁠오⁠기"
   answer source notionSearch with {"ok": true, "error": "", "reconnect": false, "toConnections": false, "seq": 2, "stale": false, "append": false, "pages": [{"key": "p2", "id": "p2", "title": "둘째 페이지", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}], "hasMore": false, "nextCursor": ""}
   tap "notion-search"
   clock settle
@@ -343,7 +343,7 @@ test "an unchecked picked page stays removed after a new search"
   clock +300
   clock data
   tap "notion-page-p2"
-  expect text "notion-import" == "1개 가져오기"
+  expect text "notion-import" == "1⁠개 가⁠져⁠오⁠기"
   answer source notionSavePages with {"ok": true, "error": "", "reconnect": false, "toConnections": false, "tooMany": false, "pageIds": ["p2"]}
   tap "notion-import"
   clock data
@@ -357,7 +357,7 @@ test "a search that fails without an answer shows retry"
   clock data
   clock +300
   clock data
-  expect text "notion-search-error" == "Notion 페이지를 불러오지 못했어요."
+  expect text "notion-search-error" == "Notion 페⁠이⁠지⁠를 불⁠러⁠오⁠지 못⁠했⁠어⁠요⁠."
   expect tree has "notion-search-retry"
   pass source notionSearch
   answer source notionSearch with {"ok": true, "error": "", "reconnect": false, "toConnections": false, "seq": 2, "stale": false, "append": false, "pages": [{"key": "p1", "id": "p1", "title": "페이지", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}], "hasMore": false, "nextCursor": ""}
@@ -470,7 +470,7 @@ test "a search consent error shows the agreement text without retry"
   clock data
   clock +300
   clock data
-  expect text "notion-search-error" == "이 연결을 쓰려면 동의가 필요해요. 앱을 최신 버전으로 업데이트해 주세요."
+  expect text "notion-search-error" == "이 연⁠결⁠을 쓰⁠려⁠면 동⁠의⁠가 필⁠요⁠해⁠요⁠. 앱⁠을 최⁠신 버⁠전⁠으⁠로 업⁠데⁠이⁠트⁠해 주⁠세⁠요⁠."
   expect tree missing "notion-search-retry"
   expect tree missing "notion-reconnect"
 
@@ -512,7 +512,7 @@ test "a page selection consent error shows the agreement text and ends pending"
   tap "notion-page-p2"
   tap "notion-import"
   clock data
-  expect text "notion-search-error" == "이 연결을 쓰려면 동의가 필요해요. 앱을 최신 버전으로 업데이트해 주세요."
+  expect text "notion-search-error" == "이 연⁠결⁠을 쓰⁠려⁠면 동⁠의⁠가 필⁠요⁠해⁠요⁠. 앱⁠을 최⁠신 버⁠전⁠으⁠로 업⁠데⁠이⁠트⁠해 주⁠세⁠요⁠."
   expect tree missing "notion-search-retry"
   expect enabled "notion-import"
 
@@ -523,7 +523,7 @@ test "a search consent-needed answer opens the agreement from the picker"
   clock data
   clock +300
   clock data
-  expect text "notion-search-error" == "계속 쓰려면 동의가 필요해요"
+  expect text "notion-search-error" == "계⁠속 쓰⁠려⁠면 동⁠의⁠가 필⁠요⁠해⁠요"
   expect text "notion-consent-review" == "내용 보기"
   tap "notion-consent-review"
   clock data
@@ -559,7 +559,7 @@ test "a page selection consent-needed answer shows the way to the agreement"
   tap "notion-page-p2"
   tap "notion-import"
   clock data
-  expect text "notion-search-error" == "계속 쓰려면 동의가 필요해요"
+  expect text "notion-search-error" == "계⁠속 쓰⁠려⁠면 동⁠의⁠가 필⁠요⁠해⁠요"
   expect text "notion-consent-review" == "내용 보기"
   tap "notion-consent-review"
   clock data

@@ -157,8 +157,8 @@ test "an unknown route shows the Korean not-found state and its home button retu
   expect tree has "notfound-title"
   expect tree has "notfound-body"
   expect tree has "notfound-home"
-  expect text "notfound-title" == "페이지를 찾을 수 없어요"
-  expect text "notfound-body" == "주소가 바뀌었거나 없는 페이지예요."
+  expect text "notfound-title" == "페⁠이⁠지⁠를 찾⁠을 수 없⁠어⁠요"
+  expect text "notfound-body" == "주⁠소⁠가 바⁠뀌⁠었⁠거⁠나 없⁠는 페⁠이⁠지⁠예⁠요⁠."
   tap "notfound-home"
   clock settle
   expect tree missing "notfound-screen"
@@ -367,7 +367,7 @@ test "a crash report the server cannot take hides the send button"
   clock settle
   expect tree has "crash-sheet"
   expect tree missing "crash-send"
-  expect text "crash-notice" == "지금은 보낼 수 없어요."
+  expect text "crash-notice" == "지⁠금⁠은 보⁠낼 수 없⁠어⁠요⁠."
   expect tree has "crash-dismiss"
 
 test "a rate-limited crash report says it will send later"

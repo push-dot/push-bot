@@ -297,7 +297,7 @@ test "memories: a 409 shows the server text and can take it"
   tap "memory-save"
   clock data
   expect tree has "memory-conflict"
-  expect text "memory-conflict-text" == "서버에서 고친 글"
+  expect text "memory-conflict-text" == "서⁠버⁠에⁠서 고⁠친 글"
   expect text "memory-input" == "내 초안"
   clock settle
   tap "memory-use-server"
@@ -360,7 +360,7 @@ test "an empty memory list says so"
   type "root" "/my/memory"
   clock settle
   clock data
-  expect text "memories-empty" == "아직 기억한 내용이 없어요"
+  expect text "memories-empty" == "아⁠직 기⁠억⁠한 내⁠용⁠이 없⁠어⁠요"
 
 test "memories: each row says whether its source conversation is gone"
   answer source meMemories with {"loaded": true, "items": [{"id": "m1", "text": "서울 근무", "ago": "방금", "updatedAt": "2026-12-03T00:00:00Z", "source": "대화에서 저장했어요"}, {"id": "m2", "text": "스타트업", "ago": "어제", "updatedAt": "2026-12-02T00:00:00Z", "source": "지운 대화에서 저장했어요"}, {"id": "m3", "text": "재택 근무", "ago": "그제", "updatedAt": "2026-12-01T00:00:00Z", "source": ""}]}
@@ -459,7 +459,7 @@ test "delete: sends a code, then deletes only after the code and a confirm"
   clock data
   tap "account-delete"
   clock settle
-  expect text "delete-notice" == "Push 계정도 함께 삭제돼요."
+  expect text "delete-notice" == "Push 계⁠정⁠도 함⁠께 삭⁠제⁠돼⁠요⁠."
   expect tree missing "delete-code"
   tap "delete-send"
   clock data
@@ -487,7 +487,7 @@ test "delete: the connection notice is shown above the delete button in Korean"
   tap "delete-send"
   clock data
   type "delete-code" "123456"
-  expect text "delete-connections" == "연결한 서비스는 바로 연결이 끊겨요. 계정을 되돌려도 다시 연결해야 해요."
+  expect text "delete-connections" == "연⁠결⁠한 서⁠비⁠스⁠는 바⁠로 연⁠결⁠이 끊⁠겨⁠요⁠. 계⁠정⁠을 되⁠돌⁠려⁠도 다⁠시 연⁠결⁠해⁠야 해⁠요⁠."
   expect tree has "delete-submit"
   expect layout "delete-connections" bottom <= layout "delete-submit" top
 
@@ -547,7 +547,7 @@ test "profile hub: an empty profile says so and the switch and applications stay
   clock data
   tap "my-profile-home"
   clock settle
-  expect text "profile-list-empty" == "아직 프로필이 없어요"
+  expect text "profile-list-empty" == "아⁠직 프⁠로⁠필⁠이 없⁠어⁠요"
   expect tree missing "my-profile"
   expect tree has "my-profile-public"
   expect text "my-applications" == "지⁠원 내⁠역"
@@ -735,7 +735,7 @@ test "profile: 내보내기 downloads the profile PDF for the share sheet, and a
   expect tree has "profile-export-notice"
   tap "profile-export"
   clock data
-  expect text "profile-export-error" == "파일을 공유하지 못했어요. 잠시 뒤에 다시 해 주세요."
+  expect text "profile-export-error" == "파⁠일⁠을 공⁠유⁠하⁠지 못⁠했⁠어⁠요⁠. 잠⁠시 뒤⁠에 다⁠시 해 주⁠세⁠요⁠."
   answer source saveFile with {"ok": true, "path": "app:/cache/share/1/김푸시.pdf", "name": "김푸시.pdf", "errorTitle": "", "errorBody": ""}
   clock settle
   tap "profile-export"
@@ -1072,7 +1072,7 @@ test "notifications: 알림 허용 is always there, and a denied Bot switch asks
   tap "notify-allow"
   clock data
   expect sent subscribePush times == 0
-  expect text "notify-denied" == "알림이 꺼져 있어요. 설정에서 켜 주세요."
+  expect text "notify-denied" == "알⁠림⁠이 꺼⁠져 있⁠어⁠요⁠. 설⁠정⁠에⁠서 켜 주⁠세⁠요⁠."
   expect tree has "notify-open-settings"
   type "notify-bot" "true"
   clock data
@@ -1117,7 +1117,7 @@ test "notifications: a refused product update puts the switch back and says why"
   clock data
   clock settle
   expect text "notify-product" == "true"
-  expect text "notifications-error" == "알림 설정을 바꾸지 못했어요"
+  expect text "notifications-error" == "알⁠림 설⁠정⁠을 바⁠꾸⁠지 못⁠했⁠어⁠요"
 
 test "the 마이 tab's tone row keeps its name and shows the chosen value, like 권한"
   locale "ko-KR"
@@ -1234,7 +1234,7 @@ test "home: 프로필 공개 writes profilePublic and a refused write says why"
   clock data
   expect sent meSetNotify.0 == "profilePublic"
   expect sent meSetNotify.1 == false
-  expect text "my-write-error" == "잠시 뒤에 다시 시도해 주세요."
+  expect text "my-write-error" == "잠⁠시 뒤⁠에 다⁠시 시⁠도⁠해 주⁠세⁠요⁠."
 
 test "개인정보 처리방침 opens in a sheet without leaving 마이"
   locale "ko-KR"
@@ -1258,11 +1258,11 @@ test "home: a refused 프로필 공개 keeps its message when the next write is 
   clock settle
   type "my-profile-public" "false"
   clock data
-  expect text "my-write-error" == "잠시 뒤에 다시 시도해 주세요."
+  expect text "my-write-error" == "잠⁠시 뒤⁠에 다⁠시 시⁠도⁠해 주⁠세⁠요⁠."
   answer source meSetNotify with {"ok": true, "error": ""}
   type "my-profile-public" "true"
   clock data
-  expect text "my-write-error" == "잠시 뒤에 다시 시도해 주세요."
+  expect text "my-write-error" == "잠⁠시 뒤⁠에 다⁠시 시⁠도⁠해 주⁠세⁠요⁠."
 
 test "home: 프로필 공개 is optimistic and a refused write puts the switch back"
   answer source meSetNotify with {"ok": false, "error": "잠시 뒤에 다시 시도해 주세요."}
@@ -1276,7 +1276,7 @@ test "home: 프로필 공개 is optimistic and a refused write puts the switch b
   expect sent meSetNotify.0 == "profilePublic"
   expect sent meSetNotify.1 == false
   expect text "my-profile-public" == "true"
-  expect text "my-write-error" == "잠시 뒤에 다시 시도해 주세요."
+  expect text "my-write-error" == "잠⁠시 뒤⁠에 다⁠시 시⁠도⁠해 주⁠세⁠요⁠."
 
 test "notifications: 빠른 연속 탭은 마지막 값으로 맞춰진다"
   answer source pushPermissionState with {"available": true, "state": "granted"}
@@ -1466,7 +1466,7 @@ test "notifications: a registration failure shows the diagnostic line outside th
   tap "my-notifications"
   clock settle
   clock data
-  expect text "notify-register-error" == "기기 등록 실패: boom"
+  expect text "notify-register-error" == "기⁠기 등⁠록 실⁠패⁠: boom"
 
 test "notifications: the diagnostic line is hidden in an App Store install"
   prefer extension store-update.storeUpdateStatus={"available":true,"updateAvailability":"current"}
@@ -1556,7 +1556,7 @@ test "the support screenshot notice is visible before the picker"
   prefer root-font-size "53"
   at "/my"
   clock data
-  expect text "my-support-screenshot-notice" == "주민등록번호는 가리고 올려 주세요."
+  expect text "my-support-screenshot-notice" == "주⁠민⁠등⁠록⁠번⁠호⁠는 가⁠리⁠고 올⁠려 주⁠세⁠요⁠."
   scroll "my-support-screenshot-notice"
   expect layout "my-support-screenshot-notice" left >= layout "root" left
   expect layout "my-support-screenshot-notice" right <= layout "root" right
@@ -1579,7 +1579,7 @@ test "topic notes: the section shows the title and body in full"
   clock data
   expect text "memory-topics-title" == "주제별 메모"
   expect text "memory-topic-t1-title" == "이직 조건"
-  expect text "memory-topic-t1-body" == "서울이나 판교에서 일하고 싶어요.\n원격은 아니에요."
+  expect text "memory-topic-t1-body" == "서⁠울⁠이⁠나 판⁠교⁠에⁠서 일⁠하⁠고 싶⁠어⁠요⁠.\n원⁠격⁠은 아⁠니⁠에⁠요⁠."
 
 test "topic notes: the empty state"
   locale "ko-KR"
@@ -1588,7 +1588,7 @@ test "topic notes: the empty state"
   type "root" "/my/memory"
   clock settle
   clock data
-  expect text "memory-topics-empty" == "아직 주제별 메모가 없어요"
+  expect text "memory-topics-empty" == "아⁠직 주⁠제⁠별 메⁠모⁠가 없⁠어⁠요"
 
 test "topic notes: delete waits for the server answer and then removes the row"
   locale "ko-KR"
@@ -1666,7 +1666,7 @@ test "topic notes: a failed delete keeps the row and shows the error"
   clock data
   clock settle
   expect tree has "memory-topic-t1-title"
-  expect text "memory-topics-error" == "기억을 지우지 못했어요. 잠시 뒤에 다시 해 주세요."
+  expect text "memory-topics-error" == "기⁠억⁠을 지⁠우⁠지 못⁠했⁠어⁠요⁠. 잠⁠시 뒤⁠에 다⁠시 해 주⁠세⁠요⁠."
 
 test "topic notes: a new delete clears the old error while it runs and after it works"
   locale "ko-KR"
@@ -1682,7 +1682,7 @@ test "topic notes: a new delete clears the old error while it runs and after it 
   tap "memory-topic-delete-confirm"
   clock data
   clock settle
-  expect text "memory-topics-error" == "기억을 지우지 못했어요. 잠시 뒤에 다시 해 주세요."
+  expect text "memory-topics-error" == "기⁠억⁠을 지⁠우⁠지 못⁠했⁠어⁠요⁠. 잠⁠시 뒤⁠에 다⁠시 해 주⁠세⁠요⁠."
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/memory-topics/t1" method DELETE with 204 after 500
   tap "memory-topic-delete-t1"
   tap "memory-topic-delete-confirm"
@@ -1957,7 +1957,7 @@ test "account: a failed switch-off keeps the agreement and shows the error line"
   answer source meAiTransfer with {"loaded": false, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false}
   clock data
   expect sent meSetAiTransfer times == 1
-  expect text "account-ai-transfer-error" == "동의를 바꾸지 못했어요"
+  expect text "account-ai-transfer-error" == "동⁠의⁠를 바⁠꾸⁠지 못⁠했⁠어⁠요"
   expect text "account-ai-transfer-sub" == "2026년 12월 21일에 동의했어요"
   expect text "account-ai-transfer" == "true"
 
@@ -1975,7 +1975,7 @@ test "account: a failed switch-off keeps the switch on, and the next one clears 
   answer source meAiTransfer with {"loaded": false, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false}
   clock data
   clock settle
-  expect text "account-ai-transfer-error" == "동의를 바꾸지 못했어요"
+  expect text "account-ai-transfer-error" == "동⁠의⁠를 바⁠꾸⁠지 못⁠했⁠어⁠요"
   expect text "account-ai-transfer" == "true"
   expect text "account-ai-transfer-sub" == "2026년 12월 21일에 동의했어요"
   answer source meSetAiTransfer with {"ok": true, "error": "", "pending": false}
@@ -2047,7 +2047,7 @@ test "account: no answer to switch-off reads the server again after fifteen seco
   clock +1000
   clock data
   expect tree missing "account-ai-transfer-busy"
-  expect text "account-ai-transfer-error" == "동의를 바꾸지 못했어요"
+  expect text "account-ai-transfer-error" == "동⁠의⁠를 바⁠꾸⁠지 못⁠했⁠어⁠요"
   expect text "account-ai-transfer-sub" == "2026년 12월 21일에 동의했어요"
 
 test "account: a timed-out switch-off shows off when the server says it is off"
