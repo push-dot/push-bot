@@ -125,8 +125,9 @@ component MyRowButton
       if not first
         column height=1 background-color="push.line"
       button press=press appearance="none" display="flex" flex-direction="row" align-items="center" gap=12 min-height=56 width="100%" padding=0 background-color="transparent" testId=testId
-        text keepWords(label) overflow-wrap="anywhere" flex=1 class=b1 color="push.t1" text-align="left"
-        Chevron(size=16, color="push.t3")
+        text keepWords(label) overflow-wrap="anywhere" flex=1 class=b1 color="push.t1" text-align="left" testId=`${testId}-label`
+        column testId=`${testId}-arrow`
+          Chevron(size=16, color="push.t3")
 
 component MyPick
   props

@@ -1370,6 +1370,8 @@
   "my.support.screen": "화면: {screen}",
   "my.support.os": "OS 버전: {os}",
   "my.support.diagnostics": "시작 진단:",
+  "my.support.noMail": "메일 앱을 열지 못했어요. 아래 주소로 보내 주세요.",
+  "my.support.copyAddress": "주소 복사",
   "my.support.tone": "말투 {label}",
   "my.marketing.on": "받기로",
   "my.marketing.off": "받지 않기로",

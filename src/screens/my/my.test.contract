@@ -3234,3 +3234,63 @@ test "profile: a save sends what the form opened with beside what is typed, and 
   expect sent meSaveProfile times == 2
   expect sent meSaveProfile.7 == "플랫폼 개발자"
 
+
+test "notifications: the arrow of 알림 허용 stays on the line of its text at the largest text"
+  size 320x568
+  prefer root-font-size "53"
+  locale "ko-KR"
+  answer source pushPermissionState with {"available": true, "state": "prompt"}
+  tap "tab-my"
+  clock data
+  tap "my-notifications"
+  clock settle
+  clock data
+  expect layout "notify-allow-arrow" left >= layout "notify-allow-label" right
+
+test "home: a mail that cannot be opened shows the support address with a copy button"
+  locale "ko-KR"
+  answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [{"key": "notifyAiDone", "label": "Bot 작업 완료", "sub": "", "on": false}], "marketing": false, "conversationMemory": false, "memoryCoversSaved": false, "memoryConsentVersion": "", "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "nomail:support@push.devcyjoon.tech?body=x", "supportBody": "", "business": []}
+  tap "tab-my"
+  clock data
+  expect tree missing "my-support-no-mail"
+  tap "my-support"
+  clock data
+  clock settle
+  clock settle
+  expect text "my-support-address" == "support@push.devcyjoon.tech"
+  expect text "my-support-copy" == "주⁠소 복⁠사"
+  tap "my-support-copy"
+  clock settle
+  expect text "my-support-copy" == "복⁠사⁠했⁠어⁠요"
+
+test "home: the mail notice reads in English on an English device"
+  locale "en-US"
+  answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [{"key": "notifyAiDone", "label": "Bot 작업 완료", "sub": "", "on": false}], "marketing": false, "conversationMemory": false, "memoryCoversSaved": false, "memoryConsentVersion": "", "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "nomail:support@push.devcyjoon.tech?body=x", "supportBody": "", "business": []}
+  tap "tab-my"
+  clock data
+  tap "my-support"
+  clock data
+  clock settle
+  clock settle
+  expect text "my-support-no-mail-text" == "Couldn't open a mail app. Send your message to this address."
+  expect text "my-support-copy" == "Copy address"
+
+test "home: a mail app that opens leaves no notice"
+  locale "ko-KR"
+  answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [{"key": "notifyAiDone", "label": "Bot 작업 완료", "sub": "", "on": false}], "marketing": false, "conversationMemory": false, "memoryCoversSaved": false, "memoryConsentVersion": "", "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": []}
+  tap "tab-my"
+  clock data
+  tap "my-support"
+  clock data
+  clock settle
+  expect tree missing "my-support-no-mail"
+
+test "home: 고객센터 does nothing while the address is not read yet"
+  locale "ko-KR"
+  answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [{"key": "notifyAiDone", "label": "Bot 작업 완료", "sub": "", "on": false}], "marketing": false, "conversationMemory": false, "memoryCoversSaved": false, "memoryConsentVersion": "", "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "", "supportBody": "", "business": []}
+  tap "tab-my"
+  clock data
+  tap "my-support"
+  clock data
+  clock settle
+  expect tree missing "my-support-no-mail"
