@@ -305,6 +305,18 @@ fn opening_reads_the_newest_transcript_page_and_draws_its_turns_oldest_first() {
 }
 
 #[test]
+fn the_view_has_history_only_after_the_server_answered_the_transcript() {
+    let mut down = world(|_| status(500));
+    thread(&mut down, "b1", 0.0);
+    let sent = send(&mut down, "b1", "hi");
+    assert!(sent.version > 0.0 && !sent.history);
+    let mut up = world(|_| empty());
+    thread(&mut up, "b1", 0.0);
+    let read: shapes::ChatView = ask(&mut up, "chatLocal", &[s("b1")]);
+    assert!(read.history);
+}
+
+#[test]
 fn a_run_under_way_is_followed_after_the_last_stored_frame() {
     let mut live = turn("t1", "찾아줘", "찾는 중", 1.0);
     live["status"] = json!("RUNNING");

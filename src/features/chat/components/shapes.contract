@@ -153,6 +153,7 @@ shape ChatView
   lastByteAt: number
   byteSeq: number
   eventSeq: number
+  history: bool
   notice: string
   noticeSeq: number
   returned: string
