@@ -188,6 +188,8 @@ component PushBot
   state pushError = ""
   state codePicks: CodeModelChoice[] = []
   state codeSessionModels: CodeModelChoice[] = []
+  state codeCosts: CodeModelChoice[] = []
+  state codeSessionCosts: CodeModelChoice[] = []
   state codePicked: CodePick[] = []
   state codePickSeq = 0
   state codeDeleteId = ""
@@ -225,6 +227,10 @@ component PushBot
     codePicks = codePicks.filter(c => c.sessionId != sessionId).concat([CodeModelChoice(sessionId=sessionId, model=name)])
   action setCodeSessionModel(sessionId: string, name: string)
     codeSessionModels = codeSessionModels.filter(c => c.sessionId != sessionId).concat([CodeModelChoice(sessionId=sessionId, model=name)])
+  action setCodeCost(sessionId: string, value: string)
+    codeCosts = codeCosts.filter(c => c.sessionId != sessionId).concat([CodeModelChoice(sessionId=sessionId, model=value)])
+  action setCodeSessionCost(sessionId: string, value: string)
+    codeSessionCosts = codeSessionCosts.filter(c => c.sessionId != sessionId).concat([CodeModelChoice(sessionId=sessionId, model=value)])
   action setCodePicked(sessionId: string, files: Picked[])
     let next = codePickSeq + 1
     codePickSeq = next
@@ -809,7 +815,7 @@ component PushBot
                       else if ownsBots(e.name)
                         BotsScreens(termsAgreed=access.termsVersion, route=e.name, scope=`${e.id}`, botId=e.params.botId, postingId=e.params.postingId, color=e.params.color, sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openApplications=openApplications, recordOutcome=recordOutcome, noteStarted=noteStarted, openBot=openBot, openBotClosingSheet=openBotClosingSheet, toPlan=toPlan, pushState=pushPermission.state, askPush=askPush, organizing=organizingNewBot, setOrganizing=setOrganizingNewBot, onSearch=setSearching)
                       else if ownsCode(e.name)
-                        CodeScreens(termsAgreed=access.termsVersion, route=e.name, scope=`${e.id}`, dark=darkLook, active=(top(nav).name == e.name), canGoBack=(depth(nav) > 1), sessionId=e.params.sessionId, askPush=askPush, plan=codePlan.plan, model=chosenModel(codePicks, e.params.sessionId), sessionModel=chosenModel(codeSessionModels, e.params.sessionId), pickedFiles=chosenPick(codePicked, e.params.sessionId).files, pickedSeq=chosenPick(codePicked, e.params.sessionId).seq, pickFiles=setCodePicked, clearPicked=clearCodePicked, pickModel=setCodeModel, rememberModel=setCodeSessionModel, open=openCode, follow=follow, openPlanScreen=openPlanScreen, swap=swap, back=back, deleteId=codeDeleteId, deleting=pending(codeDeleted), deleteError=codeDeleteError, deleteRound=codeDeleteRound, remove=deleteCodeSession, clearDeleteError=clearCodeDeleteError, codeListReload=codeListReload, deletedIds=codeDeletedIds, seenList=codeListSeen, markSeen=markCodeListSeen, reloadCodeSessions=reloadCodeSessions, runningHint=searchParam(e, "running") == "1", runningKnown=searchParam(e, "running") != "")
+                        CodeScreens(termsAgreed=access.termsVersion, route=e.name, scope=`${e.id}`, dark=darkLook, active=(top(nav).name == e.name), canGoBack=(depth(nav) > 1), sessionId=e.params.sessionId, askPush=askPush, plan=codePlan.plan, model=chosenModel(codePicks, e.params.sessionId), sessionModel=chosenModel(codeSessionModels, e.params.sessionId), pickedFiles=chosenPick(codePicked, e.params.sessionId).files, pickedSeq=chosenPick(codePicked, e.params.sessionId).seq, pickFiles=setCodePicked, clearPicked=clearCodePicked, pickModel=setCodeModel, cost=chosenModel(codeCosts, e.params.sessionId), sessionCost=chosenModel(codeSessionCosts, e.params.sessionId), pickCost=setCodeCost, rememberCost=setCodeSessionCost, rememberModel=setCodeSessionModel, open=openCode, follow=follow, openPlanScreen=openPlanScreen, swap=swap, back=back, deleteId=codeDeleteId, deleting=pending(codeDeleted), deleteError=codeDeleteError, deleteRound=codeDeleteRound, remove=deleteCodeSession, clearDeleteError=clearCodeDeleteError, codeListReload=codeListReload, deletedIds=codeDeletedIds, seenList=codeListSeen, markSeen=markCodeListSeen, reloadCodeSessions=reloadCodeSessions, runningHint=searchParam(e, "running") == "1", runningKnown=searchParam(e, "running") != "")
                       else if ownsMaterials(e.name)
                         MaterialsScreens(route=e.name, scope=`${e.id}`, kind=e.params.kind, id=e.params.id, versionId=e.params.versionId, jobId=searchParam(e, "jobId"), sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openInTab=openInTab, onSearch=setSearching, share=shareDoc, shareError=docShareError)
                       else if ownsMy(e.name)

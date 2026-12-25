@@ -6,7 +6,7 @@ use crate::app::App;
 use crate::features::code::api::{
     code_keys, delete_code_key, get_code_keys, get_sessions, put_code_key, sessions_counted, CodeKeysWire, SessionWire, COMPANY_ANTHROPIC, COMPANY_OPENAI,
 };
-use crate::features::code::utils::duration_text;
+use crate::features::code::utils::{display_name, duration_text};
 use crate::features::my::consent_version_is_current;
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::ApiFailure;
@@ -22,6 +22,7 @@ fn page(language: &str, wire: &CodeKeysWire) -> shapes::CodeKeys {
         .filter_map(|(company, name, _)| {
             let key = wire.keys.iter().find(|key| key.company == *company);
             let offer = wire.companies.iter().find(|offer| offer.company == *company);
+            let models = offer.map_or_else(Vec::new, |offer| named_apart(&offer.models));
             (wire.available || key.is_some()).then(|| shapes::CodeKeyRow {
                 company: company.to_string(),
                 name: name.to_string(),
@@ -29,6 +30,16 @@ fn page(language: &str, wire: &CodeKeysWire) -> shapes::CodeKeys {
                 consent_required: offer.is_none_or(|offer| offer.consent_required),
                 consent_current: offer.is_none_or(|offer| consent_version_is_current(&offer.consent_version)),
                 last4: key.map(|key| key.last4.clone()).unwrap_or_default(),
+                default_model: offer
+                    .and_then(|offer| offer.default_model.as_deref())
+                    .map(|id| {
+                        models
+                            .iter()
+                            .find(|model| model.id == id)
+                            .map_or_else(|| display_name(id), |model| model.name.clone())
+                    })
+                    .unwrap_or_default(),
+                models,
                 note: match key {
                     Some(key) if key.status == STATUS_REFUSED => catalog_text(language, "codeKeys.refused", &[]),
                     _ => String::new(),
@@ -51,6 +62,20 @@ fn page(language: &str, wire: &CodeKeysWire) -> shapes::CodeKeys {
         blocked,
         rows,
     }
+}
+
+fn named_apart(ids: &[String]) -> Vec<shapes::CodeModel> {
+    ids.iter()
+        .map(|id| {
+            let shared = ids.iter().filter(|other| display_name(other) == display_name(id)).count() > 1;
+            let own = id.split_once('/').map_or(id.as_str(), |(_, model)| model);
+            shapes::CodeModel {
+                name: if shared { own.to_string() } else { display_name(id) },
+                id: id.clone(),
+                ultra: false,
+            }
+        })
+        .collect()
 }
 
 fn runs_on_key(session: &SessionWire, company: &str) -> bool {

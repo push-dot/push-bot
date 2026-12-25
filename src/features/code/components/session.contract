@@ -4,7 +4,9 @@ use ScanProgress from "../../files/index.contract"
 use ConsentView from "../../bots/index.contract"
 use Done from "../../auth/index.contract"
 use CodeComposer, Staged from "./composer.contract"
-use currentModel, modelId, CodeModel from "./model_picker.contract"
+use modelId from "./model_picker.contract"
+use CodeModel, CodeKeys, CodeCost from "../../../shared/components/code_keys.contract"
+use sessionCostOf, costOf, keySourceArg, costModels, costDefault, chosenIn from "./cost.contract"
 use MentionAt, MentionView from "../../chat/index.contract"
 use CodePublish, PublishCard from "./publish.contract"
 use CodeAction, ActionCard from "./actions.contract"
@@ -124,6 +126,9 @@ component CodeSession
     pickedModel: string
     sessionModel: string
     pickModel: action
+    pickedCost: string
+    pickCost: action
+    rememberCost: action
     rememberModel: action
     openPublish: action
     pickedFiles: Picked[]
@@ -242,8 +247,17 @@ component CodeSession
   derive limitBlocked = not failed(limits) and blockedReason == "USED" and not view.running
   derive limitsRetryKey = `${limitsRound}|${blockedReason}|${limits.retryMs}|${blockedOpensAt}`
   derive currentDraft = draftSession == sessionId ? draft : ""
-  derive canSend = currentDraft.trim() != "" and view.loaded and not view.running and not pending(sent) and not pending(uploaded) and queue.length == 0
-  derive model = currentModel(plan, pickedModel, sessionModel, models)
+  derive canSend = costReady and (pickedCost == "" or pickedCost == "CREDITS" or modelId(offered, model) != "") and currentDraft.trim() != "" and view.loaded and not view.running and not pending(sent) and not pending(uploaded) and queue.length == 0
+  resource keys = codeKeys() as shape CodeKeys else empty()
+  resource costRead = codeCost(sessionId, view.version, clock.epochAtZero) as shape CodeCost else empty()
+  derive sessionCost = sessionCostOf(costRead.keySource, view.model)
+  derive costReady = current(costRead) or failed(costRead)
+  derive shownModel = model != "" ? model : costRead.modelName
+  derive cost = costOf(pickedCost, sessionCost)
+  derive offered = costModels(cost, models, plan, keys)
+  derive model = chosenIn(offered, pickedModel, sessionModel, costDefault(cost, plan, keys))
+  task sessionCost when view.loaded and current(costRead) key=sessionCost
+    after(1, rememberSessionCost)
   resource mentionAt = chatMentionAt(currentDraft) as shape MentionAt else empty()
   resource files = codeFiles(sessionId, mentionAt.query) when mentionAt.open as shape MentionView else empty()
   task modelRejected when view.modelRejected key=view.modelRejected
@@ -296,12 +310,14 @@ component CodeSession
   action resume
     if sessionId == "new" and view.id != ""
       reloadCodeSessions()
+      pickCost("new", "")
       swap(path("session", view.id))
     else
       step = step + 1
   action goCreated
     if canFollow
       reloadCodeSessions()
+      pickCost("new", "")
       swap(path("session", view.id))
   action restoreDraftNow
     if draftSession != sessionId
@@ -393,6 +409,8 @@ component CodeSession
     sentFiles = []
   action useDefaultModel
     pickModel(sessionId, "")
+  action rememberSessionCost
+    rememberCost(sessionId, sessionCost)
   action rememberSessionModel
     rememberModel(sessionId, view.model)
   action moved(x: number, y: number, e: ScrollEvent)
@@ -413,7 +431,7 @@ component CodeSession
     sentDraft = currentDraft
     sentFiles = doneFiles
     sentIds = doneIds
-    send sent = codeSend(sessionId, currentDraft.trim(), modelId(models, model), doneIds, doneFiles.map(a => a.name), doneFiles.map(a => a.kind), doneFiles.map(a => a.size))
+    send sent = codeSend(sessionId, currentDraft.trim(), modelId(offered, model), doneIds, doneFiles.map(a => a.name), doneFiles.map(a => a.kind), doneFiles.map(a => a.size), keySourceArg(pickedCost))
   action agreeConsent()
     consentFailed = false
     send granted = agreeConsents()
@@ -614,7 +632,7 @@ component CodeSession
             column padding="14px 16px" background-color="push.fill" class=radiusLg testId="code-limit-blocked"
               text blockedText class=b2 color="push.t2" testId="code-limit-blocked-text"
           else
-            CodeComposer(draft=currentDraft, running=view.running, canSend=canSend, model=model, mentionOpen=mentionAt.open, mentionEmpty=files.empty, mentionGroups=files.groups, attached=attached, errorAttachment=view.errorAttachment, errorText=view.error, edit=edit, send=send, stop=stop, startMention=startMention, openModel=openModel, pickFile=pickFile, attach=attach, unstage=unstage, readingPath=readingPath, readingPage=readingPage, readingTotal=readingTotal)
+            CodeComposer(ownKey=(cost != "CREDITS"), draft=currentDraft, running=view.running, canSend=canSend, model=shownModel, mentionOpen=mentionAt.open, mentionEmpty=files.empty, mentionGroups=files.groups, attached=attached, errorAttachment=view.errorAttachment, errorText=view.error, edit=edit, send=send, stop=stop, startMention=startMention, openModel=openModel, pickFile=pickFile, attach=attach, unstage=unstage, readingPath=readingPath, readingPage=readingPage, readingTotal=readingTotal)
       if sessionId != "new"
         column id=`code-session-menu-${scope}` popover="auto" role="menu" background-color="push.sheet" border-radius=16 padding=8 testId="code-session-menu"
           button press=askDelete popovertarget=`code-session-menu-${scope}` popovertargetaction="hide" destructive=true testId="code-session-menu-delete" padding="12px 16px"

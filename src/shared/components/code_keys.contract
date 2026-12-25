@@ -1,3 +1,8 @@
+shape CodeModel
+  name: string
+  id: string
+  ultra: bool
+
 shape CodeKeyRow
   company: string
   name: string
@@ -6,6 +11,8 @@ shape CodeKeyRow
   consentCurrent: bool
   last4: string
   note: string
+  models: CodeModel[]
+  defaultModel: string
 
 shape CodeKeys
   shown: bool
@@ -13,6 +20,10 @@ shape CodeKeys
   credits: string
   blocked: string
   rows: CodeKeyRow[]
+
+shape CodeCost
+  keySource: string
+  modelName: string
 
 shape CodeKeyRuns
   running: bool

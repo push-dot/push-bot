@@ -99,6 +99,7 @@ struct View {
     plan_gate: bool,
     model_rejected: bool,
     model: String,
+    key_source: String,
     publish: PublishWire,
     has_publish: bool,
     publish_error: String,
@@ -144,6 +145,7 @@ impl View {
             plan_gate: false,
             model_rejected: false,
             model: String::new(),
+            key_source: String::new(),
             publish: PublishWire::default(),
             has_publish: false,
             publish_error: String::new(),
@@ -222,6 +224,7 @@ struct Slot {
     view: View,
     pending: Option<String>,
     pending_model: String,
+    pending_key_source: String,
     pending_attachments: Vec<String>,
     accepted: bool,
     resume: bool,
@@ -245,6 +248,7 @@ impl Slot {
             view: View::fresh_in(language, route),
             pending: None,
             pending_model: String::new(),
+            pending_key_source: String::new(),
             pending_attachments: Vec::new(),
             accepted: false,
             resume: false,
@@ -270,6 +274,7 @@ fn clear_consent_send(slot: &mut Slot) {
     }
     slot.pending = None;
     slot.pending_model.clear();
+    slot.pending_key_source.clear();
     slot.pending_attachments.clear();
     slot.view.error.clear();
     slot.view.error_code.clear();
@@ -308,6 +313,14 @@ impl Desk {
 
     pub fn end_reading(&mut self, id: &str) {
         self.readings.remove(id);
+    }
+
+    pub fn model(&mut self, route: &str) -> String {
+        self.slot(route).view.model.clone()
+    }
+
+    pub fn key_source(&mut self, route: &str) -> String {
+        self.slot(route).view.key_source.clone()
     }
 
     pub fn set_language(&mut self, language: &str) {
@@ -369,6 +382,13 @@ fn with_model(mut body: Json, model: &str) -> Json {
     body
 }
 
+fn with_key_source(mut body: Json, key_source: &str) -> Json {
+    if !key_source.is_empty() {
+        body["keySource"] = json!(key_source);
+    }
+    body
+}
+
 fn with_attachments(mut body: Json, ids: &[String]) -> Json {
     if !ids.is_empty() {
         body["attachments"] = json!(ids);
@@ -417,6 +437,9 @@ fn model_rejected_outcome(outcome: &exact_runner::Outcome) -> bool {
 
 fn accept(slot: &mut Slot) {
     if !slot.accepted {
+        if !slot.pending_key_source.is_empty() {
+            slot.view.key_source = slot.pending_key_source.clone();
+        }
         slot.accepted = true;
         slot.view.sent += 1.0;
         slot.view.bump();
@@ -973,13 +996,15 @@ impl Thread {
         slot.view.link.clear();
         let model = slot.pending_model.clone();
         let attachments = slot.pending_attachments.clone();
+        let key_source = slot.pending_key_source.clone();
         if slot.view.id.is_empty() {
             let body = with_attachments(with_model(json!({ "title": title_of(&text), "text": text }), &model), &attachments);
+            let body = with_key_source(body, &key_source);
             self.at = Step::Creating;
             return post_create(body);
         }
         let id = slot.view.id.clone();
-        let body = with_attachments(with_model(json!({ "text": text }), &model), &attachments);
+        let body = with_key_source(with_attachments(with_model(json!({ "text": text }), &model), &attachments), &key_source);
         let _ = store;
         self.open_stream(message_stream(app, &id, &body, token))
     }
@@ -1123,6 +1148,7 @@ impl crate::app::flow::Flow for Thread {
                             }
                             slot.view.status = session.outcome.clone().unwrap_or_else(|| session.status.clone());
                             slot.view.model = session.model.clone().unwrap_or_default();
+                            slot.view.key_source = session.key_source.clone();
                             slot.view.loaded = true;
                             accept(slot);
                             (slot.cancel, session.id.clone())
@@ -1410,6 +1436,7 @@ fn fill_session(view: &mut View, session: &SessionWire) {
     view.title = session.title.clone();
     view.status = session.outcome.clone().unwrap_or_else(|| session.status.clone());
     view.model = session.model.clone().unwrap_or_default();
+    view.key_source = session.key_source.clone();
     view.from_bot_plan = session.is_bot_plan();
 }
 
@@ -1445,6 +1472,7 @@ pub struct Send {
     route: String,
     text: String,
     model: String,
+    key_source: String,
     attachments: Vec<String>,
     files: Vec<AttachmentWire>,
 }
@@ -1455,9 +1483,15 @@ impl Send {
             route: route.into(),
             text: text.into(),
             model: model.into(),
+            key_source: String::new(),
             attachments,
             files,
         }
+    }
+
+    pub fn on_key_source(mut self, key_source: &str) -> Send {
+        self.key_source = key_source.into();
+        self
     }
 }
 
@@ -1480,6 +1514,7 @@ impl crate::app::flow::Flow for Send {
         }
         slot.pending = Some(self.text.clone());
         slot.pending_model = self.model.clone();
+        slot.pending_key_source = self.key_source.clone();
         slot.pending_attachments = self.attachments.clone();
         slot.accepted = false;
         slot.view.error.clear();

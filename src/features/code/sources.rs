@@ -27,7 +27,7 @@ pub use session::Desk;
 use session::{list_view_counted, ActionDecision, DeleteSession, PublishAction, Retry, Send, Stop, Thread};
 pub use upload::{CancelReading, DropPicked, ReadingProgress, Upload};
 
-pub const SOURCES: [&str; 33] = [
+pub const SOURCES: [&str; 34] = [
     "codePlugins",
     "codePluginInstall",
     "codePluginEnable",
@@ -61,6 +61,7 @@ pub const SOURCES: [&str; 33] = [
     "codeKeyDelete",
     "codeKeySave",
     "codeKeyNotice",
+    "codeCost",
 ];
 
 fn text(args: &[Value]) -> String {
@@ -399,11 +400,18 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
         "codeKeyDelete" => flow(keys::delete(&app.language, &id)),
         "codeKeySave" => flow(keys::Save::new(id, text_at(1))),
         "codeKeyNotice" => Some(Ok(Start::Now(keys::notice(app)))),
+        "codeCost" => Some(Ok(Start::Now(
+            shapes::CodeCost {
+                key_source: app.code().key_source(&id),
+                model_name: crate::features::code::utils::display_name(&app.code().model(&id)),
+            }
+            .to_value(),
+        ))),
         "codeThread" => owned(Thread::new(&id)),
         "codeSend" => {
             let ids = text_list(args, 3);
             let files = attachment_files(&ids, text_list(args, 4), text_list(args, 5), number_list(args, 6));
-            owned(Send::new(&id, &text_at(1), &text_at(2), ids, files))
+            owned(Send::new(&id, &text_at(1), &text_at(2), ids, files).on_key_source(&text_at(7)))
         }
         "codeStop" => owned(Stop::new(&id)),
         "codeDelete" => owned(DeleteSession::new(

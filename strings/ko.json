@@ -1561,5 +1561,10 @@
   "codeKeys.save.unchecked": "{company}에서 답이 없어 키를 확인하지 못했어요. 잠시 뒤에 다시 넣어 주세요.",
   "codeKeys.save.tooMany": "키를 너무 여러 번 넣었어요. {time} 뒤에 다시 해 주세요.",
   "codeKeys.save.blocked": "{company}에서 이 요청을 막아서 키를 저장하지 못했어요. {company} 계정의 권한을 확인해 주세요.",
-  "codeKeys.change": "키 바꾸기"
+  "codeKeys.change": "키 바꾸기",
+  "codeKeys.composer": "내 API 키",
+  "codeKeys.choice.title": "AI 비용",
+  "codeKeys.choice.credits": "Push 크레딧",
+  "codeKeys.choice.own": "내 {company} 키 ••••{last4}",
+  "codeKeys.choice.add": "키 추가하기"
 }

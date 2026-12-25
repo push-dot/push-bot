@@ -1560,5 +1560,10 @@
   "codeKeys.save.unchecked": "{company} didn't respond, so we couldn't check the key. Enter it again in a little while.",
   "codeKeys.save.tooMany": "Too many tries. Try again in {time}.",
   "codeKeys.save.blocked": "{company} blocked this request, so the key was not saved. Check your {company} account's permissions.",
-  "codeKeys.change": "Change key"
+  "codeKeys.change": "Change key",
+  "codeKeys.composer": "Your API key",
+  "codeKeys.choice.title": "AI costs",
+  "codeKeys.choice.credits": "Push credits",
+  "codeKeys.choice.own": "Your {company} key ••••{last4}",
+  "codeKeys.choice.add": "Add key"
 }

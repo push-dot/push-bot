@@ -1,19 +1,11 @@
 use b1, c1, headerEdge from "../../../theme/tokens.contract"
+use keepWords from "../../../shared/components/text.contract"
 use SheetBody from "../../../shared/components/sheet_body.contract"
+use CodeModel, CodeKeys from "../../../shared/components/code_keys.contract"
+use costOf, costModels, costDefault, chosenIn, savedKeys from "./cost.contract"
 
-shape CodeModel
-  name: string
-  id: string
-  ultra: bool
-
-fn modelsFor(models: CodeModel[], plan: string): CodeModel[] = models.filter(m => plan == "ULTRA" or not m.ultra)
-fn defaultModel(plan: string): string = plan == "ULTRA" ? "Opus" : "Sonnet"
 fn modelNamed(models: CodeModel[], name: string): CodeModel = match first(models.filter(m => m.name == name)) { case some(m) => m, case none => CodeModel(name="", id="", ultra=false) }
 fn modelId(models: CodeModel[], name: string): string = modelNamed(models, name).id
-fn allows(models: CodeModel[], plan: string, name: string): bool = modelsFor(models, plan).filter(m => m.name == name).length > 0
-fn selectable(models: CodeModel[], plan: string, name: string): bool = allows(models, plan, name)
-fn modelName(models: CodeModel[], id: string): string = match first(models.filter(m => m.id == id)) { case some(m) => m.name, case none => "" }
-fn currentModel(plan: string, picked: string, sessionModel: string, models: CodeModel[]): string = selectable(models, plan, picked) ? picked : (selectable(models, plan, modelName(models, sessionModel)) ? modelName(models, sessionModel) : defaultModel(plan))
 
 component CodeModelPicker
   props
@@ -22,16 +14,40 @@ component CodeModelPicker
     sessionModel: string
     pick: action
     back: action
+    pickedCost: string
+    sessionCost: string
+    pickCost: action
+    addKey: action
   resource models = codeModels() as shape CodeModel[] else empty()
-  derive current = currentModel(plan, picked, sessionModel, models)
+  resource keys = codeKeys() as shape CodeKeys else empty()
+  derive cost = costOf(pickedCost, sessionCost)
+  derive offered = costModels(cost, models, plan, keys)
+  derive current = chosenIn(offered, picked, sessionModel, costDefault(cost, plan, keys))
   action choose(name: string)
-    if selectable(models, plan, name)
+    if offered.filter(m => m.name == name).length > 0
       pick(name)
       back()
   view
     SheetBody(title="", description="", titleId="", testId="model-sheet", gap=8, page=false, scrollBody=true, scrollTitle=true, closeId="code-model-close", close=back, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="mono")
       column gap=4
-        for m in modelsFor(models, plan) key=m.name
+        if keys.available or cost != "CREDITS"
+          if keys.available and savedKeys(keys).length == 0 and cost == "CREDITS"
+            button press=addKey appearance="none" testId="cost-add-key" display="flex" align-items="center" min-height=52 padding="0 12px" border-radius=16 background-color="transparent"
+              text keepWords(t("codeKeys.choice.add")) class=b1 color="push.acText" flex=1 text-align="left"
+          else
+            text keepWords(t("codeKeys.choice.title")) role="heading" aria-level=2 class=b1 font-weight=700 padding="0 12px" testId="cost-title"
+            button press=pickCost("CREDITS") appearance="none" aria-pressed=(cost == "CREDITS") testId="cost-CREDITS" display="flex" flex-direction="row" align-items="center" gap=12 min-height=52 padding="0 12px" border-radius=16 background-color=(cost == "CREDITS" ? "push.fill" : "transparent")
+              text keepWords(t("codeKeys.choice.credits")) class=b1 color="push.t1" flex=1 text-align="left"
+              if cost == "CREDITS"
+                image "symbol:checkmark" color="push.t1" font-size=16 aria-hidden=true testId="cost-check"
+            if keys.available
+              for r in savedKeys(keys) key=r.company
+                button press=pickCost(r.company) appearance="none" aria-pressed=(cost == r.company) testId=`cost-${r.company}` display="flex" flex-direction="row" align-items="center" gap=12 min-height=52 padding="0 12px" border-radius=16 background-color=(cost == r.company ? "push.fill" : "transparent")
+                  text keepWords(t("codeKeys.choice.own", company=r.name, last4=r.last4)) class=b1 color="push.t1" flex=1 text-align="left"
+                  if cost == r.company
+                    image "symbol:checkmark" color="push.t1" font-size=16 aria-hidden=true testId="cost-check"
+            column height=1 background-color="push.line" margin="4px 12px"
+        for m in offered key=m.name
           button press=choose(m.name) appearance="none" testId=`model-option-${m.name}` display="flex" flex-direction="row" align-items="center" justify-content="flex-start" gap=12 min-height=52 padding="0 12px" border-radius=16 background-color=(m.name == current ? "push.fill" : "transparent")
             text m.name class=b1 font-weight=(m.name == current ? 700 : 400) color="push.t1" flex=1 text-align="left"
             if m.name == current

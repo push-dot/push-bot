@@ -1051,3 +1051,41 @@ fn a_typed_key_is_not_kept_after_success_or_failure() {
         }
     }
 }
+
+#[test]
+fn a_send_names_the_key_source_only_when_the_person_chose_one() {
+    for (chosen, expected) in [("", None), ("OWN_KEY", Some("OWN_KEY")), ("CREDITS", Some("CREDITS"))] {
+        let mut world = World::new(&signed_in(), |_: &exact_runner::Request| None);
+        let args = [
+            Value::str("new"),
+            Value::str("x"),
+            Value::str("openai/gpt-6-luna"),
+            Value::list(vec![]),
+            Value::list(vec![]),
+            Value::list(vec![]),
+            Value::list(vec![]),
+            Value::str(chosen),
+        ];
+        spawn_code(&mut world, "codeSend", &args);
+        spawn_code(&mut world, "codeThread", &[Value::str("new")]);
+        world.settle();
+        let body = &world.calls.iter().find(|call| call.path == "/code/sessions").expect("a create").body;
+        assert_eq!(body.get("keySource").and_then(serde_json::Value::as_str), expected, "{body}");
+    }
+}
+
+#[test]
+fn two_models_with_one_family_name_are_told_apart_by_their_id() {
+    let companies = json!([{"company": "ANTHROPIC", "models": ["anthropic/claude-sonnet-5-5", "anthropic/claude-sonnet-6", "anthropic/claude-haiku-5-5"], "defaultModel": "anthropic/claude-sonnet-6", "consentRequired": false, "consentVersion": "1.0"}]);
+    let mut world = World::new(&signed_in(), move |request: &exact_runner::Request| {
+        (request.url.replace(BASE, "") == "/me/code-keys")
+            .then(|| reply(200, json!({"data": {"available": true, "reason": null, "keys": [], "companies": companies}})))
+    });
+    let page = shapes::CodeKeys::from_value(&run_keys(&mut world, "codeKeys", &[])).unwrap();
+    let row = &page.rows[0];
+    assert_eq!(
+        row.models.iter().map(|m| m.name.as_str()).collect::<Vec<_>>(),
+        ["claude-sonnet-5-5", "claude-sonnet-6", "Haiku"]
+    );
+    assert_eq!(row.default_model, "claude-sonnet-6");
+}

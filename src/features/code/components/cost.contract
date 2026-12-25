@@ -1,0 +1,11 @@
+use CodeModel, CodeKeyRow, CodeKeys from "../../../shared/components/code_keys.contract"
+
+fn companyOf(modelId: string): string = modelId.startsWith("anthropic/") ? "ANTHROPIC" : modelId.startsWith("openai/") ? "OPENAI" : ""
+fn costOf(picked: string, session: string): string = picked != "" ? picked : (session != "" ? session : "CREDITS")
+fn sessionCostOf(keySource: string, modelId: string): string = keySource != "OWN_KEY" ? "CREDITS" : (companyOf(modelId) != "" ? companyOf(modelId) : "OWN")
+fn keySourceArg(picked: string): string = picked == "" ? "" : (picked == "CREDITS" ? "CREDITS" : "OWN_KEY")
+fn savedKeys(keys: CodeKeys): CodeKeyRow[] = keys.rows.filter(r => r.saved and r.defaultModel != "")
+fn costModels(cost: string, models: CodeModel[], plan: string, keys: CodeKeys): CodeModel[] = cost == "CREDITS" ? models.filter(m => plan == "ULTRA" or not m.ultra) : (match first(keys.rows.filter(r => r.company == cost and r.saved)) { case some(r) => r.models, case none => models.filter(m => false) })
+fn costDefault(cost: string, plan: string, keys: CodeKeys): string = cost == "CREDITS" ? (plan == "ULTRA" ? "Opus" : "Sonnet") : (match first(keys.rows.filter(r => r.company == cost)) { case some(r) => r.defaultModel, case none => "" })
+fn named(models: CodeModel[], id: string): string = match first(models.filter(m => m.id == id)) { case some(m) => m.name, case none => "" }
+fn chosenIn(models: CodeModel[], picked: string, sessionModel: string, fallback: string): string = models.filter(m => m.name == picked).length > 0 ? picked : (named(models, sessionModel) != "" ? named(models, sessionModel) : (models.filter(m => m.name == fallback).length > 0 ? fallback : ""))

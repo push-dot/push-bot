@@ -11,7 +11,7 @@ shape CodeKeyPage
 fn isCodeCompany(company: string): bool = ["ANTHROPIC", "OPENAI"].includes(company)
 
 fn codeCompanyName(company: string): string = company == "OPENAI" ? "OpenAI" : "Anthropic"
-fn keyRow(keys: CodeKeys, company: string): CodeKeyRow = match first(keys.rows.filter(r => r.company == company)) { case some(r) => r, case none => CodeKeyRow(company=company, name="", saved=false, consentRequired=true, consentCurrent=true, last4="", note="") }
+fn keyRow(keys: CodeKeys, company: string): CodeKeyRow = match first(keys.rows.filter(r => r.company == company)) { case some(r) => r, case none => CodeKeyRow(company=company, name="", saved=false, consentRequired=true, consentCurrent=true, last4="", note="", models=[], defaultModel="") }
 
 component MyCodeKeyScreen
   props

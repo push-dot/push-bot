@@ -264,6 +264,7 @@ pub const RUST_SOURCES: &[&str] = &[
     "codeKeyDelete",
     "codeKeySave",
     "codeKeyNotice",
+    "codeCost",
     "githubIntegration",
     "githubInstall",
     "githubAuthorize",
