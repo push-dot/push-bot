@@ -158,7 +158,7 @@ test "Google disconnect clears the connection"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
   tap "google-disconnect-confirm"
   clock data
-  expect text "toast" == "Google 연결을 끊었어요"
+  expect text "toast" == "Google 연⁠결⁠을 끊⁠었⁠어⁠요"
   expect tree has "connection-google-connect"
 
 test "a failed Google disconnect shows the failure toast"
@@ -174,7 +174,7 @@ test "a failed Google disconnect shows the failure toast"
   clock settle
   tap "google-disconnect-confirm"
   clock data
-  expect text "toast" == "Google 연결을 해제하지 못했어요."
+  expect text "toast" == "Google 연⁠결⁠을 해⁠제⁠하⁠지 못⁠했⁠어⁠요⁠."
   expect text "connection-google-open" == "연결됨"
 
 test "the Google disconnect dialog is English on an English device"
@@ -225,7 +225,7 @@ test "a failed Google reconnect keeps the reauth line and shows the retry toast"
   clock data
   tap "connection-google-reconnect"
   clock data
-  expect text "toast" == "연결하지 못했어요. 다시 시도해 주세요."
+  expect text "toast" == "연⁠결⁠하⁠지 못⁠했⁠어⁠요⁠. 다⁠시 시⁠도⁠해 주⁠세⁠요⁠."
   expect text "connection-google-reauth" == "다⁠시 연⁠결⁠이 필⁠요⁠해⁠요"
   expect tree has "connection-google-reconnect"
 
@@ -325,7 +325,7 @@ test "the 연결 row opens the connections screen"
   locale "ko-KR"
   at "/my"
   clock data
-  expect text "my-connections" == "앱 연결"
+  expect text "my-connections" == "앱 연⁠결"
   tap "my-connections"
   clock settle
   clock data
@@ -341,7 +341,7 @@ test "Notion connect cancel shows the cancel text"
   clock data
   tap "connection-notion-connect"
   clock data
-  expect text "toast" == "Notion 연결을 취소했어요. 다시 시도할 수 있어요"
+  expect text "toast" == "Notion 연⁠결⁠을 취⁠소⁠했⁠어⁠요⁠. 다⁠시 시⁠도⁠할 수 있⁠어⁠요"
 
 test "Notion connect cancel is English on an English device"
   locale "en-US"
@@ -1082,7 +1082,7 @@ test "Code plugins are rows of the page, counted, filtered, searched and removed
   at "/my/connections"
   clock data
   clock settle
-  expect text "connections-plugins" == "Code 플러그인"
+  expect text "connections-plugins" == "Code 플⁠러⁠그⁠인"
   expect text "plugin-push-app-on" == "켜짐"
   expect text "plugin-pstack-install" == "설치"
   expect text "connections-count" == "1개 연결됨"

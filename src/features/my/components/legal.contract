@@ -1,3 +1,4 @@
+use keepWords from "../../../shared/components/text.contract"
 use b1, b2, c1 from "../../../theme/tokens.contract"
 use MyPage from "./parts.contract"
 use TermsBody, TermsText from "../../terms/index.contract"
@@ -53,7 +54,7 @@ component NoticeSheet
         if docKind != ""
           if failed(doc)
             column align-items="center" gap=12 padding="24px 0" display="flex" flex-direction="column" testId=`${testId}-error`
-              text t("common.loadFailed") color="push.t2" class=b1
+              text keepWords(t("common.loadFailed")) color="push.t2" class=b1
               button press=retry testId=`${testId}-retry` min-height=44 padding="8px 16px" background-color="push.fill" border-radius=18 display="flex" align-items="center" justify-content="center"
                 text t("common.retry") class=c1 font-weight=700 text-align="center"
           else if not current(doc)
@@ -69,4 +70,4 @@ component NoticeSheet
                     text line color="push.t3" class=c1 user-select="text"
         else
           for line, i in lines key=i
-            text line class=b2 color="push.t2" line-height="1.5rem" testId=`${testId}-line-${i}`
+            text keepWords(line) class=b2 color="push.t2" line-height="1.5rem" testId=`${testId}-line-${i}`

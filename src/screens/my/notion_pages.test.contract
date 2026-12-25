@@ -22,7 +22,7 @@ test "pick a new page and import it"
   expect text "notion-import" == "1개 가져오기"
   tap "notion-import"
   clock data
-  expect text "toast" == "1개 가져왔어요"
+  expect text "toast" == "1⁠개 가⁠져⁠왔⁠어⁠요"
   expect text "notion-status-p2" == "가져옴"
   expect text "notion-import" == "0개 가져오기"
 
@@ -38,7 +38,7 @@ test "a page picked but not imported starts checked and is imported"
   expect text "notion-import" == "1개 가져오기"
   tap "notion-import"
   clock data
-  expect text "toast" == "1개 가져왔어요"
+  expect text "toast" == "1⁠개 가⁠져⁠왔⁠어⁠요"
   expect text "notion-status-p1" == "가져옴"
 
 test "unchecking an unimported pick removes only it from the PUT"
@@ -102,7 +102,7 @@ test "a page the server refuses fails alone and the rest continues"
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion/import" method POST times == 2
   expect text "notion-status-p2" == "실패"
   expect text "notion-status-p3" == "실패"
-  expect text "toast" == "0개 가져왔어요. 2개는 가져오지 못했어요"
+  expect text "toast" == "0⁠개 가⁠져⁠왔⁠어⁠요⁠. 2⁠개⁠는 가⁠져⁠오⁠지 못⁠했⁠어⁠요"
 
 test "a provider error also leaves the row failed and continues"
   locale "ko-KR"
@@ -137,7 +137,7 @@ test "a reconnect error stops the queue and leaves unsent pages checked"
   tap "notion-import"
   clock data
   expect sent notionImportPage times == 1
-  expect text "toast" == "Notion을 다시 연결해 주세요"
+  expect text "toast" == "Notion⁠을 다⁠시 연⁠결⁠해 주⁠세⁠요"
   expect tree has "notion-reconnect"
   expect text "notion-status-p2" == "실패"
   expect tree missing "notion-status-p3"
@@ -378,7 +378,7 @@ test "a save that fails without an answer shows the import error and ends runnin
   fail source notionSavePages
   tap "notion-import"
   clock data
-  expect text "toast" == "Notion 페이지를 가져오지 못했어요."
+  expect text "toast" == "Notion 페⁠이⁠지⁠를 가⁠져⁠오⁠지 못⁠했⁠어⁠요⁠."
   expect enabled "notion-import"
   expect sent notionImportPage times == 0
   pass source notionSavePages
@@ -423,7 +423,7 @@ test "a delete that fails without an answer says so"
   clock settle
   tap "notion-delete-confirm"
   clock data
-  expect text "toast" == "Notion 페이지를 지우지 못했어요."
+  expect text "toast" == "Notion 페⁠이⁠지⁠를 지⁠우⁠지 못⁠했⁠어⁠요⁠."
 
 test "back to connections pops the picker instead of stacking connections"
   locale "ko-KR"
@@ -498,7 +498,7 @@ test "an import consent error shows the agreement text on the row and ends pendi
   clock data
   expect text "notion-status-p2" == "이 연결을 쓰려면 동의가 필요해요. 앱을 최신 버전으로 업데이트해 주세요."
   expect tree missing "notion-retry-p2"
-  expect text "toast" == "이 연결을 쓰려면 동의가 필요해요. 앱을 최신 버전으로 업데이트해 주세요."
+  expect text "toast" == "이 연⁠결⁠을 쓰⁠려⁠면 동⁠의⁠가 필⁠요⁠해⁠요⁠. 앱⁠을 최⁠신 버⁠전⁠으⁠로 업⁠데⁠이⁠트⁠해 주⁠세⁠요⁠."
   expect enabled "notion-import"
 
 test "a page selection consent error shows the agreement text and ends pending"

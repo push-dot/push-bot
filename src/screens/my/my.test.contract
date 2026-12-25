@@ -43,23 +43,23 @@ test "the 마이 tab shows the account card, usage and subscription"
   expect text "my-account-name" == "김푸시"
   expect tree missing "my-account-login"
   expect text "my-initial" == "김"
-  expect text "my-plan" == "구독관리"
-  expect text "my-usage" == "크레딧 42% 사용"
-  expect text "my-profile-home" == "내 프로필"
+  expect text "my-plan" == "구⁠독⁠관⁠리"
+  expect text "my-usage" == "크⁠레⁠딧 42% 사⁠용"
+  expect text "my-profile-home" == "내 프⁠로⁠필"
   expect tree missing "my-profile"
   expect tree missing "my-applications"
   expect tree missing "my-profile-public"
-  expect text "my-tone" == "말투친근한 말투"
-  expect text "my-access" == "권한자동"
+  expect text "my-tone" == "말⁠투친근한 말투"
+  expect text "my-access" == "권⁠한자동"
   expect tree missing "my-memory-sub"
-  expect text "my-theme" == "테마시스템"
-  expect text "my-notifications" == "알림 설정"
+  expect text "my-theme" == "테⁠마시스템"
+  expect text "my-notifications" == "알⁠림 설⁠정"
   expect text "my-language" == "언어"
   expect layout "my-language" bottom <= layout "tabs" top
-  expect text "my-support" == "고객센터"
-  expect text "my-privacy" == "개인정보 처리방침"
-  expect text "my-paid" == "유료 서비스 이용약관"
-  expect text "my-terms" == "서비스 이용약관"
+  expect text "my-support" == "고⁠객⁠센⁠터"
+  expect text "my-privacy" == "개⁠인⁠정⁠보 처⁠리⁠방⁠침"
+  expect text "my-paid" == "유⁠료 서⁠비⁠스 이⁠용⁠약⁠관"
+  expect text "my-terms" == "서⁠비⁠스 이⁠용⁠약⁠관"
   expect tree has "my-invite-button"
   expect tree missing "my-name"
   expect tree missing "my-settings"
@@ -68,7 +68,7 @@ test "open source licenses are reachable from my and name the MPL and IJG crates
   locale "ko-KR"
   tap "tab-my"
   clock data
-  expect text "my-licenses" == "오픈소스 라이선스"
+  expect text "my-licenses" == "오⁠픈⁠소⁠스 라⁠이⁠선⁠스"
   expect layout "my-licenses" top >= layout "my-terms" bottom
   tap "my-licenses"
   clock settle
@@ -89,7 +89,7 @@ test "usage shows the percent, the bar and the per-Bot split"
   expect text "usage-percent" == "42%"
   expect text "usage-amount" == "630 / 1,500 크레딧"
   expect text "usage-bot-0" == "이력서 Bot200 크레딧 · 30%"
-  expect text "usage-refill" == "12월 5일에 다시 채워져요."
+  expect text "usage-refill" == "12⁠월 5⁠일⁠에 다⁠시 채⁠워⁠져⁠요⁠."
 
 test "usage shows purchased top-up credits"
   answer source meBilling with {"loaded": true, "plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "topupText": "구매한 크레딧 1,500", "open": true, "bots": [{"name": "이력서 Bot", "used": "200 크레딧", "percent": "30%"}], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
@@ -98,7 +98,7 @@ test "usage shows purchased top-up credits"
   tap "my-usage"
   clock settle
   clock data
-  expect text "usage-topup" == "구매한 크레딧 1,500"
+  expect text "usage-topup" == "구⁠매⁠한 크⁠레⁠딧 1,500"
 
 test "usage: an amount below one credit fits 320 at the largest text size"
   size 320x568
@@ -111,7 +111,7 @@ test "usage: an amount below one credit fits 320 at the largest text size"
   clock settle
   clock data
   expect text "usage-amount" == "1크레딧 미만 / 1,500 크레딧"
-  expect text "usage-topup" == "구매한 크레딧 1 미만"
+  expect text "usage-topup" == "구⁠매⁠한 크⁠레⁠딧 1 미⁠만"
   expect text "usage-bot-0" == "이력서 Bot1크레딧 미만 · 0%"
   scroll "usage-amount"
   expect layout "usage-amount" left >= layout "root" left
@@ -337,7 +337,7 @@ test "conversation memory is cleared from the memory screen after a confirm"
   clock settle
   tap "conversation-memory-clear-confirm"
   clock data
-  expect text "toast" == "대화 기억을 지웠어요"
+  expect text "toast" == "대⁠화 기⁠억⁠을 지⁠웠⁠어⁠요"
 
 test "a refused conversation memory clear says so"
   answer source meClearConversationMemories with {"ok": false, "error": "대화 기억을 지우지 못했어요"}
@@ -350,7 +350,7 @@ test "a refused conversation memory clear says so"
   clock settle
   tap "conversation-memory-clear-confirm"
   clock data
-  expect text "toast" == "대화 기억을 지우지 못했어요"
+  expect text "toast" == "대⁠화 기⁠억⁠을 지⁠우⁠지 못⁠했⁠어⁠요"
 
 test "an empty memory list says so"
   locale "ko-KR"
@@ -530,15 +530,15 @@ test "home: the usage line is read again after the tab comes back"
   locale "ko-KR"
   tap "tab-my"
   clock data
-  expect text "my-usage" == "크레딧 42% 사용"
+  expect text "my-usage" == "크⁠레⁠딧 42% 사⁠용"
   tap "tab-bots"
   clock settle
   answer source meHome with {"name": "김푸시", "initial": "김", "role": "플랫폼 엔지니어", "tenure": "4년차", "plan": "PRO", "usage": "크레딧 10% 사용", "toneKey": "as_is", "accessKey": "AUTO", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": "2개"}
   tap "tab-my"
   clock settle
   clock data
-  expect text "my-usage" == "크레딧 10% 사용"
-  expect text "my-tone" == "말투그대로"
+  expect text "my-usage" == "크⁠레⁠딧 10% 사⁠용"
+  expect text "my-tone" == "말⁠투그대로"
 
 test "profile hub: an empty profile says so and the switch and applications stay"
   locale "ko-KR"
@@ -550,7 +550,7 @@ test "profile hub: an empty profile says so and the switch and applications stay
   expect text "profile-list-empty" == "아직 프로필이 없어요"
   expect tree missing "my-profile"
   expect tree has "my-profile-public"
-  expect text "my-applications" == "지원 내역"
+  expect text "my-applications" == "지⁠원 내⁠역"
 
 test "profile hub: a failed profile read can be retried without hiding the rest"
   fail source meProfiles
@@ -578,7 +578,7 @@ test "profile hub: each profile is its own card and the base card opens that pro
   expect text "profile-card-doc-resume-role" == "토스 · 서버 개발자"
   expect text "profile-card-doc-intro-name" == "경력 소개"
   expect text "profile-card-doc-intro-role" == "당근 · 백엔드 엔지니어 외 1곳"
-  expect text "my-applications" == "지원 내역"
+  expect text "my-applications" == "지⁠원 내⁠역"
   tap "my-profile"
   clock settle
   clock data
@@ -595,7 +595,7 @@ test "profile: sections open from the profile and a career is edited and saved"
   expect text "profile-list-name" == "김푸시"
   expect text "profile-list-sub" == "백엔드 개발자"
   expect tree missing "profile-list-empty"
-  expect text "my-applications" == "지원 내역"
+  expect text "my-applications" == "지⁠원 내⁠역"
   tap "my-profile"
   clock settle
   clock data
@@ -746,9 +746,9 @@ test "home: tone and theme rows, and the theme page checks the chosen one"
   locale "ko-KR"
   tap "tab-my"
   clock data
-  expect text "my-tone" == "말투친근한 말투"
-  expect text "my-access" == "권한자동"
-  expect text "my-theme" == "테마시스템"
+  expect text "my-tone" == "말⁠투친근한 말투"
+  expect text "my-access" == "권⁠한자동"
+  expect text "my-theme" == "테⁠마시스템"
   expect tree has "my-support"
   tap "my-tone"
   expect tree has "my-tone-friendly"
@@ -760,7 +760,7 @@ test "home: tone and theme rows, and the theme page checks the chosen one"
   tap "theme-dark"
   back
   clock settle
-  expect text "my-theme" == "테마다크"
+  expect text "my-theme" == "테⁠마다크"
   expect state theme == "dark"
 
 test "account: the marketing switch answers with a toast naming the day"
@@ -770,10 +770,10 @@ test "account: the marketing switch answers with a toast naming the day"
   tap "my-account"
   clock settle
   clock data
-  expect text "account-marketing-sub" == "할인, 이벤트, 새 기능 소식을 보내드려요"
+  expect text "account-marketing-sub" == "할⁠인⁠, 이⁠벤⁠트⁠, 새 기⁠능 소⁠식⁠을 보⁠내⁠드⁠려⁠요"
   type "account-marketing" "true"
   clock data
-  expect text "toast" == "2026년 11월 9일, Push 혜택·이벤트 알림을 받기로 했어요"
+  expect text "toast" == "2026⁠년 11⁠월 9⁠일⁠, Push 혜⁠택⁠·⁠이⁠벤⁠트 알⁠림⁠을 받⁠기⁠로 했⁠어⁠요"
 
 test "account: a refused marketing switch says so in a toast"
   answer source meSetMarketing with {"ok": false, "error": "알림 설정을 바꾸지 못했어요", "message": ""}
@@ -784,7 +784,7 @@ test "account: a refused marketing switch says so in a toast"
   clock data
   type "account-marketing" "true"
   clock data
-  expect text "toast" == "알림 설정을 바꾸지 못했어요"
+  expect text "toast" == "알⁠림 설⁠정⁠을 바⁠꾸⁠지 못⁠했⁠어⁠요"
 
 test "home: turning memory off asks first and sends only the flag"
   locale "ko-KR"
@@ -972,7 +972,7 @@ test "home: a failed memory switch keeps the old state and shows the error"
   clock settle
   tap "memory-on-confirm"
   clock data
-  expect text "toast" == "동의를 바꾸지 못했어요"
+  expect text "toast" == "동⁠의⁠를 바⁠꾸⁠지 못⁠했⁠어⁠요"
   expect tree missing "my-memory-sub"
   expect sent meSetConversationMemory.0 == true
   expect sent meSetConversationMemory.1 == "1.1"
@@ -987,7 +987,7 @@ test "home: a version the app did not show does not switch memory on"
   tap "memory-on-confirm"
   clock data
   expect sent meSetConversationMemory times == 0
-  expect text "toast" == "동의를 바꾸지 못했어요"
+  expect text "toast" == "동⁠의⁠를 바⁠꾸⁠지 못⁠했⁠어⁠요"
   expect tree missing "my-memory-sub"
 
 test "home: a consent version for another text does not switch memory on"
@@ -1000,7 +1000,7 @@ test "home: a consent version for another text does not switch memory on"
   tap "memory-on-confirm"
   clock data
   expect sent meSetConversationMemory times == 0
-  expect text "toast" == "동의를 바꾸지 못했어요"
+  expect text "toast" == "동⁠의⁠를 바⁠꾸⁠지 못⁠했⁠어⁠요"
 
 test "home: the saved memories row opens with the switch off"
   locale "ko-KR"
@@ -1056,8 +1056,8 @@ test "notifications: 알림 허용 and turning Bot 알림 on ask while undecided
   clock data
   expect sent meSetProductUpdates.0 == true
   expect text "notify-product" == "true"
-  expect text "toast" == "2026년 12월 21일, 광고성 정보 수신에 동의했어요"
-  expect text "notify-product-sub" == "새로운 기능이 생기면 먼저 알림을 받아요"
+  expect text "toast" == "2026⁠년 12⁠월 21⁠일⁠, 광⁠고⁠성 정⁠보 수⁠신⁠에 동⁠의⁠했⁠어⁠요"
+  expect text "notify-product-sub" == "새⁠로⁠운 기⁠능⁠이 생⁠기⁠면 먼⁠저 알⁠림⁠을 받⁠아⁠요"
 
 test "notifications: 알림 허용 is always there, and a denied Bot switch asks for nothing"
   locale "ko-KR"
@@ -1123,21 +1123,21 @@ test "the 마이 tab's tone row keeps its name and shows the chosen value, like 
   locale "ko-KR"
   tap "tab-my"
   clock data
-  expect text "my-tone" == "말투친근한 말투"
-  expect text "my-access" == "권한자동"
+  expect text "my-tone" == "말⁠투친근한 말투"
+  expect text "my-access" == "권⁠한자동"
   answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "PRO", "usage": "", "toneKey": "as_is", "accessKey": "AUTO", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": ""}
   tap "tab-bots"
   clock data
   tap "tab-my"
   clock data
-  expect text "my-tone" == "말투그대로"
+  expect text "my-tone" == "말⁠투그대로"
   expect tree missing "my-usage"
 
 test "home: the tone row shows 말투 and the chosen value"
   locale "ko-KR"
   tap "tab-my"
   clock data
-  expect text "my-tone" == "말투친근한 말투"
+  expect text "my-tone" == "말⁠투친근한 말투"
 
 test "every 마이 sub screen has a back button that returns to the 마이 tab"
   locale "ko-KR"
@@ -1218,7 +1218,7 @@ test "home: without a name the account card is left out"
   tap "tab-my"
   clock data
   expect tree missing "my-account"
-  expect text "my-plan" == "구독관리"
+  expect text "my-plan" == "구⁠독⁠관⁠리"
   expect tree missing "my-profile-public"
   tap "my-profile-home"
   clock settle
@@ -1322,7 +1322,7 @@ test "the paid terms row is a link, and the direct route still lists the payment
   locale "ko-KR"
   tap "tab-my"
   clock data
-  expect text "my-paid" == "유료 서비스 이용약관"
+  expect text "my-paid" == "유⁠료 서⁠비⁠스 이⁠용⁠약⁠관"
   type "root" "/my/terms/paidService"
   clock settle
   clock data
@@ -1514,7 +1514,7 @@ test "a broken My home shape stays in the My tab and retry reads it again"
   tap "tab-my"
   clock data
   expect tree has "home-failed"
-  expect text "home-failed" == "화면을 불러오지 못했어요"
+  expect text "home-failed" == "화⁠면⁠을 불⁠러⁠오⁠지 못⁠했⁠어⁠요"
   expect tree has "tabs"
   tap "tab-code"
   clock data
@@ -2224,7 +2224,7 @@ test "home: a failed memory switch keeps the rows when the reads fail too"
   tap "memory-off-confirm"
   clock data
   clock settle
-  expect text "toast" == "동의를 바꾸지 못했어요"
+  expect text "toast" == "동⁠의⁠를 바⁠꾸⁠지 못⁠했⁠어⁠요"
   expect tree has "my-account"
   expect tree has "my-memory"
   expect tree missing "my-memory-sub"
@@ -2312,7 +2312,7 @@ test "home: the rows stay behind the invite sheet and read again on close"
   clock settle
   clock data
   expect tree has "my-account"
-  expect text "my-tone" == "말투다정하게 말투"
+  expect text "my-tone" == "말⁠투다정하게 말투"
 
 test "account: the read-only AI transfer notice is a dialog sheet with its close last"
   locale "ko-KR"

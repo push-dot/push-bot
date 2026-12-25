@@ -149,7 +149,7 @@ test "a failed re-approval keeps the sheet and shows the server message"
   clock data
   expect sent codePluginEnable times == 1
   expect open "code-plugin-reapprove-sheet"
-  expect text "code-plugin-reapprove-error" == "권한을 승인하지 못했어요."
+  expect text "code-plugin-reapprove-error" == "권⁠한⁠을 승⁠인⁠하⁠지 못⁠했⁠어⁠요⁠."
   expect tree has "plugin-pstack-reapprove"
 
 test "a plugin list error names the failure and a retry"
@@ -161,7 +161,7 @@ test "a plugin list error names the failure and a retry"
   tap "connect-code"
   clock settle
   clock data
-  expect text "code-plugins-error" == "플러그인을 불러오지 못했어요.다시 시도"
+  expect text "code-plugins-error" == "플⁠러⁠그⁠인⁠을 불⁠러⁠오⁠지 못⁠했⁠어⁠요⁠.다시 시도"
   tap "code-plugins-retry"
   answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "planRequired": false, "items": []}
   clock data
@@ -1757,7 +1757,7 @@ test "a broken Code session list stays in the Code tab and retry reads it again"
   tap "tab-code"
   clock data
   expect tree has "code-sessions-error"
-  expect text "code-sessions-error-title" == "화면을 불러오지 못했어요"
+  expect text "code-sessions-error-title" == "화⁠면⁠을 불⁠러⁠오⁠지 못⁠했⁠어⁠요"
   expect tree has "tabs"
   tap "tab-my"
   clock data
@@ -3269,7 +3269,7 @@ test "CODE_UNAVAILABLE shows its message on the Code plugins page without a retr
   tap "connect-code"
   clock settle
   clock data
-  expect text "code-plugins-error-text" == "지금은 쓸 수 없어요"
+  expect text "code-plugins-error-text" == "지⁠금⁠은 쓸 수 없⁠어⁠요"
   expect tree missing "code-plugins-retry"
 
 test "another plugin failure keeps the retry on the Code plugins page"

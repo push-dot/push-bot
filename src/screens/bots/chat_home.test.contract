@@ -118,7 +118,7 @@ test "a refused mute is put back and a conflict says why in a toast"
   tap "bot-menu-mute"
   clock data
   clock settle
-  expect text "toast" == "다시 열어 주세요"
+  expect text "toast" == "다⁠시 열⁠어 주⁠세⁠요"
   clock +4000
   expect tree missing "toast"
 
@@ -132,16 +132,16 @@ test "the same toast again restarts its 4 s timer"
   tap "bot-menu-mute"
   clock data
   clock settle
-  expect text "toast" == "다시 열어 주세요"
+  expect text "toast" == "다⁠시 열⁠어 주⁠세⁠요"
   clock +1500
   tap "bot-row-b1" contextmenu
   clock settle
   tap "bot-menu-mute"
   clock data
   clock settle
-  expect text "toast" == "다시 열어 주세요"
+  expect text "toast" == "다⁠시 열⁠어 주⁠세⁠요"
   clock +2500
-  expect text "toast" == "다시 열어 주세요"
+  expect text "toast" == "다⁠시 열⁠어 주⁠세⁠요"
   clock +1500
   expect tree missing "toast"
 

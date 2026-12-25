@@ -38,7 +38,7 @@ test "an otp request has one masked code field and a send button"
   clock settle
   expect tree has "secure-code"
   expect tree missing "secure-password"
-  expect text "secure-save" == "보내기"
+  expect text "secure-save" == "보⁠내⁠기"
 
 test "a request for a 주민등록번호 renders the refusal and no input"
   locale "ko-KR"

@@ -1835,7 +1835,7 @@ test "an AI answer reports its message id, Bot id and reason"
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/message-reports" method POST body.messageId == "a1"
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/message-reports" method POST body.botId == "b1"
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/message-reports" method POST body.reason == "harmful"
-  expect text "toast" == "신고했어요. 검토할게요."
+  expect text "toast" == "신⁠고⁠했⁠어⁠요⁠. 검⁠토⁠할⁠게⁠요⁠."
 
 test "a failed AI answer report says so"
   locale "ko-KR"
@@ -1851,7 +1851,7 @@ test "a failed AI answer report says so"
   clock data
   clock settle
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/message-reports" method POST body.reason == "other"
-  expect text "toast" == "신고하지 못했어요. 다시 시도해 주세요."
+  expect text "toast" == "신⁠고⁠하⁠지 못⁠했⁠어⁠요⁠. 다⁠시 시⁠도⁠해 주⁠세⁠요⁠."
 
 test "a user message with a blank line stays one bubble"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "first\n\nsecond", "attachments": []}, "answer": null, "events": []}], "page": {"nextCursor": null, "hasMore": false}, "live": null}

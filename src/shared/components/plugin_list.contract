@@ -146,23 +146,23 @@ component PluginList
         else if plugins.error != "" and not plugins.planRequired and not (plugins.unavailable and heading != "")
           column display="flex" flex-direction="column" align-items="center" gap=8 padding="20px 36px" role="alert" testId="code-plugins-error"
             if heading != ""
-              text heading role="heading" aria-level=2 class=h3 color="push.t1" align-self="flex-start"
-            text plugins.error class=b2 text-align="center" testId="code-plugins-error-text"
+              text keepWords(heading) role="heading" aria-level=2 class=h3 color="push.t1" align-self="flex-start"
+            text keepWords(plugins.error) class=b2 text-align="center" testId="code-plugins-error-text"
             if not plugins.unavailable
               button press=reload pointerdown=keepFocus testId="code-plugins-retry" padding="8px 16px" background-color="push.fill" border-radius=18
                 text t("common.retry") class=c1 font-weight=700
         else if plugins.items.length == 0
           if emptyText != ""
             column align-items="center" padding="40px 24px" display="flex" flex-direction="column" testId="code-plugins-empty"
-              text emptyText class=b2 color="push.t3"
+              text keepWords(emptyText) class=b2 color="push.t3"
         else if items.length > 0
           column display="flex" flex-direction="column" gap=28 padding=(first ? "0 20px 0" : "28px 20px 0") testId="code-plugins-list"
             if heading != ""
-              text heading role="heading" aria-level=2 class=h3 color="push.t1" margin-bottom=-8 testId="connections-plugins"
+              text keepWords(heading) role="heading" aria-level=2 class=h3 color="push.t1" margin-bottom=-8 testId="connections-plugins"
             for p in items key=p.id
               ConnectionRowView(row=pluginRow(p, busyId), press=press(p.id, pluginPillId(p), p.addedPermissions), open=openSheet(p.id))
             if writeError != ""
-              text writeError class=c1 color="push.red" testId="code-plugins-write-error"
+              text keepWords(writeError) class=c1 color="push.red" testId="code-plugins-write-error"
       dialog id=`plugin-sheet-${scope}` testId="plugin-sheet" width="100%" box-sizing="border-box" cancel=closeSheet max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"
         match sheetItems.at(0)
           case some(p)
@@ -174,7 +174,7 @@ component PluginList
                   text keepWords(pluginDescription(p)) class=b2 color="push.t2" white-space="pre-wrap" overflow-wrap="break-word" testId="plugin-sheet-description"
                 if p.reapprovalRequired
                   button press=reapproveFromSheet(p.id, p.addedPermissions) appearance="none" min-height=56 border-radius=28 background-color="push.ac" testId=`plugin-${p.id}-sheet-reapprove`
-                    text t("code.plugins.reapproval") class=b1 font-weight=700 color="push.onFill"
+                    text keepWords(t("code.plugins.reapproval")) class=b1 font-weight=700 color="push.onFill"
                 if not p.installed
                   button press=installFromSheet(p.id) disabled=pending(changed) appearance="none" min-height=56 border-radius=28 background-color="push.ac" testId=`plugin-${p.id}-sheet-install`
                     text t("code.plugins.install") class=b1 font-weight=700 color="push.onFill"
@@ -195,4 +195,4 @@ component PluginList
             for perm, i in reapprovePerms key=i
               text perm class=b1 color="push.t1" testId=`code-plugin-reapprove-permission-${i}`
             if reapproveError != ""
-              text reapproveError class=c1 color="push.red" role="alert" testId="code-plugin-reapprove-error"
+              text keepWords(reapproveError) class=c1 color="push.red" role="alert" testId="code-plugin-reapprove-error"

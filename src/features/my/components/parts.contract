@@ -1,3 +1,4 @@
+use keepWords from "../../../shared/components/text.contract"
 use MyOption from "./shapes.contract"
 use h1, h2, h3, b1, b2, c1, c2, headerEdge, radiusCard, button from "../../../theme/tokens.contract"
 use Toast from "../../../shared/components/toast.contract"
@@ -26,14 +27,14 @@ component MyTitle
   props
     label: string
   view
-    text label color="push.t3" font-weight=700 padding="22px 24px 8px 24px" class=c1
+    text keepWords(label) color="push.t3" font-weight=700 padding="22px 24px 8px 24px" class=c1
 
 component MyNote
   props
     text: string
     testId: string
   view
-    text text color="push.t3" padding="8px 24px 0 24px" class=c2 line-height="1.0625rem" testId=testId
+    text keepWords(text) color="push.t3" padding="8px 24px 0 24px" class=c2 line-height="1.0625rem" testId=testId
 
 component MyRow
   props
@@ -48,7 +49,7 @@ component MyRow
       if not first
         column height=1 background-color="push.line"
       link href=href testId=testId display="flex" flex-direction="row" align-items="center" gap=12 min-height=56 -exact-press-scale=0.97
-        text label flex=1 class=b1 font-weight=(bold ? 700 : 400) color="push.t1"
+        text keepWords(label) overflow-wrap="anywhere" flex=1 class=b1 font-weight=(bold ? 700 : 400) color="push.t1"
         if value != ""
           text value color="push.t2" class=b2
         Chevron(size=16, color="push.t3")
@@ -62,7 +63,7 @@ component MyButton
     testId: string
   view
     button press=press disabled=disabled testId=testId display="flex" align-items="center" justify-content="center" min-height=52 padding="0 16px" class=radiusCard background-color=(kind == "primary" ? "push.ac" : kind == "danger" ? "push.redSoft" : "push.fill") opacity=(disabled ? 0.4 : 1)
-      text label class=button color=(kind == "primary" ? "push.onFill" : kind == "danger" ? "push.red" : "push.t1")
+      text keepWords(label) overflow-wrap="anywhere" class=button color=(kind == "primary" ? "push.onFill" : kind == "danger" ? "push.red" : "push.t1")
 
 component MyFact
   props
@@ -75,7 +76,7 @@ component MyFact
       if not first
         column height=1 background-color="push.line"
       row display="flex" align-items="center" gap=12 min-height=56
-        text label flex=1 class=b1 color="push.t1"
+        text keepWords(label) overflow-wrap="anywhere" flex=1 class=b1 color="push.t1"
         text value color="push.t2" class=b2 text-align="right" testId=testId
 
 component MySwitch
@@ -101,16 +102,16 @@ component MySwitch
         column height=1 background-color="push.line"
       row display="flex" align-items="center" gap=12 min-height=56 padding="8px 0" box-sizing="border-box"
         column flex=1 min-width=0 display="flex" flex-direction="column"
-          text label class=b1 line-height="1.375rem"
+          text keepWords(label) overflow-wrap="anywhere" class=b1 line-height="1.375rem"
           if sub != ""
-            text sub color="push.t3" class=c1 testId=`${testId}-sub`
+            text keepWords(sub) overflow-wrap="anywhere" color="push.t3" class=c1 testId=`${testId}-sub`
           if learn != ""
             if href != ""
               link href=href testId=`${testId}-learn`
-                text learn color="push.acText" class=c1
+                text keepWords(learn) overflow-wrap="anywhere" color="push.acText" class=c1
             else
               button press=learnAction appearance="none" padding=0 min-width=0 min-height=44 background-color="transparent" text-align="left" align-self="flex-start" testId=`${testId}-learn`
-                text learn color="push.acText" class=c1
+                text keepWords(learn) overflow-wrap="anywhere" color="push.acText" class=c1
         input type="checkbox" switch checked=(loaded ? on : shown) change=toggle aria-label=label accent-color="push.ac" testId=testId
 
 component MyRowButton
@@ -124,7 +125,7 @@ component MyRowButton
       if not first
         column height=1 background-color="push.line"
       button press=press appearance="none" display="flex" flex-direction="row" align-items="center" gap=12 min-height=56 width="100%" padding=0 background-color="transparent" testId=testId
-        text label flex=1 class=b1 color="push.t1" text-align="left"
+        text keepWords(label) overflow-wrap="anywhere" flex=1 class=b1 color="push.t1" text-align="left"
         Chevron(size=16, color="push.t3")
 
 component MyPick
@@ -145,7 +146,7 @@ component MyPick
       if not first
         column height=1 background-color="push.line"
       button popovertarget=menuId testId=testId display="flex" flex-direction="row" align-items="center" gap=12 min-height=56 padding=(chevron ? "0" : "8px 0") box-sizing="border-box" aria-label=name
-        text label flex=1 class=b1 line-height=(chevron ? "24px" : "22px") color="push.t1" text-align="left"
+        text keepWords(label) overflow-wrap="anywhere" flex=1 class=b1 line-height=(chevron ? "24px" : "22px") color="push.t1" text-align="left"
         if shown != ""
           text shown color="push.t2" class=b2
         if chevron
