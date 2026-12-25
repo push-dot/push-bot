@@ -33,6 +33,11 @@ impl Fetch {
         }
     }
 
+    #[cfg(test)]
+    pub fn call(self) -> (Method, String) {
+        (self.method, self.path)
+    }
+
     pub fn query(mut self, name: &str, value: impl ToString) -> Fetch {
         self.options.query.push((name.into(), value.to_string()));
         self
