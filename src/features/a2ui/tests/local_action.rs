@@ -1,5 +1,5 @@
 use super::fixtures::fixture_of;
-use crate::features::a2ui::{apply_company, local_effect, LocalAction, LocalContext, LocalEffect};
+use crate::features::a2ui::{apply_button, apply_company, local_effect, LocalAction, LocalContext, LocalEffect};
 use crate::shared::api::contract::{A2uiResultActionId, A2uiVersion};
 
 fn idle(surface_id: Option<&str>) -> LocalContext {
@@ -81,11 +81,22 @@ fn result_actions_follow_the_document_and_the_chat_state(version: A2uiVersion) {
 
 fn apply_names_the_company_from_its_button_label(version: A2uiVersion) {
     assert_eq!(apply_company(Some("모아페이에 바로 지원하기")).as_deref(), Some("모아페이"));
+    assert_eq!(apply_company(Some("모아페이 공고에서 지원하기")).as_deref(), Some("모아페이"));
+    assert_eq!(apply_company(Some("Apply to Moapay now")).as_deref(), Some("Moapay"));
+    assert_eq!(apply_company(Some("Apply on the Moapay posting")).as_deref(), Some("Moapay"));
+    assert_eq!(apply_company(Some("Apply on the posting")), None);
     assert_eq!(apply_company(Some("지원하기")), None);
+    assert_eq!(apply_button("en", "모아페이에 바로 지원하기"), "Apply on the 모아페이 posting");
+    assert_eq!(apply_button("ko", "Apply to Moapay now"), "Moapay 공고에서 지원하기");
+    assert_eq!(apply_button("ko", "Apply on the Moapay posting"), "Moapay 공고에서 지원하기");
+    assert_eq!(apply_button("en", "모아페이 공고에서 지원하기"), "Apply on the 모아페이 posting");
+    assert_eq!(apply_button("en", "Apply"), "Apply on the posting");
+    assert_eq!(apply_button("ko", "지원하기"), "공고에서 지원하기");
+    assert_eq!(apply_company(Some("공고에서 지원하기")), None);
     assert_eq!(
         local_effect("ko", &fixture_of("result", version), &result(A2uiResultActionId::Apply), &idle(None)),
         LocalEffect::Send {
-            text: "모아페이에 바로 지원해 줘".into()
+            text: "모아페이 공고 링크를 보여 줘. 직접 지원할게".into()
         }
     );
 }

@@ -265,6 +265,7 @@ fn a_426_from_an_api_call_updates_the_gate_source() {
 
 const KOREAN_EXEMPTIONS: &[(&str, &str)] = &[
     ("src/features/a2ui/constants.rs:에 바로 지원하기", "server A2UI label suffix parsing"),
+    ("src/features/a2ui/constants.rs: 공고에서 지원하기", "server A2UI label suffix parsing"),
     ("src/features/chat/components/bubbles.contract:완료", "server tool status comparison"),
     ("src/features/chat/components/bubbles.contract:실패", "server tool status comparison"),
     ("src/features/chat/components/vault.contract:여권", "server secret kind detection"),

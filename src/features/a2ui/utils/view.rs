@@ -4,7 +4,7 @@ use serde_json::{json, Value as Json};
 use url::Url;
 
 use super::answer::{can_submit, choice_state, respond, selection_path, submit_label, ChoiceInput, ChoiceOutcome};
-use super::local_action::{local_effect, LocalAction, LocalContext, LocalEffect};
+use super::local_action::{apply_button, local_effect, LocalAction, LocalContext, LocalEffect};
 use super::model::{path_of, read_pointer, resolve_boolean, resolve_json, resolve_string, resolve_todo_items, write_pointer};
 use super::parse::parse_frame;
 use crate::features::a2ui::constants::{CONTAINER_TYPES, DISTRIBUTED, ICONS, LOCAL_NAMES, LOCAL_PATH, MAX_DEPTH, MEDIA_ORIGINS, MINUS_SIGN, UNKNOWN_ICON};
@@ -1043,7 +1043,10 @@ fn payload(node: &Node, ctx: &ViewContext, view: &mut NodeView) {
                         .iter()
                         .enumerate()
                         .map(|(i, a)| DocumentActionView {
-                            label: a.label.clone(),
+                            label: match a.id {
+                                A2uiResultActionId::Apply => apply_button(&ctx.language, &a.label),
+                                _ => a.label.clone(),
+                            },
                             primary: i == 0,
                             press: local_press(ctx, LocalAction::ResultAction { id: a.id }),
                         })

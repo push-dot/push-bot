@@ -3,7 +3,12 @@ use crate::shared::utils::push_be::{PUSH_BE_PRODUCTION, PUSH_BE_STAGING};
 pub const ROOT_ID: &str = "root";
 pub const MODEL_SELECTED: &str = "/selected";
 pub const SUBMIT_OPTION_ID: &str = "submit";
-pub const APPLY_SUFFIX: &str = "에 바로 지원하기";
+pub const APPLY_LABELS: [(&str, &str); 4] = [
+    ("", "에 바로 지원하기"),
+    ("", " 공고에서 지원하기"),
+    ("Apply to ", " now"),
+    ("Apply on the ", " posting"),
+];
 pub const HEADING_TEXT_ID: &str = "title";
 pub const MAX_DEPTH: usize = 4;
 pub const CONTAINER_TYPES: [&str; 7] = ["Row", "Column", "List", "Card", "Button", "Tabs", "Modal"];

@@ -14,7 +14,7 @@ test "a chat opens at its address inside the Bot tab with the greeting and the g
   clock data
   expect state nav.tab == "bots"
   expect text "chat-title" == "Push Bot"
-  expect text "chat-greeting" == "안⁠녕⁠하⁠세⁠요⁠. Push Bot⁠이⁠에⁠요⁠. 공⁠고 찾⁠기⁠부⁠터 서⁠류⁠, 지⁠원⁠까⁠지 함⁠께 챙⁠길⁠게⁠요⁠. 무⁠엇⁠부⁠터 할⁠까⁠요⁠?"
+  expect text "chat-greeting" == "안⁠녕⁠하⁠세⁠요⁠. Push Bot⁠이⁠에⁠요⁠. 공⁠고 찾⁠기⁠부⁠터 서⁠류 준⁠비⁠, 지⁠원 현⁠황 정⁠리⁠까⁠지 함⁠께⁠할⁠게⁠요⁠. 무⁠엇⁠부⁠터 할⁠까⁠요⁠?"
   expect tree has "composer-send"
   expect tree missing "composer-stop"
 
