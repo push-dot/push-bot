@@ -314,13 +314,16 @@ component DocViewer
         toast = r.ok ? t("materials.duplicated") : r.error
       case none
         toast = ""
+  state barHeight = 0
+  action fitBar(w: number, h: number)
+    barHeight = h
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color=(file ? "push.bg2" : "push.bg") color="push.t1" position="relative" testId="doc-viewer"
       if doc.found
         if shareError != ""
           text keepWords(shareError) overflow-wrap="anywhere" class=c1 color="push.red" role="alert" text-align="center" padding="0 20px 8px" testId="doc-share-error"
         if file
-          column flex=1 min-height=0 padding="0 0 112px 0" display="flex" flex-direction="column"
+          column flex=1 min-height=0 padding-bottom=(barHeight + 36 > 112 ? barHeight + 36 : 112) display="flex" flex-direction="column"
             if pv.notice != ""
               text pv.notice class=c2 color="push.t3" padding="0 20px 8px" testId="doc-original-removed"
             if pending(pv)
@@ -344,8 +347,8 @@ component DocViewer
                 button press=showOriginal min-height=48 padding="0 22px" background-color="push.fill" class=radiusPill testId="doc-original-open"
                   text t("materials.viewOriginal") class=b1 font-weight=700
         else
-          scroll hatch="edge-ground" data-ground=(file ? "push.bg2" : "push.bg") flex=1 min-height=0 class=headerEdge
-            column padding="0 0 120px 0" display="flex" flex-direction="column"
+          scroll background-color=(file ? "push.bg2" : "push.bg") flex=1 min-height=0 class=headerEdge
+            column display="flex" flex-direction="column"
               column align-items="center" gap=8 padding=(doc.hasPosting ? "0 20px 0" : "4px 20px 0") display="flex" flex-direction="column" testId="doc-profile"
                 DocAvatar(url=doc.avatar, name=doc.name, size=84)
                 text doc.name class=h1 text-align="center" margin-top=6 testId="doc-profile-name"
@@ -430,15 +433,16 @@ component DocViewer
                         text keepWords(s.heading) role="heading" aria-level=3 class=h3 testId=`doc-section-${s.id}`
                       for l in s.lines key=l.id
                         DocMarked(marks=marked.items, value=l.text, testId=`doc-section-${s.id}-${l.id}`)
+              column flex-shrink=0 height=(barHeight + 44 > 120 ? barHeight + 44 : 120) testId="doc-bar-room"
         if menu
-          column position="absolute" left=0 right=0 bottom=0 padding="14px 16px 6px" gap=8 testId="doc-bar"
+          column position="absolute" left=0 right=0 bottom=0 padding="14px 16px 6px" gap=8 resize=fitBar testId="doc-bar"
             if file and pv.state == "unreadable"
               text keepWords(t("materials.unreadable")) overflow-wrap="anywhere" class=c1 color="push.t3" text-align="center" testId="doc-unreadable"
-            row gap=8
+            row gap=8 flex-wrap="wrap"
               button press=open(`/materials/send/${kind}/${id}`) disabled=gone min-height=56 padding="0 20px" background-color="push.iosSheetButtonFill" class=radiusButtonIos testId="doc-send"
                 text keepWords(t("materials.sendToBot")) overflow-wrap="anywhere" class=h3
               if file
-                button press=open(`/docs/${id}/to-profile`) disabled=(gone or pv.state == "unreadable") flex=1 min-height=56 background-color="push.ac" class=radiusButtonIos testId="doc-to-profile"
+                button press=open(`/docs/${id}/to-profile`) disabled=(gone or pv.state == "unreadable") flex-grow=1 flex-shrink=1 flex-basis="8rem" min-width=0 min-height=56 background-color="push.ac" class=radiusButtonIos testId="doc-to-profile"
                   text keepWords(t("materials.toProfile")) overflow-wrap="anywhere" class=h3 color="push.onFill" text-align="center"
       else if pending(doc)
         progress aria-label=t("materials.loading") testId="doc-loading"

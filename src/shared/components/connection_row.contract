@@ -68,11 +68,11 @@ component ConnectionRowView
     open: action
   view
     row display="flex" align-items="center" gap=12 flex-wrap="wrap"
-      button press=open appearance="none" flex-grow=1 flex-shrink=1 flex-basis="8rem" min-width=0 min-height=44 display="flex" align-items="center" gap=12 padding=0 background-color="transparent" text-align="left" aria-label=`${row.name}, ${row.label}, ${row.description} ${row.line}` testId=`${row.testId}-row`
+      button press=open appearance="none" flex-grow=1 flex-shrink=1 flex-basis="8rem" min-width=0 min-height=44 display="flex" align-items="flex-start" gap=12 padding=0 background-color="transparent" text-align="left" aria-label=`${row.name}, ${row.label}, ${row.description} ${row.line}` testId=`${row.testId}-row`
         ServiceTile(tile=row.tile, testId=row.testId)
         column flex=1 min-width=0 display="flex" flex-direction="column" gap=2
           text keepWords(row.name) class=b1 color="push.t1" testId=`${row.testId}-name`
-          text keepWords(row.description) class=c1 color="push.t3" line-clamp=2 testId=`${row.testId}-description`
+          text keepWords(row.description) class=c1 color="push.t3" testId=`${row.testId}-description`
           if row.line != ""
             text keepWords(row.line) class=c1 color="push.t2" testId=`${row.testId}-${row.lineId}`
       if row.busy

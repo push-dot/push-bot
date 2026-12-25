@@ -1404,3 +1404,50 @@ fn texts_of(s: &ChatState) -> Vec<String> {
 fn the_no_answer_copy_comes_from_the_english_catalog() {
     assert_eq!(catalog_text("en", "chat.error.noAnswer", &[]), "No answer came back. Try again.");
 }
+
+fn cut_off(language: &str, message: &str, answer: &str) -> Vec<(String, String, bool)> {
+    let error = json!({ "type": "error", "error": { "code": "TURN_INTERRUPTED", "message": message } });
+    let token = json!({ "type": "token", "text": answer });
+    let live = run(
+        &[send("u1", "해 줘", 0.0), frame(token.clone(), 1.0, "t1"), frame(error.clone(), 2.0, "t1")],
+        empty_chat(),
+    );
+    let stamped = |mut event: Json, seq: u32| {
+        event["seq"] = json!(seq);
+        event["at"] = json!(AT);
+        event
+    };
+    let events = vec![stamped(token, 1), stamped(error, 2)];
+    let stored = restore_turns(&[turn_with("t1", "FAILED", "해 줘", Some(answer), events)], None);
+    let rows = |s: &ChatState| {
+        thread_of(language, s, 0.0, &Edits::new(), false)
+            .rows
+            .into_iter()
+            .filter(|r| r.kind == RowKind::Notice)
+            .map(|r| (r.text, r.retry_turn, r.retry))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(rows(&live), rows(&stored));
+    rows(&live)
+}
+
+#[test]
+fn a_cut_off_answer_that_says_so_has_a_retry_row_without_a_second_sentence() {
+    for (language, said) in [
+        ("ko", "답이 중간에 끊겼어요. 한 번 더 보내 주세요."),
+        ("en", "The reply was cut off. Please send it again."),
+    ] {
+        let rows = cut_off(language, said, &format!("앞부분\n\n{said}\n"));
+        assert_eq!(rows, [(String::new(), "t1".to_string(), true)]);
+    }
+}
+
+#[test]
+fn a_cut_off_answer_without_the_sentence_keeps_the_apps_own_and_hides_the_technical_line() {
+    for language in ["ko", "en"] {
+        for message in ["the reply stopped partway; send the message again", ""] {
+            let rows = cut_off(language, message, "앞부분");
+            assert_eq!(rows, [(catalog_text(language, "chat.error.default", &[]), "t1".to_string(), true)]);
+        }
+    }
+}

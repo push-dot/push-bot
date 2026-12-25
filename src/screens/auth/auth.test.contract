@@ -2,9 +2,11 @@ fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/legal" method GET with 200 {"data": {"version": "1.3", "effectiveOn": "2027-01-20", "documents": {"termsOfService": {"version": "1.3", "effectiveOn": "2027-01-20", "url": "https://push.devcyjoon.tech/terms/1.3"}, "privacyPolicy": {"version": "1.3", "effectiveOn": "2027-01-20", "url": "https://push.devcyjoon.tech/privacy/1.3"}, "privacyConsent": {"version": "1.3", "effectiveOn": "2027-01-20", "url": "https://push.devcyjoon.tech/privacy-consent/1.3"}, "marketingConsent": {"version": "1.3", "effectiveOn": "2027-01-20", "url": "https://push.devcyjoon.tech/marketing-consent/1.3"}, "paidTerms": {"version": "1.3", "effectiveOn": "2027-01-20", "url": "https://push.devcyjoon.tech/paid-terms/1.3"}}, "previous": null}}
 answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [], "careerDrafts": []}
 answer source getDetails with [{"itemId": "push.bot.ultra.monthly", "title": "ULTRA", "price": {"currency": "KRW", "value": "149000"}, "type": "subscription", "description": "", "iconURLs": [], "subscriptionPeriod": "P1M", "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "₩149,000", "familyShareable": false, "apple": null, "android": null}, {"itemId": "push.bot.pro.monthly", "title": "PRO", "price": {"currency": "KRW", "value": "44000"}, "type": "subscription", "description": "", "iconURLs": [], "subscriptionPeriod": "P1M", "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "₩44,000", "familyShareable": false, "apple": null, "android": null}, {"itemId": "push.bot.credits.topup", "title": "크레딧 1,500", "price": {"currency": "KRW", "value": "14000"}, "type": "product", "description": "", "iconURLs": [], "subscriptionPeriod": null, "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "₩14,000", "familyShareable": false, "apple": null, "android": null}]
-test "the start screen uses a fixed column instead of a scroll container"
-  expect tree has "welcome-fixed"
-  expect tree missing "welcome-scroll"
+test "the start screen scrolls only when the hero and the actions do not fit"
+  expect tree has "welcome-scroll"
+  clock settle
+  expect layout "sign-in-actions" bottom <= layout "root" bottom
+  expect layout "sign-in-actions" bottom >= layout "root" bottom - 1
 
 test "the start screen asks for a phone number, which must be complete before a code is sent"
   locale "ko-KR"
@@ -87,6 +89,9 @@ test "a right code logs in a returning person, who goes straight to the tabs"
   tap "send-code"
   clock data
   expect text "title-otp" == "인⁠증⁠번⁠호⁠를 입⁠력⁠해 주⁠세⁠요"
+  clock settle
+  expect layout "otp-confirm" bottom <= layout "root" bottom
+  expect layout "otp-confirm" bottom >= layout "root" bottom - 40
   expect text "otp-phone" == "010-1234-5678"
   expect text "otp-countdown" == "1:00 후⁠에 다⁠시 받⁠을 수 있⁠어⁠요"
   clock +1000
@@ -185,6 +190,9 @@ test "a new account must agree to the three required terms before it gets in"
   tap "otp-confirm"
   clock data
   expect text "title-terms" == "서⁠비⁠스 이⁠용⁠에 동⁠의⁠해 주⁠세⁠요"
+  clock settle
+  expect layout "terms-start" bottom <= layout "root" bottom
+  expect layout "terms-start" bottom >= layout "root" bottom - 40
   expect disabled "terms-start"
   clock settle
   tap "term-age14"
@@ -685,3 +693,46 @@ test "a wrong code after social sign-in stays on the otp screen with its error" 
   clock data
   expect tree has "title-otp"
   expect text "otp-error" == "인⁠증⁠번⁠호⁠가 맞⁠지 않⁠아⁠요⁠. 다⁠시 확⁠인⁠해 주⁠세⁠요⁠."
+
+test "at the largest text the start buttons stand under the hero"
+  size 320x568
+  prefer root-font-size "53"
+  locale "ko-KR"
+  clock settle
+  expect layout "start-google" top >= layout "title-signed-out" bottom
+
+
+test "at the largest text the code button stands under the code field"
+  size 320x568
+  prefer root-font-size "53"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/verify" method POST with 200 {"data": {"accessToken": "a", "refreshToken": "r", "expiresIn": 900, "created": false, "user": {"id": "u", "displayName": "u", "locale": "ko"}}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method GET with 200 {"data": {"updatedAt": null, "terms": {"version": "1.3", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x", "marketing": false, "marketingAt": null}}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/bot-access" method GET with 200 {"data": {"status": "ADMITTED", "source": "OPEN", "invitesLeft": 2, "phoneVerified": true, "joinedAt": "x", "admittedAt": "x"}}
+  tap "start-phone"
+  type "phone-input" "01012345678"
+  tap "send-code"
+  clock data
+  clock settle
+  expect layout "otp-confirm" top >= layout "otp-input" bottom
+  expect layout "otp-confirm" top >= layout "title-otp" bottom
+
+
+test "at the largest text the terms button stands under the terms"
+  size 320x568
+  prefer root-font-size "53"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/verify" method POST with 200 {"data": {"accessToken": "a", "refreshToken": "r", "expiresIn": 900, "created": true, "user": {"id": "u", "displayName": "u", "locale": "ko"}}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method GET with 200 {"data": {"updatedAt": null}}
+  tap "start-phone"
+  type "phone-input" "01012345678"
+  tap "send-code"
+  clock data
+  type "otp-input" "123456"
+  tap "otp-confirm"
+  clock data
+  clock settle
+  expect layout "terms-start" top >= layout "open-policy" bottom
+

@@ -7,7 +7,7 @@ use crate::app::steps::{Fetched, Steps};
 use crate::app::App;
 use crate::features::applications::application;
 use crate::features::applications::{posting_id_of, source_url_of};
-use crate::features::chat::block_shape;
+use crate::features::chat::{block_shape, line_depth};
 use crate::features::materials::api::{
     archive_document, delete_document_share, first_of, first_version, first_version_of, get_application, get_document, get_file_material, get_first_version,
     get_job, get_profile, get_source, get_source_head, patch_document_title, patch_source_name, post_base_profile, post_document, post_document_share,
@@ -63,9 +63,8 @@ pub fn marks(sections: Vec<shapes::DocSection>, careers: Vec<shapes::ProfileCare
     for value in texts {
         let blocks = marked_blocks(&value);
         if !blocks.is_empty() && !items.iter().any(|item| item.value == value) {
-            let spaces = value.len() - value.trim_start_matches(' ').len();
             items.push(shapes::DocMark {
-                depth: (spaces / 2).min(3) as f64,
+                depth: f64::from(line_depth(&value)),
                 blocks: blocks.into_iter().map(block_shape).collect(),
                 value,
             });

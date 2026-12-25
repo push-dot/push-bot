@@ -9,6 +9,7 @@ shape Part
 
 shape Line
   parts: Part[]
+  depth: number
 
 shape TableRow
   cells: Line[]

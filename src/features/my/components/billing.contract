@@ -387,9 +387,9 @@ component MyUsage
       else
         if shown.hasUsage
           column margin="16px 20px 0 20px" padding="18px 16px" gap=10 background-color="push.bg2" class=radiusCard display="flex" flex-direction="column"
-            row display="flex" align-items="baseline" justify-content="space-between"
+            row display="flex" flex-wrap="wrap" align-items="baseline" justify-content="space-between"
               text shown.percentText class=h1 font-size="2.125rem" line-height="2.5rem" letter-spacing=-1.02 font-variant-numeric="tabular-nums" testId="usage-percent"
-              text keepWords(shown.planLine) color="push.t3" class=c1 testId="usage-plan" overflow-wrap="break-word"
+              text keepWords(shown.planLine) color="push.t3" class=c1 testId="usage-plan" min-width=0 overflow-wrap="break-word"
             column height=6 border-radius=3 background-color="push.fill2" overflow="hidden" role="progressbar" aria-valuenow=shown.percent aria-valuemin=0 aria-valuemax=100 aria-label=t("billing.usage.thisMonth") testId="usage-track"
               column height=6 border-radius=3 background-color="push.ac" width=shown.percentText
             text keepWords(shown.amountText) color="push.t3" class=c1 font-variant-numeric="tabular-nums" testId="usage-amount" overflow-wrap="anywhere"
@@ -400,8 +400,8 @@ component MyUsage
                 column display="flex" flex-direction="column"
                   if i > 0
                     column height=1 background-color="push.line"
-                  row display="flex" align-items="center" gap=12 min-height=56 testId=`usage-bot-${i}`
-                    text b.name flex=1 class=b1
+                  row display="flex" align-items="center" flex-wrap="wrap" gap=12 min-height=56 testId=`usage-bot-${i}`
+                    text b.name flex-grow=1 flex-shrink=1 flex-basis="8rem" min-width=0 class=b1
                     text keepWords(`${b.used} · ${b.percent}`) color="push.t2" class=b2 font-variant-numeric="tabular-nums" overflow-wrap="break-word"
         else
           column align-items="center" gap=8 padding="60px 24px" display="flex" flex-direction="column" testId="usage-empty"
@@ -445,8 +445,8 @@ component MyUsage
                 column display="flex" flex-direction="column"
                   if i > 0
                     column height=1 background-color="push.line"
-                  row display="flex" align-items="center" gap=12 min-height=56 padding="8px 0" box-sizing="border-box" testId=`usage-bucket-${i}`
-                    text keepWords(b.label) flex=1 min-width=0 class=b1 testId=`usage-bucket-${i}-label` overflow-wrap="break-word"
+                  row display="flex" align-items="center" gap=12 min-height=56 padding="8px 0" box-sizing="border-box" flex-wrap="wrap" testId=`usage-bucket-${i}`
+                    text keepWords(b.label) flex-grow=1 flex-shrink=1 flex-basis="8rem" min-width=0 class=b1 testId=`usage-bucket-${i}-label` overflow-wrap="break-word"
                     text b.totalText color="push.t2" class=b2 font-variant-numeric="tabular-nums" white-space="nowrap" testId=`usage-bucket-${i}-total`
             if lists.models.length > 0
               MyTitle(label=t("usage.byModel"))
@@ -455,8 +455,8 @@ component MyUsage
                   column display="flex" flex-direction="column"
                     if i > 0
                       column height=1 background-color="push.line"
-                    row display="flex" align-items="center" gap=12 min-height=56 padding="16px 0" box-sizing="border-box" testId=`usage-model-${i}`
-                      column flex=1 min-width=0 gap=2 display="flex" flex-direction="column"
+                    row display="flex" align-items="center" gap=12 min-height=56 padding="16px 0" box-sizing="border-box" flex-wrap="wrap" testId=`usage-model-${i}`
+                      column flex-grow=1 flex-shrink=1 flex-basis="8rem" min-width=0 gap=2 display="flex" flex-direction="column"
                         text keepWords(m.model) class=b1 testId=`usage-model-${i}-name` overflow-wrap="anywhere"
                         if m.inputTokens != ""
                           text keepWords(t("usage.tokens", input=m.inputTokens, output=m.outputTokens)) color="push.t3" class=c1 testId=`usage-model-${i}-tokens` overflow-wrap="anywhere"
@@ -570,7 +570,7 @@ component MyPlan
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1"
       if toast != ""
         Toast(message=toast, dismiss=hideToast, seq=0)
-      scroll hatch="edge-ground" flex=1 min-height=0 class=headerEdge
+      scroll background-color="push.bg" flex=1 min-height=0 class=headerEdge
         column padding="0 0 24px 0" display="flex" flex-direction="column" testId="plan-page"
           if not plans.loaded and failed(plans)
             column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"

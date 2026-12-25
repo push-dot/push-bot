@@ -211,8 +211,8 @@ component MyCareerForm
           input value=it.company input=editCompany(i) aria-label=t("profile.career.company") maxlength=200 placeholder=t("profile.career.company") testId=`career-company-${i}`
           input value=it.role input=editRole(i) aria-label=t("profile.career.role") maxlength=200 placeholder=t("profile.career.role") testId=`career-role-${i}`
           input value=it.start input=editStart(i) aria-label=t("profile.career.start") placeholder=t("profile.career.startPlaceholder") testId=`career-start-${i}`
-          row display="flex" align-items="center" gap=12
-            text t("profile.career.current") flex=1 class=b1
+          row display="flex" flex-wrap="wrap" align-items="center" gap=12
+            text t("profile.career.current") flex-grow=1 flex-shrink=1 flex-basis="8rem" min-width=0 class=b1
             input type="checkbox" switch checked=it.current change=editCurrent(i) aria-label=t("profile.career.current") accent-color="push.ac" testId=`career-current-${i}`
           if not it.current
             input value=it.end input=editEnd(i) aria-label=t("profile.career.end") placeholder=t("profile.career.endPlaceholder") testId=`career-end-${i}`
