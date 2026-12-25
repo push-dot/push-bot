@@ -51,6 +51,7 @@ pub struct SessionWire {
     pub key_source: String,
     pub conversation_id: Option<String>,
     pub approval_id: Option<String>,
+    pub used_own_key: Option<bool>,
 }
 
 impl SessionWire {
@@ -90,6 +91,7 @@ pub struct EventWire {
     pub error_reason: String,
     pub error_opens_at: Option<String>,
     pub error_key_source: String,
+    pub error_company: String,
     pub purchased_credits: bool,
 }
 
@@ -99,6 +101,7 @@ pub fn session(v: &Json) -> Option<SessionWire> {
         return None;
     }
     Some(SessionWire {
+        used_own_key: v.get("usedOwnKey").and_then(Json::as_bool),
         id,
         title: text(v, "title"),
         status: text(v, "status"),
@@ -226,6 +229,7 @@ pub fn events(body: &Json) -> Vec<EventWire> {
                             .map(str::to_string)
                             .filter(|at| !at.is_empty()),
                         error_key_source: details.and_then(|d| d.get("keySource")).and_then(Json::as_str).unwrap_or_default().to_string(),
+                        error_company: details.and_then(|d| d.get("company")).and_then(Json::as_str).unwrap_or_default().to_string(),
                         purchased_credits: payload.and_then(|p| p.get("purchasedCredits")).and_then(Json::as_bool).unwrap_or_default(),
                     })
                 })

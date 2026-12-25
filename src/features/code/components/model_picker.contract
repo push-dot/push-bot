@@ -33,17 +33,17 @@ component CodeModelPicker
         if keys.available or cost != "CREDITS"
           if keys.available and savedKeys(keys).length == 0 and cost == "CREDITS"
             button press=addKey appearance="none" testId="cost-add-key" display="flex" align-items="center" min-height=52 padding="0 12px" border-radius=16 background-color="transparent"
-              text keepWords(t("codeKeys.choice.add")) class=b1 color="push.acText" flex=1 text-align="left"
+              text keepWords(t("codeKeys.choice.add")) class=b1 color="push.acText" flex=1 text-align="left" overflow-wrap="anywhere"
           else
-            text keepWords(t("codeKeys.choice.title")) role="heading" aria-level=2 class=b1 font-weight=700 padding="0 12px" testId="cost-title"
+            text keepWords(t("codeKeys.choice.title")) role="heading" aria-level=2 class=b1 font-weight=700 padding="0 12px" testId="cost-title" overflow-wrap="anywhere"
             button press=pickCost("CREDITS") appearance="none" aria-pressed=(cost == "CREDITS") testId="cost-CREDITS" display="flex" flex-direction="row" align-items="center" gap=12 min-height=52 padding="0 12px" border-radius=16 background-color=(cost == "CREDITS" ? "push.fill" : "transparent")
-              text keepWords(t("codeKeys.choice.credits")) class=b1 color="push.t1" flex=1 text-align="left"
+              text keepWords(t("codeKeys.choice.credits")) class=b1 color="push.t1" flex=1 text-align="left" overflow-wrap="anywhere"
               if cost == "CREDITS"
                 image "symbol:checkmark" color="push.t1" font-size=16 aria-hidden=true testId="cost-check"
             if keys.available
               for r in savedKeys(keys) key=r.company
                 button press=pickCost(r.company) appearance="none" aria-pressed=(cost == r.company) testId=`cost-${r.company}` display="flex" flex-direction="row" align-items="center" gap=12 min-height=52 padding="0 12px" border-radius=16 background-color=(cost == r.company ? "push.fill" : "transparent")
-                  text keepWords(t("codeKeys.choice.own", company=r.name, last4=r.last4)) class=b1 color="push.t1" flex=1 text-align="left"
+                  text keepWords(t("codeKeys.choice.own", company=r.name, last4=r.last4)) class=b1 color="push.t1" flex=1 text-align="left" overflow-wrap="anywhere"
                   if cost == r.company
                     image "symbol:checkmark" color="push.t1" font-size=16 aria-hidden=true testId="cost-check"
             column height=1 background-color="push.line" margin="4px 12px"

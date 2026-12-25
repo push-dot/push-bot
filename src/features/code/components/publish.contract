@@ -1,3 +1,4 @@
+use keepWords from "../../../shared/components/text.contract"
 use b1, c1, c2, mono, headerEdge, radiusLg from "../../../theme/tokens.contract"
 use SheetBody from "../../../shared/components/sheet_body.contract"
 use CappedBody from "../../../shared/components/capped_body.contract"
@@ -59,6 +60,7 @@ component PublishCard
   props
     publish: CodePublish
     publishError: string
+    ownKey: bool
     busy: bool
     approve: action
     askDiscard: action
@@ -91,6 +93,8 @@ component PublishCard
       button press=openDiff appearance="none" align-self="flex-start" min-height=36 padding="0 14px" border-radius=18 background-color="push.bg" testId="publish-diff-open"
         text t("code.publish.viewDiff") class=c1 font-weight=700 color="push.t1"
       if publish.status == "PENDING"
+        if ownKey
+          text keepWords(t("codeKeys.publish.noCard")) class=c1 color="push.t3" testId="publish-own-key" overflow-wrap="anywhere"
         row display="flex" gap=8
           button press=approve disabled=busy appearance="none" flex=1 min-height=48 border-radius=24 background-color="push.t1" opacity=(busy ? 0.4 : 1) testId="publish-approve"
             text t("code.publish.publish") color="push.bg" class=b1 font-weight=700

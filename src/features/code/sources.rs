@@ -1,4 +1,4 @@
-mod keys;
+pub mod keys;
 mod session;
 mod upload;
 
@@ -348,15 +348,29 @@ fn attachment_files(ids: &[String], names: Vec<String>, kinds: Vec<String>, size
         .collect()
 }
 
-fn code_limits_value(language: &str, zone: crate::shared::utils::time::Zone, now: f64, got: Fetched) -> Result<Value, ApiFailure> {
+fn is_used_up(block: Option<&crate::features::code::api::CodeLimitBlockWire>) -> bool {
+    block.is_some_and(|block| block.reason == "USED")
+}
+
+fn code_limits_value(language: &str, zone: crate::shared::utils::time::Zone, now: f64, own: bool, got: Fetched) -> Result<Value, ApiFailure> {
     let body = got?.unwrap_or_default();
     let wire = code_limits(&body);
-    let blocked = wire.blocked.as_ref().map(|blocked| block_shape(language, now, zone, blocked));
+    let chosen = if own {
+        wire.own_key.as_ref().and_then(|own| own.blocked.clone())
+    } else {
+        wire.blocked.clone()
+    };
+    let blocked = chosen.as_ref().map(|blocked| block_shape(language, now, zone, blocked));
     Ok(shapes::CodeLimits {
         limits: wire.limits.iter().map(|row| row_shape(language, now, zone, row)).collect(),
         blocked,
         purchased_credits: wire.purchased_micro_credits,
-        retry_ms: retry_ms(&wire.blocked, now, zone),
+        retry_ms: retry_ms(&chosen, now, zone),
+        other_side_free: if own {
+            !is_used_up(wire.blocked.as_ref())
+        } else {
+            wire.own_key.as_ref().is_some_and(|own| !is_used_up(own.blocked.as_ref()))
+        },
     }
     .to_value())
 }
@@ -382,9 +396,10 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
         "codeModels" => Some(Ok(Start::Now(crate::features::code::utils::shapes().to_value()))),
         "codeLimits" => {
             let at = args.first().and_then(Value::as_number).unwrap_or_default();
+            let own = args.get(2).and_then(Value::as_bool).unwrap_or_default();
             flow(Steps::new(vec![get_code_limits()], move |app, store, now, mut got| {
                 let zone = app.time_zone(store);
-                code_limits_value(&app.language, zone, now.max(at), got.remove(0))
+                code_limits_value(&app.language, zone, now.max(at), own, got.remove(0))
             }))
         }
         "codeFlag" => flow(Steps::new(vec![get_code_limits()], |_, _, _, mut got| {
@@ -403,6 +418,7 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
         "codeCost" => Some(Ok(Start::Now(
             shapes::CodeCost {
                 key_source: app.code().key_source(&id),
+                used_own_key: app.code().used_own_key(&id),
                 model_name: crate::features::code::utils::display_name(&app.code().model(&id)),
             }
             .to_value(),

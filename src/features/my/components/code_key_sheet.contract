@@ -16,6 +16,7 @@ fn keyRow(keys: CodeKeys, company: string): CodeKeyRow = match first(keys.rows.f
 component MyCodeKeyScreen
   props
     company: string
+    agreeOnly: bool
     back: action
     swap: action
   resource keys = codeKeys() as shape CodeKeys else empty()
@@ -73,8 +74,8 @@ component MyCodeKeyScreen
         key = ""
         error = t("codeKeys.save.failed")
   view
-    SheetBody(title="", description="", titleId="code-key-title", testId="code-key-add", gap=12, page=true, scrollBody=false, scrollTitle=true, closeId="code-key-close", close=back, actionLabel=(agreeing ? "" : pending(sent) ? t("codeKeys.saving") : t("codeKeys.save")), action=save, actionId="code-key-save", actionDisabled=(not canSave), secondaryLabel=(agreeing ? t("connections.consent.notNow") : ""), secondary=notNow, secondaryId="code-key-not-now", secondaryDisabled=false, slimAction=false, actionTone="brand")
-      if agreeing
+    SheetBody(title="", description="", titleId="code-key-title", testId="code-key-add", gap=12, page=true, scrollBody=false, scrollTitle=true, closeId="code-key-close", close=back, actionLabel=((agreeing or agreeOnly) ? "" : pending(sent) ? t("codeKeys.saving") : t("codeKeys.save")), action=save, actionId="code-key-save", actionDisabled=(not canSave), secondaryLabel=((agreeing or agreeOnly) ? t("connections.consent.notNow") : ""), secondary=notNow, secondaryId="code-key-not-now", secondaryDisabled=false, slimAction=false, actionTone="brand")
+      if (agreeing or agreeOnly)
         scroll flex=1 min-height=0 testId="code-key-consent"
           column padding="8px 8px 24px" display="flex" flex-direction="column"
             ConsentBody(title=t("codeKeys.add.title", company=codeCompanyName(company)), sections=[], note="")

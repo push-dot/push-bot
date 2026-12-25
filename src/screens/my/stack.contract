@@ -70,7 +70,7 @@ component MyScreens
       else if route == "codeKeys"
         MyCodeKeysScreen(scope=scope, active=active, open=open)
       else if route == "codeKey" and isCodeCompany(service)
-        MyCodeKeyScreen(company=service, back=back, swap=swap)
+        MyCodeKeyScreen(company=service, agreeOnly=(consentOrigin == "session"), back=back, swap=swap)
       else if route == "codeKey"
         NotFoundScreen(home=goHome)
       else if route == "notionPages"

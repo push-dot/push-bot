@@ -1565,5 +1565,16 @@
   "codeKeys.choice.title": "AI costs",
   "codeKeys.choice.credits": "Push credits",
   "codeKeys.choice.own": "Your {company} key ••••{last4}",
-  "codeKeys.choice.add": "Add key"
+  "codeKeys.choice.add": "Add key",
+  "codeKeys.session.refused": "Your {company} API key doesn't work. Change the key or continue with Push credits.",
+  "codeKeys.session.noFunds": "Your {company} account is out of funds. Check your balance or continue with Push credits.",
+  "codeKeys.session.rateLimited": "Too many requests to {company} in a short time. Try again in a little while or continue with Push credits.",
+  "codeKeys.session.deleted": "The key for this session was deleted. Add a key or continue with Push credits.",
+  "codeKeys.session.notAllowed": "{company} blocked this request. Check your {company} account's permissions or continue with Push credits.",
+  "codeKeys.session.callLimit": "This run made too many AI requests, so it stopped. Send a message to continue.",
+  "codeKeys.session.consent": "We need your agreement to send content to {company}. Agree, or continue with Push credits.",
+  "codeKeys.session.agree": "Agree",
+  "codeKeys.session.toCredits": "Continue with Push credits",
+  "codeKeys.session.toOwn": "Continue with your API key",
+  "codeKeys.publish.noCard": "Sessions that used your API key do not create a career card."
 }

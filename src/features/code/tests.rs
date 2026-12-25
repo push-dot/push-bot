@@ -1089,3 +1089,79 @@ fn two_models_with_one_family_name_are_told_apart_by_their_id() {
     );
     assert_eq!(row.default_model, "claude-sonnet-6");
 }
+
+#[test]
+fn a_session_gets_the_limit_of_the_side_that_pays() {
+    for (own, expected) in [(false, "CREDITS"), (true, "OWN_KEY")] {
+        let block = |source: &str| json!({"limit": "WEEK", "reason": "USED", "opensAt": "2099-01-01T00:00:00Z", "keySource": source});
+        let body = json!({"limits": [], "purchasedMicroCredits": 0, "blocked": block("CREDITS"), "ownKey": {"limits": [], "blocked": block("OWN_KEY")}});
+        let mut world = World::new(&signed_in(), move |request: &exact_runner::Request| {
+            (request.url.replace(BASE, "") == "/me/code-limits").then(|| reply(200, json!({"data": body})))
+        });
+        let value = run_keys(&mut world, "codeLimits", &[Value::Number(0.0), Value::str("1.3"), Value::Bool(own)]);
+        let limits = shapes::CodeLimits::from_value(&value).unwrap();
+        assert_eq!(limits.blocked.expect("a block").key_source, expected);
+    }
+}
+
+#[test]
+fn every_key_error_of_a_run_has_its_text() {
+    let text = |code: &str, own: bool| super::sources::keys::refusal_text("ko", code, "OPENAI", "", own);
+    for code in [
+        "CODE_KEY_REFUSED",
+        "CODE_KEY_NO_FUNDS",
+        "CODE_KEY_RATE_LIMITED",
+        "CODE_KEY_DELETED",
+        "CODE_KEY_REQUIRED",
+        "CODE_KEY_NOT_ALLOWED",
+        "CODE_KEY_CALL_LIMIT",
+        "CONNECTION_CONSENT_REQUIRED",
+        "FEATURE_DISABLED",
+    ] {
+        let said = text(code, true).expect(code);
+        assert!(!said.is_empty() && !said.contains('{') && !said.starts_with("codeKeys."), "{code}: {said}");
+    }
+    assert_eq!(text("CONNECTION_CONSENT_REQUIRED", false), None);
+    assert_eq!(text("FEATURE_DISABLED", false), None);
+    assert_eq!(text("CODE_LIMIT_REACHED", true), None);
+}
+
+#[test]
+fn a_session_says_it_used_a_key_from_the_server_field_or_else_from_its_key_source() {
+    for (field, source, expected) in [
+        (Some(true), "CREDITS", true),
+        (Some(false), "OWN_KEY", false),
+        (None, "OWN_KEY", true),
+        (None, "CREDITS", false),
+    ] {
+        let mut session = json!({"id": "s1", "title": "t", "status": "idle", "keySource": source, "messages": [], "events": []});
+        if let Some(value) = field {
+            session["usedOwnKey"] = json!(value);
+        }
+        let mut world = World::new(&signed_in(), move |request: &exact_runner::Request| {
+            (request.url.replace(BASE, "") == "/code/sessions/s1").then(|| reply(200, json!({"data": session.clone()})))
+        });
+        spawn_code(&mut world, "codeThread", &[Value::str("s1")]);
+        world.settle();
+        assert_eq!(world.app.code().used_own_key("s1"), expected, "{field:?} {source}");
+    }
+}
+
+#[test]
+fn a_limit_offers_the_other_side_only_while_it_is_free() {
+    let block = |source: &str| json!({"limit": "WEEK", "reason": "USED", "opensAt": "2099-01-01T00:00:00Z", "keySource": source});
+    let cases = [
+        (false, block("CREDITS"), block("OWN_KEY"), false),
+        (false, block("CREDITS"), serde_json::Value::Null, true),
+        (true, block("CREDITS"), block("OWN_KEY"), false),
+        (true, serde_json::Value::Null, block("OWN_KEY"), true),
+    ];
+    for (own, credits, key, expected) in cases {
+        let body = json!({"limits": [], "purchasedMicroCredits": 0, "blocked": credits, "ownKey": {"limits": [], "blocked": key}});
+        let mut world = World::new(&signed_in(), move |request: &exact_runner::Request| {
+            (request.url.replace(BASE, "") == "/me/code-limits").then(|| reply(200, json!({"data": body.clone()})))
+        });
+        let value = run_keys(&mut world, "codeLimits", &[Value::Number(0.0), Value::str("1.3"), Value::Bool(own)]);
+        assert_eq!(shapes::CodeLimits::from_value(&value).unwrap().other_side_free, expected, "{own}");
+    }
+}

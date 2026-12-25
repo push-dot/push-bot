@@ -23,6 +23,7 @@ shape CodeKeys
 
 shape CodeCost
   keySource: string
+  usedOwnKey: bool
   modelName: string
 
 shape CodeKeyRuns

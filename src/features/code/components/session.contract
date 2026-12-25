@@ -5,8 +5,10 @@ use ConsentView from "../../bots/index.contract"
 use Done from "../../auth/index.contract"
 use CodeComposer, Staged from "./composer.contract"
 use modelId from "./model_picker.contract"
+use CodeKeyActions, isKeyRefusal from "./key_actions.contract"
+use keepWords from "../../../shared/components/text.contract"
 use CodeModel, CodeKeys, CodeCost from "../../../shared/components/code_keys.contract"
-use sessionCostOf, costOf, keySourceArg, costModels, costDefault, chosenIn from "./cost.contract"
+use savedKeys, companyOf, sessionCostOf, costOf, keySourceArg, costModels, costDefault, chosenIn from "./cost.contract"
 use MentionAt, MentionView from "../../chat/index.contract"
 use CodePublish, PublishCard from "./publish.contract"
 use CodeAction, ActionCard from "./actions.contract"
@@ -178,7 +180,6 @@ component CodeSession
   resource thread = codeThread(sessionId, step) as shape CodeSessionView else empty()
   resource models = codeModels() as shape CodeModel[] else empty()
   resource page = exactPage() as shape SessionPage else empty()
-  resource limits = codeLimits(clock.epochAtZero, termsAgreed) as shape CodeLimits else empty()
   resource savedDraft = codeDraft(sessionId) as shape CodeDraft else empty()
   resource aiConsent = codeConsents(active) when active as shape CodeConsent else empty()
   derive consentNeeded = not consentGranted and current(aiConsent) and aiConsent.off
@@ -244,7 +245,19 @@ component CodeSession
   derive blockedReason = match limits.blocked { case some(b) => b.reason, case none => "" }
   derive blockedText = match limits.blocked { case some(b) => b.text, case none => "" }
   derive blockedOpensAt = match limits.blocked { case some(b) => b.opensAt, case none => "" }
-  derive limitBlocked = not failed(limits) and blockedReason == "USED" and not view.running
+  derive blockedSide = match limits.blocked { case some(b) => b.keySource, case none => "" }
+  derive limitBlocked = not failed(limits) and blockedReason == "USED" and (blockedSide == "OWN_KEY") == (cost != "CREDITS") and not view.running
+  derive ownCompany = companyOf(view.model)
+  derive payingCompany = cost == "ANTHROPIC" or cost == "OPENAI" ? cost : ownCompany
+  derive askedFailed = (isKeyRefusal(view.errorCode) and view.errorCode != "CODE_KEY_CALL_LIMIT") or view.errorCode == "CODE_LIMIT_REACHED"
+  derive keyErrorHidden = cost == "CREDITS" and (view.errorCode.startsWith("CODE_KEY_") or (isKeyRefusal(view.errorCode) and sessionCost != "CREDITS"))
+  state termsDue = false
+  derive savedCompany = match first(savedKeys(keys).filter(r => r.company == payingCompany).concat(savedKeys(keys))) { case some(r) => r.company, case none => "" }
+  derive keyGone = cost != "CREDITS" and cost != "OWN" and current(keys) and not failed(keys) and keys.rows.filter(r => r.company == cost and r.saved).length == 0
+  derive refusedCode = cost == "CREDITS" or view.running ? "" : (isKeyRefusal(view.errorCode) ? view.errorCode : (keyGone ? "CODE_KEY_DELETED" : ""))
+  derive lastAsked = match first(sortBy(view.lines.filter(l => l.role == "user"), (l, i) => i, "desc")) { case some(l) => l.body, case none => "" }
+  task newerTerms when view.errorCode == "TERMS_UPDATE_REQUIRED" and termsDue key=view.version
+    after(1, goTerms)
   derive limitsRetryKey = `${limitsRound}|${blockedReason}|${limits.retryMs}|${blockedOpensAt}`
   derive currentDraft = draftSession == sessionId ? draft : ""
   derive canSend = costReady and (pickedCost == "" or pickedCost == "CREDITS" or modelId(offered, model) != "") and currentDraft.trim() != "" and view.loaded and not view.running and not pending(sent) and not pending(uploaded) and queue.length == 0
@@ -253,6 +266,7 @@ component CodeSession
   derive sessionCost = sessionCostOf(costRead.keySource, view.model)
   derive costReady = current(costRead) or failed(costRead)
   derive shownModel = model != "" ? model : costRead.modelName
+  resource limits = codeLimits(clock.epochAtZero, termsAgreed, cost != "CREDITS") as shape CodeLimits else empty()
   derive cost = costOf(pickedCost, sessionCost)
   derive offered = costModels(cost, models, plan, keys)
   derive model = chosenIn(offered, pickedModel, sessionModel, costDefault(cost, plan, keys))
@@ -409,6 +423,35 @@ component CodeSession
     sentFiles = []
   action useDefaultModel
     pickModel(sessionId, "")
+  action putBack(text: string)
+    if currentDraft == ""
+      draftSession = sessionId
+      draft = text
+  action keepAsked
+    if askedFailed
+      putBack(lastAsked)
+  action toCredits
+    pickCost(sessionId, "CREDITS")
+    keepAsked()
+  action toOwnKey
+    pickCost(sessionId, savedCompany)
+  action changeKey
+    if payingCompany == ""
+      open(path("codeKeys"))
+    else
+      open(path("codeKey", payingCompany))
+  action addKey
+    if cost == "OWN"
+      open(path("codeKeys"))
+    else
+      open(path("codeKey", cost))
+  action agreeKey
+    if payingCompany != ""
+      open(path("codeKey", payingCompany) + "?from=session")
+  action goTerms
+    termsDue = false
+    putBack(sentDraft)
+    open(path("termsUpdate"))
   action rememberSessionCost
     rememberCost(sessionId, sessionCost)
   action rememberSessionModel
@@ -426,6 +469,7 @@ component CodeSession
         sendNow()
   action sendNow
     away = false
+    termsDue = true
     let doneFiles = attached.filter(a => a.status == "done")
     let doneIds = doneFiles.map(a => a.id)
     sentDraft = currentDraft
@@ -600,7 +644,7 @@ component CodeSession
                         for b, i in p key=i
                           BotBlockView(block=b, xl=false, color=view.botInk, muted=view.botInk, linkColor=view.botInk, mutedOpacity=0.6)
               if view.hasPublish
-                PublishCard(publish=view.publish, publishError=view.publishError, busy=pending(approved) or pending(discarded), approve=approve, askDiscard=askDiscard, openDiff=openDiff)
+                PublishCard(ownKey=costRead.usedOwnKey, publish=view.publish, publishError=view.publishError, busy=pending(approved) or pending(discarded), approve=approve, askDiscard=askDiscard, openDiff=openDiff)
               for action in view.actions key=action.id
                 ActionCard(action=action, busy=pending(actionApproved) or pending(actionDiscarded), approve=approveAction, discard=discardAction)
               column id="code-transcript-end"
@@ -618,12 +662,17 @@ component CodeSession
                 text shownDeleteError class=c1 color="push.red" role="alert" testId="code-session-error"
               if deleteError != ""
                 text deleteError class=c1 color="push.red" role="alert" testId="code-session-error"
-              else if codeErrorText(view.errorCode, view.error) != ""
+              else if codeErrorText(view.errorCode, view.error) != "" and not keyErrorHidden
                 column gap=8 align-items="flex-start"
-                  text codeErrorText(view.errorCode, view.error) class=c1 color="push.red" role="alert" testId="code-session-error"
+                  text (isKeyRefusal(view.errorCode) ? keepWords(codeErrorText(view.errorCode, view.error)) : codeErrorText(view.errorCode, view.error)) class=c1 color="push.red" role="alert" testId="code-session-error" overflow-wrap="anywhere"
                   if view.errorCode == "STREAM_LOST"
                     button press=retrySession min-height=32 padding="0 10px" border-radius=16 background-color="push.bg" testId="code-session-retry"
                       text t("common.retry") class=c1 font-weight=600 color="push.t1"
+        if refusedCode != ""
+          column gap=8 padding="0 16px 4px" testId="code-key-refusal"
+            if not isKeyRefusal(view.errorCode)
+              text keepWords(t("codeKeys.session.deleted")) class=c1 color="push.red" role="alert" testId="code-key-gone" overflow-wrap="anywhere"
+            CodeKeyActions(code=refusedCode, change=changeKey, add=addKey, retry=keepAsked, agree=agreeKey, toCredits=toCredits)
         if reconnectShown and view.link == "resume"
           row role="status" aria-live="polite" margin="0 16px 7px" align-items="center" gap=10 padding="10px 10px 10px 14px" border-radius=18 background-color="push.bg2" testId="code-reconnect"
             text t("chat.reconnecting") class=c1 font-size="0.875rem" line-height="1.25rem" color="push.t1" flex=1 min-width=0
@@ -631,6 +680,12 @@ component CodeSession
           if limitBlocked
             column padding="14px 16px" background-color="push.fill" class=radiusLg testId="code-limit-blocked"
               text blockedText class=b2 color="push.t2" testId="code-limit-blocked-text"
+              if cost != "CREDITS" and limits.otherSideFree
+                button press=toCredits appearance="none" align-self="stretch" min-height=44 margin-top=10 padding="6px 14px" border-radius=22 background-color="push.bg" testId="code-limit-credits"
+                  text keepWords(t("codeKeys.session.toCredits")) class=c1 font-weight=600 color="push.t1" overflow-wrap="anywhere"
+              else if cost == "CREDITS" and limits.otherSideFree and keys.available and savedCompany != ""
+                button press=toOwnKey appearance="none" align-self="stretch" min-height=44 margin-top=10 padding="6px 14px" border-radius=22 background-color="push.bg" testId="code-limit-own"
+                  text keepWords(t("codeKeys.session.toOwn")) class=c1 font-weight=600 color="push.t1" overflow-wrap="anywhere"
           else
             CodeComposer(ownKey=(cost != "CREDITS"), draft=currentDraft, running=view.running, canSend=canSend, model=shownModel, mentionOpen=mentionAt.open, mentionEmpty=files.empty, mentionGroups=files.groups, attached=attached, errorAttachment=view.errorAttachment, errorText=view.error, edit=edit, send=send, stop=stop, startMention=startMention, openModel=openModel, pickFile=pickFile, attach=attach, unstage=unstage, readingPath=readingPath, readingPage=readingPage, readingTotal=readingTotal)
       if sessionId != "new"

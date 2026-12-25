@@ -3,6 +3,7 @@ use std::collections::HashMap;
 use exact_runner::{Store, Value};
 use serde_json::{json, Value as Json};
 
+use super::keys;
 use crate::app::drafts::SaveDraft;
 use crate::app::flow::{data_of, Flow, Got, Need, Next, Reply};
 use crate::app::App;
@@ -100,6 +101,7 @@ struct View {
     model_rejected: bool,
     model: String,
     key_source: String,
+    used_own_key: bool,
     publish: PublishWire,
     has_publish: bool,
     publish_error: String,
@@ -146,6 +148,7 @@ impl View {
             model_rejected: false,
             model: String::new(),
             key_source: String::new(),
+            used_own_key: false,
             publish: PublishWire::default(),
             has_publish: false,
             publish_error: String::new(),
@@ -319,6 +322,10 @@ impl Desk {
         self.slot(route).view.model.clone()
     }
 
+    pub fn used_own_key(&mut self, route: &str) -> bool {
+        self.slot(route).view.used_own_key
+    }
+
     pub fn key_source(&mut self, route: &str) -> String {
         self.slot(route).view.key_source.clone()
     }
@@ -440,6 +447,7 @@ fn accept(slot: &mut Slot) {
         if !slot.pending_key_source.is_empty() {
             slot.view.key_source = slot.pending_key_source.clone();
         }
+        slot.view.used_own_key |= slot.view.key_source == "OWN_KEY";
         slot.accepted = true;
         slot.view.sent += 1.0;
         slot.view.bump();
@@ -535,6 +543,7 @@ enum Frame {
         reason: String,
         opens_at: Option<String>,
         key_source: String,
+        company: String,
     },
     Cancelled {
         seq: f64,
@@ -612,6 +621,7 @@ fn frame_of(language: &str, data: &str) -> Option<Frame> {
                     .map(str::to_string)
                     .filter(|at| !at.is_empty()),
                 key_source: details.and_then(|d| d.get("keySource")).and_then(Json::as_str).unwrap_or_default().to_string(),
+                company: details.and_then(|d| d.get("company")).and_then(Json::as_str).unwrap_or_default().to_string(),
             }
         }
         "cancelled" => Frame::Cancelled { seq },
@@ -705,6 +715,14 @@ fn apply_saved(language: &str, now: f64, zone: Zone, view: &mut View, messages: 
             view.error_opens_at = event.error_opens_at.clone().unwrap_or_default();
             view.error_key_source = event.error_key_source.clone();
             view.error = refusal_text(language, &event.error_reason, &event.error_limit, event.error_opens_at.as_deref(), now, zone);
+        }
+        let own = view.key_source == "OWN_KEY";
+        if let Some(text) = (event.kind == "error")
+            .then(|| keys::refusal_text(language, &event.error_code, &event.error_company, &view.model, own))
+            .flatten()
+        {
+            view.error_code = event.error_code.clone();
+            view.error = text;
         }
         if event.kind == "done" || event.kind == "error" || event.kind == "cancelled" {
             next_run = true;
@@ -821,6 +839,7 @@ fn apply_frame(language: &str, now: f64, zone: Zone, view: &mut View, frame: Fra
             reason,
             opens_at,
             key_source,
+            company,
         } => {
             view.seq = view.seq.max(seq);
             view.running = false;
@@ -830,7 +849,10 @@ fn apply_frame(language: &str, now: f64, zone: Zone, view: &mut View, frame: Fra
             view.error_reason = reason;
             view.error_opens_at = opens_at.clone().unwrap_or_default();
             view.error_key_source = key_source;
-            view.error = if view.error_code == "CODE_LIMIT_REACHED" {
+            let own = view.key_source == "OWN_KEY";
+            view.error = if let Some(text) = keys::refusal_text(language, &view.error_code, &company, &view.model, own) {
+                text
+            } else if view.error_code == "CODE_LIMIT_REACHED" {
                 refusal_text(language, &view.error_reason, &view.error_limit, opens_at.as_deref(), now, zone)
             } else if view.error_code == NEEDS_PERSON {
                 user_message
@@ -1068,7 +1090,18 @@ impl Thread {
         slot.view.error_reason.clear();
         slot.view.error_opens_at.clear();
         slot.view.error_key_source.clear();
-        slot.view.error = if code == NEEDS_PERSON { user_message.unwrap_or_default() } else { message };
+        let own = slot.pending_key_source == "OWN_KEY" || (slot.pending_key_source.is_empty() && slot.view.key_source == "OWN_KEY");
+        let model = if slot.pending_model.is_empty() {
+            &slot.view.model
+        } else {
+            &slot.pending_model
+        };
+        let keyed = keys::refusal_text(&slot.view.language, code, "", model, own);
+        slot.view.error = match keyed {
+            Some(text) => text,
+            None if code == NEEDS_PERSON => user_message.unwrap_or_default(),
+            None => message,
+        };
         slot.view.running = false;
         slot.view.stopping = false;
         slot.view.loaded = true;
@@ -1149,6 +1182,7 @@ impl crate::app::flow::Flow for Thread {
                             slot.view.status = session.outcome.clone().unwrap_or_else(|| session.status.clone());
                             slot.view.model = session.model.clone().unwrap_or_default();
                             slot.view.key_source = session.key_source.clone();
+                            slot.view.used_own_key = used_own_key(&session);
                             slot.view.loaded = true;
                             accept(slot);
                             (slot.cancel, session.id.clone())
@@ -1431,12 +1465,17 @@ fn stream_gone(outcome: &exact_runner::Outcome) -> bool {
         )
 }
 
+fn used_own_key(session: &SessionWire) -> bool {
+    session.used_own_key.unwrap_or(session.key_source == "OWN_KEY")
+}
+
 fn fill_session(view: &mut View, session: &SessionWire) {
     view.id = session.id.clone();
     view.title = session.title.clone();
     view.status = session.outcome.clone().unwrap_or_else(|| session.status.clone());
     view.model = session.model.clone().unwrap_or_default();
     view.key_source = session.key_source.clone();
+    view.used_own_key = used_own_key(session);
     view.from_bot_plan = session.is_bot_plan();
 }
 

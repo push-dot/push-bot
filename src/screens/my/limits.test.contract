@@ -60,7 +60,7 @@ test "a failed Code limit read hides only its rows"
 
 test "English rows use the approved texts"
   locale "en-US"
-  answer source codeLimits with {"limits": [{"limit": "FIVE_HOURS", "percent": 40, "label": "5-hour limit: 40% used", "resetText": "Resets in 2 hr", "started": true, "endsAt": "2026-01-01T02:00:00Z"}, {"limit": "WEEK", "percent": 100, "label": "Weekly limit: 100% used", "resetText": "Resets in 2 days", "started": true, "endsAt": "2026-01-03T00:00:00Z"}], "blocked": null, "purchasedCredits": 0, "retryMs": 0}
+  answer source codeLimits with {"limits": [{"limit": "FIVE_HOURS", "percent": 40, "label": "5-hour limit: 40% used", "resetText": "Resets in 2 hr", "started": true, "endsAt": "2026-01-01T02:00:00Z"}, {"limit": "WEEK", "percent": 100, "label": "Weekly limit: 100% used", "resetText": "Resets in 2 days", "started": true, "endsAt": "2026-01-03T00:00:00Z"}], "blocked": null, "purchasedCredits": 0, "retryMs": 0, "otherSideFree": false}
   tap "tab-my"
   clock data
   tap "my-usage"

@@ -1566,5 +1566,16 @@
   "codeKeys.choice.title": "AI 비용",
   "codeKeys.choice.credits": "Push 크레딧",
   "codeKeys.choice.own": "내 {company} 키 ••••{last4}",
-  "codeKeys.choice.add": "키 추가하기"
+  "codeKeys.choice.add": "키 추가하기",
+  "codeKeys.session.refused": "{company} API 키를 쓸 수 없어요. 키를 바꾸거나 Push 크레딧으로 계속할 수 있어요.",
+  "codeKeys.session.noFunds": "{company} 계정의 잔액이 부족해요. 잔액을 확인하거나 Push 크레딧으로 계속할 수 있어요.",
+  "codeKeys.session.rateLimited": "{company}에 짧은 시간 동안 요청이 많았어요. 잠시 뒤에 다시 시도하거나 Push 크레딧으로 계속할 수 있어요.",
+  "codeKeys.session.deleted": "이 세션에서 쓰던 키를 지웠어요. 키를 추가하거나 Push 크레딧으로 계속할 수 있어요.",
+  "codeKeys.session.notAllowed": "{company}에서 이 요청을 막았어요. {company} 계정의 권한을 확인하거나 Push 크레딧으로 계속할 수 있어요.",
+  "codeKeys.session.callLimit": "AI를 너무 많이 불러서 작업을 멈췄어요. 이어서 하려면 메시지를 다시 보내 주세요.",
+  "codeKeys.session.consent": "{company}에 내용을 보내려면 동의가 필요해요. 동의하거나 Push 크레딧으로 계속할 수 있어요.",
+  "codeKeys.session.agree": "동의하기",
+  "codeKeys.session.toCredits": "Push 크레딧으로 계속하기",
+  "codeKeys.session.toOwn": "내 API 키로 계속하기",
+  "codeKeys.publish.noCard": "내 API 키를 쓴 세션에서는 경력 카드가 생기지 않아요."
 }

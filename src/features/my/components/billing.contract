@@ -282,7 +282,7 @@ component MyUsage
   resource billing = meBilling() as shape MyBilling else empty()
   resource store = purchasesStatus() as shape PurchasesStatus else empty()
   resource usage = meUsage(period, time.timeZone) as shape MyUsageSummary else empty()
-  resource limits = codeLimits(time.epochAtZero, termsAgreed) as shape CodeLimits else empty()
+  resource limits = codeLimits(time.epochAtZero, termsAgreed, false) as shape CodeLimits else empty()
   resource page = exactPage() as shape UsagePage else empty()
   state heldBilling: option<MyBilling> = none
   state heldUsage: option<MyUsageSummary> = none

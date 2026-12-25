@@ -113,6 +113,24 @@ pub fn delete(language: &str, company: &str) -> Steps {
     })
 }
 
+pub fn refusal_text(language: &str, code: &str, company: &str, model: &str, own_key: bool) -> Option<String> {
+    let key = match code {
+        "CODE_KEY_REFUSED" => "codeKeys.session.refused",
+        "CODE_KEY_NO_FUNDS" => "codeKeys.session.noFunds",
+        "CODE_KEY_RATE_LIMITED" => "codeKeys.session.rateLimited",
+        "CODE_KEY_DELETED" | "CODE_KEY_REQUIRED" => "codeKeys.session.deleted",
+        "CODE_KEY_NOT_ALLOWED" => "codeKeys.session.notAllowed",
+        "CODE_KEY_CALL_LIMIT" => "codeKeys.session.callLimit",
+        "CONNECTION_CONSENT_REQUIRED" if own_key => "codeKeys.session.consent",
+        "FEATURE_DISABLED" if own_key => "codeKeys.unusable",
+        _ => return None,
+    };
+    let name = company_name(company)
+        .or_else(|| COMPANIES.iter().find(|(.., prefix)| model.starts_with(prefix)).map(|(_, name, _)| *name))
+        .unwrap_or_default();
+    Some(catalog_text(language, key, &[("company", name)]))
+}
+
 fn company_name(company: &str) -> Option<&'static str> {
     COMPANIES.iter().find(|(id, ..)| *id == company).map(|(_, name, _)| *name)
 }
