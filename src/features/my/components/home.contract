@@ -53,6 +53,12 @@ component MyHomeLive
     scope: string
   resource links = legalLinks(termsAgreed) as shape LegalLinks else empty()
   resource home = meHome() when active as shape MyHomeData else empty()
+  state termsHeld = false
+  derive termsRow = links.update and not termsHeld
+  task holdTerms when active and pending(links) and not termsRow and not termsHeld
+    after(1, holdLateTerms)
+  task releaseTerms when not active and termsHeld
+    after(600, releaseLateTerms)
   resource settings = meSettings() when active as shape MySettings else empty()
   mutation saved as shape Reply refreshes home
   mutation remembered as shape Reply queue refreshes settings then afterRemembered
@@ -70,6 +76,10 @@ component MyHomeLive
   derive accessRow = first(home.accessOptions.filter(o => o.key == home.accessKey))
   derive accessShown = match accessRow { case some(o) => o.label, case none => "" }
   derive hasData = settings.loaded and home.toneOptions.length > 0
+  action holdLateTerms
+    termsHeld = true
+  action releaseLateTerms
+    termsHeld = false
   action reload
     refresh home
     refresh settings
@@ -169,11 +179,11 @@ component MyHomeLive
                   column flex=1 display="flex" flex-direction="column"
                     text home.name class=b1 font-weight=700 testId="my-account-name"
                   Chevron(size=18, color="push.t1")
-              if links.update
+              if termsRow
                 MyRow(label=t("my.termsUpdate"), value="", href=path("termsUpdate"), first=(home.name == ""), bold=false, testId="my-terms-update")
               if home.usage != ""
-                MyRow(label=home.usage, value="", href=path("usage"), first=(home.name == "" and not links.update), bold=false, testId="my-usage")
-              MyRow(label=t("my.subscription"), value="", href=path("plan"), first=(home.name == "" and home.usage == "" and not links.update), bold=false, testId="my-plan")
+                MyRow(label=home.usage, value="", href=path("usage"), first=(home.name == "" and not termsRow), bold=false, testId="my-usage")
+              MyRow(label=t("my.subscription"), value="", href=path("plan"), first=(home.name == "" and home.usage == "" and not termsRow), bold=false, testId="my-plan")
             column margin-top=12 display="flex" flex-direction="column"
               MyGroup()
                 MyRow(label=t("my.profile"), value="", href=path("profileSection", "home"), first=true, bold=false, testId="my-profile-home")

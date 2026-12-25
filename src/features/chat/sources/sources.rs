@@ -375,8 +375,6 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
             let s = app.chat().sessions.of(&bot);
             let mut view = s.view(&language, now, "");
             view.diagnostics_pending = diagnostics_pending;
-            view.last_event_at = s.state.liveness.last_event_at;
-            view.last_byte_at = s.state.liveness.last_byte_at;
             now_value(view)
         }
         "chatPlaceholder" => {
@@ -386,7 +384,7 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
             } else {
                 app_text(app, "chat.header.placeholder", &[("name", &spoken_name(&name))])
             };
-            now_value(shapes::ChatPlaceholder { text })
+            now_value(shapes::ChatPlaceholder { text, listed: name })
         }
         "chatBot" => flow(Steps::new(vec![get_bot(&bot)], move |app, _, _, mut got| {
             let bot_id = bot.clone();

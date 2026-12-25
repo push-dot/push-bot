@@ -699,3 +699,54 @@ test "the drawer keeps its labels whole at 440 largest text (en)"
   expect layout "home-drawer-new-bot-label" height <= 42
   expect layout "home-drawer-new-bot-label" left <= layout "home-drawer-new-bot-icon" right + 8
   expect layout "home-drawer-new-bot" right <= layout "home-drawer-footer" right
+
+test "a slow agenda does not move the hero"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "토스 Bot"}, "companies": [{"id": "b1", "name": "토스", "push": false, "mascot": "idle", "unreadDot": false, "line": "서류 마감이 내일이에요", "time": "30분 전", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "idle", "readA11y": "토스 Bot"}, {"id": "b2", "name": "당근", "push": false, "mascot": "work", "unreadDot": false, "line": "공고 읽는 중", "time": "30분 전", "a11y": "토스 Bot", "muted": true, "revision": 1, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "work", "readA11y": "토스 Bot"}], "pollMs": 0, "hasLimit": true, "limitTitle": "Bot을 3개까지 만들 수 있어요", "limitBody": "지금 플랜의 Bot 3개를 모두 쓰고 있어요.", "limitRows": [{"plan": "FREE", "value": "3개", "current": true}, {"plan": "PRO", "value": "10개", "current": false}], "companyNames": ["토스", "당근"], "existing": [{"postingId": "p-old", "botId": "b9"}], "companyCount": "2"}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/agenda?tab=all&limit=20" method GET with 200 {"data": {"counts": {"needsMe": 2, "inProgress": 0, "doneToday": 0}, "sections": []}} after 500
+  clock data
+  clock +1
+  expect tree has "bot-hero"
+  expect tree missing "agenda-row"
+  clock +500
+  clock data
+  clock settle
+  expect tree missing "agenda-row"
+  tap "tab-materials"
+  clock settle
+  clock +700
+  tap "tab-bots"
+  clock settle
+  clock data
+  expect tree has "agenda-row"
+
+test "a slow notice does not move the hero"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "토스 Bot"}, "companies": [{"id": "b1", "name": "토스", "push": false, "mascot": "idle", "unreadDot": false, "line": "서류 마감이 내일이에요", "time": "30분 전", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "idle", "readA11y": "토스 Bot"}, {"id": "b2", "name": "당근", "push": false, "mascot": "work", "unreadDot": false, "line": "공고 읽는 중", "time": "30분 전", "a11y": "토스 Bot", "muted": true, "revision": 1, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "work", "readA11y": "토스 Bot"}], "pollMs": 0, "hasLimit": true, "limitTitle": "Bot을 3개까지 만들 수 있어요", "limitBody": "지금 플랜의 Bot 3개를 모두 쓰고 있어요.", "limitRows": [{"plan": "FREE", "value": "3개", "current": true}, {"plan": "PRO", "value": "10개", "current": false}], "companyNames": ["토스", "당근"], "existing": [{"postingId": "p-old", "botId": "b9"}], "companyCount": "2"}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/notice" method GET with 200 {"data": {"key": "terms-1.1", "title": "약관이 바뀌어요"}} after 500
+  clock data
+  clock +1
+  expect tree has "bot-hero"
+  expect tree missing "bot-notice"
+  clock +500
+  clock data
+  clock settle
+  expect tree missing "bot-notice"
+  tap "tab-materials"
+  clock settle
+  clock +700
+  tap "tab-bots"
+  clock settle
+  clock data
+  expect tree has "bot-notice"
+
+test "the chat title is the listed name in the first frame"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" with 200 {"data": [{"id": "b1", "kind": "company", "displayName": "모아페이", "companyName": "", "color": "teal", "postingId": null, "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": null, "unread": false, "activity": null, "outcome": null}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1" with 200 {"data": {"id": "b1", "kind": "company", "displayName": "모아페이", "companyName": "", "color": "teal", "postingId": null, "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": null, "unread": false, "activity": null, "outcome": null, "posting": null, "fit": null}} after 500
+  at "/"
+  clock data
+  tap "bot-row-b1"
+  clock data
+  expect text "chat-title" == "모아페이"

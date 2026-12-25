@@ -754,7 +754,7 @@ component PushBot
                       else if e.name == "chat" and findChat
                         ChatFindHeader(back=back)
                       else if e.name == "chat"
-                        ChatNativeHeader(title=(chatHead.name != "" ? chatHead.name : "Push Bot"), body=(chatHead.body != "" ? chatHead.body : "push.botBody"), back=back)
+                        ChatNativeHeader(title=(chatHead.name != "" ? chatHead.name : chatPlaceholder.listed != "" ? chatPlaceholder.listed : "Push Bot"), body=(chatHead.body != "" ? chatHead.body : "push.botBody"), back=back)
                       else if e.name == "chatMaterials"
                         TitleHeader(title=t("chat.materials.title"), testId="chat-materials-title")
                       else if e.name == "agenda"
@@ -762,7 +762,7 @@ component PushBot
                       else if e.name == "materials" or e.name == "bots"
                         text "" display="none"
                       else if e.name == "docView"
-                        DocViewHeader(title=(not docHead.found ? t("documents.viewTitle") : e.params.kind == "file" or docHead.hasPosting or docHead.isCopy ? docHead.title : docHead.kindLabel != "" ? docHead.kindLabel : t("documents.applicationProfile")), found=docHead.found, menu=(e.params.kind == "file" or docHead.found), shareDisabled=pending(docSaved), back=back, share=shareDoc)
+                        DocViewHeader(kind=e.params.kind, id=e.params.id, title=(not docHead.found ? t("documents.viewTitle") : e.params.kind == "file" or docHead.hasPosting or docHead.isCopy ? docHead.title : docHead.kindLabel != "" ? docHead.kindLabel : t("documents.applicationProfile")), found=docHead.found, menu=(e.params.kind == "file" or docHead.found), shareDisabled=pending(docSaved), back=back, share=shareDoc)
                       else if e.name == "docVersions"
                         TitleHeader(title=t("materials.versions.title"), testId="versions-title")
                       else if e.name == "docVersionDiff"

@@ -166,7 +166,16 @@ component ChatHome
   derive rowPush = match aimedRow { case some(r) => r.push, case none => false }
   derive move = not media.prefersReducedMotion
   derive xl = media.accessibilityTextSize
-  derive agendaVisible = agendaData.counts.needsMe > 0 or agendaData.counts.inProgress + agendaData.counts.doneToday > 0
+  state agendaHeld = false
+  state noticeHeld = false
+  derive agendaVisible = not agendaHeld and (agendaData.counts.needsMe > 0 or agendaData.counts.inProgress + agendaData.counts.doneToday > 0)
+  derive noticeVisible = not noticeHeld and notice.shown
+  task holdAgenda when active and data.loaded and pending(agendaData) and not agendaData.loaded and not agendaHeld
+    after(1, holdLateAgenda)
+  task holdNotice when active and data.loaded and pending(notice) and not notice.shown and not noticeHeld
+    after(1, holdLateNotice)
+  task releaseHeld when not active and (agendaHeld or noticeHeld)
+    after(600, releaseLateRows)
   derive agendaNeeds = agendaData.counts.needsMe
   derive hint = text.trim() == ""
   derive querying = q != "" and not hint
@@ -193,6 +202,13 @@ component ChatHome
           toastSeq = toastSeq + 1
       case none
         toast = toast
+  action holdLateAgenda
+    agendaHeld = true
+  action holdLateNotice
+    noticeHeld = true
+  action releaseLateRows
+    agendaHeld = false
+    noticeHeld = false
   action afterRemoved
     match removed
       case some(r)
@@ -299,7 +315,7 @@ component ChatHome
                 row align-items="center" gap=8
                   text `${agendaNeeds}` font-size=14 line-height="20px" font-weight=700 color="push.acText" testId="agenda-row-count"
                   image "symbol:sf/chevron.right" font-size=13 color="push.t3" aria-hidden=true
-            if notice.shown
+            if noticeVisible
               row align-items="center" gap=10 margin="8px 16px 0" padding="12px 14px" border-radius=16 background-color="push.bg2" testId="bot-notice"
                 image "symbol:alert" font-size=18 color="push.t2" aria-hidden=true
                 text notice.title class=b2 flex=1
@@ -307,7 +323,7 @@ component ChatHome
                   image "symbol:close" font-size=14 color="push.t3"
             if data.hasPush
               column width="100%" box-sizing="border-box" padding="0 20px"
-                button press=openChat(data.push.id) pointerdown=aim(data.push.id) contextmenu=aim(data.push.id) contextPopover="bot-menu" menuOrder="fixed" -exact-lift-background="transparent" -exact-press-scale=0.97 aria-label=data.push.a11y appearance="none" color="push.t1" width="100%" box-sizing="border-box" display="flex" flex-direction="column" align-items="center" margin-top=(agendaVisible or notice.shown ? 12.72 : 0) padding="2px 12px 14px" testId="bot-hero"
+                button press=openChat(data.push.id) pointerdown=aim(data.push.id) contextmenu=aim(data.push.id) contextPopover="bot-menu" menuOrder="fixed" -exact-lift-background="transparent" -exact-press-scale=0.97 aria-label=data.push.a11y appearance="none" color="push.t1" width="100%" box-sizing="border-box" display="flex" flex-direction="column" align-items="center" margin-top=(agendaVisible or noticeVisible ? 12.72 : 0) padding="2px 12px 14px" testId="bot-hero"
                   Mascot(size=96, state=data.push.mascot, body=data.push.body, foldDark=data.push.foldDark, foldLight=data.push.foldLight, unread=false, move=move, delay=0, eyes="auto")
                   row align-items="center" gap=6 margin-top=10
                     text "Push Bot" font-size="1.0625rem" line-height="1.5rem" font-weight=700 testId="bot-hero-name"
