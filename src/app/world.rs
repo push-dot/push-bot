@@ -5,6 +5,7 @@ use serde_json::{json, Value};
 
 use super::flow::{Flow, Reply};
 use super::task::{Task, Want};
+use crate::app::server_paths::assert_served;
 use crate::app::App;
 use crate::shared::api::errors::ApiFailure;
 use crate::shared::infra::constants::EXPO_TOKEN_URL;
@@ -187,6 +188,11 @@ impl World {
     }
 
     fn want(&mut self, id: u64, want: Want) {
+        match &want {
+            Want::Send(request) | Want::Stream(request) => assert_served(request),
+            Want::Many(requests) => requests.iter().for_each(assert_served),
+            _ => {}
+        }
         match want {
             Want::Send(request) => self.sent.push((id, Work::Http(request), None)),
             Want::Stream(request) => {

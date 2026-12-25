@@ -150,7 +150,7 @@ mod tests {
     #[test]
     fn fetches_run_in_order_and_a_stopping_one_that_fails_skips_the_rest() {
         let mut world = World::new(&signed_in(), |r: &exact_runner::Request| {
-            Some(if r.url.ends_with("/a") {
+            Some(if r.url.ends_with("/me/profile") {
                 reply(500, json!({ "error": { "code": "X", "message": "down" } }))
             } else {
                 reply(200, json!({ "data": 1, "more": 2 }))
@@ -158,9 +158,9 @@ mod tests {
         });
         let steps = Steps::new(
             vec![
-                Fetch::new(Method::Get, "b").whole(),
-                Fetch::new(Method::Get, "a").or_stop(),
-                Fetch::new(Method::Get, "c"),
+                Fetch::new(Method::Get, "me/notice").whole(),
+                Fetch::new(Method::Get, "me/profile").or_stop(),
+                Fetch::new(Method::Get, "bots"),
             ],
             |_, _, _, got| {
                 Ok(Value::str(&format!(
@@ -172,7 +172,7 @@ mod tests {
             },
         );
         let reply = world.run(steps);
-        assert_eq!(world.paths(), ["GET /b", "GET /a"]);
+        assert_eq!(world.paths(), ["GET /me/notice", "GET /me/profile"]);
         assert_eq!(
             reply,
             Reply::Answer(Ok(Value::str(r#"[Ok(Object {"data": Number(1), "more": Number(2)}), Err("X")]"#)))
@@ -192,17 +192,21 @@ mod tests {
         });
         world.hold = Box::new(|call| call == 0);
         let steps = Steps::new(
-            vec![Fetch::new(Method::Get, "a"), Fetch::new(Method::Get, "b"), Fetch::new(Method::Get, "c")],
+            vec![
+                Fetch::new(Method::Get, "me/profile"),
+                Fetch::new(Method::Get, "me/notice"),
+                Fetch::new(Method::Get, "bots"),
+            ],
             |_, _, _, got| joined(got),
         )
         .parallel();
         let id = world.spawn(steps);
         world.settle();
-        assert_eq!(world.paths(), ["GET /a", "GET /b", "GET /c"]);
+        assert_eq!(world.paths(), ["GET /me/profile", "GET /me/notice", "GET /bots"]);
         assert!(!world.done.contains_key(&id));
         world.hold = Box::new(|_| false);
         world.settle();
-        assert_eq!(world.done.remove(&id), Some(Reply::Answer(Ok(Value::str("abc")))));
+        assert_eq!(world.done.remove(&id), Some(Reply::Answer(Ok(Value::str("profilenoticebots")))));
     }
 
     #[test]
@@ -210,24 +214,31 @@ mod tests {
         let mut world = World::new(&signed_in(), |r: &exact_runner::Request| {
             Some(match (r.url.rsplit('/').next(), crate::shared::testing::header(r, "Authorization")) {
                 (Some("refresh"), _) => reply(200, json!({ "data": { "accessToken": "a2", "refreshToken": "r2", "expiresIn": 900 } })),
-                (Some("b"), Some("Bearer a")) => reply(401, json!({ "error": { "code": "UNAUTHORIZED", "message": "x" } })),
+                (Some("notice"), Some("Bearer a")) => reply(401, json!({ "error": { "code": "UNAUTHORIZED", "message": "x" } })),
                 (Some(name), _) => reply(200, json!({ "data": name })),
                 _ => reply(404, Json::Null),
             })
         });
         world.hold = Box::new(|call| call == 0);
         let steps = Steps::new(
-            vec![Fetch::new(Method::Get, "a"), Fetch::new(Method::Get, "b"), Fetch::new(Method::Get, "c")],
+            vec![
+                Fetch::new(Method::Get, "me/profile"),
+                Fetch::new(Method::Get, "me/notice"),
+                Fetch::new(Method::Get, "bots"),
+            ],
             |_, _, _, got| joined(got),
         )
         .parallel();
         let id = world.spawn_task(|id| crate::app::task::Task::new(id, steps).one_at_a_time());
         world.settle();
-        assert_eq!(world.paths(), ["GET /a"]);
+        assert_eq!(world.paths(), ["GET /me/profile"]);
         world.hold = Box::new(|_| false);
         world.settle();
-        assert_eq!(world.done.remove(&id), Some(Reply::Answer(Ok(Value::str("abc")))));
-        assert_eq!(world.paths(), ["GET /a", "GET /b", "POST /auth/refresh", "GET /b", "GET /c"]);
+        assert_eq!(world.done.remove(&id), Some(Reply::Answer(Ok(Value::str("profilenoticebots")))));
+        assert_eq!(
+            world.paths(),
+            ["GET /me/profile", "GET /me/notice", "POST /auth/refresh", "GET /me/notice", "GET /bots"]
+        );
     }
 
     #[test]
@@ -235,13 +246,17 @@ mod tests {
         let mut world = World::new(&signed_in(), |r: &exact_runner::Request| {
             Some(match (r.url.rsplit('/').next(), crate::shared::testing::header(r, "Authorization")) {
                 (Some("refresh"), _) => reply(200, json!({ "data": { "accessToken": "a2", "refreshToken": "r2", "expiresIn": 900 } })),
-                (Some("a"), Some("Bearer a")) => reply(401, json!({ "error": { "code": "UNAUTHORIZED", "message": "x" } })),
+                (Some("profile"), Some("Bearer a")) => reply(401, json!({ "error": { "code": "UNAUTHORIZED", "message": "x" } })),
                 (Some(name), _) => reply(200, json!({ "data": name })),
                 _ => reply(404, Json::Null),
             })
         });
-        let steps = Steps::new(vec![Fetch::new(Method::Get, "a"), Fetch::new(Method::Get, "b")], |_, _, _, got| joined(got)).parallel();
-        assert_eq!(world.run(steps), Reply::Answer(Ok(Value::str("ab"))));
-        assert_eq!(world.paths(), ["GET /a", "GET /b", "POST /auth/refresh", "GET /a"]);
+        let steps = Steps::new(
+            vec![Fetch::new(Method::Get, "me/profile"), Fetch::new(Method::Get, "me/notice")],
+            |_, _, _, got| joined(got),
+        )
+        .parallel();
+        assert_eq!(world.run(steps), Reply::Answer(Ok(Value::str("profilenotice"))));
+        assert_eq!(world.paths(), ["GET /me/profile", "GET /me/notice", "POST /auth/refresh", "GET /me/profile"]);
     }
 }
