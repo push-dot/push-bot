@@ -1,3 +1,4 @@
+use keepWords from "../../../shared/components/text.contract"
 use b2, c1 from "../../../theme/tokens.contract"
 use DocReply from "./doc_viewer.contract"
 use SheetBody from "../../../shared/components/sheet_body.contract"
@@ -17,6 +18,6 @@ component DocToProfileSheet
       openInTab(match made { case some(r) => r.jobId == "" ? `/materials/view/document/${r.id}` : `/materials/view/document/${r.id}?jobId=${r.jobId}`, case none => "" })
   view
     SheetBody(title=t("materials.toProfile.title"), description="", titleId="to-profile-title", testId="doc-to-profile-sheet", gap=14, page=false, scrollBody=true, scrollTitle=true, closeId="to-profile-close", close=back, actionLabel=t("materials.toProfile.make"), action=make, actionId="to-profile-make", actionDisabled=pending(made), secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
-      text t("materials.toProfile.body") class=b2 color="push.t2" text-align="center" testId="to-profile-body"
+      text keepWords(t("materials.toProfile.body")) overflow-wrap="anywhere" class=b2 color="push.t2" text-align="center" testId="to-profile-body"
       if error != ""
-        text error class=c1 color="push.red" role="alert" text-align="center" testId="to-profile-error"
+        text keepWords(error) overflow-wrap="anywhere" class=c1 color="push.red" role="alert" text-align="center" testId="to-profile-error"

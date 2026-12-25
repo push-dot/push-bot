@@ -65,6 +65,6 @@ component MaterialSheet
         progress aria-label=t("materials.loading") testId="material-loading"
       else
         column align-items="center" gap=12 padding="16px 0" role="alert" testId="material-error"
-          text t("materials.loadFailed") class=b2 color="push.t3"
+          text keepWords(t("materials.loadFailed")) overflow-wrap="anywhere" class=b2 color="push.t3"
           button press=retry padding="8px 16px" background-color="push.fill" class=radiusPill testId="material-retry"
             text t("common.retry") class=c1 font-weight=700

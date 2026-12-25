@@ -1,3 +1,4 @@
+use keepWords from "../../../shared/components/text.contract"
 use h3, b1, b2, c1, c2, radiusPill, radiusXs, radiusSm from "../../../theme/tokens.contract"
 use EmptyState from "../../../shared/components/empty_state.contract"
 
@@ -58,8 +59,8 @@ component MaterialsList
     column flex=1 min-height=0 background-color="push.bg" color="push.t1"
       if fault
         column flex=1 align-items="center" justify-content="center" gap=8 padding="0 36px" role="alert" testId="materials-error"
-          text t("materials.loadFailed") class=h3 text-align="center"
-          text t("materials.networkError") class=b2 color="push.t3" text-align="center"
+          text keepWords(t("materials.loadFailed")) overflow-wrap="anywhere" class=h3 text-align="center"
+          text keepWords(t("materials.networkError")) overflow-wrap="anywhere" class=b2 color="push.t3" text-align="center"
           button press=retry pointerdown=keepFocus testId="materials-retry" padding="8px 16px" background-color="push.fill" class=radiusPill
             text t("common.retry") class=c1 font-weight=700
       else if loading
@@ -80,7 +81,7 @@ component MaterialsList
           if notice
             section
               row role="alert" gap=12 testId="materials-notice"
-                text t("materials.refreshFailed") class=c1 color="push.t3" flex=1
+                text keepWords(t("materials.refreshFailed")) overflow-wrap="break-word" class=c1 color="push.t3" flex=1
                 button press=retry pointerdown=keepFocus testId="materials-notice-retry"
                   text t("common.retry") class=c1 font-weight=700 color="push.acText"
           if view.updatedAt != ""
@@ -108,7 +109,7 @@ component MaterialsList
             section
               row
                 if moreFailed
-                  text t("materials.moreFailed") class=c1 color="push.t3" flex=1 role="alert" testId="materials-more-error"
+                  text keepWords(t("materials.moreFailed")) overflow-wrap="break-word" class=c1 color="push.t3" flex=1 role="alert" testId="materials-more-error"
                   button press=more pointerdown=keepFocus testId="materials-more-retry"
                     text t("common.retry") class=c1 font-weight=700 color="push.acText"
                 else

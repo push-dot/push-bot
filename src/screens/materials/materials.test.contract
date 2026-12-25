@@ -344,7 +344,7 @@ test "a refused link keeps the sheet and says why"
   clock data
   tap "link-submit"
   clock data
-  expect text "link-error" == "링크를 추가하지 못했어요"
+  expect text "link-error" == "링⁠크⁠를 추⁠가⁠하⁠지 못⁠했⁠어⁠요"
 
 test "deleting asks first, deletes that material, and undo restores it"
   locale "ko-KR"
@@ -362,7 +362,7 @@ test "deleting asks first, deletes that material, and undo restores it"
   tap "remove-confirm"
   clock data
   clock settle
-  expect text "toast" == "링크를 삭제했어요되돌리기"
+  expect text "toast" == "링⁠크⁠를 삭⁠제⁠했⁠어⁠요되돌리기"
   tap "toast-undo"
   clock data
   expect tree missing "toast"
@@ -383,10 +383,10 @@ test "a restore that fails says so"
   tap "remove-confirm"
   clock data
   clock settle
-  expect text "toast" == "링크를 삭제했어요되돌리기"
+  expect text "toast" == "링⁠크⁠를 삭⁠제⁠했⁠어⁠요되돌리기"
   tap "toast-undo"
   clock data
-  expect text "toast" == "되돌리지 못했어요"
+  expect text "toast" == "되⁠돌⁠리⁠지 못⁠했⁠어⁠요"
 
 test "a material a record still cites says why it cannot be deleted"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -402,7 +402,7 @@ test "a material a record still cites says why it cannot be deleted"
   tap "remove-confirm"
   clock data
   clock settle
-  expect text "toast" == "경력 기록에서 쓰고 있어 지울 수 없어요"
+  expect text "toast" == "경⁠력 기⁠록⁠에⁠서 쓰⁠고 있⁠어 지⁠울 수 없⁠어⁠요"
 
 test "a link over 2000 characters is sent whole and the server refusal is shown, not a shortened link saved"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -422,7 +422,7 @@ test "a link over 2000 characters is sent whole and the server refusal is shown,
   clock data
   tap "link-submit"
   clock data
-  expect text "link-error" == "링크를 추가하지 못했어요"
+  expect text "link-error" == "링⁠크⁠를 추⁠가⁠하⁠지 못⁠했⁠어⁠요"
 
 
 test "a search longer than 200 characters is kept as typed, as in fo-mobile"

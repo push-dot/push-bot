@@ -26,8 +26,8 @@ test "a file opens in the doc viewer from its detail sheet, showing the original
   expect text "doc-title" == "서준_이력서"
   expect tree has "doc-original"
   expect tree missing "doc-original-removed"
-  expect text "doc-send" == "Bot한테 보내기"
-  expect text "doc-to-profile" == "프로필로 전환"
+  expect text "doc-send" == "Bot⁠한⁠테 보⁠내⁠기"
+  expect text "doc-to-profile" == "프⁠로⁠필⁠로 전⁠환"
   expect tree has "doc-share"
   expect tree has "doc-more"
   back
@@ -223,7 +223,7 @@ test "a name over 40 characters cannot be saved, and a failed rename says so"
   tap "doc-rename-save"
   clock data
   clock settle
-  expect text "doc-rename-error" == "서류 이름을 바꾸지 못했어요"
+  expect text "doc-rename-error" == "서⁠류 이⁠름⁠을 바⁠꾸⁠지 못⁠했⁠어⁠요"
 
 test "deleting asks first, deletes the doc, and undo restores it"
   locale "ko-KR"
@@ -253,7 +253,7 @@ test "deleting asks first, deletes the doc, and undo restores it"
   tap "remove-confirm"
   clock data
   clock settle
-  expect text "toast" == "서류를 삭제했어요되돌리기"
+  expect text "toast" == "서⁠류⁠를 삭⁠제⁠했⁠어⁠요되돌리기"
   tap "toast-undo"
   clock data
   clock settle
@@ -285,7 +285,7 @@ test "a doc a record still cites says why it cannot be deleted"
   tap "remove-confirm"
   clock data
   clock settle
-  expect text "toast" == "경력 기록에서 쓰고 있어 지울 수 없어요"
+  expect text "toast" == "경⁠력 기⁠록⁠에⁠서 쓰⁠고 있⁠어 지⁠울 수 없⁠어⁠요"
 
 test "프로필로 전환 opens the sheet, and the new profile opens in the viewer"
   locale "ko-KR"
@@ -309,7 +309,7 @@ test "프로필로 전환 opens the sheet, and the new profile opens in the view
   tap "doc-to-profile"
   clock settle
   expect text "to-profile-title" == "지⁠원⁠용 프⁠로⁠필⁠로 만⁠들⁠까⁠요⁠?"
-  expect text "to-profile-body" == "이 이력서로 지원용 프로필을 새로 만들어요. 내 프로필(기본)은 바뀌지 않아요."
+  expect text "to-profile-body" == "이 이⁠력⁠서⁠로 지⁠원⁠용 프⁠로⁠필⁠을 새⁠로 만⁠들⁠어⁠요⁠. 내 프⁠로⁠필⁠(⁠기⁠본⁠)⁠은 바⁠뀌⁠지 않⁠아⁠요⁠."
   tap "to-profile-make"
   clock data
   clock settle
@@ -340,7 +340,7 @@ test "a failed conversion keeps the sheet open with its error"
   tap "to-profile-make"
   clock data
   clock settle
-  expect text "to-profile-error" == "지원용 프로필을 만들지 못했어요"
+  expect text "to-profile-error" == "지⁠원⁠용 프⁠로⁠필⁠을 만⁠들⁠지 못⁠했⁠어⁠요"
   expect tree has "doc-to-profile-sheet"
 
 
@@ -362,7 +362,7 @@ test "a file whose text cannot be read says so in the viewer"
   tap "material-open"
   clock data
   clock settle
-  expect text "doc-unreadable" == "글자를 읽지 못해 프로필로 바꿀 수 없어요. 텍스트가 있는 PDF로 다시 올려 주세요."
+  expect text "doc-unreadable" == "글⁠자⁠를 읽⁠지 못⁠해 프⁠로⁠필⁠로 바⁠꿀 수 없⁠어⁠요⁠. 텍⁠스⁠트⁠가 있⁠는 PDF⁠로 다⁠시 올⁠려 주⁠세⁠요⁠."
 
 
 test "a Push document opens in the viewer with rename, duplicate and delete in its menu, and duplicates"
@@ -392,7 +392,7 @@ test "a Push document opens in the viewer with rename, duplicate and delete in i
   tap "doc-duplicate"
   clock data
   clock settle
-  expect text "toast" == "서류를 복제했어요"
+  expect text "toast" == "서⁠류⁠를 복⁠제⁠했⁠어⁠요"
 
 test "a Push document shows its careers with what they did and its projects with their name and description"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -575,7 +575,7 @@ test "a document share link shows its expiry and can be revoked"
   expect tree has "doc-share-link"
   tap "doc-share-link"
   clock data
-  expect text "doc-share-expiry" == "공유 링크가 12월 28일 오후 3:00까지 열려요"
+  expect text "doc-share-expiry" == "공⁠유 링⁠크⁠가 12⁠월 28⁠일 오⁠후 3:00⁠까⁠지 열⁠려⁠요"
   tap "doc-share-revoke"
   clock settle
   expect tree has "doc-share-revoke-confirm"
@@ -657,7 +657,7 @@ test "a profile with no body once its job ends says there is nothing to show"
   tap "to-profile-make"
   clock data
   clock settle
-  expect text "doc-empty" == "아직 보여줄 내용이 없어요"
+  expect text "doc-empty" == "아⁠직 보⁠여⁠줄 내⁠용⁠이 없⁠어⁠요"
 
 test "a restore that fails says so and the doc stays deleted"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -688,7 +688,7 @@ test "a restore that fails says so and the doc stays deleted"
   tap "toast-undo"
   clock data
   clock settle
-  expect text "toast" == "되돌리지 못했어요"
+  expect text "toast" == "되⁠돌⁠리⁠지 못⁠했⁠어⁠요"
   expect tree missing "toast-undo"
 
 test "a Push document of a posting offers edit, export, section edits and its posting"
@@ -774,7 +774,7 @@ test "a failed 기본 프로필로 설정 keeps the button and says so"
   tap "set-base-confirm"
   clock data
   clock settle
-  expect text "toast" == "기본 프로필로 바꾸지 못했어요"
+  expect text "toast" == "기⁠본 프⁠로⁠필⁠로 바⁠꾸⁠지 못⁠했⁠어⁠요"
   expect tree has "doc-set-base"
 
 test "a paper that fails to load says so and is read again on 다시 시도"
@@ -796,7 +796,7 @@ test "a paper that fails to load says so and is read again on 다시 시도"
   clock data
   clock settle
   expect text "doc-title" == "서준_이력서"
-  expect text "doc-preview-failed" == "미리보기를 불러오지 못했어요"
+  expect text "doc-preview-failed" == "미⁠리⁠보⁠기⁠를 불⁠러⁠오⁠지 못⁠했⁠어⁠요"
   tap "doc-preview-retry"
   answer source docPreview with {"state": "ready", "mimeType": "application/pdf", "sizeLabel": "312KB", "notice": ""}
   answer source previewFile with {"ok": true, "path": "app:/cache/preview/1/서준_이력서.pdf", "name": "서준_이력서.pdf", "errorTitle": "", "errorBody": ""}
@@ -854,7 +854,7 @@ test "a share that fails on a profile without a menu says so on the page"
   tap "doc-share"
   clock data
   clock settle
-  expect text "doc-share-error" == "파일을 공유하지 못했어요. 잠시 뒤에 다시 해 주세요."
+  expect text "doc-share-error" == "파⁠일⁠을 공⁠유⁠하⁠지 못⁠했⁠어⁠요⁠. 잠⁠시 뒤⁠에 다⁠시 해 주⁠세⁠요⁠."
 
 test "a profile whose job ended without a body says it could not be made, not that it is empty"
   locale "ko-KR"
@@ -873,7 +873,7 @@ test "a profile whose job ended without a body says it could not be made, not th
   tap "material-open"
   clock data
   clock settle
-  expect text "doc-make-failed" == "지원용 프로필을 만들지 못했어요"
+  expect text "doc-make-failed" == "지⁠원⁠용 프⁠로⁠필⁠을 만⁠들⁠지 못⁠했⁠어⁠요"
   expect tree missing "doc-empty"
   expect tree missing "doc-making"
 
