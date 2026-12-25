@@ -22,7 +22,6 @@ use crate::features::materials::{
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::{ApiFailure, ErrorKind};
 use crate::shared::infra::language::{app_language, app_text};
-use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::links::posting_links;
 use crate::shared::utils::number::js_number;
 use crate::shared::utils::time::{clock_text, month_day, Zone};

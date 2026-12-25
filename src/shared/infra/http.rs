@@ -215,11 +215,6 @@ impl Exchange {
         self.send_inner(base, token)
     }
 
-    pub fn send_with_version(&mut self, base: &str, token: Option<&str>, version: &str) -> Request {
-        self.version = version.into();
-        self.send_inner(base, token)
-    }
-
     pub fn send_with_context(&mut self, base: &str, token: Option<&str>, version: &str, language: &str) -> Request {
         self.version = version.into();
         self.language = language.into();

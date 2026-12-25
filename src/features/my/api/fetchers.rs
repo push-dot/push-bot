@@ -77,10 +77,6 @@ pub fn get_notion_integration() -> Fetch {
     Fetch::new(Method::Get, "integrations/notion")
 }
 
-pub fn get_notion_pages() -> Fetch {
-    Fetch::new(Method::Get, "integrations/notion/pages")
-}
-
 pub fn get_notion_pages_next() -> Next {
     Next::Need(Need::Api(Method::Get, "integrations/notion/pages".into(), Options::default()))
 }
@@ -94,10 +90,6 @@ pub fn put_notion_pages_next(page_ids: &[String]) -> Next {
             ..Options::default()
         },
     ))
-}
-
-pub fn put_notion_pages(page_ids: &[String]) -> Fetch {
-    Fetch::new(Method::Put, "integrations/notion/pages").body(json!({ "pageIds": page_ids }))
 }
 
 pub fn get_notion_search(query: &str, cursor: &str) -> Fetch {

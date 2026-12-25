@@ -143,7 +143,7 @@ pub fn clear_grant(app: &mut App) -> Value {
 }
 #[cfg(test)]
 mod tests {
-    use exact_runner::{Outcome, Request, Response};
+    use exact_runner::{Outcome, Request};
     use serde_json::json;
 
     use super::*;

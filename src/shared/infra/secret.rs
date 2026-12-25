@@ -65,7 +65,7 @@ impl Sessions {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::shared::infra::constants::{INVITE_SECRET, LEGAL_SECRET, NOTICE_SECRET, PUSH_TOKEN_SECRET, TERMS_SEEN_SECRET, TRANSFER_NOTICE_SECRET};
+    use crate::shared::infra::constants::{INVITE_SECRET, LEGAL_SECRET, NOTICE_SECRET, PUSH_TOKEN_SECRET, TERMS_SEEN_SECRET};
     use crate::shared::testing::store;
 
     fn session(access_token: &str) -> Session {

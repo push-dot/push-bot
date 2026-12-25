@@ -8,7 +8,9 @@ use crate::app::drafts::{Claim, SaveDraft};
 use crate::app::flow::{data_of, Flow, Got, Need, Next, Reply};
 use crate::app::sent::{self, Kept};
 use crate::app::App;
-use crate::features::chat::{block_shape, keep_block_words, split_bot_text, split_user_text, Block, BlockKind, NEEDS_PERSON};
+#[cfg(test)]
+use crate::features::chat::BlockKind;
+use crate::features::chat::{block_shape, keep_block_words, split_bot_text, split_user_text, Block, NEEDS_PERSON};
 use crate::features::code::api::{
     action as read_action, action_approve_need, action_discard_need, actions as read_actions, active_stream, approve_need, delete_need, discard_need,
     events as read_events, get_actions_need, get_one, get_publish_need, message_stream, messages as read_messages, outcome_failure, pending_action,
@@ -251,10 +253,6 @@ struct Slot {
 }
 
 impl Slot {
-    fn fresh(route: &str) -> Slot {
-        Slot::fresh_in("ko", route)
-    }
-
     fn fresh_in(language: &str, route: &str) -> Slot {
         Slot {
             view: View::fresh_in(language, route),

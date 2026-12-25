@@ -26,4 +26,3 @@ pub const SKILLS_ALIASES: [&str; 4] = ["기술", "기술 스택", "skills", "ski
 pub const HEADLINE_ALIASES: [&str; 3] = ["한 줄", "헤드라인", "headline"];
 pub const STOPPED_JOB: [&str; 3] = ["FAILED", "DEAD", "CANCELLED"];
 pub const DONE_JOB: &str = "DONE";
-pub const CONTACT_LINK_KINDS: [&str; 3] = ["github", "portfolio", "blog"];

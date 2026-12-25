@@ -1,8 +1,7 @@
 use std::fmt::Write as _;
 use std::sync::OnceLock;
 
-pub enum Slot<'a> {
-    Text(&'a str),
+pub enum Slot {
     Number(f64),
 }
 
@@ -33,7 +32,7 @@ pub fn is_english(language: &str) -> bool {
     language.get(..2).is_some_and(|prefix| prefix.eq_ignore_ascii_case("en"))
 }
 
-pub fn push_template(out: &mut String, template: &str, values: &[(&str, Slot<'_>)]) {
+pub fn push_template(out: &mut String, template: &str, values: &[(&str, Slot)]) {
     let mut rest = template;
     while let Some(start) = rest.find('{') {
         out.push_str(&rest[..start]);
@@ -43,7 +42,6 @@ pub fn push_template(out: &mut String, template: &str, values: &[(&str, Slot<'_>
         };
         let name = &rest[start + 1..start + end];
         match values.iter().find(|(candidate, _)| *candidate == name) {
-            Some((_, Slot::Text(value))) => out.push_str(value),
             Some((_, Slot::Number(value))) => {
                 let _ = write!(out, "{value}");
             }

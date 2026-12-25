@@ -39,7 +39,7 @@ use crate::features::materials::avatar_src;
 use crate::features::my::{
     aggregate_models, ago_text_in, career_period_in, careers_changed, careers_from_drafts, careers_write, consent_version_is_current, count_text_in,
     credits_text_in, current_role, google_connection_state, google_synced_text_in, has_usage, invites_left_text_in, parse_tenure, reduce_in, reply_for_in,
-    skills_changed, skills_write, tenure_text, tenure_text_in, to_career_draft, to_e164, usage_bucket_label, usage_line_text_in, usage_percent, usage_range,
+    skills_changed, skills_write, tenure_text_in, to_career_draft, to_e164, usage_bucket_label, usage_line_text_in, usage_percent, usage_range,
     usage_tokens_text, CareerDraft, GoogleLinkState, MemoryEditEvent, MemoryEditState, ServerMemory, Tenure, UsagePeriod, ACCESS_MODES,
     AI_TRANSFER_OFF_TIMEOUT_MS, DEFAULT_ACCESS_MODE, INVITE_LIMIT, TONES,
 };
@@ -205,15 +205,6 @@ fn invalid(code: &str) -> ApiFailure {
         user_message: None,
         details: None,
     }
-}
-
-fn options(rows: &[(&str, &str)]) -> Vec<shapes::MyOption> {
-    rows.iter()
-        .map(|(key, label)| shapes::MyOption {
-            key: (*key).into(),
-            label: (*label).into(),
-        })
-        .collect()
 }
 
 fn reply_value_in(app: &App, failure: Option<&ApiFailure>, other_key: &str, invalid_key: &str) -> Value {
