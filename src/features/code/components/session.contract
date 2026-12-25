@@ -82,6 +82,7 @@ shape CodeSessionView
   liveParagraphs: Block[][]
   seq: number
   sent: number
+  taken: string
   version: number
   link: string
   delayMs: number
@@ -420,7 +421,7 @@ component CodeSession
     attached = attached.filter(f => f.path != path)
     queue = queue.filter(f => f.path != path)
   action clearSent
-    if currentDraft == sentDraft
+    if currentDraft == sentDraft or (view.taken != "" and currentDraft.trim() == view.taken)
       draft = ""
       send clearedDraft = codeClearDraft(sessionId)
     else

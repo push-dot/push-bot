@@ -1,3 +1,4 @@
+use crate::shared::utils::text::same_message_text;
 use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 
 use serde_json::{json, Value as Json};
@@ -980,10 +981,6 @@ fn local_item(id: &str, body: &Outgoing) -> ChatItem {
         chips: body.chips.clone().filter(|chips| !chips.is_empty()),
         attachments: vec![],
     }
-}
-
-fn same_message_text(stored: &str, sent: &str) -> bool {
-    stored == sent || (stored.chars().count() == sent.chars().count() && stored.chars().zip(sent.chars()).all(|(stored, sent)| stored == '*' || stored == sent))
 }
 
 pub(crate) fn claim_turn<'a>(turns: &'a [Turn], body: &Outgoing, used: &mut HashSet<String>) -> Option<&'a Turn> {

@@ -150,6 +150,10 @@ pub fn encode_uri_component(text: &str) -> String {
     out
 }
 
+pub fn same_message_text(stored: &str, sent: &str) -> bool {
+    stored == sent || (stored.chars().count() == sent.chars().count() && stored.chars().zip(sent.chars()).all(|(stored, sent)| stored == '*' || stored == sent))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

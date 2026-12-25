@@ -1352,3 +1352,248 @@ fn the_agreement_is_offered_only_for_the_version_the_app_shows() {
         assert_eq!(page.rows[0].consent_current, expected, "{version:?}");
     }
 }
+
+mod sent_once {
+    use std::collections::BTreeMap;
+
+    use exact_runner::{Outcome, Request, Value};
+    use serde_json::{json, Value as Json};
+
+    use super::{spawn_code, start_flow};
+    use crate::app::flow::Reply;
+    use crate::app::world::{signed_in, World, BASE};
+    use crate::shapes::{self, ContractValue};
+    use crate::shared::testing::reply;
+
+    const NUMBER: &str = "900101-1234567";
+    const CORRECTED: &str = "900101-1234568";
+
+    fn cut() -> Outcome {
+        Outcome::Failed {
+            kind: exact_runner::FailureKind::Network,
+            message: "cut".into(),
+        }
+    }
+
+    fn session(messages: &Json) -> Outcome {
+        reply(
+            200,
+            json!({ "data": { "id": "s1", "title": "w", "status": "idle", "messages": messages, "events": [] } }),
+        )
+    }
+
+    fn said(id: &str, body: &str) -> Json {
+        json!({ "id": id, "role": "user", "body": body })
+    }
+
+    type Server = std::rc::Rc<std::cell::RefCell<(Json, Option<u16>)>>;
+
+    fn server() -> Server {
+        std::rc::Rc::new(std::cell::RefCell::new((json!([]), None)))
+    }
+
+    fn world(server: &Server, stored: BTreeMap<String, Vec<u8>>) -> World {
+        let server = server.clone();
+        let mut world = World::new(&signed_in(), move |request: &Request| {
+            let path = request.url.replace(BASE, "");
+            let (messages, create) = server.borrow().clone();
+            if request.method == "POST" && path == "/code/sessions" {
+                return Some(match create {
+                    None => cut(),
+                    Some(201) => reply(201, json!({ "data": { "id": "s1", "title": "w", "status": "idle" } })),
+                    Some(status) => reply(status, json!({ "error": { "code": "X", "message": "x" } })),
+                });
+            }
+            if path == "/code/sessions/s1" {
+                return Some(session(&messages));
+            }
+            Some(reply(404, json!({})))
+        });
+        world.app.user_id = "u1".into();
+        world.now = 1_790_000_000_000.0;
+        if !stored.is_empty() {
+            for _ in 0..100 {
+                world.app.auth.key(&world.store);
+            }
+        }
+        world.stored = stored;
+        world
+    }
+
+    fn send(world: &mut World, route: &str, text: &str, model: &str) {
+        spawn_code(world, "codeSend", &[Value::str(route), Value::str(text), Value::str(model)]);
+        world.settle();
+        let flow = start_flow(world, "codeThread", &[Value::str(route)]);
+        world.spawn_boxed(flow);
+        world.settle();
+    }
+
+    fn open(world: &mut World, route: &str) -> (u64, shapes::CodeSessionView) {
+        let id = spawn_code(world, "codeThread", &[Value::str(route)]);
+        world.settle();
+        if world.streaming(id) {
+            world.deliver(id, crate::app::kit::error(409, "NO_ACTIVE_STREAM"));
+            world.settle();
+        }
+        let value = super::super::shape(world.done.remove(&id).unwrap()).unwrap();
+        (id, shapes::CodeSessionView::from_value(&value).unwrap())
+    }
+
+    fn keys(world: &World) -> Vec<String> {
+        world
+            .calls
+            .iter()
+            .filter(|call| call.method == "POST" && call.path == "/code/sessions")
+            .map(|call| call.headers.iter().find(|h| h.0 == "Idempotency-Key").expect("a key").1.clone())
+            .collect()
+    }
+
+    #[test]
+    fn a_new_session_send_cut_goes_again_with_the_same_key() {
+        let s = server();
+        let mut w = world(&s, BTreeMap::new());
+        send(&mut w, "new", "hello", "");
+        send(&mut w, "new", "hello", "");
+        let keys = keys(&w);
+        assert_eq!(keys[0], keys[1]);
+    }
+
+    #[test]
+    fn a_changed_text_or_model_gets_a_new_key() {
+        let s = server();
+        let mut w = world(&s, BTreeMap::new());
+        send(&mut w, "new", "hello", "");
+        send(&mut w, "new", "hello again", "");
+        send(&mut w, "new", "hello again", "openai/gpt-6-luna");
+        let keys = keys(&w);
+        assert!(keys[0] != keys[1] && keys[1] != keys[2], "{keys:?}");
+    }
+
+    #[test]
+    fn a_reopened_app_keeps_the_key_of_the_cut_send_only_for_the_same_body() {
+        let s = server();
+        let mut w = world(&s, BTreeMap::new());
+        send(&mut w, "new", "hello", "");
+        let first = keys(&w)[0].clone();
+        let mut same = world(&s, w.stored.clone());
+        send(&mut same, "new", "hello", "");
+        assert_eq!(keys(&same)[0], first);
+        let mut other = world(&s, w.stored.clone());
+        send(&mut other, "new", "hello", "openai/gpt-6-luna");
+        assert_ne!(keys(&other)[0], first);
+    }
+
+    #[test]
+    fn a_resident_number_is_not_kept_and_the_restored_masked_text_reuses_the_key() {
+        let s = server();
+        let mut w = world(&s, BTreeMap::new());
+        send(&mut w, "new", &format!("id {NUMBER}"), "");
+        assert!(
+            w.stored.values().all(|bytes| !String::from_utf8_lossy(bytes).contains(NUMBER)),
+            "{:?}",
+            w.stored
+        );
+        let mut reopened = world(&s, w.stored.clone());
+        send(&mut reopened, "new", "id 900101-1******", "");
+        assert_eq!(keys(&reopened)[0], keys(&w)[0]);
+    }
+
+    #[test]
+    fn a_corrected_number_after_reopening_is_not_thrown_away_with_the_old_session() {
+        let s = server();
+        let mut w = world(&s, BTreeMap::new());
+        send(&mut w, "new", &format!("id {NUMBER}"), "");
+        s.borrow_mut().0 = json!([said("m1", &format!("id {NUMBER}"))]);
+        s.borrow_mut().1 = Some(201);
+        let mut reopened = world(&s, w.stored.clone());
+        send(&mut reopened, "new", &format!("id {CORRECTED}"), "");
+        let (_, view) = open(&mut reopened, "s1");
+        assert_eq!(view.sent, 0.0);
+    }
+
+    #[test]
+    fn an_answer_or_a_sure_refusal_drops_the_key_and_a_server_error_keeps_it() {
+        for (status, same) in [(201, false), (422, false), (500, true)] {
+            let s = server();
+            s.borrow_mut().1 = Some(status);
+            let mut w = world(&s, BTreeMap::new());
+            send(&mut w, "new", "hello", "");
+            let mut reopened = world(&s, w.stored.clone());
+            send(&mut reopened, "new", "hello", "");
+            assert_eq!(keys(&reopened)[0] == keys(&w)[0], same, "{status}");
+        }
+    }
+
+    #[test]
+    fn signing_out_removes_the_kept_key_and_the_draft() {
+        let s = server();
+        let mut w = world(&s, BTreeMap::new());
+        spawn_code(&mut w, "codeSaveDraft", &[Value::str("new"), Value::str("hello")]);
+        w.settle();
+        send(&mut w, "new", "hello", "");
+        assert_eq!(w.run(crate::features::auth::SignOut::default()), Reply::SignedOut);
+        assert!(!w.stored.keys().any(|path| path.starts_with(crate::app::drafts::DIR)), "{:?}", w.stored.keys());
+    }
+
+    #[test]
+    fn deleting_the_account_removes_the_kept_key_and_the_draft() {
+        let s = server();
+        let mut w = world(&s, BTreeMap::new());
+        spawn_code(&mut w, "codeSaveDraft", &[Value::str("new"), Value::str("hello")]);
+        w.settle();
+        send(&mut w, "new", "hello", "");
+        assert!(w.stored.keys().any(|path| path.ends_with(".send.json")), "{:?}", w.stored.keys());
+        assert_eq!(w.run(crate::features::auth::AccountDeleted::default()), Reply::SignedOut);
+        assert!(!w.stored.keys().any(|path| path.starts_with(crate::app::drafts::DIR)), "{:?}", w.stored.keys());
+    }
+
+    #[test]
+    fn another_account_does_not_get_the_kept_key() {
+        let s = server();
+        let mut w = world(&s, BTreeMap::new());
+        send(&mut w, "new", "hello", "");
+        let mut other = world(&s, w.stored.clone());
+        other.app.user_id = "u2".into();
+        send(&mut other, "new", "hello", "");
+        assert_ne!(keys(&other)[0], keys(&w)[0]);
+    }
+
+    fn saved_session_cut(w: &mut World) {
+        open(w, "s1");
+        spawn_code(w, "codeSend", &[Value::str("s1"), Value::str("hello"), Value::str("")]);
+        w.settle();
+        let id = spawn_code(w, "codeThread", &[Value::str("s1")]);
+        w.settle();
+        w.deliver(id, cut());
+        w.settle();
+    }
+
+    #[test]
+    fn a_saved_session_empties_the_field_only_for_a_message_the_server_stored_after_the_send() {
+        for (before, after, sent) in [
+            (json!([]), json!([said("m1", "hello")]), 1.0),
+            (json!([]), json!([]), 0.0),
+            (json!([said("m0", "hello")]), json!([said("m0", "hello")]), 0.0),
+            (json!([]), json!([said("m1", "something else")]), 0.0),
+        ] {
+            let s = server();
+            s.borrow_mut().0 = before;
+            let mut w = world(&s, BTreeMap::new());
+            saved_session_cut(&mut w);
+            s.borrow_mut().0 = after.clone();
+            let (_, view) = open(&mut w, "s1");
+            assert_eq!(view.sent, sent, "{after}");
+        }
+    }
+
+    #[test]
+    fn a_reopened_app_learns_that_the_server_has_the_sent_text() {
+        let s = server();
+        let mut w = world(&s, BTreeMap::new());
+        saved_session_cut(&mut w);
+        s.borrow_mut().0 = json!([said("m1", "hello")]);
+        let mut reopened = world(&s, w.stored.clone());
+        let (_, view) = open(&mut reopened, "s1");
+        assert_eq!((view.sent, view.taken.as_str()), (1.0, "hello"));
+    }
+}

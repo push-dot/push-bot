@@ -1831,6 +1831,32 @@ test "sending a Code message clears the saved draft"
   expect sent codeClearDraft.0 == "s1"
   expect text "composer" == ""
 
+test "a Code message the server stored before the cut empties the field after the reload"
+  at "/code"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
+  answer source codeDraft with {"text": ""}
+  answer source codeSaveDraft with {"ok": true}
+  answer source codeClearDraft with {"ok": true}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/publish" method GET with 404 {"error": {"code": "NO_PUBLISH", "message": "none"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions" method GET with 200 {"data": []}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 500 {"error": {"code": "INTERNAL", "message": "cut"}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/active?after=0" method GET with 409 {"error": {"code": "NO_ACTIVE_STREAM", "message": "none"}}
+  clock data
+  tap "code-session-row-s1"
+  clock data
+  type "composer" "긴 지시"
+  clock +1000
+  clock data
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [{"id": "m1", "role": "user", "body": "긴 지시"}], "events": []}}
+  tap "composer-send"
+  clock data
+  clock +5000
+  clock data
+  clock settle
+  expect text "composer" == ""
+
 test "a broken Code session list stays in the Code tab and retry reads it again"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
