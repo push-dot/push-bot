@@ -731,6 +731,26 @@ mod tests {
     }
 
     #[test]
+    fn a_posting_link_of_the_server_on_either_job_web_host_opens_as_it_came() {
+        for url in [
+            "https://personal.push.devcyjoon.tech/postings/p1",
+            "https://company.push.devcyjoon.tech/postings/p1",
+        ] {
+            assert_eq!(parts_of(&format!("[공고]({url})")), [part("공고", false, url)]);
+            assert_eq!(parts_of(url), [part(url, false, url)]);
+            let blocks = split_bot_text(&format!("> [공고]({url})\n\n| 링크 |\n| --- |\n| [공고]({url}) |"));
+            let routes: Vec<&str> = blocks
+                .iter()
+                .flat_map(|b| b.lines.iter().chain(b.rows.iter().flat_map(|r| r.cells.iter())))
+                .flat_map(|line| line.parts.iter())
+                .map(|p| p.route.as_str())
+                .filter(|route| !route.is_empty())
+                .collect();
+            assert_eq!(routes, [url, url]);
+        }
+    }
+
+    #[test]
     fn an_app_path_in_a_reply_is_a_link_inline_and_on_its_own_line() {
         assert_eq!(
             parts_of("[공고](/postings/p1) 보기"),

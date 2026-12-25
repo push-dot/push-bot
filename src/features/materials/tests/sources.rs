@@ -331,7 +331,7 @@ fn a_posting_detail_opens_in_the_push_app_and_a_link_at_its_address_and_a_failed
     });
     let v: shapes::MaterialDetailView = ask(&mut world(move |_, _, _| data(posting.clone())), "materialDetail", &[s("posting"), s("p1")]);
     assert_eq!((v.found, v.open_app_url.as_str()), (true, "push://postings/p1"));
-    assert_eq!(v.open_url, "https://push.devcyjoon.tech/postings/p1");
+    assert_eq!(v.open_url, "https://personal.push.devcyjoon.tech/postings/p1");
     let link = json!({
         "kind": "link", "id": "l1", "title": "블로그", "url": "https://seojun.dev/a", "host": "seojun.dev", "linkKind": "blog",
         "addedAt": "2026-11-01T00:00:00Z", "lastCheckedAt": null, "lastCheckOk": null, "usedBy": []

@@ -1,6 +1,6 @@
 use super::text::encode_uri_component;
 
-pub const PUSH_WEB_URL: &str = "https://push.devcyjoon.tech";
+pub const PUSH_WEB_URL: &str = "https://personal.push.devcyjoon.tech";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PostingLinks {
@@ -47,19 +47,19 @@ mod tests {
             posting_links("../me?x=1#y"),
             links(
                 "push://postings/..%2Fme%3Fx%3D1%23y",
-                "https://push.devcyjoon.tech/postings/..%2Fme%3Fx%3D1%23y"
+                "https://personal.push.devcyjoon.tech/postings/..%2Fme%3Fx%3D1%23y"
             )
         );
     }
 
     #[test]
     fn the_jobs_list_opens_in_the_push_app_first_and_on_the_web_as_a_fallback() {
-        assert_eq!(jobs_links(), links("push://jobs", "https://push.devcyjoon.tech/jobs"));
+        assert_eq!(jobs_links(), links("push://jobs", "https://personal.push.devcyjoon.tech/jobs"));
     }
 
     #[test]
     fn the_posting_list_opens_in_the_push_app_first_and_on_the_web_as_a_fallback() {
-        assert_eq!(postings_links(), links("push://postings", "https://push.devcyjoon.tech/jobs"));
+        assert_eq!(postings_links(), links("push://postings", "https://personal.push.devcyjoon.tech/jobs"));
     }
 
     #[test]
@@ -68,7 +68,7 @@ mod tests {
             posting_links("p 1"),
             PostingLinks {
                 app: "push://postings/p%201".into(),
-                web: "https://push.devcyjoon.tech/postings/p%201".into()
+                web: "https://personal.push.devcyjoon.tech/postings/p%201".into()
             }
         );
     }
