@@ -2220,7 +2220,7 @@ test "an unanswered turn shows the English retry copy on an English device"
   clock data
   clock +100
   clock data
-  expect text "answer-error" == "No answer came back. Please try again."
+  expect text "answer-error" == "No answer came back. Try again."
   expect text "answer-retry" == "Try again"
 
 test "an accepted stream that goes quiet shows the slow line after 30 seconds"

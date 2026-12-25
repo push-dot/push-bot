@@ -300,7 +300,7 @@ test "my home, notification settings and common errors use the English catalog o
   clock settle
   clock data
   expect text "title-my-notifications" == "Notifications"
-  expect text "notify-allow" == "Allow Notifications"
+  expect text "notify-allow" == "Allow notifications"
 
 test "a failed my home read uses the English common error copy"
   locale "en-US"
@@ -309,7 +309,7 @@ test "a failed my home read uses the English common error copy"
   fail source meHome
   tap "tab-my"
   clock data
-  expect text "home-failed" == "We couldn't load this screen"
+  expect text "home-failed" == "Couldn't load this screen"
   expect text "home-retry" == "Try again"
 
 test "my home, notification settings and common errors stay Korean on a Korean device"

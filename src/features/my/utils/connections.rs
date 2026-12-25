@@ -1,5 +1,5 @@
+use crate::features::my::ago_text_in;
 use crate::features::my::api::GoogleIntegrationWire;
-use crate::features::my::{ago_text, ago_text_in};
 use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::time::Zone;
 

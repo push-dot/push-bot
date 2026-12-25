@@ -2297,7 +2297,7 @@ test "the delete error stands above the new session button at 320 by 568 in Engl
   tap "code-session-delete-confirm"
   clock data
   clock settle
-  expect text "code-sessions-action-error" == "Couldn't delete the session. Please try again later."
+  expect text "code-sessions-action-error" == "Couldn't delete the session. Try again later."
   expect layout "code-sessions-action-error" top >= 0
   expect layout "code-sessions-action-error" bottom <= layout "new-code-session" top
   expect layout "new-code-session" bottom <= 568
@@ -2315,7 +2315,7 @@ test "the delete error stands above the new session button at 440 by 956"
   tap "code-session-delete-confirm"
   clock data
   clock settle
-  expect text "code-sessions-action-error" == "Couldn't delete the session. Please try again later."
+  expect text "code-sessions-action-error" == "Couldn't delete the session. Try again later."
   expect layout "code-sessions-action-error" top >= 0
   expect layout "code-sessions-action-error" bottom <= layout "new-code-session" top
   expect layout "new-code-session" bottom <= 956

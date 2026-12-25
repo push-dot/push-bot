@@ -25,8 +25,8 @@ component MyLegalScreen
         column display="flex" flex-direction="column" testId="my-legal"
           TermsBody(kind=(isPaid(section) ? "paidTerms" : section), termsAgreed=termsAgreed, bottom=8, showTitle=true)
           if desk.business.length > 0
-            column gap=2 padding="24px 24px 0 24px" display="flex" flex-direction="column" aria-label="사업자 정보" testId="legal-business"
-              text "사업자 정보" color="push.t3" font-weight=700 class=c1
+            column gap=2 padding="24px 24px 0 24px" display="flex" flex-direction="column" aria-label=t("legal.business.title") testId="legal-business"
+              text t("legal.business.title") color="push.t3" font-weight=700 class=c1
               for line in desk.business key=line
                 text line color="push.t3" class=c1 user-select="text"
 
@@ -64,8 +64,8 @@ component NoticeSheet
             column display="flex" flex-direction="column" gap=12
               TermsBody(kind=docKind, termsAgreed=termsAgreed, bottom=0, showTitle=false)
               if desk.business.length > 0
-                column gap=2 padding="24px 0 0 0" display="flex" flex-direction="column" aria-label="사업자 정보" testId="legal-business"
-                  text "사업자 정보" color="push.t3" font-weight=700 class=c1
+                column gap=2 padding="24px 0 0 0" display="flex" flex-direction="column" aria-label=t("legal.business.title") testId="legal-business"
+                  text t("legal.business.title") color="push.t3" font-weight=700 class=c1
                   for line in desk.business key=line
                     text line color="push.t3" class=c1 user-select="text"
         else

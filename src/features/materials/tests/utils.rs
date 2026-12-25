@@ -509,7 +509,7 @@ fn a_removed_original_marks_its_row_in_both_languages_and_nothing_else() {
     let en = materials_view("en", &page_of(vec![removed]), ALL, "", &now());
     assert_eq!(
         en.rows.iter().find(|r| r.id == "f1").expect("the file row").notice,
-        "We deleted the original because it contains a resident registration number. Please upload a file with the number hidden."
+        "We deleted the original because it contains a resident registration number. Upload a file with the number hidden."
     );
     let plain = materials_view("ko", &page_of(vec![file()]), ALL, "", &now());
     assert_eq!(plain.rows.iter().find(|r| r.id == "f1").expect("the file row").notice, "");

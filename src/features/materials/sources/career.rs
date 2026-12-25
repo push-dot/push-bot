@@ -11,7 +11,7 @@ use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::ApiFailure;
 use crate::shared::infra::language::app_language;
 use crate::shared::utils::catalog::catalog_text;
-use crate::shared::utils::evidence::evidence_summary_lines;
+use crate::shared::utils::evidence::evidence_summary_lines_in;
 
 type Reply = Result<Answer, ApiFailure>;
 
@@ -23,7 +23,7 @@ fn row(language: &str, evidence: &CareerEvidence) -> shapes::CareerEvidenceRow {
     shapes::CareerEvidenceRow {
         id: evidence.id.clone(),
         title: evidence.title.clone(),
-        summary_lines: evidence_summary_lines(&evidence.source_text),
+        summary_lines: evidence_summary_lines_in(language, &evidence.source_text),
         summary: evidence.source_text.clone(),
         source_url: evidence.source_url.clone().unwrap_or_default(),
         status_label: status_label(language, &evidence.verification_status),
@@ -39,7 +39,7 @@ fn detail(language: &str, found: Option<CareerEvidence>) -> shapes::CareerEviden
             revision: evidence.revision as f64,
             kind: evidence.kind,
             title: evidence.title,
-            summary_lines: evidence_summary_lines(&evidence.source_text),
+            summary_lines: evidence_summary_lines_in(language, &evidence.source_text),
             source_text: evidence.source_text,
             source_url: evidence.source_url.unwrap_or_default(),
             skills: evidence.skills,

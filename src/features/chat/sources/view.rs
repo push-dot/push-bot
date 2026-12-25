@@ -1,7 +1,7 @@
 use super::card;
 use crate::features::chat::{Block, BlockKind, ChatRow, EvidenceDraftView, HandoverView, Line, Mascot, RowKind, ThreadView, ToolActionView};
 use crate::shapes;
-use crate::shared::utils::evidence::evidence_summary_lines;
+use crate::shared::utils::evidence::evidence_summary_lines_in;
 
 fn row_kind(kind: RowKind) -> &'static str {
     match kind {
@@ -120,11 +120,11 @@ fn handover(view: HandoverView) -> shapes::HandoverView {
     }
 }
 
-fn evidence(view: EvidenceDraftView) -> shapes::EvidenceDraftView {
+fn evidence(language: &str, view: EvidenceDraftView) -> shapes::EvidenceDraftView {
     shapes::EvidenceDraftView {
         id: view.id,
         title: view.title,
-        summary_lines: evidence_summary_lines(&view.summary),
+        summary_lines: evidence_summary_lines_in(language, &view.summary),
         summary: view.summary,
         evidence_id: view.evidence_id,
         options: view
@@ -140,7 +140,7 @@ fn evidence(view: EvidenceDraftView) -> shapes::EvidenceDraftView {
     }
 }
 
-pub fn row(r: ChatRow) -> shapes::ChatRow {
+pub fn row(language: &str, r: ChatRow) -> shapes::ChatRow {
     shapes::ChatRow {
         id: r.id,
         message_id: r.message_id,
@@ -179,7 +179,7 @@ pub fn row(r: ChatRow) -> shapes::ChatRow {
             summary: tool.summary,
             line: tool.line,
         }),
-        evidence: r.evidence.map(evidence),
+        evidence: r.evidence.map(|view| evidence(language, view)),
         undo: r.undo,
         label: r.label,
         files: r
@@ -211,6 +211,7 @@ pub fn row(r: ChatRow) -> shapes::ChatRow {
 }
 
 pub struct Extra {
+    pub language: String,
     pub rows: Vec<ChatRow>,
     pub version: f64,
     pub sending: bool,
@@ -226,7 +227,7 @@ pub struct Extra {
 
 pub fn chat_view(t: &ThreadView, extra: Extra) -> shapes::ChatView {
     shapes::ChatView {
-        rows: extra.rows.into_iter().map(row).collect(),
+        rows: rows(&extra.language, extra.rows),
         running: t.running,
         status: t.status.clone(),
         mascot: mascot(t.mascot).into(),
@@ -265,6 +266,6 @@ pub fn chat_view(t: &ThreadView, extra: Extra) -> shapes::ChatView {
     }
 }
 
-pub fn rows(rows: Vec<ChatRow>) -> Vec<shapes::ChatRow> {
-    rows.into_iter().map(row).collect()
+pub fn rows(language: &str, rows: Vec<ChatRow>) -> Vec<shapes::ChatRow> {
+    rows.into_iter().map(|r| row(language, r)).collect()
 }

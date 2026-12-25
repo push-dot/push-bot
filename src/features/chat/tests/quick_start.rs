@@ -320,6 +320,26 @@ fn three_groups_in_fo_mobile_order_with_their_sub_lines_and_a_pick_stages_the_ma
 }
 
 #[test]
+fn the_document_sub_line_follows_the_language() {
+    let groups = mention_groups(
+        "en",
+        &MentionSources {
+            docs: vec![MentionDoc {
+                id: "s1".into(),
+                file_name: "resume.pdf".into(),
+                created_at: "2026-12-03T11:30:00Z".into(),
+                size: 122_880.0,
+                origin: None,
+            }],
+            ..MentionSources::default()
+        },
+        KST.parse("2026-12-03T12:00:00Z").unwrap().ms,
+        KST,
+    );
+    assert_eq!(groups[1].items[0].sub, "30m ago · 123KB");
+}
+
+#[test]
 fn the_search_finds_choseong_partial_syllables_and_the_english_layout_and_drops_groups_left_empty() {
     let groups = groups();
     let ids = |q: &str| {
@@ -529,7 +549,7 @@ fn a_removed_original_doc_carries_the_notice_to_the_picker_row() {
     let rows = doc_rows("en", &[removed], &picker_now());
     assert_eq!(
         rows[0].notice,
-        "We deleted the original because it contains a resident registration number. Please upload a file with the number hidden."
+        "We deleted the original because it contains a resident registration number. Upload a file with the number hidden."
     );
     let plain = doc_rows("ko", &[doc("d1", 1200.0)], &picker_now());
     assert_eq!(plain[0].notice, "");

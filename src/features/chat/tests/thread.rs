@@ -437,7 +437,7 @@ fn a_credit_refusal_reads_its_reason_in_ko_and_en() {
     assert_eq!(error_text("ko", "INSUFFICIENT_CREDITS", Some(&running)), "다른 답변이 끝나면 다시 보내 주세요.");
     assert_eq!(
         error_text("en", "INSUFFICIENT_CREDITS", Some(&running)),
-        "Please send it again when your other answers are done."
+        "Send it again when your other answers are done."
     );
     for details in [json!({ "reason": "BALANCE" }), json!({}), json!({ "reason": "SOMETHING_ELSE" })] {
         assert_eq!(error_text("ko", "INSUFFICIENT_CREDITS", Some(&details)), "이번 달 크레딧을 모두 썼어요.");
@@ -1402,5 +1402,5 @@ fn texts_of(s: &ChatState) -> Vec<String> {
 
 #[test]
 fn the_no_answer_copy_comes_from_the_english_catalog() {
-    assert_eq!(catalog_text("en", "chat.error.noAnswer", &[]), "No answer came back. Please try again.");
+    assert_eq!(catalog_text("en", "chat.error.noAnswer", &[]), "No answer came back. Try again.");
 }

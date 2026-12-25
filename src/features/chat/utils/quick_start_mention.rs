@@ -1,5 +1,5 @@
 use crate::features::applications::brand_color;
-use crate::features::my::ago_text;
+use crate::features::my::ago_text_in;
 use crate::shared::api::contract::LinkKind;
 use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::hangul::search_hangul;
@@ -81,7 +81,7 @@ fn bare_url(url: &str) -> &str {
 }
 
 fn doc_sub(language: &str, d: &MentionDoc, now: f64, zone: Zone) -> String {
-    let ago = ago_text(&d.created_at, now, zone);
+    let ago = ago_text_in(language, &d.created_at, now, zone);
     if d.origin.as_deref() == Some("AI") {
         format!("{} · {ago}", catalog_text(language, "chat.mention.doc.aiMade", &[]))
     } else {

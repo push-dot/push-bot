@@ -376,7 +376,7 @@ test "the home drawer labels are English on an English device"
   expect text "home-drawer-library" == "Library"
   expect text "home-drawer-connections" == "App connections"
   expect text "home-drawer-my" == "My"
-  expect text "home-drawer-new-bot" == "Add bot"
+  expect text "home-drawer-new-bot" == "Add Bot"
 
 test "the drawer shows the tab icons and no visible close X"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
