@@ -39,6 +39,9 @@ shape Media
   keyboardHeight: number
   accessibilityTextSize: bool
 
+shape HomePage
+  visibilityState: string
+
 fn widthAt(widths: number[], i: number): number = match widths.at(i) { case some(w) => w, case none => 0 }
 
 component HomeRowBody
@@ -148,6 +151,7 @@ component ChatHome
   resource media = exactViewport() as shape Media else empty()
   resource found = botSearch(q) as shape SearchData else empty()
   resource notice = currentNotice() as shape NoticeData else empty()
+  resource page = exactPage() as shape HomePage else empty()
   mutation changed as shape Reply queue refreshes data then afterChanged
   mutation removed as shape Reply queue refreshes data then afterRemoved
   mutation readOne as shape Reply queue refreshes data
@@ -170,12 +174,23 @@ component ChatHome
   state noticeHeld = false
   derive agendaVisible = not agendaHeld and (agendaData.counts.needsMe > 0 or agendaData.counts.inProgress + agendaData.counts.doneToday > 0)
   derive noticeVisible = not noticeHeld and notice.shown
-  task holdAgenda when active and data.loaded and pending(agendaData) and not agendaData.loaded and not agendaHeld
+  state shown = false
+  derive oneFailed = failed(agendaData) or agendaData.failed or failed(notice)
+  derive bothAnswered = (agendaData.loaded or failed(agendaData)) and not pending(notice)
+  derive waiting = not shown and not oneFailed and not bothAnswered
+  task showHome when data.loaded and not waiting and not shown
+    after(1, reveal)
+  task stopWaiting when data.loaded and waiting
+    after(500, reveal)
+  derive front = active and page.visibilityState != "hidden"
+  task holdAgenda when front and shown and pending(agendaData) and not agendaData.loaded and not agendaHeld
     after(1, holdLateAgenda)
-  task holdNotice when active and data.loaded and pending(notice) and not notice.shown and not noticeHeld
+  task holdNotice when front and shown and pending(notice) and not notice.shown and not noticeHeld
     after(1, holdLateNotice)
   task releaseHeld when not active and (agendaHeld or noticeHeld)
     after(600, releaseLateRows)
+  task releaseHidden when page.visibilityState == "hidden" and (agendaHeld or noticeHeld)
+    after(1, releaseLateRows)
   derive agendaNeeds = agendaData.counts.needsMe
   derive hint = text.trim() == ""
   derive querying = q != "" and not hint
@@ -202,6 +217,8 @@ component ChatHome
           toastSeq = toastSeq + 1
       case none
         toast = toast
+  action reveal
+    shown = true
   action holdLateAgenda
     agendaHeld = true
   action holdLateNotice
@@ -304,7 +321,7 @@ component ChatHome
           text keepWords(t("bot.listLoadFailed")) overflow-wrap="anywhere" class=h3 text-align="center"
           text keepWords(t("bot.networkError")) overflow-wrap="anywhere" class=b2 color="push.t3" text-align="center"
           Button(label=t("common.retry"), variant="secondary", size="sm", icon="", press=reload, disabled=false, pending=false, testId="bots-error-retry")
-      else if not data.loaded
+      else if not data.loaded or waiting
         HomeLoading()
       else
         scroll flex=1 min-height=0 scroll=moved keyboardDismissMode="on-drag" -exact-scroll-edge-effect-style="top right bottom left soft" testId="bots-home-scroll"

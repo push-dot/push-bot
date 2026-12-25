@@ -26,6 +26,9 @@ shape MyHomeData
 
 fn themeName(key: string): string = (key == "light" ? t("my.theme.light") : key == "dark" ? t("my.theme.dark") : t("my.theme.system"))
 
+shape MyPage
+  visibilityState: string
+
 component MyHome
   props
     termsAgreed: option<string>
@@ -53,12 +56,15 @@ component MyHomeLive
     scope: string
   resource links = legalLinks(termsAgreed) as shape LegalLinks else empty()
   resource home = meHome() when active as shape MyHomeData else empty()
+  resource page = exactPage() as shape MyPage else empty()
   state termsHeld = false
   derive termsRow = links.update and not termsHeld
-  task holdTerms when active and pending(links) and not termsRow and not termsHeld
+  task holdTerms when active and page.visibilityState != "hidden" and pending(links) and not termsRow and not termsHeld
     after(1, holdLateTerms)
   task releaseTerms when not active and termsHeld
     after(600, releaseLateTerms)
+  task releaseHiddenTerms when page.visibilityState == "hidden" and termsHeld
+    after(1, releaseLateTerms)
   resource settings = meSettings() when active as shape MySettings else empty()
   mutation saved as shape Reply refreshes home
   mutation remembered as shape Reply queue refreshes settings then afterRemembered
