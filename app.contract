@@ -661,10 +661,10 @@ component PushBot
     after(1, clearTabs)
   action clearTabs
     wasSignedIn = false
-    let mine = go(select(nav, "my"), "/my")
-    let coded = go(select(mine, "code"), "/code")
-    let kept = go(select(coded, "materials"), "/materials")
-    nav = go(select(kept, "bots"), "/")
+    let mine = select(select(nav, "my"), "my")
+    let coded = select(select(mine, "code"), "code")
+    let kept = select(select(coded, "materials"), "materials")
+    nav = select(select(kept, "bots"), "bots")
   action goHome
     nav = open(nav, "/")
   action pick(name: string)

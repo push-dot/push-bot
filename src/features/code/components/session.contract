@@ -195,6 +195,10 @@ component CodeSession
     after(1, openConsent)
   task syncConsent when active and current(aiConsent) and not aiConsent.off key=`${active}:${aiConsent.off}`
     after(1, syncConsentFlags)
+  task rereadKeys when active and view.errorCode == "CONNECTION_CONSENT_REQUIRED" key=active
+    after(1, refreshKeys)
+  action refreshKeys
+    refresh keys
   task activeLimits when active key=active
     after(1, reloadLimits)
   task runLimits when view.loaded key=view.running
