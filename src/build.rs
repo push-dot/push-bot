@@ -1,4 +1,4 @@
-#[allow(dead_code)]
+#[allow(dead_code, reason = "the app's constants file is included here for five of its names")]
 #[path = "shared/infra/constants.rs"]
 mod constants;
 #[path = "shared/infra/origin.rs"]

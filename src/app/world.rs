@@ -24,7 +24,6 @@ pub enum Lane {
     HoldsInLane,
 }
 
-#[allow(clippy::large_enum_variant)]
 #[derive(Clone)]
 enum Work {
     Http(Request),

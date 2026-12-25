@@ -12,7 +12,6 @@ use crate::shared::infra::expo;
 use crate::shared::infra::http::{checked, Exchange, Method, Options, Step};
 use crate::shared::infra::mock;
 
-#[allow(clippy::large_enum_variant)]
 #[derive(Debug, Clone, PartialEq)]
 pub enum Want {
     Send(Request),

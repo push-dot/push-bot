@@ -13,7 +13,7 @@ use crate::shared::utils::version::DEFAULT_APP_VERSION;
 
 pub type Waiter = u64;
 
-#[allow(clippy::large_enum_variant)]
+#[allow(clippy::large_enum_variant, reason = "made and read once per request, so a box would only add an allocation")]
 #[derive(Debug, Clone, PartialEq)]
 pub enum Ask {
     Now(bool),

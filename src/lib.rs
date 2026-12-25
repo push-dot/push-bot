@@ -4,7 +4,6 @@ pub mod app;
 pub mod features;
 pub mod shared;
 
-#[allow(dead_code, clippy::all)]
 mod shapes {
     include!(concat!(env!("OUT_DIR"), "/shapes.rs"));
 }

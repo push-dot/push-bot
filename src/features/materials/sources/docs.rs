@@ -16,8 +16,8 @@ use crate::features::materials::api::{
 use crate::features::materials::constants::{ARCHIVED, REVISION_CONFLICT};
 use crate::features::materials::{
     avatar_src, body_of, copy_body, copy_version_body, document_view, file_size, file_view, grouped, job_settled, job_stopped, job_tenure_line, marked_blocks,
-    missing_doc, plain_text, removed_original_notice, renamed_file_name, without_rules, CopyBlock, CopySource, CopyVersion, DocBody, DocLine, DocView, DocWho,
-    PostingLinks, UNREADABLE_SOURCE,
+    missing_doc, plain_text, removed_original_notice, renamed_file_name, without_rules, CopyBlock, CopySource, CopyVersion, DocBody, DocFacts, DocLine,
+    DocView, DocWho, PostingLinks, UNREADABLE_SOURCE,
 };
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::{ApiFailure, ErrorKind};
@@ -238,14 +238,16 @@ fn parts(app: &App, id: &str, job_id: &str, doc: &Value, got: Vec<Fetched>, job:
     let is_copy = opt_text(doc, "baseDocumentId").is_some_and(|id| !id.is_empty());
     Ok(shape(document_view(
         language,
-        id,
-        &text(doc, "title"),
-        &text(doc, "kind"),
-        has_posting,
-        is_copy,
-        posting.as_ref(),
-        making,
-        make_failed,
+        DocFacts {
+            id,
+            title: &text(doc, "title"),
+            doc_kind: &text(doc, "kind"),
+            has_posting,
+            is_copy,
+            posting: posting.as_ref(),
+            making,
+            make_failed,
+        },
         &who,
         &DocBody { headline, ..body },
     ))
