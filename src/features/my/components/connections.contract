@@ -565,7 +565,7 @@ component MyConnectionsScreen
           progress aria-label=t("connections.loading")
       else if not anyShown and not pluginsShown
         column display="flex" flex-direction="column"
-          text t("connections.none") color="push.t3" class=b1 padding="16px 20px" testId="connections-none"
+          text keepWords(t("connections.none")) color="push.t3" class=b1 padding="16px 20px" testId="connections-none" overflow-wrap="anywhere"
           TermsUpdateLink(termsAgreed=termsAgreed)
       else
         row role="group" aria-label=t("connections.chipsAria") gap=8 padding="12px 20px 4px" overflow-x="auto"
@@ -575,7 +575,7 @@ component MyConnectionsScreen
                 text (value == "all" ? t("connections.chip.all") : value == "productivity" ? t("connections.chip.productivity") : value == "files" ? t("connections.chip.files") : t("connections.chip.dev")) class=c1 font-weight=700 white-space="nowrap" padding="8px 14px" border-radius=18 background-color=(group == value ? "push.t1" : "push.fill") color=(group == value ? "push.bg" : "push.t1")
         column display="flex" flex-direction="column" gap=28 padding="12px 20px 0"
           if googleVisible or driveVisible or githubVisible or notionVisible
-            text t("connections.apps") role="heading" aria-level=2 class=h3 color="push.t1" testId="connections-apps" margin-bottom=-8
+            text keepWords(t("connections.apps")) role="heading" aria-level=2 class=h3 color="push.t1" testId="connections-apps" margin-bottom=-8 overflow-wrap="anywhere"
           if googleVisible
             ConnectionRowView(row=googleRow, press=pressGoogle, open=openGoogleSheet)
           if driveVisible
@@ -585,11 +585,11 @@ component MyConnectionsScreen
           if notionVisible
             ConnectionRowView(row=notionRow, press=pressNotion, open=openNotionSheet)
           if not loading and current(plugins) and not (googleVisible or driveVisible or githubVisible or notionVisible or pluginsVisible)
-            text (query.trim() == "" ? t("connections.noConnected") : t("connections.noResults")) color="push.t3" class=b1 testId="connections-no-results"
+            text keepWords((query.trim() == "" ? t("connections.noConnected") : t("connections.noResults"))) color="push.t3" class=b1 testId="connections-no-results" overflow-wrap="anywhere"
         PluginList(termsAgreed=termsAgreed, scope=scope, shown=(codeOn and (group == "all" or group == "dev")), only=only, query=query, heading=t("connections.plugins"), emptyText="", first=not (googleVisible or driveVisible or githubVisible or notionVisible), changedList=reloadPlugins)
         if keys.shown and group == "all" and not only and query.trim() == ""
           button press=openCodeKeys appearance="none" margin="28px 20px 0" min-height=56 padding="8px 16px" border-radius=16 background-color="push.bg2" display="flex" align-items="center" text-align="left" testId="connections-code-keys"
-            text t("codeKeys.title") class=b1 color="push.t1" flex=1 min-width=0
+            text keepWords(t("codeKeys.title")) class=b1 color="push.t1" flex=1 min-width=0 overflow-wrap="anywhere"
         if googleOff or driveOff or githubOff or notionOff
           column padding="12px 24px 0" display="flex" flex-direction="column" testId="connections-off-terms"
             TermsUpdateLink(termsAgreed=termsAgreed)
@@ -601,29 +601,29 @@ component MyConnectionsScreen
           SheetBody(title="", description="", titleId="", testId="connection-sheet-body", gap=12, page=false, scrollBody=true, scrollTitle=true, closeId="", close=closeSheet, actionLabel="", action=closeSheet, actionId="", actionDisabled=false, secondaryLabel=t("common.close"), secondary=closeSheet, secondaryId="connection-sheet-close", secondaryDisabled=false, slimAction=false, actionTone="brand")
             column display="flex" flex-direction="column" gap=12
               SheetHeading(tile=sheetRow.tile, title=sheetRow.name, titleId="connection-sheet-title", testId="connection-sheet")
-              text keepWords(sheetRow.description) class=b2 color="push.t2"
+              text keepWords(sheetRow.description) class=b2 color="push.t2" overflow-wrap="anywhere"
               if sheetRow.line != ""
-                text keepWords(sheetRow.line) class=c1 color="push.t2" testId="connection-sheet-line"
+                text keepWords(sheetRow.line) class=c1 color="push.t2" testId="connection-sheet-line" overflow-wrap="anywhere"
               if sheetService == "google" and not googleOff and google.connected and google.synced != ""
-                text google.synced class=c1 color="push.t3" testId="connection-google-synced"
+                text keepWords(google.synced) class=c1 color="push.t3" testId="connection-google-synced" overflow-wrap="anywhere"
               if sheetService == "notion" and notionKind == "connected"
-                text t("connections.notionPicked", count=notion.pageIds.length) class=c1 color="push.t3" testId="connection-notion-picked"
+                text keepWords(t("connections.notionPicked", count=notion.pageIds.length)) class=c1 color="push.t3" testId="connection-notion-picked" overflow-wrap="anywhere"
                 button press=openNotionPages disabled=sheetBusy appearance="none" min-height=44 border-radius=22 background-color="push.fill" testId="connection-notion-pages"
-                  text t("connections.notionPickPages") class=c1 font-weight=700 color="push.t1"
+                  text keepWords(t("connections.notionPickPages")) class=c1 font-weight=700 color="push.t1" overflow-wrap="anywhere"
               if sheetService == "drive" and driveKind == "connected"
                 button press=openDriveFiles disabled=sheetBusy appearance="none" min-height=44 border-radius=22 background-color="push.fill" testId="connection-drive-files"
-                  text t("connections.driveOpen") class=c1 font-weight=700 color="push.t1"
+                  text keepWords(t("connections.driveOpen")) class=c1 font-weight=700 color="push.t1" overflow-wrap="anywhere"
               if sheetService == "google" and not googleOff and googleImportFailed
                 if googleKind != "importFailed"
-                  text t("connections.importFailed") class=c1 color="push.t3" testId="connection-google-sheet-import-failed"
+                  text keepWords(t("connections.importFailed")) class=c1 color="push.t3" testId="connection-google-sheet-import-failed" overflow-wrap="anywhere"
                 button press=importAgain disabled=sheetBusy appearance="none" min-height=44 border-radius=22 background-color="push.fill" testId="connection-google-sync-again"
-                  text t("connections.importAgain") class=c1 font-weight=700 color="push.t1"
+                  text keepWords(t("connections.importAgain")) class=c1 font-weight=700 color="push.t1" overflow-wrap="anywhere"
               if sheetMain and sheetRow.label != ""
                 button press=pressSheetMain disabled=sheetBusy appearance="none" min-height=56 border-radius=28 background-color="push.ac" testId=`connection-${sheetService == "" ? "google" : sheetService}-sheet-${sheetRow.pillId}`
-                  text sheetRow.label class=b1 font-weight=700 color="push.onFill"
+                  text keepWords(sheetRow.label) class=b1 font-weight=700 color="push.onFill" overflow-wrap="anywhere"
               if canDisconnect
                 button press=askDisconnect disabled=sheetBusy appearance="none" min-height=44 border-radius=22 background-color="push.fill" testId=`connection-${sheetService}-disconnect`
-                  text t("connections.disconnect") class=c1 font-weight=700 color="push.red"
+                  text keepWords(t("connections.disconnect")) class=c1 font-weight=700 color="push.red" overflow-wrap="anywhere"
       dialog id=`google-disconnect-${scope}` role="alertdialog" aria-label=t("connections.googleDisconnectTitle")
         text t("connections.googleDisconnectBody") testId="google-disconnect-body"
         button press=disconnectGoogle destructive=true commandfor=`google-disconnect-${scope}` command="close" testId="google-disconnect-confirm"

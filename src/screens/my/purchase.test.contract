@@ -192,8 +192,8 @@ test "크레딧 구매 on the usage page buys credits too"
   at "/my/usage"
   clock data
   expect text "usage-percent" == "50%"
-  expect text "usage-amount" == "750 / 1,500 크레딧"
-  expect text "usage-credits-price" == "크레딧 1,500 · ₩14,000 (부가세 포함)"
+  expect text "usage-amount" == "750 / 1,500 크⁠레⁠딧"
+  expect text "usage-credits-price" == "크⁠레⁠딧 1,500 · ₩14,000 (⁠부⁠가⁠세 포⁠함⁠)"
   expect tree missing "usage-refund"
   expect tree missing "usage-credit-terms"
   expect tree missing "usage-legal"
@@ -343,7 +343,7 @@ test "without a StoreKit price the usage page shows the fallback price and keeps
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
   at "/my/usage"
   clock data
-  expect text "usage-credits-price" == "크레딧 1,500 · ₩14,000 (부가세 포함)"
+  expect text "usage-credits-price" == "크⁠레⁠딧 1,500 · ₩14,000 (⁠부⁠가⁠세 포⁠함⁠)"
   expect tree missing "usage-credits-retry"
   expect enabled "usage-credits"
 

@@ -72,7 +72,7 @@ component PublishCard
     column display="flex" flex-direction="column" gap=12 padding=12 background-color="push.fill" class=radiusLg testId="publish-card"
       column display="flex" flex-direction="column" gap=4
         row display="flex" align-items="flex-start" gap=8
-          text (publish.title != "" ? publish.title : t("code.publish.title")) class=b1 font-weight=700 color="push.t1" flex=1 min-width=0 testId="publish-title"
+          text keepWords((publish.title != "" ? publish.title : t("code.publish.title"))) class=b1 font-weight=700 color="push.t1" flex=1 min-width=0 testId="publish-title" overflow-wrap="break-word"
           if filesTall and publish.files.length > 0
             button press=openDiff aria-label=t("code.publish.expand") width=44 height=44 display="flex" align-items="center" justify-content="center" testId="publish-files-open"
               image "symbol:open-app" color="push.t2" font-size=18 aria-hidden=true
@@ -86,36 +86,36 @@ component PublishCard
             for f in publish.files key=f.path
               row display="flex" align-items="center" gap=8
                 text f.path class=c1 color="push.t1" flex=1 min-width=0 overflow-wrap="break-word" testId=`publish-file-${f.path}`
-                text publishFileStatus(f.status) class=c2 color="push.t3"
+                text keepWords(publishFileStatus(f.status)) class=c2 color="push.t3" overflow-wrap="break-word"
                 text `+${f.added}` class=c2 color="push.green"
                 text `-${f.removed}` class=c2 color="push.red"
-        text t("code.publish.totals", files=publish.totals.files, added=publish.totals.added, removed=publish.totals.removed) class=c1 color="push.t3" testId="publish-totals"
+        text keepWords(t("code.publish.totals", files=publish.totals.files, added=publish.totals.added, removed=publish.totals.removed)) class=c1 color="push.t3" testId="publish-totals" overflow-wrap="anywhere"
       button press=openDiff appearance="none" align-self="flex-start" min-height=36 padding="0 14px" border-radius=18 background-color="push.bg" testId="publish-diff-open"
-        text t("code.publish.viewDiff") class=c1 font-weight=700 color="push.t1"
+        text keepWords(t("code.publish.viewDiff")) class=c1 font-weight=700 color="push.t1" overflow-wrap="anywhere"
       if publish.status == "PENDING"
         if ownKey
           text keepWords(t("codeKeys.publish.noCard")) class=c1 color="push.t3" testId="publish-own-key" overflow-wrap="anywhere"
         row display="flex" gap=8
           button press=approve disabled=busy appearance="none" flex=1 min-height=48 border-radius=24 background-color="push.t1" opacity=(busy ? 0.4 : 1) testId="publish-approve"
-            text t("code.publish.publish") color="push.bg" class=b1 font-weight=700
+            text keepWords(t("code.publish.publish")) color="push.bg" class=b1 font-weight=700 overflow-wrap="anywhere"
           button press=askDiscard disabled=busy appearance="none" flex=1 min-height=48 border-radius=24 background-color="push.bg" opacity=(busy ? 0.4 : 1) testId="publish-discard"
-            text t("common.cancel") color="push.t1" class=b1 font-weight=700
+            text keepWords(t("common.cancel")) color="push.t1" class=b1 font-weight=700 overflow-wrap="anywhere"
       else if publish.status == "PUBLISHED"
         column display="flex" flex-direction="column" gap=4
           if publishedAsText(publish.publishedAs) != ""
-            text publishedAsText(publish.publishedAs) class=c1 color="push.t3" testId="publish-published-as"
+            text keepWords(publishedAsText(publish.publishedAs)) class=c1 color="push.t3" testId="publish-published-as" overflow-wrap="anywhere"
           if publish.pullRequest.url != ""
             link href=publish.pullRequest.url color="push.t1" testId="publish-pr"
-              text t("code.action.viewPr") class=b1 font-weight=700 color="push.t1"
+              text keepWords(t("code.action.viewPr")) class=b1 font-weight=700 color="push.t1" overflow-wrap="anywhere"
       else if publish.status == "DISCARDED"
-        text t("code.publish.discarded") class=c1 color="push.t3" testId="publish-discarded"
+        text keepWords(t("code.publish.discarded")) class=c1 color="push.t3" testId="publish-discarded" overflow-wrap="anywhere"
       else if publish.status == "FAILED"
         column display="flex" flex-direction="column" gap=8
-          text publishErrorText() class=c1 color="push.red" role="alert" testId="publish-failed-error"
+          text keepWords(publishErrorText()) class=c1 color="push.red" role="alert" testId="publish-failed-error" overflow-wrap="anywhere"
           button press=approve disabled=busy appearance="none" align-self="flex-start" min-height=40 padding="0 16px" border-radius=20 background-color="push.t1" opacity=(busy ? 0.4 : 1) testId="publish-retry"
-            text t("code.publish.publish") color="push.bg" class=c1 font-weight=700
+            text keepWords(t("code.publish.publish")) color="push.bg" class=c1 font-weight=700 overflow-wrap="anywhere"
       if publishError != ""
-        text publishError class=c1 color="push.red" role="alert" testId="publish-error"
+        text keepWords(publishError) class=c1 color="push.red" role="alert" testId="publish-error" overflow-wrap="anywhere"
 
 component CodePublishDiff
   props
@@ -128,13 +128,13 @@ component CodePublishDiff
         column align-items="center" justify-content="center" display="flex" padding=24
           progress aria-label=t("code.publish.loading")
       else if sheet.error != ""
-        text sheet.error class=b1 color="push.red" role="alert" testId="publish-diff-error"
+        text keepWords(sheet.error) class=b1 color="push.red" role="alert" testId="publish-diff-error" overflow-wrap="anywhere"
       else if not sheet.found
-        text t("code.publish.empty") class=b1 color="push.t3" testId="publish-diff-empty"
+        text keepWords(t("code.publish.empty")) class=b1 color="push.t3" testId="publish-diff-empty" overflow-wrap="anywhere"
       else
         column display="flex" flex-direction="column" gap=8 flex=1 min-height=0
           if sheet.publish.diffTruncated
-            text t("code.publish.truncated") class=c1 color="push.t3" testId="publish-diff-truncated"
+            text keepWords(t("code.publish.truncated")) class=c1 color="push.t3" testId="publish-diff-truncated" overflow-wrap="anywhere"
           scroll hatch="edge-ground" flex=1 min-height=0 class=headerEdge testId="publish-diff-scroll"
             column testId="publish-diff-text"
               // exact-accept lower-key-position

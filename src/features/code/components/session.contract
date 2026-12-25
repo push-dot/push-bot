@@ -603,7 +603,7 @@ component CodeSession
     column flex=1 min-height=0 display="flex" flex-direction="column" position="relative" background-color="push.bg" color="push.t1" testId=`code-session-${sessionId}`
       if view.deleted
         column flex=1 align-items="center" justify-content="center" display="flex" flex-direction="column" padding="0 32px" testId="code-session-deleted"
-          text t("code.session.deleted") class=b1 color="push.t2" text-align="center" testId="code-session-deleted-text"
+          text keepWords(t("code.session.deleted")) class=b1 color="push.t2" text-align="center" testId="code-session-deleted-text" overflow-wrap="anywhere"
       else if sessionId != "new" and not view.loaded
         column flex=1 align-items="center" justify-content="center" display="flex" flex-direction="column" testId="code-session-loading"
           progress aria-label=t("code.sessions.loading")
@@ -630,7 +630,7 @@ component CodeSession
                                 image attachmentSymbol(a.kind) font-size=14 color=view.chipInk aria-hidden=true
                                 text `${a.name} · ${a.size}` class=c1 color=view.chipInk white-space="nowrap" overflow="hidden" text-overflow="ellipsis" flex-shrink=1 min-width=0 testId=`code-line-${line.id}-att-${a.id}`
                                 if a.notice != ""
-                                  text a.notice class=c2 color=view.chipInk testId=`code-att-notice-${a.id}`
+                                  text keepWords(a.notice) class=c2 color=view.chipInk testId=`code-att-notice-${a.id}` overflow-wrap="anywhere"
                     else
                       column max-width="85%" align-items="flex-start" gap=4
                         for p, pi in codeParts(line) key=pi
@@ -645,7 +645,7 @@ component CodeSession
                                     image attachmentSymbol(a.kind) font-size=14 color=view.chipInk aria-hidden=true
                                     text `${a.name} · ${a.size}` class=c1 color=view.chipInk white-space="nowrap" overflow="hidden" text-overflow="ellipsis" flex-shrink=1 min-width=0 testId=`code-line-${line.id}-att-${a.id}`
                                     if a.notice != ""
-                                      text a.notice class=c2 color=view.chipInk testId=`code-att-notice-${a.id}`
+                                      text keepWords(a.notice) class=c2 color=view.chipInk testId=`code-att-notice-${a.id}` overflow-wrap="anywhere"
               if view.live != ""
                 row display="flex" justify-content="flex-start"
                   column max-width="85%" align-items="flex-start" gap=4
@@ -660,25 +660,25 @@ component CodeSession
                 ActionCard(action=action, busy=pending(actionApproved) or pending(actionDiscarded), approve=approveAction, discard=discardAction)
               column id="code-transcript-end"
               if pending(stopped) or view.stopping
-                text t("chat.status.stopping") class=c1 color="push.t3" testId="code-status"
+                text keepWords(t("chat.status.stopping")) class=c1 color="push.t3" testId="code-status" overflow-wrap="anywhere"
               else if view.note != ""
                 text view.note class=c1 color="push.t3" testId="code-status"
               else if view.status == "cancelled" and not view.running and not pending(sent)
-                text t("code.stopped") class=c1 color="push.t3" testId="code-stopped"
+                text keepWords(t("code.stopped")) class=c1 color="push.t3" testId="code-stopped" overflow-wrap="anywhere"
               else if unanswered
-                text t("chat.status.thinking") class=c1 color="push.t3" testId="code-status"
+                text keepWords(t("chat.status.thinking")) class=c1 color="push.t3" testId="code-status" overflow-wrap="anywhere"
               if view.purchasedCredits
-                text t("code.limit.purchased") class=c1 color="push.t3" testId="code-purchased"
+                text keepWords(t("code.limit.purchased")) class=c1 color="push.t3" testId="code-purchased" overflow-wrap="anywhere"
               if shownDeleteError != ""
-                text shownDeleteError class=c1 color="push.red" role="alert" testId="code-session-error"
+                text keepWords(shownDeleteError) class=c1 color="push.red" role="alert" testId="code-session-error" overflow-wrap="anywhere"
               if deleteError != ""
-                text deleteError class=c1 color="push.red" role="alert" testId="code-session-error"
+                text keepWords(deleteError) class=c1 color="push.red" role="alert" testId="code-session-error" overflow-wrap="anywhere"
               else if codeErrorText(view.errorCode, view.error) != "" and not keyErrorHidden
                 column gap=8 align-items="flex-start"
-                  text (isKeyRefusal(view.errorCode) ? keepWords(codeErrorText(view.errorCode, view.error)) : codeErrorText(view.errorCode, view.error)) class=c1 color="push.red" role="alert" testId="code-session-error" overflow-wrap="anywhere"
+                  text keepWords((isKeyRefusal(view.errorCode) ? keepWords(codeErrorText(view.errorCode, view.error)) : codeErrorText(view.errorCode, view.error))) class=c1 color="push.red" role="alert" testId="code-session-error" overflow-wrap="anywhere"
                   if view.errorCode == "STREAM_LOST"
                     button press=retrySession min-height=32 padding="0 10px" border-radius=16 background-color="push.bg" testId="code-session-retry"
-                      text t("common.retry") class=c1 font-weight=600 color="push.t1"
+                      text keepWords(t("common.retry")) class=c1 font-weight=600 color="push.t1" overflow-wrap="anywhere"
         if refusedCode != ""
           column gap=8 padding="0 16px 4px" testId="code-key-refusal"
             if not isKeyRefusal(view.errorCode)
@@ -686,11 +686,11 @@ component CodeSession
             CodeKeyActions(code=refusedCode, change=changeKey, add=addKey, retry=askAgain, agree=agreeKey, toCredits=toCredits)
         if reconnectShown and view.link == "resume"
           row role="status" aria-live="polite" margin="0 16px 7px" align-items="center" gap=10 padding="10px 10px 10px 14px" border-radius=18 background-color="push.bg2" testId="code-reconnect"
-            text t("chat.reconnecting") class=c1 font-size="0.875rem" line-height="1.25rem" color="push.t1" flex=1 min-width=0
+            text keepWords(t("chat.reconnecting")) class=c1 font-size="0.875rem" line-height="1.25rem" color="push.t1" flex=1 min-width=0 overflow-wrap="break-word"
         column padding="8px 12px 12px" flex-shrink=0
           if limitBlocked
             column padding="14px 16px" background-color="push.fill" class=radiusLg testId="code-limit-blocked"
-              text blockedText class=b2 color="push.t2" testId="code-limit-blocked-text"
+              text keepWords(blockedText) class=b2 color="push.t2" testId="code-limit-blocked-text" overflow-wrap="anywhere"
               if cost != "CREDITS" and limits.otherSideFree
                 button press=toCredits appearance="none" align-self="stretch" min-height=44 margin-top=10 padding="6px 14px" border-radius=22 background-color="push.bg" testId="code-limit-credits"
                   text keepWords(t("codeKeys.session.toCredits")) class=c1 font-weight=600 color="push.t1" overflow-wrap="anywhere"

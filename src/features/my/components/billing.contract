@@ -378,9 +378,9 @@ component MyUsage
     MyPage(toast=toast, dismiss=hideToast)
       if not shown.loaded and failed(billing)
         column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
-          text t("common.loadFailed") color="push.t2" class=b1 testId="usage-failed"
+          text keepWords(t("common.loadFailed")) color="push.t2" class=b1 testId="usage-failed" overflow-wrap="anywhere"
           button press=reload testId="usage-retry"
-            text t("common.retry")
+            text keepWords(t("common.retry")) overflow-wrap="anywhere"
       else if not shown.loaded and not current(billing)
         column align-items="center" padding="40px 24px" display="flex" flex-direction="column" testId="usage-loading"
           progress aria-label=t("billing.usage.loading")
@@ -389,10 +389,10 @@ component MyUsage
           column margin="16px 20px 0 20px" padding="18px 16px" gap=10 background-color="push.bg2" class=radiusCard display="flex" flex-direction="column"
             row display="flex" align-items="baseline" justify-content="space-between"
               text shown.percentText class=h1 font-size="2.125rem" line-height="2.5rem" letter-spacing=-1.02 font-variant-numeric="tabular-nums" testId="usage-percent"
-              text shown.planLine color="push.t3" class=c1 testId="usage-plan"
+              text keepWords(shown.planLine) color="push.t3" class=c1 testId="usage-plan" overflow-wrap="break-word"
             column height=6 border-radius=3 background-color="push.fill2" overflow="hidden" role="progressbar" aria-valuenow=shown.percent aria-valuemin=0 aria-valuemax=100 aria-label=t("billing.usage.thisMonth") testId="usage-track"
               column height=6 border-radius=3 background-color="push.ac" width=shown.percentText
-            text shown.amountText color="push.t3" class=c1 font-variant-numeric="tabular-nums" testId="usage-amount"
+            text keepWords(shown.amountText) color="push.t3" class=c1 font-variant-numeric="tabular-nums" testId="usage-amount" overflow-wrap="anywhere"
           if shown.bots.length > 0
             MyTitle(label=t("billing.usage.byBot"))
             MyGroup()
@@ -402,16 +402,16 @@ component MyUsage
                     column height=1 background-color="push.line"
                   row display="flex" align-items="center" gap=12 min-height=56 testId=`usage-bot-${i}`
                     text b.name flex=1 class=b1
-                    text `${b.used} · ${b.percent}` color="push.t2" class=b2 font-variant-numeric="tabular-nums"
+                    text keepWords(`${b.used} · ${b.percent}`) color="push.t2" class=b2 font-variant-numeric="tabular-nums" overflow-wrap="break-word"
         else
           column align-items="center" gap=8 padding="60px 24px" display="flex" flex-direction="column" testId="usage-empty"
-            text t("billing.usage.empty") class=b1 color="push.t2" text-align="center"
-            text t("billing.usage.emptyBody") class=b2 color="push.t3" text-align="center"
+            text keepWords(t("billing.usage.empty")) class=b1 color="push.t2" text-align="center" overflow-wrap="anywhere"
+            text keepWords(t("billing.usage.emptyBody")) class=b2 color="push.t3" text-align="center" overflow-wrap="anywhere"
         if codeOn and (held or not failed(limits)) and shownLimits.limits.length > 0
           column margin="16px 20px 0 20px" padding="18px 16px" gap=12 background-color="push.bg2" class=radiusCard display="flex" flex-direction="column" testId="usage-limits"
             for row, i in shownLimits.limits key=row.limit
               column gap=6 display="flex" flex-direction="column"
-                text limitLine(row) class=c1 color="push.t2" testId=`usage-limit-${i}`
+                text keepWords(limitLine(row)) class=c1 color="push.t2" testId=`usage-limit-${i}` overflow-wrap="anywhere"
                 column height=6 border-radius=3 background-color="push.fill2" overflow="hidden" role="progressbar" aria-valuenow=row.percent aria-valuemin=0 aria-valuemax=100 aria-label=row.label testId=`usage-limit-track-${i}`
                   column height=6 border-radius=3 background-color="push.ac" width=`${row.percent}%`
         if codeOn and (held or not failed(limits)) and shownLimits.ownLimits.length > 0
@@ -419,26 +419,26 @@ component MyUsage
             text keepWords(t("codeKeys.usage.title")) role="heading" aria-level=2 class=b1 font-weight=700 color="push.t1" overflow-wrap="anywhere" testId="usage-own-key-title"
             for row, i in shownLimits.ownLimits key=row.limit
               column gap=6 display="flex" flex-direction="column"
-                text limitLine(row) class=c1 color="push.t2" testId=`usage-own-limit-${i}`
+                text keepWords(limitLine(row)) class=c1 color="push.t2" testId=`usage-own-limit-${i}` overflow-wrap="anywhere"
                 column height=6 border-radius=3 background-color="push.fill2" overflow="hidden" role="progressbar" aria-valuenow=row.percent aria-valuemin=0 aria-valuemax=100 aria-label=row.label testId=`usage-own-limit-track-${i}`
                   column height=6 border-radius=3 background-color="push.ac" width=`${row.percent}%`
         MyTitle(label=t("usage.byPeriod"))
         row gap=8 padding="0 20px 8px 20px" display="flex"
           button press=pickDay padding="8px 16px" border-radius=999 background-color=(period == "day" ? "push.acSoft" : "push.fill") testId="usage-period-day"
-            text t("usage.period.day") class=b2 color=(period == "day" ? "push.acText" : "push.t2")
+            text keepWords(t("usage.period.day")) class=b2 color=(period == "day" ? "push.acText" : "push.t2") overflow-wrap="anywhere"
           button press=pickWeek padding="8px 16px" border-radius=999 background-color=(period == "week" ? "push.acSoft" : "push.fill") testId="usage-period-week"
-            text t("usage.period.week") class=b2 color=(period == "week" ? "push.acText" : "push.t2")
+            text keepWords(t("usage.period.week")) class=b2 color=(period == "week" ? "push.acText" : "push.t2") overflow-wrap="anywhere"
           button press=pickMonth padding="8px 16px" border-radius=999 background-color=(period == "month" ? "push.acSoft" : "push.fill") testId="usage-period-month"
-            text t("usage.period.month") class=b2 color=(period == "month" ? "push.acText" : "push.t2")
+            text keepWords(t("usage.period.month")) class=b2 color=(period == "month" ? "push.acText" : "push.t2") overflow-wrap="anywhere"
         if held ? anyFailed : failed(usage)
           column align-items="center" gap=12 padding="24px" display="flex" flex-direction="column"
-            text t("common.loadFailed") color="push.t2" class=b1 testId="usage-period-failed"
+            text keepWords(t("common.loadFailed")) color="push.t2" class=b1 testId="usage-period-failed" overflow-wrap="anywhere"
             button press=retryLists testId="usage-period-retry"
-              text t("common.retry")
+              text keepWords(t("common.retry")) overflow-wrap="anywhere"
         if listsReady
           if not lists.hasUsage
             column align-items="center" gap=8 padding="24px" display="flex" flex-direction="column" testId="usage-period-empty"
-              text t("usage.empty") class=b1 color="push.t2" text-align="center"
+              text keepWords(t("usage.empty")) class=b1 color="push.t2" text-align="center" overflow-wrap="anywhere"
           else
             MyGroup()
               for b, i in lists.buckets key=b.label
@@ -446,7 +446,7 @@ component MyUsage
                   if i > 0
                     column height=1 background-color="push.line"
                   row display="flex" align-items="center" gap=12 min-height=56 padding="8px 0" box-sizing="border-box" testId=`usage-bucket-${i}`
-                    text b.label flex=1 min-width=0 class=b1 testId=`usage-bucket-${i}-label`
+                    text keepWords(b.label) flex=1 min-width=0 class=b1 testId=`usage-bucket-${i}-label` overflow-wrap="break-word"
                     text b.totalText color="push.t2" class=b2 font-variant-numeric="tabular-nums" white-space="nowrap" testId=`usage-bucket-${i}-total`
             if lists.models.length > 0
               MyTitle(label=t("usage.byModel"))
@@ -457,41 +457,41 @@ component MyUsage
                       column height=1 background-color="push.line"
                     row display="flex" align-items="center" gap=12 min-height=56 padding="16px 0" box-sizing="border-box" testId=`usage-model-${i}`
                       column flex=1 min-width=0 gap=2 display="flex" flex-direction="column"
-                        text m.model class=b1 testId=`usage-model-${i}-name`
+                        text keepWords(m.model) class=b1 testId=`usage-model-${i}-name` overflow-wrap="anywhere"
                         if m.inputTokens != ""
-                          text t("usage.tokens", input=m.inputTokens, output=m.outputTokens) color="push.t3" class=c1 testId=`usage-model-${i}-tokens`
+                          text keepWords(t("usage.tokens", input=m.inputTokens, output=m.outputTokens)) color="push.t3" class=c1 testId=`usage-model-${i}-tokens` overflow-wrap="anywhere"
                       text m.creditsText color="push.t2" class=b2 font-variant-numeric="tabular-nums" white-space="nowrap" testId=`usage-model-${i}-credits`
         else if not failed(usage)
           column align-items="center" padding="24px" display="flex" flex-direction="column" testId="usage-period-loading"
             progress aria-label=t("billing.usage.loading")
         column padding="16px 20px 0 20px" display="flex" flex-direction="column"
           button press=exportCsv disabled=pending(csvFile) min-height=48 padding="8px 16px" background-color="push.fill" class=radiusCard display="flex" align-items="center" justify-content="center" testId="usage-csv"
-            text t("usage.csv") class=button color="push.t1"
+            text keepWords(t("usage.csv")) class=button color="push.t1" overflow-wrap="anywhere"
         if shown.refill != ""
           MyNote(text=shown.refill, testId="usage-refill")
         if shown.topupText != ""
           MyNote(text=shown.topupText, testId="usage-topup")
         if billing.credits.buyable
-          text keepWords(t("billing.renewLine.credits")) class=c1 color="push.t2" font-size="min(0.8125rem, 22px)" line-height="min(1.125rem, 30px)" text-align="center" padding="12px 20px 0 20px" testId="usage-credits-line"
+          text keepWords(t("billing.renewLine.credits")) class=c1 color="push.t2" font-size="min(0.8125rem, 22px)" line-height="min(1.125rem, 30px)" text-align="center" padding="12px 20px 0 20px" testId="usage-credits-line" overflow-wrap="anywhere"
         column padding="16px 20px 0 20px" display="flex" flex-direction="column"
           MyCheckout(scope=scope, itemId="push.bot.credits.topup", plan=billing.plan, open=billing.open, disabled=(not billing.credits.buyable), priceCase=topupCase, label=t("billing.buyCredits"), testId="usage-credits", done=reloadAll, notify=notify, retryProducts=retryMissing)
             column min-height=52 padding="8px 16px" gap=2 align-items="center" justify-content="center" background-color="push.fill" class=radiusCard display="flex" flex-direction="column" box-sizing="border-box"
-              text t("billing.buyCredits") class=button color="push.t1"
-              text creditsPriceText(billing.credits.priceText, items, "push.bot.credits.topup", topupCase) class=c1 color="push.t2" testId="usage-credits-price"
+              text keepWords(t("billing.buyCredits")) class=button color="push.t1" overflow-wrap="anywhere"
+              text keepWords(creditsPriceText(billing.credits.priceText, items, "push.bot.credits.topup", topupCase)) class=c1 color="push.t2" testId="usage-credits-price" overflow-wrap="anywhere"
         if pricesFailed
           column align-items="center" gap=8 padding="12px 20px 0 20px" display="flex" flex-direction="column"
-            text t("billing.priceFailed") color="push.t2" class=c1 testId="usage-credits-failed"
+            text keepWords(t("billing.priceFailed")) color="push.t2" class=c1 testId="usage-credits-failed" overflow-wrap="anywhere"
             button press=retryPrices min-height=44 padding="8px 20px" border-radius=22 background-color="push.fill" display="flex" align-items="center" justify-content="center" testId="usage-credits-retry"
-              text t("common.retry") class=c1 font-size="0.875rem" line-height="1.5rem" font-weight=700 color="push.t1"
+              text keepWords(t("common.retry")) class=c1 font-size="0.875rem" line-height="1.5rem" font-weight=700 color="push.t1" overflow-wrap="anywhere"
         row flex-wrap="wrap" column-gap=16 row-gap=0 padding="12px 24px 0 24px" display="flex"
           button press=openNotice("credits") appearance="none" min-height=44 padding=0 background-color="transparent" display="flex" align-items="center" testId="usage-info-credits"
-            text t("billing.info.credits") class=c1 color="push.t2" text-decoration-line="underline"
+            text keepWords(t("billing.info.credits")) class=c1 color="push.t2" text-decoration-line="underline" overflow-wrap="anywhere"
           button press=openNotice("termsOfService") appearance="none" min-height=44 padding=0 background-color="transparent" display="flex" align-items="center" testId="usage-info-terms"
-            text t("billing.terms") class=c1 color="push.t2" text-decoration-line="underline"
+            text keepWords(t("billing.terms")) class=c1 color="push.t2" text-decoration-line="underline" overflow-wrap="anywhere"
           button press=openNotice("paidTerms") appearance="none" min-height=44 padding=0 background-color="transparent" display="flex" align-items="center" testId="usage-info-paid"
-            text t("my.paidTerms") class=c1 color="push.t2" text-decoration-line="underline"
+            text keepWords(t("my.paidTerms")) class=c1 color="push.t2" text-decoration-line="underline" overflow-wrap="anywhere"
           button press=openNotice("privacyPolicy") appearance="none" min-height=44 padding=0 background-color="transparent" display="flex" align-items="center" testId="usage-info-privacy"
-            text t("my.privacy") class=c1 color="push.t2" text-decoration-line="underline"
+            text keepWords(t("my.privacy")) class=c1 color="push.t2" text-decoration-line="underline" overflow-wrap="anywhere"
         NoticeSheet(termsAgreed=termsAgreed, dialogId=`usage-notice-${scope}`, testId="usage-info", title=noticeTitle, lines=noticeLines, docKind=noticeDoc, openSeq=noticeSeq, close=closeNotice)
 
 fn cardAt(plans: MyPlans, i: number): MyPlanCard = match plans.cards.at(i) { case some(c) => c, case none => MyPlanCard(key="", priceText="", priceUnavailable=false, badge="", current=false, buyable=false, itemId="", features=[], modelNote="", modelNoteAfter=-1) }
@@ -504,17 +504,17 @@ component MyPlanCardView
   view
     column padding="14.5px" gap=8 background-color=(p.current ? "push.acSoft" : "push.bg2") class=radiusCard display="flex" flex-direction="column" border-width=1.5 border-style="solid" border-color=(p.current ? "push.ac" : "transparent") testId=`plan-card-${p.key}`
       if p.badge != ""
-        text keepWords(p.badge) color="push.acText" background-color="push.acSoft" class=c1 padding="2px 8px" border-radius=999 font-weight=700 align-self="flex-start" testId=`plan-badge-${p.key}`
+        text keepWords(p.badge) color="push.acText" background-color="push.acSoft" class=c1 padding="2px 8px" border-radius=999 font-weight=700 align-self="flex-start" testId=`plan-badge-${p.key}` overflow-wrap="anywhere"
       row display="flex" flex-wrap="wrap" align-items="center" gap=8
         text p.key class=h3 color="push.t1" testId=`plan-name-${p.key}`
-        text keepWords(priceText) flex-grow=1 flex-shrink=1 flex-basis="auto" min-width=0 text-align="right" font-weight=700 class=b2 color="push.t1" testId=`plan-price-${p.key}`
+        text keepWords(priceText) flex-grow=1 flex-shrink=1 flex-basis="auto" min-width=0 text-align="right" font-weight=700 class=b2 color="push.t1" testId=`plan-price-${p.key}` overflow-wrap="break-word"
       column gap=4 display="flex" flex-direction="column"
         for f, i in p.features.filter(f => codeOn or f != t("billing.features.code")) key=f
           row display="flex" align-items="center" gap=8
             image "symbol:checkmark" color="push.t1" font-size="0.875rem"
-            text keepWords(f) color="push.t2" class=c1
+            text keepWords(f) color="push.t2" class=c1 overflow-wrap="break-word"
           if i == p.modelNoteAfter and p.modelNote != ""
-            text keepWords(p.modelNote) color="push.t3" class=c2 testId=`plan-model-note-${p.key}`
+            text keepWords(p.modelNote) color="push.t3" class=c2 testId=`plan-model-note-${p.key}` overflow-wrap="anywhere"
 
 component MyPlan
   props
@@ -574,14 +574,14 @@ component MyPlan
         column padding="0 0 24px 0" display="flex" flex-direction="column" testId="plan-page"
           if not plans.loaded and failed(plans)
             column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
-              text keepWords(t("common.loadFailed")) color="push.t2" class=b1 testId="plan-failed"
+              text keepWords(t("common.loadFailed")) color="push.t2" class=b1 testId="plan-failed" overflow-wrap="anywhere"
               button press=reload testId="plan-retry"
-                text keepWords(t("common.retry"))
+                text keepWords(t("common.retry")) overflow-wrap="anywhere"
           else if not plans.loaded and not current(plans)
             column align-items="center" padding="40px 24px" display="flex" flex-direction="column" testId="plan-loading"
               progress aria-label=t("billing.plan.loading")
           else if plans.plan != ""
-            text keepWords(plans.header) class=h2 font-size="min(1.25rem, 40px)" line-height="min(1.75rem, 56px)" align-self="center" text-align="center" white-space="pre-line" padding="10px 24px 16px 24px" testId="plan-header"
+            text keepWords(plans.header) class=h2 font-size="min(1.25rem, 40px)" line-height="min(1.75rem, 56px)" align-self="center" text-align="center" white-space="pre-line" padding="10px 24px 16px 24px" testId="plan-header" overflow-wrap="anywhere"
             column padding="0 20px" gap=8 display="flex" flex-direction="column"
               MyCheckout(scope=scope, itemId=cardAt(plans, 0).itemId, plan=plans.plan, open=plans.open, disabled=(not cardAt(plans, 0).buyable), priceCase=ultraCase, label=cardAt(plans, 0).key, testId=`plan-${cardAt(plans, 0).key}`, done=reload, notify=notify, retryProducts=retryMissing)
                 MyPlanCardView(codeOn=codeOn, p=cardAt(plans, 0), priceText=planPriceText(cardAt(plans, 0).priceText, items, cardAt(plans, 0).itemId, ultraCase))
@@ -591,50 +591,50 @@ component MyPlan
                 MyPlanCardView(codeOn=codeOn, p=cardAt(plans, 2), priceText=planPriceText(cardAt(plans, 2).priceText, items, cardAt(plans, 2).itemId, "fallback"))
             if pricesFailed
               column align-items="center" gap=8 padding="12px 20px 0 20px" display="flex" flex-direction="column"
-                text keepWords(t("billing.priceFailed")) color="push.t2" class=c1 testId="plan-price-failed"
+                text keepWords(t("billing.priceFailed")) color="push.t2" class=c1 testId="plan-price-failed" overflow-wrap="anywhere"
                 button press=retryPrices min-height=44 padding="8px 20px" border-radius=22 background-color="push.fill" display="flex" align-items="center" justify-content="center" testId="plan-price-retry"
-                  text keepWords(t("common.retry")) class=c1 font-size="0.875rem" line-height="1.5rem" font-weight=700 color="push.t1"
+                  text keepWords(t("common.retry")) class=c1 font-size="0.875rem" line-height="1.5rem" font-weight=700 color="push.t1" overflow-wrap="anywhere"
             if plans.credits.buyable
-              text keepWords(t("billing.renewLine.credits")) class=c1 color="push.t2" font-size="min(0.8125rem, 22px)" line-height="min(1.125rem, 30px)" text-align="center" padding="12px 20px 0 20px" testId="plan-credits-line"
+              text keepWords(t("billing.renewLine.credits")) class=c1 color="push.t2" font-size="min(0.8125rem, 22px)" line-height="min(1.125rem, 30px)" text-align="center" padding="12px 20px 0 20px" testId="plan-credits-line" overflow-wrap="anywhere"
             column margin="12px 20px 0 20px" display="flex" flex-direction="column"
               MyCheckout(scope=scope, itemId="push.bot.credits.topup", plan=plans.plan, open=plans.open, disabled=(not plans.credits.buyable), priceCase=topupCase, label=t("billing.buyCredits"), testId="plan-credits", done=reload, notify=notify, retryProducts=retryMissing)
                 row min-height=56 flex-wrap="wrap" row-gap=4 padding="8px 16px" box-sizing="border-box" gap=12 align-items="center" background-color="push.bg2" class=radiusCard display="flex"
-                  text keepWords(t("billing.buyCredits")) flex=1 min-width=120 class=b2 font-weight=700 color="push.t1" aria-label=t("billing.buyCredits") testId="plan-credits-label"
-                  text keepWords(creditsPriceText(plans.credits.priceText, items, "push.bot.credits.topup", topupCase)) class=c1 color="push.t2" min-width=0 testId="plan-credits-price"
+                  text keepWords(t("billing.buyCredits")) flex=1 min-width=120 class=b2 font-weight=700 color="push.t1" aria-label=t("billing.buyCredits") testId="plan-credits-label" overflow-wrap="break-word"
+                  text keepWords(creditsPriceText(plans.credits.priceText, items, "push.bot.credits.topup", topupCase)) class=c1 color="push.t2" min-width=0 testId="plan-credits-price" overflow-wrap="break-word"
                   Chevron(size=18, color="push.t3")
             if plans.noticeTitle != ""
               column margin="24px 20px 0 20px" gap=4 display="flex" flex-direction="column" testId="plan-notice"
-                text keepWords(plans.noticeTitle) class=b1 font-weight=700 testId="plan-notice-title"
-                text keepWords(plans.noticeBody) color="push.t2" class=b2 testId="plan-notice-body"
+                text keepWords(plans.noticeTitle) class=b1 font-weight=700 testId="plan-notice-title" overflow-wrap="anywhere"
+                text keepWords(plans.noticeBody) color="push.t2" class=b2 testId="plan-notice-body" overflow-wrap="anywhere"
                 if plans.manageUrl != ""
                   link href=plans.manageUrl testId="plan-manage"
-                    text keepWords(t("billing.manageSubscription")) color="push.acText" class=b2 font-weight=700
+                    text keepWords(t("billing.manageSubscription")) color="push.acText" class=b2 font-weight=700 overflow-wrap="anywhere"
             row flex-wrap="wrap" column-gap=16 row-gap=0 padding="12px 24px 0 24px" display="flex"
               button press=openNotice("subscription") appearance="none" min-height=44 padding=0 background-color="transparent" display="flex" align-items="center" testId="plan-info-subscription"
-                text keepWords(t("billing.info.subscription")) class=c1 color="push.t2" text-decoration-line="underline"
+                text keepWords(t("billing.info.subscription")) class=c1 color="push.t2" text-decoration-line="underline" overflow-wrap="anywhere"
               button press=openNotice("credits") appearance="none" min-height=44 padding=0 background-color="transparent" display="flex" align-items="center" testId="plan-info-credits"
-                text keepWords(t("billing.info.credits")) class=c1 color="push.t2" text-decoration-line="underline"
+                text keepWords(t("billing.info.credits")) class=c1 color="push.t2" text-decoration-line="underline" overflow-wrap="anywhere"
               button press=openNotice("termsOfService") appearance="none" min-height=44 padding=0 background-color="transparent" display="flex" align-items="center" testId="plan-info-terms"
-                text keepWords(t("billing.terms")) class=c1 color="push.t2" text-decoration-line="underline"
+                text keepWords(t("billing.terms")) class=c1 color="push.t2" text-decoration-line="underline" overflow-wrap="anywhere"
               button press=openNotice("paidTerms") appearance="none" min-height=44 padding=0 background-color="transparent" display="flex" align-items="center" testId="plan-info-paid"
-                text keepWords(t("my.paidTerms")) class=c1 color="push.t2" text-decoration-line="underline"
+                text keepWords(t("my.paidTerms")) class=c1 color="push.t2" text-decoration-line="underline" overflow-wrap="anywhere"
               button press=openNotice("privacyPolicy") appearance="none" min-height=44 padding=0 background-color="transparent" display="flex" align-items="center" testId="plan-info-privacy"
-                text keepWords(t("my.privacy")) class=c1 color="push.t2" text-decoration-line="underline"
+                text keepWords(t("my.privacy")) class=c1 color="push.t2" text-decoration-line="underline" overflow-wrap="anywhere"
             column margin="12px 20px 0 20px" display="flex" flex-direction="column"
               MyCheckout(scope=scope, itemId="", plan=plans.plan, open=true, disabled=false, priceCase="store", label=t("billing.restore"), testId="plan-restore", done=reload, notify=notify, retryProducts=retryMissing)
                 row min-height=44 padding="0 16px" align-items="center" justify-content="center" display="flex"
-                  text keepWords(t("billing.restore")) class=b2 color="push.t2"
+                  text keepWords(t("billing.restore")) class=b2 color="push.t2" overflow-wrap="break-word"
       if plans.footer == "upgrade"
         column padding="14px 16px 6px 16px" display="flex" flex-direction="column"
-          text keepWords(t("billing.renewLine.subscription")) class=c1 color="push.t2" font-size="min(0.8125rem, 22px)" line-height="min(1.125rem, 30px)" text-align="center" padding="0 0 8px 0" testId="plan-renew-line"
+          text keepWords(t("billing.renewLine.subscription")) class=c1 color="push.t2" font-size="min(0.8125rem, 22px)" line-height="min(1.125rem, 30px)" text-align="center" padding="0 0 8px 0" testId="plan-renew-line" overflow-wrap="anywhere"
           MyCheckout(scope=scope, itemId="push.bot.ultra.monthly", plan=plans.plan, open=plans.open, disabled=(not cardAt(plans, 0).buyable), priceCase=ultraCase, label=t("billing.upgradeUltra"), testId="plan-upgrade", done=reload, notify=notify, retryProducts=retryMissing)
             row min-height=52 padding="8px 16px" box-sizing="border-box" align-items="center" justify-content="center" background-color="push.ac" class=radiusCard display="flex"
-              text keepWords(t("billing.upgradeUltra")) class=button color="push.onFill" flex=1 min-width=0 text-align="center" aria-label=t("billing.upgradeUltra") testId="plan-upgrade-label"
+              text keepWords(t("billing.upgradeUltra")) class=button color="push.onFill" flex=1 min-width=0 text-align="center" aria-label=t("billing.upgradeUltra") testId="plan-upgrade-label" overflow-wrap="break-word"
       else if anyBuyable
         column padding="14px 16px 6px 16px" display="flex" flex-direction="column"
-          text keepWords(t("billing.renewLine.subscription")) class=c1 color="push.t2" font-size="min(0.8125rem, 22px)" line-height="min(1.125rem, 30px)" text-align="center" testId="plan-renew-line"
+          text keepWords(t("billing.renewLine.subscription")) class=c1 color="push.t2" font-size="min(0.8125rem, 22px)" line-height="min(1.125rem, 30px)" text-align="center" testId="plan-renew-line" overflow-wrap="anywhere"
       else if plans.footer == "ultraActive"
         column padding="14px 16px 6px 16px" display="flex" flex-direction="column"
           row min-height=52 padding="0 16px" align-items="center" justify-content="center" background-color="push.ac" class=radiusCard display="flex" opacity=0.4 aria-disabled=true testId="plan-ultra-active"
-            text keepWords(t("billing.ultraActive")) class=button color="push.onFill"
+            text keepWords(t("billing.ultraActive")) class=button color="push.onFill" overflow-wrap="break-word"
       NoticeSheet(termsAgreed=termsAgreed, dialogId=`plan-notice-${scope}`, testId="plan-info", title=noticeTitle, lines=noticeLines, docKind=noticeDoc, openSeq=noticeSeq, close=closeNotice)

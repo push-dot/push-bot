@@ -24,9 +24,9 @@ test "calendar consent shows the full Korean text"
   expect text "consent-heading-refuse" == "거⁠절⁠할 수 있⁠어⁠요"
   expect text "consent-body-refuse" == "동⁠의⁠하⁠지 않⁠으⁠면 캘⁠린⁠더 연⁠결⁠만 쓸 수 없⁠고⁠, 다⁠른 기⁠능⁠은 그⁠대⁠로 쓸 수 있⁠어⁠요⁠."
   expect tree missing "consent-note"
-  expect text "consent-privacy" == "개인정보 처리방침"
-  expect text "consent-agree" == "동의하고 연결하기"
-  expect text "consent-not-now" == "나중에 할게요"
+  expect text "consent-privacy" == "개⁠인⁠정⁠보 처⁠리⁠방⁠침"
+  expect text "consent-agree" == "동⁠의⁠하⁠고 연⁠결⁠하⁠기"
+  expect text "consent-not-now" == "나⁠중⁠에 할⁠게⁠요"
 
 test "calendar consent shows the full English text"
   locale "en-US"
@@ -66,9 +66,9 @@ test "notion consent shows the full Korean text"
   expect text "consent-heading-refuse" == "거⁠절⁠할 수 있⁠어⁠요"
   expect text "consent-body-refuse" == "동⁠의⁠하⁠지 않⁠으⁠면 Notion 연⁠결⁠만 쓸 수 없⁠고⁠, 다⁠른 기⁠능⁠은 그⁠대⁠로 쓸 수 있⁠어⁠요⁠."
   expect text "consent-note" == "주⁠민⁠등⁠록⁠번⁠호⁠나 건⁠강 정⁠보⁠가 든 페⁠이⁠지⁠는 고⁠르⁠지 말⁠아 주⁠세⁠요⁠."
-  expect text "consent-privacy" == "개인정보 처리방침"
-  expect text "consent-agree" == "동의하고 연결하기"
-  expect text "consent-not-now" == "나중에 할게요"
+  expect text "consent-privacy" == "개⁠인⁠정⁠보 처⁠리⁠방⁠침"
+  expect text "consent-agree" == "동⁠의⁠하⁠고 연⁠결⁠하⁠기"
+  expect text "consent-not-now" == "나⁠중⁠에 할⁠게⁠요"
 
 test "notion consent shows the full English text"
   locale "en-US"
@@ -108,9 +108,9 @@ test "drive consent shows the full Korean text"
   expect text "consent-heading-refuse" == "거⁠절⁠할 수 있⁠어⁠요"
   expect text "consent-body-refuse" == "동⁠의⁠하⁠지 않⁠으⁠면 Drive 연⁠결⁠만 쓸 수 없⁠고⁠, 다⁠른 기⁠능⁠은 그⁠대⁠로 쓸 수 있⁠어⁠요⁠."
   expect text "consent-note" == "주⁠민⁠등⁠록⁠번⁠호⁠나 건⁠강 정⁠보⁠가 든 파⁠일⁠은 고⁠르⁠지 말⁠아 주⁠세⁠요⁠."
-  expect text "consent-privacy" == "개인정보 처리방침"
-  expect text "consent-agree" == "동의하고 연결하기"
-  expect text "consent-not-now" == "나중에 할게요"
+  expect text "consent-privacy" == "개⁠인⁠정⁠보 처⁠리⁠방⁠침"
+  expect text "consent-agree" == "동⁠의⁠하⁠고 연⁠결⁠하⁠기"
+  expect text "consent-not-now" == "나⁠중⁠에 할⁠게⁠요"
 
 test "drive consent shows the full English text"
   locale "en-US"
@@ -194,7 +194,7 @@ test "a failed consent PUT stays on the screen and can be retried"
   clock data
   tap "consent-agree"
   clock data
-  expect text "consent-error" == "동의를 저장하지 못했어요. 다시 시도해 주세요."
+  expect text "consent-error" == "동⁠의⁠를 저⁠장⁠하⁠지 못⁠했⁠어⁠요⁠. 다⁠시 시⁠도⁠해 주⁠세⁠요⁠."
   expect sent meGoogleReconnect times == 0
   clock settle
   pass source connectionConsent
@@ -237,7 +237,7 @@ test "a version 400 shows the update text and turns the agree button off"
   clock data
   tap "consent-agree"
   clock data
-  expect text "consent-error" == "이 연결을 쓰려면 동의가 필요해요. 앱을 최신 버전으로 업데이트해 주세요."
+  expect text "consent-error" == "이 연⁠결⁠을 쓰⁠려⁠면 동⁠의⁠가 필⁠요⁠해⁠요⁠. 앱⁠을 최⁠신 버⁠전⁠으⁠로 업⁠데⁠이⁠트⁠해 주⁠세⁠요⁠."
   expect disabled "consent-agree"
   expect sent meGoogleReconnect times == 0
 
@@ -318,7 +318,7 @@ test "a retry sync 403 with the current version opens the agreement"
   clock data
   tap "connection-google-row"
   clock settle
-  expect text "connection-google-sheet-import-failed" == "일정을 가져오지 못했어요"
+  expect text "connection-google-sheet-import-failed" == "일⁠정⁠을 가⁠져⁠오⁠지 못⁠했⁠어⁠요"
   tap "connection-google-sync-again"
   clock data
   expect text "consent-title" == "Google 캘⁠린⁠더⁠를 연⁠결⁠할⁠까⁠요⁠?"
@@ -471,7 +471,7 @@ test "a failed Notion consent PUT stays on the screen"
   clock data
   tap "consent-agree"
   clock data
-  expect text "consent-error" == "동의를 저장하지 못했어요. 다시 시도해 주세요."
+  expect text "consent-error" == "동⁠의⁠를 저⁠장⁠하⁠지 못⁠했⁠어⁠요⁠. 다⁠시 시⁠도⁠해 주⁠세⁠요⁠."
   expect sent notionConnect times == 0
 
 test "a second Notion consent tap sends one consent and one OAuth"
@@ -507,7 +507,7 @@ test "a Notion version 400 turns the agree button off"
   clock data
   tap "consent-agree"
   clock data
-  expect text "consent-error" == "이 연결을 쓰려면 동의가 필요해요. 앱을 최신 버전으로 업데이트해 주세요."
+  expect text "consent-error" == "이 연⁠결⁠을 쓰⁠려⁠면 동⁠의⁠가 필⁠요⁠해⁠요⁠. 앱⁠을 최⁠신 버⁠전⁠으⁠로 업⁠데⁠이⁠트⁠해 주⁠세⁠요⁠."
   expect disabled "consent-agree"
   expect sent notionConnect times == 0
 

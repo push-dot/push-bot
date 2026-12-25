@@ -23,7 +23,7 @@ test "a PRO person sees a pure empty Code tab with its add button"
   expect layout "title-code" x <= 60
   expect tree has "title-code-heading"
   expect text "connect-code" == "연결"
-  expect text "new-code-session" == "새 세션"
+  expect text "new-code-session" == "새 세⁠션"
   expect layout "new-code-session" x == layout "home-search-field" x
   expect layout "new-code-session" width == layout "home-search-field" width
   expect layout "new-code-session" height == layout "home-search-field" height
@@ -280,7 +280,7 @@ test "the Code home lists sessions and opens one"
   tap "tab-code"
   clock data
   expect text "code-session-row-s1-title" == "이력서 고치기"
-  expect text "code-session-row-s1-status" == "진행 중"
+  expect text "code-session-row-s1-status" == "진⁠행 중"
   expect tree missing "code-empty"
   tap "code-session-row-s1"
   clock data
@@ -319,7 +319,7 @@ test "an unknown Code session status says it is unknown"
   answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "staging_check"}]}
   tap "tab-code"
   clock data
-  expect text "code-session-row-s1-status" == "알 수 없음"
+  expect text "code-session-row-s1-status" == "알 수 없⁠음"
 
 test "an idle Code session says it is waiting"
   locale "ko-KR"
@@ -327,7 +327,7 @@ test "an idle Code session says it is waiting"
   answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
   tap "tab-code"
   clock data
-  expect text "code-session-row-s1-status" == "대기 중"
+  expect text "code-session-row-s1-status" == "대⁠기 중"
 
 test "Code session rows show the four run outcomes"
   locale "ko-KR"
@@ -335,11 +335,11 @@ test "Code session rows show the four run outcomes"
   answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "끝남", "status": "succeeded"}, {"id": "s2", "title": "기다림", "status": "interrupted"}, {"id": "s3", "title": "취소", "status": "cancelled"}, {"id": "s4", "title": "실패", "status": "failed"}, {"id": "s5", "title": "새 작업", "status": "idle"}]}
   tap "tab-code"
   clock data
-  expect text "code-session-row-s1-status" == "완료"
-  expect text "code-session-row-s2-status" == "입력 대기"
-  expect text "code-session-row-s3-status" == "취소됨"
-  expect text "code-session-row-s4-status" == "실패"
-  expect text "code-session-row-s5-status" == "대기 중"
+  expect text "code-session-row-s1-status" == "완⁠료"
+  expect text "code-session-row-s2-status" == "입⁠력 대⁠기"
+  expect text "code-session-row-s3-status" == "취⁠소⁠됨"
+  expect text "code-session-row-s4-status" == "실⁠패"
+  expect text "code-session-row-s5-status" == "대⁠기 중"
 
 test "a Code session with no messages shows an empty state"
   locale "ko-KR"
@@ -908,7 +908,7 @@ test "a model the plan cannot use shows a short error and returns to the plan de
   type "composer" "안녕"
   tap "composer-send"
   clock data
-  expect text "code-session-error" == "지금 플랜에서는 쓸 수 없는 모델이에요."
+  expect text "code-session-error" == "지⁠금 플⁠랜⁠에⁠서⁠는 쓸 수 없⁠는 모⁠델⁠이⁠에⁠요⁠."
   tap "composer-preview"
   clock settle
   expect text "composer-model" == "Sonnet"
@@ -939,7 +939,7 @@ test "a model validation error shows the same message and does not retry"
   tap "composer-send"
   clock data
   clock +5000
-  expect text "code-session-error" == "지금 플랜에서는 쓸 수 없는 모델이에요."
+  expect text "code-session-error" == "지⁠금 플⁠랜⁠에⁠서⁠는 쓸 수 없⁠는 모⁠델⁠이⁠에⁠요⁠."
   tap "composer-preview"
   clock settle
   expect text "composer-model" == "Sonnet"
@@ -970,7 +970,7 @@ test "the Code @ menu explains a missing GitHub connection"
   tap "composer-mention"
   clock data
   expect tree has "code-mention-list"
-  expect text "code-mention-empty" == "GitHub를 연결하면 파일을 고를 수 있어요."
+  expect text "code-mention-empty" == "GitHub⁠를 연⁠결⁠하⁠면 파⁠일⁠을 고⁠를 수 있⁠어⁠요⁠."
   expect tree missing "code-mention-file-title"
 
 test "the Code @ menu says when the session has no files"
@@ -982,7 +982,7 @@ test "the Code @ menu says when the session has no files"
   tap "composer-mention"
   clock data
   expect tree has "code-mention-list"
-  expect text "code-mention-empty" == "이 세션에 연결된 파일이 없어요."
+  expect text "code-mention-empty" == "이 세⁠션⁠에 연⁠결⁠된 파⁠일⁠이 없⁠어⁠요⁠."
   expect tree missing "code-mention-file-title"
 
 test "a session shows its pending publish card and opens the full diff"
@@ -994,10 +994,10 @@ test "a session shows its pending publish card and opens the full diff"
   clock data
   clock settle
   expect tree has "publish-card"
-  expect text "publish-title" == "로그인 문구 다듬기"
+  expect text "publish-title" == "로⁠그⁠인 문⁠구 다⁠듬⁠기"
   expect text "publish-summary" == "버튼과 오류 문구를 다듬었어요."
   expect text "publish-file-src/a.rs" == "src/a.rs"
-  expect text "publish-totals" == "파일 2개 · +6 -1"
+  expect text "publish-totals" == "파⁠일 2⁠개 · +6 -1"
   expect layout "publish-files" height <= 60
   expect tree missing "publish-files-open"
   expect tree has "publish-approve"
@@ -1084,7 +1084,7 @@ test "a publish_pending stream event loads the publish card"
   expect tree has "composer-send"
   expect tree missing "composer-stop"
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/publish" method GET times == 2
-  expect text "publish-title" == "스트림에서 온 변경"
+  expect text "publish-title" == "스⁠트⁠림⁠에⁠서 온 변⁠경"
 
 test "approve posts with an Idempotency-Key and shows the PR"
   locale "ko-KR"
@@ -1099,7 +1099,7 @@ test "approve posts with an Idempotency-Key and shows the PR"
   clock data
   clock settle
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/publish/approve" method POST has header "Idempotency-Key"
-  expect text "publish-published-as" == "내 GitHub 계정으로 올렸어요"
+  expect text "publish-published-as" == "내 GitHub 계⁠정⁠으⁠로 올⁠렸⁠어⁠요"
   expect tree has "publish-pr"
   expect tree missing "publish-approve"
 
@@ -1119,7 +1119,7 @@ test "discard asks for confirmation and shows the discarded note"
   clock data
   clock settle
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/publish/discard" method POST has header "Idempotency-Key"
-  expect text "publish-discarded" == "변경을 올리지 않고 버렸어요."
+  expect text "publish-discarded" == "변⁠경⁠을 올⁠리⁠지 않⁠고 버⁠렸⁠어⁠요⁠."
   expect tree missing "publish-approve"
   expect tree missing "publish-discard"
 
@@ -1136,7 +1136,7 @@ test "a PUBLISH_NOT_PENDING approve re-reads the publish state"
   tap "publish-approve"
   clock data
   clock settle
-  expect text "publish-published-as" == "Push 앱으로 올렸어요"
+  expect text "publish-published-as" == "Push 앱⁠으⁠로 올⁠렸⁠어⁠요"
   expect tree has "publish-pr"
   expect tree missing "publish-approve"
 
@@ -1151,7 +1151,7 @@ test "a GITHUB_NOT_CONNECTED approve points to the Code home connect button"
   tap "publish-approve"
   clock data
   clock settle
-  expect text "publish-error" == "GitHub를 연결해야 올릴 수 있어요. Code 홈 위쪽 연결 버튼에서 연결해 주세요."
+  expect text "publish-error" == "GitHub⁠를 연⁠결⁠해⁠야 올⁠릴 수 있⁠어⁠요⁠. Code 홈 위⁠쪽 연⁠결 버⁠튼⁠에⁠서 연⁠결⁠해 주⁠세⁠요⁠."
   expect tree has "publish-approve"
 
 test "a GITHUB_PUSH_FAILED approve shows the failure and allows retry"
@@ -1166,7 +1166,7 @@ test "a GITHUB_PUSH_FAILED approve shows the failure and allows retry"
   tap "publish-approve"
   clock data
   clock settle
-  expect text "publish-failed-error" == "GitHub에 올리지 못했어요. 다시 올려 주세요."
+  expect text "publish-failed-error" == "GitHub⁠에 올⁠리⁠지 못⁠했⁠어⁠요⁠. 다⁠시 올⁠려 주⁠세⁠요⁠."
   expect tree has "publish-retry"
   expect tree missing "publish-approve"
 
@@ -1181,7 +1181,7 @@ test "a network failure keeps the pending card and shows a short error"
   tap "publish-approve"
   clock data
   clock settle
-  expect text "publish-error" == "인터넷 연결을 확인하고 다시 해 주세요."
+  expect text "publish-error" == "인⁠터⁠넷 연⁠결⁠을 확⁠인⁠하⁠고 다⁠시 해 주⁠세⁠요⁠."
   expect tree has "publish-approve"
 
 test "a truncated diff says it is cut"
@@ -1196,7 +1196,7 @@ test "a truncated diff says it is cut"
   clock settle
   clock data
   expect tree has "publish-diff-sheet"
-  expect text "publish-diff-truncated" == "diff가 길어서 일부만 보여요."
+  expect text "publish-diff-truncated" == "diff⁠가 길⁠어⁠서 일⁠부⁠만 보⁠여⁠요⁠."
   expect text "publish-diff-line-0-text" == "diff --git a/src/a.rs b/src/a.rs"
 
 test "a FAILED publish shows Korean even when the server message is English"
@@ -1208,7 +1208,7 @@ test "a FAILED publish shows Korean even when the server message is English"
   clock data
   clock settle
   expect tree has "publish-card"
-  expect text "publish-failed-error" == "GitHub에 올리지 못했어요. 다시 올려 주세요."
+  expect text "publish-failed-error" == "GitHub⁠에 올⁠리⁠지 못⁠했⁠어⁠요⁠. 다⁠시 올⁠려 주⁠세⁠요⁠."
   expect tree has "publish-retry"
 
 test "an action_pending stream event loads pending action cards"
@@ -1540,7 +1540,7 @@ test "an attachment send error keeps the draft and marks its chip"
   type "composer" "보내기"
   tap "composer-send"
   clock data
-  expect text "code-session-error" == "보낼 수 없는 파일이 있어요. 표시된 파일을 빼고 다시 올려 주세요."
+  expect text "code-session-error" == "보⁠낼 수 없⁠는 파⁠일⁠이 있⁠어⁠요⁠. 표⁠시⁠된 파⁠일⁠을 빼⁠고 다⁠시 올⁠려 주⁠세⁠요⁠."
   expect text "code-staged-error-hello.txt" == "hello.txt: 보⁠낼 수 없⁠는 파⁠일⁠이 있⁠어⁠요⁠. 표⁠시⁠된 파⁠일⁠을 빼⁠고 다⁠시 올⁠려 주⁠세⁠요⁠."
   expect text "composer" == "보내기"
   expect tree has "code-staged-hello.txt"
@@ -1562,7 +1562,7 @@ test "an attachment already used by another message keeps the draft"
   type "composer" "보내기"
   tap "composer-send"
   clock data
-  expect text "code-session-error" == "이미 다른 메시지에 쓴 파일이에요. 파일을 다시 올려 주세요."
+  expect text "code-session-error" == "이⁠미 다⁠른 메⁠시⁠지⁠에 쓴 파⁠일⁠이⁠에⁠요⁠. 파⁠일⁠을 다⁠시 올⁠려 주⁠세⁠요⁠."
   expect text "code-staged-error-hello.txt" == "hello.txt: 이⁠미 다⁠른 메⁠시⁠지⁠에 쓴 파⁠일⁠이⁠에⁠요⁠. 파⁠일⁠을 다⁠시 올⁠려 주⁠세⁠요⁠."
   expect text "composer" == "보내기"
 
@@ -1583,7 +1583,7 @@ test "an oversized send keeps the draft and chips"
   type "composer" "보내기"
   tap "composer-send"
   clock data
-  expect text "code-session-error" == "한 번에 25MB까지 보낼 수 있어요. 파일을 줄여서 다시 보내 주세요."
+  expect text "code-session-error" == "한 번⁠에 25MB⁠까⁠지 보⁠낼 수 있⁠어⁠요⁠. 파⁠일⁠을 줄⁠여⁠서 다⁠시 보⁠내 주⁠세⁠요⁠."
   expect text "composer" == "보내기"
   expect tree has "code-staged-hello.txt"
 
@@ -1782,7 +1782,7 @@ test "a NEEDS_PERSON run error shows the server message and no retry"
   type "composer" "해 줘"
   tap "composer-send"
   clock data
-  expect text "code-session-error" == "지금은 작업을 시작할 수 없어요. 저희가 고치고 있어요."
+  expect text "code-session-error" == "지⁠금⁠은 작⁠업⁠을 시⁠작⁠할 수 없⁠어⁠요⁠. 저⁠희⁠가 고⁠치⁠고 있⁠어⁠요⁠."
   expect tree missing "code-session-retry"
 
 test "the Code tab and its empty state use the English catalog on an English device"
@@ -1900,7 +1900,7 @@ test "a deleted Code session opened by an old link says it was deleted"
   at "/code/s1"
   clock data
   expect tree has "code-session-deleted"
-  expect text "code-session-deleted-text" == "지운 세션이에요"
+  expect text "code-session-deleted-text" == "지⁠운 세⁠션⁠이⁠에⁠요"
   expect tree has "code-session-back"
   expect tree missing "code-session-error"
   expect tree missing "code-session-loading"
@@ -2167,7 +2167,7 @@ test "a delete failure after leaving the list shows its error on return"
   tap "tab-code"
   clock data
   clock settle
-  expect text "code-sessions-action-error" == "세션을 지우지 못했어요. 잠시 뒤에 다시 해 주세요."
+  expect text "code-sessions-action-error" == "세⁠션⁠을 지⁠우⁠지 못⁠했⁠어⁠요⁠. 잠⁠시 뒤⁠에 다⁠시 해 주⁠세⁠요⁠."
   expect tree has "code-session-row-s1"
   tap "tab-my"
   clock +300
@@ -2260,7 +2260,7 @@ test "a Code session delete that is already gone succeeds, and a server error ke
   tap "code-session-delete-confirm"
   clock data
   clock settle
-  expect text "code-sessions-action-error" == "세션을 지우지 못했어요. 잠시 뒤에 다시 해 주세요."
+  expect text "code-sessions-action-error" == "세⁠션⁠을 지⁠우⁠지 못⁠했⁠어⁠요⁠. 잠⁠시 뒤⁠에 다⁠시 해 주⁠세⁠요⁠."
   expect tree has "code-session-row-s2"
 
 test "the delete error stands above the new session button at 320 by 568"
@@ -2277,7 +2277,7 @@ test "the delete error stands above the new session button at 320 by 568"
   tap "code-session-delete-confirm"
   clock data
   clock settle
-  expect text "code-sessions-action-error" == "세션을 지우지 못했어요. 잠시 뒤에 다시 해 주세요."
+  expect text "code-sessions-action-error" == "세⁠션⁠을 지⁠우⁠지 못⁠했⁠어⁠요⁠. 잠⁠시 뒤⁠에 다⁠시 해 주⁠세⁠요⁠."
   expect layout "code-sessions-action-error" top >= 0
   expect layout "code-sessions-action-error" bottom <= layout "new-code-session" top
   expect layout "new-code-session" bottom <= 568
@@ -2334,7 +2334,7 @@ test "the delete error stands above the new session button at 440 by 956 at the 
   tap "code-session-delete-confirm"
   clock data
   clock settle
-  expect text "code-sessions-action-error" == "세션을 지우지 못했어요. 잠시 뒤에 다시 해 주세요."
+  expect text "code-sessions-action-error" == "세⁠션⁠을 지⁠우⁠지 못⁠했⁠어⁠요⁠. 잠⁠시 뒤⁠에 다⁠시 해 주⁠세⁠요⁠."
   expect layout "code-sessions-action-error" top >= 0
   expect layout "code-sessions-action-error" bottom <= layout "new-code-session" top
   expect layout "new-code-session" bottom <= 956
@@ -2484,7 +2484,7 @@ test "closing the delete sheet before a failure shows the error and keeps the ro
   back
   clock data
   clock settle
-  expect text "code-sessions-action-error" == "세션을 지우지 못했어요. 잠시 뒤에 다시 해 주세요."
+  expect text "code-sessions-action-error" == "세⁠션⁠을 지⁠우⁠지 못⁠했⁠어⁠요⁠. 잠⁠시 뒤⁠에 다⁠시 해 주⁠세⁠요⁠."
   expect tree has "code-session-row-s1"
 
 test "the session list is covered from the new session button to the screen bottom"
@@ -2626,13 +2626,13 @@ test "the Code list reads again when it becomes active"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "running", "messages": [], "events": []}}
   tap "tab-code"
   clock data
-  expect text "code-session-row-s1-status" == "진행 중"
+  expect text "code-session-row-s1-status" == "진⁠행 중"
   tap "code-session-row-s1"
   clock data
   answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "completed"}]}
   back
   clock data
-  expect text "code-session-row-s1-status" == "완료"
+  expect text "code-session-row-s1-status" == "완⁠료"
 
 test "the Code list reads again when the app comes to the foreground"
   locale "ko-KR"
@@ -2641,14 +2641,14 @@ test "the Code list reads again when the app comes to the foreground"
   tap "tab-code"
   clock data
   clock settle
-  expect text "code-session-row-s1-status" == "진행 중"
+  expect text "code-session-row-s1-status" == "진⁠행 중"
   prefer visibility-state hidden
   clock +1
   answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "completed"}]}
   prefer visibility-state visible
   clock +1
   clock data
-  expect text "code-session-row-s1-status" == "완료"
+  expect text "code-session-row-s1-status" == "완⁠료"
 
 test "a failed Code list reload keeps the rows"
   locale "ko-KR"
@@ -3149,7 +3149,7 @@ test "a stop on its way says so and is sent once"
   expect tree has "composer-stop"
   tap "composer-stop"
   clock +1000
-  expect text "code-status" == "중지하는 중"
+  expect text "code-status" == "중⁠지⁠하⁠는 중"
   tap "composer-stop"
   clock +2000
   clock data
@@ -3180,7 +3180,7 @@ test "a refused stop brings the button back with the error"
   expect tree has "composer-stop"
   tap "composer-stop"
   clock +1000
-  expect text "code-status" == "중지하는 중"
+  expect text "code-status" == "중⁠지⁠하⁠는 중"
   tap "composer-stop"
   clock +2000
   clock data
@@ -3204,10 +3204,10 @@ test "a new session says it is working from the send until the first text"
   type "composer" "안녕"
   tap "composer-send"
   clock +500
-  expect text "code-status" == "생각 중"
+  expect text "code-status" == "생⁠각 중"
   clock +2000
   clock data
-  expect text "code-status" == "생각 중"
+  expect text "code-status" == "생⁠각 중"
   clock +1000
   clock data
   expect text "code-live" == "네"
@@ -3437,7 +3437,7 @@ test "a send the server refuses because Code is off shows one line and keeps the
   type "composer" "안녕"
   tap "composer-send"
   clock data
-  expect text "code-session-error" == "지금은 Code를 쓸 수 없어요."
+  expect text "code-session-error" == "지⁠금⁠은 Code⁠를 쓸 수 없⁠어⁠요⁠."
   expect text "composer" == "안녕"
 
 test "no step text of the server shows after a stop: status"
@@ -3459,7 +3459,7 @@ test "no step text of the server shows after a stop: status"
   clock +500
   clock data
   expect tree missing "code-status"
-  expect text "code-stopped" == "중지했어요"
+  expect text "code-stopped" == "중⁠지⁠했⁠어⁠요"
 
 test "no step text of the server shows after a stop: tool"
   locale "ko-KR"
@@ -3480,7 +3480,7 @@ test "no step text of the server shows after a stop: tool"
   clock +500
   clock data
   expect tree missing "code-status"
-  expect text "code-stopped" == "중지했어요"
+  expect text "code-stopped" == "중⁠지⁠했⁠어⁠요"
 
 test "a refused stop goes on as before"
   locale "ko-KR"
@@ -3518,7 +3518,7 @@ test "a stop before any answer says so"
   clock data
   clock +500
   clock data
-  expect text "code-stopped" == "중지했어요"
+  expect text "code-stopped" == "중⁠지⁠했⁠어⁠요"
 
 test "a stop in the middle of an answer keeps it and says so"
   locale "ko-KR"
@@ -3538,7 +3538,7 @@ test "a stop in the middle of an answer keeps it and says so"
   clock +500
   clock data
   expect text "code-line-live-2" == "abc"
-  expect text "code-stopped" == "중지했어요"
+  expect text "code-stopped" == "중⁠지⁠했⁠어⁠요"
 
 test "the next message takes the stop line away"
   locale "ko-KR"
@@ -3557,7 +3557,7 @@ test "the next message takes the stop line away"
   clock data
   clock +500
   clock data
-  expect text "code-stopped" == "중지했어요"
+  expect text "code-stopped" == "중⁠지⁠했⁠어⁠요"
   type "composer" "다시"
   tap "composer-send"
   clock data
@@ -3569,7 +3569,7 @@ test "a stopped session still says so when opened again"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "t", "status": "idle", "outcome": "cancelled", "messages": [], "events": []}}
   at "/code/s1"
   clock data
-  expect text "code-stopped" == "중지했어요"
+  expect text "code-stopped" == "중⁠지⁠했⁠어⁠요"
   expect tree missing "code-status"
 
 test "a stop before the new session exists says it is stopping until the run ends"
@@ -3585,11 +3585,11 @@ test "a stop before the new session exists says it is stopping until the run end
   clock settle
   tap "composer-stop"
   clock +500
-  expect text "code-status" == "중지하는 중"
+  expect text "code-status" == "중⁠지⁠하⁠는 중"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "t", "status": "idle", "outcome": "cancelled", "messages": [{"id": "m1", "role": "user", "body": "q"}], "events": [{"seq": 1, "kind": "cancelled", "payload": {"type": "cancelled", "reason": "client", "seq": 3, "at": "2026-12-13T00:00:03Z"}}]}}
   release fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST
   clock data
   clock +500
   clock data
   expect tree missing "code-status"
-  expect text "code-stopped" == "중지했어요"
+  expect text "code-stopped" == "중⁠지⁠했⁠어⁠요"

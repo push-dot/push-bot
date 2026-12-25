@@ -1,3 +1,4 @@
+use keepWords from "../../../shared/components/text.contract"
 use ConsentBody, ConsentSection from "../../../shared/components/consent_body.contract"
 use OffLine from "../../../shared/components/off_line.contract"
 use TermsUpdateLink from "../../auth/index.contract"
@@ -116,11 +117,11 @@ component ConnectionConsentScreen
           column padding="8px 24px 24px" gap=20 display="flex" flex-direction="column"
             ConsentBody(title=copy.title, sections=consentSections(copy), note=copy.note)
             button press=openPrivacy testId="consent-privacy" min-height=44 padding="8px 0" align-self="flex-start"
-              text t("connections.consent.privacy") class=b2 color="push.acText"
+              text keepWords(t("connections.consent.privacy")) class=b2 color="push.acText" overflow-wrap="anywhere"
         column padding="12px 20px 20px" gap=8 display="flex" flex-direction="column" background-color="push.bg"
           if errorText != ""
-            text errorText class=c1 color="push.red" testId="consent-error"
+            text keepWords(errorText) class=c1 color="push.red" testId="consent-error" overflow-wrap="anywhere"
           button press=agree disabled=pending(agreed) or versionBlocked testId="consent-agree" display="flex" align-items="center" justify-content="center" min-height=52 class=radiusCard background-color="push.ac" opacity=(pending(agreed) or versionBlocked ? 0.4 : 1)
-            text t("connections.consent.agree") class=b1 font-weight=700 color="push.onFill"
+            text keepWords(t("connections.consent.agree")) class=b1 font-weight=700 color="push.onFill" overflow-wrap="anywhere"
           button press=back testId="consent-not-now" display="flex" align-items="center" justify-content="center" min-height=48 class=radiusCard background-color="push.fill"
-            text t("connections.consent.notNow") class=b1 font-weight=700 color="push.t1"
+            text keepWords(t("connections.consent.notNow")) class=b1 font-weight=700 color="push.t1" overflow-wrap="anywhere"

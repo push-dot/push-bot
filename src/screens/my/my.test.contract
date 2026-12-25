@@ -87,8 +87,8 @@ test "usage shows the percent, the bar and the per-Bot split"
   clock data
   expect text "title-my-usage" == "사용량"
   expect text "usage-percent" == "42%"
-  expect text "usage-amount" == "630 / 1,500 크레딧"
-  expect text "usage-bot-0" == "이력서 Bot200 크레딧 · 30%"
+  expect text "usage-amount" == "630 / 1,500 크⁠레⁠딧"
+  expect text "usage-bot-0" == "이력서 Bot200 크⁠레⁠딧 · 30%"
   expect text "usage-refill" == "12⁠월 5⁠일⁠에 다⁠시 채⁠워⁠져⁠요⁠."
 
 test "usage shows purchased top-up credits"
@@ -110,9 +110,9 @@ test "usage: an amount below one credit fits 320 at the largest text size"
   tap "my-usage"
   clock settle
   clock data
-  expect text "usage-amount" == "1크레딧 미만 / 1,500 크레딧"
+  expect text "usage-amount" == "1⁠크⁠레⁠딧 미⁠만 / 1,500 크⁠레⁠딧"
   expect text "usage-topup" == "구⁠매⁠한 크⁠레⁠딧 1 미⁠만"
-  expect text "usage-bot-0" == "이력서 Bot1크레딧 미만 · 0%"
+  expect text "usage-bot-0" == "이력서 Bot1⁠크⁠레⁠딧 미⁠만 · 0%"
   scroll "usage-amount"
   expect layout "usage-amount" left >= layout "root" left
   expect layout "usage-amount" right <= layout "root" right
@@ -164,7 +164,7 @@ test "usage: zero spent still shows 0 and the full allowance"
   clock settle
   clock data
   expect text "usage-percent" == "0%"
-  expect text "usage-amount" == "0 / 1,500 크레딧"
+  expect text "usage-amount" == "0 / 1,500 크⁠레⁠딧"
   expect tree missing "usage-bot-0"
 
 test "usage: period buckets and per-model totals come from the summary"
@@ -176,8 +176,8 @@ test "usage: period buckets and per-model totals come from the summary"
   clock data
   expect text "usage-bucket-0" == "2026.071,000 크레딧"
   expect text "usage-bucket-1" == "2026.08500 크레딧"
-  expect text "usage-model-0" == "gpt-5입력 1,000 · 출력 2,000900 크레딧"
-  expect text "usage-model-1" == "claude-opus-5-5입력 300 · 출력 400600 크레딧"
+  expect text "usage-model-0" == "gpt-5입⁠력 1,000 · 출⁠력 2,000900 크레딧"
+  expect text "usage-model-1" == "claude-opus-5-5입⁠력 300 · 출⁠력 400600 크레딧"
 
 test "usage: an empty period says so"
   answer source meUsage with {"hasUsage": false, "buckets": [], "models": []}
@@ -2870,8 +2870,8 @@ test "usage: family names show as given"
   tap "my-usage"
   clock settle
   clock data
-  expect text "usage-model-0" == "DeepSeek입력 4 · 출력 61 크레딧"
-  expect text "usage-model-1" == "gpt-5입력 5 · 출력 61크레딧 미만"
+  expect text "usage-model-0" == "DeepSeek입⁠력 4 · 출⁠력 61 크레딧"
+  expect text "usage-model-1" == "gpt-5입⁠력 5 · 출⁠력 61크레딧 미만"
 
 test "usage does not show a new header over old lists"
   locale "ko-KR"
@@ -2882,12 +2882,12 @@ test "usage does not show a new header over old lists"
   tap "my-usage"
   clock settle
   clock data
-  expect text "usage-amount" == "287 / 1,500 크레딧"
+  expect text "usage-amount" == "287 / 1,500 크⁠레⁠딧"
   expect text "usage-bucket-0-total" == "287 크레딧"
   answer source meBilling with {"loaded": true, "plan": "PRO", "hasUsage": true, "percent": 20, "percentText": "20%", "amountText": "325 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "", "topupText": "", "open": true, "bots": [], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
   clock settle
   clock data
-  expect text "usage-amount" == "287 / 1,500 크레딧"
+  expect text "usage-amount" == "287 / 1,500 크⁠레⁠딧"
   expect text "usage-bucket-0-total" == "287 크레딧"
   answer source meUsage with {"hasUsage": true, "buckets": [{"label": "2026.12", "totalText": "325 크레딧"}], "models": []}
   back
@@ -2895,7 +2895,7 @@ test "usage does not show a new header over old lists"
   tap "my-usage"
   clock settle
   clock data
-  expect text "usage-amount" == "325 / 1,500 크레딧"
+  expect text "usage-amount" == "325 / 1,500 크⁠레⁠딧"
   expect text "usage-bucket-0-total" == "325 크레딧"
 
 test "usage takes a credit purchase over in one step"
@@ -2911,18 +2911,18 @@ test "usage takes a credit purchase over in one step"
   tap "my-usage"
   clock settle
   clock data
-  expect text "usage-amount" == "287 / 1,500 크레딧"
+  expect text "usage-amount" == "287 / 1,500 크⁠레⁠딧"
   expect text "usage-bucket-0-total" == "287 크레딧"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "PRO", "monthlyMicroCredits": 9000000, "spentMicroCredits": 1950000, "paymentsEnabled": true, "source": null, "sourceBundleId": null}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/ai/usage/summary" with 200 {"data": {"buckets": [{"start": "2026-12-01T00:00:00Z", "models": [], "settledMicroCredits": 1950000, "writeOffMicroCredits": 0, "totalMicroCredits": 1950000}]}} after 3000
   tap "usage-credits"
   clock +500
-  expect text "usage-amount" == "287 / 1,500 크레딧"
+  expect text "usage-amount" == "287 / 1,500 크⁠레⁠딧"
   expect text "usage-bucket-0-total" == "287 크레딧"
   clock +3000
   clock settle
   clock data
-  expect text "usage-amount" == "325 / 1,500 크레딧"
+  expect text "usage-amount" == "325 / 1,500 크⁠레⁠딧"
   expect text "usage-bucket-0-total" == "325 크레딧"
 
 test "usage keeps the old numbers when one of the three fails and retries all"
@@ -2938,7 +2938,7 @@ test "usage keeps the old numbers when one of the three fails and retries all"
   tap "my-usage"
   clock settle
   clock data
-  expect text "usage-amount" == "287 / 1,500 크레딧"
+  expect text "usage-amount" == "287 / 1,500 크⁠레⁠딧"
   expect text "usage-bucket-0-total" == "287 크레딧"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "PRO", "monthlyMicroCredits": 9000000, "spentMicroCredits": 1950000, "paymentsEnabled": true, "source": null, "sourceBundleId": null}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/ai/usage/summary" with 200 {"data": {"buckets": [{"start": "2026-12-01T00:00:00Z", "models": [], "settledMicroCredits": 1950000, "writeOffMicroCredits": 0, "totalMicroCredits": 1950000}]}}
@@ -2946,7 +2946,7 @@ test "usage keeps the old numbers when one of the three fails and retries all"
   tap "usage-credits"
   clock settle
   clock data
-  expect text "usage-amount" == "287 / 1,500 크레딧"
+  expect text "usage-amount" == "287 / 1,500 크⁠레⁠딧"
   expect text "usage-bucket-0-total" == "287 크레딧"
   expect tree has "usage-period-failed"
   pass fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/ai/usage/summary"
@@ -2954,7 +2954,7 @@ test "usage keeps the old numbers when one of the three fails and retries all"
   tap "usage-period-retry"
   clock settle
   clock data
-  expect text "usage-amount" == "325 / 1,500 크레딧"
+  expect text "usage-amount" == "325 / 1,500 크⁠레⁠딧"
   expect text "usage-bucket-0-total" == "325 크레딧"
   expect tree missing "usage-period-failed"
 
@@ -2971,18 +2971,18 @@ test "usage: a period chosen while the three are out does not move the header al
   tap "my-usage"
   clock settle
   clock data
-  expect text "usage-amount" == "287 / 1,500 크레딧"
+  expect text "usage-amount" == "287 / 1,500 크⁠레⁠딧"
   expect text "usage-bucket-0-total" == "287 크레딧"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "PRO", "monthlyMicroCredits": 9000000, "spentMicroCredits": 1950000, "paymentsEnabled": true, "source": null, "sourceBundleId": null}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/ai/usage/summary" with 200 {"data": {"buckets": [{"start": "2026-12-01T00:00:00Z", "models": [], "settledMicroCredits": 1950000, "writeOffMicroCredits": 0, "totalMicroCredits": 1950000}]}} after 3000
   tap "usage-credits"
   clock +500
   tap "usage-period-day"
-  expect text "usage-amount" == "287 / 1,500 크레딧"
+  expect text "usage-amount" == "287 / 1,500 크⁠레⁠딧"
   clock +4000
   clock settle
   clock data
-  expect text "usage-amount" == "325 / 1,500 크레딧"
+  expect text "usage-amount" == "325 / 1,500 크⁠레⁠딧"
   expect text "usage-bucket-0-total" == "325 크레딧"
 
 test "usage names the browser row and gives it no token line (ko)"
@@ -2996,7 +2996,7 @@ test "usage names the browser row and gives it no token line (ko)"
   tap "my-usage"
   clock settle
   clock data
-  expect text "usage-model-1-name" == "브라우저"
+  expect text "usage-model-1-name" == "브⁠라⁠우⁠저"
   expect text "usage-model-1-credits" == "100 크레딧"
   expect tree missing "usage-model-1-tokens"
 

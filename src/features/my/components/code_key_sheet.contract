@@ -135,12 +135,12 @@ component MyCodeKeyScreen
               column gap=20 display="flex" flex-direction="column"
                 ConsentBody(title=codeConsentTitle(company), sections=codeConsentSections(company), note="")
                 button press=openPrivacy testId="code-key-privacy" min-height=44 padding="8px 0" align-self="flex-start"
-                  text t("connections.consent.privacy") class=b2 color="push.acText"
+                  text keepWords(t("connections.consent.privacy")) class=b2 color="push.acText" overflow-wrap="anywhere"
             else if failed(keys)
               column align-items="center" gap=12 padding="24px" display="flex" flex-direction="column" testId="code-key-failed"
-                text t("common.loadFailed") class=b1 color="push.t2" text-align="center"
+                text keepWords(t("common.loadFailed")) class=b1 color="push.t2" text-align="center" overflow-wrap="anywhere"
                 button press=retryKeys appearance="none" min-height=44 padding="0 16px" border-radius=22 background-color="push.fill" testId="code-key-retry-load"
-                  text t("common.retry") class=c1 font-weight=700 color="push.t1"
+                  text keepWords(t("common.retry")) class=c1 font-weight=700 color="push.t1" overflow-wrap="anywhere"
             else if not current(keys)
               column align-items="center" padding="24px" display="flex" flex-direction="column" testId="code-key-loading"
                 progress aria-label=t("common.loading")
@@ -154,10 +154,10 @@ component MyCodeKeyScreen
         scroll flex=1 min-height=0
           column gap=8 padding-top=8 display="flex" flex-direction="column"
             SecureField(label=t("codeKeys.field"), value=key, edit=edit, submit=save, secure=true, autofill="off", numeric=false, focus=true, testId="code-key-input")
-            text keepWords(t("codeKeys.hidden")) class=c1 color="push.t3" padding="0 16px" testId="code-key-hidden"
+            text keepWords(t("codeKeys.hidden")) class=c1 color="push.t3" padding="0 16px" testId="code-key-hidden" overflow-wrap="anywhere"
         column gap=4 flex-shrink=0 display="flex" flex-direction="column" padding="0 8px"
-          text keepWords(t("codeKeys.cost", company=codeCompanyName(company))) class=c1 color="push.t2" testId="code-key-cost"
+          text keepWords(t("codeKeys.cost", company=codeCompanyName(company))) class=c1 color="push.t2" testId="code-key-cost" overflow-wrap="anywhere"
           if keys.credits != ""
-            text keepWords(keys.credits) class=c1 color="push.t2" testId="code-key-credits"
+            text keepWords(keys.credits) class=c1 color="push.t2" testId="code-key-credits" overflow-wrap="anywhere"
           if error != ""
-            text keepWords(error) class=c1 color="push.red" role="alert" testId="code-key-error"
+            text keepWords(error) class=c1 color="push.red" role="alert" testId="code-key-error" overflow-wrap="anywhere"
