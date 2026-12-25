@@ -215,7 +215,7 @@ component QuickStartSheet
                 button press=setTask(n) role="radio" aria-checked=(n == task) testId=`qs-task-${n}` height=48 padding="0 18.5px" box-sizing="border-box" class=radiusPill background-color=(n == task ? "push.fill2" : "push.bg2") border=(n == task ? "1.5px solid push.t1" : "1.5px solid transparent")
                   text t class=b1 font-weight=600
           if q.docLabel != "" and q.layout == "pick"
-            button press=togglePickingDoc testId="qs-doc" aria-label=`${q.docLabel} ${docName}` display="flex" flex-direction="row" align-items="center" gap=12 padding="12px 16px" class=radiusCard background-color="push.bg2" text-align="left"
+            button press=togglePickingDoc aria-expanded=pickingDoc testId="qs-doc" aria-label=`${q.docLabel} ${docName}` display="flex" flex-direction="row" align-items="center" gap=12 padding="12px 16px" class=radiusCard background-color="push.bg2" text-align="left"
               column flex=1 min-width=0
                 text q.docLabel class=c2 font-weight=600 color="push.t3"
                 text docName class=b2 font-weight=700 white-space="nowrap" overflow="hidden" text-overflow="ellipsis" testId="qs-doc-name"

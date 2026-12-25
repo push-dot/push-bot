@@ -19,7 +19,9 @@ test "a document's previous versions list, compare with the latest, and restore"
   expect text "doc-title" == "기본 이력서"
   tap "doc-more"
   clock settle
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/documents/d1/versions" method GET with 200 {"data": [{"id": "v3", "number": 3, "changeNote": "세 번째", "createdAt": "2026-12-03T00:00:00Z"}, {"id": "v2", "number": 2, "changeNote": "", "createdAt": "2026-12-02T00:00:00Z"}, {"id": "v1", "number": 1, "changeNote": "첫 버전", "createdAt": "2026-12-01T00:00:00Z"}], "page": {"nextCursor": null, "hasMore": false}} after 200
   tap "doc-versions"
+  expect name "versions-loading" == "버전을 불러오는 중이에요"
   clock data
   clock settle
   expect text "versions-title" == "이전 버전"

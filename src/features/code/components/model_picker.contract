@@ -48,7 +48,7 @@ component CodeModelPicker
                     image "symbol:checkmark" color="push.t1" font-size=16 aria-hidden=true testId="cost-check"
             column height=1 background-color="push.line" margin="4px 12px"
         for m in offered key=m.name
-          button press=choose(m.name) appearance="none" testId=`model-option-${m.name}` display="flex" flex-direction="row" align-items="center" justify-content="flex-start" gap=12 min-height=52 padding="0 12px" border-radius=16 background-color=(m.name == current ? "push.fill" : "transparent")
+          button press=choose(m.name) appearance="none" aria-pressed=(m.name == current) testId=`model-option-${m.name}` display="flex" flex-direction="row" align-items="center" justify-content="flex-start" gap=12 min-height=52 padding="0 12px" border-radius=16 background-color=(m.name == current ? "push.fill" : "transparent")
             text m.name class=b1 font-weight=(m.name == current ? 700 : 400) color="push.t1" flex=1 text-align="left"
             if m.name == current
               image "symbol:checkmark" color="push.t1" font-size=16 aria-hidden=true testId=`model-check-${m.name}`

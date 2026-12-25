@@ -477,7 +477,7 @@ component DocViewer
               text t("materials.deleteAction")
       if toast != ""
         row position="absolute" left=16 right=16 bottom=88 padding="12px 16px" align-items="center" gap=12 background-color="push.toastBg" color="push.toastText" border-radius=12 animation=(media.prefersReducedMotion ? "none" : "toastIn 250ms cubic-bezier(0.23, 1, 0.32, 1)") -exact-exit-animation=(media.prefersReducedMotion ? "none" : "toastOut 200ms cubic-bezier(0.23, 1, 0.32, 1) both") swipe=clearToast swipe-flick="up" aria-live="polite" testId="toast"
-          text keepWords(toast) overflow-wrap="anywhere" class=c1 flex=1 min-width=0
+          text keepWords(toast) role="alert" aria-live="polite" overflow-wrap="anywhere" class=c1 flex=1 min-width=0
           if gone and removeError == "" and toast == t("materials.deleted")
             button press=undo testId="toast-undo"
               text t("materials.restore.confirm") class=c1 font-weight=700 color="push.acText"

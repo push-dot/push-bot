@@ -47,7 +47,7 @@ component DocVersions
           button press=retry testId="versions-retry" padding="8px 16px" background-color="push.fill" border-radius=20
             text t("common.retry") class=c1 font-weight=700
       else if not loaded
-        column flex=1 align-items="center" justify-content="center" role="progressbar" testId="versions-loading"
+        column flex=1 align-items="center" justify-content="center" role="progressbar" aria-label=t("materials.versions.loading") testId="versions-loading"
           progress aria-label=t("materials.versions.loading")
       else if list.rows.length == 0
         column flex=1 align-items="center" justify-content="center" padding="0 36px" testId="versions-empty"
@@ -85,7 +85,7 @@ component DocVersionCompare
           button press=retry testId="diff-retry" padding="8px 16px" background-color="push.fill" border-radius=20
             text t("common.retry") class=c1 font-weight=700
       else if not loaded
-        column flex=1 align-items="center" justify-content="center" role="progressbar" testId="diff-loading"
+        column flex=1 align-items="center" justify-content="center" role="progressbar" aria-label=t("materials.versions.loading") testId="diff-loading"
           progress aria-label=t("materials.versions.loading")
       else
         column flex=1 min-height=0

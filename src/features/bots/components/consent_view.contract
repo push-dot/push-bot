@@ -11,24 +11,24 @@ component TransferNoticeBody
     column padding="0 0 12px" gap=12
       if updated
         text keepWords(t("bot.consent.updated")) class=b2 color="push.t2" testId=`${prefix}consent-updated`
-      text keepWords(t("bot.consent.transferNotice")) class=h3 testId=`${prefix}consent-ai-transfer`
+      text keepWords(t("bot.consent.transferNotice")) role="heading" aria-level=3 class=h3 testId=`${prefix}consent-ai-transfer`
       text keepWords(t("bot.consent.country")) class=b2 color="push.t2" testId=`${prefix}consent-country` overflow-wrap="anywhere"
-      text keepWords(t("bot.consent.recipients")) class=h3 margin-top=8
+      text keepWords(t("bot.consent.recipients")) role="heading" aria-level=3 class=h3 margin-top=8
       text keepWords(t("bot.consent.recipientsBody")) class=b2 color="push.t2" testId=`${prefix}consent-recipients` overflow-wrap="anywhere"
-      text keepWords(t("bot.consent.dataItems")) class=h3 margin-top=8
+      text keepWords(t("bot.consent.dataItems")) role="heading" aria-level=3 class=h3 margin-top=8
       text keepWords(t("bot.consent.dataBody")) class=b2 color="push.t2" testId=`${prefix}consent-data` overflow-wrap="anywhere"
-      text keepWords(t("bot.consent.timing")) class=h3 margin-top=8
+      text keepWords(t("bot.consent.timing")) role="heading" aria-level=3 class=h3 margin-top=8
       text keepWords(t("bot.consent.timingBody")) class=b2 color="push.t2" testId=`${prefix}consent-timing` overflow-wrap="anywhere"
-      text keepWords(t("bot.consent.retention")) class=h3 margin-top=8
+      text keepWords(t("bot.consent.retention")) role="heading" aria-level=3 class=h3 margin-top=8
       column testId=`${prefix}consent-purpose`
         text keepWords(t("bot.consent.retentionBody")) class=b2 color="push.t2" testId=`${prefix}consent-retention` overflow-wrap="anywhere"
-      text keepWords(t("bot.consent.refusal")) class=h3 margin-top=8
+      text keepWords(t("bot.consent.refusal")) role="heading" aria-level=3 class=h3 margin-top=8
       column testId=`${prefix}consent-refuse`
         text keepWords(t("bot.consent.refusalBody")) class=b2 color="push.t2" testId=`${prefix}consent-decline-note` overflow-wrap="anywhere"
-      text keepWords(t("bot.consent.contact")) class=h3 margin-top=8
+      text keepWords(t("bot.consent.contact")) role="heading" aria-level=3 class=h3 margin-top=8
       text keepWords(t("bot.consent.contactBody")) class=b2 color="push.t2" testId=`${prefix}consent-contact` overflow-wrap="anywhere"
       column testId=`${prefix}consent-code`
-        text keepWords(t("bot.consent.codeSession")) class=h3 margin-top=8
+        text keepWords(t("bot.consent.codeSession")) role="heading" aria-level=3 class=h3 margin-top=8
         text keepWords(t("bot.consent.country")) class=b2 color="push.t2" testId=`${prefix}consent-code-country` overflow-wrap="anywhere"
         text keepWords(t("bot.consent.codeRecipients")) class=b2 color="push.t2" testId=`${prefix}consent-code-recipients` overflow-wrap="anywhere"
         text keepWords(t("bot.consent.codeData")) class=b2 color="push.t2" testId=`${prefix}consent-code-data` overflow-wrap="anywhere"
@@ -37,7 +37,7 @@ component TransferNoticeBody
         text keepWords(t("bot.consent.codeRefusal")) class=b2 color="push.t2" testId=`${prefix}consent-code-refuse` overflow-wrap="anywhere"
         text keepWords(t("bot.consent.codeContact")) class=b2 color="push.t2" testId=`${prefix}consent-code-contact` overflow-wrap="anywhere"
       column testId=`${prefix}consent-gmail`
-        text keepWords(t("bot.consent.gmail")) class=h3 margin-top=8
+        text keepWords(t("bot.consent.gmail")) role="heading" aria-level=3 class=h3 margin-top=8
         text keepWords(t("bot.consent.country")) class=b2 color="push.t2" testId=`${prefix}consent-gmail-country` overflow-wrap="anywhere"
         text keepWords(t("bot.consent.gmailRecipients")) class=b2 color="push.t2" testId=`${prefix}consent-gmail-recipients` overflow-wrap="anywhere"
         text keepWords(t("bot.consent.gmailData")) class=b2 color="push.t2" testId=`${prefix}consent-gmail-data` overflow-wrap="anywhere"

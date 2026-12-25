@@ -56,7 +56,7 @@ component ToolActionCard
               ToolActionRowLine(row=r, cardId=view.id, index=i)
             if view.fieldCount > 4 and r.fieldIndex == toggleAt
               column testId=`tool-action-more-slot-${view.id}-${r.fieldIndex}`
-                button press=toggle testId=`tool-action-more-${view.id}`
+                button press=toggle aria-expanded=expanded testId=`tool-action-more-${view.id}`
                   text keepWords((expanded ? t("chat.tool.collapse") : t("chat.tool.moreCount", n=view.fieldCount - 4))) overflow-wrap="anywhere" class=c1 font-weight=600 color="push.t1"
           if view.foot != ""
             text view.foot class=c1 color="push.t3" testId=`tool-action-foot-${view.id}`

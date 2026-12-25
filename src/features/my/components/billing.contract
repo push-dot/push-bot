@@ -506,7 +506,7 @@ component MyPlanCardView
       if p.badge != ""
         text keepWords(p.badge) color="push.acText" background-color="push.acSoft" class=c1 padding="2px 8px" border-radius=999 font-weight=700 align-self="flex-start" testId=`plan-badge-${p.key}` overflow-wrap="anywhere"
       row display="flex" flex-wrap="wrap" align-items="center" gap=8
-        text p.key class=h3 color="push.t1" testId=`plan-name-${p.key}`
+        text p.key role="heading" aria-level=2 class=h3 color="push.t1" testId=`plan-name-${p.key}`
         text keepWords(priceText) flex-grow=1 flex-shrink=1 flex-basis="auto" min-width=0 text-align="right" font-weight=700 class=b2 color="push.t1" testId=`plan-price-${p.key}` overflow-wrap="break-word"
       column gap=4 display="flex" flex-direction="column"
         for f, i in p.features.filter(f => codeOn or f != t("billing.features.code")) key=f

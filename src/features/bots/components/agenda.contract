@@ -157,7 +157,7 @@ component AgendaSectionBlock
     loadMore: action
   view
     column display="flex" flex-direction="column" padding-bottom=12
-      text sectionTitle(section.section) class=h3 padding="12px 20px 4px" testId=`agenda-section-${section.section}`
+      text sectionTitle(section.section) role="heading" aria-level=2 class=h3 padding="12px 20px 4px" testId=`agenda-section-${section.section}`
       if items.length == 0
         text keepWords(t("agenda.empty")) overflow-wrap="anywhere" class=b2 color="push.t3" padding="8px 20px" testId=`agenda-empty-${section.section}`
       for item in items key=item.id
