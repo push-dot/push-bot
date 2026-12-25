@@ -126,7 +126,7 @@ component CodePlugins
         if disconnectError != ""
           text disconnectError class=c1 color="push.red" testId="code-github-disconnect-error"
       column height=1 background-color="push.line"
-      scroll hatch="edge-ground" flex=1 min-height=0 class=headerEdge
+      scroll background-color="push.bg" flex=1 min-height=0 class=headerEdge
         column display="flex" flex-direction="column" padding-bottom=24
           if plugins.planRequired
             column display="flex" flex-direction="column" align-items="center" gap=8 padding="24px 20px" testId="code-plugins-plan"

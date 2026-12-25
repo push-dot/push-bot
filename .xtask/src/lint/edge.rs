@@ -5,11 +5,19 @@ use std::process::ExitCode;
 use crate::lint::glass::tokens;
 use crate::walk::files_under;
 
-const HATCH: &str = "hatch=\"edge-ground\"";
 const GROUNDS: [&str; 2] = ["push.bg", "push.bg2"];
 
 fn is_hard(token: &str) -> bool {
     token.starts_with("-exact-scroll-edge-effect-style=") && token.contains("hard")
+}
+
+fn is_ground(token: &str) -> bool {
+    token
+        .strip_prefix("background-color=")
+        .is_some_and(|value| {
+            let words: Vec<&str> = value.split('"').skip(1).step_by(2).collect();
+            !words.is_empty() && words.iter().all(|word| GROUNDS.contains(word))
+        })
 }
 
 pub fn bare_hard_edges(source: &str, file: &str) -> Vec<String> {
@@ -38,18 +46,8 @@ pub fn bare_hard_edges(source: &str, file: &str) -> Vec<String> {
             continue;
         }
         let hard = all.iter().any(|t| *t == "class=headerEdge" || is_hard(t));
-        if hard && !all.contains(&HATCH) {
-            fault("hard edge without hatch=\"edge-ground\"");
-        }
-        for value in all.iter().filter_map(|t| t.strip_prefix("data-ground=")) {
-            if value
-                .split('"')
-                .skip(1)
-                .step_by(2)
-                .any(|word| !GROUNDS.contains(&word))
-            {
-                fault("data-ground is push.bg or push.bg2");
-            }
+        if hard && !all.iter().any(|t| is_ground(t)) {
+            fault("hard edge without background-color=\"push.bg\" or \"push.bg2\"");
         }
     }
     found
@@ -75,7 +73,7 @@ pub fn run(root: &Path) -> ExitCode {
     if found.is_empty() {
         return ExitCode::SUCCESS;
     }
-    eprintln!("A scroll view with a hard edge needs its own background, or iOS 26 keeps the old look in the bar.");
+    eprintln!("A scroller with a hard edge needs its own background-color, or iOS 26 keeps the bar in the old look after a light or dark change.");
     ExitCode::FAILURE
 }
 
@@ -88,13 +86,16 @@ mod tests {
     }
 
     #[test]
-    fn a_hard_edge_needs_the_hatch() {
+    fn a_hard_edge_needs_its_own_ground() {
         assert_eq!(count("  scroll flex=1 class=headerEdge"), 1);
         assert_eq!(
             count("  list -exact-scroll-edge-effect-style=\"top hard, bottom soft\""),
             1
         );
-        assert_eq!(count("  scroll hatch=\"edge-ground\" class=headerEdge"), 0);
+        assert_eq!(
+            count("  scroll class=headerEdge background-color=\"push.bg\""),
+            0
+        );
         assert_eq!(
             count("  list -exact-scroll-edge-effect-style=\"top soft\""),
             0
@@ -110,11 +111,11 @@ mod tests {
 
     #[test]
     fn an_unknown_ground_fails() {
-        let scroll = "  scroll hatch=\"edge-ground\" class=headerEdge data-ground=";
+        let scroll = "  scroll class=headerEdge background-color=";
         assert_eq!(
             count(&format!("{scroll}(file ? \"push.bg2\" : \"push.bg\")")),
             0
         );
-        assert_eq!(count(&format!("{scroll}\"bg2\"")), 1);
+        assert_eq!(count(&format!("{scroll}\"transparent\"")), 1);
     }
 }

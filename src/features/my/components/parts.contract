@@ -13,7 +13,7 @@ component MyPage
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" accent-color="push.ac"
       if toast != ""
         Toast(message=toast, dismiss=dismiss, seq=0)
-      scroll hatch="edge-ground" flex=1 min-height=0 class=headerEdge
+      scroll background-color="push.bg" flex=1 min-height=0 class=headerEdge
         column padding="0 0 24px 0" display="flex" flex-direction="column"
           children
 

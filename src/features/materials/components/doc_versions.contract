@@ -53,7 +53,7 @@ component DocVersions
         column flex=1 align-items="center" justify-content="center" padding="0 36px" testId="versions-empty"
           text keepWords(t("materials.versions.empty")) overflow-wrap="anywhere" class=b2 color="push.t3" text-align="center"
       else
-        scroll hatch="edge-ground" flex=1 min-height=0 class=headerEdge
+        scroll background-color="push.bg" flex=1 min-height=0 class=headerEdge
           column padding="8px 0"
             for v in list.rows key=v.id
               button press=open(path("docVersionDiff", id, v.id)) testId=`version-${v.number}` min-height=64 padding="12px 20px" display="flex" flex-direction="column" align-items="flex-start" gap=4 text-align="left"
@@ -96,7 +96,7 @@ component DocVersionCompare
             column flex=1 align-items="center" justify-content="center" testId="diff-empty"
               text keepWords(t("materials.versions.diffEmpty")) overflow-wrap="anywhere" class=b2 color="push.t3"
           else
-            scroll hatch="edge-ground" flex=1 min-height=0 class=headerEdge
+            scroll background-color="push.bg" flex=1 min-height=0 class=headerEdge
               column padding="0 0 96px"
                 for line, i in diff.lines key=i
                   DiffLineRow(sign=line.sign, text=line.text, testId=`diff-line-${i}`, monospace=false)
