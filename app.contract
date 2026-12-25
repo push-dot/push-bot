@@ -541,23 +541,26 @@ component PushBot
   derive codeAnswer = current(codeFlag) and not failed(codeFlag) and codeFlag.known ? (codeFlag.enabled ? "on" : "off") : ""
   derive codeCalm = (top(nav).name == "bots" or top(nav).name == "code" or top(nav).name == "materials" or top(nav).name == "my" or top(nav).name == "unavailable") and viewport.keyboardHeight == 0 and not drawerOpen
   derive codeOn = codeKept == "on" or (codeKept == "" and codeAnswer == "on")
-  derive codeTab = codeKept == "on" or (codeKept == "" and ((codeAnswer == "on" and codeCalm) or nav.tab == "code"))
+  derive codeTab = codeKept != "off"
+  derive codeBehind = current(links) and links.update
+  derive codeOff = codeAnswer == "off" and current(links)
   state codeWanted = ""
   task leaveUnavailable when codeOn and top(nav).name == "unavailable"
     after(1, toWanted)
   action toWanted
     nav = codeWanted == "" ? select(back(nav), "bots") : go(back(nav), codeWanted)
     codeWanted = ""
-  task takeCode when codeAnswer != "" and (codeForced or ((codeDue or codeKept == "") and codeCalm) or (codeKept == "" and codeAnswer == "off" and ownsCode(top(nav).name))) key=`${codeAnswer}:${codeDue}:${codeForced}`
+  task takeCode when (codeAnswer == "on" or codeOff) and (codeForced or ((codeDue or codeKept == "" or (codeKept == "off" and codeBehind)) and codeCalm) or (codeKept == "" and codeAnswer == "off" and ownsCode(top(nav).name))) key=`${codeAnswer}:${codeDue}:${codeForced}:${codeBehind}`
     after(1, applyCode)
   action applyCode
-    codeKept = codeAnswer
+    let off = codeAnswer == "off" and not codeBehind
+    codeKept = off ? "off" : (codeAnswer == "on" ? "on" : "")
     codeDue = false
     codeForced = false
-    if codeAnswer == "off" and ownsCode(top(nav).name)
+    if off and ownsCode(top(nav).name)
       codeWanted = top(nav).name == "session" ? top(nav).url : ""
       nav = open(select(nav, "bots"), "/unavailable")
-    else if codeAnswer == "off" and nav.tab == "code"
+    else if off and nav.tab == "code"
       nav = select(nav, "bots")
   action readCodeFlag
     codeForced = true
@@ -579,7 +582,7 @@ component PushBot
     codeHidden = false
     codeDue = true
     codeEpoch = codeEpoch + 1
-  task leaveCode when codeKept == "off" and ownsCode(top(nav).name)
+  task leaveCode when (codeKept == "off" or (codeOff and codeBehind)) and ownsCode(top(nav).name)
     after(1, showCodeOff)
   action showCodeOff
     codeWanted = top(nav).name == "session" ? top(nav).url : ""
@@ -676,7 +679,10 @@ component PushBot
   action goHome
     nav = open(nav, "/")
   action pick(name: string)
-    nav = select(nav, name)
+    if name == "code" and codeBehind and not codeOn
+      showTermsSheet()
+    else
+      nav = select(nav, name)
   action follow(url: string)
     nav = go(nav, url)
   action pickDrawerTab(name: string)
@@ -837,7 +843,7 @@ component PushBot
                       else if ownsBots(e.name)
                         BotsScreens(termsAgreed=access.termsVersion, route=e.name, scope=`${e.id}`, botId=e.params.botId, postingId=e.params.postingId, color=e.params.color, sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openApplications=openApplications, recordOutcome=recordOutcome, noteStarted=noteStarted, openBot=openBot, openBotClosingSheet=openBotClosingSheet, toPlan=toPlan, pushState=pushPermission.state, askPush=askPush, organizing=organizingNewBot, setOrganizing=setOrganizingNewBot, onSearch=setSearching, overlay=coverHome)
                       else if ownsCode(e.name)
-                        CodeScreens(termsAgreed=access.termsVersion, route=e.name, scope=`${e.id}`, dark=darkLook, active=(top(nav).name == e.name), canGoBack=(depth(nav) > 1), sessionId=e.params.sessionId, askPush=askPush, plan=codePlan.plan, model=chosenModel(codePicks, e.params.sessionId), sessionModel=chosenModel(codeSessionModels, e.params.sessionId), pickedFiles=chosenPick(codePicked, e.params.sessionId).files, pickedSeq=chosenPick(codePicked, e.params.sessionId).seq, pickFiles=setCodePicked, clearPicked=clearCodePicked, pickModel=setCodeModel, cost=chosenModel(codeCosts, e.params.sessionId), sessionCost=chosenModel(codeSessionCosts, e.params.sessionId), pickCost=setCodeCost, rememberCost=setCodeSessionCost, rememberModel=setCodeSessionModel, open=openCode, follow=follow, openPlanScreen=openPlanScreen, swap=swap, back=back, deleteId=codeDeleteId, deleting=pending(codeDeleted), deleteError=codeDeleteError, deleteRound=codeDeleteRound, remove=deleteCodeSession, clearDeleteError=clearCodeDeleteError, codeListReload=codeListReload, deletedIds=codeDeletedIds, seenList=codeListSeen, markSeen=markCodeListSeen, reloadCodeSessions=reloadCodeSessions, runningHint=searchParam(e, "running") == "1", runningKnown=searchParam(e, "running") != "")
+                        CodeScreens(termsAgreed=access.termsVersion, route=e.name, scope=`${e.id}`, dark=darkLook, active=(top(nav).name == e.name), canGoBack=(depth(nav) > 1), sessionId=e.params.sessionId, askPush=askPush, plan=codePlan.plan, planWaiting=(not current(codePlan) and not failed(codePlan)), model=chosenModel(codePicks, e.params.sessionId), sessionModel=chosenModel(codeSessionModels, e.params.sessionId), pickedFiles=chosenPick(codePicked, e.params.sessionId).files, pickedSeq=chosenPick(codePicked, e.params.sessionId).seq, pickFiles=setCodePicked, clearPicked=clearCodePicked, pickModel=setCodeModel, cost=chosenModel(codeCosts, e.params.sessionId), sessionCost=chosenModel(codeSessionCosts, e.params.sessionId), pickCost=setCodeCost, rememberCost=setCodeSessionCost, rememberModel=setCodeSessionModel, open=openCode, follow=follow, openPlanScreen=openPlanScreen, swap=swap, back=back, deleteId=codeDeleteId, deleting=pending(codeDeleted), deleteError=codeDeleteError, deleteRound=codeDeleteRound, remove=deleteCodeSession, clearDeleteError=clearCodeDeleteError, codeListReload=codeListReload, deletedIds=codeDeletedIds, seenList=codeListSeen, markSeen=markCodeListSeen, reloadCodeSessions=reloadCodeSessions, runningHint=searchParam(e, "running") == "1", runningKnown=searchParam(e, "running") != "")
                       else if ownsMaterials(e.name)
                         MaterialsScreens(route=e.name, scope=`${e.id}`, kind=e.params.kind, id=e.params.id, versionId=e.params.versionId, jobId=searchParam(e, "jobId"), sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openInTab=openInTab, onSearch=setSearching, share=shareDoc, shareError=docShareError, pickedFiles=materialPicked, pickedSeq=materialPickSeq, pickFiles=setMaterialPicked, clearPicked=clearMaterialPicked)
                       else if ownsMy(e.name)
@@ -871,7 +877,7 @@ component PushBot
                       column width=24 height=24 flex-shrink=0 align-items="center" justify-content="center" testId="home-drawer-chat-icon-box"
                         image "assets/icons/tabs/chat-fill.png" width=24 height=24 object-fit="contain" aria-hidden=true -exact-tint-color="push.acText" testId="home-drawer-chat-icon"
                       text t("drawer.chat") class=b1 color="push.acText" flex=1 min-width=0 font-size="min(1rem, 28px)" line-height="min(1.5rem, 42px)" testId="home-drawer-chat-label"
-                  if codeOn
+                  if codeTab
                     button press=pickDrawerTab("code") aria-label=t("tab.code") testId="home-drawer-code" appearance="none" display="flex" align-items="center" width="100%" min-height=48 padding=0 background-color="transparent" color="push.t1" text-align="left"
                       row flex=1 display="flex" align-items="center" gap=12 min-height=48 box-sizing="border-box" margin="0 8px" padding="10px 12px" border-radius=12 background-color="transparent"
                         column width=24 height=24 flex-shrink=0 align-items="center" justify-content="center" testId="home-drawer-code-icon-box"

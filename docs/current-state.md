@@ -9,7 +9,7 @@ Push 앱(fo-mobile)의 Bot 기능을 iPhone 앱으로 분리했어요. Exact로 
 
 ## 탭 구성
 
-하단 탭은 채팅, Code, 보관함, 마이 순서의 4개예요. 서버가 Code를 꺼 두면(`GET /me/code-limits`의 `codeEnabled`가 false) Code 탭과 서랍의 Code 항목 없이 3개예요. 값이 없으면 켜진 것으로 봐요. 마지막 답을 계정마다 저장하고 로그아웃하면 지워요. 바뀐 값은 다음 시작이나 다시 돌아온 때에 적용해요. 네 탭 모두 fo-mobile 톤으로 새로 그린 커스텀 SVG(`assets/icons/tabs/svg`)를 24pt 템플릿 PNG(`assets/icons/tabs`)로 구워 쓰고, 아이콘만 보여 주고 글자 라벨은 없앴어요. 각 탭은 `aria-label`(채팅/Code/보관함/마이)로 VoiceOver 이름을 유지하고, `strings`의 ko/en 카탈로그로 기기 언어를 따라요. 각 탭은 빈 아이콘(`<이름>.png`)을 `src`로, 채운 아이콘(`<이름>-fill.png`)을 `selected-image`로 넘겨서 UIKit이 선택 전환에서 두 그림을 크로스페이드하고, 틴트로 선택 전에는 `t1`, 선택하면 액센트 색을 입혀요. 탭 바는 탭 루트에서만 보이고, 채팅 대화와 시트 같은 하위 화면에서는 숨겨요.
+하단 탭은 채팅, Code, 보관함, 마이 순서의 4개예요. 서버가 Code를 꺼 두면(`GET /me/code-limits`의 `codeEnabled`가 false) Code 탭과 서랍의 Code 항목 없이 3개예요. 값이 없으면 켜진 것으로 봐요. 답이 오기 전이나 읽기에 실패해도 첫 화면부터 Code 탭을 보여 줘요. 새 약관에 동의하기 전에는 탭을 두고, 누르면 약관 안내창을 띄워요. 마지막 답을 계정마다 저장하고 로그아웃하면 지워요. 바뀐 값은 다음 시작이나 다시 돌아온 때에 적용해요. 네 탭 모두 fo-mobile 톤으로 새로 그린 커스텀 SVG(`assets/icons/tabs/svg`)를 24pt 템플릿 PNG(`assets/icons/tabs`)로 구워 쓰고, 아이콘만 보여 주고 글자 라벨은 없앴어요. 각 탭은 `aria-label`(채팅/Code/보관함/마이)로 VoiceOver 이름을 유지하고, `strings`의 ko/en 카탈로그로 기기 언어를 따라요. 각 탭은 빈 아이콘(`<이름>.png`)을 `src`로, 채운 아이콘(`<이름>-fill.png`)을 `selected-image`로 넘겨서 UIKit이 선택 전환에서 두 그림을 크로스페이드하고, 틴트로 선택 전에는 `t1`, 선택하면 액센트 색을 입혀요. 탭 바는 탭 루트에서만 보이고, 채팅 대화와 시트 같은 하위 화면에서는 숨겨요.
 
 | 탭 | 라우트 | 내용 |
 |---|---|---|

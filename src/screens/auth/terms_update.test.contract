@@ -482,7 +482,7 @@ test "the Code tab appears after agreeing"
   clock data
   clock settle
   clock data
-  expect tree missing "tab-code"
+  expect tree has "tab-code"
   clock +1500
   clock settle
   tap "terms-update-open"
@@ -761,8 +761,10 @@ test "Code switched on while away leads on when the app returns"
   expect tree has "unavailable-line"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"codeEnabled": true, "limits": [], "blocked": null, "purchasedMicroCredits": 0}}
   prefer visibility-state hidden
+  clock +10
   clock settle
   prefer visibility-state visible
+  clock +10
   clock settle
   clock data
   clock +500
