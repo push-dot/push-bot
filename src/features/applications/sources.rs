@@ -330,7 +330,7 @@ fn copy_of(language: &str, id: &str, v: &Json) -> shapes::SentCopy {
     let list = |key: &str| v[key].as_array().cloned().unwrap_or_default();
     let of = |v: &Json, key: &str| v[key].as_str().unwrap_or_default().to_string();
     let profile = &v["profile"];
-    shapes::SentCopy {
+    let mut copy = shapes::SentCopy {
         id: id.into(),
         documents: list("documents")
             .iter()
@@ -356,7 +356,7 @@ fn copy_of(language: &str, id: &str, v: &Json) -> shapes::SentCopy {
                 size: file_size(f["size"].as_f64().unwrap_or_default()),
             })
             .collect(),
-        profile: profile.is_object(),
+        profile: false,
         headline: of(profile, "headline"),
         job: job_tenure_line(language, profile["jobCategory"].as_str(), tenure(profile)),
         careers: careers(profile)
@@ -372,7 +372,9 @@ fn copy_of(language: &str, id: &str, v: &Json) -> shapes::SentCopy {
         skills: skills_counted(profile).0.join(", "),
         name: of(&v["contact"], "displayName"),
         email: of(&v["contact"], "email"),
-    }
+    };
+    copy.profile = !(copy.headline.is_empty() && copy.job.is_empty() && copy.careers.is_empty() && copy.skills.is_empty());
+    copy
 }
 
 pub struct Sent {

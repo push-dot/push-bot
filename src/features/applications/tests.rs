@@ -507,6 +507,7 @@ fn the_sent_copy_shows_documents_files_profile_and_the_present_contact() {
     assert_eq!((c.headline.as_str(), c.skills.as_str()), ("서버 개발자", "Go, Rust"));
     assert_eq!(c.careers[0].title, "모아페이 · 백엔드");
     assert_eq!((c.name.as_str(), c.email.as_str()), ("김서준", "seojun@example.com"));
+    assert!(c.profile);
 }
 
 #[test]
@@ -553,4 +554,18 @@ fn a_date_without_a_time_stays_that_day_and_broken_text_shows_no_date() {
     assert_eq!(dates_in(-300, "2026-12-25"), both("12월 25일"));
     assert_eq!(dates_in(540, "2026-12-25"), both("12월 25일"));
     assert_eq!(dates_in(540, "2026-12-2x"), ("푸시 · ".to_string(), String::new()));
+}
+
+#[test]
+fn a_sent_copy_with_an_empty_profile_has_no_profile_block() {
+    for profile in [
+        json!(null),
+        json!({}),
+        json!({ "headline": "", "jobCategory": null, "tenureYears": null, "skills": [], "careers": [], "capturedAt": "2026-10-14T00:00:00Z" }),
+    ] {
+        let mut body = kept();
+        body["data"]["profile"] = profile.clone();
+        let mut w = world(move |_, _, _| reply(200, body.clone()));
+        assert!(!sent_page(&mut w).profile, "{profile}");
+    }
 }
