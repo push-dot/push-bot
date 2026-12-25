@@ -760,7 +760,7 @@
   "connections.consent.notion.ai": "We send the page titles and text needed for an answer through OpenRouter to AI providers in the United States (Anthropic, Together AI, Fireworks.ai). We only use providers that don't train AI on your information. The Bot hands a task to Code only after you see the full task description and approve it. If that description includes the copied content, it may also go to OpenAI in the United States. The copied content is stored in Singapore, and Bot tasks run on a server in Malaysia.",
   "connections.consent.notion.retention": "We delete the copied content when you remove the page, disconnect, or delete your account. If you only delete the original in Notion, our copy stays. Anything already in a chat or chat memory stays until you delete that chat. Anything the Bot saved to its memory stays until you delete that memory or your account.",
   "connections.consent.notion.refuse": "Only the Notion connection won't work. Everything else stays the same.",
-  "connections.consent.notion.note": "운영의 Google 연결이 gmail.readonly를 요청하지 않아야 한다. 이 문구에는 Gmail이 없다.",
+  "connections.consent.notion.note": "Please don't pick pages with resident registration numbers or health information.",
   "connections.consent.drive.service": "Google Drive",
   "connections.consent.drive.title": "Connect Google Drive?",
   "connections.consent.drive.get": "The name, type, size, link, and text of the files you pick. We can't see files you don't pick. You can pick up to 100 files. We store the access key for the connection in encrypted form.",

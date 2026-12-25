@@ -106,6 +106,19 @@ fn the_english_table_has_every_korean_key_except_the_fallback_proof() {
 }
 
 #[test]
+fn the_english_table_holds_no_korean() {
+    let en: serde_json::Value = serde_json::from_str(include_str!("../../strings/en.json")).unwrap();
+    let korean: Vec<&str> = en
+        .as_object()
+        .unwrap()
+        .iter()
+        .filter(|(_, text)| text.as_str().unwrap_or_default().chars().any(|c| ('가'..='힣').contains(&c)))
+        .map(|(key, _)| key.as_str())
+        .collect();
+    assert!(korean.is_empty(), "Korean in the English table: {korean:?}");
+}
+
+#[test]
 fn every_api_request_carries_the_client_version() {
     let mut app = App::new("https://api.test/api/v1", |_| "key".into(), Default::default());
     app.set_client_version("1.10.0");
