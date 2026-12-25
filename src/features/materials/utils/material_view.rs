@@ -49,6 +49,7 @@ pub struct MaterialRow {
     pub ask_title: String,
     pub done: String,
     pub notice: String,
+    pub more: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -384,6 +385,7 @@ fn material_row(language: &str, m: &Material, row_type: RowType, now: &Local) ->
         ask_title: copy.title,
         done: copy.done,
         notice: original_removed_notice(language, m),
+        more: false,
     }
 }
 
@@ -418,6 +420,7 @@ pub fn materials_view(language: &str, page: &MaterialsPage, tab: MaterialTab, q:
                 ask_title: String::new(),
                 done: String::new(),
                 notice: String::new(),
+                more: tab == MaterialTab::All && page.counts.of(s.section) > s.items.len() as f64,
             };
             let items = grouped(&s.items).into_iter().map(|(m, row_type)| material_row(language, m, row_type, now));
             std::iter::once(head).chain(items).collect::<Vec<_>>()

@@ -551,3 +551,21 @@ test "a sheet opened after a theme was chosen by hand has that theme"
   prefer color-scheme light
   clock settle
   expect sample "material-facts" at 8 8 == "#17181B" within 2
+
+test "the all tab offers the rest of a section it cuts short"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  fail source bots
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 7, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "document", "id": "d1", "title": "이력서 1", "docKind": "RESUME", "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-07-11T06:00:00Z", "baseDocumentId": null, "postingTitle": null}, {"kind": "document", "id": "d2", "title": "이력서 2", "docKind": "RESUME", "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-07-12T06:00:00Z", "baseDocumentId": null, "postingTitle": null}, {"kind": "document", "id": "d3", "title": "이력서 3", "docKind": "RESUME", "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-07-13T06:00:00Z", "baseDocumentId": null, "postingTitle": null}, {"kind": "document", "id": "d4", "title": "이력서 4", "docKind": "RESUME", "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-07-14T06:00:00Z", "baseDocumentId": null, "postingTitle": null}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
+  tap "tab-materials"
+  clock +10
+  clock data
+  clock settle
+  expect tree has "open-document-d4"
+  expect tree has "section-doc-more"
+  tap "section-doc-more"
+  clock +10
+  clock data
+  clock settle
+  expect tree missing "section-doc-more"
+  expect tree has "open-document-d4"

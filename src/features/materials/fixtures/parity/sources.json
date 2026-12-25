@@ -345,7 +345,8 @@
             "sub": "",
             "askTitle": "",
             "done": "",
-            "notice": ""
+            "notice": "",
+            "more": false
           },
           {
             "key": "file:f1",
@@ -359,7 +360,8 @@
             "sub": "11월 8일 · 토스 Bot Bot이 만듦",
             "askTitle": "‘f1_이력서’를 삭제할까요?",
             "done": "서류를 삭제했어요",
-            "notice": ""
+            "notice": "",
+            "more": false
           },
           {
             "key": "file:f2",
@@ -373,7 +375,8 @@
             "sub": "1월 1일 · 토스 Bot Bot이 만듦",
             "askTitle": "‘f2_이력서’를 삭제할까요?",
             "done": "서류를 삭제했어요",
-            "notice": ""
+            "notice": "",
+            "more": false
           }
         ],
         "state": "list"
@@ -405,7 +408,8 @@
             "sub": "",
             "askTitle": "",
             "done": "",
-            "notice": ""
+            "notice": "",
+            "more": false
           },
           {
             "key": "file:f1",
@@ -419,7 +423,8 @@
             "sub": "11월 8일 · 토스 Bot Bot이 만듦",
             "askTitle": "‘f1_이력서’를 삭제할까요?",
             "done": "서류를 삭제했어요",
-            "notice": ""
+            "notice": "",
+            "more": false
           },
           {
             "key": "file:f2",
@@ -433,7 +438,8 @@
             "sub": "1월 1일 · 토스 Bot Bot이 만듦",
             "askTitle": "‘f2_이력서’를 삭제할까요?",
             "done": "서류를 삭제했어요",
-            "notice": ""
+            "notice": "",
+            "more": false
           },
           {
             "key": "file:f3",
@@ -447,7 +453,8 @@
             "sub": "11월 9일 · 토스 Bot Bot이 만듦",
             "askTitle": "‘f3_이력서’를 삭제할까요?",
             "done": "서류를 삭제했어요",
-            "notice": ""
+            "notice": "",
+            "more": false
           }
         ],
         "state": "list"
@@ -479,7 +486,8 @@
             "sub": "",
             "askTitle": "",
             "done": "",
-            "notice": ""
+            "notice": "",
+            "more": false
           },
           {
             "key": "file:f1",
@@ -493,7 +501,8 @@
             "sub": "11월 8일 · 토스 Bot Bot이 만듦",
             "askTitle": "‘f1_이력서’를 삭제할까요?",
             "done": "서류를 삭제했어요",
-            "notice": ""
+            "notice": "",
+            "more": false
           },
           {
             "key": "bookmark",
@@ -507,7 +516,8 @@
             "sub": "",
             "askTitle": "",
             "done": "",
-            "notice": ""
+            "notice": "",
+            "more": false
           },
           {
             "key": "posting:p1",
@@ -521,7 +531,8 @@
             "sub": "공고 · 마감 11월 12일(D-3) · 북마크 11월 9일",
             "askTitle": "‘토스 · 백엔드 엔지니어’를 삭제할까요?",
             "done": "북마크를 삭제했어요",
-            "notice": ""
+            "notice": "",
+            "more": false
           },
           {
             "key": "posting:p2",
@@ -535,7 +546,8 @@
             "sub": "공고 · 상시 채용 · 북마크 11월 9일",
             "askTitle": "‘토스 · 백엔드 엔지니어’를 삭제할까요?",
             "done": "북마크를 삭제했어요",
-            "notice": ""
+            "notice": "",
+            "more": false
           },
           {
             "key": "link",
@@ -549,7 +561,8 @@
             "sub": "",
             "askTitle": "",
             "done": "",
-            "notice": ""
+            "notice": "",
+            "more": false
           },
           {
             "key": "link:l1",
@@ -563,7 +576,8 @@
             "sub": "링크 · 블로그 · 11월 9일 추가",
             "askTitle": "‘기술 블로그’를 삭제할까요?",
             "done": "링크를 삭제했어요",
-            "notice": ""
+            "notice": "",
+            "more": false
           }
         ],
         "state": "list"
@@ -766,7 +780,8 @@
             "sub": "",
             "askTitle": "",
             "done": "",
-            "notice": ""
+            "notice": "",
+            "more": false
           },
           {
             "key": "file:f1",
@@ -780,7 +795,8 @@
             "sub": "11월 8일 · 토스 Bot Bot이 만듦",
             "askTitle": "‘f1_이력서’를 삭제할까요?",
             "done": "서류를 삭제했어요",
-            "notice": ""
+            "notice": "",
+            "more": false
           }
         ],
         "state": "list"
@@ -812,7 +828,8 @@
             "sub": "",
             "askTitle": "",
             "done": "",
-            "notice": ""
+            "notice": "",
+            "more": false
           },
           {
             "key": "file:f1",
@@ -826,7 +843,8 @@
             "sub": "11월 8일 · 토스 Bot Bot이 만듦",
             "askTitle": "‘f1_이력서’를 삭제할까요?",
             "done": "서류를 삭제했어요",
-            "notice": ""
+            "notice": "",
+            "more": false
           }
         ],
         "state": "list"

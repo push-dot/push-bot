@@ -37,6 +37,7 @@ fn action_key(action: AddAction) -> &'static str {
 
 fn row(r: &MaterialRow) -> shapes::MaterialRow {
     shapes::MaterialRow {
+        more: r.more,
         key: r.key.clone(),
         r#type: match r.row_type {
             RowType::Section => "section",

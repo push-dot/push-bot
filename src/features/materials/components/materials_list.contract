@@ -4,6 +4,7 @@ use EmptyState from "../../../shared/components/empty_state.contract"
 
 shape MaterialRow
   key: string
+  more: bool
   type: string
   section: string
   count: number
@@ -50,6 +51,7 @@ component MaterialsList
     act: action
     retry: action
     more: action
+    showAll: action
     chat: bool
   resource media = exactViewport() as shape Media else empty()
   derive xl = media.accessibilityTextSize
@@ -77,7 +79,7 @@ component MaterialsList
       else if view.state == "empty"
         EmptyState(areaId="materials-empty-area", testId="materials-empty", title=(chat ? t("chat.materials.emptyTitle") : view.title), body=(chat ? t("chat.materials.emptyBody") : view.body), actionLabel=(chat ? "" : view.actionLabel), actionTestId="materials-empty-action", act=act)
       else
-        list id="materials-list" appearance="auto" listStyle="plain" flex=1 min-height=0 -exact-scroll-edge-effect-style="top right bottom left soft"
+        list id="materials-list" appearance="auto" listStyle="plain" background-color="push.bg" flex=1 min-height=0 -exact-scroll-edge-effect-style="top right bottom left soft"
           if notice
             section
               row role="alert" gap=12 testId="materials-notice"
@@ -95,6 +97,10 @@ component MaterialsList
                   row gap=6
                     text r.title class=c1 font-weight=700 color="push.t3"
                     text r.countText class=c1 font-weight=700 color="push.t3"
+                  if r.more
+                    column flex=1 align-items="flex-end"
+                      button press=showAll(r.section) pointerdown=keepFocus testId=`section-${r.section}-more` min-height=44 padding="0 4px"
+                        text t("agenda.more") class=c1 font-weight=700 color="push.acText"
               else
                 row delete=remove(r.kind, r.id, r.title, r.askTitle, r.done) min-height=68 box-sizing="border-box" align-items="center" gap=12 padding=(r.type == "copy" ? "10px 16px 10px 44px" : "10px 16px 10px 20px") border-bottom="none" testId=`material-${r.kind}-${r.id}`
                   button press=open(`/materials/${r.kind}/${r.id}`) pointerdown=keepFocus -exact-press-scale=0.97 flex=1 min-width=0 text-align="left" testId=`open-${r.kind}-${r.id}`
