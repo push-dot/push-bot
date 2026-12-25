@@ -132,6 +132,11 @@ fn an_error_callback_or_a_refused_exchange_says_the_providers_sign_in_failed() {
     assert_eq!(Sessions::read(&blocked.store).unwrap(), None);
 }
 
+fn asks_passkeys(request: &Request) -> bool {
+    let call: Value = serde_json::from_slice(&request.body).unwrap_or_default();
+    call["extension"] == "passkeys" && call["send"] == "get"
+}
+
 fn apple_world(credential: Value) -> World {
     let mut world = World::new(&[], |r: &Request| {
         Some(if r.url.ends_with("/auth/apple/native") {
@@ -141,8 +146,7 @@ fn apple_world(credential: Value) -> World {
         })
     });
     world.native = Box::new(move |r: &Request| {
-        let call: Value = serde_json::from_slice(&r.body).unwrap_or_default();
-        Some(native(if call["send"] == "identity" {
+        Some(native(if asks_passkeys(r) {
             credential.clone()
         } else {
             json!({ "error": "NotSupportedError" })
@@ -175,6 +179,7 @@ fn apple_asks_the_system_sheet_with_the_hashed_nonce_and_posts_the_token_with_th
     });
     world.native = Box::new(move |r: &Request| {
         *seen.borrow_mut() = serde_json::from_slice(&r.body).unwrap_or_default();
+        assert!(asks_passkeys(r));
         Some(native(
             json!({ "type": "identity", "id": "", "configURL": APPLE_CONFIG_URL, "isAutoSelected": false, "token": token, "handle": "h" }),
         ))
@@ -184,7 +189,7 @@ fn apple_asks_the_system_sheet_with_the_hashed_nonce_and_posts_the_token_with_th
     let provider = &asked["args"]["identity"]["providers"][0];
     assert_eq!(
         (asked["send"].as_str(), provider["configURL"].as_str(), provider["clientId"].as_str()),
-        (Some("identity"), Some(APPLE_CONFIG_URL), Some(APPLE_CLIENT_ID))
+        (Some("get"), Some(APPLE_CONFIG_URL), Some(APPLE_CLIENT_ID))
     );
     let posted = world.calls.iter().find(|c| c.path == "/auth/apple/native").unwrap();
     assert_eq!(posted.body["identityToken"], "apple-jwt");
@@ -193,6 +198,15 @@ fn apple_asks_the_system_sheet_with_the_hashed_nonce_and_posts_the_token_with_th
         provider["params"]["nonce"].as_str().unwrap(),
         sha256_hex(posted.body["nonce"].as_str().unwrap())
     );
+}
+
+#[test]
+fn a_repeated_apple_sign_in_has_no_name_and_still_signs_in() {
+    let token = json!({ "authorization": { "id_token": "apple-jwt" } });
+    let mut world = apple_world(json!({ "type": "identity", "id": "", "configURL": APPLE_CONFIG_URL, "isAutoSelected": false, "token": token, "handle": "h" }));
+    assert_eq!(answer(world.run(AppleSignIn::default())), (true, String::new()));
+    let posted = world.calls.iter().find(|c| c.path == "/auth/apple/native").unwrap();
+    assert_eq!(posted.body["fullName"], json!({ "givenName": null, "familyName": null }));
 }
 
 #[test]
@@ -218,7 +232,8 @@ fn an_apple_sign_in_the_server_refuses_says_so_and_stores_no_session() {
     let mut world = World::new(&[], |_: &Request| {
         Some(reply(401, json!({ "error": { "code": "UNAUTHENTICATED", "message": "invalid token" } })))
     });
-    world.native = Box::new(move |_: &Request| {
+    world.native = Box::new(move |r: &Request| {
+        assert!(asks_passkeys(r));
         Some(native(
             json!({ "type": "identity", "id": "", "configURL": APPLE_CONFIG_URL, "isAutoSelected": false, "token": token, "handle": "h" }),
         ))

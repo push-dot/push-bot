@@ -5,6 +5,7 @@ use exact_kernel::{Kernel, PropId};
 use std::sync::{mpsc, Arc, Mutex};
 
 use exact_runner::{Answer, DataError, DataSource, Dispatch, Event, Outcome, Reply, Response, Runner, Store, Value, Work};
+use push_bot_data::features::auth::apple_request;
 use push_bot_data::shared::infra::native::{clipboard, purchases, push};
 use serde_json::Value as Json;
 
@@ -15,6 +16,7 @@ const PRODUCT: &str = "push.bot.pro.monthly";
 #[derive(Default)]
 struct Probe {
     clipboard: Option<String>,
+    apple: Option<String>,
 }
 
 fn probe(text: &str) -> Value {
@@ -31,7 +33,7 @@ impl DataSource for Probe {
     }
 
     fn grants(&self) -> &str {
-        "clipboard.read"
+        "clipboard.read\nauth.apple app.push.bot"
     }
 
     fn answer(&mut self, _: &mut Store, source: &str, args: &[Value]) -> Result<Answer, DataError> {
@@ -42,7 +44,9 @@ impl DataSource for Probe {
                 item_ids: vec![PRODUCT.into()],
             })?),
             "clipboardProbe" => Answer::Now(probe(self.clipboard.as_deref().unwrap_or("not asked"))),
+            "appleProbe" => Answer::Now(probe(self.apple.as_deref().unwrap_or("not asked"))),
             "clipboardRead" => Answer::Later(clipboard::read_text()),
+            "appleSignIn" => Answer::Later(apple_request("made-up-nonce").expect("the Apple request")),
             "clipboardWrite" => {
                 let data = args.first().and_then(Value::as_str).unwrap_or_default().to_string();
                 Answer::Later(clipboard::write_text(&clipboard::WriteTextOptions { data })?)
@@ -58,10 +62,16 @@ impl DataSource for Probe {
             "detailsProbe" => purchases::get_details_reply(&outcome).map_or_else(module_error, |d| format!("{} items", d.len())),
             "clipboardRead" => clipboard::read_text_reply(&outcome).map_or_else(module_error, |t| format!("pasted {t:?}")),
             "clipboardWrite" => clipboard::write_text_reply(&outcome).map_or_else(module_error, |()| "copied".into()),
+            "appleSignIn" => exact_data::modules::reply("passkeys.get", &outcome).map_or_else(module_error, |credential| {
+                format!("signed {}", credential["token"].as_str().unwrap_or_default())
+            }),
             _ => return Err(DataError::UnknownSource(source.into())),
         };
         if source.starts_with("clipboard") {
             self.clipboard = Some(text.clone());
+        }
+        if source == "appleSignIn" {
+            self.apple = Some(text.clone());
         }
         Ok(Answer::Now(probe(&text)))
     }
@@ -143,6 +153,7 @@ fn the_app_plan_names_every_module_call_rust_makes() {
         .map(|m| format!("{}.{}", plan.str(m.extension), plan.str(m.declared)))
         .collect();
     for call in [
+        "passkeys.get",
         "clipboard.readText",
         "clipboard.writeText",
         "purchases.getDetails",
@@ -226,6 +237,33 @@ fn a_clipboard_write_from_rust_reaches_the_platform_with_its_text() {
     let heard = heard.lock().unwrap();
     let call = heard.iter().find(|c| c["send"] == "writeText").expect("the platform hears writeText");
     assert_eq!(call["args"]["data"], "https://toss.im/career");
+}
+
+#[test]
+fn the_apple_sign_in_request_reaches_the_sign_in_package_and_its_answer_comes_back() {
+    let mut r = boot();
+    r.bind_extensions(&["sign-in", "passkeys"], &[]);
+    r.native_slot().host_call(Some(Arc::new(|_: &[u8]| {
+        Ok(br#"{"available":true,"providers":{"apple":{"active":true,"passive":true,"withPublicKey":true},"google":{"active":false,"passive":false,"withPublicKey":false}}}"#.to_vec())
+    })));
+    let heard = platform(
+        &r,
+        &[(
+            "identity",
+            r#"{"type":"identity","id":"","configURL":"https://appleid.apple.com","isAutoSelected":false,"token":"made-up-token","handle":"h"}"#,
+        )],
+    );
+    module_answer(&mut r);
+    tap(&mut r, "apple-button");
+    assert_eq!(module_answer(&mut r), ["signed"]);
+    assert_eq!(text(&r, "apple"), "signed made-up-token", "{:?}", r.journal().collect::<Vec<_>>());
+    let heard = heard.lock().unwrap();
+    let call = heard.iter().find(|c| c["send"] == "identity").expect("the platform hears identity");
+    assert_eq!(call["extension"], "sign-in");
+    let provider = &call["args"]["identity"]["providers"][0];
+    assert_eq!(provider["configURL"], "https://appleid.apple.com");
+    assert_eq!(provider["params"]["nonce"].as_str().map(str::len), Some(64));
+    assert!(call["args"].get("publicKey").is_none(), "{call}");
 }
 
 #[test]

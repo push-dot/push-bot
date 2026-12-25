@@ -1,4 +1,5 @@
 use exact_data::auth::{open_auth_session, reply as auth_reply};
+use exact_data::modules::ModuleValue;
 use exact_runner::{Outcome, Store};
 use serde_json::{json, Value};
 
@@ -9,7 +10,7 @@ use crate::features::auth::constants::{APPLE_CANCELLED, APPLE_CLIENT_ID, APPLE_C
 use crate::features::auth::{callback_code, login_failed_in, pkce_challenge, sha256_hex, Provider};
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::session::session_of;
-use crate::shared::infra::native::sign_in::{IdentityCredentialRequestOptions, IdentityOptions, IdentityProviderParams, IdentityProviderRequestOptions};
+use crate::shared::infra::native::sign_in::{IdentityCredentialRequestOptions, IdentityProviderParams, IdentityProviderRequestOptions};
 
 fn signed_in(ok: bool, message: String) -> Next {
     Next::Done(Reply::Answer(Ok(shapes::SignInReply { ok, message }.to_value())))
@@ -93,23 +94,22 @@ impl Flow for OAuthSignIn {
     }
 }
 
-pub(crate) fn apple_request(nonce: &str) -> Option<exact_runner::Request> {
-    let options = IdentityOptions {
-        identity: IdentityCredentialRequestOptions {
-            mode: Some("active".into()),
-            providers: vec![IdentityProviderRequestOptions {
-                config_u_r_l: APPLE_CONFIG_URL.into(),
-                client_id: APPLE_CLIENT_ID.into(),
-                params: Some(IdentityProviderParams {
-                    nonce: Some(sha256_hex(nonce)),
-                    code_challenge: None,
-                }),
-                ..IdentityProviderRequestOptions::default()
-            }],
-            ..IdentityCredentialRequestOptions::default()
-        },
+pub fn apple_request(nonce: &str) -> Option<exact_runner::Request> {
+    let identity = IdentityCredentialRequestOptions {
+        mode: Some("active".into()),
+        providers: vec![IdentityProviderRequestOptions {
+            config_u_r_l: APPLE_CONFIG_URL.into(),
+            client_id: APPLE_CLIENT_ID.into(),
+            params: Some(IdentityProviderParams {
+                nonce: Some(sha256_hex(nonce)),
+                code_challenge: None,
+            }),
+            ..IdentityProviderRequestOptions::default()
+        }],
+        ..IdentityCredentialRequestOptions::default()
     };
-    crate::shared::infra::native::sign_in::identity(&options).ok()
+    let identity = identity.encode().ok()??;
+    Some(exact_data::modules::request("passkeys", "send", "get", json!({ "identity": identity })))
 }
 
 pub fn apple_token(credential: &Value) -> Value {
@@ -132,7 +132,7 @@ pub(crate) enum AppleCode {
 }
 
 pub(crate) fn apple_authorization_code(outcome: &Outcome) -> AppleCode {
-    match exact_data::modules::reply("sign-in.identity", outcome) {
+    match exact_data::modules::reply("passkeys.get", outcome) {
         Ok(credential) => {
             let token = apple_token(&credential);
             match token["authorization"]["code"].as_str().filter(|code| !code.is_empty()) {
@@ -166,7 +166,7 @@ fn apple_failed(app: &App) -> Next {
 }
 
 fn apple_answer(app: &App, outcome: &Outcome, nonce: &str) -> Next {
-    match exact_data::modules::reply("sign-in.identity", outcome) {
+    match exact_data::modules::reply("passkeys.get", outcome) {
         Ok(credential) => {
             let token = apple_token(&credential);
             match token["authorization"]["id_token"].as_str().filter(|t| !t.is_empty()) {
