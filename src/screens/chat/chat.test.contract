@@ -95,7 +95,7 @@ test "a failed bot read after a good one keeps the push kind"
   expect state chatPlaceholderText == "Push Bot에게 물어보기"
   expect tree has "composer-attach"
 
-test "the chat stays blank while its transcript loads, as fo-mobile does"
+test "the chat shows nothing for 300 ms and then placeholder bubbles while its transcript loads"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1" with 200 {"data": {"id": "b1", "kind": "push", "displayName": "Push Bot", "companyName": "", "color": null, "postingId": null, "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": null, "unread": false, "activity": null, "outcome": null, "posting": null, "fit": null}} after 500
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [], "page": {"nextCursor": null, "hasMore": false}, "live": null} after 500
   before data
@@ -103,7 +103,11 @@ test "the chat stays blank while its transcript loads, as fo-mobile does"
   expect tree has "chat-loading"
   expect tree missing "chat-greeting"
   expect tree missing "chat-status"
+  expect tree missing "chat-skeleton"
+  clock +400
+  expect tree has "chat-skeleton"
   clock settle
+  expect tree missing "chat-skeleton"
   expect tree missing "chat-loading"
   expect tree has "chat-greeting"
 

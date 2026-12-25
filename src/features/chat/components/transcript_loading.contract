@@ -1,0 +1,17 @@
+use Skeleton from "../../../shared/components/skeleton.contract"
+
+component TranscriptLoading
+  props
+    clearance: string
+  state due = false
+  task reveal when not due
+    after(300, show)
+  action show
+    due = true
+  view
+    column flex=1 min-height=0 overflow="hidden" justify-content="flex-end" padding-top=clearance testId="chat-loading"
+      if due
+        column gap=14 padding="0 20px 16px" role="progressbar" aria-label=t("common.loading") testId="chat-skeleton"
+          for i in range(6) key=i
+            row justify-content=(i % 2 == 0 ? "flex-start" : "flex-end")
+              Skeleton(width=(i % 2 == 0 ? "74%" : "48%"), height=(i % 2 == 0 ? 66 : 44), radius=20)
