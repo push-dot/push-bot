@@ -165,7 +165,7 @@
   "bot.consent.contact": "Contact",
   "bot.consent.contactBody": "Recipient contact details are listed above. Operator contact: support@push.devcyjoon.tech.",
   "bot.consent.country": "Destination: United States",
-  "bot.consent.dataBody": "The parts of your chats, attached files and images, profile and documents, and Bot memories needed to handle your request. If you've connected apps, the parts needed for an answer are sent too: event titles and times from your connected Google Calendar, and content from the Google Drive files and Notion pages you chose. Code session requests, repository code, and attachments are also processed.",
+  "bot.consent.dataBody": "The parts of your chats, attached files and images, profile and documents, and Bot memories needed to handle your request. If you've connected apps, the parts needed for an answer are sent too: event titles and times from your connected Google Calendar, content from the Google Drive files and Notion pages you chose, and content of files read from your connected GitHub repositories. Code session requests, repository code, and attachments are also processed.",
   "bot.consent.dataItems": "Information sent",
   "bot.consent.decline": "I don't agree",
   "bot.consent.error": "Couldn't update your consent. Please try again in a moment.",
