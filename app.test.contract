@@ -86,7 +86,7 @@ test "a session that expired on refresh tells the person once on the welcome scr
   answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false, "sessionEndReason": "expired"}
   clock +1
   expect open "session-expired"
-  expect text "session-expired-body" == "다시 로그인해 주세요. 보안을 위해 로그인이 만료됐어요."
+  expect text "session-expired-body" == "다⁠시 로⁠그⁠인⁠해 주⁠세⁠요⁠. 보⁠안⁠을 위⁠해 로⁠그⁠인⁠이 만⁠료⁠됐⁠어⁠요⁠."
   tap "session-expired-close"
   expect closed "session-expired"
   answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false, "sessionEndReason": "expired"}
@@ -98,7 +98,7 @@ test "a session replaced by another device says so once"
   answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false, "sessionEndReason": "replaced"}
   clock +1
   expect open "session-expired"
-  expect text "session-expired-body" == "다른 기기에서 로그인해서 로그아웃됐어요. 다시 로그인해 주세요."
+  expect text "session-expired-body" == "다⁠른 기⁠기⁠에⁠서 로⁠그⁠인⁠해⁠서 로⁠그⁠아⁠웃⁠됐⁠어⁠요⁠. 다⁠시 로⁠그⁠인⁠해 주⁠세⁠요⁠."
   tap "session-expired-close"
   expect closed "session-expired"
 

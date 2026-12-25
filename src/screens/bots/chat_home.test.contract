@@ -75,8 +75,8 @@ test "the row menu: a company Bot gets five actions and the Push Bot two"
   expect tree has "bot-menu-profile"
   expect tree has "bot-menu-delete"
   expect text "bot-menu-mute" == "알림 켜기"
-  expect text "bot-menu-read" == "읽음으로 표시"
-  expect text "bot-menu-find" == "채팅에서 찾기"
+  expect text "bot-menu-read" == "읽⁠음⁠으⁠로 표⁠시"
+  expect text "bot-menu-find" == "채⁠팅⁠에⁠서 찾⁠기"
   tap "bot-menu-read"
   clock data
   clock settle
@@ -172,7 +172,7 @@ test "an empty search says so, and closing the search brings the home back"
   type "home-search" "없는회사"
   clock +300
   clock data
-  expect text "bot-search-message" == "검색 결과가 없어요"
+  expect text "bot-search-message" == "검⁠색 결⁠과⁠가 없⁠어⁠요"
   tap "home-search-close"
   clock settle
   expect tree has "bot-hero"
@@ -247,7 +247,7 @@ test "a failed search keeps the field and shows no hits"
   clock settle
   expect tree has "home-search"
   expect tree missing "search-bot-b1"
-  expect text "bot-search-message" == "검색하지 못했어요"
+  expect text "bot-search-message" == "검⁠색⁠하⁠지 못⁠했⁠어⁠요"
   expect tree has "bot-search-retry"
 
 test "a search shows pending before its failure" on macos, ios, linux, android, windows

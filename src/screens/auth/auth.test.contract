@@ -8,10 +8,10 @@ test "the start screen uses a fixed column instead of a scroll container"
 
 test "the start screen asks for a phone number, which must be complete before a code is sent"
   locale "ko-KR"
-  expect text "title-signed-out" == "쌓아온 커리어,\nAI 에이전트 Bot이 대신 Push해요"
+  expect text "title-signed-out" == "쌓⁠아⁠온 커⁠리⁠어⁠,\nAI 에⁠이⁠전⁠트 Bot⁠이 대⁠신 Push⁠해⁠요"
   expect tree missing "signed-out-benefit"
   tap "start-phone"
-  expect text "title-phone" == "휴대폰 번호를 입력해 주세요"
+  expect text "title-phone" == "휴⁠대⁠폰 번⁠호⁠를 입⁠력⁠해 주⁠세⁠요"
   expect disabled "send-code"
   type "phone-input" "010123456"
   expect disabled "send-code"
@@ -86,11 +86,11 @@ test "a right code logs in a returning person, who goes straight to the tabs"
   type "phone-input" "01012345678"
   tap "send-code"
   clock data
-  expect text "title-otp" == "인증번호를 입력해 주세요"
+  expect text "title-otp" == "인⁠증⁠번⁠호⁠를 입⁠력⁠해 주⁠세⁠요"
   expect text "otp-phone" == "010-1234-5678"
-  expect text "otp-countdown" == "1:00 후에 다시 받을 수 있어요"
+  expect text "otp-countdown" == "1:00 후⁠에 다⁠시 받⁠을 수 있⁠어⁠요"
   clock +1000
-  expect text "otp-countdown" == "0:59 후에 다시 받을 수 있어요"
+  expect text "otp-countdown" == "0:59 후⁠에 다⁠시 받⁠을 수 있⁠어⁠요"
   expect disabled "otp-confirm"
   type "otp-input" "123456"
   expect enabled "otp-confirm"
@@ -132,7 +132,7 @@ test "going back while the code request is out keeps the phone screen and says w
   clock data
   expect tree has "title-phone"
   expect tree missing "title-otp"
-  expect text "phone-error" == "잠시 후 다시 시도해 주세요."
+  expect text "phone-error" == "잠⁠시 후 다⁠시 시⁠도⁠해 주⁠세⁠요⁠."
 
 test "a wrong code says so under the boxes, an expired one offers a new code"
   locale "ko-KR"
@@ -145,13 +145,13 @@ test "a wrong code says so under the boxes, an expired one offers a new code"
   type "otp-input" "000000"
   tap "otp-confirm"
   clock data
-  expect text "otp-error" == "인증번호가 맞지 않아요. 다시 확인해 주세요."
+  expect text "otp-error" == "인⁠증⁠번⁠호⁠가 맞⁠지 않⁠아⁠요⁠. 다⁠시 확⁠인⁠해 주⁠세⁠요⁠."
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/verify" method POST with 400 {"error": {"code": "PHONE_CODE_EXPIRED", "message": "old"}}
   clock settle
   type "otp-input" "111111"
   tap "otp-confirm"
   clock data
-  expect text "otp-error" == "인증번호가 만료됐어요. 인증번호를 다시 받아 주세요."
+  expect text "otp-error" == "인⁠증⁠번⁠호⁠가 만⁠료⁠됐⁠어⁠요⁠. 인⁠증⁠번⁠호⁠를 다⁠시 받⁠아 주⁠세⁠요⁠."
   expect tree has "otp-resend"
 
 test "five wrong tries block the code until a new one is sent"
@@ -165,7 +165,7 @@ test "five wrong tries block the code until a new one is sent"
   type "otp-input" "000000"
   tap "otp-confirm"
   clock data
-  expect text "title-blocked" == "인증번호를 5번 잘못 입력했어요"
+  expect text "title-blocked" == "인⁠증⁠번⁠호⁠를 5⁠번 잘⁠못 입⁠력⁠했⁠어⁠요"
   clock settle
   tap "otp-resend"
   clock data
@@ -250,13 +250,13 @@ test "the send button says it is sending until the code request answers"
 test "a full house puts a new account on the waiting list"
   locale "ko-KR"
   answer source access with {"kind": "waiting", "step": "", "inviteFailed": false}
-  expect text "title-waiting" == "입장 대기 중이에요"
+  expect text "title-waiting" == "입⁠장 대⁠기 중⁠이⁠에⁠요"
   expect tree missing "invite-failed"
 
 test "the waiting screen takes the web link, the old link and the code"
   locale "ko-KR"
   answer source access with {"kind": "waiting", "step": "", "inviteFailed": false}
-  expect text "waiting-invite-label" == "초대 링크나 코드 입력"
+  expect text "waiting-invite-label" == "초⁠대 링⁠크⁠나 코⁠드 입⁠력"
   expect text "waiting-enter" == "입장하기"
   expect tree has "waiting-keyboard-toolbar"
   expect layout "waiting-enter" left == layout "waiting-keyboard-toolbar" left + 16 within 0.5
@@ -289,7 +289,7 @@ test "a text that is none of the three shows an error and stays on the waiting s
   expect enabled "waiting-enter"
   tap "waiting-enter"
   clock settle
-  expect text "waiting-invite-error" == "초대 링크나 코드를 확인해 주세요."
+  expect text "waiting-invite-error" == "초⁠대 링⁠크⁠나 코⁠드⁠를 확⁠인⁠해 주⁠세⁠요⁠."
   expect tree has "title-waiting"
   type "waiting-invite-input" "ABCD1234"
   expect tree missing "waiting-invite-error"
@@ -328,7 +328,7 @@ test "the waiting invite field and button stay inside a narrow screen at the lar
 test "a refused invite link is said so on the waiting screen"
   locale "ko-KR"
   answer source access with {"kind": "waiting", "step": "", "inviteFailed": true}
-  expect text "invite-failed" == "초대 링크를 쓸 수 없어요. 이미 쓴 링크이거나 없는 링크예요."
+  expect text "invite-failed" == "초⁠대 링⁠크⁠를 쓸 수 없⁠어⁠요⁠. 이⁠미 쓴 링⁠크⁠이⁠거⁠나 없⁠는 링⁠크⁠예⁠요⁠."
 
 test "an invite link opened while signed out is kept, then redeemed at login instead of taking a seat"
   at "/invite/ABCD1234"
@@ -357,7 +357,7 @@ test "a waiting person can check again"
   expect tree has "waiting-recheck"
   tap "waiting-recheck"
   clock data
-  expect text "title-waiting" == "입장 대기 중이에요"
+  expect text "title-waiting" == "입⁠장 대⁠기 중⁠이⁠에⁠요"
 
 test "a failed access read after login shows the error screen, and retry reads again"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "x"}}
@@ -515,11 +515,11 @@ test "the otp screen opens before the code request answers, and one enter sends 
   tap "start-phone"
   type "phone-input" "01012345678"
   type "phone-input" key "Enter"
-  expect text "title-otp" == "인증번호를 입력해 주세요"
+  expect text "title-otp" == "인⁠증⁠번⁠호⁠를 입⁠력⁠해 주⁠세⁠요"
   expect tree missing "title-phone"
   clock +500
   clock data
-  expect text "otp-countdown" == "1:00 후에 다시 받을 수 있어요"
+  expect text "otp-countdown" == "1:00 후⁠에 다⁠시 받⁠을 수 있⁠어⁠요"
   expect sent sendCode times == 1
 
 test "a code request the server refuses returns to the phone screen with its reason"
@@ -533,7 +533,7 @@ test "a code request the server refuses returns to the phone screen with its rea
   clock +500
   clock settle
   expect tree has "title-phone"
-  expect text "phone-error" == "잠시 후 다시 시도해 주세요."
+  expect text "phone-error" == "잠⁠시 후 다⁠시 시⁠도⁠해 주⁠세⁠요⁠."
 
 test "a blocked code can ask for a new one at once (fo-mobile), and a resend the server holds back keeps the blocked screen"
   locale "ko-KR"
@@ -547,7 +547,7 @@ test "a blocked code can ask for a new one at once (fo-mobile), and a resend the
   tap "otp-confirm"
   clock data
   expect enabled "otp-resend"
-  expect text "otp-resend" == "인증번호 다시 받기"
+  expect text "otp-resend" == "인⁠증⁠번⁠호 다⁠시 받⁠기"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 429 {"error": {"code": "RATE_LIMITED", "message": "wait", "details": {"retryAfterSec": 30}}}
   clock settle
   tap "otp-resend"
@@ -578,7 +578,7 @@ test "a resend held back counts down, and a later refusal says why instead of th
   tap "otp-resend"
   clock data
   expect tree missing "otp-countdown"
-  expect text "otp-error" == "잠시 후 다시 시도해 주세요."
+  expect text "otp-error" == "잠⁠시 후 다⁠시 시⁠도⁠해 주⁠세⁠요⁠."
 
 test "the start screen offers Google, Apple and GitHub above the phone link, as fo-mobile's sign-in does" on web, ios
   locale "ko-KR"
@@ -590,7 +590,7 @@ test "the start screen offers Google, Apple and GitHub above the phone link, as 
   expect text "start-google" == "Google로 로그인"
   expect text "start-apple" == "Apple로 계속하기"
   expect text "start-github" == "GitHub로 시작하기"
-  expect text "start-phone" == "휴대폰 번호로 시작하기"
+  expect text "start-phone" == "휴⁠대⁠폰 번⁠호⁠로 시⁠작⁠하⁠기"
   expect layout "start-google" height == 56 within 0.5
   expect layout "start-apple" height == 56 within 0.5
   expect layout "start-apple" y == 584 within 0.5
@@ -607,7 +607,7 @@ test "each provider button asks its own sign-in, and a dismissed one leaves the 
   tap "start-github"
   clock data
   expect sent signInWith.0 == "github"
-  expect text "title-signed-out" == "쌓아온 커리어,\nAI 에이전트 Bot이 대신 Push해요"
+  expect text "title-signed-out" == "쌓⁠아⁠온 커⁠리⁠어⁠,\nAI 에⁠이⁠전⁠트 Bot⁠이 대⁠신 Push⁠해⁠요"
   expect enabled "start-google"
 
 test "the Apple button asks Apple's sign-in where the host offers it" on web, ios
@@ -625,14 +625,14 @@ test "a failed sign-in says which provider failed in an alert that closes back t
   answer source signInWith with {"ok": false, "message": "GitHub 로그인에 실패했어요"}
   tap "start-github"
   clock data
-  expect text "login-failed-body" == "잠시 후 다시 시도해 주세요."
+  expect text "login-failed-body" == "잠⁠시 후 다⁠시 시⁠도⁠해 주⁠세⁠요⁠."
   tap "login-failed-close"
-  expect text "title-signed-out" == "쌓아온 커리어,\nAI 에이전트 Bot이 대신 Push해요"
+  expect text "title-signed-out" == "쌓⁠아⁠온 커⁠리⁠어⁠,\nAI 에⁠이⁠전⁠트 Bot⁠이 대⁠신 Push⁠해⁠요"
 
 test "a signed-in social account with no verified phone is asked for one and links it to the account"
   locale "ko-KR"
   answer source access with {"kind": "signedOut", "step": "contact", "inviteFailed": false}
-  expect text "title-phone" == "휴대폰 번호를 입력해 주세요"
+  expect text "title-phone" == "휴⁠대⁠폰 번⁠호⁠를 입⁠력⁠해 주⁠세⁠요"
   expect tree missing "start-google"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/contact/phone" method POST with 200 {"data": {"phone": "+821012345678"}}
@@ -684,4 +684,4 @@ test "a wrong code after social sign-in stays on the otp screen with its error" 
   tap "otp-confirm"
   clock data
   expect tree has "title-otp"
-  expect text "otp-error" == "인증번호가 맞지 않아요. 다시 확인해 주세요."
+  expect text "otp-error" == "인⁠증⁠번⁠호⁠가 맞⁠지 않⁠아⁠요⁠. 다⁠시 확⁠인⁠해 주⁠세⁠요⁠."

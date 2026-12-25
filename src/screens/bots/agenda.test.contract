@@ -135,7 +135,7 @@ test "a conflict shows the server user message"
   tap "agenda-finish-t1"
   clock data
   clock settle
-  expect text "agenda-action-error" == "다른 곳에서 먼저 바뀌었어요. 새로 고친 뒤 다시 해 주세요."
+  expect text "agenda-action-error" == "다⁠른 곳⁠에⁠서 먼⁠저 바⁠뀌⁠었⁠어⁠요⁠. 새⁠로 고⁠친 뒤 다⁠시 해 주⁠세⁠요⁠."
 
 test "a suggestion shows the action labels the server sent"
   answer source agenda with {"loaded": true, "failed": false, "counts": {"needsMe": 1, "inProgress": 0, "doneToday": 0}, "sections": [{"section": "needs_me", "items": [{"id": "s1", "targetId": "s1", "source": "suggestion", "title": "이력서를 다듬어 볼까요?", "section": "needs_me", "at": "2026-12-22T00:00:00Z", "botId": "b1", "conversationId": "", "requestId": "", "applicationId": "", "company": "", "status": "", "revision": 0, "canOpen": true, "canFinish": false, "canStop": false, "canReopen": false, "suggestionId": "s1", "itemKey": "resume-polish", "body": "토스 공고에 맞춰 볼까요?", "sourceKind": "posting", "sourceId": "p1", "actions": [{"id": "done", "label": "했어요"}, {"id": "dismiss", "label": "관심 없어요"}]}], "nextCursor": "", "ok": true, "error": ""}, {"section": "in_progress", "items": [], "nextCursor": "", "ok": true, "error": ""}, {"section": "done_today", "items": [], "nextCursor": "", "ok": true, "error": ""}]}
@@ -189,7 +189,7 @@ test "a failed suggestion action shows the server user message"
   tap "agenda-suggestion-done-s1"
   clock data
   clock settle
-  expect text "agenda-action-error" == "이미 처리한 제안이에요."
+  expect text "agenda-action-error" == "이⁠미 처⁠리⁠한 제⁠안⁠이⁠에⁠요⁠."
 
 test "a failed agenda read shows an in-screen error and retry"
   answer source agenda with {"loaded": true, "failed": false, "counts": {"needsMe": 1, "inProgress": 0, "doneToday": 0}, "sections": [{"section": "needs_me", "items": [], "nextCursor": "", "ok": true, "error": ""}, {"section": "in_progress", "items": [], "nextCursor": "", "ok": true, "error": ""}, {"section": "done_today", "items": [], "nextCursor": "", "ok": true, "error": ""}]}

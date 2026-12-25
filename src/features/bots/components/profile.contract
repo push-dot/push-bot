@@ -93,7 +93,7 @@ component BotProfile
       scroll flex=1 min-height=0 testId="profile-scroll"
         if p.failed
           column align-items="center" gap=8 padding="24px 36px" role="alert" testId="profile-error-state"
-            text t("bot.infoLoadFailed") class=h3 text-align="center"
+            text keepWords(t("bot.infoLoadFailed")) class=h3 text-align="center"
             text keepWords(t("bot.networkError")) color="push.t3" class=b2 text-align="center"
             button press=reload testId="profile-retry" margin-top=12 min-height=40 padding="0 14px" border-radius=20 background-color="push.fill" display="flex" align-items="center" justify-content="center"
               text t("common.retry") font-size="0.875rem" line-height="1.375rem" font-weight=600 color="push.t1"
@@ -169,7 +169,7 @@ component BotProfile
                     text t("bot.profile.off") color="push.t2" class=b2 text-align="right" testId=`routine-off-${r.id}`
           column height=24
       dialog id=`profile-delete-${id}` role="alertdialog" aria-label=t("bot.profile.deleteTitle", name=p.name)
-        text t("bot.profile.deleteBody")
+        text keepWords(t("bot.profile.deleteBody"))
         button press=confirmDelete destructive=true commandfor=`profile-delete-${id}` command="close" testId="profile-delete-confirm"
           text t("bot.delete")
         button commandfor=`profile-delete-${id}` command="close"
