@@ -326,6 +326,7 @@ test "a kept copy adds its row to the page and the row opens what was sent"
   expect tree has "sent-profile"
   expect text "sent-name" == "김⁠서⁠준"
   expect text "sent-email" == "seojun@example.com"
+  expect layout "sent-file-slot-f1" width == 24
   tap "sent-file-f1"
   clock data
   clock settle

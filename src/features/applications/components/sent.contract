@@ -96,11 +96,13 @@ component ApplicationSentScreen
               column gap=8
                 text keepWords(t("applications.sent.files")) role="heading" aria-level=2 overflow-wrap="anywhere" class=h2
                 for f in view.files key=f.id
-                  button press=openFile(f.id, f.name) disabled=pending(original) aria-label=`${f.name}, ${f.size}` testId=`sent-file-${f.id}` appearance="none" display="flex" flex-direction="column" align-items="flex-start" min-height=44 padding="8px 0"
-                    text f.name overflow-wrap="anywhere" text-align="left" class=b1 color="push.t1"
-                    text f.size class=c1 color="push.t3"
-                    if pending(original) and opening == f.id
-                      progress aria-label=t("materials.loading") testId="sent-file-loading"
+                  button press=openFile(f.id, f.name) disabled=pending(original) aria-label=`${f.name}, ${f.size}` testId=`sent-file-${f.id}` appearance="none" display="flex" flex-direction="row" align-items="center" gap=12 min-height=44 padding="8px 0"
+                    column flex=1 min-width=0 align-items="flex-start"
+                      text f.name overflow-wrap="anywhere" text-align="left" class=b1 color="push.t1"
+                      text f.size class=c1 color="push.t3"
+                    column width=24 flex-shrink=0 align-items="center" testId=`sent-file-slot-${f.id}`
+                      if pending(original) and opening == f.id
+                        progress aria-label=t("materials.loading") testId="sent-file-loading"
                 if notice != ""
                   text keepWords(notice) role="alert" overflow-wrap="anywhere" class=c1 color="push.red" testId="sent-file-failed"
             if view.profile
