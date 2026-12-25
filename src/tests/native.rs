@@ -202,14 +202,14 @@ fn a_purchases_call_with_arguments_reaches_the_platform_with_them_and_its_answer
 fn the_purchase_arguments_carry_the_app_account_token() {
     let options = purchases::PurchaseOptions {
         item_id: PRODUCT.into(),
-        account_token: Some("2f1c7a9e-0d6b-4c55-9a3e-6f1b2c3d4e5f".into()),
+        account_token: Some("00000000-0000-4000-8000-000000000001".into()),
         ..Default::default()
     };
     let request = purchases::purchase(&options).unwrap();
     let call: Json = serde_json::from_slice(&request.body).unwrap();
     assert_eq!((call["extension"].as_str(), call["send"].as_str()), (Some("purchases"), Some("purchase")));
     assert_eq!(call["args"]["itemId"], PRODUCT);
-    assert_eq!(call["args"]["accountToken"], "2f1c7a9e-0d6b-4c55-9a3e-6f1b2c3d4e5f");
+    assert_eq!(call["args"]["accountToken"], "00000000-0000-4000-8000-000000000001");
 }
 
 #[test]

@@ -391,7 +391,7 @@ mod tests {
     use crate::shared::testing::reply;
     use crate::shared::utils::catalog::catalog_text;
 
-    const PAYER: &str = "2f1c7a9e-0d6b-4c55-9a3e-6f1b2c3d4e5f";
+    const PAYER: &str = "00000000-0000-4000-8000-000000000001";
     const OTHER: &str = "9b0d4e21-7c3a-4f18-8a52-1d2e3f4a5b6c";
 
     fn transaction(item: &str, token: &str) -> Value {

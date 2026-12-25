@@ -25,7 +25,7 @@ component Calls
   action ask
     send asked = subscribePush()
   action buy
-    send bought = purchase(itemId="push.bot.pro.monthly", accountToken="2f1c7a9e-0d6b-4c55-9a3e-6f1b2c3d4e5f")
+    send bought = purchase(itemId="push.bot.pro.monthly", accountToken="00000000-0000-4000-8000-000000000001")
   action restore
     send restored = restorePurchases()
   action run(name: string)
