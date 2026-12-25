@@ -3193,3 +3193,16 @@ test "at the normal size, a notification switch moves under its name when the ro
   clock data
   clock settle
   expect layout "notify-bot" left >= 251
+
+test "at the largest text the picture of a profile card stops growing"
+  size 320x568
+  prefer root-font-size "53"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  at "/"
+  tap "tab-my"
+  clock data
+  tap "my-profile-home"
+  clock settle
+  clock data
+  clock settle
+  expect layout "my-profile-avatar" width <= 64

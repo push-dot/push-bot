@@ -14,7 +14,7 @@ test "the profile shows its rows, mutes optimistically and says why when refused
   expect text "profile-name" == "토스"
   expect text "profile-sub" == "서버 개발자"
   expect tree missing "profile-title"
-  expect text "row-posting" == "공고12월 25일 마감"
+  expect text "row-posting" == "공⁠고12월 25일 마감"
   expect tree has "row-fit"
   expect tree has "row-allowed"
   expect tree has "row-color"
@@ -175,3 +175,5 @@ test "at the largest text a Bot profile row keeps its label whole"
   clock settle
   expect layout "row-posting-label" width >= 90
   expect layout "row-posting-label" height <= 90
+  expect layout "row-materials" height <= 100
+  expect layout "row-allowed" height >= 150

@@ -1,3 +1,4 @@
+use TextSizeProbe from "../../../shared/components/text_size_probe.contract"
 use h1, h3, b1, b2, c1, c2, button, radiusSm, radiusLg from "../../../theme/tokens.contract"
 use BlinkingMascot from "../../../shared/components/mascot.contract"
 use TermsStep from "./terms_step.contract"
@@ -51,12 +52,16 @@ component ProviderButton
     press: action
     testId: string
   slot
+  state large = false
+  action measure(w: number, h: number)
+    large = h >= 28
   view
-    button press=press disabled=disabled appearance="none" testId=testId display="flex" flex-direction="row" align-items="center" justify-content="flex-start" min-height=56 box-sizing="border-box" padding-left=96 gap=10 border-radius=28 background-color=bg border-width=1 border-style="solid" border-color=borderColor opacity=(disabled ? 0.45 : 1)
+    button press=press disabled=disabled appearance="none" testId=testId display="flex" flex-direction="row" align-items="center" justify-content="flex-start" min-height=56 box-sizing="border-box" padding-left=(large ? 16 : 96) padding-right=(large ? 16 : 0) gap=10 border-radius=28 background-color=bg border-width=1 border-style="solid" border-color=borderColor opacity=(disabled ? 0.45 : 1)
       :active
         -exact-press-scale = 0.97
+      TextSizeProbe(fit=measure)
       children
-      text label class=h3 font-size="min(1.0625rem, 20px)" line-height="min(1.5rem, 28px)" color=fg
+      text label class=h3 font-size="min(1.0625rem, 20px)" line-height="min(1.5rem, 28px)" color=fg testId=`${testId}-label`
 
 component SignedOutScreen
   props

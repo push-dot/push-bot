@@ -2432,3 +2432,14 @@ test "at the normal size, the consent actions scroll with the notice"
   clock settle
   expect layout "consent-agree" top >= layout "consent-sheet-scroll" bottom
   expect layout "consent-decline" top >= layout "consent-agree" bottom
+
+test "at the largest text an answer bubble takes the full row"
+  size 320x568
+  prefer root-font-size "53"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "j1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "질문", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "A hypothetical interviewer question about internationalization", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": {"messageId": "m2", "text": "A hypothetical interviewer question about internationalization", "createdAt": "2026-12-03T00:00:01Z", "attachments": []}}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
+  at "/bots/b1"
+  clock data
+  clock settle
+  clock +1000
+  clock settle
+  expect layout "bot-j1:1" width >= 270

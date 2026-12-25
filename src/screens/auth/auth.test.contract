@@ -844,3 +844,11 @@ test "a sent text does not come back to the composer when the chat is opened aga
   clock +100
   clock settle
   expect text "composer" == ""
+
+test "at the largest text the sign-in labels stay on one line"
+  size 320x568
+  prefer root-font-size "53"
+  clock settle
+  expect layout "start-github-label" height <= 30
+  expect layout "start-apple-label" height <= 30
+  expect layout "start-google-label" height <= 30

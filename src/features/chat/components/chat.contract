@@ -3,6 +3,7 @@ use ChatView, OlderView, MarkedView, ConsentState, CreditBanner, ChatHeader, Cha
 use h3, b1, b2, c1, c2, radiusSm, radiusLg from "../../../theme/tokens.contract"
 use BlinkingMascot from "../../../shared/components/mascot.contract"
 use Toast from "../../../shared/components/toast.contract"
+use TextSizeProbe from "../../../shared/components/text_size_probe.contract"
 use SheetBody from "../../../shared/components/sheet_body.contract"
 use ComposerPill, ComposerGroup from "../../../shared/components/composer.contract"
 use QuickChips from "./quick.contract"
@@ -211,7 +212,11 @@ component ChatScreen
   resource motion = exactViewport() as shape ChatMotion else empty()
   resource page = exactPage() as shape ChatPage else empty()
   resource clock = exactTime() as shape ChatClock else empty()
+  state large = false
   derive xl = motion.accessibilityTextSize
+  derive wide = xl or large
+  action measure(w: number, h: number)
+    large = h >= 28
   derive headerH = xl ? 52 : 44
   derive clearance = finding ? "calc(var(--chat-window-top) + 68px)" : "calc(var(--chat-top) + 8px)"
   derive transcriptPad = motion.keyboardHeight > 0 ? 8 : 16
@@ -870,6 +875,7 @@ component ChatScreen
             column width=(xl ? 52 : 44) height=(xl ? 52 : 44) border-radius=(xl ? 26 : 22) backgroundMaterial="glass" display="flex" align-items="center" justify-content="center" testId="find-close-wrap"
               button press=onFind(false) aria-label=t("chat.find.close") testId="find-close" width=(xl ? 52 : 44) height=(xl ? 52 : 44) display="flex" align-items="center" justify-content="center"
                 image "symbol:close" font-size=16 font-weight=600
+      TextSizeProbe(fit=measure)
       if loadFailed and rows.length == 0
         column flex=1 align-items="center" justify-content="center" gap=8 padding="0 40px" role="alert" testId="chat-error"
           text keepWords(t("chat.loadFailed")) overflow-wrap="anywhere" class=b1 color="push.t2" text-align="center"
@@ -880,14 +886,14 @@ component ChatScreen
       else if rows.length == 0 and not working
         scroll flex=1 min-height=0 padding-top=clearance padding-right=20 padding-bottom=16 padding-left=20 testId="chat-empty"
           row justify-content="flex-start"
-            column max-width="88%" padding="11px 15px" box-sizing="border-box" class=radiusLg background-color="push.fill" animation=(motion.prefersReducedMotion ? "none" : "greetingIn 240ms cubic-bezier(0.23, 1, 0.32, 1) both") transform-origin="right bottom"
+            column max-width=(wide ? "100%" : "88%") padding="11px 15px" box-sizing="border-box" class=radiusLg background-color="push.fill" animation=(motion.prefersReducedMotion ? "none" : "greetingIn 240ms cubic-bezier(0.23, 1, 0.32, 1) both") transform-origin="right bottom"
               text head.greeting class=b1 color=botInk white-space="pre-wrap" testId="chat-greeting"
       else
         column flex=1 min-height=0 position="relative" display="flex" flex-direction="column"
           list id="transcript" appearance="none" virtualized=true scroll-start="end" scrollFollowEnd=true flex=1 min-height=0 keyboardDismissMode="interactive" press=dismissKeyboard reachstart=loadOlder scroll=moved padding-top=clearance padding-right=20 padding-bottom=transcriptPad scroll-padding-bottom=transcriptPad padding-left=20 testId="transcript"
             for r in rows key=r.id
               column margin-bottom=14 testId=`row-wrap-${r.id}`
-                ChatRowView(r=r, xl=xl, answered=answerCard, toolAnswer=answerTool, handover=finishHandover, handoverBusy=pending(handoverSent), evidenceAnswer=answerEvidence, edit=editCard, local=onCardEffect, save=shareArtifact, saving=pending(saved), changeState=changeStateOf(changes, r.undo), undoBusy=pending(undone), undo=undoChange, attach=attach, open=open, openCode=openCodeCard, openVault=openVault, vaultCancel=vaultCancel, vaultApprove=vaultApprove, vaultDeny=vaultDeny, vaultBusy=(pending(vaulted) or pending(vaultChecked)), retry=retrySend, retryAnswer=retryAnswer, retryBusy=(pending(retriedAnswer) or pending(retried)), aimReport=aimReport, live=(r.live and not played.includes(r.id) and not motion.prefersReducedMotion), userBubble=userBubble, userInk=userInk, botInk=botInk, chipInk=chipInk, openNotice=openUnreadNotice)
+                ChatRowView(r=r, xl=wide, answered=answerCard, toolAnswer=answerTool, handover=finishHandover, handoverBusy=pending(handoverSent), evidenceAnswer=answerEvidence, edit=editCard, local=onCardEffect, save=shareArtifact, saving=pending(saved), changeState=changeStateOf(changes, r.undo), undoBusy=pending(undone), undo=undoChange, attach=attach, open=open, openCode=openCodeCard, openVault=openVault, vaultCancel=vaultCancel, vaultApprove=vaultApprove, vaultDeny=vaultDeny, vaultBusy=(pending(vaulted) or pending(vaultChecked)), retry=retrySend, retryAnswer=retryAnswer, retryBusy=(pending(retriedAnswer) or pending(retried)), aimReport=aimReport, live=(r.live and not played.includes(r.id) and not motion.prefersReducedMotion), userBubble=userBubble, userInk=userInk, botInk=botInk, chipInk=chipInk, openNotice=openUnreadNotice)
             column id="transcript-end" height=0
           if unseen > 0
             row position="absolute" left=0 right=0 bottom=12 justify-content="center" pointer-events="none" z-index=4 animation=(motion.prefersReducedMotion ? "none" : "pillIn 200ms cubic-bezier(0.23, 1, 0.32, 1) both") -exact-exit-animation=(motion.prefersReducedMotion ? "none" : "pillOut 140ms cubic-bezier(0.23, 1, 0.32, 1) both")

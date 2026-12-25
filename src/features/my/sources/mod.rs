@@ -387,7 +387,7 @@ fn base_card(language: &str, profile: &Json) -> Option<shapes::MyProfileCard> {
         initial: initial_of(&name),
         name,
         role: current_role(&json_text(profile, "headline"), &jobs),
-        detail: tenure_text_in(language, tenure(profile)),
+        detail: tenure(profile).map(|y| tenure_text_in(language, Some(y))).unwrap_or_default(),
         kind: "base".into(),
     })
 }
@@ -1683,6 +1683,10 @@ mod profile_list_tests {
         let roles: Vec<&str> = list.items.iter().map(|card| card.role.as_str()).collect();
         assert_eq!(roles, ["개발자", "토스 · 서버 개발자", "당근 · 백엔드 엔지니어 외 1곳", "지원한 곳이 없어요"]);
         assert_eq!(list.items[0].detail, "3년차");
+        let mut unsaved = profile();
+        unsaved.as_object_mut().expect("profile").remove("tenureYears");
+        let bare = cards(profiles_value("ko", ok(unsaved), Some(&materials()), &heads(), &applications()).expect("cards"));
+        assert_eq!(bare.items[0].detail, "");
         assert_eq!(
             list.items.iter().map(|card| card.id.as_str()).collect::<Vec<_>>(),
             ["base", "doc-resume", "doc-intro", "doc-plain"]
