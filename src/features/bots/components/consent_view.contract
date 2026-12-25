@@ -64,4 +64,4 @@ component ConsentView
       SheetBody(title=keepWords(t("bot.consent.title")), description="", titleId=`${prefix}consent-title`, testId=`${prefix}consent-sheet`, gap=14, page=false, scrollBody=true, scrollTitle=true, closeId="", close=decline, actionLabel=t("bot.consent.agree"), action=confirm, actionId=`${prefix}consent-agree`, actionDisabled=busy, secondaryLabel=t("bot.consent.decline"), secondary=decline, secondaryId=`${prefix}consent-decline`, secondaryDisabled=busy, slimAction=false, actionTone="brand")
         TransferNoticeBody(updated=updated, readMore=readMore, prefix=prefix)
         if failed
-          text keepWords(t("bot.consent.error")) class=c1 color="push.red" role="alert" testId=`${prefix}consent-error`
+          text keepWords(t("bot.consent.error")) overflow-wrap="anywhere" class=c1 color="push.red" role="alert" testId=`${prefix}consent-error`

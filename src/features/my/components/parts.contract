@@ -27,14 +27,14 @@ component MyTitle
   props
     label: string
   view
-    text keepWords(label) color="push.t3" font-weight=700 padding="22px 24px 8px 24px" class=c1
+    text keepWords(label) overflow-wrap="anywhere" color="push.t3" font-weight=700 padding="22px 24px 8px 24px" class=c1
 
 component MyNote
   props
     text: string
     testId: string
   view
-    text keepWords(text) color="push.t3" padding="8px 24px 0 24px" class=c2 line-height="1.0625rem" testId=testId
+    text keepWords(text) overflow-wrap="anywhere" color="push.t3" padding="8px 24px 0 24px" class=c2 line-height="1.0625rem" testId=testId
 
 component MyRow
   props

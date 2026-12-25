@@ -35,7 +35,7 @@ test "a Code card shows 3,000 characters with line breaks and closes in Korean"
   tap "tool-action-option-card-code-close-reject"
   clock data
   clock settle
-  expect text "tool-action-state-card-code-close" == "닫았어요"
+  expect text "tool-action-state-card-code-close" == "닫⁠았⁠어⁠요"
 
 test "a Code card shows 3,000 characters with line breaks and closes in English"
   size 320x568

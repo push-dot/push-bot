@@ -891,8 +891,8 @@ component UpdateRequiredScreen
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" testId="screen-update-required"
       column flex=1 min-height=0 align-items="center" justify-content="center" gap=12 padding="0 24px"
-        text keepWords(t("update.required.title")) role="heading" aria-level=1 class=h1 font-size="1.5rem" letter-spacing=-0.72 line-height="2rem" text-align="center" testId="update-required-title"
-        text keepWords(t("update.required.body")) class=b2 color="push.t2" text-align="center" testId="update-required-body"
+        text keepWords(t("update.required.title")) overflow-wrap="anywhere" role="heading" aria-level=1 class=h1 font-size="1.5rem" letter-spacing=-0.72 line-height="2rem" text-align="center" testId="update-required-title"
+        text keepWords(t("update.required.body")) overflow-wrap="anywhere" class=b2 color="push.t2" text-align="center" testId="update-required-body"
       column padding="14px 16px 24px"
         button press=update appearance="none" display="flex" align-items="center" justify-content="center" min-height=56 border-radius=28 background-color="push.ac" testId="update-required-cta"
           text t("update.required.action") class=button color="push.onFill"

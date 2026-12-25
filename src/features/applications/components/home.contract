@@ -71,7 +71,7 @@ component ApplicationsHome
       column id="opener" change=opened display="none"
       if not loaded and failed(view)
         column flex=1 align-items="center" justify-content="center" gap=8 padding="0 40px" testId="applications-error"
-          text keepWords(t("applications.loadFailed")) class=b1 color="push.t2" text-align="center"
+          text keepWords(t("applications.loadFailed")) overflow-wrap="anywhere" class=b1 color="push.t2" text-align="center"
           button press=reload buttonStyle="bordered" testId="applications-retry"
             text t("common.retry")
       else if not loaded
@@ -106,7 +106,7 @@ component ApplicationsHome
                 text r.badge class=c2 font-weight=700 color=(r.solid ? "push.bg" : "push.t2") testId=`application-badge-${r.id}`
           if moreFailed and not paging
             column align-items="center" gap=8 padding=12 role="alert" testId="applications-more-failed"
-              text keepWords(t("common.loadFailed")) class=c1 color="push.t3"
+              text keepWords(t("common.loadFailed")) overflow-wrap="anywhere" class=c1 color="push.t3"
               button press=loadMore testId="applications-more-retry"
                 text t("common.retry") class=c1 font-weight=700
           if paging

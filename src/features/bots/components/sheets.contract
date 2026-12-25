@@ -40,7 +40,7 @@ component BotColorSheet
         text t("bot.color.title") role="heading" aria-level=2 class=h3 text-align="center" testId="color-title"
       if p.failed
         column align-items="center" gap=8 padding="24px 0" role="alert" testId="color-error"
-          text keepWords(t("bot.infoLoadFailed")) class=h3 text-align="center"
+          text keepWords(t("bot.infoLoadFailed")) overflow-wrap="anywhere" class=h3 text-align="center"
           text keepWords(t("bot.networkError")) class=b2 color="push.t3" text-align="center"
           button appearance="none" color="push.t1" press=reload min-height=40 padding="0 14px" border-radius=20 background-color="push.fill" display="flex" align-items="center" justify-content="center" testId="color-retry"
             text t("common.retry") class=c1 font-size="0.875rem" font-weight=700 letter-spacing=-0.32
@@ -94,11 +94,11 @@ component BotAllowedSheet
     refresh p
   view
     SheetBody(title="", description="", titleId="", testId="allowed-sheet", gap=8, page=false, scrollBody=true, scrollTitle=true, closeId="allowed-close", close=back, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
-      text keepWords((p.loaded ? t("bot.allowed.count", n=p.sites.length) : t("bot.allowed.title"))) role="heading" aria-level=2 class=h3 padding-top=4 testId="allowed-title"
+      text keepWords((p.loaded ? t("bot.allowed.count", n=p.sites.length) : t("bot.allowed.title"))) overflow-wrap="anywhere" role="heading" aria-level=2 class=h3 padding-top=4 testId="allowed-title"
       text keepWords(t("bot.allowed.body")) class=b2 color="push.t2"
       if p.failed
         column align-items="flex-start" gap=8 padding="12px 0" role="alert" testId="allowed-error"
-          text keepWords(t("bot.infoLoadFailed")) class=h3
+          text keepWords(t("bot.infoLoadFailed")) overflow-wrap="anywhere" class=h3
           text keepWords(t("bot.networkError")) class=b2 color="push.t3"
           button appearance="none" color="push.t1" press=reload min-height=40 padding="0 14px" border-radius=20 background-color="push.fill" display="flex" align-items="center" justify-content="center" testId="allowed-retry"
             text t("common.retry") class=c1 font-size="0.875rem" font-weight=700 letter-spacing=-0.32

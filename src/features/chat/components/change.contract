@@ -1,3 +1,4 @@
+use keepWords from "../../../shared/components/text.contract"
 use h3, b2, c1, c2, b1 from "../../../theme/tokens.contract"
 use ChangeSheetView, Mentioned, Done from "./shapes.contract"
 use Uploaded, ScanProgress from "../../files/index.contract"
@@ -78,7 +79,7 @@ component ChangeSheet
               if r.chevron
                 text "›" class=b2 color="push.t3" aria-hidden=true
             if step == "menu" and r.id == "file"
-              text t("upload.residentNumberNotice") class=c2 color="push.t3" padding="0 4px" testId="change-file-notice"
+              text keepWords(t("upload.residentNumberNotice")) overflow-wrap="anywhere" class=c2 color="push.t3" padding="0 4px" testId="change-file-notice"
           if c.more
             button press=seeAll aria-label=t("chat.seeAll") testId="change-all" display="flex" flex-direction="row" align-items="center" gap=12 min-height=50 padding="0 4px" text-align="left"
               text t("chat.seeAll") class=h3 font-weight=400 flex=1
@@ -86,7 +87,7 @@ component ChangeSheet
       if scan.running
         row padding="8px 20px" align-items="center" gap=8 testId="change-scan-progress"
           if scan.total > 0
-            text t("files.scan.progress", page=scan.page, total=scan.total) class=c1 flex=1 testId="change-scan-progress-text"
+            text keepWords(t("files.scan.progress", page=scan.page, total=scan.total)) overflow-wrap="break-word" class=c1 flex=1 testId="change-scan-progress-text"
           else
             text t("materials.uploading") class=c1 flex=1
           button press=cancelAttach testId="change-scan-cancel"

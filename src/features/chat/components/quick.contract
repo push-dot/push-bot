@@ -1,3 +1,4 @@
+use keepWords from "../../../shared/components/text.contract"
 use b1, b2, c1, c2, radiusPill, radiusCard, radiusMd from "../../../theme/tokens.contract"
 use SheetBody from "../../../shared/components/sheet_body.contract"
 use Chip, Chips, QsItem, QsDoc, QuickView, Done, CopiedLink from "./shapes.contract"
@@ -56,7 +57,7 @@ component QsRow
         if item.sub != ""
           text item.sub class=c1 color="push.t3"
         if item.body != ""
-          text item.body class=b2 color="push.t2"
+          text keepWords(item.body) overflow-wrap="anywhere" class=b2 color="push.t2"
       if item.badge != "" and layout != "reply"
         text item.badge class=c2 font-weight=700 color=(item.solid ? "push.bg" : "push.t2") background-color=(item.solid ? "push.t1" : "push.fill") min-height=22 padding="0 7px" display="flex" align-items="center" border-radius=6
       if layout != "reply"
@@ -171,14 +172,14 @@ component QuickStartSheet
   view
     SheetBody(title=q.title, description=(all ? "" : q.description), titleId="qs-title", testId=(all ? "quick-all" : "quick-sheet"), gap=12, page=(all or input), scrollBody=true, scrollTitle=true, closeId="sheet-close", close=back, actionLabel=actionLabel, action=go, actionId="qs-go", actionDisabled=(not canGo), secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="mono")
       if not ready
-        text (failed(q) ? t("chat.quick.loadFailed") : t("chat.quick.loading")) class=b2 color="push.t3" text-align="center" padding="24px 0 8px" testId="qs-loading"
+        text keepWords((failed(q) ? t("chat.quick.loadFailed") : t("chat.quick.loading"))) overflow-wrap="anywhere" class=b2 color="push.t3" text-align="center" padding="24px 0 8px" testId="qs-loading"
         if failed(q)
           button press=retry testId="qs-retry" align-self="center" height=44 padding="0 20px" class=radiusPill background-color="push.fill"
             text t("common.retry") class=b2 font-weight=700
       else
         column gap=12 padding="0 0 16px"
           if (all or input) and q.description != ""
-            text q.description class=b2 color="push.t3"
+            text keepWords(q.description) overflow-wrap="anywhere" class=b2 color="push.t3"
           if q.layout == "link"
             input value=url input=editUrl placeholder="https://" aria-label=t("chat.quick.linkAria") inputmode="url" autofocus=true testId="qs-url" padding="14px 16px" border-radius=26 backgroundMaterial="glass" box-shadow="push.shadow.glass"
             if clip.url != "" and url != clip.url
@@ -203,12 +204,12 @@ component QuickStartSheet
                 button press=addChip testId="qs-chip-add" height=44 padding="0 16px" class=radiusPill background-color="push.fill"
                   text t("chat.quick.add") class=b2 font-weight=700
             row align-items="center" gap=12 padding="12px 16px" class=radiusCard background-color="push.bg2"
-              text t("chat.quick.fitOnly") class=b2 flex=1
+              text keepWords(t("chat.quick.fitOnly")) overflow-wrap="break-word" class=b2 flex=1
               button press=flipOption role="switch" aria-checked=option aria-label=t("chat.quick.fitOnlyAria") testId="qs-option" width=51 height=31 box-sizing="border-box" border-radius=16 background-color=(option ? "push.ac" : "push.fill2") display="flex" flex-direction="row" align-items="center" justify-content=(option ? "flex-end" : "flex-start") padding=2
                 column width=27 height=27 border-radius=14 background-color="push.onFill"
           if q.layout == "calendar"
             column padding="4px 16px" class=radiusCard background-color="push.bg2" testId="qs-week"
-              text t("chat.quick.weekCount", n=q.items.length) class=c1 font-weight=700 color="push.t3" padding="8px 0"
+              text keepWords(t("chat.quick.weekCount", n=q.items.length)) overflow-wrap="anywhere" class=c1 font-weight=700 color="push.t3" padding="8px 0"
             row flex-wrap="wrap" gap=8
               for t, n in tasks key=t
                 button press=setTask(n) role="radio" aria-checked=(n == task) testId=`qs-task-${n}` height=48 padding="0 18.5px" box-sizing="border-box" class=radiusPill background-color=(n == task ? "push.fill2" : "push.bg2") border=(n == task ? "1.5px solid push.t1" : "1.5px solid transparent")
@@ -238,7 +239,7 @@ component QuickStartSheet
                   text s class=c1 font-weight=700 color=(n == seg ? "push.t1" : "push.t3")
           if isList and listOpen
             if visible.length == 0 and emptyText != ""
-              text emptyText class=b2 color="push.t3" text-align="center" padding="16px 0"
+              text keepWords(emptyText) overflow-wrap="anywhere" class=b2 color="push.t3" text-align="center" padding="16px 0"
             for it in shown key=it.id
               QsRow(item=it, layout=q.layout, on=ids.includes(it.id), press=rowPress(it.id))
             if more > 0
@@ -256,4 +257,4 @@ component QuickStartSheet
             if q.custom != ""
               textarea value=custom input=editCustom placeholder=q.custom aria-label=q.custom rows=2 autofocus=true testId="qs-custom" padding="14px 16px" border-radius=26 backgroundMaterial="glass" box-shadow="push.shadow.glass" min-height=(all ? 52 : 54)
         if failedStart or failed(started)
-          text t("chat.quick.startFailed") class=c1 color="push.red" role="alert" testId="qs-error"
+          text keepWords(t("chat.quick.startFailed")) overflow-wrap="anywhere" class=c1 color="push.red" role="alert" testId="qs-error"

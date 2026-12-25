@@ -1,3 +1,4 @@
+use keepWords from "../../../shared/components/text.contract"
 use h3, b1, c1, c2 from "../../../theme/tokens.contract"
 use PickRow, PickView, Mentioned, Done from "./shapes.contract"
 use Uploaded, ScanProgress from "../../files/index.contract"
@@ -26,7 +27,7 @@ component PickToggleRow
         text r.title class=b1 font-weight=600 line-height="1.3125rem"
         text r.meta class=c1 color="push.t3"
         if r.notice != ""
-          text r.notice class=c2 color="push.t3" testId=`pick-notice-${r.id}`
+          text keepWords(r.notice) overflow-wrap="anywhere" class=c2 color="push.t3" testId=`pick-notice-${r.id}`
       row min-height=34 padding="0 13px" border-radius=17 align-items="center" background-color=(picked ? "push.fill2" : "push.fill")
         text (picked ? t("chat.pick.selected") : t("chat.pick.select")) class=c1 font-weight=700 color="push.t1"
 
@@ -114,12 +115,12 @@ component MaterialPickSheet
                   PickToggleRow(r=r, picked=picks.includes(r.id), toggle=toggle(r.id))
             PickGroupTitle(label=t("chat.pick.elsewhere"), count="")
             PickNavRow(label=t("chat.pick.fromFile"), go=pickFile, disabled=pending(attached), id="attach-file")
-            text t("upload.residentNumberNotice") class=c2 color="push.t3" padding="0 20px" testId="attach-file-notice"
+            text keepWords(t("upload.residentNumberNotice")) overflow-wrap="anywhere" class=c2 color="push.t3" padding="0 20px" testId="attach-file-notice"
             PickNavRow(label=t("chat.pick.pasteLink"), go=paste, disabled=false, id="pick-paste")
       if scan.running
         row padding="8px 20px" align-items="center" gap=8 testId="attach-scan-progress"
           if scan.total > 0
-            text t("files.scan.progress", page=scan.page, total=scan.total) class=c1 flex=1 testId="attach-scan-progress-text"
+            text keepWords(t("files.scan.progress", page=scan.page, total=scan.total)) overflow-wrap="break-word" class=c1 flex=1 testId="attach-scan-progress-text"
           else
             text t("materials.uploading") class=c1 flex=1
           button press=cancelAttach testId="attach-scan-cancel"

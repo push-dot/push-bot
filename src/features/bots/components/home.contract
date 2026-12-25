@@ -249,16 +249,16 @@ component ChatHome
             EmptyArea(areaId="bot-search-area", testId="bot-search")
               column align-items="center" gap=12 padding="0 24px"
                 if hint
-                  text keepWords(t("bot.home.searchHint")) color="push.t3" font-size=15 line-height="22px" text-align="center" testId="bot-search-message"
+                  text keepWords(t("bot.home.searchHint")) overflow-wrap="anywhere" color="push.t3" font-size=15 line-height="22px" text-align="center" testId="bot-search-message"
                 else if searchPending
                   progress aria-label=t("bot.home.searching") testId="bot-search-progress"
-                  text keepWords(t("bot.home.searching")) color="push.t3" font-size=15 line-height="22px" text-align="center" testId="bot-search-message"
+                  text keepWords(t("bot.home.searching")) overflow-wrap="anywhere" color="push.t3" font-size=15 line-height="22px" text-align="center" testId="bot-search-message"
                 else if searchFailed
-                  text keepWords(t("bot.home.searchFailed")) color="push.t3" font-size=15 line-height="22px" text-align="center" testId="bot-search-message"
+                  text keepWords(t("bot.home.searchFailed")) overflow-wrap="anywhere" color="push.t3" font-size=15 line-height="22px" text-align="center" testId="bot-search-message"
                   button press=retrySearch min-height=40 padding="8px 14px" border-radius=20 background-color="push.fill" display="flex" align-items="center" justify-content="center" -exact-press-scale=0.97 testId="bot-search-retry"
                     text t("common.retry") class=c1 font-size="0.875rem" line-height="1.5rem" font-weight=700 letter-spacing=-0.32 color="push.t1" white-space="nowrap"
                 else
-                  text keepWords(t("bot.home.noResults")) color="push.t3" font-size=15 line-height="22px" text-align="center" testId="bot-search-message"
+                  text keepWords(t("bot.home.noResults")) overflow-wrap="anywhere" color="push.t3" font-size=15 line-height="22px" text-align="center" testId="bot-search-message"
           else
             scroll flex=1 min-height=0 padding-bottom=150 -exact-scroll-edge-effect-style="top right bottom left soft" testId="bot-search-scroll"
               column display="flex" flex-direction="column"
@@ -272,8 +272,8 @@ component ChatHome
                   MessageRow(message=m, query=q, index=i, live=move, open=openMessage, testId=`search-message-${m.messageId}`)
       else if not data.loaded and (data.failed or failed(data))
         column padding="48px 36px 0" gap=8 align-items="center" role="alert" testId="bots-error"
-          text keepWords(t("bot.listLoadFailed")) class=h3 text-align="center"
-          text keepWords(t("bot.networkError")) class=b2 color="push.t3" text-align="center"
+          text keepWords(t("bot.listLoadFailed")) overflow-wrap="anywhere" class=h3 text-align="center"
+          text keepWords(t("bot.networkError")) overflow-wrap="anywhere" class=b2 color="push.t3" text-align="center"
           Button(label=t("common.retry"), variant="secondary", size="sm", icon="", press=reload, disabled=false, pending=false, testId="bots-error-retry")
       else if not data.loaded
         HomeLoading()
@@ -313,17 +313,17 @@ component ChatHome
             column flex=1 min-width=0 gap=2
               text rowName class=h3 line-clamp=2
               text rowTime class=c1 color="push.t3"
-          text (rowLine != "" ? rowLine : keepWords(t("bot.home.noConversation"))) class=b2 color=(rowLine != "" ? "push.t2" : "push.t3") line-clamp=5
+          text (rowLine != "" ? rowLine : keepWords(t("bot.home.noConversation"))) overflow-wrap="anywhere" class=b2 color=(rowLine != "" ? "push.t2" : "push.t3") line-clamp=5
         if not rowPush
           button press=openProfile popovertarget="bot-menu" popovertargetaction="hide" testId="bot-menu-profile"
             image "symbol:sf/person" aria-hidden=true
-            text keepWords(t("bot.home.viewProfile"))
+            text t("bot.home.viewProfile")
         button press=openChat(aimed) popovertarget="bot-menu" popovertargetaction="hide" testId="bot-menu-find"
           image "symbol:sf/magnifyingglass" aria-hidden=true
-          text keepWords(t("chat.find.placeholder"))
+          text t("chat.find.placeholder")
         button press=markRead popovertarget="bot-menu" popovertargetaction="hide" testId="bot-menu-read"
           image "symbol:sf/checkmark.circle" aria-hidden=true
-          text keepWords(t("bot.home.markRead"))
+          text t("bot.home.markRead")
         if not rowPush
           button press=toggleMute popovertarget="bot-menu" popovertargetaction="hide" testId="bot-menu-mute"
             image (rowMuted ? "symbol:sf/bell" : "symbol:sf/bell.slash") aria-hidden=true
@@ -332,7 +332,7 @@ component ChatHome
             image "symbol:sf/trash" aria-hidden=true
             text t("bot.delete")
       dialog id=`bot-delete-${scope}` role="alertdialog" aria-label=t("bot.home.deleteTitle")
-        text keepWords(t("bot.home.deleteBody"))
+        text t("bot.home.deleteBody")
         button press=confirmDelete destructive=true commandfor=`bot-delete-${scope}` command="close" testId="bot-delete-confirm"
           text t("bot.delete")
         button commandfor=`bot-delete-${scope}` command="close" testId="bot-delete-cancel"

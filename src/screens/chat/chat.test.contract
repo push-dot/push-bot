@@ -353,7 +353,7 @@ test "a stop refused with 403 keeps the run and says it is someone else's"
   clock data
   tap "composer-stop"
   clock data
-  expect text "chat-action-error" == "다른 곳에서 시작한 작업이라 멈출 수 없어요"
+  expect text "chat-action-error" == "다⁠른 곳⁠에⁠서 시⁠작⁠한 작⁠업⁠이⁠라 멈⁠출 수 없⁠어⁠요"
   expect text "chat-status-text" == "생각 중"
 
 test "a card's 다시 저장하기 pressed twice before the first lands sends once, as fo-mobile runSurfaceAction does"
@@ -659,7 +659,7 @@ test "a clear the server refuses says to try later"
   clock settle
   tap "chat-clear-confirm"
   clock data
-  expect text "chat-action-error" == "잠시 뒤에 다시 해 주세요."
+  expect text "chat-action-error" == "잠⁠시 뒤⁠에 다⁠시 해 주⁠세⁠요⁠."
 
 test "a send the server refuses for the consent opens the sheet, and agreeing sends the same message once"
   locale "ko-KR"
@@ -773,7 +773,7 @@ test "a consent that cannot be saved says why and keeps the sheet"
   tap "consent-agree"
   clock data
   clock +1
-  expect text "consent-error" == "동의를 바꾸지 못했어요. 잠시 뒤에 다시 해 주세요."
+  expect text "consent-error" == "동⁠의⁠를 바⁠꾸⁠지 못⁠했⁠어⁠요⁠. 잠⁠시 뒤⁠에 다⁠시 해 주⁠세⁠요⁠."
   expect tree has "consent-sheet"
 
 test "a Push Bot asks for the consent when the account has not given it"
@@ -840,10 +840,10 @@ test "the new messages pill counts bot replies that came in while the reader was
   clock data
   tap "transcript" wheel 0 -400
   clock +500
-  expect text "chat-new-pill-text" == "새 메시지 1개"
+  expect text "chat-new-pill-text" == "새 메⁠시⁠지 1⁠개"
   expect layout "chat-new-pill" height == 40 within 0.5
   clock +3000
-  expect text "chat-new-pill-text" == "새 메시지 1개"
+  expect text "chat-new-pill-text" == "새 메⁠시⁠지 1⁠개"
   expect layout "chat-new-pill" height == 40 within 0.5
   tap "chat-more"
   clock settle
@@ -853,7 +853,7 @@ test "the new messages pill counts bot replies that came in while the reader was
   expect tree has "profile-name"
   back
   clock settle
-  expect text "chat-new-pill-text" == "새 메시지 1개"
+  expect text "chat-new-pill-text" == "새 메⁠시⁠지 1⁠개"
   tap "chat-new-pill"
   clock data
   clock +500
@@ -1326,7 +1326,7 @@ test "an @ lists postings, files and links, searches 초성, and a picked file g
   expect tree has "mention-p2"
   type "composer" "@없는말"
   clock data
-  expect text "mention-empty" == "“없는말”에 맞는 항목이 없어요"
+  expect text "mention-empty" == "“⁠없⁠는⁠말⁠”⁠에 맞⁠는 항⁠목⁠이 없⁠어⁠요"
   type "composer" "이 공고 @백"
   clock data
   tap "mention-p1"
@@ -1402,7 +1402,7 @@ test "a send refused for spent credits shows fo-mobile's banner and locks the co
   type "composer" "공고 봐 줘"
   tap "composer-send"
   clock data
-  expect text "chat-credit-text" == "크레딧을 모두 썼어요\n12월 31일에 채워져요"
+  expect text "chat-credit-text" == "크⁠레⁠딧⁠을 모⁠두 썼⁠어⁠요\n12⁠월 31⁠일⁠에 채⁠워⁠져⁠요"
   expect text "chat-credit-action" == "플랜 업그레이드"
   expect tree missing "notice-err-j1:1"
   expect disabled "composer"
@@ -1457,7 +1457,7 @@ test "spent credits show the banner when the chat opens, and ULTRA offers credit
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "ULTRA", "monthlyMicroCredits": 600000, "spentMicroCredits": 600000, "creditsRefillAt": "2026-12-31T03:00:00Z"}}
   at "/bots/b1"
   clock data
-  expect text "chat-credit-text" == "크레딧을 모두 썼어요"
+  expect text "chat-credit-text" == "크⁠레⁠딧⁠을 모⁠두 썼⁠어⁠요"
   expect text "chat-credit-action" == "크레딧 구매"
   tap "chat-credit-action"
   clock data
@@ -1474,7 +1474,7 @@ test "closed payments show the banner without a button"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "PRO", "monthlyMicroCredits": 600000, "spentMicroCredits": 700000, "paymentsEnabled": false}}
   at "/bots/b1"
   clock data
-  expect text "chat-credit-text" == "크레딧을 모두 썼어요"
+  expect text "chat-credit-text" == "크⁠레⁠딧⁠을 모⁠두 썼⁠어⁠요"
   expect tree missing "chat-credit-action"
 
 test "FILES_READ_OFF says why in a bubble with 서류 첨부 and 설정 열기"
@@ -1548,7 +1548,7 @@ test "spent credits keep the banner on limit even after a failed turn"
   at "/bots/b1"
   clock data
   expect tree has "chat-credit-banner"
-  expect text "chat-credit-text" == "크레딧을 모두 썼어요"
+  expect text "chat-credit-text" == "크⁠레⁠딧⁠을 모⁠두 썼⁠어⁠요"
   expect tree has "read-off-err-j1:1"
 
 test "the chat mascot holds its thinking face for 300ms when the status flickers to working"
@@ -1663,7 +1663,7 @@ test "a send that fails before any frame shows a retry under its bubble and send
   type "composer" "안녕"
   tap "composer-send"
   clock data
-  expect text "user-failed-local-1" == "보내지 못했어요"
+  expect text "user-failed-local-1" == "보⁠내⁠지 못⁠했⁠어⁠요"
   expect tree has "user-retry-local-1"
   answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
     event {"type": "token", "text": "네", "seq": 1, "at": "2026-12-03T00:00:01Z", "turn": "j1"}
@@ -1682,7 +1682,7 @@ test "a send lost before any answer shows only the failed message"
   type "composer" "안녕"
   tap "composer-send"
   clock data
-  expect text "user-failed-local-1" == "보내지 못했어요"
+  expect text "user-failed-local-1" == "보⁠내⁠지 못⁠했⁠어⁠요"
   expect tree missing "answer-error"
 
 test "a Push Bot thread keeps today's neutral user bubble color"
@@ -1765,7 +1765,7 @@ test "a tool approval card keeps line breaks in its title and summary"
   tap "composer-send"
   clock data
   expect text "tool-action-title-card-lines" == "첫째 줄\n둘째 줄"
-  expect text "tool-action-summary-card-lines" == "요약 첫째 줄\n요약 둘째 줄"
+  expect text "tool-action-summary-card-lines" == "요⁠약 첫⁠째 줄\n요⁠약 둘⁠째 줄"
 
 test "an AI bubble shows a single newline as a line break"
   at "/bots/b1"
@@ -1827,7 +1827,7 @@ test "an AI answer reports its message id, Bot id and reason"
   clock settle
   expect tree has "report-sheet"
   expect text "report-reason-harmful" == "부적절해요"
-  expect text "report-reason-wrong" == "틀린 내용이에요"
+  expect text "report-reason-wrong" == "틀⁠린 내⁠용⁠이⁠에⁠요"
   expect text "report-reason-other" == "기타"
   tap "report-reason-harmful"
   clock data
@@ -2020,13 +2020,13 @@ test "a browser handover card sends done once and completes"
   tap "composer-send"
   clock data
   expect tree has "handover-op-1"
-  expect text "handover-prompt-op-1" == "브라우저에서 마치면 눌러 주세요"
+  expect text "handover-prompt-op-1" == "브⁠라⁠우⁠저⁠에⁠서 마⁠치⁠면 눌⁠러 주⁠세⁠요"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/operations/op-1/input" method POST with 200 {"data": {"id": "op-1", "type": "BROWSER_HANDOVER", "status": "SUCCEEDED"}}
   tap "handover-done-op-1"
   clock data
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/operations/op-1/input" method POST times == 1
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/operations/op-1/input" method POST body.fields.done == true
-  expect text "handover-state-op-1" == "브라우저 단계를 마쳤어요"
+  expect text "handover-state-op-1" == "브⁠라⁠우⁠저 단⁠계⁠를 마⁠쳤⁠어⁠요"
   expect tree missing "handover-done-op-1"
 
 test "an expired browser handover shows the server message and hides the button"
@@ -2041,7 +2041,7 @@ test "an expired browser handover shows the server message and hides the button"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/operations/op-1/input" method POST with 409 {"error": {"code": "HANDOVER_EXPIRED", "message": "handover expired", "userMessage": "브라우저 단계 시간이 지났어요. 다시 시도해 주세요.", "requestId": "r1", "details": null}}
   tap "handover-done-op-1"
   clock data
-  expect text "handover-error-op-1" == "브라우저 단계 시간이 지났어요. 다시 시도해 주세요."
+  expect text "handover-error-op-1" == "브⁠라⁠우⁠저 단⁠계 시⁠간⁠이 지⁠났⁠어⁠요⁠. 다⁠시 시⁠도⁠해 주⁠세⁠요⁠."
   expect tree missing "handover-done-op-1"
 
 test "a NEEDS_PERSON refusal shows the server message and no resend"
@@ -2065,7 +2065,7 @@ test "a NEEDS_PERSON run error without a user message uses the catalog line"
   type "composer" "해 줘"
   tap "composer-send"
   clock data
-  expect text "notice-text-err-j1:1" == "지금은 작업을 시작할 수 없어요. 저희가 고치고 있어요."
+  expect text "notice-text-err-j1:1" == "지⁠금⁠은 작⁠업⁠을 시⁠작⁠할 수 없⁠어⁠요⁠. 저⁠희⁠가 고⁠치⁠고 있⁠어⁠요⁠."
   expect tree missing "user-retry-local-1"
 
 test "chat errors and the chat menu use the English catalog on an English device"
@@ -2136,7 +2136,7 @@ test "the change sheet shows the upload notice next to the file row before the p
   tap "a2ui-root-change-doc"
   clock data
   clock settle
-  expect text "change-file-notice" == "주민등록번호는 가리고 올려 주세요."
+  expect text "change-file-notice" == "주⁠민⁠등⁠록⁠번⁠호⁠는 가⁠리⁠고 올⁠려 주⁠세⁠요⁠."
   scroll "change-file-notice"
   expect layout "change-file-notice" left >= layout "change-sheet" left
   expect layout "change-file-notice" right <= layout "change-sheet" right

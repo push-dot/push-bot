@@ -625,7 +625,7 @@ test "a failed sign-in says which provider failed in an alert that closes back t
   answer source signInWith with {"ok": false, "message": "GitHub 로그인에 실패했어요"}
   tap "start-github"
   clock data
-  expect text "login-failed-body" == "잠⁠시 후 다⁠시 시⁠도⁠해 주⁠세⁠요⁠."
+  expect text "login-failed-body" == "잠시 후 다시 시도해 주세요."
   tap "login-failed-close"
   expect text "title-signed-out" == "쌓⁠아⁠온 커⁠리⁠어⁠,\nAI 에⁠이⁠전⁠트 Bot⁠이 대⁠신 Push⁠해⁠요"
 

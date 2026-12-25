@@ -130,17 +130,17 @@ component AgendaScreen
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" testId="agenda-screen"
       if (failed(data) or data.failed) and not data.loaded
         column flex=1 align-items="center" justify-content="center" gap=12 padding="0 24px" testId="agenda-error"
-          text keepWords(t("agenda.loadFailed")) class=b1 color="push.t2" text-align="center"
+          text keepWords(t("agenda.loadFailed")) overflow-wrap="anywhere" class=b1 color="push.t2" text-align="center"
           button press=retry buttonStyle="bordered" testId="agenda-retry"
             text t("common.retry")
       else if not data.loaded
         column flex=1 align-items="center" justify-content="center" gap=12 role="progressbar" aria-label=t("agenda.loading") testId="agenda-loading"
-          text keepWords(t("agenda.loading")) class=b2 color="push.t3" text-align="center"
+          text keepWords(t("agenda.loading")) overflow-wrap="anywhere" class=b2 color="push.t3" text-align="center"
       else
         scroll flex=1 min-height=0 -exact-scroll-edge-effect-style="top right bottom left soft" testId="agenda-scroll"
           column display="flex" flex-direction="column" padding="8px 0 24px"
             if actionError != ""
-              text keepWords(actionError) class=c1 color="push.red" role="alert" padding="8px 20px" testId="agenda-action-error"
+              text keepWords(actionError) overflow-wrap="anywhere" class=c1 color="push.red" role="alert" padding="8px 20px" testId="agenda-action-error"
             AgendaSectionBlock(section=sectionOf(sections, "needs_me"), items=needsMe, busyId=busyId, morePending=morePending, openItem=openItem, changeStatus=changeStatus, suggestionAct=runSuggestion, loadMore=loadMore)
             AgendaSectionBlock(section=sectionOf(sections, "in_progress"), items=inProgress, busyId=busyId, morePending=morePending, openItem=openItem, changeStatus=changeStatus, suggestionAct=runSuggestion, loadMore=loadMore)
             AgendaSectionBlock(section=sectionOf(sections, "done_today"), items=doneToday, busyId=busyId, morePending=morePending, openItem=openItem, changeStatus=changeStatus, suggestionAct=runSuggestion, loadMore=loadMore)
@@ -159,7 +159,7 @@ component AgendaSectionBlock
     column display="flex" flex-direction="column" padding-bottom=12
       text sectionTitle(section.section) class=h3 padding="12px 20px 4px" testId=`agenda-section-${section.section}`
       if items.length == 0
-        text keepWords(t("agenda.empty")) class=b2 color="push.t3" padding="8px 20px" testId=`agenda-empty-${section.section}`
+        text keepWords(t("agenda.empty")) overflow-wrap="anywhere" class=b2 color="push.t3" padding="8px 20px" testId=`agenda-empty-${section.section}`
       for item in items key=item.id
         AgendaRow(item=item, busy=(busyId != ""), openItem=openItem, changeStatus=changeStatus, suggestionAct=suggestionAct)
       if section.nextCursor != ""
@@ -180,7 +180,7 @@ component AgendaRow
         if item.company != ""
           text item.company class=c1 color="push.t3"
         if item.source == "suggestion" and item.body != ""
-          text keepWords(item.body) class=c1 color="push.t3" line-clamp=2
+          text keepWords(item.body) overflow-wrap="anywhere" class=c1 color="push.t3" line-clamp=2
       if item.source == "task" and (item.canFinish or item.canStop or item.canReopen)
         row gap=8 padding-top=4
           if item.canFinish
