@@ -19,6 +19,10 @@ build:
           trap 'rm -rf "$CHECK"' EXIT
           unzip -q out.ipa -d "$CHECK"
           APP=$(echo "$CHECK"/Payload/*.app)
+          if [ "${EAS_BUILD_PROFILE:-}" != preview ] && [ "$(/usr/libexec/PlistBuddy -c 'Print :ExactDevMenu' "$APP/Info.plist" 2>/dev/null)" != false ]; then
+            echo 'IPA 에 개발자 메뉴가 켜져 있어요' >&2
+            exit 1
+          fi
           if ! codesign -d --entitlements :- "$APP" 2>/dev/null | grep -q 'com.apple.developer.applesignin'; then
             echo 'IPA 에 Sign in with Apple 권한이 없어요' >&2
             exit 1

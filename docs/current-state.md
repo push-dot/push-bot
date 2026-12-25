@@ -200,7 +200,7 @@ PUSH_BOT_MOCK=1 bun exact.mjs ios --run
 
 ## TestFlight 내부 배포
 
-`.github/workflows/testflight.yml`은 `workflow_dispatch`로 사람이 직접 실행할 때만 돌아요. EAS 클라우드가 production 빌드를 만들고 `internal` submit 프로필로 TestFlight에 올려요. 외부 베타와 App Store 심사 제출은 하지 않아요. 처음 실행하기 전에 오너가 저장소 시크릿 `EXPO_TOKEN`을 넣어야 해요. 오너가 Push Manager로 허락한 뒤에만 실행하고, 봇이나 자동화는 이 워크플로를 실행하면 안 돼요.
+`.github/workflows/testflight.yml`은 `workflow_dispatch`로 사람이 직접 실행할 때만 돌아요. EAS 클라우드가 production 빌드를 만들고 `internal` submit 프로필로 TestFlight에 올려요. 외부 베타와 App Store 심사 제출은 하지 않아요. 스토어 앱에는 개발자 메뉴가 없고, 끄는 값이 IPA에 없으면 아카이브 단계가 멈춰요. 처음 실행하기 전에 오너가 저장소 시크릿 `EXPO_TOKEN`을 넣어야 해요. 오너가 Push Manager로 허락한 뒤에만 실행하고, 봇이나 자동화는 이 워크플로를 실행하면 안 돼요.
 
 ## 갱신 방법
 
