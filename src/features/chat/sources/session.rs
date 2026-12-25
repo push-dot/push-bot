@@ -25,6 +25,7 @@ pub struct Outgoing {
     pub scan: Option<crate::features::files::ScannedUpload>,
     pub chips: Option<Vec<String>>,
     pub key: String,
+    pub upload_key: String,
     pub tapped_at: f64,
     pub known_turns: Option<HashSet<String>>,
 }

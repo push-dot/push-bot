@@ -3186,6 +3186,7 @@ const NEW_BODY: &str = "app:/tmp/picked/upload-2.multipart";
 struct ScanLog {
     ops: Vec<Json>,
     uploads: Vec<Option<String>>,
+    keys: Vec<Option<String>>,
     second_text: Option<&'static str>,
     held: Option<&'static str>,
 }
@@ -3203,6 +3204,8 @@ fn scan_send(upload_statuses: &'static [u16]) -> (World, Rc<RefCell<ScanLog>>, u
         if r.url.contains("/sources") {
             let mut log = seen.borrow_mut();
             log.uploads.push(r.body_from.clone());
+            log.keys
+                .push(r.headers.iter().find(|(name, _)| name == "Idempotency-Key").map(|(_, value)| value.clone()));
             match upload_statuses.get(log.uploads.len() - 1) {
                 Some(status) => reply(*status, json!({"error": {"code": "INTERNAL", "message": "down"}})),
                 None => reply(201, json!({"data": {"id": "s1", "fileName": "scan.txt"}})),
@@ -3276,6 +3279,19 @@ fn a_body_file_gone_at_retry_is_read_again_once_and_the_message_goes_out_once() 
     assert_eq!(log.uploads, [Some(BODY.to_string()), Some(NEW_BODY.to_string())]);
     assert_eq!((log.count("pdfText"), log.count("readScan"), log.count("writeUpload")), (2, 2, 2));
     assert_eq!(streams(&w).len(), 1);
+}
+
+#[test]
+fn a_scan_read_again_uploads_with_a_new_key_and_keeps_it_for_the_next_try() {
+    let (mut w, log, _) = scan_send(&[503, 503]);
+    w.stored.remove(BODY);
+    resend(&mut w);
+    w.stored.insert(NEW_BODY.into(), b"body".to_vec());
+    resend(&mut w);
+    let keys = log.borrow().keys.clone();
+    assert_eq!(keys.len(), 3, "{keys:?}");
+    assert_ne!(keys[0], keys[1]);
+    assert_eq!(keys[1], keys[2]);
 }
 
 #[test]
@@ -4026,4 +4042,30 @@ fn a_turn_still_running_on_the_server_is_not_an_unsent_row() {
     assert_eq!(*reads.borrow(), 2);
     let v = w.app.chat().sessions.of("b1").view("ko", w.now, "");
     assert!(!v.rows.iter().any(|r| r.kind == "failed"), "{:?}", texts(&v));
+}
+
+fn upload_keys(w: &World) -> Vec<String> {
+    w.calls
+        .iter()
+        .filter(|c| c.path.contains("/sources"))
+        .filter_map(|c| header(c, "Idempotency-Key"))
+        .collect()
+}
+
+#[test]
+fn a_second_try_of_a_message_with_a_file_uploads_it_with_the_same_key_and_another_file_gets_a_new_one() {
+    let mut w = world(|r| if r.url.contains("/sources") { cut() } else { empty() });
+    thread(&mut w, "b1", 0.0);
+    stage_file(&mut w, "b1");
+    send(&mut w, "b1", "검토해 줘");
+    thread(&mut w, "b1", 1.0);
+    let _: shapes::ChatView = ask(&mut w, "chatResend", &[s("b1")]);
+    thread(&mut w, "b1", 2.0);
+    stage_file(&mut w, "b1");
+    send(&mut w, "b1", "다른 파일");
+    thread(&mut w, "b1", 3.0);
+    let keys = upload_keys(&w);
+    assert_eq!(keys.len(), 3, "{keys:?}");
+    assert_eq!(keys[0], keys[1]);
+    assert_ne!(keys[2], keys[0]);
 }

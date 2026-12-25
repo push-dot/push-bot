@@ -87,19 +87,31 @@ pub fn outgoing(app: &mut App, bot: &str, text: &str, quick: Option<(String, Str
         scan,
         chips: (!staged.is_empty()).then(|| staged.iter().map(|a| a.title.clone()).collect()),
         key: String::new(),
+        upload_key: String::new(),
         tapped_at: 0.0,
         known_turns: None,
     }
 }
 
-pub fn start(_app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -> Started {
+pub fn upload_key(app: &mut App, store: &Store, bot: &str) -> String {
+    let has_file = app.library().stage.peek(bot).iter().any(|staged| staged.file.is_some());
+    if has_file {
+        app.auth.key(store)
+    } else {
+        String::new()
+    }
+}
+
+pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> Started {
     let bot = text(args, 0);
     match source {
         "chatThread" => plain(Sweep::before(Thread::new(&bot, number(args, 1)))),
         "chatSend" => {
             let text = text(args, 1);
+            let upload_key = upload_key(app, store, &bot);
             now_flow(bot, move |app, bot, at| {
-                let body = outgoing(app, bot, &text, None);
+                let mut body = outgoing(app, bot, &text, None);
+                body.upload_key = upload_key;
                 app.chat().sessions.of(bot).send(body, at);
             })
         }

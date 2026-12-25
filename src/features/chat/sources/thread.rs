@@ -336,6 +336,7 @@ impl Thread {
                         Next::Need(check)
                     }
                     None => {
+                        let need = crate::features::files::keyed(crate::features::files::upload_need(&file), &body.upload_key);
                         self.at = Step::Uploading {
                             body,
                             stream,
@@ -343,7 +344,7 @@ impl Thread {
                             local,
                             scan: None,
                         };
-                        Next::Need(crate::features::files::upload_need(&file))
+                        Next::Need(need)
                     }
                 },
                 None => self.token(false, Then::Send { body, stream, send, local }),
@@ -747,7 +748,7 @@ impl ChatFlow for Thread {
                 let reading = app.library().files.next_id(now);
                 app.chat().sessions.of(&bot).rereading = Some(reading.clone());
                 let reader = ScanReader::new(file, reading.clone());
-                self.reread(app, now, Got::Start, body, stream, send, local, reading, reader)
+                self.reread(app, store, now, Got::Start, body, stream, send, local, reading, reader)
             }
             (
                 Step::Rereading {
@@ -759,7 +760,7 @@ impl ChatFlow for Thread {
                     reader,
                 },
                 got,
-            ) => self.reread(app, now, got, body, stream, send, local, reading, reader),
+            ) => self.reread(app, store, now, got, body, stream, send, local, reading, reader),
             (
                 Step::Uploading {
                     mut body,
@@ -837,7 +838,7 @@ impl ChatFlow for Thread {
 
 impl Thread {
     fn upload_scan(&mut self, body: Outgoing, stream: u64, send: u64, local: String, scan: ScannedUpload) -> Next {
-        let need = device_upload_need(&scan.content_type, &scan.body_path);
+        let need = crate::features::files::keyed(device_upload_need(&scan.content_type, &scan.body_path), &body.upload_key);
         self.at = Step::Uploading {
             body,
             stream,
@@ -852,6 +853,7 @@ impl Thread {
     fn reread(
         &mut self,
         app: &mut App,
+        store: &Store,
         now: f64,
         got: Got,
         body: Outgoing,
@@ -896,6 +898,16 @@ impl Thread {
                 }
                 if let Some(failed) = s.failed_sends.iter_mut().find(|failed| failed.id == local) {
                     s.orphans.extend(failed.body.scan.replace(scan.clone()).map(|old| old.body_path));
+                }
+                let key = app.auth.key(store);
+                let mut body = body;
+                body.upload_key = key.clone();
+                let s = app.chat().sessions.of(&self.bot);
+                if let Some(sending) = s.sending.as_mut().filter(|_| s.sending_id == local) {
+                    sending.upload_key = key.clone();
+                }
+                if let Some(failed) = s.failed_sends.iter_mut().find(|failed| failed.id == local) {
+                    failed.body.upload_key = key;
                 }
                 return self.upload_scan(body, stream, send, local, scan);
             }
