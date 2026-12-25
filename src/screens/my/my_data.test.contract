@@ -1,5 +1,4 @@
 fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
-answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [], "careerDrafts": []}
 answer source meProfiles with {"items": [{"id": "base", "name": "김푸시", "initial": "김", "role": "백엔드 개발자", "detail": "3년차", "kind": "base"}]}
 answer source meSettings with {"loaded": true, "name": "", "initial": "", "profilePublic": true, "notifications": [], "marketing": false, "conversationMemory": false, "memoryCoversSaved": false, "memoryConsentVersion": "", "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": []}
 answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -9,6 +8,7 @@ answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/memorie
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" method GET with 200 {"data": {"plan": "PRO", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
 
 test "the 나 tab says it is loading until the profile arrives"
+  answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [], "careerDrafts": []}
   locale "ko-KR"
   tap "tab-my"
   expect tree has "home-loading"
@@ -20,6 +20,7 @@ test "the 나 tab says it is loading until the profile arrives"
   expect text "my-usage" == "크⁠레⁠딧 0% 사⁠용"
 
 test "a failed billing read leaves the plan row out instead of showing FREE to a paying person"
+  answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [], "careerDrafts": []}
   locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" method GET with 503 {"error": {"code": "UNAVAILABLE", "message": "down"}}
   tap "tab-my"
@@ -29,6 +30,7 @@ test "a failed billing read leaves the plan row out instead of showing FREE to a
   expect tree missing "my-usage"
 
 test "memories: 모두 지우기 is not there while the list is still loading"
+  answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [], "careerDrafts": []}
   tap "tab-my"
   clock settle
   type "root" "/my/memory"

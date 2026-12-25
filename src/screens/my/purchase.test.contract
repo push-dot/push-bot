@@ -12,6 +12,7 @@ answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-li
 
 
 test "FREE: ULTRA로 업그레이드 buys ULTRA, push-be verifies it and the page shows ULTRA in use"
+  locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true, "source": null, "sourceBundleId": null}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing/iap/verify" method POST with 200 {"data": {"plan": "ULTRA", "periodEndsAt": "2027-01-03T00:00:00Z"}}
   at "/my/plan"
@@ -21,7 +22,7 @@ test "FREE: ULTRA로 업그레이드 buys ULTRA, push-be verifies it and the pag
   expect text "plan-badge-ULTRA" == "추⁠천"
   expect disabled "plan-FREE"
   expect enabled "plan-PRO"
-  expect text "plan-upgrade" == "ULTRA로 업그레이드"
+  expect text "plan-upgrade" == "ULTRA⁠로 업⁠그⁠레⁠이⁠드"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" method GET with 200 {"data": {"plan": "ULTRA", "monthlyMicroCredits": 36000000, "spentMicroCredits": 0, "paymentsEnabled": true, "source": "APP_STORE", "sourceBundleId": "app.push.bot"}}
   tap "plan-upgrade"
   clock data
@@ -187,6 +188,7 @@ test "크레딧 구매 on the plan page tops up through verify"
   expect tree missing "toast"
 
 test "크레딧 구매 on the usage page buys credits too"
+  locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "PRO", "monthlyMicroCredits": 9000000, "spentMicroCredits": 4500000}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing/iap/verify" method POST with 200 {"data": {"plan": "PRO", "periodEndsAt": null}}
   at "/my/usage"
@@ -199,7 +201,7 @@ test "크레딧 구매 on the usage page buys credits too"
   expect tree missing "usage-legal"
   tap "usage-info-credits"
   clock settle
-  expect text "usage-info-title" == "크레딧 안내"
+  expect text "usage-info-title" == "크⁠레⁠딧 안⁠내"
   expect text "usage-info-line-0" == "크⁠레⁠딧⁠은 한 번⁠만 결⁠제⁠하⁠는 상⁠품⁠이⁠에⁠요⁠. 사⁠용 기⁠한⁠이 없⁠고 플⁠랜⁠이 끝⁠나⁠도 남⁠아 있⁠어⁠요⁠."
   tap "usage-info-close"
   clock settle
@@ -211,10 +213,12 @@ test "크레딧 구매 on the usage page buys credits too"
   expect sent meSettle.0 == false
 
 test "구매 항목 복원 on the plan page settles what the store holds"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
   answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [], "marketing": false, "conversationMemory": false, "memoryCoversSaved": false, "memoryConsentVersion": "", "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": []}
   at "/my/plan"
   clock data
-  expect text "plan-restore" == "구매 항목 복원"
+  expect text "plan-restore" == "구⁠매 항⁠목 복⁠원"
   tap "plan-restore"
   clock data
   clock settle
@@ -279,6 +283,7 @@ test "an App Store buy whose account cannot be read opens no sheet and says it f
   expect text "plan-upgrade-alert-text" == "결제하지 못했어요. 잠시 후 다시 시도해 주세요."
 
 test "the plan page shows the StoreKit price for one month, how it renews and is cancelled, the limits on withdrawal, the links and restore"
+  locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
   at "/my/plan"
   clock data
@@ -292,15 +297,15 @@ test "the plan page shows the StoreKit price for one month, how it renews and is
   expect tree missing "plan-legal"
   tap "plan-info-terms"
   clock settle
-  expect text "plan-info-title" == "이용약관"
-  expect text "terms-article-14" == "제14조 (청약철회와 환불)"
+  expect text "plan-info-title" == "이⁠용⁠약⁠관"
+  expect text "terms-article-36" == "제14조 (청약철회와 환불)"
   tap "plan-info-close"
   clock settle
   expect closed "plan-info-dialog"
-  expect text "plan-restore" == "구매 항목 복원"
+  expect text "plan-restore" == "구⁠매 항⁠목 복⁠원"
   expect text "plan-header" == "Push 업⁠그⁠레⁠이⁠드⁠하⁠기"
   expect text "plan-card-ULTRA" == "추⁠천ULTRA₩149,000 / 1⁠개⁠월 (⁠부⁠가⁠세 포⁠함⁠)PRO⁠의 모⁠든 혜⁠택PRO⁠의 4⁠배 월⁠간 크⁠레⁠딧더 좋⁠은 AI 모⁠델⁠을 써⁠서 대⁠화 한 번⁠에 크⁠레⁠딧⁠이 더 들⁠어⁠요"
-  expect text "plan-card-PRO" == "PRO₩44,000 / 1개월 (부가세 포함)무료 플랜의 모든 혜택무료 플랜의 15배 월간 크레딧더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요Push Code 사용"
+  expect text "plan-card-PRO" == "PRO₩44,000 / 1⁠개⁠월 (⁠부⁠가⁠세 포⁠함⁠)무⁠료 플⁠랜⁠의 모⁠든 혜⁠택무⁠료 플⁠랜⁠의 15⁠배 월⁠간 크⁠레⁠딧Push Code 사⁠용더 좋⁠은 AI 모⁠델⁠을 써⁠서 대⁠화 한 번⁠에 크⁠레⁠딧⁠이 더 들⁠어⁠요"
   expect text "plan-card-FREE" == "지⁠금 쓰⁠는 중FREE무⁠료기⁠본 크⁠레⁠딧"
   tap "plan-restore"
   clock data
