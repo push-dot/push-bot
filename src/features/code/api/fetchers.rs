@@ -104,6 +104,14 @@ pub fn put_code_key(company: &str, key: &str) -> Next {
     api(Method::Put, code_key_path(company), Some(json!({ "key": key })))
 }
 
+pub fn put_code_consent(company: &str, version: &str, language: &str) -> Next {
+    api(
+        Method::Put,
+        format!("me/consents/connections/{}", company.to_ascii_lowercase()),
+        Some(json!({ "version": version, "language": language })),
+    )
+}
+
 pub fn delete_code_key(company: &str) -> Fetch {
     Fetch::new(Method::Delete, code_key_path(company))
 }

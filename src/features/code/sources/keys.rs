@@ -4,10 +4,11 @@ use crate::app::flow::{data_of, Flow, Got, Next, Reply};
 use crate::app::steps::Steps;
 use crate::app::App;
 use crate::features::code::api::{
-    code_keys, delete_code_key, get_code_keys, get_sessions, put_code_key, sessions_counted, CodeKeysWire, SessionWire, COMPANY_ANTHROPIC, COMPANY_OPENAI,
+    code_keys, delete_code_key, get_code_keys, get_sessions, put_code_consent, put_code_key, sessions_counted, CodeKeysWire, SessionWire, COMPANY_ANTHROPIC,
+    COMPANY_OPENAI,
 };
 use crate::features::code::utils::{display_name, duration_text};
-use crate::features::my::consent_version_is_current;
+use crate::features::my::CODE_KEY_CONSENT_VERSION;
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::ApiFailure;
 use crate::shared::utils::catalog::catalog_text;
@@ -28,7 +29,7 @@ fn page(language: &str, wire: &CodeKeysWire) -> shapes::CodeKeys {
                 name: name.to_string(),
                 saved: key.is_some(),
                 consent_required: offer.is_none_or(|offer| offer.consent_required),
-                consent_current: offer.is_none_or(|offer| consent_version_is_current(&offer.consent_version)),
+                consent_current: offer.is_some_and(|offer| offer.consent_version == CODE_KEY_CONSENT_VERSION),
                 last4: key.map(|key| key.last4.clone()).unwrap_or_default(),
                 default_model: offer
                     .and_then(|offer| offer.default_model.as_deref())
@@ -136,7 +137,18 @@ fn company_name(company: &str) -> Option<&'static str> {
 }
 
 fn saved(ok: bool, error: String, terms: bool, consent: bool) -> Next {
-    Next::Done(Reply::Answer(Ok(shapes::CodeKeySaved { ok, error, terms, consent }.to_value())))
+    answered(ok, error, terms, consent, false)
+}
+
+fn answered(ok: bool, error: String, terms: bool, consent: bool, consented: bool) -> Next {
+    Next::Done(Reply::Answer(Ok(shapes::CodeKeySaved {
+        ok,
+        error,
+        terms,
+        consent,
+        consented,
+    }
+    .to_value())))
 }
 
 fn save_error(language: &str, now: f64, name: &str, failure: &ApiFailure) -> Next {
@@ -159,40 +171,96 @@ fn save_error(language: &str, now: f64, name: &str, failure: &ApiFailure) -> Nex
     }
 }
 
+#[derive(Clone, Copy, PartialEq)]
+enum Sent {
+    Nothing,
+    Consent,
+    Key,
+}
+
 pub struct Save {
     company: String,
     key: Option<String>,
-    sent: bool,
+    agree: bool,
+    agree_only: bool,
+    sent: Sent,
 }
 
 impl Save {
-    pub fn new(company: String, key: String) -> Save {
+    pub fn new(company: String, key: String, agree: bool) -> Save {
         Save {
             company,
             key: Some(key.trim().to_string()).filter(|key| !key.is_empty()),
-            sent: false,
+            agree,
+            agree_only: false,
+            sent: Sent::Nothing,
         }
+    }
+
+    pub fn agreement(company: String) -> Save {
+        Save {
+            company,
+            key: None,
+            agree: true,
+            agree_only: true,
+            sent: Sent::Nothing,
+        }
+    }
+
+    fn put_key(&mut self) -> Option<Next> {
+        let key = self.key.take()?;
+        self.sent = Sent::Key;
+        Some(put_code_key(&self.company, &key))
     }
 }
 
 impl Flow for Save {
     fn step(&mut self, app: &mut App, _store: &mut Store, now: f64, got: Got) -> Next {
+        let failed = |language: &str| saved(false, catalog_text(language, "codeKeys.save.failed", &[]), false, false);
         let Some(name) = company_name(&self.company) else {
-            return saved(false, catalog_text(&app.language, "codeKeys.save.failed", &[]), false, false);
+            return failed(&app.language);
         };
-        if let Some(key) = self.key.take() {
-            self.sent = true;
-            return put_code_key(&self.company, &key);
-        }
-        if !self.sent {
-            return saved(false, catalog_text(&app.language, "codeKeys.save.failed", &[]), false, false);
-        }
-        match data_of(got) {
-            Ok(_) => {
-                app.code_key_saved = true;
-                saved(true, String::new(), false, false)
+        match self.sent {
+            Sent::Nothing => {
+                if !self.agree_only && self.key.is_none() {
+                    return failed(&app.language);
+                }
+                if self.agree {
+                    self.sent = Sent::Consent;
+                    return put_code_consent(&self.company, CODE_KEY_CONSENT_VERSION, &app.language);
+                }
+                self.put_key().unwrap_or_else(|| failed(&app.language))
             }
-            Err(failure) => save_error(&app.language, now, name, &failure),
+            Sent::Consent => match data_of(got) {
+                Ok(_) if self.agree_only => answered(true, String::new(), false, false, true),
+                Ok(_) => self.put_key().unwrap_or_else(|| failed(&app.language)),
+                Err(failure) => {
+                    self.key = None;
+                    match failure.code.as_str() {
+                        "TERMS_UPDATE_REQUIRED" => saved(false, String::new(), true, false),
+                        "FEATURE_DISABLED" | "PLAN_REQUIRED" | "CONSENT_REQUIRED" => {
+                            saved(false, catalog_text(&app.language, "codeKeys.unusable", &[]), false, false)
+                        }
+                        _ => saved(false, catalog_text(&app.language, "connections.consent.failed", &[]), false, false),
+                    }
+                }
+            },
+            Sent::Key => match data_of(got) {
+                Ok(_) => {
+                    app.code_key_saved = true;
+                    answered(true, String::new(), false, false, self.agree)
+                }
+                Err(failure) => match save_error(&app.language, now, name, &failure) {
+                    Next::Done(Reply::Answer(Ok(value))) if self.agree => {
+                        let reply = shapes::CodeKeySaved::from_value(&value);
+                        match reply {
+                            Some(reply) => answered(reply.ok, reply.error, reply.terms, reply.consent, !reply.consent),
+                            None => failed(&app.language),
+                        }
+                    }
+                    other => other,
+                },
+            },
         }
     }
 }

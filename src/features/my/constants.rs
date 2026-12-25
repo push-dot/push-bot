@@ -22,6 +22,8 @@ pub fn is_connection_service(service: &str) -> bool {
     CONNECTION_SERVICES.contains(&service)
 }
 
+pub const CODE_KEY_CONSENT_VERSION: &str = "1.0";
+
 pub fn consent_version_is_current(version: &str) -> bool {
     version.is_empty() || version == CONNECTION_CONSENT_VERSION
 }

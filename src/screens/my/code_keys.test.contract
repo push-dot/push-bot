@@ -253,3 +253,223 @@ test "an unknown company in the address is not found"
   expect tree has "notfound-home"
   expect tree missing "code-key-input"
   expect tree missing "code-key-title"
+
+test "a first key shows the agreement and saves only after the tap"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "serverCreditsPer30Min": 7, "keys": [], "companies": [{"company": "ANTHROPIC", "models": [], "defaultModel": null, "consentRequired": true, "consentVersion": "1.0"}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/connections/anthropic" method PUT with 200 {"data": {}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys/ANTHROPIC" method PUT with 200 {"data": {}}
+  at "/my/connections/code-keys"
+  clock data
+  tap "code-key-add-ANTHROPIC"
+  clock settle
+  clock data
+  type "code-key-input" "sk-test-aaaaaaaaaaaaaaaaaaaaaaaa"
+  tap "code-key-save"
+  clock settle
+  clock data
+  expect tree has "consent-heading-stored"
+  expect tree has "consent-body-refuse"
+  expect tree has "code-key-privacy"
+  expect tree missing "code-key-input"
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/connections/anthropic" method PUT times == 0
+  tap "code-key-agree"
+  clock settle
+  clock data
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/connections/anthropic" method PUT body.version == "1.0"
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys/ANTHROPIC" method PUT times == 1
+  expect tree missing "code-key-add"
+
+test "not now at the agreement drops the key and sends nothing"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "serverCreditsPer30Min": 7, "keys": [], "companies": [{"company": "ANTHROPIC", "models": [], "defaultModel": null, "consentRequired": true, "consentVersion": "1.0"}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/connections/anthropic" method PUT with 200 {"data": {}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys/ANTHROPIC" method PUT with 200 {"data": {}}
+  at "/my/connections/code-keys"
+  clock data
+  tap "code-key-add-ANTHROPIC"
+  clock settle
+  clock data
+  type "code-key-input" "sk-test-aaaaaaaaaaaaaaaaaaaaaaaa"
+  tap "code-key-save"
+  clock settle
+  clock data
+  tap "code-key-not-now"
+  clock settle
+  clock data
+  expect tree missing "code-key-add"
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/connections/anthropic" method PUT times == 0
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys/ANTHROPIC" method PUT times == 0
+
+test "close at the agreement drops the key and sends nothing"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "serverCreditsPer30Min": 7, "keys": [], "companies": [{"company": "ANTHROPIC", "models": [], "defaultModel": null, "consentRequired": true, "consentVersion": "1.0"}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/connections/anthropic" method PUT with 200 {"data": {}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys/ANTHROPIC" method PUT with 200 {"data": {}}
+  at "/my/connections/code-keys"
+  clock data
+  tap "code-key-add-ANTHROPIC"
+  clock settle
+  clock data
+  type "code-key-input" "sk-test-aaaaaaaaaaaaaaaaaaaaaaaa"
+  tap "code-key-save"
+  clock settle
+  clock data
+  tap "code-key-close"
+  clock settle
+  clock data
+  tap "code-key-add-ANTHROPIC"
+  clock settle
+  clock data
+  expect text "code-key-input" == ""
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/connections/anthropic" method PUT times == 0
+
+test "leaving the app at the agreement drops the key and sends nothing"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "serverCreditsPer30Min": 7, "keys": [], "companies": [{"company": "ANTHROPIC", "models": [], "defaultModel": null, "consentRequired": true, "consentVersion": "1.0"}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/connections/anthropic" method PUT with 200 {"data": {}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys/ANTHROPIC" method PUT with 200 {"data": {}}
+  at "/my/connections/code-keys"
+  clock data
+  tap "code-key-add-ANTHROPIC"
+  clock settle
+  clock data
+  type "code-key-input" "sk-test-aaaaaaaaaaaaaaaaaaaaaaaa"
+  tap "code-key-save"
+  clock settle
+  clock data
+  prefer visibility-state hidden
+  prefer visibility-state visible
+  clock settle
+  clock data
+  expect tree missing "consent-heading-stored"
+  expect text "code-key-input" == ""
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/connections/anthropic" method PUT times == 0
+
+test "a failed agreement saves nothing and empties the field"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "serverCreditsPer30Min": 7, "keys": [], "companies": [{"company": "ANTHROPIC", "models": [], "defaultModel": null, "consentRequired": true, "consentVersion": "1.0"}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/connections/anthropic" method PUT with 500 {"error": {"code": "INTERNAL", "message": "x"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys/ANTHROPIC" method PUT with 200 {"data": {}}
+  at "/my/connections/code-keys"
+  clock data
+  tap "code-key-add-ANTHROPIC"
+  clock settle
+  clock data
+  type "code-key-input" "sk-test-aaaaaaaaaaaaaaaaaaaaaaaa"
+  tap "code-key-save"
+  clock settle
+  clock data
+  tap "code-key-agree"
+  clock settle
+  clock data
+  expect tree has "code-key-error"
+  expect text "code-key-input" == ""
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys/ANTHROPIC" method PUT times == 0
+
+test "a key refused after the agreement does not ask for it again"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "serverCreditsPer30Min": 7, "keys": [], "companies": [{"company": "ANTHROPIC", "models": [], "defaultModel": null, "consentRequired": true, "consentVersion": "1.0"}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/connections/anthropic" method PUT with 200 {"data": {}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys/ANTHROPIC" method PUT with 422 {"error": {"code": "CODE_KEY_INVALID", "message": "x"}}
+  at "/my/connections/code-keys"
+  clock data
+  tap "code-key-add-ANTHROPIC"
+  clock settle
+  clock data
+  type "code-key-input" "sk-test-aaaaaaaaaaaaaaaaaaaaaaaa"
+  tap "code-key-save"
+  clock settle
+  clock data
+  tap "code-key-agree"
+  clock settle
+  clock data
+  expect tree has "code-key-error"
+  expect text "code-key-input" == ""
+  type "code-key-input" "sk-test-aaaaaaaaaaaaaaaaaaaaaaaa"
+  tap "code-key-save"
+  clock settle
+  clock data
+  expect tree missing "consent-heading-stored"
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/connections/anthropic" method PUT times == 1
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys/ANTHROPIC" method PUT times == 2
+
+test "from a session the agreement is recorded without a key"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "serverCreditsPer30Min": 7, "keys": [], "companies": [{"company": "ANTHROPIC", "models": [], "defaultModel": null, "consentRequired": true, "consentVersion": "1.0"}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/connections/anthropic" method PUT with 200 {"data": {}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys/ANTHROPIC" method PUT with 200 {"data": {}}
+  at "/my/connections/code-keys/ANTHROPIC?from=session"
+  clock data
+  clock settle
+  expect tree has "consent-heading-stored"
+  expect tree missing "code-key-input"
+  expect text "code-key-agree" == "동의하기"
+  tap "code-key-agree"
+  clock settle
+  clock data
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/connections/anthropic" method PUT times == 1
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys/ANTHROPIC" method PUT times == 0
+
+test "a newer agreement than the app shows is not offered"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "serverCreditsPer30Min": 7, "keys": [], "companies": [{"company": "ANTHROPIC", "models": [], "defaultModel": null, "consentRequired": true, "consentVersion": "1.1"}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/connections/anthropic" method PUT with 200 {"data": {}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys/ANTHROPIC" method PUT with 200 {"data": {}}
+  at "/my/connections/code-keys"
+  clock data
+  tap "code-key-add-ANTHROPIC"
+  clock settle
+  clock data
+  type "code-key-input" "sk-test-aaaaaaaaaaaaaaaaaaaaaaaa"
+  tap "code-key-save"
+  clock settle
+  clock data
+  expect tree missing "consent-heading-stored"
+  expect tree has "code-key-error"
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/connections/anthropic" method PUT times == 0
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys/ANTHROPIC" method PUT times == 0
+
+test "from a session a failed agreement says so and asks for no key"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "serverCreditsPer30Min": 7, "keys": [], "companies": [{"company": "ANTHROPIC", "models": [], "defaultModel": null, "consentRequired": true, "consentVersion": "1.0"}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/connections/anthropic" method PUT with 500 {"error": {"code": "INTERNAL", "message": "x"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys/ANTHROPIC" method PUT with 200 {"data": {}}
+  at "/my/connections/code-keys/ANTHROPIC?from=session"
+  clock data
+  clock settle
+  tap "code-key-agree"
+  clock settle
+  clock data
+  expect text "code-key-error" == "동⁠의⁠를 저⁠장⁠하⁠지 못⁠했⁠어⁠요⁠. 다⁠시 시⁠도⁠해 주⁠세⁠요⁠."
+  expect tree missing "code-key-input"
+
+test "from a session a failed key list offers a retry"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 500 {"error": {"code": "INTERNAL", "message": "x"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/connections/anthropic" method PUT with 200 {"data": {}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys/ANTHROPIC" method PUT with 200 {"data": {}}
+  at "/my/connections/code-keys/ANTHROPIC?from=session"
+  clock data
+  clock settle
+  expect tree has "code-key-failed"
+  expect tree has "code-key-not-now"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "serverCreditsPer30Min": 7, "keys": [], "companies": [{"company": "ANTHROPIC", "models": [], "defaultModel": null, "consentRequired": true, "consentVersion": "1.0"}]}}
+  tap "code-key-retry-load"
+  clock settle
+  clock data
+  expect tree has "consent-heading-stored"
+  expect tree missing "code-key-failed"
+
+test "from a session with the feature off the page says so"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": false, "reason": null, "serverCreditsPer30Min": 7, "keys": [], "companies": [{"company": "ANTHROPIC", "models": [], "defaultModel": null, "consentRequired": true, "consentVersion": "1.0"}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/connections/anthropic" method PUT with 200 {"data": {}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys/ANTHROPIC" method PUT with 200 {"data": {}}
+  at "/my/connections/code-keys/ANTHROPIC?from=session"
+  clock data
+  clock settle
+  expect tree has "code-key-off"
+  expect tree missing "consent-heading-stored"
+  expect disabled "code-key-agree"
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/connections/anthropic" method PUT times == 0

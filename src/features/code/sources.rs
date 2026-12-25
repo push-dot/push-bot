@@ -27,7 +27,7 @@ pub use session::Desk;
 use session::{list_view_counted, ActionDecision, DeleteSession, PublishAction, Retry, Send, Stop, Thread};
 pub use upload::{CancelReading, DropPicked, ReadingProgress, Upload};
 
-pub const SOURCES: [&str; 34] = [
+pub const SOURCES: [&str; 35] = [
     "codePlugins",
     "codePluginInstall",
     "codePluginEnable",
@@ -62,6 +62,7 @@ pub const SOURCES: [&str; 34] = [
     "codeKeySave",
     "codeKeyNotice",
     "codeCost",
+    "codeKeyAgree",
 ];
 
 fn text(args: &[Value]) -> String {
@@ -419,7 +420,8 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
         "codeKeys" => flow(keys::list()),
         "codeKeyRuns" => flow(keys::runs(id)),
         "codeKeyDelete" => flow(keys::delete(&app.language, &id)),
-        "codeKeySave" => flow(keys::Save::new(id, text_at(1))),
+        "codeKeySave" => flow(keys::Save::new(id, text_at(1), args.get(2).and_then(Value::as_bool).unwrap_or_default())),
+        "codeKeyAgree" => flow(keys::Save::agreement(id)),
         "codeKeyNotice" => Some(Ok(Start::Now(keys::notice(app)))),
         "codeCost" => Some(Ok(Start::Now(
             shapes::CodeCost {

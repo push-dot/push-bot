@@ -34,6 +34,7 @@ shape CodeKeySaved
   error: string
   terms: bool
   consent: bool
+  consented: bool
 
 shape CodeKeyNotice
   text: string

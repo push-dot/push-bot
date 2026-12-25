@@ -265,6 +265,7 @@ pub const RUST_SOURCES: &[&str] = &[
     "codeKeySave",
     "codeKeyNotice",
     "codeCost",
+    "codeKeyAgree",
     "githubIntegration",
     "githubInstall",
     "githubAuthorize",
@@ -492,7 +493,11 @@ impl DataSource for PushBot {
 
     fn forgotten(&mut self, _store: &Store, in_flight: &[InFlight<'_>]) {
         self.0.forgotten_where(in_flight, |target, source| {
-            matches!(target, Target::Sent(UNTARGETED, _)) || matches!(source, "codeDelete" | "codeKeyDelete" | "codeKeySave" | "codeUpload" | "codeStop")
+            matches!(target, Target::Sent(UNTARGETED, _))
+                || matches!(
+                    source,
+                    "codeDelete" | "codeKeyDelete" | "codeKeySave" | "codeKeyAgree" | "codeUpload" | "codeStop"
+                )
         });
     }
 }
