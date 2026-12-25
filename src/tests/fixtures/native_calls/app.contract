@@ -1,0 +1,74 @@
+use authenticate, LocalAuthentication from "@exact/local-auth"
+use subscribePush, pushSubscription, pushPermissionState, PushSubscription, PushPermissionStatus from "@exact/push"
+use purchase, restorePurchases, purchasesStatus, getDetails, PurchaseDetails, PurchasesStatus, ItemDetails from "@exact/purchases"
+use storeUpdateStatus, StoreUpdateStatus from "@exact/store-update"
+
+shape Probe
+  text: string
+
+component Calls
+  state on = false
+  resource permission = pushPermissionState() when on as shape PushPermissionStatus else empty()
+  resource subscription = pushSubscription() when on as shape option<PushSubscription> else empty()
+  resource store = purchasesStatus() when on as shape PurchasesStatus else empty()
+  resource items = getDetails(itemIds=["push.bot.pro.monthly"]) when on as shape ItemDetails[] else empty()
+  resource update = storeUpdateStatus() when on as shape StoreUpdateStatus else empty()
+  mutation checked as shape LocalAuthentication
+  mutation asked as shape PushSubscription
+  mutation bought as shape PurchaseDetails
+  mutation restored as shape PurchaseDetails[]
+  mutation sent as shape Probe
+  action read
+    on = true
+  action check
+    send checked = authenticate(reason="purpose.vault")
+  action ask
+    send asked = subscribePush()
+  action buy
+    send bought = purchase(itemId="push.bot.pro.monthly", accountToken="2f1c7a9e-0d6b-4c55-9a3e-6f1b2c3d4e5f")
+  action restore
+    send restored = restorePurchases()
+  action run(name: string)
+    send sent = rust(name)
+  view
+    column
+      button press=read testId="read"
+        text "read"
+      button press=check testId="check"
+        text "check"
+      button press=ask testId="ask"
+        text "ask"
+      button press=buy testId="buy"
+        text "buy"
+      button press=restore testId="restore"
+        text "restore"
+      button press=run("apple") testId="apple"
+        text "apple"
+      button press=run("readText") testId="readText"
+        text "readText"
+      button press=run("scanState") testId="scanState"
+        text "scanState"
+      button press=run("cancelScan") testId="cancelScan"
+        text "cancelScan"
+      button press=run("deleteTemp") testId="deleteTemp"
+        text "deleteTemp"
+      button press=run("pdfText") testId="pdfText"
+        text "pdfText"
+      button press=run("readScan") testId="readScan"
+        text "readScan"
+      button press=run("coverPhoto") testId="coverPhoto"
+        text "coverPhoto"
+      button press=run("writeUpload") testId="writeUpload"
+        text "writeUpload"
+      button press=run("pushPermissionState") testId="pushPermissionState"
+        text "pushPermissionState"
+      button press=run("purchasesStatus") testId="purchasesStatus"
+        text "purchasesStatus"
+      button press=run("listPurchases") testId="listPurchases"
+        text "listPurchases"
+      button press=run("unfinishedPurchases") testId="unfinishedPurchases"
+        text "unfinishedPurchases"
+      button press=run("consume") testId="consume"
+        text "consume"
+      button press=run("acknowledge") testId="acknowledge"
+        text "acknowledge"
