@@ -31,6 +31,8 @@ component ApplicationDetailScreen
     withdrawnId: string
     withdrawSeq: number
     busy: bool
+    note: string
+    noteFailed: bool
     withdraw: action
     open: action
   state epoch = 1
@@ -111,6 +113,10 @@ component ApplicationDetailScreen
             if view.withdrawable and not gone
               button press=ask destructive=true disabled=busy min-height=44 buttonStyle="bordered" testId="application-withdraw"
                 text keepWords(t("applications.withdraw.button"))
+            if note != "" and noteFailed
+              text keepWords(note) role="alert" overflow-wrap="anywhere" class=c1 color="push.red" text-align="center" testId="application-withdraw-failed"
+            else if note != ""
+              text keepWords(note) role="status" overflow-wrap="anywhere" class=c1 color="push.t3" text-align="center" testId="application-withdraw-done"
       dialog id=`withdraw-${applicationId}` role="alertdialog" aria-label=t("applications.withdraw.confirmTitle")
         text t("applications.withdraw.confirmBody")
         button press=confirm destructive=true commandfor=`withdraw-${applicationId}` command="close" testId="application-withdraw-confirm"

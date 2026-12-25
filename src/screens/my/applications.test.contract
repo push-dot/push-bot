@@ -240,7 +240,9 @@ test "withdrawing sends the revision once, says so and changes the stage on the 
   clock settle
   expect sent withdrawApplication times == 1
   expect sent withdrawApplication.1 == 4
-  expect text "toast" == "지⁠원⁠을 취⁠소⁠했⁠어⁠요⁠."
+  expect tree missing "toast"
+  expect text "application-withdraw-done" == "지⁠원⁠을 취⁠소⁠했⁠어⁠요⁠."
+  expect layout "application-withdraw-done" top >= layout "application-posting" bottom
   expect text "application-stage" == "지원 취소"
   expect tree missing "application-withdraw"
   back
@@ -264,9 +266,19 @@ test "a refused withdrawal says so and keeps the stage"
   tap "application-withdraw-confirm"
   clock data
   clock settle
-  expect tree has "toast"
+  expect tree missing "toast"
+  expect text "application-withdraw-failed" == "지⁠원⁠을 취⁠소⁠하⁠지 못⁠했⁠어⁠요⁠. 잠⁠시 후 다⁠시 시⁠도⁠해 주⁠세⁠요⁠."
+  expect layout "application-withdraw-failed" top >= layout "application-withdraw" bottom
   expect text "application-stage" == "지원함"
   expect tree has "application-withdraw"
+  answer source withdrawApplication with {"ok": true, "message": "지원을 취소했어요."}
+  tap "application-withdraw"
+  clock settle
+  tap "application-withdraw-confirm"
+  clock data
+  clock settle
+  expect tree missing "application-withdraw-failed"
+  expect tree has "application-withdraw-done"
 
 test "the withdraw window reads in English on an English device"
   locale "en-US"
@@ -370,3 +382,52 @@ test "a file that cannot be opened says so below the files and keeps the page"
   expect tree has "sent-document-d1"
   expect tree has "sent-contact"
   expect enabled "sent-file-f1"
+
+test "an answer that comes after the page was left is told by the banner"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source applications with {"epoch": 1, "updatedAt": "", "total": 1, "hasMore": false, "jobsAppUrl": "push://jobs", "jobsWebUrl": "https://example.com/jobs", "rows": [{"id": "a1", "sourceUrl": "", "initial": "푸", "brand": "#1F3A8A", "title": "백엔드", "meta": "푸시", "badge": "지원함", "solid": false, "label": "푸시 백엔드 지원함", "appUrl": "", "webUrl": ""}]}
+  answer source application with {"id": "a1", "company": "푸시", "title": "백엔드", "initial": "푸", "brand": "#1F3A8A", "badge": "지원함", "solid": false, "date": "10월 14일", "stage": "APPLIED", "revision": 4, "sourceUrl": "", "appUrl": "", "webUrl": "", "sent": true, "withdrawable": true, "copy": ""}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/applications/a1" method PATCH with 200 {"data": {"id": "a1", "revision": 1, "company": "푸시", "title": "백엔드", "stage": "WITHDRAWN", "appliedAt": "2026-10-14T00:00:00Z", "createdAt": "2026-10-01T00:00:00Z"}}
+  hold fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/applications/a1" method PATCH
+  at "/my/applications"
+  clock data
+  tap "application-a1"
+  clock data
+  clock settle
+  tap "application-withdraw"
+  clock settle
+  tap "application-withdraw-confirm"
+  clock data
+  clock settle
+  back
+  clock settle
+  release fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/applications/a1" method PATCH
+  clock data
+  clock settle
+  expect text "toast" == "지⁠원⁠을 취⁠소⁠했⁠어⁠요⁠."
+
+test "the result line goes when the page is left"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source applications with {"epoch": 1, "updatedAt": "", "total": 1, "hasMore": false, "jobsAppUrl": "push://jobs", "jobsWebUrl": "https://example.com/jobs", "rows": [{"id": "a1", "sourceUrl": "", "initial": "푸", "brand": "#1F3A8A", "title": "백엔드", "meta": "푸시", "badge": "지원함", "solid": false, "label": "푸시 백엔드 지원함", "appUrl": "", "webUrl": ""}]}
+  answer source application with {"id": "a1", "company": "푸시", "title": "백엔드", "initial": "푸", "brand": "#1F3A8A", "badge": "지원함", "solid": false, "date": "10월 14일", "stage": "APPLIED", "revision": 4, "sourceUrl": "", "appUrl": "", "webUrl": "", "sent": true, "withdrawable": true, "copy": ""}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/applications/a1" method PATCH with 500 {}
+  at "/my/applications"
+  clock data
+  tap "application-a1"
+  clock data
+  clock settle
+  tap "application-withdraw"
+  clock settle
+  tap "application-withdraw-confirm"
+  clock data
+  clock settle
+  expect tree has "application-withdraw-failed"
+  expect tree missing "toast"
+  back
+  clock settle
+  tap "application-a1"
+  clock data
+  clock settle
+  expect tree missing "application-withdraw-failed"

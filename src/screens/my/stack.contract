@@ -58,12 +58,14 @@ component MyScreens
     withdrawSeq: number
     withdrawBusy: bool
     withdraw: action
+    withdrawNote: string
+    withdrawFailed: bool
   view
     column flex=1 min-height=0 display="flex" flex-direction="column"
       if route == "applications"
         ApplicationsHome(active=active, withdrawnId=withdrawnId, open=open)
       else if route == "applicationDetail"
-        ApplicationDetailScreen(applicationId=applicationId, active=active, withdrawnId=withdrawnId, withdrawSeq=withdrawSeq, busy=withdrawBusy, withdraw=withdraw, open=open)
+        ApplicationDetailScreen(applicationId=applicationId, active=active, withdrawnId=withdrawnId, withdrawSeq=withdrawSeq, busy=withdrawBusy, note=withdrawNote, noteFailed=withdrawFailed, withdraw=withdraw, open=open)
       else if route == "applicationSent"
         ApplicationSentScreen(applicationId=applicationId, active=active)
       else if route == "plan"
