@@ -3206,3 +3206,31 @@ test "at the largest text the picture of a profile card stops growing"
   clock data
   clock settle
   expect layout "my-profile-avatar" width <= 64
+
+test "profile: a save sends what the form opened with beside what is typed, and a second save starts from the saved state"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  at "/"
+  tap "tab-my"
+  clock settle
+  clock data
+  tap "my-profile-home"
+  clock settle
+  tap "my-profile"
+  clock settle
+  clock data
+  tap "profile-edit-basic"
+  clock settle
+  clock data
+  type "edit-headline" "플랫폼 개발자"
+  tap "edit-save"
+  clock data
+  expect sent meSaveProfile times == 1
+  expect sent meSaveProfile.2 == "플랫폼 개발자"
+  expect sent meSaveProfile.7 == "백엔드 개발자"
+  clock settle
+  type "edit-headline" "서버 개발자"
+  tap "edit-save"
+  clock data
+  expect sent meSaveProfile times == 2
+  expect sent meSaveProfile.7 == "플랫폼 개발자"
+

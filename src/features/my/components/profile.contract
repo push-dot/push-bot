@@ -123,8 +123,18 @@ component MyProfileForm
   state yearsDraft = tenureYears
   state introDraft = intro
   state skillsDraft = skillsText
+  state baseName = name
+  state baseHeadline = headline
+  state baseYears = tenureYears
+  state baseIntro = intro
+  state baseSkills = skillsText
+  state sentName = name
+  state sentHeadline = headline
+  state sentYears = tenureYears
+  state sentIntro = intro
+  state sentSkills = skillsText
   resource profile = meProfile() as shape MyProfile else empty()
-  mutation saved as shape Reply refreshes profile
+  mutation saved as shape Reply refreshes profile then afterSave
   derive yearsOk = yearsDraft.trim() == "" or match parseNumber(yearsDraft) { case some(n) => n >= 0 and n <= 20, case none => false }
   derive canSave = (section == "basic" ? nameDraft.trim() != "" and (nameDraft.trim().length <= 20 or nameDraft == name) and (headlineDraft.length <= 40 or headlineDraft == headline) and yearsOk : section == "intro" ? (introDraft.length <= 500 or introDraft == intro) : true) and not pending(saved)
   derive reason = match saved { case some(r) => r.error, case none => "" }
@@ -139,8 +149,24 @@ component MyProfileForm
   action editSkills(v: string)
     skillsDraft = v
   action save
-    if canSave
-      send saved = meSaveProfile(section, nameDraft.trim(), headlineDraft.trim(), yearsDraft.trim(), introDraft, skillsDraft)
+    if canSave and not pending(saved)
+      sentName = nameDraft.trim()
+      sentHeadline = headlineDraft.trim()
+      sentYears = yearsDraft.trim()
+      sentIntro = introDraft
+      sentSkills = skillsDraft
+      send saved = meSaveProfile(section, nameDraft.trim(), headlineDraft.trim(), yearsDraft.trim(), introDraft, skillsDraft, baseName, baseHeadline, baseYears, baseIntro, baseSkills)
+  action afterSave
+    match saved
+      case some(r)
+        if r.ok
+          baseName = sentName
+          baseHeadline = sentHeadline
+          baseYears = sentYears
+          baseIntro = sentIntro
+          baseSkills = sentSkills
+      case none
+        baseName = baseName
   derive ok = match saved { case some(r) => r.ok, case none => false }
   view
     column padding="8px 20px 0 20px" gap=16 display="flex" flex-direction="column"
@@ -171,9 +197,11 @@ component MyCareerForm
   props
     initial: MyCareerDraft[]
   state items = initial
+  state base = initial
+  state sent = initial
   state added = 0
   resource profile = meProfile() as shape MyProfile else empty()
-  mutation saved as shape Reply refreshes profile
+  mutation saved as shape Reply refreshes profile then afterSave
   derive complete = items.filter(it => it.company.trim() == "" or it.role.trim() == "" or (it.start.trim() == "" and not it.key.startsWith("nostart-")) or (not it.current and it.end.trim() == "")).length == 0
   derive reason = match saved { case some(r) => r.error, case none => "" }
   action editCompany(i: number, v: string)
@@ -202,7 +230,15 @@ component MyCareerForm
       added = added + 1
   action save
     if complete and not pending(saved)
-      send saved = meSaveCareers(items)
+      sent = items
+      send saved = meSaveCareers(items, base)
+  action afterSave
+    match saved
+      case some(r)
+        if r.ok
+          base = sent
+      case none
+        base = base
   derive ok = match saved { case some(r) => r.ok, case none => false }
   view
     column padding="8px 20px 0 20px" gap=12 display="flex" flex-direction="column"

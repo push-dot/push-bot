@@ -8,12 +8,14 @@ mod feedback;
 mod google;
 mod notion;
 mod overlay;
+mod profile_write;
 
 pub use drive::{DriveConnect, CALLBACK as DRIVE_CALLBACK};
 pub use google::GoogleReconnect;
 pub use notion::{NotionConnect, CALLBACK as NOTION_CALLBACK};
 pub use overlay::overlay;
 
+use self::profile_write::ProfileWrite;
 use super::api::{
     careers, delete_conversation_memories, delete_drive, delete_drive_file, delete_google, delete_me, delete_memories, delete_memory, delete_memory_topic,
     delete_notion, delete_notion_page, get_bot_access, get_consents, get_contact, get_drive_integration, get_google_integration, get_invites, get_me,
@@ -35,11 +37,11 @@ use crate::features::auth::{AccountDeleted, SignOut};
 use crate::features::billing::{billing as billing_of, get_billing};
 use crate::features::materials::avatar_src;
 use crate::features::my::{
-    aggregate_models, ago_text_in, career_period_in, careers_from_drafts, consent_version_is_current, count_text_in, credits_text_in, current_role,
-    google_connection_state, google_synced_text_in, has_usage, invites_left_text_in, parse_tenure, reduce_in, reply_for_in, skills_fit, skills_from_text,
-    tenure_text, tenure_text_in, to_career_draft, to_e164, usage_bucket_label, usage_line_text_in, usage_percent, usage_range, usage_tokens_text, CareerDraft,
-    GoogleLinkState, MemoryEditEvent, MemoryEditState, ServerMemory, Tenure, UsagePeriod, ACCESS_MODES, AI_TRANSFER_OFF_TIMEOUT_MS, DEFAULT_ACCESS_MODE,
-    INVITE_LIMIT, TONES,
+    aggregate_models, ago_text_in, career_period_in, careers_changed, careers_from_drafts, careers_write, consent_version_is_current, count_text_in,
+    credits_text_in, current_role, google_connection_state, google_synced_text_in, has_usage, invites_left_text_in, parse_tenure, reduce_in, reply_for_in,
+    skills_changed, skills_write, tenure_text, tenure_text_in, to_career_draft, to_e164, usage_bucket_label, usage_line_text_in, usage_percent, usage_range,
+    usage_tokens_text, CareerDraft, GoogleLinkState, MemoryEditEvent, MemoryEditState, ServerMemory, Tenure, UsagePeriod, ACCESS_MODES,
+    AI_TRANSFER_OFF_TIMEOUT_MS, DEFAULT_ACCESS_MODE, INVITE_LIMIT, TONES,
 };
 use crate::features::my::{
     business_lines, failed_text_in, marketing_opt_in_notice_in, marketing_result_in, paid_lines, phone_text, support_body_in, support_mail_in, SupportContext,
@@ -1233,41 +1235,53 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
             StepKind::Me,
         ))),
         "meProfiles" => flow(ProfileList::new()),
-        "meSaveProfile" => {
-            let section = text(args, 0);
-            let body = match section.as_str() {
-                "basic" => match parse_tenure(&text(args, 3)) {
-                    Tenure::Invalid => return now_value(reply_value_in(app, Some(&invalid("TENURE_INVALID")), "my.reply.later", "my.reply.later")),
-                    tenure => json!({
-                        "displayName": text(args, 1),
-                        "headline": text(args, 2),
-                        "tenureYears": match tenure { Tenure::Years(y) => json!(y), _ => Json::Null },
-                    }),
-                },
-                "intro" => json!({ "intro": text(args, 4) }),
-                _ => {
-                    let skills = skills_from_text(&text(args, 5));
-                    if !skills_fit(&skills) {
-                        return now_value(reply_value_in(app, Some(&invalid("SKILLS_INVALID")), "my.reply.later", "my.reply.later"));
+        "meSaveProfile" => match text(args, 0).as_str() {
+            "basic" => {
+                let tenure = parse_tenure(&text(args, 3));
+                let mut body = serde_json::Map::new();
+                for (key, now, was) in [("displayName", 1, 6), ("headline", 2, 7)] {
+                    if text(args, now).trim() != text(args, was).trim() {
+                        body.insert(key.into(), json!(text(args, now)));
                     }
-                    json!({ "skills": skills })
+                }
+                if tenure != parse_tenure(&text(args, 8)) {
+                    let years = match tenure {
+                        Tenure::Invalid => return now_value(reply_value_in(app, Some(&invalid("TENURE_INVALID")), "my.reply.later", "my.reply.later")),
+                        Tenure::Years(y) => json!(y),
+                        Tenure::Clear => Json::Null,
+                    };
+                    body.insert("tenureYears".into(), years);
+                }
+                if body.is_empty() {
+                    return now_value(ok());
+                }
+                flow(write(app.language.clone(), patch_profile(Json::Object(body)), None))
+            }
+            "intro" if text(args, 4) == text(args, 9) => now_value(ok()),
+            "intro" => flow(write(app.language.clone(), patch_profile(json!({ "intro": text(args, 4) })), None)),
+            _ => {
+                let (mine, base) = (text(args, 5), text(args, 10));
+                if !skills_changed(&base, &mine) {
+                    return now_value(ok());
+                }
+                flow(ProfileWrite::new(move |read| skills_write(read, &base, &mine)))
+            }
+        },
+        "meSaveCareers" => {
+            let drafts = |i: usize| -> Vec<CareerDraft> {
+                match args.get(i) {
+                    Some(Value::List(items)) => items.iter().filter_map(draft_of).collect(),
+                    _ => vec![],
                 }
             };
-            flow(write(app.language.clone(), patch_profile(body), None))
-        }
-        "meSaveCareers" => {
-            let drafts: Vec<CareerDraft> = match args.first() {
-                Some(Value::List(items)) => items.iter().filter_map(draft_of).collect(),
-                _ => vec![],
-            };
-            let Some(careers) = careers_from_drafts(&drafts) else {
+            let (mine, base) = (drafts(0), drafts(1));
+            if !careers_changed(&base, &mine) {
+                return now_value(ok());
+            }
+            if careers_from_drafts(&mine).is_none() {
                 return now_value(reply_value_in(app, Some(&invalid("CAREER_INVALID")), "my.reply.later", "my.reply.later"));
-            };
-            let careers: Vec<Json> = careers
-                .iter()
-                .map(|c| json!({ "company": c.company, "role": c.role, "startedOn": c.started_on, "endedOn": c.ended_on, "description": c.description }))
-                .collect();
-            flow(write(app.language.clone(), patch_profile(json!({ "careers": careers })), None))
+            }
+            flow(ProfileWrite::new(move |read| careers_write(read, &base, &mine)))
         }
         "meInvites" => flow(Invites {
             step: 0,
