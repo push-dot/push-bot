@@ -158,6 +158,7 @@ routes nav
   tab my "/my"
     applications "/my/applications"
     applicationDetail "/my/applications/:applicationId"
+    applicationSent "/my/applications/:applicationId/sent"
     profileSection "/my/profile/:section"
     plan "/my/plan"
     usage "/my/usage"
@@ -804,6 +805,8 @@ component PushBot
                         TitleHeader(title=t("applications.title"), testId="title-applications")
                       else if e.name == "applicationDetail"
                         TitleHeader(title=t("applications.detail.title"), testId="title-application")
+                      else if e.name == "applicationSent"
+                        TitleHeader(title=t("applications.sent.title"), testId="title-application-sent")
                       else if e.name == "my"
                         MyHeader(open=follow)
                       else if e.name == "profileSection"

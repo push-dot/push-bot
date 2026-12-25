@@ -279,6 +279,14 @@ fn a_preview_keeps_its_own_file_so_a_share_never_removes_it_and_dropping_it_clea
 }
 
 #[test]
+fn a_sent_file_is_read_from_the_application_it_was_sent_with() {
+    let (mut w, _) = world(|_| reply(200, json!({ "data": {} })));
+    let shown: shapes::SavedFile = ask(&mut w, "previewFile", &[s("sent"), s("a1/f1"), s("이력서.pdf")]);
+    assert!(shown.path.starts_with("app:/cache/preview/") && shown.path.ends_with("/이력서.pdf"));
+    assert_eq!(w.paths(), ["GET /applications/a1/sent/files/f1"]);
+}
+
+#[test]
 fn scan_progress_reads_the_native_state_and_watches_its_topic() {
     let (mut w, _) = world(|_| reply(200, json!({})));
     w.native = Box::new(|r| {

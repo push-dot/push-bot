@@ -1,0 +1,130 @@
+use keepWords from "../../../shared/components/text.contract"
+use SavedFile from "../../files/index.contract"
+use h2, h3, b1, b2, c1, radiusXs from "../../../theme/tokens.contract"
+
+shape SentLine
+  id: string
+  heading: bool
+  text: string
+
+shape SentDocument
+  id: string
+  title: string
+  lines: SentLine[]
+
+shape SentFile
+  id: string
+  name: string
+  size: string
+
+shape SentCareer
+  id: string
+  title: string
+  period: string
+  description: string
+
+shape SentCopy
+  id: string
+  documents: SentDocument[]
+  files: SentFile[]
+  profile: bool
+  headline: string
+  job: string
+  careers: SentCareer[]
+  skills: string
+  name: string
+  email: string
+
+component ApplicationSentScreen
+  props
+    applicationId: string
+    active: bool
+  state epoch = 1
+  state path = ""
+  state notice = ""
+  state opening = ""
+  resource view = applicationSent(applicationId, epoch) as shape SentCopy else empty()
+  mutation original as shape SavedFile then afterOriginal
+  mutation dropped as shape SavedFile
+  derive loaded = view.id != ""
+  action reload
+    epoch = epoch + 1
+  action openFile(fileId: string, name: string)
+    if not pending(original)
+      notice = ""
+      opening = fileId
+      send original = previewFile("sent", `${applicationId}/${fileId}`, name)
+  action afterOriginal
+    match original
+      case some(f)
+        if f.ok
+          path = f.path
+          if active
+            showFile(f.path, title=f.name)
+        else
+          notice = f.errorTitle != "" ? f.errorTitle : f.errorBody
+      case none
+        notice = notice
+  task dropFile when not active and path != "" key=path
+    after(1, dropFile)
+  action dropFile
+    path = ""
+    send dropped = dropPreview()
+  view
+    column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1"
+      if not loaded and failed(view)
+        column flex=1 align-items="center" justify-content="center" gap=8 padding="0 40px" testId="sent-error"
+          text keepWords(t("common.loadFailed")) overflow-wrap="anywhere" class=b1 color="push.t2" text-align="center"
+          button press=reload buttonStyle="bordered" testId="sent-retry"
+            text keepWords(t("common.retry"))
+      else if not loaded
+        column role="progressbar" aria-label=t("common.loading") gap=8 padding="16px 20px" testId="sent-loading"
+          column width="60%" height=20 background-color="push.fill" class=radiusXs
+          column width="40%" height=12 background-color="push.fill" class=radiusXs
+      else
+        scroll flex=1 min-height=0 testId="sent-copy"
+          column gap=24 padding="16px 20px 32px"
+            if view.documents.length > 0
+              column gap=12
+                text keepWords(t("materials.tab.doc")) role="heading" aria-level=2 overflow-wrap="anywhere" class=h2
+                for d in view.documents key=d.id
+                  column gap=4 testId=`sent-document-${d.id}`
+                    text keepWords(d.title) role="heading" aria-level=3 overflow-wrap="anywhere" class=h3
+                    for l in d.lines key=l.id
+                      text keepWords(l.text) overflow-wrap="anywhere" class=b2 font-weight=(l.heading ? 700 : 400) color="push.t2"
+            if view.files.length > 0
+              column gap=8
+                text keepWords(t("applications.sent.files")) role="heading" aria-level=2 overflow-wrap="anywhere" class=h2
+                for f in view.files key=f.id
+                  button press=openFile(f.id, f.name) disabled=pending(original) aria-label=`${f.name}, ${f.size}` testId=`sent-file-${f.id}` appearance="none" display="flex" flex-direction="column" align-items="flex-start" min-height=44 padding="8px 0"
+                    text f.name overflow-wrap="anywhere" text-align="left" class=b1 color="push.t1"
+                    text f.size class=c1 color="push.t3"
+                    if pending(original) and opening == f.id
+                      progress aria-label=t("materials.loading") testId="sent-file-loading"
+                if notice != ""
+                  text keepWords(notice) role="alert" overflow-wrap="anywhere" class=c1 color="push.red" testId="sent-file-failed"
+            if view.profile
+              column gap=8 testId="sent-profile"
+                text keepWords(t("applications.sent.profile")) role="heading" aria-level=2 overflow-wrap="anywhere" class=h2
+                if view.headline != ""
+                  text keepWords(t("chat.quickStart.hub.headlineSub")) overflow-wrap="anywhere" class=c1 color="push.t3"
+                  text keepWords(view.headline) overflow-wrap="anywhere" class=b2
+                if view.job != ""
+                  text keepWords(view.job) overflow-wrap="anywhere" class=b2 testId="sent-job"
+                if view.careers.length > 0
+                  text keepWords(t("chat.quickStart.hub.careers")) role="heading" aria-level=3 overflow-wrap="anywhere" class=h3
+                  for c in view.careers key=c.id
+                    column gap=2
+                      text keepWords(c.title) overflow-wrap="anywhere" class=b1
+                      text c.period class=c1 color="push.t3"
+                      if c.description != ""
+                        text keepWords(c.description) overflow-wrap="anywhere" class=b2 color="push.t2"
+                if view.skills != ""
+                  text keepWords(t("applications.sent.skills")) role="heading" aria-level=3 overflow-wrap="anywhere" class=h3
+                  text keepWords(view.skills) overflow-wrap="anywhere" class=b2
+            column gap=4 testId="sent-contact"
+              text keepWords(t("applications.sent.contact")) role="heading" aria-level=2 overflow-wrap="anywhere" class=h2
+              text keepWords(t("my.account.name")) overflow-wrap="anywhere" class=c1 color="push.t3"
+              text keepWords(view.name) overflow-wrap="anywhere" class=b2 testId="sent-name"
+              text keepWords(t("applications.sent.email")) overflow-wrap="anywhere" class=c1 color="push.t3"
+              text view.email overflow-wrap="anywhere" class=b2 testId="sent-email"

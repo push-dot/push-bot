@@ -18,6 +18,7 @@ shape ApplicationDetail
   webUrl: string
   sent: bool
   withdrawable: bool
+  copy: string
 
 shape WithdrawResult
   ok: bool
@@ -31,6 +32,7 @@ component ApplicationDetailScreen
     withdrawSeq: number
     busy: bool
     withdraw: action
+    open: action
   state epoch = 1
   state webUrl = ""
   state large = false
@@ -59,6 +61,8 @@ component ApplicationDetailScreen
   action opened(result: string)
     if result == "failed"
       openURL(webUrl)
+  action openCopy
+    open(`/my/applications/${applicationId}/sent`)
   action ask
     showModal(`withdraw-${applicationId}`)
   action confirm
@@ -96,6 +100,14 @@ component ApplicationDetailScreen
             if view.appUrl != "" or view.sourceUrl != ""
               button press=openPosting buttonStyle="bordered" testId="application-posting"
                 text keepWords(t("materials.viewPosting"))
+            if view.copy == "kept"
+              button press=openCopy buttonStyle="bordered" testId="application-sent"
+                text keepWords(t("applications.sent.title"))
+            else if view.copy == "failed"
+              column align-items="center" gap=8 role="alert" testId="application-sent-failed"
+                text keepWords(t("common.loadFailed")) overflow-wrap="anywhere" class=c1 color="push.t3"
+                button press=reload buttonStyle="bordered" testId="application-sent-retry"
+                  text keepWords(t("common.retry"))
             if view.withdrawable and not gone
               button press=ask destructive=true disabled=busy buttonStyle="bordered" testId="application-withdraw"
                 text keepWords(t("applications.withdraw.button"))

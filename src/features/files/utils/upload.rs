@@ -177,7 +177,7 @@ pub fn upload_name(name: &str) -> String {
 
 pub fn share_error_of(language: &str, kind: ShareKind, code: &str) -> Notice {
     match kind {
-        ShareKind::Artifact => notice(
+        ShareKind::Artifact | ShareKind::Sent => notice(
             &catalog_text(language, "files.open.failed", &[]),
             &catalog_text(language, "chat.error.tryLater", &[]),
         ),

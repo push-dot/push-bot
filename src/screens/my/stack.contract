@@ -1,12 +1,12 @@
 use MyHome, MyMemoriesScreen, MyProfileHub, MyProfileScreen, MyProfileEdit, MyInviteSheet, MyAccountScreen, MyConnectionsScreen, NotionPagesScreen, DriveFilesScreen, MyNotificationsScreen, MyThemeScreen, MyDeleteScreen, MyLegalScreen, MyUsage, MyPlan, MyCodeKeysScreen, MyCodeKeyScreen, isCodeCompany from "../../features/my/index.contract"
 use ConnectionConsentScreen, ConnectionGrant, ConnectionGrantUse, isConnectionService from "../../features/my/index.contract"
-use ApplicationsHome, ApplicationDetailScreen from "../../features/applications/index.contract"
+use ApplicationsHome, ApplicationDetailScreen, ApplicationSentScreen from "../../features/applications/index.contract"
 use TermsDocument from "../../features/terms/index.contract"
 use TermsStep from "../../features/auth/index.contract"
 use MyVaultScreen from "../../features/vault/index.contract"
 use NotFoundScreen from "../shared/notfound.contract"
 
-fn ownsMy(route: string): bool = ["my", "applications", "applicationDetail", "profileSection", "plan", "usage", "memory", "account", "connections", "codeKeys", "codeKey", "notionPages", "driveFiles", "connectionConsent", "notifications", "theme", "inviteLink", "vault", "deleteAccount", "terms", "termsUpdate"].includes(route)
+fn ownsMy(route: string): bool = ["my", "applications", "applicationDetail", "applicationSent", "profileSection", "plan", "usage", "memory", "account", "connections", "codeKeys", "codeKey", "notionPages", "driveFiles", "connectionConsent", "notifications", "theme", "inviteLink", "vault", "deleteAccount", "terms", "termsUpdate"].includes(route)
 fn isMySheet(route: string): bool = ["inviteLink", "codeKey"].includes(route)
 fn myDetent(route: string): string = route == "inviteLink" ? "fit-content" : ""
 fn isLegal(section: string): bool = ["termsOfService", "privacyPolicy", "paidService", "marketingConsent", "openSourceLicenses"].includes(section)
@@ -63,7 +63,9 @@ component MyScreens
       if route == "applications"
         ApplicationsHome(active=active, withdrawnId=withdrawnId, open=open)
       else if route == "applicationDetail"
-        ApplicationDetailScreen(applicationId=applicationId, active=active, withdrawnId=withdrawnId, withdrawSeq=withdrawSeq, busy=withdrawBusy, withdraw=withdraw)
+        ApplicationDetailScreen(applicationId=applicationId, active=active, withdrawnId=withdrawnId, withdrawSeq=withdrawSeq, busy=withdrawBusy, withdraw=withdraw, open=open)
+      else if route == "applicationSent"
+        ApplicationSentScreen(applicationId=applicationId, active=active)
       else if route == "plan"
         MyPlan(termsAgreed=agreedVersion, codeOn=codeOn, scope=scope, back=back)
       else if route == "usage"

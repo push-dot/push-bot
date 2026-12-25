@@ -349,7 +349,7 @@ fn detail(w: &mut World) -> shapes::ApplicationDetail {
 fn the_page_reads_one_application_with_its_date_badge_revision_and_posting_links() {
     let mut w = world(|_, _, _| one("APPLIED", Some(true)));
     let d = detail(&mut w);
-    assert_eq!(w.paths(), ["GET /applications/a1"]);
+    assert_eq!(w.paths(), ["GET /applications/a1", "GET /applications/a1/sent"]);
     assert_eq!(
         (
             d.company.as_str(),
@@ -439,4 +439,85 @@ fn a_withdrawal_that_fails_says_so_in_one_sentence() {
 
     let mut w = world(|_, _, _| offline("offline"));
     assert_eq!(withdraw(&mut w).message, FAILED);
+}
+
+fn kept() -> Json {
+    json!({ "data": {
+        "copy": "KEPT", "sentAt": "2026-10-14T00:00:00Z",
+        "documents": [
+            { "id": "d1", "title": "이력서", "kind": null, "content": { "type": "doc", "content": [
+                { "type": "heading", "content": [{ "type": "text", "text": "소개" }] },
+                { "type": "paragraph", "content": [{ "type": "text", "text": "백엔드 개발자예요" }] }] } },
+            { "id": "d2", "title": "자기소개서", "kind": "COVER", "content": "## 지원 동기\n**결제**를 만들었어요" }
+        ],
+        "files": [{ "id": "f1", "fileName": "포트폴리오.pdf", "mimeType": "application/pdf", "size": 2048, "pageCount": null }],
+        "profile": { "headline": "서버 개발자", "jobCategory": "dev", "tenureYears": 3, "skills": ["Go", "Rust"], "capturedAt": "2026-10-14T00:00:00Z",
+            "careers": [{ "company": "모아페이", "role": "백엔드", "startedOn": "2021-03-01", "endedOn": null, "description": "결제" }] },
+        "contact": { "displayName": "김서준", "email": "seojun@example.com" }
+    } })
+}
+
+fn sent_page(w: &mut World) -> shapes::SentCopy {
+    ask(w, "applicationSent", &[exact_runner::Value::str("a1"), n(0.0)])
+}
+
+#[test]
+fn the_detail_offers_the_sent_copy_only_when_one_is_kept() {
+    for (status, body, copy) in [
+        (200, kept(), "kept"),
+        (200, json!({ "data": { "copy": "NONE" } }), ""),
+        (200, json!({ "data": { "copy": "SOMETHING_NEW" } }), ""),
+        (404, json!({ "error": { "code": "NOT_FOUND" } }), "failed"),
+    ] {
+        let mut w = world(move |_, path, _| {
+            if path.ends_with("/sent") {
+                reply(status, body.clone())
+            } else {
+                one("APPLIED", Some(true))
+            }
+        });
+        let d = detail(&mut w);
+        assert_eq!(d.copy, copy, "{status}");
+        assert!(d.withdrawable);
+        assert_eq!(w.paths(), ["GET /applications/a1", "GET /applications/a1/sent"]);
+    }
+    let mut w = world(|_, _, _| one("APPLIED", Some(false)));
+    assert_eq!(detail(&mut w).copy, "");
+    assert_eq!(w.paths(), ["GET /applications/a1"]);
+}
+
+#[test]
+fn the_sent_copy_shows_documents_files_profile_and_the_present_contact() {
+    let mut w = world(|_, _, _| reply(200, kept()));
+    let c = sent_page(&mut w);
+    let lines: Vec<Vec<(bool, &str)>> = c
+        .documents
+        .iter()
+        .map(|d| d.lines.iter().map(|l| (l.heading, l.text.as_str())).collect())
+        .collect();
+    assert_eq!(
+        lines,
+        [
+            vec![(true, "소개"), (false, "백엔드 개발자예요")],
+            vec![(false, "지원 동기"), (false, "결제를 만들었어요")]
+        ]
+    );
+    assert_eq!((c.files[0].name.as_str(), c.files[0].size.as_str()), ("포트폴리오.pdf", "2KB"));
+    assert_eq!((c.headline.as_str(), c.skills.as_str()), ("서버 개발자", "Go, Rust"));
+    assert_eq!(c.careers[0].title, "모아페이 · 백엔드");
+    assert_eq!((c.name.as_str(), c.email.as_str()), ("김서준", "seojun@example.com"));
+}
+
+#[test]
+fn a_sent_copy_that_is_missing_fails() {
+    let mut w = world(|_, _, _| error(404, "NOT_FOUND"));
+    assert_eq!(fails(&mut w, "applicationSent", &[exact_runner::Value::str("a1"), n(0.0)]).status, 404);
+}
+
+#[test]
+fn opening_the_sent_page_removes_a_file_left_in_the_preview_folder() {
+    let mut w = world(|_, _, _| reply(200, kept()));
+    w.files.insert("app:/cache/preview/1/이력서.pdf".into(), ());
+    sent_page(&mut w);
+    assert!(w.files.keys().all(|path| !path.starts_with("app:/cache/preview")));
 }

@@ -76,6 +76,7 @@ fn share_kind(kind: &str) -> Option<ShareKind> {
         "source" => ShareKind::Source,
         "profile" => ShareKind::Profile,
         "document" => ShareKind::Document,
+        "sent" => ShareKind::Sent,
         _ => return None,
     })
 }
@@ -167,6 +168,11 @@ impl Flow for Save {
                     Some((path, query)) => self.download(app, now, path, query, self.name.clone()),
                     None => self.failed(app, ""),
                 },
+                Some(ShareKind::Sent) => {
+                    let (application, file) = self.reference.split_once('/').unwrap_or_default();
+                    let path = format!("applications/{}/sent/files/{}", encode_uri_component(application), encode_uri_component(file));
+                    self.download(app, now, path, vec![], self.name.clone())
+                }
                 Some(ShareKind::Source) => self.download(
                     app,
                     now,

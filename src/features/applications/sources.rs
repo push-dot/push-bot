@@ -1,11 +1,14 @@
 use exact_runner::{Store, Value};
-use serde_json::Value as Json;
+use serde_json::{json, Value as Json};
 
-use super::api::{application_detail, detail, fetch, page, page_from, raw_page_from, withdraw, Detail, Page};
+use super::api::{application_detail, detail, fetch, page, page_from, raw_page_from, sent, withdraw, Detail, Page};
 use crate::app::cache::{self, CacheRead};
-use crate::app::flow::{data_of, Flow, Got, Next, Reply};
+use crate::app::flow::{data_of, Flow, Got, Need, Next, Reply};
 use crate::app::App;
 use crate::features::applications::{month_day_in, posting_id_of, row_of_in, Application, ApplicationStage};
+use crate::features::auth::PREVIEW_DIR;
+use crate::features::materials::{content_lines, file_size, job_tenure_line};
+use crate::features::my::{career_period_in, careers, skills_counted, tenure};
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::{is_aborted, malformed_failure, ApiFailure, ErrorKind};
 use crate::shared::infra::secret::Sessions;
@@ -261,7 +264,7 @@ impl Flow for More {
     }
 }
 
-fn page_of_one(language: &str, d: Detail) -> shapes::ApplicationDetail {
+fn page_of_one(language: &str, d: Detail, copy: &str) -> shapes::ApplicationDetail {
     let a = &d.application;
     let (app_url, web_url) = links_of(a);
     let row = row_of_in(language, a);
@@ -282,6 +285,7 @@ fn page_of_one(language: &str, d: Detail) -> shapes::ApplicationDetail {
         web_url,
         sent: d.sent,
         withdrawable: d.sent && !closed,
+        copy: copy.into(),
     }
 }
 
@@ -291,6 +295,7 @@ fn read_one(got: Got) -> Result<Detail, ApiFailure> {
 
 pub struct One {
     id: String,
+    read: Option<Detail>,
 }
 
 impl Flow for One {
@@ -298,10 +303,94 @@ impl Flow for One {
         if got == Got::Start {
             return detail(&self.id);
         }
+        if let Some(d) = self.read.take() {
+            let copy = match data_of(got) {
+                Ok(Some(body)) if body["copy"] == "KEPT" => "kept",
+                Ok(_) => "",
+                Err(_) => "failed",
+            };
+            return answer(page_of_one(&app.language, d, copy));
+        }
         match read_one(got) {
-            Ok(d) => answer(page_of_one(&app.language, d)),
+            Ok(d) if d.sent => {
+                self.read = Some(d);
+                sent(&self.id)
+            }
+            Ok(d) => answer(page_of_one(&app.language, d, "")),
             Err(failure) => Next::Done(Reply::Answer(Err(failure))),
         }
+    }
+}
+
+fn copy_of(language: &str, id: &str, v: &Json) -> shapes::SentCopy {
+    let list = |key: &str| v[key].as_array().cloned().unwrap_or_default();
+    let of = |v: &Json, key: &str| v[key].as_str().unwrap_or_default().to_string();
+    let profile = &v["profile"];
+    shapes::SentCopy {
+        id: id.into(),
+        documents: list("documents")
+            .iter()
+            .map(|d| shapes::SentDocument {
+                id: of(d, "id"),
+                title: of(d, "title"),
+                lines: content_lines(&d["content"])
+                    .into_iter()
+                    .enumerate()
+                    .map(|(at, (heading, text))| shapes::SentLine {
+                        id: at.to_string(),
+                        heading,
+                        text,
+                    })
+                    .collect(),
+            })
+            .collect(),
+        files: list("files")
+            .iter()
+            .map(|f| shapes::SentFile {
+                id: of(f, "id"),
+                name: of(f, "fileName"),
+                size: file_size(f["size"].as_f64().unwrap_or_default()),
+            })
+            .collect(),
+        profile: profile.is_object(),
+        headline: of(profile, "headline"),
+        job: job_tenure_line(language, profile["jobCategory"].as_str(), tenure(profile)),
+        careers: careers(profile)
+            .into_iter()
+            .enumerate()
+            .map(|(at, c)| shapes::SentCareer {
+                id: at.to_string(),
+                period: career_period_in(language, c.started_on.as_deref(), c.ended_on.as_deref()),
+                title: [c.company, c.role].into_iter().filter(|p| !p.is_empty()).collect::<Vec<_>>().join(" · "),
+                description: c.description,
+            })
+            .collect(),
+        skills: skills_counted(profile).0.join(", "),
+        name: of(&v["contact"], "displayName"),
+        email: of(&v["contact"], "email"),
+    }
+}
+
+pub struct Sent {
+    id: String,
+    cleared: bool,
+}
+
+impl Flow for Sent {
+    fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
+        if got == Got::Start {
+            return Next::Need(Need::Storage("fs.rm", json!({ "path": PREVIEW_DIR })));
+        }
+        if !self.cleared {
+            self.cleared = true;
+            return sent(&self.id);
+        }
+        let failure = match data_of(got) {
+            Ok(Some(body)) if body["copy"] == "KEPT" => return answer(copy_of(&app.language, &self.id, &body)),
+            Ok(_) => malformed_failure(200),
+            Err(failure) => failure,
+        };
+        Next::Done(Reply::Answer(Err(failure)))
     }
 }
 
@@ -344,14 +433,18 @@ impl Flow for Withdraw {
     }
 }
 
-pub const SOURCES: [&str; 4] = ["applications", "moreApplications", "application", "withdrawApplication"];
+pub const SOURCES: [&str; 5] = ["applications", "moreApplications", "application", "applicationSent", "withdrawApplication"];
 
 pub fn flow(source: &str, args: &[Value]) -> Option<Box<dyn Flow>> {
     let epoch = args.first().and_then(Value::as_number).unwrap_or_default();
     Some(match source {
         "applications" => Box::new(Load::new(epoch)),
         "moreApplications" => Box::new(More::new(epoch)),
-        "application" => Box::new(One { id: text(args, 0) }),
+        "application" => Box::new(One { id: text(args, 0), read: None }),
+        "applicationSent" => Box::new(Sent {
+            id: text(args, 0),
+            cleared: false,
+        }),
         "withdrawApplication" => Box::new(Withdraw {
             id: text(args, 0),
             revision: args.get(1).and_then(Value::as_number).unwrap_or_default(),

@@ -159,6 +159,7 @@ pub const RUST_SOURCES: &[&str] = &[
     "applications",
     "moreApplications",
     "application",
+    "applicationSent",
     "withdrawApplication",
     "saveFile",
     "previewFile",

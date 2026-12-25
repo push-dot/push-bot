@@ -23,6 +23,10 @@ pub fn detail(id: &str) -> Next {
     api(Method::Get, path(id), None)
 }
 
+pub fn sent(id: &str) -> Next {
+    api(Method::Get, format!("{}/sent", path(id)), None)
+}
+
 pub fn withdraw(id: &str, revision: f64) -> Next {
     api(
         Method::Patch,

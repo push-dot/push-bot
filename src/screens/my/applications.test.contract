@@ -175,7 +175,7 @@ test "a row opens the application page with its company, stage and date"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source applications with {"epoch": 1, "updatedAt": "", "total": 1, "hasMore": false, "jobsAppUrl": "push://jobs", "jobsWebUrl": "https://example.com/jobs", "rows": [{"id": "a1", "sourceUrl": "", "initial": "푸", "brand": "#1F3A8A", "title": "백엔드 엔지니어", "meta": "푸시 · 10월 14일", "badge": "지원함", "solid": false, "label": "푸시 백엔드 엔지니어 지원함", "appUrl": "push://postings/p1", "webUrl": "https://example.com/p1"}]}
-  answer source application with {"id": "a1", "company": "푸시", "title": "백엔드 엔지니어", "initial": "푸", "brand": "#1F3A8A", "badge": "지원함", "solid": false, "date": "10월 14일", "stage": "APPLIED", "revision": 4, "sourceUrl": "", "appUrl": "push://postings/p1", "webUrl": "https://example.com/p1", "sent": true, "withdrawable": true}
+  answer source application with {"id": "a1", "company": "푸시", "title": "백엔드 엔지니어", "initial": "푸", "brand": "#1F3A8A", "badge": "지원함", "solid": false, "date": "10월 14일", "stage": "APPLIED", "revision": 4, "sourceUrl": "", "appUrl": "push://postings/p1", "webUrl": "https://example.com/p1", "sent": true, "withdrawable": true, "copy": ""}
   at "/my/applications"
   clock data
   tap "application-a1"
@@ -193,7 +193,7 @@ test "an application that was not sent through Push has no withdraw button"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source applications with {"epoch": 1, "updatedAt": "", "total": 1, "hasMore": false, "jobsAppUrl": "push://jobs", "jobsWebUrl": "https://example.com/jobs", "rows": [{"id": "a1", "sourceUrl": "", "initial": "푸", "brand": "#1F3A8A", "title": "백엔드 엔지니어", "meta": "푸시 · 10월 14일", "badge": "지원함", "solid": false, "label": "푸시 백엔드 엔지니어 지원함", "appUrl": "push://postings/p1", "webUrl": "https://example.com/p1"}]}
-  answer source application with {"id": "a1", "company": "푸시", "title": "백엔드 엔지니어", "initial": "푸", "brand": "#1F3A8A", "badge": "지원함", "solid": false, "date": "10월 14일", "stage": "APPLIED", "revision": 4, "sourceUrl": "", "appUrl": "push://postings/p1", "webUrl": "https://example.com/p1", "sent": false, "withdrawable": false}
+  answer source application with {"id": "a1", "company": "푸시", "title": "백엔드 엔지니어", "initial": "푸", "brand": "#1F3A8A", "badge": "지원함", "solid": false, "date": "10월 14일", "stage": "APPLIED", "revision": 4, "sourceUrl": "", "appUrl": "push://postings/p1", "webUrl": "https://example.com/p1", "sent": false, "withdrawable": false, "copy": ""}
   at "/my/applications"
   clock data
   tap "application-a1"
@@ -206,7 +206,7 @@ test "keeping the application sends nothing"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source applications with {"epoch": 1, "updatedAt": "", "total": 1, "hasMore": false, "jobsAppUrl": "push://jobs", "jobsWebUrl": "https://example.com/jobs", "rows": [{"id": "a1", "sourceUrl": "", "initial": "푸", "brand": "#1F3A8A", "title": "백엔드 엔지니어", "meta": "푸시 · 10월 14일", "badge": "지원함", "solid": false, "label": "푸시 백엔드 엔지니어 지원함", "appUrl": "push://postings/p1", "webUrl": "https://example.com/p1"}]}
-  answer source application with {"id": "a1", "company": "푸시", "title": "백엔드 엔지니어", "initial": "푸", "brand": "#1F3A8A", "badge": "지원함", "solid": false, "date": "10월 14일", "stage": "APPLIED", "revision": 4, "sourceUrl": "", "appUrl": "push://postings/p1", "webUrl": "https://example.com/p1", "sent": true, "withdrawable": true}
+  answer source application with {"id": "a1", "company": "푸시", "title": "백엔드 엔지니어", "initial": "푸", "brand": "#1F3A8A", "badge": "지원함", "solid": false, "date": "10월 14일", "stage": "APPLIED", "revision": 4, "sourceUrl": "", "appUrl": "push://postings/p1", "webUrl": "https://example.com/p1", "sent": true, "withdrawable": true, "copy": ""}
   answer source withdrawApplication with {"ok": true, "message": "지원을 취소했어요."}
   at "/my/applications"
   clock data
@@ -225,7 +225,7 @@ test "withdrawing sends the revision once, says so and changes the stage on the 
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source applications with {"epoch": 1, "updatedAt": "", "total": 1, "hasMore": false, "jobsAppUrl": "push://jobs", "jobsWebUrl": "https://example.com/jobs", "rows": [{"id": "a1", "sourceUrl": "", "initial": "푸", "brand": "#1F3A8A", "title": "백엔드 엔지니어", "meta": "푸시 · 10월 14일", "badge": "지원함", "solid": false, "label": "푸시 백엔드 엔지니어 지원함", "appUrl": "push://postings/p1", "webUrl": "https://example.com/p1"}]}
-  answer source application with {"id": "a1", "company": "푸시", "title": "백엔드 엔지니어", "initial": "푸", "brand": "#1F3A8A", "badge": "지원함", "solid": false, "date": "10월 14일", "stage": "APPLIED", "revision": 4, "sourceUrl": "", "appUrl": "push://postings/p1", "webUrl": "https://example.com/p1", "sent": true, "withdrawable": true}
+  answer source application with {"id": "a1", "company": "푸시", "title": "백엔드 엔지니어", "initial": "푸", "brand": "#1F3A8A", "badge": "지원함", "solid": false, "date": "10월 14일", "stage": "APPLIED", "revision": 4, "sourceUrl": "", "appUrl": "push://postings/p1", "webUrl": "https://example.com/p1", "sent": true, "withdrawable": true, "copy": ""}
   answer source withdrawApplication with {"ok": true, "message": "지원을 취소했어요."}
   at "/my/applications"
   clock data
@@ -251,7 +251,7 @@ test "a refused withdrawal says so and keeps the stage"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source applications with {"epoch": 1, "updatedAt": "", "total": 1, "hasMore": false, "jobsAppUrl": "push://jobs", "jobsWebUrl": "https://example.com/jobs", "rows": [{"id": "a1", "sourceUrl": "", "initial": "푸", "brand": "#1F3A8A", "title": "백엔드 엔지니어", "meta": "푸시 · 10월 14일", "badge": "지원함", "solid": false, "label": "푸시 백엔드 엔지니어 지원함", "appUrl": "push://postings/p1", "webUrl": "https://example.com/p1"}]}
-  answer source application with {"id": "a1", "company": "푸시", "title": "백엔드 엔지니어", "initial": "푸", "brand": "#1F3A8A", "badge": "지원함", "solid": false, "date": "10월 14일", "stage": "APPLIED", "revision": 4, "sourceUrl": "", "appUrl": "push://postings/p1", "webUrl": "https://example.com/p1", "sent": true, "withdrawable": true}
+  answer source application with {"id": "a1", "company": "푸시", "title": "백엔드 엔지니어", "initial": "푸", "brand": "#1F3A8A", "badge": "지원함", "solid": false, "date": "10월 14일", "stage": "APPLIED", "revision": 4, "sourceUrl": "", "appUrl": "push://postings/p1", "webUrl": "https://example.com/p1", "sent": true, "withdrawable": true, "copy": ""}
   answer source withdrawApplication with {"ok": false, "message": "지원을 취소하지 못했어요. 잠시 후 다시 시도해 주세요."}
   at "/my/applications"
   clock data
@@ -271,7 +271,7 @@ test "the withdraw window reads in English on an English device"
   locale "en-US"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source applications with {"epoch": 1, "updatedAt": "", "total": 1, "hasMore": false, "jobsAppUrl": "push://jobs", "jobsWebUrl": "https://example.com/jobs", "rows": [{"id": "a1", "sourceUrl": "", "initial": "푸", "brand": "#1F3A8A", "title": "백엔드 엔지니어", "meta": "푸시 · 10월 14일", "badge": "지원함", "solid": false, "label": "푸시 백엔드 엔지니어 지원함", "appUrl": "push://postings/p1", "webUrl": "https://example.com/p1"}]}
-  answer source application with {"id": "a1", "company": "푸시", "title": "백엔드 엔지니어", "initial": "푸", "brand": "#1F3A8A", "badge": "지원함", "solid": false, "date": "10월 14일", "stage": "APPLIED", "revision": 4, "sourceUrl": "", "appUrl": "push://postings/p1", "webUrl": "https://example.com/p1", "sent": true, "withdrawable": true}
+  answer source application with {"id": "a1", "company": "푸시", "title": "백엔드 엔지니어", "initial": "푸", "brand": "#1F3A8A", "badge": "지원함", "solid": false, "date": "10월 14일", "stage": "APPLIED", "revision": 4, "sourceUrl": "", "appUrl": "push://postings/p1", "webUrl": "https://example.com/p1", "sent": true, "withdrawable": true, "copy": ""}
   at "/my/applications"
   clock data
   tap "application-a1"
@@ -296,10 +296,69 @@ test "a page that cannot be read offers a retry"
 test "an application notification opens its page"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-  answer source application with {"id": "a1", "company": "푸시", "title": "백엔드 엔지니어", "initial": "푸", "brand": "#1F3A8A", "badge": "지원함", "solid": false, "date": "10월 14일", "stage": "APPLIED", "revision": 4, "sourceUrl": "", "appUrl": "push://postings/p1", "webUrl": "https://example.com/p1", "sent": true, "withdrawable": true}
+  answer source application with {"id": "a1", "company": "푸시", "title": "백엔드 엔지니어", "initial": "푸", "brand": "#1F3A8A", "badge": "지원함", "solid": false, "date": "10월 14일", "stage": "APPLIED", "revision": 4, "sourceUrl": "", "appUrl": "push://postings/p1", "webUrl": "https://example.com/p1", "sent": true, "withdrawable": true, "copy": ""}
   at "/notification/activity/a1"
   clock data
   clock settle
   clock data
   expect text "title-application" == "지원 상세"
   expect text "application-stage" == "지원함"
+
+test "a kept copy adds its row to the page and the row opens what was sent"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source application with {"id": "a1", "company": "푸시", "title": "백엔드 엔지니어", "initial": "푸", "brand": "#1F3A8A", "badge": "지원함", "solid": false, "date": "10월 14일", "stage": "APPLIED", "revision": 4, "sourceUrl": "", "appUrl": "push://postings/p1", "webUrl": "https://example.com/p1", "sent": true, "withdrawable": true, "copy": "kept"}
+  answer source applicationSent with {"id": "a1", "documents": [{"id": "d1", "title": "이력서", "lines": [{"id": "0", "heading": true, "text": "소개"}, {"id": "1", "heading": false, "text": "백엔드 개발자예요"}]}], "files": [{"id": "f1", "name": "포트폴리오.pdf", "size": "2KB"}], "profile": true, "headline": "서버 개발자", "job": "개발 · 3년차", "careers": [{"id": "0", "title": "모아페이 · 백엔드", "period": "2021.03 – 현재", "description": "결제"}], "skills": "Go, Rust", "name": "김서준", "email": "seojun@example.com"}
+  answer source previewFile with {"ok": true, "path": "app:/cache/preview/1/포트폴리오.pdf", "name": "포트폴리오.pdf", "errorTitle": "", "errorBody": ""}
+  at "/my/applications/a1"
+  clock data
+  expect text "application-sent" == "회⁠사⁠에 보⁠낸 서⁠류"
+  tap "application-sent"
+  clock data
+  clock settle
+  expect text "title-application-sent" == "회사에 보낸 서류"
+  expect tree has "sent-document-d1"
+  expect tree has "sent-profile"
+  expect text "sent-name" == "김⁠서⁠준"
+  expect text "sent-email" == "seojun@example.com"
+  tap "sent-file-f1"
+  clock data
+  clock settle
+  expect sent previewFile times == 1
+  expect tree missing "sent-file-failed"
+
+test "a copy that cannot be read leaves a retry in the place of its row"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source application with {"id": "a1", "company": "푸시", "title": "백엔드 엔지니어", "initial": "푸", "brand": "#1F3A8A", "badge": "지원함", "solid": false, "date": "10월 14일", "stage": "APPLIED", "revision": 4, "sourceUrl": "", "appUrl": "push://postings/p1", "webUrl": "https://example.com/p1", "sent": true, "withdrawable": true, "copy": "failed"}
+  at "/my/applications/a1"
+  clock data
+  expect tree has "application-sent-failed"
+  expect text "application-sent-retry" == "다⁠시 시⁠도"
+  expect tree missing "application-sent"
+
+test "a sent page that cannot be read offers a retry"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
+  at "/my/applications/a1/sent"
+  clock data
+  expect tree has "sent-error"
+  expect text "sent-retry" == "다⁠시 시⁠도"
+
+test "a file that cannot be opened says so below the files and keeps the page"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source application with {"id": "a1", "company": "푸시", "title": "백엔드 엔지니어", "initial": "푸", "brand": "#1F3A8A", "badge": "지원함", "solid": false, "date": "10월 14일", "stage": "APPLIED", "revision": 4, "sourceUrl": "", "appUrl": "push://postings/p1", "webUrl": "https://example.com/p1", "sent": true, "withdrawable": true, "copy": "kept"}
+  answer source applicationSent with {"id": "a1", "documents": [{"id": "d1", "title": "이력서", "lines": [{"id": "0", "heading": true, "text": "소개"}, {"id": "1", "heading": false, "text": "백엔드 개발자예요"}]}], "files": [{"id": "f1", "name": "포트폴리오.pdf", "size": "2KB"}, {"id": "f2", "name": "경력기술서.pdf", "size": "1KB"}], "profile": true, "headline": "서버 개발자", "job": "개발 · 3년차", "careers": [{"id": "0", "title": "모아페이 · 백엔드", "period": "2021.03 – 현재", "description": "결제"}], "skills": "Go, Rust", "name": "김서준", "email": "seojun@example.com"}
+  answer source previewFile with {"ok": false, "path": "", "name": "포트폴리오.pdf", "errorTitle": "파일을 열지 못했어요", "errorBody": ""}
+  at "/my/applications/a1/sent"
+  clock data
+  clock settle
+  tap "sent-file-f1"
+  clock data
+  clock settle
+  expect layout "sent-file-failed" top >= layout "sent-file-f2" bottom
+  expect tree has "sent-document-d1"
+  expect tree has "sent-contact"
+  expect enabled "sent-file-f1"
