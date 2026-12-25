@@ -736,6 +736,10 @@ fn apply_saved(language: &str, now: f64, zone: Zone, view: &mut View, messages: 
             view.error_key_source = event.error_key_source.clone();
             view.error = refusal_text(language, &event.error_reason, &event.error_limit, event.error_opens_at.as_deref(), now, zone);
         }
+        if event.kind == "error" && event.error_code == "RUN_LOST" {
+            view.error_code = event.error_code.clone();
+            view.error = event.error_message.clone();
+        }
         let own = view.key_source == "OWN_KEY";
         if let Some(text) = (event.kind == "error")
             .then(|| keys::refusal_text(language, &event.error_code, &event.error_company, &view.model, own))
@@ -879,6 +883,7 @@ fn apply_frame(language: &str, now: f64, zone: Zone, view: &mut View, frame: Fra
             } else {
                 message
             };
+            view.note.clear();
             view.link.clear();
             true
         }
@@ -1000,6 +1005,7 @@ impl Thread {
         let id = slot.view.id.clone();
         slot.resume = false;
         slot.reload = false;
+        slot.terminal = false;
         slot.view.link.clear();
         slot.view.running = true;
         if id.is_empty() {
@@ -1075,6 +1081,7 @@ impl Thread {
             slot.gone_once = false;
             slot.view.running = false;
             slot.view.link.clear();
+            slot.view.note.clear();
             slot.view.error_code = STREAM_LOST_CODE.into();
             slot.view.error = catalog_text(&slot.view.language, STREAM_LOST, &[]);
             slot.view.bump();
@@ -2438,6 +2445,85 @@ mod tests {
         assert_eq!(view.lines[0].body, "허용되지 않은 주소라 막았어요");
         assert_eq!(view.lines[0].id, "network-blocked-3");
         assert!(view.note.is_empty());
+    }
+
+    const LOST_KO: &str = "서버가 작업을 놓쳤어요. 쓴 크레딧은 없어요.";
+    const LOST_EN: &str = "The server lost this run. No credits were used.";
+
+    fn lost_event(seq: f64, message: &str) -> EventWire {
+        EventWire {
+            seq,
+            kind: "error".into(),
+            error_code: "RUN_LOST".into(),
+            error_message: message.into(),
+            error_reason: "FREE".into(),
+            ..EventWire::default()
+        }
+    }
+
+    fn live(view: &mut View, data: serde_json::Value) {
+        let frame = frame_of("ko", &data.to_string()).unwrap();
+        apply_frame("ko", limit_now(), crate::shared::utils::time::KOREA, view, frame);
+    }
+
+    #[test]
+    fn a_live_lost_run_shows_the_servers_sentence_and_drops_the_progress_line() {
+        for message in [LOST_KO, LOST_EN] {
+            let mut view = View::fresh_in("ko", "s1");
+            live(&mut view, json!({ "type": "status", "phase": "plugins", "seq": 1 }));
+            assert!(!view.note.is_empty());
+            let files = json!([{ "path": "a.rs", "status": "modified", "added": 1, "removed": 0 }]);
+            let totals = json!({ "files": 1, "added": 1, "removed": 0 });
+            live(
+                &mut view,
+                json!({ "type": "publish_pending", "publishId": "p1", "seq": 2, "files": files, "totals": totals }),
+            );
+            live(
+                &mut view,
+                json!({ "type": "error", "code": "RUN_LOST", "message": message, "details": { "reason": "CHANGES" }, "seq": 3 }),
+            );
+            assert_eq!((view.error.as_str(), view.note.as_str()), (message, ""));
+            assert_eq!((view.status.as_str(), view.running), ("failed", false));
+            assert!(view.has_publish);
+        }
+    }
+
+    #[test]
+    fn a_saved_lost_run_shows_the_sentence_until_a_next_run_starts() {
+        for message in [LOST_KO, LOST_EN] {
+            let mut view = View::fresh_in("ko", "s1");
+            apply_saved(
+                "ko",
+                0.0,
+                crate::shared::utils::time::KOREA,
+                &mut view,
+                Vec::new(),
+                vec![lost_event(1.0, message)],
+            );
+            assert_eq!((view.error_code.as_str(), view.error.as_str()), ("RUN_LOST", message));
+
+            let next = EventWire {
+                seq: 2.0,
+                kind: "status".into(),
+                ..EventWire::default()
+            };
+            let mut view = View::fresh_in("ko", "s1");
+            apply_saved(
+                "ko",
+                0.0,
+                crate::shared::utils::time::KOREA,
+                &mut view,
+                Vec::new(),
+                vec![lost_event(1.0, message), next],
+            );
+            assert_eq!((view.error_code.as_str(), view.error.as_str()), ("", ""));
+        }
+    }
+
+    #[test]
+    fn a_saved_cancelled_run_with_reason_lost_shows_no_error() {
+        let view = reopened(&[("user", "q1")], &[("cancelled", "")]);
+        assert_eq!(view.error, "");
     }
 
     #[test]

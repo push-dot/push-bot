@@ -1060,6 +1060,28 @@ test "a long publish file list is capped at 240 and opens the diff page sheet"
   expect tree missing "publish-diff-sheet"
   expect tree has "code-session-s1"
 
+test "a run the server lost keeps its sentence under the change card until the next run"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "failed", "outcome": "failed", "messages": [], "events": [{"seq": 1, "kind": "status", "payload": {"phase": "plugins"}}, {"seq": 2, "kind": "error", "payload": {"code": "RUN_LOST", "message": "서버가 작업을 놓쳤어요.", "details": {"reason": "CHANGES"}}}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/publish" method GET with 200 {"data": {"id": "p1", "status": "PENDING", "repo": "push-bot", "branch": "push/code-s1", "baseBranch": "develop", "commitSha": "abc123", "title": "로그인 문구 다듬기", "summary": "", "files": [], "totals": {"files": 0, "added": 0, "removed": 0}}}
+  at "/code/s1"
+  clock data
+  clock settle
+  expect tree has "publish-card"
+  expect text "code-session-error" == "서⁠버⁠가 작⁠업⁠을 놓⁠쳤⁠어⁠요⁠."
+  expect tree missing "code-status"
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 200
+    event {"type": "done", "seq": 3, "at": "2026-12-16T00:00:03Z"}
+    end
+  type "composer" "다시"
+  tap "composer-send"
+  clock data
+  clock +1
+  clock data
+  clock settle
+  expect tree missing "code-session-error"
+
 test "a publish_pending stream event loads the publish card"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}

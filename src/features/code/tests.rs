@@ -559,10 +559,18 @@ fn a_code_run_retries_after_1_2_4_then_8_seconds_for_five_minutes() {
     let first = spawn_code(&mut world, "codeThread", &[Value::str("s1")]);
     world.settle();
     assert!(world.streaming(first), "{:?}", world.paths());
+    world.deliver(
+        first,
+        Outcome::Message(Message {
+            data: json!({ "type": "status", "phase": "plugins", "seq": 0 }).to_string(),
+            ..Message::default()
+        }),
+    );
     world.deliver(first, stream_failure());
     world.settle();
     let view = code_view(&mut world, first);
     assert_eq!((view.link.as_str(), view.delay_ms), ("resume", 1_000.0));
+    assert!(!view.note.is_empty());
     assert!(view.running);
     assert_eq!(view.error, "");
 
@@ -606,6 +614,7 @@ fn a_code_run_retries_after_1_2_4_then_8_seconds_for_five_minutes() {
     assert!(!view.running);
     assert_eq!(view.error_code, "STREAM_LOST");
     assert_eq!(view.error, "연결이 끊겼어요.");
+    assert_eq!(view.note, "");
     assert_eq!(
         world
             .paths()
@@ -671,6 +680,95 @@ fn a_code_run_that_ends_while_the_app_is_away_loads_once_and_shows_no_error() {
         2,
         "the session is loaded once when the stream is gone"
     );
+}
+
+const LOST: &str = "서버가 작업을 놓쳤어요. 쓴 크레딧은 없어요.";
+
+fn lost_body(status: &str) -> serde_json::Value {
+    let payload = json!({ "code": "RUN_LOST", "message": LOST, "details": { "reason": "CHANGES" } });
+    let events = json!([{ "seq": 1, "kind": "error", "payload": payload }]);
+    json!({ "data": { "id": "s1", "title": "작업", "status": status, "outcome": status, "messages": [], "events": events } })
+}
+
+fn no_active_stream() -> Outcome {
+    reply(409, json!({ "error": { "code": "NO_ACTIVE_STREAM", "message": "gone" } }))
+}
+
+fn lost_world(reads: &[serde_json::Value]) -> World {
+    let mut reads = reads.to_vec();
+    World::new(&signed_in(), move |request: &exact_runner::Request| {
+        match request.url.replace(BASE, "").as_str() {
+            "/code/sessions/s1" => Some(reply(200, if reads.len() > 1 { reads.remove(0) } else { reads[0].clone() })),
+            "/code/sessions/s1/publish" => Some(reply(
+                200,
+                json!({ "data": { "id": "p1", "status": "PENDING", "title": "변경", "files": [], "totals": { "files": 0, "added": 0, "removed": 0 } } }),
+            )),
+            "/code/sessions/s1/actions" => Some(reply(200, json!({ "data": [] }))),
+            _ => None,
+        }
+    })
+}
+
+fn session_reads(world: &World) -> usize {
+    world.paths().iter().filter(|path| *path == "GET /code/sessions/s1").count()
+}
+
+#[test]
+fn a_reopened_run_the_server_lost_is_read_again_after_no_active_stream() {
+    let mut world = lost_world(&[session_body("running"), lost_body("failed")]);
+    let first = spawn_code(&mut world, "codeThread", &[Value::str("s1")]);
+    world.settle();
+    world.deliver(first, no_active_stream());
+    world.settle();
+    let view = code_view(&mut world, first);
+    assert_eq!((view.error.as_str(), view.status.as_str()), (LOST, "failed"));
+    assert_eq!((view.running, view.link.as_str()), (false, ""));
+    assert!(view.has_publish);
+    assert_eq!(session_reads(&world), 2);
+
+    let send = spawn_code(&mut world, "codeSend", &[Value::str("s1"), Value::str("다시"), Value::str("")]);
+    world.settle();
+    code_view(&mut world, send);
+    let next = spawn_code(&mut world, "codeThread", &[Value::str("s1")]);
+    world.settle();
+    assert!(world.streaming(next), "{:?}", world.paths());
+    world.deliver(
+        next,
+        Outcome::Message(Message {
+            data: json!({ "type": "done", "seq": 2 }).to_string(),
+            ..Message::default()
+        }),
+    );
+    world.deliver(next, stream_status(204));
+    world.settle();
+    assert_eq!(code_view(&mut world, next).error, "");
+}
+
+#[test]
+fn a_live_lost_run_does_not_run_again_when_the_read_is_still_running() {
+    let mut world = lost_world(&[session_body("running"), lost_body("running"), lost_body("failed")]);
+    let first = spawn_code(&mut world, "codeThread", &[Value::str("s1")]);
+    world.settle();
+    world.deliver(
+        first,
+        Outcome::Message(Message {
+            data: json!({ "type": "error", "code": "RUN_LOST", "message": LOST, "seq": 1 }).to_string(),
+            ..Message::default()
+        }),
+    );
+    world.deliver(first, stream_status(204));
+    world.settle();
+    let view = code_view(&mut world, first);
+    assert_eq!((view.error.as_str(), view.status.as_str(), view.running), (LOST, "failed", false));
+
+    let again = spawn_code(&mut world, "codeThread", &[Value::str("s1")]);
+    world.settle();
+    world.deliver(again, no_active_stream());
+    world.settle();
+    let view = code_view(&mut world, again);
+    assert_eq!((view.error.as_str(), view.status.as_str(), view.running), (LOST, "failed", false));
+    assert_eq!(view.link, "");
+    assert_eq!(session_reads(&world), 3);
 }
 
 #[test]
