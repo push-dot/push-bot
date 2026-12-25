@@ -24,7 +24,7 @@ use super::api::{
     profile_documents, profile_list_gather, put_ai_transfer_agree, put_ai_transfer_off, put_consents, put_terms_consent, read_all, skills_counted, sync_google,
     tenure, usage_csv_next, usage_csv_written, usage_summary, usage_summary_next, usage_summary_response, user_id,
 };
-use crate::app::diagnostics::{note_dropped, DropLog, StepKind, Tracked, ValuePark};
+use crate::app::diagnostics::{failure_code, note_dropped, note_sign_in, DropLog, SignInLog, StepKind, Tracked, ValuePark};
 use crate::app::flow::{data_of, Flow, Got, Need, Next, Reply};
 use crate::app::runtime::Start;
 use crate::app::seq::Then;
@@ -773,6 +773,7 @@ fn ai_transfer_state(app: &mut App, store: &Store, now: f64, mut got: Vec<Fetche
 }
 
 enum SettingsStep {
+    SignIns(String),
     Read,
     Run(Steps),
 }
@@ -796,13 +797,28 @@ impl Flow for Settings {
     fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Next {
         match &mut self.step {
             SettingsStep::Read => {
-                let diagnostics = match got {
+                let startup = match got {
                     Got::Start => return Next::Need(Need::Storage("fs.readFile", json!({ "path": crate::app::diagnostics::FILE }))),
                     Got::Storage(Ok(value)) => stored_json(&value)
                         .map(|value| crate::app::diagnostics::startup_diagnostics(&value))
                         .unwrap_or_default(),
                     _ => String::new(),
                 };
+                self.step = SettingsStep::SignIns(startup);
+                Next::Need(Need::Storage("fs.readFile", json!({ "path": crate::app::diagnostics::SIGN_IN_FILE })))
+            }
+            SettingsStep::SignIns(startup) => {
+                let sign_ins = match got {
+                    Got::Storage(Ok(value)) => stored_json(&value)
+                        .map(|value| crate::app::diagnostics::sign_in_diagnostics(&value))
+                        .unwrap_or_default(),
+                    _ => String::new(),
+                };
+                let diagnostics = [std::mem::take(startup), sign_ins]
+                    .into_iter()
+                    .filter(|part| !part.is_empty())
+                    .collect::<Vec<_>>()
+                    .join("\n");
                 let steps = Steps::new(vec![get_settings().or_stop(), get_consents()], move |app, _, _, got| {
                     settings_value(app, got, &diagnostics)
                 })
@@ -879,6 +895,7 @@ struct DeleteAccount {
     code: String,
     step: Delete,
     forget: AccountDeleted,
+    apple: bool,
 }
 
 impl DeleteAccount {
@@ -933,21 +950,28 @@ impl Flow for DeleteAccount {
                             self.step = Delete::Apple;
                             Next::Need(Need::Native(request))
                         }
-                        None => Self::error(&app_text(app, "my.delete.appleFailed", &[])),
+                        None => {
+                            note_sign_in(app, "request", "", None);
+                            Self::error(&app_text(app, "my.delete.appleFailed", &[]))
+                        }
                     }
                 }
                 Err(f) => answer(reply_value_in(app, Some(&f), "my.reply.deleteFailed", "my.reply.later")),
             },
             Delete::Apple => match got {
-                Got::Native(outcome) => match apple_authorization_code(&outcome) {
+                Got::Native(outcome) => match apple_authorization_code(app, &outcome) {
                     AppleCode::Code(code) => {
                         self.step = Delete::Remove;
+                        self.apple = true;
                         delete_me(Some(&code))
                     }
                     AppleCode::Cancelled => Self::error(&app_text(app, "my.delete.appleCancelled", &[])),
                     AppleCode::Failed => Self::error(&app_text(app, "my.delete.appleFailed", &[])),
                 },
-                _ => Self::error(&app_text(app, "my.delete.appleFailed", &[])),
+                _ => {
+                    note_sign_in(app, "request", "", None);
+                    Self::error(&app_text(app, "my.delete.appleFailed", &[]))
+                }
             },
             Delete::Remove => match data_of(got) {
                 Ok(_) => {
@@ -957,7 +981,12 @@ impl Flow for DeleteAccount {
                         need => need,
                     }
                 }
-                Err(f) => answer(reply_value_in(app, Some(&f), "my.reply.deleteFailed", "my.reply.later")),
+                Err(f) => {
+                    if self.apple {
+                        note_sign_in(app, "server", &failure_code(&f), None);
+                    }
+                    answer(reply_value_in(app, Some(&f), "my.reply.deleteFailed", "my.reply.later"))
+                }
             },
             Delete::Forget => match self.forget.step(app, store, now, got) {
                 Next::Done(_) => answer(ok()),
@@ -1409,11 +1438,12 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
                 }),
             })
         }
-        "meDeleteAccount" => flow(DeleteAccount {
+        "meDeleteAccount" => flow(SignInLog::new(DeleteAccount {
             code: text(args, 0),
             step: Delete::Contact,
             forget: AccountDeleted::default(),
-        }),
+            apple: false,
+        })),
         "mePhone" => flow(Steps::new(vec![get_phone()], |_, _, _, got| {
             let raw = match got.first() {
                 Some(Ok(Some(contact))) => json_text(contact, "phone"),

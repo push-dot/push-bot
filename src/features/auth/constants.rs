@@ -13,4 +13,3 @@ pub const AUTH_CALLBACK: &str = "push://auth/callback";
 pub const APPLE_CONFIG_URL: &str = "https://appleid.apple.com";
 pub const APPLE_CLIENT_ID: &str = "app.push.bot";
 pub const AUTH_CANCELLED: u16 = 499;
-pub const APPLE_CANCELLED: [&str; 3] = ["NetworkError", "NotAllowedError", "AbortError"];

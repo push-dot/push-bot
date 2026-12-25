@@ -10,11 +10,27 @@ use crate::shared::api::errors::{is_aborted, ApiFailure, ErrorKind};
 
 pub const DIR: &str = "app:/data/diagnostics";
 pub const FILE: &str = "app:/data/diagnostics/startup.json";
+pub const SIGN_IN_FILE: &str = "app:/data/diagnostics/sign-in.json";
+pub const MAX_SIGN_INS: usize = 5;
 pub const MAX_RUNS: usize = 5;
 pub const MAX_SENDS: usize = 20;
 
 const STEP_NAMES: [&str; 3] = ["access", "me", "push"];
 const SCREEN_NAMES: [&str; 4] = ["chat", "code", "materials", "my"];
+const SIGN_IN_STEPS: [&str; 4] = ["request", "reply", "token", "server"];
+const MODULE_ERRORS: [&str; 9] = [
+    "NotSupportedError",
+    "NotAllowedError",
+    "IdentityCredentialError",
+    "NetworkError",
+    "AbortError",
+    "TypeError",
+    "InvalidStateError",
+    "SecurityError",
+    "ConstraintError",
+];
+const APPLE_ERRORS: [&str; 5] = ["unknown", "invalidResponse", "notHandled", "failed", "notInteractive"];
+const OTHER: &str = "other";
 const MAX_STEPS: usize = 8;
 const MAX_CODE: usize = 48;
 const MAX_DROPS: usize = MAX_RUNS;
@@ -199,6 +215,8 @@ pub struct Startup {
     pub push_error: Option<String>,
     dirty: bool,
     pub send_dirty: bool,
+    sign_in: Option<Json>,
+    wiped: u64,
     starts: BTreeMap<String, f64>,
 }
 
@@ -295,7 +313,12 @@ impl Startup {
         }
     }
 
-    pub fn clear_memory(&mut self) {
+    pub fn wipe(&mut self) {
+        self.clear_memory();
+        self.wiped += 1;
+    }
+
+    fn clear_memory(&mut self) {
         self.runs.clear();
         self.drops.clear();
         self.sends.clear();
@@ -304,6 +327,7 @@ impl Startup {
         self.push_error = None;
         self.dirty = false;
         self.send_dirty = false;
+        self.sign_in = None;
         self.starts.clear();
     }
 
@@ -444,12 +468,14 @@ pub struct Tracked<F, P> {
     tracking: bool,
     phase: Phase,
     parked: Option<P>,
+    wiped: Option<u64>,
 }
 
 #[derive(Debug)]
 enum Phase {
     Run,
     Load,
+    MakeDir,
     Write,
     Clear,
 }
@@ -463,6 +489,7 @@ impl<F, P: Park> Tracked<F, P> {
             tracking: false,
             phase: Phase::Run,
             parked: None,
+            wiped: None,
         }
     }
 }
@@ -471,7 +498,7 @@ impl<F: Flow, P: Park> Tracked<F, P> {
     fn write_need(&mut self, app: &mut App) -> Next {
         let text = app.startup.to_json().to_string();
         app.startup.dirty = false;
-        Next::Need(Need::Storage("fs.atomicWriteFile", json!({ "path": FILE, "text": text })))
+        write(FILE, text)
     }
 
     fn after(&mut self, app: &mut App, reply: Reply, action: Action) -> Next {
@@ -489,8 +516,8 @@ impl<F: Flow, P: Park> Tracked<F, P> {
                 Next::Need(Need::Storage("fs.readFile", json!({ "path": FILE })))
             }
             Action::Write => {
-                self.phase = Phase::Write;
-                self.write_need(app)
+                self.phase = Phase::MakeDir;
+                make_dir()
             }
             Action::Clear => {
                 app.startup.clear_memory();
@@ -503,6 +530,11 @@ impl<F: Flow, P: Park> Tracked<F, P> {
 
 impl<F: Flow, P: Park> Flow for Tracked<F, P> {
     fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Next {
+        let wiped = *self.wiped.get_or_insert(app.startup.wiped);
+        if matches!(self.phase, Phase::Load | Phase::MakeDir) && wiped != app.startup.wiped {
+            let parked = self.parked.take().expect("a reply waits for the diagnostics write");
+            return Next::Done(parked.rebuild());
+        }
         match &mut self.phase {
             Phase::Run => {
                 if !self.started {
@@ -551,6 +583,10 @@ impl<F: Flow, P: Park> Flow for Tracked<F, P> {
                 if let Got::Storage(stored) = got {
                     app.startup.load_stored(stored);
                 }
+                self.phase = Phase::MakeDir;
+                make_dir()
+            }
+            Phase::MakeDir => {
                 self.phase = Phase::Write;
                 self.write_need(app)
             }
@@ -570,12 +606,14 @@ pub struct DropLog<F> {
     inner: F,
     phase: DropPhase,
     parked: Option<ValuePark>,
+    wiped: Option<u64>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum DropPhase {
     Run,
     Load,
+    MakeDir,
     Write,
 }
 
@@ -585,22 +623,27 @@ impl<F> DropLog<F> {
             inner,
             phase: DropPhase::Run,
             parked: None,
+            wiped: None,
         }
     }
 
     fn flush(app: &mut App) -> Next {
         let text = app.startup.to_json().to_string();
         app.startup.dirty = false;
-        Next::Need(Need::Storage("fs.atomicWriteFile", json!({ "path": FILE, "text": text })))
+        write(FILE, text)
     }
 }
 
 impl<F: Flow> Flow for DropLog<F> {
     fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Next {
+        let wiped = *self.wiped.get_or_insert(app.startup.wiped);
+        if matches!(self.phase, DropPhase::Load | DropPhase::MakeDir) && wiped != app.startup.wiped {
+            return Next::Done(self.parked.take().expect("a reply waits for the drop log write").rebuild());
+        }
         match self.phase {
             DropPhase::Run => match self.inner.step(app, store, now, got) {
                 Next::Done(reply) => {
-                    if !app.startup.dirty || app.startup.drops.is_empty() {
+                    if !app.startup.dirty || app.startup.drops.is_empty() || wiped != app.startup.wiped {
                         return Next::Done(reply);
                     }
                     let Some(parked) = ValuePark::park(&reply) else {
@@ -608,8 +651,8 @@ impl<F: Flow> Flow for DropLog<F> {
                     };
                     self.parked = Some(parked);
                     if app.startup.loaded {
-                        self.phase = DropPhase::Write;
-                        Self::flush(app)
+                        self.phase = DropPhase::MakeDir;
+                        make_dir()
                     } else {
                         self.phase = DropPhase::Load;
                         Next::Need(Need::Storage("fs.readFile", json!({ "path": FILE })))
@@ -621,6 +664,10 @@ impl<F: Flow> Flow for DropLog<F> {
                 if let Got::Storage(stored) = got {
                     app.startup.load_stored(stored);
                 }
+                self.phase = DropPhase::MakeDir;
+                make_dir()
+            }
+            DropPhase::MakeDir => {
                 self.phase = DropPhase::Write;
                 Self::flush(app)
             }
@@ -647,12 +694,14 @@ pub struct SendLog<F> {
     inner: F,
     phase: SendPhase,
     parked: Option<SendPark>,
+    wiped: Option<u64>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum SendPhase {
     Run,
     Load,
+    MakeDir,
     Write,
 }
 
@@ -662,23 +711,39 @@ impl<F> SendLog<F> {
             inner,
             phase: SendPhase::Run,
             parked: None,
+            wiped: None,
         }
     }
 
     fn write_need(app: &mut App) -> Next {
         let text = app.startup.to_json().to_string();
         app.startup.send_dirty = false;
-        Next::Need(Need::Storage("fs.atomicWriteFile", json!({ "path": FILE, "text": text })))
+        write(FILE, text)
+    }
+
+    fn answer(&mut self) -> Next {
+        self.phase = SendPhase::Run;
+        let parked = self.parked.take().expect("a reply waits for the send log write");
+        let reply = parked.park.rebuild();
+        if parked.emit {
+            Next::Emit(reply)
+        } else {
+            Next::Done(reply)
+        }
     }
 }
 
 impl<F: Flow> Flow for SendLog<F> {
     fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Next {
+        let wiped = *self.wiped.get_or_insert(app.startup.wiped);
+        if matches!(self.phase, SendPhase::Load | SendPhase::MakeDir) && wiped != app.startup.wiped {
+            return self.answer();
+        }
         match self.phase {
             SendPhase::Run => {
                 let streaming = matches!(got, Got::Message(_));
                 let next = self.inner.step(app, store, now, got);
-                if streaming || !app.startup.send_dirty {
+                if streaming || !app.startup.send_dirty || wiped != app.startup.wiped {
                     return next;
                 }
                 let (reply, emit) = match next {
@@ -691,8 +756,8 @@ impl<F: Flow> Flow for SendLog<F> {
                 };
                 self.parked = Some(SendPark { park, emit });
                 if app.startup.loaded {
-                    self.phase = SendPhase::Write;
-                    Self::write_need(app)
+                    self.phase = SendPhase::MakeDir;
+                    make_dir()
                 } else {
                     self.phase = SendPhase::Load;
                     Next::Need(Need::Storage("fs.readFile", json!({ "path": FILE })))
@@ -702,6 +767,10 @@ impl<F: Flow> Flow for SendLog<F> {
                 if let Got::Storage(stored) = got {
                     app.startup.load_stored(stored);
                 }
+                self.phase = SendPhase::MakeDir;
+                make_dir()
+            }
+            SendPhase::MakeDir => {
                 self.phase = SendPhase::Write;
                 Self::write_need(app)
             }
@@ -709,14 +778,7 @@ impl<F: Flow> Flow for SendLog<F> {
                 if let Got::Storage(Err(_)) = got {
                     app.startup.send_dirty = true;
                 }
-                self.phase = SendPhase::Run;
-                let parked = self.parked.take().expect("a reply waits for the send log write");
-                let reply = parked.park.rebuild();
-                if parked.emit {
-                    Next::Emit(reply)
-                } else {
-                    Next::Done(reply)
-                }
+                self.answer()
             }
         }
     }
@@ -727,7 +789,128 @@ impl<F: Flow> Flow for SendLog<F> {
 }
 
 pub fn clear() -> Need {
-    Need::Storage("fs.rm", json!({ "path": FILE }))
+    Need::Storage("fs.rm", json!({ "path": DIR }))
+}
+
+fn make_dir() -> Next {
+    Next::Need(Need::Storage("fs.mkdir", json!({ "path": DIR })))
+}
+
+fn write(file: &str, text: String) -> Next {
+    Next::Need(Need::Storage("fs.atomicWriteFile", json!({ "path": file, "text": text })))
+}
+
+fn word<'a>(known: &[&'a str], value: &str) -> &'a str {
+    known.iter().find(|word| **word == value).copied().unwrap_or(OTHER)
+}
+
+pub fn note_sign_in(app: &mut App, step: &str, code: &str, apple: Option<&str>) {
+    let code = if step == "server" && valid_code(code) {
+        code
+    } else {
+        word(&MODULE_ERRORS, code)
+    };
+    app.startup.sign_in = Some(json!({ "step": step, "code": code, "apple": apple.map(|apple| word(&APPLE_ERRORS, apple)) }));
+}
+
+fn stored_sign_ins(value: &Json) -> Vec<Json> {
+    value.get("signIns").and_then(Json::as_array).cloned().unwrap_or_default()
+}
+
+pub fn sign_in_diagnostics(value: &Json) -> String {
+    let mut lines = Vec::new();
+    for entry in stored_sign_ins(value) {
+        let text = |key: &str| entry.get(key).and_then(Json::as_str);
+        let (Some(step), Some(code)) = (text("step"), text("code")) else {
+            continue;
+        };
+        if !SIGN_IN_STEPS.contains(&step) || !(code == OTHER || MODULE_ERRORS.contains(&code) || valid_code(code)) {
+            continue;
+        }
+        let apple = text("apple").map(|apple| format!(" apple={}", word(&APPLE_ERRORS, apple))).unwrap_or_default();
+        lines.push(format!("signin apple step={step} code={code}{apple}"));
+    }
+    let start = lines.len().saturating_sub(MAX_SIGN_INS);
+    lines[start..].join("\n")
+}
+
+pub struct SignInLog<F> {
+    inner: F,
+    phase: SignInPhase,
+    wiped: Option<u64>,
+    parked: Option<ValuePark>,
+    entries: Vec<Json>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum SignInPhase {
+    Run,
+    Load,
+    MakeDir,
+    Write,
+}
+
+impl<F> SignInLog<F> {
+    pub fn new(inner: F) -> SignInLog<F> {
+        SignInLog {
+            inner,
+            phase: SignInPhase::Run,
+            wiped: None,
+            parked: None,
+            entries: vec![],
+        }
+    }
+
+    fn answer(&mut self) -> Next {
+        let parked = self.parked.take().expect("a reply waits for the sign-in write");
+        Next::Done(parked.rebuild())
+    }
+}
+
+impl<F: Flow> Flow for SignInLog<F> {
+    fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Next {
+        let wiped = *self.wiped.get_or_insert(app.startup.wiped);
+        if matches!(self.phase, SignInPhase::Load | SignInPhase::MakeDir) && wiped != app.startup.wiped {
+            return self.answer();
+        }
+        match self.phase {
+            SignInPhase::Run => match self.inner.step(app, store, now, got) {
+                Next::Done(reply) if app.startup.sign_in.is_some() => match ValuePark::park(&reply) {
+                    Some(parked) => {
+                        self.parked = Some(parked);
+                        self.phase = SignInPhase::Load;
+                        Next::Need(Need::Storage("fs.readFile", json!({ "path": SIGN_IN_FILE })))
+                    }
+                    None => Next::Done(reply),
+                },
+                next => next,
+            },
+            SignInPhase::Load => {
+                self.entries = match got {
+                    Got::Storage(stored) => stored
+                        .ok()
+                        .and_then(|value| value.get("base64").and_then(Json::as_str).and_then(exact_runner::agent::unbase64))
+                        .and_then(|bytes| serde_json::from_slice::<Json>(&bytes).ok())
+                        .map(|value| stored_sign_ins(&value))
+                        .unwrap_or_default(),
+                    _ => vec![],
+                };
+                self.entries.extend(app.startup.sign_in.take());
+                self.phase = SignInPhase::MakeDir;
+                make_dir()
+            }
+            SignInPhase::MakeDir => {
+                let start = self.entries.len().saturating_sub(MAX_SIGN_INS);
+                self.phase = SignInPhase::Write;
+                write(SIGN_IN_FILE, json!({ "signIns": self.entries[start..] }).to_string())
+            }
+            SignInPhase::Write => self.answer(),
+        }
+    }
+
+    fn cancel(&mut self, app: &mut App) {
+        self.inner.cancel(app);
+    }
 }
 
 pub fn parse_runs(value: &Json) -> Option<Vec<Run>> {
