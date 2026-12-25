@@ -1399,3 +1399,15 @@ test "Code on shows the plugin section"
   clock settle
   expect tree has "plugin-superpowers-row"
   expect text "connections-count" == "1개 연결됨"
+
+test "a plugin description is whole and its picture sits by the name at the largest text"
+  size 320x568
+  locale "ko-KR"
+  prefer root-font-size "53"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "planRequired": false, "items": [{"id": "push-app", "name": "Push App", "description": "공고를 읽고 서류를 고치고 지원 단계를 바꾸고 일정까지 챙기는 도구예요. 대화에서 바로 불러서 써요.", "kind": "tools", "installed": true, "enabled": true, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}, {"id": "pstack", "name": "pstack", "description": "더 깊게", "kind": "skill", "installed": false, "enabled": false, "ready": false, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}]}
+  at "/my/connections"
+  clock data
+  clock settle
+  expect layout "plugin-push-app-description" height >= 250
+  expect layout "plugin-push-app-tile-symbol" top <= layout "plugin-push-app-name" top + 4

@@ -19,10 +19,7 @@ case "$1" in
   *) exit 2 ;;
 esac
 rustup toolchain install "$pin" --profile minimal --target "$triple"
-# The pinned Hermes bundle moved off expo/ibex; ibex2 serves the same digests.
-export HERMES_LEAN_SYS_MIRROR=https://github.com/expo/ibex2/releases/download
 cargo +"$pin" run --locked --manifest-path "$EXACT/vendor/ibex/crates/hermes-lean-sys-installer/Cargo.toml" -- --target "$triple"
 cargo +"$pin" fetch --locked --manifest-path "$EXACT/Cargo.toml"
 set-env EXACT "$EXACT"
 set-env PATH "$PATH"
-set-env HERMES_LEAN_SYS_MIRROR "$HERMES_LEAN_SYS_MIRROR"

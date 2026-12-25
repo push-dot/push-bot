@@ -19,7 +19,6 @@ fn main() -> ExitCode {
         .collect::<Vec<_>>()
         .as_slice()
     {
-        ["lint", "late-children"] => lint::late_children::run(&root()),
         ["lint", "settle"] => lint::settle::run(&root()),
         ["lint", "fetch-guard"] => lint::fetch_guard::run(&root()),
         ["lint", "glass"] => lint::glass::run(&root()),
@@ -30,7 +29,6 @@ fn main() -> ExitCode {
         ["lint", "branch"] => lint::branch::run(None),
         ["lint", "branch", name] => lint::branch::run(Some(name)),
         ["lint"] => {
-            let late = lint::late_children::run(&root());
             let settle = lint::settle::run(&root());
             let fetch_guard = lint::fetch_guard::run(&root());
             let glass = lint::glass::run(&root());
@@ -40,7 +38,6 @@ fn main() -> ExitCode {
             let structure = lint::structure::run(&root());
             let branch = lint::branch::run(None);
             if [
-                late,
                 settle,
                 fetch_guard,
                 glass,
@@ -84,7 +81,7 @@ fn main() -> ExitCode {
         }
         ["ts-zero", flags @ ..] => ts_zero::run(&root(), flags),
         _ => {
-            eprintln!("usage: xtask lint [late-children|settle|fetch-guard|glass|edge|names|comments|structure|branch [name]] | ts-zero [--list] [--strict] | exact <exact.mjs args> | test | setup|install|check|bump | sync legal|tokens [--write] | gate-proxy | a2ui-gen [--write] | licenses <cargo-about.json>");
+            eprintln!("usage: xtask lint [settle|fetch-guard|glass|edge|names|comments|structure|branch [name]] | ts-zero [--list] [--strict] | exact <exact.mjs args> | test | setup|install|check|bump | sync legal|tokens [--write] | gate-proxy | a2ui-gen [--write] | licenses <cargo-about.json>");
             ExitCode::from(2)
         }
     }

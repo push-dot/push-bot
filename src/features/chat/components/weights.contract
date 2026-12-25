@@ -1,0 +1,1 @@
+fn italicWeight(line: number, bold: bool): number = bold ? 700 : line > 500 ? line : 500

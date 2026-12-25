@@ -1448,6 +1448,7 @@
   "billing.fallback.creditsTitle": "1,500 credits",
   "billing.fallback.creditsDescription": "Adds 1,500 credits",
   "billing.otherAccount": "This subscription is linked to another account. Sign in with the Apple account that subscribed.",
+  "billing.purchaseOtherAccount": "This was bought with another account. Sign in with the account that paid.",
   "billing.deferredPro": "Your plan changes to PRO on the next billing date.",
   "billing.restored": "Purchases restored.",
   "billing.planHeader": "Upgrade Push",

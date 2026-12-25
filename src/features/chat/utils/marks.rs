@@ -106,6 +106,7 @@ fn mark_part(part: &Part, query: &str, current: i64, next: &mut i64) -> Vec<Part
 fn mark_line(line: &Line, query: &str, current: i64, next: &mut i64) -> Line {
     Line {
         parts: line.parts.iter().flat_map(|p| mark_part(p, query, current, next)).collect(),
+        depth: line.depth,
     }
 }
 
@@ -134,6 +135,7 @@ pub fn mark_row(row: &ChatRow, query: &str, current: i64) -> ChatRow {
                     mark: MARK_NONE,
                     code: false,
                 }],
+                depth: 0,
             };
             ChatRow {
                 marked: keep_line_words(&mark_line(&line, query, current, &mut next)),

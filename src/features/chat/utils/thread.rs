@@ -26,6 +26,7 @@ pub const READ_OFF_CODE: &str = "FILES_READ_OFF";
 const STORED_THINKING: [&str; 2] = ["생각 중", "생각하는 중…"];
 const QUEUE_BUSY: &str = "QUEUE_BUSY";
 const BILLING_LOCKED: &str = "BILLING_LOCKED";
+const TURN_INTERRUPTED: &str = "TURN_INTERRUPTED";
 const SECONDS_PER_MINUTE: f64 = 60.0;
 const ANSWERS_KEPT: usize = 500;
 const CARDS_KEPT: usize = 500;
@@ -687,7 +688,10 @@ fn row_of(language: &str, item: &ChatItem, ctx: &CardContext) -> Option<ChatRow>
         ChatItem::Error { id, error, .. } if error.code == READ_OFF_CODE => text_row(id, RowKind::ReadOff, &catalog_text(language, "chat.error.readOff", &[])),
         ChatItem::Error { id, error, retry, retry_turn } => {
             let sample = error.code == "SAMPLE_POSTING";
-            let text = if sample || (error.code == "INSUFFICIENT_CREDITS" && credit_refusal(error.details.as_ref()) == CreditRefusal::RunningTurns) {
+            let text = if sample
+                || error.code == TURN_INTERRUPTED
+                || (error.code == "INSUFFICIENT_CREDITS" && credit_refusal(error.details.as_ref()) == CreditRefusal::RunningTurns)
+            {
                 error_row_text(language, error)
             } else if *retry && !error.user_message.is_empty() {
                 error.user_message.clone()
@@ -767,8 +771,41 @@ fn row_of(language: &str, item: &ChatItem, ctx: &CardContext) -> Option<ChatRow>
     })
 }
 
+fn answer_says_it_was_cut(items: &[ChatItem], at: usize) -> bool {
+    let ChatItem::Error { error, retry: true, .. } = &items[at] else {
+        return false;
+    };
+    let said = error.message.trim();
+    if error.code != TURN_INTERRUPTED || said.is_empty() {
+        return false;
+    }
+    let asked = |i: &ChatItem| matches!(i, ChatItem::User { .. });
+    let from = items[..at].iter().rposition(asked).map_or(0, |user| user + 1);
+    let to = items[at..].iter().position(asked).map_or(items.len(), |user| at + user);
+    let answer = items[from..to].iter().rev().find_map(|i| match i {
+        ChatItem::AgentText { text, .. } => Some(text),
+        _ => None,
+    });
+    answer.is_some_and(|text| text.trim_end().ends_with(said))
+}
+
 pub fn rows_of(language: &str, items: &[ChatItem], ctx: &CardContext) -> Vec<ChatRow> {
-    items.iter().filter_map(|i| row_of(language, i, ctx)).collect()
+    items
+        .iter()
+        .enumerate()
+        .filter_map(|(at, item)| {
+            let row = row_of(language, item, ctx)?;
+            Some(if answer_says_it_was_cut(items, at) {
+                ChatRow {
+                    text: String::new(),
+                    marked: plain_line(""),
+                    ..row
+                }
+            } else {
+                row
+            })
+        })
+        .collect()
 }
 
 fn status_of(language: &str, s: &ChatState) -> (String, Mascot) {

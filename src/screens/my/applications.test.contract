@@ -125,3 +125,15 @@ test "the applications empty state uses the English catalog on an English device
   expect text "applications-empty-title" == "No applications yet"
   expect text "applications-empty-body" == "Apply to a job and track its progress here."
   expect text "applications-jobs" == "Browse jobs"
+
+test "at the largest text an application keeps its title beside no badge"
+  size 320x568
+  prefer root-font-size "53"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source applications with {"epoch": 1, "updatedAt": "", "total": 2, "hasMore": false, "jobsAppUrl": "push://jobs", "jobsWebUrl": "https://push-fo-web.youngjoon568.workers.dev/jobs", "rows": [{"id": "a1", "sourceUrl": "", "initial": "푸", "brand": "#1F3A8A", "title": "백엔드 엔지니어", "meta": "푸시 · 10월 14일", "badge": "면접", "solid": false, "label": "푸시 백엔드 엔지니어 면접", "appUrl": "push://postings/p1", "webUrl": "https://push-fo-web.youngjoon568.workers.dev/postings/p1"}, {"id": "a2", "sourceUrl": "", "initial": "토", "brand": "#2B8A3E", "title": "프론트엔드 엔지니어", "meta": "토스 · 10월 20일", "badge": "합격", "solid": true, "label": "토스 프론트엔드 엔지니어 합격", "appUrl": "push://postings/p2", "webUrl": "https://push-fo-web.youngjoon568.workers.dev/postings/p2"}]}
+  at "/my/applications"
+  clock data
+  clock settle
+  expect layout "application-title-a1" width >= 100
+  expect layout "application-badge-a1" right <= 320

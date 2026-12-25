@@ -72,7 +72,7 @@ component A2uiChoiceRow
     option: A2uiOption
     press: action
   view
-    row gap=12 align-items="center" min-height=52 padding="8px 14px" box-sizing="border-box" width="100%" background-color=(option.on ? "push.fill2" : "push.card") opacity=(option.dim ? 0.45 : 1) class=radiusSm testId=`a2ui-${id}-row-${option.id}`
+    row gap=12 align-items="center" min-height=52 padding="8px clamp(8px, calc(20px - 0.375rem), 14px)" box-sizing="border-box" width="100%" background-color=(option.on ? "push.fill2" : "push.card") opacity=(option.dim ? 0.45 : 1) class=radiusSm testId=`a2ui-${id}-row-${option.id}`
       button press=press(option.press) flex=1 min-width=0 display="flex" align-items="center" gap=12 padding=0 aria-pressed=option.on testId=`a2ui-${id}-${option.id}`
         column flex=1 min-width=0 align-items="flex-start"
           text option.label class=b1 font-weight=600 color="push.t1" text-align="left"

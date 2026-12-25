@@ -81,16 +81,16 @@ component MaterialsList
       else
         list id="materials-list" appearance="auto" listStyle="plain" background-color="push.bg" flex=1 min-height=0 -exact-scroll-edge-effect-style="top right bottom left soft"
           if notice
-            section
+            section background-color="transparent"
               row role="alert" gap=12 testId="materials-notice"
                 text keepWords(t("materials.refreshFailed")) overflow-wrap="break-word" class=c1 color="push.t3" flex=1
                 button press=retry pointerdown=keepFocus testId="materials-notice-retry"
                   text t("common.retry") class=c1 font-weight=700 color="push.acText"
           if view.updatedAt != ""
-            section
+            section background-color="transparent"
               row padding="18px 20px 6px"
                 text view.updatedAt class=c1 color="push.t3" testId="materials-updated"
-          section
+          section background-color="transparent"
             for r in view.rows key=r.key
               if r.type == "section"
                 row padding="18px 20px 6px" border-bottom="none" testId=`section-${r.section}`
@@ -112,7 +112,7 @@ component MaterialsList
                   button press=open(`/materials/send/${r.kind}/${r.id}`) pointerdown=keepFocus aria-label=t("materials.sendAria", title=r.title) testId=`send-${r.kind}-${r.id}` width="fit-content" flex-shrink=0 min-height=44 box-sizing="border-box" padding="0 13px" display="flex" align-items="center" justify-content="center" background-color="push.fill" border-radius=22
                     text t("materials.send") class=c1 font-weight=700
           if view.hasMore
-            section
+            section background-color="transparent"
               row
                 if moreFailed
                   text keepWords(t("materials.moreFailed")) overflow-wrap="break-word" class=c1 color="push.t3" flex=1 role="alert" testId="materials-more-error"
@@ -121,5 +121,5 @@ component MaterialsList
                 else
                   button press=more pointerdown=keepFocus disabled=moreBusy testId="materials-more"
                     text (moreBusy ? t("materials.loading") : t("agenda.more")) class=c1 font-weight=700 color="push.acText"
-          section aria-hidden=true
+          section background-color="transparent" aria-hidden=true
             column height=96 aria-hidden=true testId="materials-bottom-space"

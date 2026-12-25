@@ -128,6 +128,7 @@ pub struct Settle {
     items: Vec<StoreItem>,
     settled: Vec<String>,
     dropped: Vec<String>,
+    mine: Option<String>,
     error: String,
     error_pending: Option<ApiFailure>,
 }
@@ -143,6 +144,7 @@ impl Settle {
             items: vec![],
             settled: vec![],
             dropped: vec![],
+            mine: None,
             error: String::new(),
             error_pending: None,
         }
@@ -204,6 +206,10 @@ impl Settle {
                 self.read(app)
             }
         }
+    }
+
+    fn other_account(&self, at: usize) -> bool {
+        self.items[at].account.is_some() && self.items[at].account != self.mine
     }
 
     fn verify(&mut self, app: &mut App, at: usize) -> Next {
@@ -320,14 +326,15 @@ impl Flow for Settle {
                 Err(e) => self.done(app, Err(e.message)),
             },
             Step::Account(at) => {
-                let mine = fetched(got).ok().flatten().map(|p| user_id(&p).to_lowercase());
-                let theirs = self.items[at].account.clone();
-                match mine {
-                    None => self.fail(&app_text(app, "billing.failed", &[])),
-                    Some(ref id) if theirs.as_ref() != Some(id) && self.restoring => self.fail(&app_text(app, "billing.otherAccount", &[])),
-                    _ => {}
+                self.mine = fetched(got).ok().flatten().map(|p| user_id(&p).to_lowercase());
+                if self.mine.is_none() {
+                    self.fail(&app_text(app, "billing.failed", &[]));
+                    return self.next_item(app, at + 1);
                 }
-                if mine.is_none() || theirs != mine {
+                if self.other_account(at) && (!self.restoring || is_consumable(&self.items[at].item_id)) {
+                    if self.restoring {
+                        self.fail(&app_text(app, "billing.purchaseOtherAccount", &[]));
+                    }
                     return self.next_item(app, at + 1);
                 }
                 self.verify(app, at)
@@ -335,7 +342,11 @@ impl Flow for Settle {
             Step::Verify(at) => match fetched(got) {
                 Ok(_) => self.finish(app, at, true),
                 Err(failure) => {
-                    let refusal = refusal_of(Some(&failure), &self.items[at].item_id);
+                    let refusal = if self.other_account(at) {
+                        Refusal::Retry
+                    } else {
+                        refusal_of(Some(&failure), &self.items[at].item_id)
+                    };
                     if refusal == Refusal::Subscribed {
                         self.step = Step::Applied(at);
                         self.error_pending = Some(failure);
@@ -368,7 +379,116 @@ impl Flow for Settle {
 
 #[cfg(test)]
 mod tests {
-    use super::FakeStore;
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    use exact_runner::{Outcome, Request, Response};
+    use serde_json::{json, Value};
+
+    use super::{FakeStore, Settle, Settled};
+    use crate::app::flow::Reply;
+    use crate::app::world::{signed_in, World};
+    use crate::shared::testing::reply;
+    use crate::shared::utils::catalog::catalog_text;
+
+    const PAYER: &str = "2f1c7a9e-0d6b-4c55-9a3e-6f1b2c3d4e5f";
+    const OTHER: &str = "9b0d4e21-7c3a-4f18-8a52-1d2e3f4a5b6c";
+
+    fn transaction(item: &str, token: &str) -> Value {
+        json!({
+            "acknowledged": false, "android": null, "expirationTime": null, "itemId": item,
+            "purchaseState": "purchased", "purchaseTime": 1, "purchaseToken": token, "quantity": 1, "willAutoRenew": null,
+            "apple": {
+                "appAccountToken": PAYER, "environment": "xcode", "isUpgraded": false, "jwsRepresentation": format!("jws-{token}"),
+                "originalID": token, "ownershipType": "purchased", "revocationDate": null, "revocationReason": null,
+                "signedDate": 1, "storefront": "KOR"
+            }
+        })
+    }
+
+    struct Run {
+        result: Settled,
+        verified: usize,
+        finished: Vec<String>,
+    }
+
+    fn settle(restore: bool, signed_in_as: &'static str, refusal: Option<&'static str>) -> Run {
+        let finished = Rc::new(RefCell::new(Vec::new()));
+        let seen = finished.clone();
+        let mut world = World::new(&signed_in(), move |request: &Request| {
+            Some(match refusal {
+                _ if request.url.ends_with("me/profile") => reply(200, json!({ "data": { "userId": signed_in_as } })),
+                Some(code) => reply(409, json!({ "error": { "code": code, "message": code } })),
+                None => reply(200, json!({ "data": {} })),
+            })
+        });
+        world.native = Box::new(move |request: &Request| {
+            let call: Value = serde_json::from_slice(&request.body).unwrap_or_default();
+            let transactions = json!([transaction("push.bot.pro.monthly", "plan"), transaction("push.bot.credits.topup", "pack")]);
+            let body = match call["source"].as_str().or_else(|| call["send"].as_str())? {
+                "purchasesStatus" => {
+                    json!({ "android": null, "apple": null, "available": true, "canMakePayments": true, "store": "app-store", "storefront": null })
+                }
+                "listPurchases" | "unfinishedPurchases" => transactions,
+                source @ ("acknowledge" | "consume") => {
+                    seen.borrow_mut().push(source.to_string());
+                    Value::Null
+                }
+                _ => return None,
+            };
+            Some(Outcome::Response(Response {
+                status: 200,
+                headers: vec![],
+                body: body.to_string().into_bytes(),
+            }))
+        });
+        let result = match world.run(Settle::new(restore)) {
+            Reply::Settled(Ok(result)) => result,
+            Reply::Settled(Err(e)) => panic!("{e}"),
+            _ => panic!("not settled"),
+        };
+        let verified = world.paths().iter().filter(|p| p.ends_with("billing/iap/verify")).count();
+        let finished = finished.borrow().clone();
+        Run { result, verified, finished }
+    }
+
+    #[test]
+    fn the_automatic_check_never_sends_another_accounts_transaction() {
+        let run = settle(false, OTHER, Some("CONFLICT"));
+        assert!(run.result.ok);
+        assert_eq!(run.verified, 0);
+        assert!(run.finished.is_empty());
+    }
+
+    #[test]
+    fn a_restore_sends_another_accounts_subscription_and_no_refusal_finishes_it() {
+        for code in ["CONFLICT", "ALREADY_SUBSCRIBED", "PURCHASE_OTHER_ACCOUNT"] {
+            let run = settle(true, OTHER, Some(code));
+            assert!(!run.result.ok, "{code}");
+            assert_eq!(run.verified, 1, "{code}");
+            assert!(run.finished.is_empty(), "{code}");
+        }
+    }
+
+    #[test]
+    fn a_restore_finishes_another_accounts_subscription_only_when_it_is_accepted() {
+        let run = settle(true, OTHER, None);
+        assert_eq!(run.verified, 1);
+        assert_eq!(run.finished, ["acknowledge"]);
+        assert_eq!(run.result.error, catalog_text("ko", "billing.purchaseOtherAccount", &[]));
+    }
+
+    #[test]
+    fn a_purchase_refused_as_another_accounts_stays_until_the_account_that_paid_gets_it() {
+        let refused = settle(false, PAYER, Some("PURCHASE_OTHER_ACCOUNT"));
+        assert_eq!(refused.verified, 2);
+        assert!(refused.finished.is_empty());
+        assert_eq!(refused.result.error, catalog_text("ko", "billing.purchaseOtherAccount", &[]));
+
+        let later = settle(false, PAYER, None);
+        assert!(later.result.ok);
+        assert_eq!(later.finished, ["acknowledge", "consume"]);
+    }
 
     #[test]
     fn a_plan_owned_again_keeps_its_place_as_the_typescript_map_did() {

@@ -11,11 +11,9 @@ final class AppHatches: ExactModule {
     private lazy var drawer = DrawerDriver(context: context)
     override func element(_ element: ExactElement) {
         drawer.element(element)
-        MainActor.assumeIsolated { EdgeGround.element(element, context: context) }
     }
     override func elementEnded(_ element: ExactElement) {
         drawer.elementEnded(element)
-        MainActor.assumeIsolated { EdgeGround.elementEnded(element) }
     }
     override func tabs(_ tabs: ExactTabs) { drawer.tabs(tabs) }
     override func window(_ window: ExactWindow) { drawer.window(window) }

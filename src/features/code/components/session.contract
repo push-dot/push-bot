@@ -618,7 +618,7 @@ component CodeSession
         if view.loaded and queue.length == 0 and not pending(sent) and not pending(uploaded) and sessionId != "new" and view.lines.length == 0 and view.live == "" and not view.running and not view.hasPublish and view.actions.length == 0 and view.note == "" and codeErrorText(view.errorCode, view.error) == ""
           EmptyState(areaId="code-session-empty-area", testId="code-session-empty", title=t("code.session.empty.title"), body=t("code.session.empty.body"), actionLabel="", actionTestId="code-session-empty-action", act=focusComposer)
         else
-          scroll hatch="edge-ground" flex=1 min-height=0 class=headerEdge testId="code-transcript" scrollFollowEnd=true scroll-restoration="manual" scroll=moved
+          scroll background-color="push.bg" flex=1 min-height=0 class=headerEdge testId="code-transcript" scrollFollowEnd=true scroll-restoration="manual" scroll=moved
             column display="flex" flex-direction="column" gap=8 padding="16px 16px 8px"
               for line in view.lines key=line.id
                 if line.plan
