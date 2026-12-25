@@ -8,6 +8,7 @@ use crate::app::kit::{answer, ask, error, fails, json as reply, n, offline, star
 use crate::app::world::World;
 use crate::shapes;
 use crate::shared::api::errors::ErrorKind;
+use crate::shared::utils::time::Zone;
 
 fn app(id: &str, stage: &str, applied_at: Option<&str>) -> Json {
     json!({
@@ -520,4 +521,36 @@ fn opening_the_sent_page_removes_a_file_left_in_the_preview_folder() {
     w.files.insert("app:/cache/preview/1/이력서.pdf".into(), ());
     sent_page(&mut w);
     assert!(w.files.keys().all(|path| !path.starts_with("app:/cache/preview")));
+}
+
+const LATE_UTC: &str = "2026-12-25T22:40:00Z";
+
+fn dates_in(offset_min: i32, applied_at: &'static str) -> (String, String) {
+    let mut w = world(move |_, path, _| {
+        if path.contains('?') {
+            list(vec![app("a1", "APPLIED", Some(applied_at))], None, Some(1.0))
+        } else {
+            reply(200, json!({ "data": app("a1", "APPLIED", Some(applied_at)) }))
+        }
+    });
+    w.app.zone = Zone::new(offset_min);
+    let meta = load(&mut w, 0.0).rows.remove(0).meta;
+    (meta, detail(&mut w).date)
+}
+
+fn both(day: &str) -> (String, String) {
+    (format!("푸시 · {day}"), day.to_string())
+}
+
+#[test]
+fn the_list_and_the_page_show_the_day_of_the_phone_s_time_zone() {
+    assert_eq!(dates_in(540, LATE_UTC), both("12월 26일"));
+    assert_eq!(dates_in(-300, "2026-12-26T02:00:00Z"), both("12월 25일"));
+}
+
+#[test]
+fn a_date_without_a_time_stays_that_day_and_broken_text_shows_no_date() {
+    assert_eq!(dates_in(-300, "2026-12-25"), both("12월 25일"));
+    assert_eq!(dates_in(540, "2026-12-25"), both("12월 25일"));
+    assert_eq!(dates_in(540, "2026-12-2x"), ("푸시 · ".to_string(), String::new()));
 }
