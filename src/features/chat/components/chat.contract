@@ -1,5 +1,5 @@
 use keepWords from "../../../shared/components/text.contract"
-use ChatView, OlderView, MarkedView, ConsentState, CreditBanner, ChatHeader, ChatPlaceholder, Staged, Done, ReportReply, MentionView, Mentioned, PostingLink, Converted, ReviewLine, ChatFileLine, ChangeView, MentionAt, ChatRow from "./shapes.contract"
+use ChatView, OlderView, MarkedView, ConsentState, CreditBanner, ChatHeader, ChatPlaceholder, Staged, Done, ReportReply, MentionView, Mentioned, ChatDraft, PostingLink, Converted, ReviewLine, ChatFileLine, ChangeView, MentionAt, ChatRow from "./shapes.contract"
 use h3, b1, b2, c1, c2, radiusSm, radiusLg from "../../../theme/tokens.contract"
 use BlinkingMascot from "../../../shared/components/mascot.contract"
 use Toast from "../../../shared/components/toast.contract"
@@ -204,6 +204,9 @@ component ChatScreen
   state draft = ""
   state box = false
   state wrapLength = 0
+  state keptDraft = ""
+  state draftLoaded = false
+  state draftAsk = 0
   state played: string[] = []
   resource motion = exactViewport() as shape ChatMotion else empty()
   resource page = exactPage() as shape ChatPage else empty()
@@ -221,6 +224,7 @@ component ChatScreen
   derive botInk = inkOr(head.botInk)
   derive chipInk = inkOr(head.chipInk)
   resource chat = chatThread(botId, step + threadKick) as shape ChatView else empty()
+  resource savedDraft = chatDraft(botId, draftAsk) as shape ChatDraft else empty()
   resource local = chatLocal(botId) as shape ChatView else empty()
   derive want = finding ? findWant : at
   resource older = chatOlder(botId, epoch, pages, want) when current(chat) as shape OlderView else empty()
@@ -233,6 +237,7 @@ component ChatScreen
   mutation retriedAnswer as shape ChatView
   mutation consentDeclined as shape ChatView
   mutation consentNoticeDismissed as shape Done
+  mutation storedDraft as shape Done
   mutation reread as shape ChatView
   mutation reconnectTicked as shape ChatView
   mutation writeDiagnostics as shape ChatView
@@ -307,6 +312,7 @@ component ChatScreen
   derive undoError = match undone { case some(v) => v.error, case none => "" }
   derive working = view.running
   derive limitOut = not view.creditsHeld and (credits.spent or (view.creditsOut and not credits.cleared))
+  derive withReturned = chat.returned == "" ? draft : draft.trim() == "" ? chat.returned : `${chat.returned}\n${draft}`
   derive canSend = draft.trim() != "" and not pending(sent) and not limitOut
   derive stopping = pending(stopped)
   derive stopError = working and not stopping ? (match stopped { case some(v) => v.stopError, case none => "" }) : ""
@@ -367,8 +373,14 @@ component ChatScreen
     after(1, afterSheet)
   task flushQueue when view.flushable key=view.version
     after(1, flushNext)
-  task giveBack when active and chat.returned != "" and chat.returnedSeq != returnedSeen key=chat.returnedSeq
+  task giveBack when active and draftLoaded and chat.returned != "" and chat.returnedSeq != returnedSeen key=chat.returnedSeq
     after(1, takeReturned)
+  task loadDraft when active and not draftLoaded and current(savedDraft) and savedDraft.ready key=savedDraft.text
+    after(1, restoreDraft)
+  task reaskDraft when active and not draftLoaded and current(savedDraft) and not savedDraft.ready key=chat.version
+    after(1, askDraft)
+  task keepDraft when draftLoaded and draft != keptDraft key=draft
+    after(1000, saveDraft)
   task restaged when active key=active
     after(1, reloadStaged)
   state waitedFor = -1
@@ -478,6 +490,8 @@ component ChatScreen
       haptic("selection")
       send sent = chatSend(botId, draft.trim())
       draft = ""
+      keptDraft = ""
+      send storedDraft = chatSaveDraft(botId, "")
       box = false
       wrapLength = 0
   action notePlayed
@@ -629,11 +643,20 @@ component ChatScreen
     refresh staged
   action takeReturned
     if chat.returned != "" and chat.returnedSeq != returnedSeen
-      draft = draft.trim() == "" ? chat.returned : `${chat.returned}\n${draft}`
       setSelectionRange("composer", -1, -1)
       returnedSeen = chat.returnedSeq
-      send returnedNoted = chatReturnedSeen(botId, chat.returnedSeq)
+      send returnedNoted = chatReturnedSeen(botId, chat.returnedSeq, withReturned)
+      draft = withReturned
       refresh staged
+  action askDraft
+    draftAsk = chat.version
+  action restoreDraft
+    draftLoaded = true
+    keptDraft = savedDraft.text
+    draft = savedDraft.text == "" ? draft : draft == "" ? savedDraft.text : `${draft}\n${savedDraft.text}`
+  action saveDraft
+    keptDraft = draft
+    send storedDraft = chatSaveDraft(botId, draft)
   action afterTake
     match taken
       case some(m)

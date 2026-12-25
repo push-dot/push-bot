@@ -110,6 +110,7 @@ pub struct Session {
     pub accepted: HashSet<String>,
     unseen: Vec<(Option<String>, FailedSend)>,
     pub restored: bool,
+    pub own: Option<String>,
     pub send_diag: Option<SendDiag>,
     pub completed_diags: Vec<SendDiag>,
     pub retrying: bool,
@@ -164,6 +165,7 @@ impl Session {
             accepted: HashSet::new(),
             unseen: vec![],
             restored: false,
+            own: None,
             send_diag: None,
             completed_diags: vec![],
             retrying: false,
@@ -512,8 +514,9 @@ impl Session {
             .collect()
     }
 
-    pub fn restore(&mut self, entries: Vec<Kept>) {
+    pub fn restore(&mut self, entries: Vec<Kept>, held: HashSet<String>) {
         self.restored = true;
+        self.claimed_turns.extend(held);
         for kept in entries {
             if self.unconfirmed().iter().any(|(key, _)| *key == kept.key) {
                 continue;
@@ -1057,6 +1060,22 @@ impl Sessions {
             .or_else(|| self.by_bot.values_mut().find_map(|s| s.orphans.pop_first()))
     }
 
+    pub fn give_text(&mut self, bot: &str, text: String) {
+        self.notices += 1;
+        let seq = self.notices as f64;
+        let s = self.of(bot);
+        s.returned.push((seq, text));
+        s.version += 1.0;
+    }
+
+    pub fn forget(&mut self, bot: &str) {
+        self.cleared(bot).own = Some(String::new());
+    }
+
+    pub fn each(&mut self) -> impl Iterator<Item = (&String, &mut Session)> {
+        self.by_bot.iter_mut()
+    }
+
     pub fn restored(&self, bot: &str) -> bool {
         self.by_bot.get(bot).is_some_and(|s| s.restored)
     }
@@ -1074,6 +1093,7 @@ impl Sessions {
 
     pub fn cleared(&mut self, bot: &str) -> &mut Session {
         let version = self.of(bot).version;
+        let own = self.of(bot).own.take();
         if let Some(old) = self.by_bot.remove(bot) {
             self.orphans.extend(old.into_orphans());
         }
@@ -1082,6 +1102,7 @@ impl Sessions {
         s.version = version + 1.0;
         s.loaded = true;
         s.restored = true;
+        s.own = own;
         self.by_bot.insert(bot.into(), s);
         self.of(bot)
     }

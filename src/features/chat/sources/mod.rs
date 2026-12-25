@@ -30,6 +30,10 @@ use crate::features::chat::ReviewLine;
 use crate::features::chat::{MentionGroup, QsData};
 use crate::features::my::BillingLike;
 pub use session::{Outgoing, SendDiag};
+
+pub fn forgetting(bot: String, delete: crate::app::steps::Steps) -> Box<dyn crate::app::flow::Flow> {
+    owned::boxed(kept::ForgetBot::new(bot, delete))
+}
 pub use sources::{shape, SOURCES};
 
 pub fn start(

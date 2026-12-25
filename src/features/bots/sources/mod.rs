@@ -783,7 +783,7 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
                 Ok(reply_value(write_reply(app_language(app), got)))
             }))
         }
-        "deleteBot" => flow(write(delete_bot(&id))),
+        "deleteBot" => Some(Ok(Start::Flow(crate::features::chat::forgetting(id.clone(), write(delete_bot(&id)))))),
         "botRoutines" => flow(Steps::new(vec![get_routines(&id)], |_, _, _, mut got| {
             let items = match got.remove(0) {
                 Ok(Some(body)) => read_routines(&body).into_iter().map(routine_shape).collect(),

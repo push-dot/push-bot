@@ -468,7 +468,7 @@ impl ChatFlow for Thread {
                     .and_then(|v| transcript(&v).ok_or_else(|| crate::shared::api::errors::malformed_failure(200)));
                 match read {
                     Ok(page) => {
-                        super::kept::restore(app, &bot);
+                        super::kept::restore(app, &bot, &page.turns, now);
                         let s = app.chat().sessions.of(&bot);
                         s.opened(page.turns, page.next_cursor, page.live.as_ref(), now);
                         let live = page.live;
@@ -1458,7 +1458,6 @@ impl ChatFlow for Clear {
         match data_of(got) {
             Ok(_) => {
                 let language = app_language(app).to_string();
-                app.chat().kept.forget(&self.bot);
                 Next::Done(answer(app.chat().sessions.cleared(&self.bot).view(&language, now, "")))
             }
             Err(f) => Next::Done(Reply::Answer(Err(f))),

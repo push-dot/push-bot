@@ -54,7 +54,7 @@ impl<F: ChatFlow> Owned<F> {
 
 impl<F: ChatFlow> Flow for Owned<F> {
     fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Next {
-        let got = match self.kept.step(app, got) {
+        let got = match self.kept.step(app, now, got) {
             Saving::Go(got) => got,
             Saving::Wait(next) => return next,
             Saving::Written => {
@@ -65,7 +65,7 @@ impl<F: ChatFlow> Flow for Owned<F> {
             }
         };
         let next = self.run(app, store, now, got);
-        if matches!(next, Next::Done(_)) && self.kept.dirty(app) && self.flow.again(app, now).is_some() {
+        if matches!(next, Next::Done(_)) && self.kept.dirty(app, now) && self.flow.again(app, now).is_some() {
             return self.kept.write(&app.user_id);
         }
         next
@@ -104,6 +104,15 @@ pub fn owned(flow: impl ChatFlow + 'static) -> Option<Result<Started, DataError>
         flow,
         kept: Persist::default(),
     })))))
+}
+
+pub fn boxed(flow: impl ChatFlow + 'static) -> Box<dyn Flow> {
+    Box::new(Owned {
+        sign_in: 0,
+        epoch: None,
+        flow,
+        kept: Persist::default(),
+    })
 }
 
 pub fn logged(flow: impl ChatFlow + 'static) -> Option<Result<Started, DataError>> {

@@ -315,6 +315,10 @@ shape MentionView
   groups: MentionGroup[]
   firstId: string
 
+shape ChatDraft
+  text: string
+  ready: bool
+
 shape Mentioned
   draft: string
 

@@ -4326,3 +4326,152 @@ fn a_text_with_a_file_leaves_the_phone_when_accepted_or_cleared() {
     let _: shapes::ChatView = ask(&mut again, "chatClear", &[s("b1")]);
     assert!(!chat_file(&again).contains("파일 글"), "cleared: {}", chat_file(&again));
 }
+
+const DAY: f64 = 86_400_000.0;
+
+fn field(w: &mut World) -> String {
+    ask::<shapes::ChatDraft>(w, "chatDraft", &[s("b1")]).text
+}
+
+fn typed(w: &mut World, text: &str) {
+    let _: shapes::Done = ask(w, "chatSaveDraft", &[s("b1"), s(text)]);
+}
+
+fn closed_during_an_upload(texts: &[&str]) -> std::collections::BTreeMap<String, Vec<u8>> {
+    let mut w = kept_world(vec![], Default::default());
+    for (at, text) in texts.iter().enumerate() {
+        w.now += 1.0;
+        stage_file(&mut w, "b1");
+        send(&mut w, "b1", text);
+        thread(&mut w, "b1", at as f64 + 1.0);
+    }
+    w.stored.clone()
+}
+
+fn returned_now(w: &mut World) -> String {
+    let now = w.now;
+    w.app.chat().sessions.of("b1").view("ko", now, "").returned
+}
+
+#[test]
+fn the_field_is_saved_masked_and_comes_back_and_a_sent_one_does_not() {
+    let mut w = kept_world(vec![], Default::default());
+    typed(&mut w, "번호 900101-1234567");
+    assert!(!chat_file(&w).contains("1234567"), "{}", chat_file(&w));
+    let mut again = kept_world(vec![], w.stored.clone());
+    assert_eq!(field(&mut again), "번호 900101-1******");
+    let saved = chat_file(&again);
+    again.now += DAY;
+    assert_eq!(field(&mut again), "번호 900101-1******");
+    assert_eq!(chat_file(&again), saved);
+    send(&mut again, "b1", "번호 900101-1******");
+    typed(&mut again, "");
+    assert_eq!(field(&mut kept_world(vec![], again.stored.clone())), "");
+    typed(&mut again, "쓰다 지움");
+    typed(&mut again, "");
+    assert!(!chat_file(&again).contains("쓰다 지움"));
+}
+
+#[test]
+fn a_text_with_a_file_that_the_server_lacks_goes_to_the_empty_field_and_stays_there_after_a_close() {
+    let mut again = kept_world(vec![], closed_during_an_upload(&["파일 글"]));
+    assert_eq!(returned_now(&mut again), "파일 글");
+    assert!(rows_now(&mut again).is_empty());
+    assert!(
+        chat_file(&again).contains("chat:b1:draft") && !chat_file(&again).contains("\"files\":true"),
+        "{}",
+        chat_file(&again)
+    );
+    let mut third = kept_world(vec![], again.stored.clone());
+    assert_eq!((field(&mut third), returned_now(&mut third)), ("파일 글".into(), String::new()));
+}
+
+#[test]
+fn two_returned_texts_go_by_age_in_front_of_the_newer_draft() {
+    let stored = closed_during_an_upload(&["첫째", "둘째"]);
+    let mut again = world(|_| empty());
+    again.app.user_id = "u1".into();
+    again.now = 1_797_916_800_000.0;
+    again.stored = stored;
+    typed(&mut again, "새 초안");
+    thread(&mut again, "b1", 0.0);
+    assert_eq!(returned_now(&mut again), "첫째\n둘째");
+    assert!(chat_file(&again).contains("첫째\\n둘째\\n새 초안"), "{}", chat_file(&again));
+    let seq = {
+        let now = again.now;
+        again.app.chat().sessions.of("b1").view("ko", now, "").returned_seq
+    };
+    let _: shapes::DoneShapes = ask(&mut again, "chatReturnedSeen", &[s("b1"), n(seq), s("첫째\n둘째\n새 초안")]);
+    assert_eq!(field(&mut kept_world(vec![], again.stored.clone())), "첫째\n둘째\n새 초안");
+}
+
+#[test]
+fn a_text_the_server_saved_does_not_go_back_to_the_field_and_an_old_one_does() {
+    let mut saved = kept_world(vec![turn("t1", "파일 글", "답", 1.0)], closed_during_an_upload(&["파일 글"]));
+    assert_eq!(returned_now(&mut saved), "");
+    assert!(!chat_file(&saved).contains("파일 글"), "{}", chat_file(&saved));
+
+    let w = closed_before_an_answer("오래된 글");
+    let mut late = world(|_| empty());
+    late.app.user_id = "u1".into();
+    late.stored = w.stored.clone();
+    late.now = w.now + 30.0 * DAY;
+    thread(&mut late, "b1", 0.0);
+    assert_eq!(returned_now(&mut late), "오래된 글");
+    assert!(rows_now(&mut late).is_empty());
+}
+
+#[test]
+fn a_deleted_bot_or_account_leaves_no_text_and_an_expired_session_keeps_them() {
+    let mut w = closed_before_an_answer("보낸 글");
+    typed(&mut w, "초안 글");
+    let stored = w.stored.clone();
+
+    let mut bot = kept_world(vec![], stored.clone());
+    bot.spawn_boxed(crate::features::chat::forgetting(
+        "b1".into(),
+        crate::app::steps::Steps::new(vec![], |_, _, _, _| {
+            Ok(shapes::Reply {
+                ok: true,
+                code: String::new(),
+                title: String::new(),
+                body: String::new(),
+            }
+            .to_value())
+        }),
+    ));
+    bot.settle();
+    assert!(
+        !chat_file(&bot).contains("보낸 글") && !chat_file(&bot).contains("초안 글"),
+        "{}",
+        chat_file(&bot)
+    );
+
+    let mut account = kept_world(vec![], stored.clone());
+    assert_eq!(account.run(crate::features::auth::AccountDeleted::default()), Reply::SignedOut);
+    assert!(chat_file(&account).is_empty());
+
+    let mut expired = kept_world(vec![], stored);
+    expired.app.auth.sessions.clear(&mut expired.store).unwrap();
+    assert!(chat_file(&expired).contains("보낸 글"));
+}
+
+#[test]
+fn a_draft_asked_for_before_the_user_is_known_is_not_lost() {
+    let mut w = kept_world(vec![], Default::default());
+    typed(&mut w, "남은 글");
+    let mut cold = world(|_| empty());
+    cold.stored = w.stored.clone();
+    assert_eq!(field(&mut cold), "");
+    cold.app.user_id = "u1".into();
+    assert_eq!(field(&mut cold), "남은 글");
+    assert!(chat_file(&cold).contains("남은 글"), "{}", chat_file(&cold));
+}
+
+#[test]
+fn a_file_sent_without_text_returns_no_line_and_leaves_the_phone() {
+    let mut again = kept_world(vec![], closed_during_an_upload(&["", "파일 글", ""]));
+    assert_eq!(returned_now(&mut again), "파일 글");
+    let file = chat_file(&again);
+    assert!(file.contains("\"text\":\"파일 글\"") && file.matches("chat:b1:").count() == 1, "{file}");
+}
