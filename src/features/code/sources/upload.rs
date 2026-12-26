@@ -8,7 +8,9 @@ use crate::features::code::constants::{
     UNREADABLE_SOURCE, UPLOAD_EMPTY_BODY, UPLOAD_EMPTY_TITLE, UPLOAD_FAILED_BODY, UPLOAD_FAILED_TITLE, UPLOAD_NO_BODY, UPLOAD_QUOTA_BODY, UPLOAD_QUOTA_TITLE,
     UPLOAD_TOO_BIG_BODY, UPLOAD_TOO_BIG_TITLE, UPLOAD_UNREADABLE_BODY, UPLOAD_UNREADABLE_TITLE, UPLOAD_UNSUPPORTED_BODY, UPLOAD_UNSUPPORTED_TITLE,
 };
-use crate::features::files::{joined_text, native_json, native_op, page_needs_reading, scan_page_count, MAX_PICTURE_PAGES, MAX_SCAN_PAGES, MIN_READABLE_CHARS};
+use crate::features::files::{
+    joined_text, native_json, native_op, page_needs_reading, scan_page_count, unreadable_sentence, MAX_PICTURE_PAGES, MAX_SCAN_PAGES, MIN_READABLE_CHARS,
+};
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::ApiFailure;
 use crate::shared::infra::language::app_text;
@@ -129,7 +131,8 @@ impl Upload {
             422 if failure.code == "UNREADABLE_SOURCE" => ("files.unreadable.title", "files.unreadable.body"),
             _ => (UPLOAD_FAILED_TITLE, UPLOAD_FAILED_BODY),
         };
-        self.fail_key(app, title, body)
+        let said = unreadable_sentence(failure).unwrap_or_else(|| app_text(app, body, &[]));
+        self.fail(app_text(app, title, &[]), said)
     }
 
     fn refuse_cover(&mut self, app: &App, title_key: &str, body_key: &str) -> Next {
@@ -471,7 +474,7 @@ impl Upload {
                         String::new(),
                         self.size,
                         app_text(app, title, &[]),
-                        app_text(app, body, &[]),
+                        unreadable_sentence(&failure).unwrap_or_else(|| app_text(app, body, &[])),
                     );
                     let reply = Reply::Answer(Ok(done.clone().to_value()));
                     self.cleanup_with(reply, done)

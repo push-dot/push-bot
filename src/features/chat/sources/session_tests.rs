@@ -2598,6 +2598,25 @@ fn an_unreadable_upload_gives_the_text_back_and_leaves_no_failed_row() {
 }
 
 #[test]
+fn a_reason_for_an_unreadable_upload_shows_the_servers_sentence_on_the_line() {
+    let mut w = world(|r| {
+        if r.url.contains("/sources") {
+            return reply(
+                422,
+                json!({ "error": { "code": "UNREADABLE_SOURCE", "message": "잠긴 파일이에요.", "details": { "reason": "LOCKED_OR_DAMAGED" } } }),
+            );
+        }
+        empty()
+    });
+    thread(&mut w, "b1", 0.0);
+    stage_file(&mut w, "b1");
+    send(&mut w, "b1", "봐 줘");
+    let id = thread(&mut w, "b1", 1.0);
+    let v = answered(&w, id);
+    assert!(v.rows.iter().any(|r| r.kind == "notice" && r.text == "잠긴 파일이에요."));
+}
+
+#[test]
 fn a_cancelled_send_keeps_its_known_turns_and_posts_when_the_chat_opens_again() {
     let mut w = world(|_| empty());
     thread(&mut w, "b1", 0.0);

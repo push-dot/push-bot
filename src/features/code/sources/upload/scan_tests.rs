@@ -751,3 +751,23 @@ fn a_file_of_another_type_in_another_encoding_with_a_number_is_refused() {
         _ => panic!("expected a refusal"),
     }
 }
+
+#[test]
+fn code_shows_the_servers_sentence_for_a_reason_and_its_own_words_without_one() {
+    let body = |details: serde_json::Value| {
+        let failure = crate::shared::api::errors::ApiFailure {
+            kind: crate::shared::api::errors::ErrorKind::Unknown,
+            status: 422,
+            code: "UNREADABLE_SOURCE".into(),
+            message: "글자가 너무 많아요.".into(),
+            user_message: None,
+            details: details.as_object().cloned(),
+        };
+        match Upload::new("app:/tmp/picked/1.pdf", "a.pdf", "application/pdf", 3.0, "B".into()).failure(&app(), &failure) {
+            Next::Done(Reply::Answer(Ok(value))) => shapes::CodeUpload::from_value(&value).unwrap().error_body,
+            _ => panic!("expected a refusal"),
+        }
+    };
+    assert_eq!(body(json!({ "reason": "TOO_LONG" })), "글자가 너무 많아요.");
+    assert_eq!(body(json!({})), "글자를 선택할 수 있는 PDF나 텍스트 파일로 올려 주세요.");
+}

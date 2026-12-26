@@ -4,7 +4,7 @@ use crate::app::App;
 use crate::features::chat::constants::{SEND_ACCEPT_MS, UNREADABLE_SOURCE, UPLOAD_NO_BODY, UPLOAD_PAGE_LIMIT, UPLOAD_TOO_LONG};
 use crate::features::chat::sources::session::Outgoing;
 use crate::features::chat::{ChatItem, ServerError, UPLOAD_FAILED, UPLOAD_QUOTA, UPLOAD_REJECTED, UPLOAD_TOO_LARGE};
-use crate::features::files::{device_upload_need, upload_failure_kind, Read, ScannedUpload, UploadFailure};
+use crate::features::files::{device_upload_need, unreadable_sentence, upload_failure_kind, Read, ScannedUpload, UploadFailure};
 use crate::shared::api::errors::ApiFailure;
 use crate::shared::infra::language::app_language;
 use crate::shared::utils::catalog::catalog_text;
@@ -56,7 +56,11 @@ pub(super) fn fail_upload_reply(app: &mut App, bot: &str, now: f64, f: &ApiFailu
     let error = ServerError {
         code: upload_code(f).into(),
         message: f.message.clone(),
-        user_message: f.user_message.clone().unwrap_or_default(),
+        user_message: match upload_code(f) {
+            UNREADABLE_SOURCE => unreadable_sentence(f),
+            _ => f.user_message.clone(),
+        }
+        .unwrap_or_default(),
         details: f.details.as_ref().map(|d| Json::Object(d.clone())),
     };
     let refused = matches!(f.status, 400 | 413 | 415 | 422);

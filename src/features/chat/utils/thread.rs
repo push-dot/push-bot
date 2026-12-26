@@ -507,7 +507,7 @@ fn scan_refusal(language: &str, body: &str) -> String {
 }
 
 fn error_row_text(language: &str, error: &ServerError) -> String {
-    if error.code == NEEDS_PERSON {
+    if error.code == NEEDS_PERSON || (error.code == UNREADABLE_SOURCE && !error.user_message.is_empty()) {
         return error.user_message.clone();
     }
     error_text(language, &error.code, error.details.as_ref())
