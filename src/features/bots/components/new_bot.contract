@@ -24,10 +24,10 @@ component NewBot
   state title = ""
   state limited = false
   state failedRemove = ""
-  resource data = bots() as shape BotsData else empty()
-  resource swatches = botSwatches() as shape SwatchView[] else empty()
-  resource titles = botLimitTitles(organizing ? data.companies.map(r => r.id).join(",") : "") as shape LimitTitles else empty()
-  resource found = newSearch(q) as shape NewSearchData else empty()
+  resource data = bots() as shape BotsData else empty() transient
+  resource swatches = botSwatches() as shape SwatchView[] else empty() transient
+  resource titles = botLimitTitles(organizing ? data.companies.map(r => r.id).join(",") : "") as shape LimitTitles else empty() transient
+  resource found = newSearch(q) as shape NewSearchData else empty() transient
   mutation created as shape CreateReply then afterCreate
   mutation taken as shape CreateReply then afterTake
   mutation opened as shape Reply

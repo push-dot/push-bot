@@ -55,7 +55,7 @@ component PluginList
   state reapproveId = ""
   state reapprovePerms = []
   state reapproveError = ""
-  resource plugins = codePlugins(termsAgreed) as shape CodePlugins else empty()
+  resource plugins = codePlugins(termsAgreed) as shape CodePlugins else empty() transient
   mutation changed as shape CodePluginReply refreshes plugins then afterChanged
   mutation reapproved as shape CodePluginReply refreshes plugins then afterReapproved
   derive items = plugins.items.filter(p => pluginShows(p, only, query))

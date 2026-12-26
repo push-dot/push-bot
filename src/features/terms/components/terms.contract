@@ -56,7 +56,7 @@ component TermsBody
     termsAgreed: option<string>
     bottom: number
     showTitle: bool
-  resource doc = termsDocument(kind, termsAgreed) as shape TermsText
+  resource doc = termsDocument(kind, termsAgreed) as shape TermsText transient
   view
     column padding=(showTitle ? `8px 24px ${bottom}px` : `8px 0 ${bottom}px`) gap=24 display="flex" flex-direction="column"
       column gap=6

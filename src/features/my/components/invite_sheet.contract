@@ -6,7 +6,7 @@ use MyInvites, MyInviteReply from "./invite.contract"
 component MyInviteSheet
   props
     back: action
-  resource invites = meInvites() as shape MyInvites else empty()
+  resource invites = meInvites() as shape MyInvites else empty() transient
   state copied = false
   mutation made as shape MyInviteReply refreshes invites
   derive reason = match made { case some(r) => r.error, case none => "" }

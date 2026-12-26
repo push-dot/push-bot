@@ -37,7 +37,7 @@ shape MyProfile
 component MyProfileScreen
   props
     back: action
-  resource profile = meProfile() as shape MyProfile else empty()
+  resource profile = meProfile() as shape MyProfile else empty() transient
   mutation exported as shape SavedFile then afterExport
   derive hasData = profile.loaded
   action reload
@@ -133,7 +133,7 @@ component MyProfileForm
   state sentYears = tenureYears
   state sentIntro = intro
   state sentSkills = skillsText
-  resource profile = meProfile() as shape MyProfile else empty()
+  resource profile = meProfile() as shape MyProfile else empty() transient
   mutation saved as shape Reply refreshes profile then afterSave
   derive yearsOk = yearsDraft.trim() == "" or match parseNumber(yearsDraft) { case some(n) => n >= 0 and n <= 20, case none => false }
   derive canSave = (section == "basic" ? nameDraft.trim() != "" and (nameDraft.trim().length <= 20 or nameDraft == name) and (headlineDraft.length <= 40 or headlineDraft == headline) and yearsOk : section == "intro" ? (introDraft.length <= 500 or introDraft == intro) : true) and not pending(saved)
@@ -200,7 +200,7 @@ component MyCareerForm
   state base = initial
   state sent = initial
   state added = 0
-  resource profile = meProfile() as shape MyProfile else empty()
+  resource profile = meProfile() as shape MyProfile else empty() transient
   mutation saved as shape Reply refreshes profile then afterSave
   derive complete = items.filter(it => it.company.trim() == "" or it.role.trim() == "" or (it.start.trim() == "" and not it.key.startsWith("nostart-")) or (not it.current and it.end.trim() == "")).length == 0
   derive reason = match saved { case some(r) => r.error, case none => "" }
@@ -274,7 +274,7 @@ component MyProfileEdit
   props
     back: action
     section: string
-  resource profile = meProfile() as shape MyProfile else empty()
+  resource profile = meProfile() as shape MyProfile else empty() transient
   derive hasData = profile.loaded
   action reload
     refresh profile

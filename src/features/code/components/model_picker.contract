@@ -18,8 +18,8 @@ component CodeModelPicker
     sessionCost: string
     pickCost: action
     addKey: action
-  resource models = codeModels() as shape CodeModel[] else empty()
-  resource keys = codeKeys() as shape CodeKeys else empty()
+  resource models = codeModels() as shape CodeModel[] else empty() transient
+  resource keys = codeKeys() as shape CodeKeys else empty() transient
   derive cost = costOf(pickedCost, sessionCost)
   derive offered = costModels(cost, models, plan, keys)
   derive current = chosenIn(offered, picked, sessionModel, costDefault(cost, plan, keys))

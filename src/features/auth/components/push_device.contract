@@ -13,7 +13,7 @@ component PushDevice
     termsRequired: bool
     onError: action
     onRegistered: action
-  resource subscription = pushSubscription() as shape option<PushSubscription>
+  resource subscription = pushSubscription() as shape option<PushSubscription> transient
   resource page = exactPage() as shape PushPage else empty()
   mutation registered as shape PushRegistered
   derive token = tokenOf(subscription)

@@ -5,7 +5,7 @@ component ChatMaterials
     botId: string
     active: bool
     open: action
-  resource view = chatMaterials(botId) when active and botId != "" as shape MaterialsView else empty()
+  resource view = chatMaterials(botId) when active and botId != "" as shape MaterialsView else empty() transient
   derive loaded = view.state != ""
   derive fault = failed(view) and not loaded
   action retry

@@ -54,8 +54,8 @@ component MyHomeLive
     theme: string
     siteActions: bool
     scope: string
-  resource links = legalLinks(termsAgreed) as shape LegalLinks else empty()
-  resource home = meHome() when active as shape MyHomeData else empty()
+  resource links = legalLinks(termsAgreed) as shape LegalLinks else empty() transient
+  resource home = meHome() when active as shape MyHomeData else empty() transient
   resource page = exactPage() as shape MyPage else empty()
   state termsHeld = false
   derive termsRow = links.update and not termsHeld
@@ -65,7 +65,7 @@ component MyHomeLive
     after(600, releaseLateTerms)
   task releaseHiddenTerms when page.visibilityState == "hidden" and termsHeld
     after(1, releaseLateTerms)
-  resource settings = meSettings() when active as shape MySettings else empty()
+  resource settings = meSettings() when active as shape MySettings else empty() transient
   mutation saved as shape Reply refreshes home
   mutation remembered as shape Reply queue refreshes settings then afterRemembered
   mutation stagedShot as shape SavedFile then afterStagedShot

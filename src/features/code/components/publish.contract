@@ -121,7 +121,7 @@ component CodePublishDiff
   props
     sessionId: string
     back: action
-  resource sheet = codePublish(sessionId) as shape CodePublishSheet else empty()
+  resource sheet = codePublish(sessionId) as shape CodePublishSheet else empty() transient
   view
     SheetBody(title="", description="", titleId="", testId="publish-diff-sheet", gap=8, page=true, scrollBody=false, scrollTitle=true, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="mono")
       if not current(sheet)

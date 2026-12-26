@@ -140,11 +140,11 @@ component ChatHome
   state aimed = ""
   state toast = ""
   state toastSeq = 0
-  resource data = bots() as shape BotsData else empty()
-  resource agendaData = agenda("all", "") as shape AgendaData else empty()
+  resource data = bots() as shape BotsData else empty() transient
+  resource agendaData = agenda("all", "") as shape AgendaData else empty() transient
   resource media = exactViewport() as shape Media else empty()
-  resource found = botSearch(q) as shape SearchData else empty()
-  resource notice = currentNotice() as shape NoticeData else empty()
+  resource found = botSearch(q) as shape SearchData else empty() transient
+  resource notice = currentNotice() as shape NoticeData else empty() transient
   resource page = exactPage() as shape HomePage else empty()
   mutation changed as shape Reply queue refreshes data then afterChanged
   mutation removed as shape Reply queue refreshes data then afterRemoved

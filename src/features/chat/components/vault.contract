@@ -79,7 +79,7 @@ component SecureInputSheet
     requestId: string
     fallback: VaultRequest
     back: action
-  resource initial = chatVaultRequest(botId, requestId) as shape VaultRequest else empty()
+  resource initial = chatVaultRequest(botId, requestId) as shape VaultRequest else empty() transient
   derive req = initial.found ? initial : (fallback.found or fallback.missing ? fallback : initial)
   mutation sent as shape VaultSubmit then afterSend
   state username = ""

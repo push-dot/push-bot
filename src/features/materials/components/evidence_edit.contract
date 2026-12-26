@@ -23,7 +23,7 @@ component EvidenceEditSheet
   props
     id: string
     back: action
-  resource detail = careerEvidenceItem(id) as shape CareerEvidenceDetail
+  resource detail = careerEvidenceItem(id) as shape CareerEvidenceDetail transient
   state title = ""
   state summary = ""
   state titleEdited = false

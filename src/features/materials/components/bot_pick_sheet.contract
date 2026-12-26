@@ -24,7 +24,7 @@ component BotPickList
     subtitle: string
     pick: action
     back: action
-  resource bots = botChoices() as shape BotChoice[] else empty()
+  resource bots = botChoices() as shape BotChoice[] else empty() transient
   state large = false
   action measure(w: number, h: number)
     large = h >= 28
@@ -58,7 +58,7 @@ component SendBotSheet
     id: string
     back: action
     open: action
-  resource head = materialDetail(kind, id) as shape MaterialDetailView
+  resource head = materialDetail(kind, id) as shape MaterialDetailView transient
   state botId = ""
   mutation staged as shape StageReply then afterStage
   action retry

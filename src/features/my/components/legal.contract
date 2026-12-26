@@ -12,7 +12,7 @@ component MyLegalScreen
     section: string
     termsAgreed: option<string>
     back: action
-  resource desk = meDesk() as shape MyDesk else empty()
+  resource desk = meDesk() as shape MyDesk else empty() transient
   view
     MyPage(toast="", dismiss=back)
       if failed(desk)
@@ -40,8 +40,8 @@ component NoticeSheet
     termsAgreed: option<string>
     openSeq: number
     close: action
-  resource doc = termsDocument(docKind, termsAgreed) when docKind != "" as shape TermsText else empty()
-  resource desk = meDesk() when docKind != "" as shape MyDesk else empty()
+  resource doc = termsDocument(docKind, termsAgreed) when docKind != "" as shape TermsText else empty() transient
+  resource desk = meDesk() when docKind != "" as shape MyDesk else empty() transient
   action retry
     refresh doc
   task showStart when openSeq > 0 key=openSeq

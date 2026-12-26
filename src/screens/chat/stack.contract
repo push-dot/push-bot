@@ -45,7 +45,7 @@ component ChatScreens
     consumeQuickSend: action
   state threadKick = 0
   state asked = false
-  resource initialFallback = chatVaultRequest(botId, requestId) when route == "secureInput" as shape VaultRequest else empty()
+  resource initialFallback = chatVaultRequest(botId, requestId) when route == "secureInput" as shape VaultRequest else empty() transient
   mutation fetched as shape VaultRequest
   derive fallback = match fetched { case some(r) => r, case none => initialFallback }
   task fetchPending when route == "secureInput" and not asked

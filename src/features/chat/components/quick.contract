@@ -9,7 +9,7 @@ component QuickChips
   props
     botKind: string
     pick: action
-  resource chips = chatChips(botKind) as shape Chips else empty()
+  resource chips = chatChips(botKind) as shape Chips else empty() transient
   view
     column testId="chat-quick-start" aria-label=t("chat.quick.aria") margin="0 -12px -16px"
       row overflow-x="auto" gap=8 padding="16px 16px" scrollbar-width="none" testId="chat-quick-scroll"
@@ -87,9 +87,9 @@ component QuickStartSheet
   state pickingJob = false
   state failedStart = false
   state goSeq = 0
-  resource q = chatQuickCached(botId, qs) as shape QuickView else empty()
-  resource clip = chatCopiedLink(botId) when q.layout == "link" as shape CopiedLink else empty()
-  resource started = chatQuickStart(botId, qs, ids.join(","), link, chips.join(","), option, docSel, taskName, custom.trim(), goSeq) when goSeq > 0 as shape Done else empty()
+  resource q = chatQuickCached(botId, qs) as shape QuickView else empty() transient
+  resource clip = chatCopiedLink(botId) when q.layout == "link" as shape CopiedLink else empty() transient
+  resource started = chatQuickStart(botId, qs, ids.join(","), link, chips.join(","), option, docSel, taskName, custom.trim(), goSeq) when goSeq > 0 as shape Done else empty() transient
   task seeded when ready key=q.key
     after(1, seed)
   task quickStartDone when goSeq > 0 and current(started) key=goSeq

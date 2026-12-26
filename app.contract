@@ -261,9 +261,9 @@ component PushBot
   resource pageHost = exactPage() as shape PageHost else empty()
   resource viewport = exactViewport() as shape AppViewport else empty()
   resource access = access(appVersion, delivery.buildNumber, deviceTime.resolvedLocale) as shape Access
-  resource siteActions = siteActions() as shape SiteActions
-  resource links = legalLinks(access.termsVersion) when access.kind == "admitted" as shape LegalLinks else empty()
-  resource gate = legalGate() as shape LegalGate
+  resource siteActions = siteActions() as shape SiteActions transient
+  resource links = legalLinks(access.termsVersion) when access.kind == "admitted" as shape LegalLinks else empty() transient
+  resource gate = legalGate() as shape LegalGate transient
   task watchGate when access.kind == "admitted"
     every(500, refreshGate)
   action refreshGate
@@ -271,7 +271,7 @@ component PushBot
   resource update = updateGate(minAppVersion, appVersion) as shape UpdateGate
   derive updateRequired = update.required
   derive darkLook = theme == "dark" or (theme != "light" and viewport.prefersColorScheme == "dark")
-  resource crash = crashReport() as shape CrashReport else empty()
+  resource crash = crashReport() as shape CrashReport else empty() transient
   state crashPrompted = false
   state crashToast = ""
   state crashToastSeq = 0
@@ -342,8 +342,8 @@ component PushBot
     every(1000, refreshUpdate)
   action refreshUpdate
     refresh update
-  resource me = meProfile() when access.kind == "admitted" as shape MyProfile else empty()
-  resource consentGrant = connectionConsentGrant() as shape ConnectionGrant else empty()
+  resource me = meProfile() when access.kind == "admitted" as shape MyProfile else empty() transient
+  resource consentGrant = connectionConsentGrant() as shape ConnectionGrant else empty() transient
   mutation consentGranted as shape Done refreshes consentGrant then afterConsentGranted
   mutation consentGrantCleared as shape Done refreshes consentGrant
   mutation consentGrantConsumed as shape ConnectionGrantUse refreshes consentGrant then afterConsentGrantConsumed
@@ -395,12 +395,12 @@ component PushBot
     consentGrantAccount = current(me) ? accountFingerprint : ""
   task clearConsentOnAccount when consentGrant.seq > 0 and consentGrantAccount != "" and accountFingerprint != consentGrantAccount key=accountFingerprint
     after(1, clearConsent)
-  resource codePlan = meBilling() when access.kind == "admitted" and ownsCode(top(nav).name) as shape MyBilling else empty()
-  resource chatPlan = meBilling() when access.kind == "admitted" and top(nav).name == "chat" as shape MyBilling else empty()
-  resource chatHead = chatBot(top(nav).params.botId) when top(nav).name == "chat" and access.kind == "admitted" as shape ChatHeader else empty()
-  resource chatPlaceholder = chatPlaceholder(top(nav).params.botId) when top(nav).name == "chat" and access.kind == "admitted" as shape ChatPlaceholder else empty()
+  resource codePlan = meBilling() when access.kind == "admitted" and ownsCode(top(nav).name) as shape MyBilling else empty() transient
+  resource chatPlan = meBilling() when access.kind == "admitted" and top(nav).name == "chat" as shape MyBilling else empty() transient
+  resource chatHead = chatBot(top(nav).params.botId) when top(nav).name == "chat" and access.kind == "admitted" as shape ChatHeader else empty() transient
+  resource chatPlaceholder = chatPlaceholder(top(nav).params.botId) when top(nav).name == "chat" and access.kind == "admitted" as shape ChatPlaceholder else empty() transient
   derive chatPlaceholderText = chatHead.placeholder != "" ? chatHead.placeholder : (chatPlaceholder.text != "" ? chatPlaceholder.text : t("chat.composer.message"))
-  resource docHead = docView(top(nav).params.kind, top(nav).params.id, searchParam(top(nav), "jobId")) when top(nav).name == "docView" and access.kind == "admitted" as shape DocView else empty()
+  resource docHead = docView(top(nav).params.kind, top(nav).params.id, searchParam(top(nav), "jobId")) when top(nav).name == "docView" and access.kind == "admitted" as shape DocView else empty() transient
   state docShareError = ""
   state gateDismissed = false
   state gateFailed = false
@@ -526,7 +526,7 @@ component PushBot
   action consumeQuickSend(seq: number)
     if quickSendSeq == seq
       quickSendSeq = 0
-  resource findMatches = chatMatches(top(nav).params.botId, findQuery.trim()) when findChat and top(nav).name == "chat" and findQuery.trim() != "" as shape Matches else empty()
+  resource findMatches = chatMatches(top(nav).params.botId, findQuery.trim()) when findChat and top(nav).name == "chat" and findQuery.trim() != "" as shape Matches else empty() transient
   derive findHitIds = findMatches.items.map(m => m.messageId)
   derive findHitId = match findHitIds.at(findHit) { case some(id) => id, case none => "" }
   derive findOrdinal = findHitIds.filter(id => id == findHitId).length - 1 - findHitIds.slice(0, findHit).filter(id => id == findHitId).length
@@ -556,7 +556,7 @@ component PushBot
   state codeDue = true
   state codeForced = false
   state codeHidden = false
-  resource codeFlag = codeFlag(codeEpoch) when access.kind == "admitted" as shape CodeFlag else empty()
+  resource codeFlag = codeFlag(codeEpoch) when access.kind == "admitted" as shape CodeFlag else empty() transient
   derive codeAnswer = current(codeFlag) and not failed(codeFlag) and codeFlag.known ? (codeFlag.enabled ? "on" : "off") : ""
   derive codeCalm = (top(nav).name == "bots" or top(nav).name == "code" or top(nav).name == "materials" or top(nav).name == "my" or top(nav).name == "unavailable") and viewport.keyboardHeight == 0 and not drawerOpen
   derive codeOn = codeKept == "on" or (codeKept == "" and codeAnswer == "on")
@@ -618,7 +618,7 @@ component PushBot
     after(1, sendOffset)
   action sendOffset
     send offsetSet = setTimeOffset(deviceTime.utcOffset)
-  resource pushPermission = pushPermissionState() as shape PushPermissionStatus
+  resource pushPermission = pushPermissionState() as shape PushPermissionStatus transient
   state startupPushAsked = false
   mutation startupPushRead as shape PushPermissionStatus
   task startupDiagnosticsPush when not startupPushAsked and not pending(access) and (access.kind == "admitted" or access.kind == "signedOut")

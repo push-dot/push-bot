@@ -42,8 +42,8 @@ shape MemoryConflict
 component MyMemoriesScreen
   props
     scope: string
-  resource memories = meMemories() as shape MyMemories else empty()
-  resource memoryTopics = meMemoryTopics() as shape MyMemoryTopics else empty()
+  resource memories = meMemories() as shape MyMemories else empty() transient
+  resource memoryTopics = meMemoryTopics() as shape MyMemoryTopics else empty() transient
   mutation changed as shape Reply refreshes memories
   mutation cleared as shape Reply refreshes memories, memoryTopics
   mutation topicRemoved as shape Reply refreshes memoryTopics then afterTopicRemoved

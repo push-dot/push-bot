@@ -50,14 +50,14 @@ component MyConnectionsScreen
     clearConsumed: action
     only: bool
     report: action
-  resource google = meGoogleIntegration(termsAgreed) as shape GoogleConnection else empty()
-  resource github = githubIntegration(termsAgreed) as shape GitHubStatus else empty()
-  resource notion = notionIntegration(termsAgreed) as shape NotionConnection else empty()
-  resource drive = driveIntegration(termsAgreed) as shape DriveConnection else empty()
-  resource plugins = codePlugins(termsAgreed) as shape CodePlugins else empty()
-  resource repos = githubRepos() when sheetService == "github" and github.connected and github.userAuthorized as shape GitHubRepos else empty()
+  resource google = meGoogleIntegration(termsAgreed) as shape GoogleConnection else empty() transient
+  resource github = githubIntegration(termsAgreed) as shape GitHubStatus else empty() transient
+  resource notion = notionIntegration(termsAgreed) as shape NotionConnection else empty() transient
+  resource drive = driveIntegration(termsAgreed) as shape DriveConnection else empty() transient
+  resource plugins = codePlugins(termsAgreed) as shape CodePlugins else empty() transient
+  resource repos = githubRepos() when sheetService == "github" and github.connected and github.userAuthorized as shape GitHubRepos else empty() transient
   resource page = exactPage() as shape ConnectionsPage
-  resource keys = codeKeys() as shape CodeKeys else empty()
+  resource keys = codeKeys() as shape CodeKeys else empty() transient
   mutation googleLinked as shape GoogleLinkReply then afterGoogleLinked
   mutation googleSynced as shape GoogleSyncReply then afterGoogleSynced
   mutation googleDisconnected as shape Reply then afterGoogleDisconnected

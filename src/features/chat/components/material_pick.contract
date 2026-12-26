@@ -51,12 +51,12 @@ component MaterialPickSheet
   state text = ""
   state alertTitle = ""
   state alertBody = ""
-  resource lists = chatPickList(botId) as shape PickView else empty()
+  resource lists = chatPickList(botId) as shape PickView else empty() transient
   mutation added as shape Mentioned then afterAdd
   mutation attached as shape Uploaded then afterAttach
   mutation cancelledScan as shape Done
   state attaching = false
-  resource scan = scanProgress() when attaching as shape ScanProgress else empty()
+  resource scan = scanProgress() when attaching as shape ScanProgress else empty() transient
   derive rows = lists.sections.map(s => s.rows).flat()
   derive titles = rows.filter(r => picks.includes(r.id)).map(r => r.title).join(", ")
   derive canGo = not pending(added) and (pasting ? text.trim() != "" : picks.length > 0)

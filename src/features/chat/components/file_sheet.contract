@@ -7,7 +7,7 @@ component FileSheet
   props
     botId: string
     back: action
-  resource file = chatFile(botId) as shape ChatFileView else empty()
+  resource file = chatFile(botId) as shape ChatFileView else empty() transient
   view
     SheetBody(title="", description="", titleId="", testId="file-sheet", gap=8, page=true, scrollBody=false, scrollTitle=true, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="mono")
       scroll flex=1 min-height=0 testId="file-scroll"

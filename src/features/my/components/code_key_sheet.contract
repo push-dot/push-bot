@@ -45,14 +45,14 @@ component MyCodeKeyScreen
     open: action
     back: action
     swap: action
-  resource keys = codeKeys() as shape CodeKeys else empty()
+  resource keys = codeKeys() as shape CodeKeys else empty() transient
   resource page = exactPage() as shape CodeKeyPage
   mutation sent as shape CodeKeySaved then afterSave
   state key = ""
   state error = ""
   state agreeing = false
   state consented = false
-  resource links = legalLinks(termsAgreed) as shape LegalLinks else empty()
+  resource links = legalLinks(termsAgreed) as shape LegalLinks else empty() transient
   derive row = keyRow(keys, company)
   derive ready = current(keys) and not failed(keys)
   derive canSave = ready and keys.available and key.trim() != "" and not pending(sent)

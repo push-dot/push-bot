@@ -43,13 +43,13 @@ component MyAccountScreen
     birthDate: string
     country: string
     open: action
-  resource links = legalLinks(termsAgreed) as shape LegalLinks else empty()
+  resource links = legalLinks(termsAgreed) as shape LegalLinks else empty() transient
   state toast = ""
-  resource settings = meSettings() as shape MySettings else empty()
-  resource profile = meProfile() as shape MyProfile else empty()
-  resource contact = mePhone() as shape MyPhone else empty()
+  resource settings = meSettings() as shape MySettings else empty() transient
+  resource profile = meProfile() as shape MyProfile else empty() transient
+  resource contact = mePhone() as shape MyPhone else empty() transient
   mutation marketed as shape MarketingReply queue refreshes settings then afterMarketed
-  resource aiTransfer = meAiTransfer(active) when active as shape AiTransferState else empty()
+  resource aiTransfer = meAiTransfer(active) when active as shape AiTransferState else empty() transient
   mutation aiOff as shape AiTransferReply then afterAiOff
   mutation aiAgreed as shape Reply then afterAiAgreed
   state aiCheck = false

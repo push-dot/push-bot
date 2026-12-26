@@ -14,14 +14,14 @@ component MyNotificationsScreen
     pushAskedPending: bool
     pushAskedMessage: string
     pushError: string
-  resource storeStatus = storeUpdateStatus() as shape StoreUpdateStatus else empty()
+  resource storeStatus = storeUpdateStatus() as shape StoreUpdateStatus else empty() transient
   derive storeInstall = current(storeStatus) and storeStatus.available
   state writeError = ""
   state toast = ""
   state botAsk = false
   state deniedNotice = false
   state askError = ""
-  resource settings = meSettings() as shape MySettings else empty()
+  resource settings = meSettings() as shape MySettings else empty() transient
   mutation changed as shape Reply queue refreshes settings then afterChanged
   mutation productChanged as shape MarketingReply queue refreshes settings then afterProductChanged
   derive botRow = first(settings.notifications.filter(n => n.key == "notifyAiDone"))

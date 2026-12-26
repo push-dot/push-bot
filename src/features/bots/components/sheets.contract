@@ -10,7 +10,7 @@ component BotColorSheet
     back: action
   state picked = ""
   state toast = ""
-  resource p = botProfile(id) as shape ProfileData else empty()
+  resource p = botProfile(id) as shape ProfileData else empty() transient
   mutation patched as shape Reply queue refreshes p then afterApply
   derive shown = picked != "" ? picked : p.colorName
   action reload
@@ -73,7 +73,7 @@ component BotAllowedSheet
     id: string
     back: action
   state toast = ""
-  resource p = botProfile(id) as shape ProfileData else empty()
+  resource p = botProfile(id) as shape ProfileData else empty() transient
   mutation revoked as shape Reply queue refreshes p then afterRevoke
   action revoke(host: string)
     send revoked = revokeSite(p.id, host)

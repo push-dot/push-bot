@@ -16,13 +16,13 @@ component DocRenameSheet
     kind: string
     id: string
     back: action
-  resource doc = docName(kind, id) as shape DocName
+  resource doc = docName(kind, id) as shape DocName transient
   state typed = ""
   state edited = false
   mutation renamed as shape DocReply then afterRename
   derive shown = edited ? typed : doc.title
   derive next = shown.trim()
-  resource info = titleInfo(shown) as shape TitleInfo else empty()
+  resource info = titleInfo(shown) as shape TitleInfo else empty() transient
   derive over = info.over
   derive loaded = current(doc) and doc.found
   derive ok = loaded and next != "" and current(info) and not over

@@ -28,7 +28,7 @@ shape VaultReply
 component MyVaultScreen
   props
     scope: string
-  resource vault = vaultList() as shape VaultList else empty()
+  resource vault = vaultList() as shape VaultList else empty() transient
   mutation removed as shape VaultReply refreshes vault
   mutation left as shape VaultReply refreshes vault
   mutation deleteCheck as shape LocalAuthentication then afterDeleteCheck

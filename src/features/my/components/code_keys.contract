@@ -12,10 +12,10 @@ component MyCodeKeysScreen
     scope: string
     active: bool
     open: action
-  resource keys = codeKeys() as shape CodeKeys else empty()
+  resource keys = codeKeys() as shape CodeKeys else empty() transient
   state aimed = ""
   state toast = ""
-  resource runs = codeKeyRuns(aimed) when aimed != "" as shape CodeKeyRuns else empty()
+  resource runs = codeKeyRuns(aimed) when aimed != "" as shape CodeKeyRuns else empty() transient
   mutation removed as shape Reply then afterRemoved
   mutation noted as shape CodeKeyNotice then afterNoted
   task reload when active

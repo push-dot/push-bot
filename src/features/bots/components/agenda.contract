@@ -38,7 +38,7 @@ component AgendaScreen
   state pendingItemKey = ""
   state pendingOutcome = ""
   state actionError = ""
-  resource data = agenda("all", "") as shape AgendaData else empty()
+  resource data = agenda("all", "") as shape AgendaData else empty() transient
   mutation more as shape AgendaSection then afterMore
   mutation statusChanged as shape TaskStatusReply then afterStatus
   mutation suggestionActed as shape SuggestionReply then afterSuggestion

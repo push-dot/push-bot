@@ -148,7 +148,7 @@ component CodeSession
     reloadCodeSessions: action
     runningHint: bool
     runningKnown: bool
-  resource links = legalLinks(termsAgreed) as shape LegalLinks else empty()
+  resource links = legalLinks(termsAgreed) as shape LegalLinks else empty() transient
   state draft = ""
   state draftRestored = false
   state draftSession = ""
@@ -184,11 +184,11 @@ component CodeSession
   state reportToastSeq = 0
   state wasRunning = false
   resource clock = exactTime() as shape CodeClock else empty()
-  resource thread = codeThread(sessionId, step) as shape CodeSessionView else empty()
-  resource models = codeModels() as shape CodeModel[] else empty()
+  resource thread = codeThread(sessionId, step) as shape CodeSessionView else empty() transient
+  resource models = codeModels() as shape CodeModel[] else empty() transient
   resource page = exactPage() as shape SessionPage else empty()
-  resource savedDraft = codeDraft(sessionId) as shape CodeDraft else empty()
-  resource aiConsent = codeConsents(active) when active as shape CodeConsent else empty()
+  resource savedDraft = codeDraft(sessionId) as shape CodeDraft else empty() transient
+  resource aiConsent = codeConsents(active) when active as shape CodeConsent else empty() transient
   derive consentNeeded = not consentGranted and current(aiConsent) and aiConsent.off
   mutation granted as shape Done then afterGrant
   mutation storedDraft as shape Done
@@ -242,7 +242,7 @@ component CodeSession
   mutation uploaded as shape CodeUpload then afterUpload
   mutation cancelled as shape Done
   mutation dropped as shape Done
-  resource reading = codeScanProgress(readingId) when readingId != "" as shape ScanProgress else empty()
+  resource reading = codeScanProgress(readingId) when readingId != "" as shape ScanProgress else empty() transient
   derive readingPage = readingId != "" and reading.id == readingId ? reading.page : 0
   derive readingTotal = readingId != "" and reading.id == readingId ? reading.total : 0
   mutation approved as shape CodeSessionView
@@ -274,19 +274,19 @@ component CodeSession
   derive limitsRetryKey = `${limitsRound}|${blockedReason}|${limits.retryMs}|${blockedOpensAt}`
   derive currentDraft = draftSession == sessionId ? draft : ""
   derive canSend = costReady and (pickedCost == "" or pickedCost == "CREDITS" or modelId(offered, model) != "") and currentDraft.trim() != "" and view.loaded and not view.running and not pending(sent) and not pending(uploaded) and queue.length == 0
-  resource keys = codeKeys() as shape CodeKeys else empty()
-  resource costRead = codeCost(sessionId, view.version, clock.epochAtZero) as shape CodeCost else empty()
+  resource keys = codeKeys() as shape CodeKeys else empty() transient
+  resource costRead = codeCost(sessionId, view.version, clock.epochAtZero) as shape CodeCost else empty() transient
   derive sessionCost = sessionCostOf(costRead.keySource, view.model)
   derive costReady = current(costRead) or failed(costRead)
   derive shownModel = model != "" ? model : costRead.modelName
-  resource limits = codeLimits(clock.epochAtZero, termsAgreed, cost != "CREDITS") as shape CodeLimits else empty()
+  resource limits = codeLimits(clock.epochAtZero, termsAgreed, cost != "CREDITS") as shape CodeLimits else empty() transient
   derive cost = costOf(pickedCost, sessionCost)
   derive offered = costModels(cost, models, plan, keys)
   derive model = chosenIn(offered, pickedModel, sessionModel, costDefault(cost, plan, keys))
   task sessionCost when view.loaded and current(costRead) key=sessionCost
     after(1, rememberSessionCost)
-  resource mentionAt = chatMentionAt(currentDraft) as shape MentionAt else empty()
-  resource files = codeFiles(sessionId, mentionAt.query) when mentionAt.open as shape MentionView else empty()
+  resource mentionAt = chatMentionAt(currentDraft) as shape MentionAt else empty() transient
+  resource files = codeFiles(sessionId, mentionAt.query) when mentionAt.open as shape MentionView else empty() transient
   task modelRejected when view.modelRejected key=view.modelRejected
     after(1, useDefaultModel)
   task sessionModel when view.model != "" key=view.model

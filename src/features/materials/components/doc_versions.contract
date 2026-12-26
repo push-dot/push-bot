@@ -34,7 +34,7 @@ component DocVersions
   props
     id: string
     open: action
-  resource list = docVersions(id) as shape DocVersionList
+  resource list = docVersions(id) as shape DocVersionList transient
   derive loaded = list.state != ""
   derive fault = failed(list) and not loaded
   action retry
@@ -70,7 +70,7 @@ component DocVersionCompare
     id: string
     versionId: string
     open: action
-  resource diff = docVersionDiff(id, versionId) as shape VersionDiffView
+  resource diff = docVersionDiff(id, versionId) as shape VersionDiffView transient
   derive loaded = diff.state != ""
   derive fault = failed(diff) and not loaded
   action retry

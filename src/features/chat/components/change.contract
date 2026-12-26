@@ -13,12 +13,12 @@ component ChangeSheet
   state text = ""
   state alertTitle = ""
   state alertBody = ""
-  resource c = chatChange(botId, step) as shape ChangeSheetView else empty()
+  resource c = chatChange(botId, step) as shape ChangeSheetView else empty() transient
   mutation added as shape Mentioned then afterAdd
   mutation attached as shape Uploaded then afterAttach
   mutation cancelledScan as shape Done
   state attaching = false
-  resource scan = scanProgress() when attaching as shape ScanProgress else empty()
+  resource scan = scanProgress() when attaching as shape ScanProgress else empty() transient
   derive canInsert = text.trim() != "" and not pending(added)
   action row(id: string, label: string)
     if step == "menu" and id == "file"

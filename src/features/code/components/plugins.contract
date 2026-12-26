@@ -15,9 +15,9 @@ component CodePlugins
   state disconnectError = ""
   state unavailable = false
   state installStep = false
-  resource plugins = codePlugins(termsAgreed) as shape CodePlugins else empty()
-  resource github = githubIntegration(termsAgreed) as shape GitHubStatus else empty()
-  resource repos = githubRepos() when github.connected and github.userAuthorized as shape GitHubRepos else empty()
+  resource plugins = codePlugins(termsAgreed) as shape CodePlugins else empty() transient
+  resource github = githubIntegration(termsAgreed) as shape GitHubStatus else empty() transient
+  resource repos = githubRepos() when github.connected and github.userAuthorized as shape GitHubRepos else empty() transient
   derive showInstall = not github.connected or installStep or (github.userAuthorized and current(repos) and not repos.connected)
   derive githubRow = ConnectionRow(key="github", testId="code-github", tile=serviceTile("github", dark), name="GitHub", description=t("connections.about.github"), line=(github.connected and not showInstall ? github.accountLogin : ""), lineId="account", label=(showInstall ? t("connections.pill.connect") : not github.userAuthorized ? t("github.authorize") : t("common.connected")), tone=(showInstall ? "plain" : not github.userAuthorized ? "accent" : "dim"), pillId=(showInstall ? "connect" : not github.userAuthorized ? "authorize" : "open"), busy=(showInstall ? pending(linked) : pending(authorized)))
   mutation linked as shape GitHubReply then afterLinked
