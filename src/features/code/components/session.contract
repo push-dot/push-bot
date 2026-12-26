@@ -460,15 +460,9 @@ component CodeSession
   action toOwnKey
     pickCost(sessionId, savedCompany)
   action changeKey
-    if payingCompany == ""
-      open(path("codeKeys"))
-    else
-      open(path("codeKey", payingCompany))
+    open(path("codeKeys"))
   action addKey
-    if cost == "OWN"
-      open(path("codeKeys"))
-    else
-      open(path("codeKey", cost))
+    open(path("codeKeys"))
   action agreeKey
     if payingCompany != ""
       open(path("codeKey", payingCompany) + "?from=session")

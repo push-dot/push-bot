@@ -55,7 +55,7 @@ test "the 마이 tab shows the account card, usage and subscription"
   expect text "my-theme" == "테⁠마시스템"
   expect text "my-notifications" == "알⁠림 설⁠정"
   expect text "my-language" == "언어"
-  expect layout "my-language" bottom <= layout "tabs" top
+  expect layout "my-language" top >= layout "my-theme" bottom
   expect text "my-support" == "고⁠객⁠센⁠터"
   expect text "my-privacy" == "개⁠인⁠정⁠보 처⁠리⁠방⁠침"
   expect text "my-paid" == "유⁠료 서⁠비⁠스 이⁠용⁠약⁠관"
@@ -3528,3 +3528,64 @@ test "licenses: the longest address stays inside the smallest screen at the larg
   scroll "terms-block-17"
   expect layout "terms-block-17" left >= layout "root" left
   expect layout "terms-block-17" right <= layout "root" right
+
+test "My has a Code section that opens the API key modal"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeKeys with {"shown": true, "available": true, "credits": "", "blocked": "", "rows": []}
+  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "planRequired": false, "items": []}
+  tap "tab-my"
+  clock data
+  clock settle
+  expect layout "my-code-keys" top >= layout "my-connections" bottom
+  expect layout "my-code-plugins" top >= layout "my-code-keys" bottom
+  expect layout "my-notifications" top >= layout "my-code-plugins" bottom
+  tap "my-code-keys"
+  clock settle
+  clock data
+  expect tree has "title-code-keys"
+  tap "code-keys-close"
+  clock settle
+  expect tree missing "title-code-keys"
+  expect tree has "my-code-keys"
+
+test "the plug-in modal opened from My closes back to My"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeKeys with {"shown": true, "available": true, "credits": "", "blocked": "", "rows": []}
+  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "planRequired": false, "items": []}
+  tap "tab-my"
+  clock data
+  clock settle
+  tap "my-code-plugins"
+  clock settle
+  clock data
+  expect text "code-plugins-title" == "플러그인 연결"
+  tap "code-plugins-close"
+  clock settle
+  expect tree missing "code-plugins-title"
+  expect tree has "my-code-plugins"
+
+test "My hides only the API key row while keys are off"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeKeys with {"shown": false, "available": false, "credits": "", "blocked": "", "rows": []}
+  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "planRequired": false, "items": []}
+  tap "tab-my"
+  clock data
+  clock settle
+  expect tree missing "my-code-keys"
+  expect tree has "my-code-plugins"
+
+test "My has no Code section while Code is off"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeKeys with {"shown": true, "available": true, "credits": "", "blocked": "", "rows": []}
+  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "planRequired": false, "items": []}
+  answer source codeFlag with {"known": true, "enabled": false}
+  tap "tab-my"
+  clock data
+  clock settle
+  expect tree has "my-connections"
+  expect tree missing "my-code-keys"
+  expect tree missing "my-code-plugins"

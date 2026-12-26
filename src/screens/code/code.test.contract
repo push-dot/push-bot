@@ -90,7 +90,7 @@ test "연결 opens the plugin list and install, enable, and disable post to code
   tap "connect-code"
   clock settle
   clock data
-  expect text "code-plugins-title" == "플러그인"
+  expect text "code-plugins-title" == "플러그인 연결"
   expect text "plugin-push-app-name" == "Push App"
   expect text "plugin-push-app-on" == "켜짐"
   expect tree missing "plugin-pstack-on"
@@ -3842,3 +3842,38 @@ test "a plugin description is whole and its picture sits by the name at the larg
   clock settle
   expect layout "plugin-push-app-description" height >= 250
   expect layout "plugin-push-app-tile-symbol" top <= layout "plugin-push-app-name" top + 4
+
+test "the plug-in list leads to the API key modal and reads the key state again"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeKeys with {"shown": true, "available": true, "credits": "", "blocked": "", "rows": []}
+  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "planRequired": false, "items": []}
+  tap "tab-code"
+  clock data
+  tap "connect-code"
+  clock settle
+  clock data
+  expect text "code-plugins-title" == "플러그인 연결"
+  expect text "code-api-key-connect" == "연결"
+  expect layout "code-api-key-row" top >= layout "code-github" top
+  tap "code-api-key-connect"
+  clock settle
+  clock data
+  expect tree has "title-code-keys"
+  answer source codeKeys with {"shown": true, "available": true, "credits": "", "blocked": "", "rows": [{"company": "OPENAI", "name": "OpenAI", "saved": true, "consentRequired": false, "consentCurrent": true, "last4": "0000", "note": "", "models": [], "defaultModel": ""}]}
+  tap "code-keys-close"
+  clock settle
+  clock data
+  expect text "code-api-key-open" == "연결됨"
+
+test "no API key row in the plug-in list while keys are off"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeKeys with {"shown": false, "available": false, "credits": "", "blocked": "", "rows": []}
+  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "planRequired": false, "items": []}
+  tap "tab-code"
+  clock data
+  tap "connect-code"
+  clock settle
+  clock data
+  expect tree missing "code-api-key-row"

@@ -9,6 +9,7 @@ use NoticeSheet from "./legal.contract"
 use MyMemories, MyMemoryTopics from "./memories.contract"
 use keepWords from "../../../shared/components/text.contract"
 use LegalLinks, legalUrl from "../../terms/index.contract"
+use CodeKeys from "../../../shared/components/code_keys.contract"
 
 shape MyHomeData
   name: string
@@ -33,6 +34,7 @@ component MyHome
     termsAgreed: option<string>
     active: bool
     theme: string
+    codeTab: bool
     siteActions: bool
     scope: string
     sessionChanged: action
@@ -43,7 +45,7 @@ component MyHome
     shown = true
   view
     if active or shown
-      MyHomeLive(termsAgreed=termsAgreed, active=active, theme=theme, siteActions=siteActions, scope=scope, sessionChanged=sessionChanged)
+      MyHomeLive(termsAgreed=termsAgreed, active=active, theme=theme, codeTab=codeTab, siteActions=siteActions, scope=scope, sessionChanged=sessionChanged)
     else
       column flex=1 min-height=0
 
@@ -52,6 +54,7 @@ component MyHomeLive
     termsAgreed: option<string>
     active: bool
     theme: string
+    codeTab: bool
     siteActions: bool
     scope: string
     sessionChanged: action
@@ -67,6 +70,7 @@ component MyHomeLive
   task releaseHiddenTerms when page.visibilityState == "hidden" and termsHeld
     after(1, releaseLateTerms)
   resource settings = meSettings() when active as shape MySettings else empty() transient
+  resource keys = codeKeys() when active as shape CodeKeys else empty() transient
   resource memories = meMemories() when active as shape MyMemories else empty() transient
   resource memoryTopics = meMemoryTopics() when active as shape MyMemoryTopics else empty() transient
   mutation saved as shape Reply refreshes home
@@ -209,6 +213,12 @@ component MyHomeLive
                 MyRow(label=t("my.memory.saved"), value="", href=path("memory"), first=false, bold=false, testId="my-memory-saved")
             if saveError != ""
               text keepWords(saveError) overflow-wrap="anywhere" color="push.red" class=c1 padding="8px 24px 0 24px" testId="my-save-error"
+            if codeTab
+              MyTitle(label=t("my.section.code"))
+              MyGroup()
+                if failed(keys) or not current(keys) or keys.shown
+                  MyRow(label=t("my.code.apiKey"), value="", href=path("codeKeys"), first=true, bold=false, testId="my-code-keys")
+                MyRow(label=t("my.code.plugins"), value="", href=path("codePlugins"), first=(current(keys) and not keys.shown), bold=false, testId="my-code-plugins")
             MyTitle(label=t("my.section.app"))
             MyGroup()
               MyRow(label=t("settings.notifications.title"), value="", href=path("notifications"), first=true, bold=false, testId="my-notifications")
