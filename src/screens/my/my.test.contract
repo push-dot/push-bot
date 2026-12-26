@@ -74,9 +74,16 @@ test "open source licenses are reachable from my and name the MPL and IJG crates
   clock settle
   clock data
   expect text "title-my-legal" == "오픈소스 라이선스"
-  expect text "terms-title" == "오⁠픈⁠소⁠스 라⁠이⁠선⁠스"
+  expect tree has "licenses-close"
+  expect tree missing "terms-title"
+  expect tree has "terms-effective"
+  expect layout "terms-effective" left == layout "root" left + 24
   expect text "terms-block-1" == "jpeg-encoder 0.7.1: This software is based in part on the work of the Independent JPEG Group."
   expect text "terms-block-2" == "cssparser 0.38.0, dtoa-short 0.3.5 (MPL-2.0): https://github.com/servo/rust-cssparser https://github.com/servo/rust-cssparser/tree/main/dtoa-short"
+  tap "licenses-close"
+  clock settle
+  expect tree missing "title-my-legal"
+  expect tree has "my-licenses"
 
 test "usage shows the percent, the bar and the per-Bot split"
   locale "ko-KR"
@@ -3510,3 +3517,14 @@ test "memory: switched on, My does not wait for what is saved"
   clock +300
   expect tree missing "home-loading"
   expect tree has "my-memory-saved"
+
+test "licenses: the longest address stays inside the smallest screen at the largest text"
+  size 320x568
+  locale "ko-KR"
+  prefer root-font-size "53"
+  at "/my/terms/openSourceLicenses"
+  clock settle
+  clock data
+  scroll "terms-block-17"
+  expect layout "terms-block-17" left >= layout "root" left
+  expect layout "terms-block-17" right <= layout "root" right
