@@ -86,7 +86,7 @@ component TermsStep
     else
       openURL(url)
   action agree
-    if requiredOk and legalOk
+    if requiredOk and legalOk and not pending(agreed)
       termsError = ""
       if early
         send agreed = agreeTermsEarly(legal.version, termsRetried)
@@ -188,8 +188,11 @@ component TermsStep
             if termsError != ""
               text keepWords(termsError) class=c1 color="push.red" role="alert" testId="terms-error"
           column flex-shrink=0 margin-top=(early ? "0" : "auto") padding=(early ? "14px 16px calc(var(--exact-safe-area-inset-bottom) + 16px)" : "14px 16px 6px")
-            button press=agree disabled=(not requiredOk or not legalOk or pending(agreed)) appearance="none" display="flex" align-items="center" justify-content="center" min-height=56 border-radius=28 background-color="push.ac" opacity=(requiredOk and legalOk ? 1 : 0.45) testId="terms-start"
-              text (early ? keepWords(t("my.termsUpdate")) : t("auth.terms.agree")) class=button color="push.onFill"
+            button press=agree disabled=(not requiredOk or not legalOk or pending(agreed)) appearance="none" display="flex" align-items="center" justify-content="center" min-height=56 border-radius=28 background-color="push.ac" opacity=(requiredOk and legalOk and not pending(agreed) ? 1 : 0.45) testId="terms-start"
+              row align-items="center" justify-content="center" gap=8
+                if pending(agreed)
+                  progress width=20 height=20 color="push.onFill" aria-label=t("auth.otp.sending") testId="terms-start-progress"
+                text keepWords((pending(agreed) ? t("common.sending") : (early ? t("my.termsUpdate") : t("auth.terms.agree")))) overflow-wrap="break-word" class=button color="push.onFill"
             if early and showPrevious
               text keepWords(t("terms.update.refusal", date=legal.dateText)) class=c1 color="push.t2" user-select="text" overflow-wrap="break-word" margin="12px 8px 0" testId="terms-refusal"
 
