@@ -3,6 +3,7 @@ use exact_data::modules::ModuleValue;
 use exact_runner::{Outcome, Store};
 use serde_json::{json, Value};
 
+use super::seat;
 use crate::app::diagnostics::{failure_code, note_sign_in};
 use crate::app::flow::{data_of, Flow, Got, Need, Next, Reply};
 use crate::app::App;
@@ -23,13 +24,18 @@ fn secret_text(app: &mut App, store: &Store) -> String {
 
 fn finish(app: &mut App, store: &mut Store, now: f64, got: Got, provider: Provider) -> Next {
     let value = data_of(got).map(|v| v.unwrap_or_default());
-    if let Ok(v) = &value {
+    let body = value.as_ref().ok().cloned();
+    if let Some(v) = &body {
         app.auth.profile_default_pending = v.get("created").and_then(Value::as_bool).unwrap_or(false);
         if let Some(id) = v.get("user").and_then(|u| u.get("id")).and_then(Value::as_str) {
             app.user_id = id.into();
         }
     }
     let saved = app.auth.save_sign_in(store, value, now);
+    match (&body, matches!(saved, Ok(Ok(())))) {
+        (Some(v), true) => seat::keep(&mut app.auth, v),
+        _ => app.auth.held = None,
+    }
     match saved {
         Ok(Ok(())) => signed_in(true, String::new()),
         _ => signed_in(false, login_failed_in(&app.language, provider)),

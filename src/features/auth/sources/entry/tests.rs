@@ -654,6 +654,9 @@ fn a_new_account_turns_its_profile_private_once_before_the_first_entry_read() {
     assert_eq!(world.paths().iter().filter(|p| *p == "PATCH /me/settings").count(), 1);
 }
 
+#[path = "carried_test.rs"]
+mod carried_answer;
+
 #[test]
 fn an_existing_account_never_touches_its_profile_visibility_on_sign_in() {
     let mut world = World::new(

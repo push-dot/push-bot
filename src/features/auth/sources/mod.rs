@@ -2,7 +2,9 @@ mod admitted;
 mod entry;
 mod legal;
 mod link_phone;
+mod phone_code;
 mod push_devices;
+mod seat;
 mod social;
 mod startup;
 
@@ -239,6 +241,7 @@ pub struct Auth {
     pub push: PushDevices,
     pub base: String,
     pub profile_default_pending: bool,
+    pub held: Option<seat::Held>,
     pub restored: Option<u64>,
     keys: Box<dyn FnMut(&Store) -> String + Send>,
 }
@@ -253,6 +256,7 @@ impl Auth {
             push: PushDevices::default(),
             base: base.into(),
             profile_default_pending: false,
+            held: None,
             restored: None,
             keys: Box::new(keys),
         }

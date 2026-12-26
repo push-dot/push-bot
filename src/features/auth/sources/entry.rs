@@ -2,8 +2,11 @@ use exact_runner::Store;
 use serde_json::{json, Value};
 
 use super::admitted::{self, drop_unauthorized, terms_version_of};
+use super::phone_code;
 use super::push_devices::Release;
+use super::seat;
 use super::Auth;
+
 use crate::app::diagnostics;
 use crate::app::flow::{data_of, Flow, Got, Need, Next, PhoneReply, Reply};
 use crate::app::App;
@@ -12,13 +15,15 @@ use crate::features::auth::constants::{KEPT_ON_REDEEM_FAILURE, PUSH_APP, SHARE_D
 use crate::features::auth::needs_terms;
 use crate::features::auth::{access_of, needs_consent, needs_contact, needs_phone, phone_verified, Access, AccessKind};
 use crate::features::auth::{invite_code_of, link_destination, link_path, Destination};
-use crate::features::auth::{map_phone_auth_error, phone_failure_line_in, PhoneAuthFailure};
+use crate::features::auth::{phone_failure_line_in, PhoneAuthFailure};
 use crate::features::auth::{status_of, BotAccessStatus};
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::ApiFailure;
 use crate::shared::api::session::session_of;
 use crate::shared::infra::constants::INVITE_SECRET;
 use crate::shared::infra::secret::{kept, Sessions};
+pub use phone_code::SendCode;
+pub(super) use phone_code::{ok_reply, phone_reply};
 
 #[derive(Debug, Default)]
 pub struct Entry {
@@ -71,25 +76,6 @@ pub fn enter_invite(auth: &mut Auth, store: &mut Store, text: &str) -> Option<St
 
 pub fn recheck(auth: &mut Auth) {
     auth.entry.sync(&auth.sessions).waiting_at = None;
-}
-
-pub(super) fn phone_reply(language: &str, failure: &ApiFailure) -> PhoneReply {
-    let mapped = map_phone_auth_error(failure);
-    PhoneReply {
-        ok: false,
-        kind: mapped.kind(),
-        message: phone_failure_line_in(language, mapped),
-        retry_after_sec: if let PhoneAuthFailure::Cooldown(wait) = mapped { wait } else { 0.0 },
-    }
-}
-
-pub(super) fn ok_reply(retry_after_sec: f64) -> PhoneReply {
-    PhoneReply {
-        ok: true,
-        kind: "ok",
-        message: String::new(),
-        retry_after_sec,
-    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -184,6 +170,9 @@ impl AccessFlow {
                 self.0 = AccessStep::Private;
                 return hide_new_profile();
             }
+            if auth.held.is_some() {
+                return self.read_state(auth, store, now);
+            }
             let entry = auth.entry.sync(&auth.sessions);
             let (admitted, waiting_at) = (entry.admitted, entry.waiting_at);
             if admitted {
@@ -212,8 +201,7 @@ impl AccessFlow {
             return Next::Need(crate::app::drafts::clear());
         }
         if step == AccessStep::Private {
-            self.0 = AccessStep::Entry;
-            return get_entry();
+            return self.read_state(auth, store, now);
         }
         if step == AccessStep::Entry {
             let mut answers = entry_answers(got).into_iter();
@@ -298,23 +286,23 @@ impl AccessFlow {
             AccessStep::Start | AccessStep::Private | AccessStep::Entry | AccessStep::ClearCache(_, _) => unreachable!(),
         }
     }
-}
 
-pub struct SendCode(pub String);
-
-impl Flow for SendCode {
-    fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
-        match got {
-            Got::Start => post_phone_send(&self.0),
-            got => Next::Done(Reply::Phone(match data_of(got) {
-                Ok(sent) => ok_reply(sent.and_then(|s| s.get("cooldownSeconds").and_then(Value::as_f64)).unwrap_or_default()),
-                Err(failure) if map_phone_auth_error(&failure) == PhoneAuthFailure::Taken => PhoneReply {
-                    kind: PhoneAuthFailure::Unknown.kind(),
-                    message: phone_failure_line_in(&app.language, PhoneAuthFailure::Unknown),
-                    ..phone_reply(&app.language, &failure)
-                },
-                Err(failure) => phone_reply(&app.language, &failure),
-            })),
+    fn read_state(&mut self, auth: &mut Auth, store: &mut Store, now: f64) -> Next {
+        let Some(held) = auth.held.take() else {
+            self.0 = AccessStep::Entry;
+            return get_entry();
+        };
+        let consents = json!({ "terms": held.terms.clone() });
+        {
+            let entry = auth.entry.sync(&auth.sessions);
+            entry.terms_valid = Some(!needs_terms(&consents));
+            entry.terms_version = terms_version_of(&consents);
+        }
+        match seat::decide(&held) {
+            seat::NextSeat::Terms => ask_terms(auth),
+            seat::NextSeat::Contact => Next::Done(Reply::Access(Ok(needs_contact()))),
+            seat::NextSeat::Waiting => finish(auth, now, access_of(BotAccessStatus::Waitlisted, false)),
+            seat::NextSeat::Read(access) => self.at_access(auth, store, now, &access),
         }
     }
 }
@@ -331,13 +319,18 @@ impl Flow for VerifyCode {
             return post_phone_verify(&self.phone, &self.code);
         }
         let value = data_of(got).map(|v| v.unwrap_or_default());
-        if let Ok(v) = &value {
+        let body = value.as_ref().ok().cloned();
+        if let Some(v) = &body {
             auth.profile_default_pending = v.get("created").and_then(Value::as_bool).unwrap_or(false);
             if let Some(id) = v.get("user").and_then(|u| u.get("id")).and_then(Value::as_str) {
                 app.user_id = id.into();
             }
         }
         let saved = auth.save_sign_in(store, value, now);
+        match (&body, matches!(saved, Ok(Ok(())))) {
+            (Some(v), true) => seat::keep(auth, v),
+            _ => auth.held = None,
+        }
         Next::Done(Reply::Phone(match saved {
             Ok(_) => ok_reply(0.0),
             Err(failure) => phone_reply(&app.language, &failure),
@@ -375,7 +368,11 @@ impl Flow for AgreeTerms {
         match got {
             Got::Start => put_terms(self.marketing, &self.version),
             got => match data_of(got) {
-                Ok(_) => {
+                Ok(value) => {
+                    match &value {
+                        Some(body) => seat::keep(&mut app.auth, body),
+                        None => app.auth.held = None,
+                    }
                     app.gate.clear_terms();
                     app.auth.entry.agree_to(&self.version);
                     Next::Done(Reply::Agreed {
@@ -492,6 +489,7 @@ fn forget(app: &mut App, store: &mut Store) {
     let auth = &mut app.auth;
     auth.push.forget(store);
     auth.profile_default_pending = false;
+    auth.held = None;
     let _ = store.forget(INVITE_SECRET);
     let _ = auth.sessions.clear(store);
 }
