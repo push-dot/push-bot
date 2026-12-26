@@ -444,3 +444,18 @@ test "a cancelled reading leaves no chip and no message"
   expect tree missing "chat-staged"
   expect tree missing "chat-action-error"
   expect closed "chat-attach-alert-b1"
+
+test "an attach that fails with no answer turns the + on again"
+  locale "ko-KR"
+  answer source chatAttach with {"ok": false, "id": "", "name": "resume.pdf", "errorTitle": "", "errorBody": "", "notice": ""}
+  fail source chatAttach
+  at "/bots/b1"
+  clock data
+  tap "composer-attach"
+  clock settle
+  tap "chat-attach-notice-ok"
+  clock settle
+  pick "chat-attach-input" "fixtures/resume.pdf"
+  clock data
+  clock settle
+  expect enabled "composer-attach"

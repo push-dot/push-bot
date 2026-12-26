@@ -67,6 +67,10 @@ component AttachProgress
           showModal(`chat-attach-alert-${botId}`)
       case none
         alertBody = alertBody
+  task attachFailed when failed(attached)
+    after(1, giveUp)
+  action giveUp
+    ended()
   action cancel
     send cancelled = cancelScan(scan.id)
   view
