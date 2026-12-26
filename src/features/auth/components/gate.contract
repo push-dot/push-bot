@@ -98,7 +98,12 @@ component SignedOutScreen
   derive contact = step == "contact"
   state reading = false
   state stuck = false
-  resource legal = legalDocuments(language) when (page == "phone" or contact) as shape LegalDocuments else empty() transient
+  state warmLegal = false
+  task armLegal when page == "start" and step != "terms" and not contact and not warmLegal
+    after(1, markWarmLegal)
+  action markWarmLegal
+    warmLegal = true
+  resource legal = legalDocuments(language) when (warmLegal or page == "phone" or contact) as shape LegalDocuments else empty() transient
   action openNotice
     let url = legalUrl(legal, current(legal) and not failed(legal), "privacyConsent")
     if url == ""

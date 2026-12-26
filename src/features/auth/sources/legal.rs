@@ -85,6 +85,11 @@ fn parse(value: &Value, language: &str) -> Option<shapes::LegalDocuments> {
 
 const FRESH_MS: f64 = 10.0 * 60.0 * 1000.0;
 
+pub(super) fn forget_legal(app: &mut App) -> bool {
+    app.auth.legal = None;
+    true
+}
+
 fn kept_legal(app: &App) -> Option<shapes::LegalDocuments> {
     parse(&app.auth.legal.as_ref()?.0, "ko")
 }
@@ -212,6 +217,21 @@ mod tests {
         let mut value = legal();
         value["previous"]["privacyPolicyUrl"] = json!("https://push.devcyjoon.tech.evil.example/privacy/1.3");
         assert!(parse(&value, "ko").is_none());
+    }
+
+    #[test]
+    fn a_fresh_legal_answer_is_reused_and_an_old_one_is_read_again() {
+        let mut world = World::new(&signed_in(), |request: &Request| {
+            assert_eq!(request.url, format!("{BASE}/legal"));
+            Some(reply(200, json!({ "data": legal() })))
+        });
+        assert!(matches!(world.run(Legal { language: "ko".into() }), Reply::Answer(Ok(_))));
+        assert_eq!(world.calls.len(), 1);
+        assert!(matches!(world.run(Legal { language: "ko".into() }), Reply::Answer(Ok(_))));
+        assert_eq!(world.calls.len(), 1);
+        world.app.auth.legal.as_mut().unwrap().1 = Some(world.now - FRESH_MS - 1.0);
+        assert!(matches!(world.run(Legal { language: "ko".into() }), Reply::Answer(Ok(_))));
+        assert_eq!(world.calls.len(), 2);
     }
 
     #[test]
@@ -362,17 +382,37 @@ mod tests {
 }
 
 impl Flow for Legal {
-    fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
+    fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Next {
+        let language = if self.language.is_empty() {
+            app.language.clone()
+        } else {
+            self.language.clone()
+        };
         match got {
-            Got::Start => get_legal(),
+            Got::Start => {
+                if app.auth.legal.is_none() {
+                    app.auth.legal = kept(store, LEGAL_SECRET)
+                        .and_then(|text| serde_json::from_str(&text).ok())
+                        .map(|value| (value, None));
+                }
+                let fresh = app.auth.legal.as_ref().and_then(|(_, at)| *at).is_some_and(|at| now - at < FRESH_MS);
+                if fresh {
+                    if let Some(legal) = app.auth.legal.as_ref().and_then(|(value, _)| parse(value, &language)) {
+                        return Next::Done(Reply::Answer(Ok(legal.to_value())));
+                    }
+                }
+                get_legal()
+            }
             got => {
-                let language = if self.language.is_empty() {
-                    app.language.clone()
-                } else {
-                    self.language.clone()
-                };
                 let result = match data_of(got) {
-                    Ok(Some(value)) => parse(&value, &language).map(|legal| legal.to_value()).ok_or_else(|| malformed_failure(200)),
+                    Ok(Some(value)) => {
+                        let parsed = parse(&value, &language);
+                        if parsed.is_some() {
+                            let _ = store.set(LEGAL_SECRET, &value.to_string());
+                            app.auth.legal = Some((value, Some(now)));
+                        }
+                        parsed.map(|legal| legal.to_value()).ok_or_else(|| malformed_failure(200))
+                    }
                     Ok(None) => Err(malformed_failure(200)),
                     Err(failure) => Err(failure),
                 };

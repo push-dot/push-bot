@@ -360,7 +360,7 @@ impl Flow for AgreeTerms {
                         retry: false,
                     })
                 }
-                Err(failure) if refused_version(&failure) && !self.retried => Next::Done(Reply::Agreed {
+                Err(failure) if refused_version(&failure) && !self.retried && super::legal::forget_legal(app) => Next::Done(Reply::Agreed {
                     ok: false,
                     message: String::new(),
                     retry: true,
