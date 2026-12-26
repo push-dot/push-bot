@@ -1,3 +1,4 @@
+use crate::shared::utils::sensitive::removed_reason;
 use serde_json::Value;
 
 use crate::app::flow::Got;
@@ -83,7 +84,7 @@ pub fn material(v: &Value) -> Option<Material> {
             origin: origin(&v["origin"]),
             created_by: bot_ref(&v["createdBy"]),
             updated_at: text(v, "updatedAt"),
-            original_removed_reason: opt_text(v, "originalRemovedReason"),
+            original_removed_reason: removed_reason(v),
         },
         "document" => Material::Document {
             id,

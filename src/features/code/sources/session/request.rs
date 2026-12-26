@@ -4,6 +4,7 @@ use crate::features::code::sources::session::view::Slot;
 use crate::shapes;
 use crate::shared::api::errors::{failure_text, ApiFailure};
 use crate::shared::utils::catalog::catalog_text;
+use crate::shared::utils::sensitive::kinds_text;
 use serde_json::{json, Value as Json};
 
 const TITLE_CHARS: usize = 40;
@@ -125,8 +126,8 @@ pub(super) fn attachment_shape_in(language: &str, attachment: &AttachmentWire) -
         format: attachment.kind.to_ascii_lowercase(),
         size: size_label(attachment.size_bytes),
         notice: match attachment.original_removed_reason.as_deref() {
-            Some("RESIDENT_NUMBER") => catalog_text(language, "upload.originalRemoved", &[]),
-            _ => String::new(),
+            Some(reason) => kinds_text(language, "upload.originalRemoved", &[reason]),
+            None => String::new(),
         },
     }
 }

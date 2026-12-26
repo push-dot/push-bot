@@ -2,6 +2,7 @@ mod scan;
 
 pub use scan::*;
 
+use crate::shared::utils::sensitive::{kinds_text, removed_reason};
 use exact_runner::{Outcome, Request, Store, Value};
 use serde_json::json;
 
@@ -474,12 +475,10 @@ impl Upload {
         } else {
             self.picked.name.clone()
         };
-        let removed = made.and_then(|value| value.get("originalRemovedReason")).and_then(serde_json::Value::as_str);
-        let notice = if removed == Some("RESIDENT_NUMBER") {
-            catalog_text(language, "files.scan.masked", &[])
-        } else {
-            String::new()
-        };
+        let notice = made
+            .and_then(removed_reason)
+            .map(|reason| kinds_text(language, "files.scan.masked", &[&reason]))
+            .unwrap_or_default();
         DoneUpload {
             ok: true,
             id,

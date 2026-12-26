@@ -8,6 +8,7 @@ use crate::features::files::{device_upload_need, unreadable_sentence, upload_fai
 use crate::shared::api::errors::ApiFailure;
 use crate::shared::infra::language::app_language;
 use crate::shared::utils::catalog::catalog_text;
+use crate::shared::utils::sensitive::{kinds_text, removed_reason};
 use exact_runner::{Request, Store};
 use serde_json::{json, Value as Json};
 
@@ -33,8 +34,8 @@ pub(super) fn upload_code(f: &ApiFailure) -> &'static str {
 }
 
 pub(super) fn accept_upload(app: &mut App, bot: &str, local: &str, made: &Option<Json>) -> (String, Option<ScannedUpload>) {
-    if made.as_ref().and_then(|m| m.get("originalRemovedReason")).and_then(Json::as_str) == Some("RESIDENT_NUMBER") {
-        let text = catalog_text(app_language(app), "files.scan.masked", &[]);
+    if let Some(reason) = made.as_ref().and_then(removed_reason) {
+        let text = kinds_text(app_language(app), "files.scan.masked", &[&reason]);
         app.chat().sessions.note(bot, text);
     }
     let id = made.as_ref().and_then(|m| m.get("id")).and_then(Json::as_str).unwrap_or_default().to_string();

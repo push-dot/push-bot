@@ -1,3 +1,4 @@
+use crate::shared::utils::sensitive::found_text;
 use exact_runner::Store;
 use serde_json::json;
 
@@ -13,7 +14,7 @@ use crate::features::files::{
 };
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::ApiFailure;
-use crate::shared::infra::language::app_text;
+use crate::shared::infra::language::{app_language, app_text};
 use crate::shared::utils::sensitive::{mask, pieces_with_numbers, TextPiece};
 
 mod body;
@@ -161,7 +162,7 @@ impl Upload {
         };
         let masked = mask(&checked, now);
         if masked.found() {
-            self.notice = app_text(app, "files.scan.masked", &[]);
+            self.notice = found_text(app_language(app), "files.scan.masked", &masked.kinds);
         }
         if scan || masked.found() || self.attachments {
             let text = if masked.found() { masked.text } else { words };
@@ -339,7 +340,9 @@ impl Upload {
                     request["firstFrame"] = json!(true);
                 } else {
                     request["cover"] = json!(indexes);
-                    self.notice = app_text(app, "code.upload.photoMasked", &[]);
+                    let words: Vec<&str> = pieces.iter().map(|piece| piece.text.as_str()).collect();
+                    let kinds = mask(&words.join("\n"), now).kinds;
+                    self.notice = found_text(app_language(app), "code.upload.photoMasked", &kinds);
                 }
                 Next::Need(native_op(request))
             }
@@ -401,7 +404,7 @@ impl Upload {
                 }
                 let (name, mime) = (self.name.clone(), self.mime.clone());
                 if masked.found() {
-                    self.notice = app_text(app, "files.scan.masked", &[]);
+                    self.notice = found_text(app_language(app), "files.scan.masked", &masked.kinds);
                     self.send(app, now, &name, &mime, masked.text.as_bytes())
                 } else {
                     self.send(app, now, &name, &mime, &bytes)

@@ -1,5 +1,6 @@
 mod fold;
 mod link;
+mod notice;
 mod numbers;
 mod pieces;
 mod stays;
@@ -7,6 +8,7 @@ mod stays;
 mod tests;
 mod words;
 
+pub use notice::{found_text, kinds_text, removed_reason};
 pub use pieces::{pieces_with_numbers, TextPiece};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]

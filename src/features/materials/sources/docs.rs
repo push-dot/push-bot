@@ -371,7 +371,7 @@ pub fn paper(kind: &str, id: &str) -> Steps {
         let notice = match &head {
             Ok(Some(h)) => removed_original_notice(
                 app_language(app),
-                opt_text(h, "originalRemovedReason"),
+                crate::shared::utils::sensitive::removed_reason(h).as_deref(),
                 &mime_type,
                 opt_text(h, "fileName").unwrap_or_default(),
             ),

@@ -771,3 +771,21 @@ fn code_shows_the_servers_sentence_for_a_reason_and_its_own_words_without_one() 
     assert_eq!(body(json!({ "reason": "TOO_LONG" })), "글자가 너무 많아요.");
     assert_eq!(body(json!({})), "글자를 선택할 수 있는 PDF나 텍스트 파일로 올려 주세요.");
 }
+
+#[test]
+fn a_text_file_with_one_kind_of_number_names_it_and_with_two_does_not() {
+    for (text, expected) in [
+        ("여권번호 M12345678", "여권번호를 가리고 글자만 저장했어요."),
+        (
+            "여권번호 M12345678 주민번호 900101-1234567",
+            "주민등록번호 같은 민감한 번호를 가리고 글자만 저장했어요.",
+        ),
+    ] {
+        let mut app = app();
+        let mut store = store(&[]);
+        let mut upload = Upload::new("app:/tmp/picked/1.txt", "a.txt", "text/plain", 2.0, "B".into());
+        let _ = upload.step(&mut app, &mut store, NOW, Got::Start);
+        let _ = upload.step(&mut app, &mut store, NOW, storage(text.as_bytes()));
+        assert_eq!(notice_of(&mut upload), expected, "{text}");
+    }
+}
