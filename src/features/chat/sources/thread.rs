@@ -7,7 +7,7 @@ use crate::app::flow::{data_of, Got, Need, Next, Reply};
 use crate::app::App;
 use crate::features::a2ui::{answer_body, approval_path};
 use crate::features::chat::api::transcript;
-use crate::features::chat::api::{bot_path, code_sessions_need, envelope, post_approval, reply_error, stream_request, transcript_need, with_status};
+use crate::features::chat::api::{bot_path, code_sessions_need, envelope, post_approval, stream_request, transcript_need, with_status};
 use crate::features::chat::constants::{NEEDS_PERSON, STREAM_SILENT_MS, UNREADABLE_SOURCE, UPLOAD_NO_BODY, UPLOAD_PAGE_LIMIT, UPLOAD_TOO_LONG};
 use crate::features::chat::{parse_data, ChatAction, ChatItem, CloseReason, Link, ServerError, UPLOAD_FAILED, UPLOAD_QUOTA, UPLOAD_REJECTED, UPLOAD_TOO_LARGE};
 use crate::features::files::{device_upload_need, upload_failure_kind, Picked, Read, ScanReader, ScannedUpload, UploadFailure};
@@ -15,6 +15,8 @@ use crate::shapes::ContractValue;
 use crate::shared::api::errors::ApiFailure;
 use crate::shared::infra::language::app_language;
 use crate::shared::utils::catalog::catalog_text;
+mod outcome;
+use outcome::{close_of, idempotency_conflict, outcome_diag};
 mod resend;
 pub use resend::{Resend, RetryAnswer};
 mod controls;
@@ -23,8 +25,6 @@ mod paging;
 pub use paging::{PageBack, Paged};
 
 const HTTP_ACCEPTED: u16 = 202;
-const HTTP_NO_CONTENT: u16 = 204;
-const HTTP_UNAUTHORIZED: u16 = 401;
 const HTTP_NOT_FOUND: u16 = 404;
 
 fn answer(v: impl ContractValue) -> Reply {
@@ -54,56 +54,6 @@ fn view_of(app: &mut App, bot: &str, now: f64, stop_error: &str) -> Reply {
     answer(view)
 }
 
-pub fn close_of(outcome: &Outcome) -> CloseReason {
-    match outcome {
-        Outcome::Response(r) if r.status == HTTP_NO_CONTENT => CloseReason::Idle,
-        Outcome::Response(r) if r.status == HTTP_UNAUTHORIZED => CloseReason::Unauthorized,
-        Outcome::Response(r) => CloseReason::Rejected(reply_error(r).unwrap_or(ServerError {
-            code: format!("HTTP_{}", r.status),
-            message: String::new(),
-            user_message: String::new(),
-            details: None,
-        })),
-        Outcome::Failed {
-            kind: exact_runner::FailureKind::Refused,
-            message,
-        } => CloseReason::Rejected(ServerError {
-            code: "REFUSED".into(),
-            message: message.clone(),
-            user_message: String::new(),
-            details: None,
-        }),
-        _ => CloseReason::Ended,
-    }
-}
-
-fn failure_kind(kind: exact_runner::FailureKind) -> &'static str {
-    match kind {
-        exact_runner::FailureKind::Network => "network",
-        exact_runner::FailureKind::Refused => "refused",
-        exact_runner::FailureKind::Unsupported => "unsupported",
-        exact_runner::FailureKind::Aborted => "aborted",
-        exact_runner::FailureKind::Timeout => "timeout",
-        exact_runner::FailureKind::NotFound => "not_found",
-    }
-}
-
-fn outcome_diag(outcome: &Outcome) -> (Option<u16>, Option<String>) {
-    match outcome {
-        Outcome::Response(response) => (Some(response.status), None),
-        Outcome::Failed { kind, .. } => (None, Some(failure_kind(*kind).into())),
-        _ => (None, None),
-    }
-}
-
-fn idempotency_conflict(outcome: &Outcome) -> bool {
-    matches!(
-        outcome,
-        Outcome::Response(response)
-            if response.status == 409
-                && reply_error(response).is_some_and(|error| error.code == "IDEMPOTENCY_CONFLICT")
-    )
-}
 fn action_of(message: &Message) -> Option<ChatAction> {
     if message.head.is_some() {
         return None;
