@@ -450,7 +450,7 @@ test "a table in the legal text is drawn as a table"
   expect tree has "terms-table-9"
   expect text "terms-row-9-0" == "상호"
 
-test "signing in opens the tabs while the purchase recovery's verify is still out"
+test "after a failed purchase and signing out, signing in again opens the tabs"
   locale "ko-KR"
   answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "FREE", "usage": "", "toneKey": "as_is", "toneOptions": [], "accessKey": "AUTO", "accessOptions": [], "memories": ""}
   answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [], "marketing": false, "conversationMemory": false, "memoryCoversSaved": false, "memoryConsentVersion": "", "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": []}
@@ -492,7 +492,6 @@ test "signing in opens the tabs while the purchase recovery's verify is still ou
   clock data
   clock settle
   expect tree has "title-signed-out"
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing/iap/verify" method POST with 200 {"data": {"plan": "ULTRA", "periodEndsAt": "2027-01-03T00:00:00Z"}} after 30000
   tap "start-phone"
   type "phone-input" "01012345678"
   tap "send-code"
@@ -676,6 +675,248 @@ test "a review demo number and code pass the phone step after Apple sign-in and 
   clock data
   expect tree has "bots-list"
   expect tree missing "title-otp"
+
+test "a google sign-in asks for the phone first and the terms after it" on web, ios
+  answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false}
+  answer source signInWith with {"ok": true, "message": ""}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/contact/phone" method POST with 200 {"data": {"phone": "+821012345678"}}
+  tap "start-google"
+  answer source access with {"kind": "signedOut", "step": "contact", "inviteFailed": false}
+  clock data
+  expect sent signInWith.0 == "google"
+  expect tree has "title-phone"
+  expect tree has "phone-privacy"
+  expect tree missing "title-terms"
+  type "phone-input" "01012345678"
+  tap "send-code"
+  clock data
+  type "otp-input" "123456"
+  tap "otp-confirm"
+  answer source access with {"kind": "signedOut", "step": "terms", "inviteFailed": false}
+  clock data
+  expect tree has "title-terms"
+
+test "a google sign-in with a verified phone asks only for the terms" on web, ios
+  answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false}
+  answer source signInWith with {"ok": true, "message": ""}
+  tap "start-google"
+  answer source access with {"kind": "signedOut", "step": "terms", "inviteFailed": false}
+  clock data
+  expect tree has "title-terms"
+  expect tree missing "title-phone"
+
+test "a google sign-in with agreed terms asks only for the phone" on web, ios
+  answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false}
+  answer source signInWith with {"ok": true, "message": ""}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/contact/phone" method POST with 200 {"data": {"phone": "+821012345678"}}
+  tap "start-google"
+  answer source access with {"kind": "signedOut", "step": "contact", "inviteFailed": false}
+  clock data
+  type "phone-input" "01012345678"
+  tap "send-code"
+  clock data
+  type "otp-input" "123456"
+  tap "otp-confirm"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  clock data
+  expect tree has "bots-list"
+  expect tree missing "title-terms"
+
+test "a apple sign-in asks for the phone first and the terms after it" on web, ios
+  answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false}
+  answer source signInWith with {"ok": true, "message": ""}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/contact/phone" method POST with 200 {"data": {"phone": "+821012345678"}}
+  tap "start-apple"
+  answer source access with {"kind": "signedOut", "step": "contact", "inviteFailed": false}
+  clock data
+  expect sent signInWith.0 == "apple"
+  expect tree has "title-phone"
+  expect tree has "phone-privacy"
+  expect tree missing "title-terms"
+  type "phone-input" "01012345678"
+  tap "send-code"
+  clock data
+  type "otp-input" "123456"
+  tap "otp-confirm"
+  answer source access with {"kind": "signedOut", "step": "terms", "inviteFailed": false}
+  clock data
+  expect tree has "title-terms"
+
+test "a apple sign-in with a verified phone asks only for the terms" on web, ios
+  answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false}
+  answer source signInWith with {"ok": true, "message": ""}
+  tap "start-apple"
+  answer source access with {"kind": "signedOut", "step": "terms", "inviteFailed": false}
+  clock data
+  expect tree has "title-terms"
+  expect tree missing "title-phone"
+
+test "a apple sign-in with agreed terms asks only for the phone" on web, ios
+  answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false}
+  answer source signInWith with {"ok": true, "message": ""}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/contact/phone" method POST with 200 {"data": {"phone": "+821012345678"}}
+  tap "start-apple"
+  answer source access with {"kind": "signedOut", "step": "contact", "inviteFailed": false}
+  clock data
+  type "phone-input" "01012345678"
+  tap "send-code"
+  clock data
+  type "otp-input" "123456"
+  tap "otp-confirm"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  clock data
+  expect tree has "bots-list"
+  expect tree missing "title-terms"
+
+test "a github sign-in asks for the phone first and the terms after it" on web, ios
+  answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false}
+  answer source signInWith with {"ok": true, "message": ""}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/contact/phone" method POST with 200 {"data": {"phone": "+821012345678"}}
+  tap "start-github"
+  answer source access with {"kind": "signedOut", "step": "contact", "inviteFailed": false}
+  clock data
+  expect sent signInWith.0 == "github"
+  expect tree has "title-phone"
+  expect tree has "phone-privacy"
+  expect tree missing "title-terms"
+  type "phone-input" "01012345678"
+  tap "send-code"
+  clock data
+  type "otp-input" "123456"
+  tap "otp-confirm"
+  answer source access with {"kind": "signedOut", "step": "terms", "inviteFailed": false}
+  clock data
+  expect tree has "title-terms"
+
+test "a github sign-in with a verified phone asks only for the terms" on web, ios
+  answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false}
+  answer source signInWith with {"ok": true, "message": ""}
+  tap "start-github"
+  answer source access with {"kind": "signedOut", "step": "terms", "inviteFailed": false}
+  clock data
+  expect tree has "title-terms"
+  expect tree missing "title-phone"
+
+test "a github sign-in with agreed terms asks only for the phone" on web, ios
+  answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false}
+  answer source signInWith with {"ok": true, "message": ""}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/contact/phone" method POST with 200 {"data": {"phone": "+821012345678"}}
+  tap "start-github"
+  answer source access with {"kind": "signedOut", "step": "contact", "inviteFailed": false}
+  clock data
+  type "phone-input" "01012345678"
+  tap "send-code"
+  clock data
+  type "otp-input" "123456"
+  tap "otp-confirm"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  clock data
+  expect tree has "bots-list"
+  expect tree missing "title-terms"
+
+test "a new start with the phone verified goes on at the terms"
+  secret "session" "{\"accessToken\":\"a\",\"refreshToken\":\"r\",\"accessExpiresAt\":9000000000000}"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method GET with 200 {"data": {"updatedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/bot-access" method GET with 200 {"data": {"status": "NONE", "source": null, "invitesLeft": 0, "phoneVerified": true, "joinedAt": null, "admittedAt": null}}
+  clock data
+  clock settle
+  expect tree has "title-terms"
+
+test "a new start before the phone is verified asks for it again"
+  secret "session" "{\"accessToken\":\"a\",\"refreshToken\":\"r\",\"accessExpiresAt\":9000000000000}"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method GET with 200 {"data": {"updatedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/bot-access" method GET with 200 {"data": {"status": "NONE", "source": null, "invitesLeft": 0, "phoneVerified": false, "joinedAt": null, "admittedAt": null}}
+  clock data
+  clock settle
+  expect tree has "title-phone"
+
+test "a phone link refused for the terms shows the line and reads the access again" on web, ios
+  answer source access with {"kind": "signedOut", "step": "contact", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/contact/phone" method POST with 403 {"error": {"code": "TERMS_REQUIRED", "message": "x"}}
+  type "phone-input" "01012345678"
+  tap "send-code"
+  clock data
+  type "otp-input" "123456"
+  tap "otp-confirm"
+  clock data
+  expect tree has "otp-error"
+  clock settle
+  tap "otp-recheck"
+  answer source access with {"kind": "signedOut", "step": "terms", "inviteFailed": false}
+  clock data
+  expect tree has "title-terms"
+
+test "the data notice on the phone page only informs and keeps the typed number"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/legal" method GET with 500 {"error": {"code": "DOWN", "message": "down"}}
+  tap "start-phone"
+  type "phone-input" "01012345678"
+  clock data
+  tap "phone-privacy"
+  clock data
+  expect tree has "terms-document"
+  expect tree missing "terms-agree"
+  clock settle
+  tap "terms-close"
+  clock settle
+  expect text "phone-input" == "010-1234-5678"
+
+test "a number of another account is told only after the right code, and another number still works" on web, ios
+  size 320x568
+  locale "ko-KR"
+  answer source access with {"kind": "signedOut", "step": "contact", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/contact/phone" method POST with 400 {"error": {"code": "PHONE_CODE_INVALID", "message": "bad"}}
+  type "phone-input" "01012345678"
+  tap "send-code"
+  clock data
+  expect tree missing "otp-error"
+  type "otp-input" "000000"
+  tap "otp-confirm"
+  clock data
+  expect text "otp-error" == "인⁠증⁠번⁠호⁠가 맞⁠지 않⁠아⁠요⁠. 다⁠시 확⁠인⁠해 주⁠세⁠요⁠."
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/contact/phone" method POST with 409 {"error": {"code": "PHONE_TAKEN", "message": "taken", "details": {"conflict": "PHONE"}}}
+  clock settle
+  type "otp-input" "123456"
+  tap "otp-confirm"
+  clock data
+  expect text "otp-error" == "이⁠미 가⁠입⁠한 번⁠호⁠예⁠요⁠. 전⁠에 가⁠입⁠한 방⁠법⁠으⁠로 로⁠그⁠인⁠하⁠거⁠나 다⁠른 번⁠호⁠를 입⁠력⁠해 주⁠세⁠요⁠."
+  expect layout "otp-error" right <= layout "root" right
+  clock settle
+  tap "otp-back"
+  type "phone-input" "01099998888"
+  clock +61000
+  tap "send-code"
+  clock data
+  expect tree has "title-otp"
+  expect tree missing "otp-error"
+  tap "otp-back"
+  tap "phone-back"
+  answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false}
+  clock data
+  expect tree has "title-signed-out"
+
+test "the sentence for a number of another account is shown whole in English on a narrow screen" on web, ios
+  size 320x568
+  locale "en-US"
+  answer source access with {"kind": "signedOut", "step": "contact", "inviteFailed": false}
+  answer source linkPhone with {"ok": false, "kind": "taken", "message": "This number already has an account. Sign in the way you signed up before, or enter another number.", "retryAfterSec": 0}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}}
+  type "phone-input" "01012345678"
+  tap "send-code"
+  clock data
+  type "otp-input" "123456"
+  tap "otp-confirm"
+  clock data
+  clock settle
+  expect text "otp-error" == "This number already has an account. Sign in the way you signed up before, or enter another number."
+  expect layout "otp-error" right <= layout "root" right
 
 test "the phone step explains identity and duplicate-signup checks" on web, ios
   answer source access with {"kind": "signedOut", "step": "contact", "inviteFailed": false}

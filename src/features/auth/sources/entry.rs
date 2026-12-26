@@ -71,7 +71,7 @@ pub fn recheck(auth: &mut Auth) {
     auth.entry.sync(&auth.sessions).waiting_at = None;
 }
 
-fn phone_reply(language: &str, failure: &ApiFailure) -> PhoneReply {
+pub(super) fn phone_reply(language: &str, failure: &ApiFailure) -> PhoneReply {
     let mapped = map_phone_auth_error(failure);
     PhoneReply {
         ok: false,
@@ -81,7 +81,7 @@ fn phone_reply(language: &str, failure: &ApiFailure) -> PhoneReply {
     }
 }
 
-fn ok_reply(retry_after_sec: f64) -> PhoneReply {
+pub(super) fn ok_reply(retry_after_sec: f64) -> PhoneReply {
     PhoneReply {
         ok: true,
         kind: "ok",
@@ -251,10 +251,16 @@ impl Flow for AccessFlow {
                 }
                 None => {}
             }
+            let seat = answers.next();
             if !terms_ok {
-                return ask_terms(auth);
+                return match seat {
+                    Some(Ok(Some(value))) if status_of(&value) != BotAccessStatus::Admitted && !phone_verified(&value) => {
+                        Next::Done(Reply::Access(Ok(needs_contact())))
+                    }
+                    _ => ask_terms(auth),
+                };
             }
-            let access = match answers.next() {
+            let access = match seat {
                 Some(Ok(value)) => value.unwrap_or_default(),
                 Some(Err(failure)) => {
                     if let Some(next) = signed_out_on_unauthorized(&failure) {
@@ -306,6 +312,11 @@ impl Flow for SendCode {
             Got::Start => post_phone_send(&self.0),
             got => Next::Done(Reply::Phone(match data_of(got) {
                 Ok(sent) => ok_reply(sent.and_then(|s| s.get("cooldownSeconds").and_then(Value::as_f64)).unwrap_or_default()),
+                Err(failure) if map_phone_auth_error(&failure) == PhoneAuthFailure::Taken => PhoneReply {
+                    kind: PhoneAuthFailure::Unknown.kind(),
+                    message: phone_failure_line_in(&app.language, PhoneAuthFailure::Unknown),
+                    ..phone_reply(&app.language, &failure)
+                },
                 Err(failure) => phone_reply(&app.language, &failure),
             })),
         }
@@ -335,23 +346,6 @@ impl Flow for VerifyCode {
             Ok(_) => ok_reply(0.0),
             Err(failure) => phone_reply(&app.language, &failure),
         }))
-    }
-}
-
-pub struct LinkPhone {
-    pub phone: String,
-    pub code: String,
-}
-
-impl Flow for LinkPhone {
-    fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
-        match got {
-            Got::Start => post_contact_phone(&self.phone, &self.code),
-            got => Next::Done(Reply::Phone(match data_of(got) {
-                Ok(_) => ok_reply(0.0),
-                Err(failure) => phone_reply(&app.language, &failure),
-            })),
-        }
     }
 }
 
@@ -498,6 +492,7 @@ fn forget(app: &mut App, store: &mut Store) {
     app.user_id.clear();
     app.startup.wipe();
     app.crash.clear();
+    app.library.kept_home.clear();
     let auth = &mut app.auth;
     auth.push.forget(store);
     auth.profile_default_pending = false;

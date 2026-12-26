@@ -3,6 +3,7 @@ pub mod crash;
 pub mod diagnostics;
 pub mod drafts;
 pub mod flow;
+pub mod keeping;
 #[cfg(test)]
 pub mod kit;
 pub mod library;
@@ -21,6 +22,8 @@ mod stream_tests;
 pub mod task;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod transfer_tests;
 #[cfg(test)]
 pub mod world;
 

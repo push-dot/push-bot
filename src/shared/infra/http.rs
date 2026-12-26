@@ -1,10 +1,10 @@
 use exact_data::crypto::{digest, format_uuid, Sha};
-use exact_runner::{FailureKind, Outcome, Request, Response, Store};
+use exact_runner::{FailureKind, Outcome, Request, Response, Store, MAX_BODY_TO_BYTES};
 use serde_json::Value;
 
 use super::constants::{
     ACCEPT_HEADER, ACCEPT_LANGUAGE_HEADER, API_PATH, AUTHORIZATION_HEADER, CLIENT_APP, CLIENT_APP_HEADER, CLIENT_VERSION_HEADER, CONTENT_TYPE_HEADER,
-    IDEMPOTENCY_KEY_HEADER, JSON_TYPE, NETWORK_ERROR_MESSAGE, SESSION_SECRET, STREAM_SUFFIX,
+    IDEMPOTENCY_KEY_HEADER, JSON_TYPE, NETWORK_ERROR_MESSAGE, READ_TIMEOUT_MS, SESSION_SECRET, SLOW_READ_TIMEOUT_MS, STREAM_SUFFIX, TRANSFER_REPLY_MAX_BYTES,
 };
 use super::envelope::unwrap;
 use crate::shared::api::errors::{aborted_failure, failure_from, malformed_failure, network_failure, user_message_of, ApiFailure};
@@ -48,6 +48,7 @@ pub struct Options {
     pub body_from: Option<String>,
     pub body_to: Option<String>,
     pub timeout_ms: Option<u32>,
+    pub independent: Option<u32>,
 }
 
 #[allow(clippy::large_enum_variant, reason = "made and read once per request, so a box would only add an allocation")]
@@ -242,14 +243,25 @@ impl Exchange {
             (None, Some(json)) => json.to_string().into_bytes(),
             (None, None) => Vec::new(),
         };
-        Request {
+        let request = Request {
             method: self.method.as_str().into(),
             headers: merged(defaults, &o.headers),
             body,
             body_from: o.body_from.clone(),
             body_to: o.body_to.clone(),
-            timeout_ms: o.timeout_ms,
+            timeout_ms: o
+                .timeout_ms
+                .or((self.method == Method::Get && o.body_to.is_none()).then(|| read_limit(&self.path))),
             ..Request::get(&url_of(base, &self.path, &o.query))
+        };
+        let transfer = match (&o.body_to, &o.body_from, &o.bytes) {
+            (Some(_), _, _) => Some(MAX_BODY_TO_BYTES),
+            (None, None, None) => None,
+            _ => Some(TRANSFER_REPLY_MAX_BYTES),
+        };
+        match o.independent.or(transfer) {
+            Some(max_response_bytes) => request.independent_http(max_response_bytes),
+            None => request,
         }
     }
 
@@ -303,6 +315,28 @@ impl Exchange {
             (false, None) if self.sent.is_some() && bearer.is_none() => Step::Done(Err(failure_from(HTTP_UNAUTHORIZED, None, REQUEST_FAILED))),
             _ => Step::Send(self.send(base, bearer)),
         }
+    }
+}
+
+fn read_limit(path: &str) -> u32 {
+    let parts: Vec<&str> = path.trim_matches('/').split('/').collect();
+    match parts.as_slice() {
+        ["ai", "jobs", _]
+        | ["applications", _]
+        | ["applications", _, "sent"]
+        | ["bots", _, "transcript"]
+        | ["career-evidence", _]
+        | ["code", "sessions", _]
+        | ["code", "sessions", _, "actions" | "files" | "publish"]
+        | ["documents", _]
+        | ["documents", _, "versions"]
+        | ["documents", _, "versions", _, "diff"]
+        | ["integrations", "github", "repos"]
+        | ["integrations", "notion", "search"]
+        | ["materials", _, _]
+        | ["me", "profile", "changes", _]
+        | ["sources", _] => SLOW_READ_TIMEOUT_MS,
+        _ => READ_TIMEOUT_MS,
     }
 }
 

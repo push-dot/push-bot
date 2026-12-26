@@ -1,3 +1,4 @@
+use crate::features::auth::LinkPhone;
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -972,4 +973,155 @@ fn every_way_out_forgets_the_account_marks() {
         assert_eq!(world.store.get("terms-seen"), None, "unauthorized");
         assert_eq!(world.store.get("transfer-notice"), None, "unauthorized");
     }
+}
+
+fn told_the_phone(world: &mut World) -> Rc<std::cell::RefCell<Vec<(Value, bool)>>> {
+    let told = Rc::new(std::cell::RefCell::new(Vec::new()));
+    let seen = told.clone();
+    world.native = Box::new(move |r| {
+        let call: Value = serde_json::from_slice(&r.body).unwrap_or_default();
+        seen.borrow_mut().push((call["on"].clone(), call["op"] == "notifications"));
+        Some(reply(200, json!({ "ok": true })))
+    });
+    told
+}
+
+#[test]
+fn a_session_the_server_ends_tells_the_phone_to_ask_for_no_notifications_once_and_only_after_it_is_deleted() {
+    let mut world = World::new(&signed_in(), |_| Some(error(401, "SESSION_REPLACED")));
+    let told = told_the_phone(&mut world);
+    assert!(read_access_and_tell(&mut world).is_ok());
+    assert_eq!(Sessions::load(&world.store), None);
+    assert_eq!(*told.borrow(), [(json!(false), true)]);
+    assert!(read_access_and_tell(&mut world).is_ok());
+    assert_eq!(told.borrow().len(), 1);
+}
+
+#[test]
+fn the_phone_hears_nothing_at_a_start_without_a_session_and_hears_each_sign_out_and_sign_in_once() {
+    let mut world = World::new(&[], |_| Some(error(404, "NOT_FOUND")));
+    let told = told_the_phone(&mut world);
+    assert!(read_access_and_tell(&mut world).is_ok());
+    assert!(told.borrow().is_empty());
+    let session = session_of(&json!({ "accessToken": "a", "refreshToken": "r", "expiresIn": 900 }), 0.0).unwrap();
+    world.app.auth.sessions.save(&mut world.store, &session).unwrap();
+    let _ = read_access_and_tell(&mut world);
+    world.app.auth.sessions.clear(&mut world.store).unwrap();
+    let _ = read_access_and_tell(&mut world);
+    assert_eq!(*told.borrow(), [(json!(true), true), (json!(false), true)]);
+}
+
+fn read_access_and_tell(world: &mut World) -> Result<Access, ApiFailure> {
+    access_of_reply(world.run(super::super::startup::AccessAndPhone::default()))
+}
+
+fn seat(status: &str, verified: bool) -> Outcome {
+    reply(
+        200,
+        json!({ "data": { "status": status, "source": null, "invitesLeft": 0, "phoneVerified": verified, "joinedAt": null, "admittedAt": null } }),
+    )
+}
+
+fn old_terms() -> Value {
+    let mut old = terms();
+    old["termsValid"] = json!(false);
+    old
+}
+
+fn read_with(agreed: bool, seat: Outcome) -> (Step, AccessKind, Vec<String>) {
+    let consents = consent(if agreed { terms() } else { old_terms() });
+    let mut world = World::new(
+        &with(&[("invite", "INV1")]),
+        router(vec![
+            ("GET /me/consents", consents),
+            ("GET /me/bot-access", seat),
+            ("POST /me/bot-access/redeem", access("ADMITTED")),
+        ]),
+    );
+    let read = read_access(&mut world).unwrap();
+    (read.step, read.kind, world.paths())
+}
+
+#[test]
+fn the_phone_comes_before_the_terms_and_nothing_is_redeemed_until_both_are_done() {
+    let asked = ["GET /me/consents", "GET /me/bot-access"];
+    for (agreed, verified, step) in [(false, false, Step::Contact), (true, false, Step::Contact), (false, true, Step::Terms)] {
+        let (got, kind, paths) = read_with(agreed, seat("NONE", verified));
+        assert_eq!((got, kind), (step, AccessKind::SignedOut), "{agreed} {verified}");
+        assert_eq!(paths, asked, "{agreed} {verified}");
+    }
+    let (step, kind, paths) = read_with(true, seat("NONE", true));
+    assert_eq!((step, kind, paths.len()), (Step::None, AccessKind::Admitted, 3));
+}
+
+#[test]
+fn terms_come_first_when_the_server_refuses_or_cannot_answer_the_seat_read() {
+    for refused in [
+        error(403, "TERMS_REQUIRED"),
+        error(503, "DOWN"),
+        Outcome::Failed {
+            kind: exact_runner::FailureKind::Network,
+            message: "offline".into(),
+        },
+    ] {
+        assert_eq!(read_with(false, refused).0, Step::Terms);
+    }
+}
+
+#[test]
+fn an_admitted_account_with_old_terms_sees_only_the_terms() {
+    assert_eq!(read_with(false, seat("ADMITTED", false)).0, Step::Terms);
+}
+
+#[test]
+fn a_phone_link_refused_for_the_terms_says_so() {
+    let mut world = World::new(&signed_in(), router(vec![("POST /me/contact/phone", error(403, "TERMS_REQUIRED"))]));
+    let refused = phone_of(world.run(LinkPhone {
+        phone: "+821012345678".into(),
+        code: "123456".into(),
+    }));
+    assert_eq!((refused.ok, refused.kind), (false, "terms"));
+    assert!(!refused.message.is_empty());
+}
+
+#[test]
+fn the_seat_is_read_again_after_the_terms_are_agreed() {
+    let agreed = Rc::new(Cell::new(false));
+    let now_agreed = agreed.clone();
+    let mut world = World::new(&signed_in(), move |request: &Request| {
+        Some(match request.url.replace(BASE, "").as_str() {
+            "/me/consents" => consent(if now_agreed.get() { terms() } else { old_terms() }),
+            "/me/bot-access" => seat(if now_agreed.get() { "ADMITTED" } else { "WAITLISTED" }, true),
+            _ => error(404, "NOT_FOUND"),
+        })
+    });
+    assert_eq!(read_access(&mut world).unwrap().step, Step::Terms);
+    agreed.set(true);
+    assert_eq!(read_access(&mut world).unwrap().kind, AccessKind::Admitted);
+    assert_eq!(world.paths().iter().filter(|path| *path == "GET /me/bot-access").count(), 2);
+}
+
+#[test]
+fn the_taken_number_sentence_shows_only_after_the_code_is_checked() {
+    let taken = || error(409, "PHONE_TAKEN");
+    let line = "이미 가입한 번호예요. 전에 가입한 방법으로 로그인하거나 다른 번호를 입력해 주세요.";
+    let mut sending = World::new(&signed_in(), router(vec![("POST /auth/phone/send", taken())]));
+    let sent = phone_of(sending.run(SendCode("+821012345678".into())));
+    assert_ne!((sent.kind, sent.message.as_str()), ("taken", line));
+    let mut linking = World::new(&signed_in(), router(vec![("POST /me/contact/phone", taken())]));
+    let linked = phone_of(linking.run(LinkPhone {
+        phone: "+821012345678".into(),
+        code: "123456".into(),
+    }));
+    assert_eq!((linked.kind, linked.message.as_str()), ("taken", line));
+    let mut english = World::new(&signed_in(), router(vec![("POST /me/contact/phone", taken())]));
+    english.app.set_language("en");
+    let linked = phone_of(english.run(LinkPhone {
+        phone: "+821012345678".into(),
+        code: "123456".into(),
+    }));
+    assert_eq!(
+        linked.message,
+        "This number already has an account. Sign in the way you signed up before, or enter another number."
+    );
 }

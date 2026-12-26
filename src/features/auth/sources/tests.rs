@@ -1,11 +1,17 @@
 use crate::app::world::{folder_op, keep_folders};
+use std::cell::RefCell;
 use std::collections::BTreeMap;
+use std::rc::Rc;
 
-use exact_runner::{Answer, DataSource, Dispatch, Outcome, Request, Store, Target};
+use exact_runner::{Answer, DataSource, Dispatch, FailureKind, Outcome, Request, Store, Target};
 use serde_json::{json, Value as Json};
 
+use crate::app::world::World;
+use crate::features::auth::SignOut;
 use crate::shapes::{self, ContractValue};
+use crate::shared::infra::constants::PUSH_TOKEN_SECRET;
 use crate::shared::infra::expo::{self, Expo};
+use crate::shared::infra::secret::Sessions;
 use crate::shared::testing::{body_of, reply, store};
 use crate::{PushBot, RUST_SOURCES};
 
@@ -431,4 +437,27 @@ fn the_apns_environment_the_phone_read_decides_the_expo_sandbox_flag_and_the_bui
 #[test]
 fn a_production_build_sends_expo_the_same_request_as_without_the_phone_s_answer() {
     assert_eq!(expo_body(Some("production"), false), expo_body(None, false));
+}
+
+#[test]
+fn signing_out_with_a_silent_server_gives_up_in_eight_seconds_and_leaves_the_phone_signed_out() {
+    let mut secrets = crate::app::world::signed_in();
+    secrets.push((PUSH_TOKEN_SECRET, "made-up-token".into()));
+    let asked = Rc::new(RefCell::new(Vec::new()));
+    let seen = asked.clone();
+    let mut world = World::new(&secrets, move |request| {
+        let (_, path) = request.url.split_once("/api/v1/")?;
+        seen.borrow_mut().push((path.to_string(), request.timeout_ms));
+        Some(Outcome::Failed {
+            kind: FailureKind::Timeout,
+            message: "timed out".into(),
+        })
+    });
+    world.run(SignOut::default());
+    assert_eq!(
+        *asked.borrow(),
+        [("me/devices/unregister".to_string(), Some(8_000)), ("auth/logout".to_string(), Some(8_000))]
+    );
+    assert!(Sessions::load(&world.store).is_none());
+    assert_eq!(world.store.get(PUSH_TOKEN_SECRET), None);
 }

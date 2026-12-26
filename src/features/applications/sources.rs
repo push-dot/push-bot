@@ -1,16 +1,18 @@
+mod kept;
+mod one;
 use exact_runner::{Store, Value};
 use serde_json::{json, Value as Json};
 
-use super::api::{application_detail, detail, fetch, page, page_from, raw_page_from, sent, withdraw, Detail, Page};
+use super::api::{detail, fetch, page, page_from, raw_page_from, sent, withdraw, Page};
 use crate::app::cache::{self, CacheRead};
 use crate::app::flow::{data_of, Flow, Got, Need, Next, Reply};
 use crate::app::App;
-use crate::features::applications::{month_day_in, posting_id_of, row_of_in, Application, ApplicationStage};
+use crate::features::applications::{posting_id_of, row_of_in, Application, ApplicationStage};
 use crate::features::auth::PREVIEW_DIR;
 use crate::features::materials::{content_lines, file_size, job_tenure_line};
 use crate::features::my::{career_period_in, careers, skills_counted, tenure};
 use crate::shapes::{self, ContractValue};
-use crate::shared::api::errors::{is_aborted, malformed_failure, ApiFailure, ErrorKind};
+use crate::shared::api::errors::{is_aborted, malformed_failure, ApiFailure};
 use crate::shared::infra::secret::Sessions;
 use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::links::{jobs_links, posting_links};
@@ -43,6 +45,14 @@ impl Feed {
         self.items.extend(fresh);
         self.cursor = page.next_cursor;
         self.total = page.total;
+    }
+
+    fn forget(&mut self, id: &str) {
+        self.items.retain(|a| a.id != id);
+    }
+
+    fn is_empty(&self) -> bool {
+        self.items.is_empty()
     }
 
     fn view(&self, language: &str, zone: Zone, epoch: f64) -> shapes::ApplicationsView {
@@ -90,6 +100,16 @@ fn text(args: &[Value], at: usize) -> String {
     args.get(at).and_then(Value::as_str).unwrap_or_default().to_string()
 }
 
+fn cached_view(kept: &Json, language: &str, zone: Zone, epoch: f64) -> shapes::ApplicationsView {
+    let mut cached = Feed::default();
+    for body in kept.as_array().into_iter().flatten() {
+        if let Some(page) = page(body) {
+            cached.append(page);
+        }
+    }
+    cached.view(language, zone, epoch)
+}
+
 fn answer(v: impl ContractValue) -> Next {
     Next::Done(Reply::Answer(Ok(v.to_value())))
 }
@@ -105,7 +125,7 @@ pub struct Load {
     cache_started: bool,
     cache_ready: bool,
     failure: Option<ApiFailure>,
-    pending: Option<shapes::ApplicationsView>,
+    pending: Option<Result<shapes::ApplicationsView, ApiFailure>>,
     raw_pages: Vec<Json>,
 }
 
@@ -150,13 +170,7 @@ impl Load {
             return answer(feed.view(&language, zone, self.epoch));
         }
         if let Some(entry) = entry {
-            let mut cached = Feed::default();
-            for body in entry.view.as_array().into_iter().flatten() {
-                if let Some(page) = page(body) {
-                    cached.append(page);
-                }
-            }
-            let mut view = cached.view(&app.language, zone, self.epoch);
+            let mut view = cached_view(&entry.view, &app.language, zone, self.epoch);
             view.updated_at = line.unwrap_or_default();
             return answer(view);
         }
@@ -178,11 +192,11 @@ impl Flow for Load {
             return Next::Need(self.cache.start(app));
         }
         if let Some(pending) = self.pending.take() {
-            if let Some(need) = self.cache.next_write(app.auth.sessions.sign_in()) {
+            if let Some(need) = self.cache.next_write(app) {
                 self.pending = Some(pending);
                 return Next::Need(need);
             }
-            return answer(pending);
+            return pending.map_or_else(|failure| Next::Done(Reply::Answer(Err(failure))), answer);
         }
         if self.cache_started && !self.cache_ready {
             if let Some(need) = self.cache.advance(app, now, &got) {
@@ -190,6 +204,13 @@ impl Flow for Load {
             }
             self.cache_ready = true;
             if let Some(failure) = self.failure.take() {
+                if failure.refused() {
+                    app.library().applications.clear();
+                    let need = self.cache.refused(cache::APPLICATIONS, &failure, app);
+                    let Some(need) = need else { return Next::Done(Reply::Answer(Err(failure))) };
+                    self.pending = Some(Err(failure));
+                    return Next::Need(need);
+                }
                 return self.cached_or(failure, app, store);
             }
             let language = app.language.clone();
@@ -199,12 +220,13 @@ impl Flow for Load {
         let (raw, page) = match raw_page_from(got) {
             Ok(pair) => pair,
             Err(failure) => {
-                if matches!(failure.kind, ErrorKind::Unauthorized | ErrorKind::Forbidden) || is_aborted(&failure) {
+                if is_aborted(&failure) {
                     return Next::Done(Reply::Answer(Err(failure)));
                 }
-                if app.user_id.is_empty() && Sessions::load(store).is_none() {
+                if !failure.refused() && app.user_id.is_empty() && Sessions::load(store).is_none() {
                     return Next::Done(Reply::Answer(Err(failure)));
                 }
+                app.library().refusals.mark(cache::APPLICATIONS, &failure);
                 self.failure = Some(failure);
                 self.cache_started = true;
                 self.cache_ready = false;
@@ -238,7 +260,7 @@ impl Flow for Load {
         let view = feed.view(&language, zone, self.epoch);
         let raw = Json::Array(self.raw_pages.clone());
         if let Some(need) = self.cache.save(cache::APPLICATIONS, "", raw, now, app) {
-            self.pending = Some(view);
+            self.pending = Some(Ok(view));
             return Next::Need(need);
         }
         answer(view)
@@ -274,65 +296,6 @@ impl Flow for More {
                 }
                 answer(shapes::DoneHome { ok: true })
             }
-        }
-    }
-}
-
-fn page_of_one(language: &str, zone: Zone, d: Detail, copy: &str) -> shapes::ApplicationDetail {
-    let a = &d.application;
-    let (app_url, web_url) = links_of(a);
-    let row = row_of_in(language, a, zone);
-    let closed = matches!(a.stage, ApplicationStage::Accepted | ApplicationStage::Rejected | ApplicationStage::Withdrawn);
-    shapes::ApplicationDetail {
-        id: row.id,
-        company: a.company.clone(),
-        title: row.title,
-        initial: row.initial,
-        brand: row.brand,
-        badge: row.badge,
-        solid: row.solid,
-        date: month_day_in(language, Some(a.applied_at.as_deref().unwrap_or(&a.created_at)), zone),
-        stage: d.stage,
-        revision: d.revision,
-        source_url: row.source_url,
-        app_url,
-        web_url,
-        sent: d.sent,
-        withdrawable: d.sent && !closed,
-        copy: copy.into(),
-    }
-}
-
-fn read_one(got: Got) -> Result<Detail, ApiFailure> {
-    data_of(got)?.as_ref().and_then(application_detail).ok_or_else(|| malformed_failure(200))
-}
-
-pub struct One {
-    id: String,
-    read: Option<Detail>,
-}
-
-impl Flow for One {
-    fn step(&mut self, app: &mut App, store: &mut Store, _now: f64, got: Got) -> Next {
-        let zone = app.time_zone(store);
-        if got == Got::Start {
-            return detail(&self.id);
-        }
-        if let Some(d) = self.read.take() {
-            let copy = match data_of(got) {
-                Ok(Some(body)) if body["copy"] == "KEPT" => "kept",
-                Ok(_) => "",
-                Err(_) => "failed",
-            };
-            return answer(page_of_one(&app.language, zone, d, copy));
-        }
-        match read_one(got) {
-            Ok(d) if d.sent => {
-                self.read = Some(d);
-                sent(&self.id)
-            }
-            Ok(d) => answer(page_of_one(&app.language, zone, d, "")),
-            Err(failure) => Next::Done(Reply::Answer(Err(failure))),
         }
     }
 }
@@ -433,7 +396,7 @@ impl Flow for Withdraw {
             return withdraw(&self.id, self.revision);
         }
         if self.reading {
-            return match read_one(got) {
+            return match one::read_one(got) {
                 Ok(d) if d.application.stage == ApplicationStage::Withdrawn => told(app, true, DONE),
                 Ok(d) if d.stage != self.stage => told(app, false, "applications.withdraw.stageChanged"),
                 _ => told(app, false, FAILED),
@@ -450,14 +413,24 @@ impl Flow for Withdraw {
     }
 }
 
-pub const SOURCES: [&str; 5] = ["applications", "moreApplications", "application", "applicationSent", "withdrawApplication"];
+pub const SOURCES: [&str; 7] = [
+    "applications",
+    "applicationsKept",
+    "moreApplications",
+    "application",
+    "applicationKept",
+    "applicationSent",
+    "withdrawApplication",
+];
 
 pub fn flow(source: &str, args: &[Value]) -> Option<Box<dyn Flow>> {
     let epoch = args.first().and_then(Value::as_number).unwrap_or_default();
     Some(match source {
         "applications" => Box::new(Load::new(epoch)),
+        "applicationsKept" => Box::new(kept::Kept::default()),
         "moreApplications" => Box::new(More::new(epoch)),
-        "application" => Box::new(One { id: text(args, 0), read: None }),
+        "application" => Box::new(one::One::new(text(args, 0))),
+        "applicationKept" => Box::new(one::KeptOne::new(text(args, 0))),
         "applicationSent" => Box::new(Sent {
             id: text(args, 0),
             cleared: false,

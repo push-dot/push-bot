@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use serde_json::{json, Value as Json};
 
-use crate::app::kit::{answer, ask, error, fails, json as reply, n, offline, start, world};
+use crate::app::kit::{answer, ask, error, fails, json as reply, n, offline, s, start, world};
 use crate::app::world::World;
 use crate::shapes;
 use crate::shared::api::errors::ErrorKind;
@@ -151,6 +151,25 @@ fn reading_the_same_epoch_again_makes_no_request_and_a_new_epoch_reads_the_list_
     assert_eq!(w.calls.len(), 1);
     assert_eq!(ids(&load(&mut w, 1.0)), ["1"]);
     assert_eq!(w.calls.len(), 2);
+}
+
+#[test]
+fn a_read_that_runs_into_its_time_limit_leaves_the_list_that_is_on_the_screen() {
+    let silent = Rc::new(Cell::new(false));
+    let on = silent.clone();
+    let mut w = world(move |_, path, _| {
+        if on.get() {
+            exact_runner::Outcome::Failed {
+                kind: exact_runner::FailureKind::Timeout,
+                message: String::new(),
+            }
+        } else {
+            pages(path)
+        }
+    });
+    load(&mut w, 0.0);
+    silent.set(true);
+    assert_eq!(ids(&load(&mut w, 1.0)), ["1"]);
 }
 
 #[test]
@@ -587,4 +606,122 @@ fn a_read_that_fails_keeps_every_loaded_row_and_says_when_they_were_saved() {
     assert_eq!(load(&mut w, 2.0).updated_at, line);
     online.set(true);
     assert_eq!(load(&mut w, 3.0).updated_at, "");
+}
+
+fn lists_on_disk(w: &World) -> String {
+    w.stored
+        .iter()
+        .filter(|(path, _)| path.ends_with("/u1.json"))
+        .map(|(_, text)| String::from_utf8_lossy(text).into_owned())
+        .collect()
+}
+
+fn refused_after_a_kept_list(status: u16) -> (World, Rc<Cell<bool>>) {
+    let refuse = Rc::new(Cell::new(false));
+    let flag = refuse.clone();
+    let mut w = world(move |_, path, _| match (flag.get(), path.starts_with("/applications")) {
+        (true, true) => error(status, "X"),
+        (_, true) => pages(path),
+        _ => reply(200, json!({ "data": { "sections": [] } })),
+    });
+    w.app.user_id = "u1".into();
+    ask::<shapes::MaterialsView>(&mut w, "materials", &[s("all"), s(""), n(1.0)]);
+    load(&mut w, 1.0);
+    assert!(lists_on_disk(&w).contains("\"applications\""));
+    refuse.set(true);
+    assert_eq!(fails(&mut w, "applications", &[n(2.0)]).status, status);
+    (w, refuse)
+}
+
+#[test]
+fn a_403_takes_away_the_kept_list_of_that_page_only() {
+    let (w, _) = refused_after_a_kept_list(403);
+    let left = lists_on_disk(&w);
+    assert!(!left.contains("\"applications\""), "{left}");
+    assert!(left.contains("\"materials\""), "{left}");
+}
+
+#[test]
+fn a_401_deletes_every_kept_list_at_once() {
+    let (w, _) = refused_after_a_kept_list(401);
+    assert_eq!(cache_keys(&w), Vec::<String>::new());
+}
+
+#[test]
+fn a_reading_that_began_before_a_refusal_does_not_write_the_refused_list_back() {
+    for status in [403, 401] {
+        let refuse = Rc::new(Cell::new(false));
+        let flag = refuse.clone();
+        let mut w = world(move |_, path, _| match (flag.get(), path.starts_with("/applications")) {
+            (true, true) => error(status, "X"),
+            (_, true) => pages(path),
+            _ => reply(200, json!({ "data": { "sections": [] } })),
+        });
+        w.app.user_id = "u1".into();
+        ask::<shapes::MaterialsView>(&mut w, "materials", &[s("all"), s(""), n(1.0)]);
+        load(&mut w, 1.0);
+        let held = Rc::new(RefCell::new(HashSet::from([w.calls.len()])));
+        let gate = held.clone();
+        w.hold = Box::new(move |call| gate.borrow().contains(&call));
+        let pending = w.spawn(start("materials", &[s("all"), s(""), n(2.0)]));
+        w.settle();
+        refuse.set(true);
+        assert_eq!(fails(&mut w, "applications", &[n(2.0)]).status, status);
+        held.borrow_mut().clear();
+        w.settle();
+        assert!(w.done.contains_key(&pending));
+        let left = lists_on_disk(&w);
+        assert!(!left.contains("\"applications\""), "{status}: {left}");
+        if status == 401 {
+            assert_eq!(cache_keys(&w), Vec::<String>::new());
+        }
+    }
+}
+
+fn kept_list(w: &mut World) -> shapes::ApplicationsView {
+    ask(w, "applicationsKept", &[])
+}
+
+fn after_a_read_as_u1() -> World {
+    let mut w = world(|_, path, _| pages(path));
+    w.app.user_id = "u1".into();
+    load(&mut w, 1.0);
+    w.app.library().applications.clear();
+    w
+}
+
+#[test]
+fn the_kept_list_answers_without_asking_the_server() {
+    let mut w = after_a_read_as_u1();
+    w.app.user_id.clear();
+    let asked = w.calls.len();
+    let kept = kept_list(&mut w);
+    assert_eq!((kept.epoch, ids(&kept), kept.updated_at.as_str()), (1.0, vec!["1".to_string()], ""));
+    assert_eq!(w.calls.len(), asked);
+}
+
+#[test]
+fn a_phone_with_nothing_kept_answers_no_list() {
+    let mut w = world(|_, path, _| pages(path));
+    w.app.user_id = "u1".into();
+    let kept = kept_list(&mut w);
+    assert_eq!((kept.epoch, kept.rows.len()), (0.0, 0));
+    assert!(w.calls.is_empty());
+}
+
+#[test]
+fn the_list_kept_for_another_account_is_not_shown_and_is_removed() {
+    let mut w = after_a_read_as_u1();
+    w.app.user_id = "u2".into();
+    assert_eq!(kept_list(&mut w).epoch, 0.0);
+    assert_eq!(cache_keys(&w), Vec::<String>::new());
+}
+
+#[test]
+fn the_kept_list_is_gone_after_sign_out() {
+    let mut w = after_a_read_as_u1();
+    w.run(crate::features::auth::SignOut::default());
+    w.app.user_id.clear();
+    assert_eq!(kept_list(&mut w).epoch, 0.0);
+    assert_eq!(cache_keys(&w), Vec::<String>::new());
 }

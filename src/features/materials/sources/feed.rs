@@ -11,7 +11,7 @@ use crate::features::materials::api::{page as page_of, page_counted};
 use crate::features::materials::{materials_view, merge_pages, AddAction, ListState, MaterialTab};
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::contract::{MaterialCounts, MaterialKind, MaterialsPage};
-use crate::shared::api::errors::{is_aborted, malformed_failure, ApiFailure, ErrorKind};
+use crate::shared::api::errors::{is_aborted, malformed_failure, ApiFailure};
 use crate::shared::infra::language::app_language;
 use crate::shared::infra::secret::Sessions;
 use crate::shared::utils::links::postings_links;
@@ -32,6 +32,16 @@ impl Feed {
         items.into_iter().find(|item| item.kind() == kind && item.id() == id).map(|item| item.title())
     }
 
+    pub(super) fn held(&self, wanted: &str) -> Option<MaterialsPage> {
+        let (scope, _) = wanted.rsplit_once('|')?;
+        let same = self.key.as_deref().and_then(|key| key.rsplit_once('|')).is_some_and(|(held, _)| held == scope);
+        self.page.clone().filter(|_| same)
+    }
+
+    pub(super) fn none() -> exact_runner::Value {
+        shapes::MaterialsView::default().to_value()
+    }
+
     pub fn clear(&mut self) {
         self.generation += 1;
         self.key = None;
@@ -40,7 +50,7 @@ impl Feed {
     }
 }
 
-fn key_of(tab: &str, q: &str, epoch: f64) -> String {
+pub(super) fn key_of(tab: &str, q: &str, epoch: f64) -> String {
     format!("{tab}|{}|{epoch}", q.trim())
 }
 
@@ -55,7 +65,7 @@ fn list(tab: &str, q: &str, cursor: Option<&str>) -> Next {
     get_materials(query)
 }
 
-fn view(app: &App, store: &Store, now: f64, tab: MaterialTab, q: &str, page: Option<&MaterialsPage>, updated_at: &str) -> shapes::MaterialsView {
+pub(super) fn view(app: &App, store: &Store, now: f64, tab: MaterialTab, q: &str, page: Option<&MaterialsPage>, updated_at: &str) -> shapes::MaterialsView {
     let empty = MaterialsPage {
         counts: MaterialCounts {
             doc: 0.0,
@@ -75,7 +85,7 @@ fn view(app: &App, store: &Store, now: f64, tab: MaterialTab, q: &str, page: Opt
     view
 }
 
-fn answer(v: impl ContractValue) -> Next {
+pub(super) fn answer(v: impl ContractValue) -> Next {
     Next::Done(Reply::Answer(Ok(v.to_value())))
 }
 
@@ -89,7 +99,7 @@ pub struct Load {
     cache_started: bool,
     cache_ready: bool,
     failure: Option<ApiFailure>,
-    pending: Option<shapes::MaterialsView>,
+    pending: Option<Result<shapes::MaterialsView, ApiFailure>>,
 }
 
 impl Load {
@@ -145,11 +155,11 @@ impl Flow for Load {
             return Next::Need(self.cache.start(app));
         }
         if let Some(pending) = self.pending.take() {
-            if let Some(need) = self.cache.next_write(app.auth.sessions.sign_in()) {
+            if let Some(need) = self.cache.next_write(app) {
                 self.pending = Some(pending);
                 return Next::Need(need);
             }
-            return answer(pending);
+            return pending.map_or_else(|failure| Next::Done(Reply::Answer(Err(failure))), answer);
         }
         if self.cache_started && !self.cache_ready {
             if let Some(need) = self.cache.advance(app, now, &got) {
@@ -157,6 +167,13 @@ impl Flow for Load {
             }
             self.cache_ready = true;
             if let Some(failure) = self.failure.take() {
+                if failure.refused() {
+                    app.library().materials.clear();
+                    let need = self.cache.refused(cache::MATERIALS, &failure, app);
+                    let Some(need) = need else { return Next::Done(Reply::Answer(Err(failure))) };
+                    self.pending = Some(Err(failure));
+                    return Next::Need(need);
+                }
                 return self.cached_or(failure, app, store, now, tab);
             }
             return self.ask(app, store, now, tab);
@@ -175,12 +192,13 @@ impl Flow for Load {
                 }
             }
             Err(failure) => {
-                if matches!(failure.kind, ErrorKind::Unauthorized | ErrorKind::Forbidden) || is_aborted(&failure) {
+                if is_aborted(&failure) {
                     return Next::Done(Reply::Answer(Err(failure)));
                 }
-                if app.user_id.is_empty() && Sessions::load(store).is_none() {
+                if !failure.refused() && app.user_id.is_empty() && Sessions::load(store).is_none() {
                     return Next::Done(Reply::Answer(Err(failure)));
                 }
+                app.library().refusals.mark(cache::MATERIALS, &failure);
                 self.failure = Some(failure);
                 self.cache_started = true;
                 self.cache_ready = false;
@@ -201,7 +219,7 @@ impl Flow for Load {
         let page = feed.page.clone();
         let view = view(app, store, now, tab, &self.q, page.as_ref(), "");
         if let Some(need) = self.cache.save(cache::MATERIALS, &self.cache_key, raw, now, app) {
-            self.pending = Some(view);
+            self.pending = Some(Ok(view));
             return Next::Need(need);
         }
         answer(view)

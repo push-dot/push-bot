@@ -10,8 +10,10 @@ fn bot_path(id: &str) -> String {
     format!("bots/{}", encode_uri_component(id))
 }
 
+const BOTS_TIMEOUT_MS: u32 = 8_000;
+
 pub fn get_bots() -> Fetch {
-    Fetch::new(Method::Get, "bots")
+    Fetch::new(Method::Get, "bots").timeout(BOTS_TIMEOUT_MS)
 }
 
 pub fn search_bots(query: &str) -> Fetch {

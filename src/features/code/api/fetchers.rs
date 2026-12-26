@@ -46,19 +46,24 @@ pub fn path_of(need: &Need) -> Option<&str> {
     }
 }
 
-pub fn body_of(need: &Need) -> Option<&[u8]> {
-    match need {
-        Need::Api(_, _, options) => options.bytes.as_deref(),
-        _ => None,
-    }
-}
-
-pub fn upload_need(boundary: &str, name: &str, mime: &str, bytes: &[u8]) -> Need {
+pub fn inline_upload_need(boundary: &str, body: Vec<u8>) -> Need {
     Need::Api(
         Method::Post,
         ATTACHMENTS_PATH.into(),
         Options {
-            bytes: Some(multipart_file(boundary, name, mime, bytes)),
+            bytes: Some(body),
+            headers: vec![(CONTENT_TYPE_HEADER.into(), multipart_content_type(boundary))],
+            ..Options::default()
+        },
+    )
+}
+
+pub fn upload_need(boundary: &str, body_path: &str) -> Need {
+    Need::Api(
+        Method::Post,
+        ATTACHMENTS_PATH.into(),
+        Options {
+            body_from: Some(body_path.into()),
             headers: vec![(CONTENT_TYPE_HEADER.into(), multipart_content_type(boundary))],
             ..Options::default()
         },
@@ -86,6 +91,10 @@ pub fn sessions_path() -> &'static str {
 
 pub fn get_sessions() -> Fetch {
     Fetch::new(Method::Get, sessions_path())
+}
+
+pub fn list_sessions() -> Next {
+    Next::Need(Need::Api(Method::Get, sessions_path().into(), Options::default()))
 }
 
 pub fn get_consents() -> Fetch {
@@ -213,16 +222,14 @@ mod tests {
 
     #[test]
     fn an_upload_posts_one_multipart_file_part_to_code_attachments() {
-        match upload_need("B", "a.txt", "text/plain", b"hi") {
+        match upload_need("B", "app:/tmp/picked/upload-1.multipart") {
             Need::Api(Method::Post, path, options) => {
                 assert_eq!(path, ATTACHMENTS_PATH);
                 assert_eq!(
                     options.headers.iter().find(|(n, _)| n == CONTENT_TYPE_HEADER).map(|(_, v)| v.as_str()),
                     Some("multipart/form-data; boundary=B")
                 );
-                let body = String::from_utf8(options.bytes.unwrap()).unwrap();
-                assert!(body.contains("name=\"file\"; filename=\"a.txt\""));
-                assert!(body.ends_with("\r\n--B--\r\n"));
+                assert_eq!(options.body_from.as_deref(), Some("app:/tmp/picked/upload-1.multipart"));
             }
             _ => panic!("expected an upload request"),
         }

@@ -2,7 +2,7 @@ use serde_json::Value as Json;
 
 use crate::app::flow::{Got, Need, Next};
 use crate::app::steps::Fetch;
-use crate::features::billing::verify_body;
+use crate::features::billing::{verify_body, VERIFY_MAX_BYTES};
 use crate::shared::api::errors::{network_failure, ApiFailure};
 use crate::shared::infra::http::{data, Method, Options};
 
@@ -23,7 +23,12 @@ pub fn get_profile_now() -> Next {
 }
 
 pub fn post_verify(item_id: &str, jws: &str) -> Next {
-    api(Method::Post, "billing/iap/verify", Some(verify_body(item_id, jws)))
+    let options = Options {
+        body: Some(verify_body(item_id, jws)),
+        independent: Some(VERIFY_MAX_BYTES),
+        ..Options::default()
+    };
+    Next::Need(Need::Api(Method::Post, "billing/iap/verify".into(), options))
 }
 
 pub fn fetched(got: Got) -> Result<Option<Json>, ApiFailure> {

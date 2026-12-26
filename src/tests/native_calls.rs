@@ -9,7 +9,16 @@ use push_bot_data::shared::infra::native::{clipboard, purchases, push};
 use push_bot_data::PushBot;
 use serde_json::{json, Value as Json};
 
-const HOST_OPS: [&str; 7] = ["scanState", "cancelScan", "deleteTemp", "pdfText", "readScan", "coverPhoto", "writeUpload"];
+const HOST_OPS: [&str; 8] = [
+    "scanState",
+    "cancelScan",
+    "deleteTemp",
+    "pdfText",
+    "readScan",
+    "coverPhoto",
+    "writeUpload",
+    "notifications",
+];
 
 const RUST_MODULE_CALLS: [(&str, &str, &str); 6] = [
     ("pushPermissionState", "push", "pushPermissionState"),
@@ -33,6 +42,7 @@ const LISTED: &[&str] = &[
     "rust op cancelScan",
     "rust op coverPhoto",
     "rust op deleteTemp",
+    "rust op notifications",
     "rust op pdfText",
     "rust op readScan",
     "rust op scanState",

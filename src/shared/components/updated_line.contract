@@ -1,0 +1,11 @@
+use c1 from "../../theme/tokens.contract"
+
+component UpdatedLine
+  props
+    line: string
+    testId: string
+    lift: number
+  view
+    row position="absolute" left=0 right=0 bottom=`calc(var(--exact-safe-area-inset-bottom) + ${lift}px)` justify-content="center" pointer-events="none"
+      row min-height=28 align-items="center" padding="4px 12px" border-radius=14 background-color="push.iosMaterial"
+        text line role="status" class=c1 color="push.t3" testId=testId

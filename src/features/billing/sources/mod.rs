@@ -1,6 +1,8 @@
 #[cfg(test)]
 mod screen_tests;
 mod settle;
+#[cfg(test)]
+mod slow_verify_tests;
 
 use exact_runner::{DataError, Store, Value};
 

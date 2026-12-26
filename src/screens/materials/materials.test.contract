@@ -658,3 +658,36 @@ test "at the normal size, the import title stays inside the sheet"
   clock data
   clock settle
   expect layout "import-title" height <= 28
+
+test "the kept list stands while the server has not answered, and nothing on it can be deleted or sent"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  fail source bots
+  answer source materialsKept with {"state": "list", "title": "", "body": "", "action": "", "actionLabel": "", "tab": "all", "q": "", "appUrl": "", "webUrl": "", "hasMore": false, "updatedAt": "", "rows": [{"key": "f1", "more": false, "type": "material", "section": "doc", "count": 0, "countText": "", "kind": "file", "id": "f1", "title": "하나.pdf", "sub": "PDF", "askTitle": "지울까요?", "done": "지웠어요", "notice": ""}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "file", "id": "f1", "title": "새 이름.pdf", "mimeType": "application/pdf", "size": 1, "pageCount": 1, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-10-10T00:00:00Z"}], "nextCursor": null}]}}
+  hold fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials"
+  tap "tab-materials"
+  clock +10
+  clock data
+  clock settle
+  expect tree has "open-file-f1"
+  expect tree missing "materials-loading"
+  expect disabled "send-file-f1"
+  expect disabled "material-file-f1-delete"
+  release fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials"
+  clock data
+  clock settle
+  expect enabled "send-file-f1"
+  expect enabled "material-file-f1-delete"
+  expect tree missing "materials-updated"
+
+test "a refused reading takes the kept rows of materials away"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  fail source bots
+  answer source materialsKept with {"state": "list", "title": "", "body": "", "action": "", "actionLabel": "", "tab": "all", "q": "", "appUrl": "", "webUrl": "", "hasMore": false, "updatedAt": "", "rows": [{"key": "f1", "more": false, "type": "material", "section": "doc", "count": 0, "countText": "", "kind": "file", "id": "f1", "title": "하나.pdf", "sub": "PDF", "askTitle": "지울까요?", "done": "지웠어요", "notice": ""}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 403 {}
+  tap "tab-materials"
+  clock +10
+  clock data
+  clock settle
+  expect tree has "materials-error"
+  expect tree missing "open-file-f1"

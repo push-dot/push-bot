@@ -1,3 +1,4 @@
+mod kept;
 mod overlay;
 
 pub use overlay::overlay;
@@ -14,6 +15,7 @@ use super::api::{
 };
 use crate::app::diagnostics::{note_dropped, DropLog};
 use crate::app::flow::{Flow, Reply};
+use crate::app::keeping::Keeping;
 use crate::app::runtime::Start;
 use crate::app::steps::{Fetch, Fetched, Steps};
 use crate::app::App;
@@ -37,8 +39,9 @@ use crate::shared::utils::number::with_commas;
 use crate::shared::utils::text::{js_trim, keep_hangul_words};
 use crate::shared::utils::time::{Local, Zone};
 
-pub const SOURCES: [&str; 23] = [
+pub const SOURCES: [&str; 24] = [
     "bots",
+    "botsHomeKept",
     "botSwatches",
     "botSearch",
     "patchBot",
@@ -299,9 +302,7 @@ fn bots_data(app: &mut App, now: &Local, got: Fetched, asked: u64) -> Result<Val
         Ok(_) if shown => return Err(malformed_failure(200)),
         Ok(_) => return Ok(bots_failed(true)),
         Err(failure) if shown => return Err(failure),
-        Err(failure) if is_aborted(&failure) || (!shown && failure.kind == ErrorKind::Network) => {
-            return Ok(bots_failed(false));
-        }
+        Err(failure) if is_aborted(&failure) => return Ok(bots_failed(false)),
         Err(failure) => return rethrown(failure).map(bots_failed),
     };
     if app.auth.sessions.sign_in() == asked {
@@ -314,44 +315,7 @@ fn bots_data(app: &mut App, now: &Local, got: Fetched, asked: u64) -> Result<Val
     for bot in &all {
         app.chat().remember_bot(&bot.id, &bot.name);
     }
-    let language = app_language(app).to_string();
-    let view = home_view(&language, &all, now);
-    let limit = envelope.get("limit").and_then(read::bot_limit).map(|l| limit_copy(&language, &l));
-    Ok(shapes::BotsData {
-        loaded: true,
-        failed: false,
-        has_push: view.push.is_some(),
-        push: view.push.as_ref().map(row_view).unwrap_or_else(empty_row),
-        companies: view.companies.iter().map(row_view).collect(),
-        poll_ms: poll_ms_of(&all).unwrap_or_default(),
-        has_limit: limit.is_some(),
-        limit_title: limit.as_ref().map(|l| l.title.clone()).unwrap_or_default(),
-        limit_body: limit.as_ref().map(|l| l.body.clone()).unwrap_or_default(),
-        limit_rows: limit
-            .map(|l| {
-                l.rows
-                    .into_iter()
-                    .map(|r| shapes::LimitRowView {
-                        plan: r.plan,
-                        value: r.value,
-                        current: r.current,
-                    })
-                    .collect()
-            })
-            .unwrap_or_default(),
-        company_names: company_names(&all),
-        existing: all
-            .iter()
-            .filter_map(|b| {
-                b.posting_id.as_ref().map(|p| shapes::ExistingBot {
-                    posting_id: p.clone(),
-                    bot_id: b.id.clone(),
-                })
-            })
-            .collect(),
-        company_count: with_commas(company_names(&all).len() as i64),
-    }
-    .to_value())
+    Ok(kept::bots_view(app, now, &envelope, &all).to_value())
 }
 
 fn bots_failed(failed: bool) -> Value {
@@ -602,16 +566,7 @@ fn notice_data(store: &Store, got: Fetched) -> Result<Value, ApiFailure> {
             return Ok(shapes::NoticeData::default().to_value());
         }
     };
-    let dismissed = kept(store, NOTICE_SECRET);
-    Ok(match visible_notice(envelope.get("data"), dismissed.as_deref()) {
-        Some(notice) => shapes::NoticeData {
-            shown: true,
-            key: notice.key,
-            title: keep_hangul_words(&notice.title),
-        },
-        None => shapes::NoticeData::default(),
-    }
-    .to_value())
+    Ok(kept::notice_view(store, &envelope).to_value())
 }
 
 fn reply_value(reply: BotReply) -> Value {
@@ -683,10 +638,11 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
         "botSwatches" => now_value(Value::List(swatches(app_language(app)).iter().map(ContractValue::to_value).collect())),
         "bots" => {
             let asked = app.auth.sessions.sign_in();
-            flow(DropLog::new(Steps::new(vec![get_bots().whole()], move |app, store, now, mut got| {
+            let steps = Steps::new(vec![get_bots().whole()], move |app, store, now, mut got| {
                 let now = local(app, store, now);
                 bots_data(app, &now, got.remove(0), asked)
-            })))
+            });
+            flow(Keeping::new("bots", kept::bots_part, DropLog::new(steps)))
         }
         "botSearch" => {
             let query = js_trim(&id).to_string();
@@ -799,7 +755,8 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
         "deleteRoutine" => flow(write(delete_routine(&id))),
         "markBotRead" => flow(write(post_bot_read(&id))),
         "revokeSite" => flow(write(delete_site_grant(&id, &text(args, 1)))),
-        "currentNotice" => flow(Steps::new(vec![get_notice().whole()], |_, store, _, mut got| notice_data(store, got.remove(0)))),
+        "currentNotice" => flow(kept::notice()),
+        "botsHomeKept" => flow(kept::HomeKept::default()),
         "dismissNotice" => {
             if !id.is_empty() {
                 let _ = store.set(NOTICE_SECRET, &id);
@@ -855,26 +812,31 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
                 }
             };
             let cursor = text(args, 1);
-            flow(DropLog::new(Steps::new(vec![get_agenda(&tab, &cursor)], move |app, _, _, mut got| {
-                match got.remove(0) {
-                    Ok(Some(data)) => match agenda_page(&data) {
-                        Some((page, dropped)) => {
-                            if dropped > 0 {
-                                note_dropped(app, "chat", dropped);
-                            }
-                            Ok(agenda_data_shape(page).to_value())
+            let first_page = tab == "all" && cursor.is_empty();
+            let steps = Steps::new(vec![get_agenda(&tab, &cursor)], move |app, _, _, mut got| match got.remove(0) {
+                Ok(Some(data)) => match agenda_page(&data) {
+                    Some((page, dropped)) => {
+                        if dropped > 0 {
+                            note_dropped(app, "chat", dropped);
                         }
-                        None => Err(malformed_failure(200)),
-                    },
-                    Ok(None) => Err(malformed_failure(200)),
-                    Err(_) => Ok(shapes::AgendaData {
-                        loaded: false,
-                        failed: true,
-                        ..Default::default()
+                        Ok(agenda_data_shape(page).to_value())
                     }
-                    .to_value()),
+                    None => Err(malformed_failure(200)),
+                },
+                Ok(None) => Err(malformed_failure(200)),
+                Err(_) => Ok(shapes::AgendaData {
+                    loaded: false,
+                    failed: true,
+                    ..Default::default()
                 }
-            })))
+                .to_value()),
+            });
+            let steps = DropLog::new(steps);
+            if first_page {
+                flow(Keeping::new("agenda", kept::agenda_part, steps))
+            } else {
+                flow(steps)
+            }
         }
         "moreAgenda" => {
             let section = text(args, 0);

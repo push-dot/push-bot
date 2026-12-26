@@ -60,6 +60,8 @@ component Calls
         text "coverPhoto"
       button press=run("writeUpload") testId="writeUpload"
         text "writeUpload"
+      button press=run("notifications") testId="notifications"
+        text "notifications"
       button press=run("pushPermissionState") testId="pushPermissionState"
         text "pushPermissionState"
       button press=run("purchasesStatus") testId="purchasesStatus"

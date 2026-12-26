@@ -51,7 +51,7 @@ fn a_form_opened_again_while_a_consented_create_is_out_starts_clean() {
 }
 
 #[test]
-fn a_boot_list_failure_before_the_first_answer_keeps_loading_instead_of_an_error() {
+fn a_first_list_that_cannot_reach_the_server_says_it_failed() {
     let mut world = World::new(&signed_in(), |_| {
         Some(Outcome::Failed {
             kind: FailureKind::Network,
@@ -61,7 +61,7 @@ fn a_boot_list_failure_before_the_first_answer_keeps_loading_instead_of_an_error
     let id = run(&mut world, "bots", &[]).unwrap();
     world.settle();
     let home = shapes::BotsData::from_value(&shape(world.done.remove(&id).unwrap()).unwrap()).unwrap();
-    assert_eq!((home.loaded, home.failed), (false, false));
+    assert_eq!((home.loaded, home.failed), (false, true));
 }
 
 #[test]
@@ -371,4 +371,201 @@ fn routines_read_the_contract_list_and_cancel_deletes() {
     let reply = shapes::Reply::from_value(&shape(world.done.remove(&id).unwrap()).unwrap()).unwrap();
     assert!(reply.ok);
     assert_eq!(world.paths(), ["GET /bots/b1/routines", "DELETE /routines/r1"]);
+}
+
+#[test]
+fn a_first_list_is_given_up_after_eight_seconds_and_says_it_failed() {
+    let limit = Rc::new(Cell::new(None));
+    let seen = limit.clone();
+    let mut world = World::new(&signed_in(), move |request| {
+        if request.url.ends_with("/bots") {
+            seen.set(request.timeout_ms);
+        }
+        Some(Outcome::Failed {
+            kind: FailureKind::Timeout,
+            message: "timed out".into(),
+        })
+    });
+    let silent = Rc::new(Cell::new(true));
+    let held = silent.clone();
+    world.hold = Box::new(move |_| held.get());
+    let id = run(&mut world, "bots", &[]).unwrap();
+    world.settle();
+    assert!(!world.done.contains_key(&id));
+    silent.set(false);
+    world.settle();
+    assert_eq!(limit.get(), Some(8_000));
+    let home = shapes::BotsData::from_value(&shape(world.done.remove(&id).unwrap()).unwrap()).unwrap();
+    assert_eq!((home.loaded, home.failed), (false, true));
+}
+
+#[test]
+fn with_an_expired_token_and_no_server_the_first_list_fails_without_waiting_for_a_renewal() {
+    let expired = [(
+        "session",
+        json!({ "accessToken": "a", "refreshToken": "r", "accessExpiresAt": 1.0 }).to_string(),
+    )];
+    let mut world = World::new(&expired, |request| {
+        (!request.url.ends_with("/auth/refresh")).then(|| Outcome::Failed {
+            kind: FailureKind::Timeout,
+            message: "timed out".into(),
+        })
+    });
+    let id = run(&mut world, "bots", &[]).unwrap();
+    world.settle();
+    let home = shapes::BotsData::from_value(&shape(world.done.remove(&id).unwrap()).unwrap()).unwrap();
+    assert_eq!((home.loaded, home.failed), (false, true));
+    assert_eq!(world.paths(), ["GET /bots"]);
+}
+
+fn ask(world: &mut World, source: &str, args: &[Value]) -> Value {
+    match run(world, source, args) {
+        Some(id) => {
+            world.settle();
+            shape(world.done.remove(&id).unwrap()).unwrap()
+        }
+        None => panic!("{source} answered at once"),
+    }
+}
+
+fn home_kept(world: &mut World) -> shapes::BotsHomeKept {
+    shapes::BotsHomeKept::from_value(&ask(world, "botsHomeKept", &[])).unwrap()
+}
+
+fn kept_files(world: &World) -> usize {
+    world.stored.keys().filter(|key| key.starts_with(crate::app::cache::DIR)).count()
+}
+
+fn a_company_list() -> Outcome {
+    reply(
+        200,
+        json!({ "data": [{ "id": "b1", "kind": "company", "displayName": "푸시", "color": "teal", "revision": 1, "lastActivityAt": "2026-12-03T00:00:00Z" }] }),
+    )
+}
+
+fn after_a_read_as_u1(then: Rc<Cell<u16>>) -> World {
+    let mut world = World::new(&signed_in(), move |_| {
+        Some(match then.get() {
+            200 => a_company_list(),
+            0 => Outcome::Failed {
+                kind: FailureKind::Network,
+                message: "offline".into(),
+            },
+            status => reply(status, json!({ "error": { "code": "X", "message": "x" } })),
+        })
+    });
+    world.app.user_id = "u1".into();
+    ask(&mut world, "bots", &[]);
+    world
+}
+
+#[test]
+fn the_kept_home_answers_the_bots_of_the_last_read_without_asking_the_server() {
+    let server = Rc::new(Cell::new(200));
+    let mut world = after_a_read_as_u1(server.clone());
+    server.set(0);
+    let asked = world.calls.len();
+    let kept = home_kept(&mut world);
+    assert_eq!(kept.data.companies.iter().map(|bot| bot.id.as_str()).collect::<Vec<_>>(), ["b1"]);
+    assert!(!kept.saved_line.is_empty());
+    assert_eq!(world.calls.len(), asked);
+}
+
+#[test]
+fn a_phone_with_nothing_kept_answers_no_bots() {
+    let mut world = World::new(&signed_in(), |_| Some(a_company_list()));
+    world.app.user_id = "u1".into();
+    assert!(!home_kept(&mut world).data.loaded);
+}
+
+#[test]
+fn the_home_kept_for_another_account_is_not_shown_and_is_removed() {
+    let mut world = after_a_read_as_u1(Rc::new(Cell::new(200)));
+    world.app.user_id = "u2".into();
+    assert!(!home_kept(&mut world).data.loaded);
+    assert_eq!(kept_files(&world), 0);
+}
+
+#[test]
+fn a_refused_list_takes_the_kept_home_away_and_a_server_error_does_not() {
+    for (status, kept) in [(401, false), (403, false), (500, true)] {
+        let server = Rc::new(Cell::new(200));
+        let mut world = after_a_read_as_u1(server.clone());
+        server.set(status);
+        let id = run(&mut world, "bots", &[]).unwrap();
+        world.settle();
+        world.done.remove(&id);
+        assert_eq!(home_kept(&mut world).data.loaded, kept, "{status}");
+    }
+}
+
+#[test]
+fn bots_agenda_and_notice_read_at_once_are_all_kept() {
+    let mut world = World::new(&signed_in(), |r: &exact_runner::Request| {
+        Some(if r.url.ends_with("/bots") {
+            a_company_list()
+        } else {
+            reply(200, json!({ "data": { "counts": { "needsMe": 0, "inProgress": 0, "doneToday": 0 } } }))
+        })
+    });
+    world.app.user_id = "u1".into();
+    for source in ["bots", "agenda", "currentNotice"] {
+        run(&mut world, source, &[]);
+    }
+    world.settle();
+    let saved = String::from_utf8_lossy(&world.stored[&format!("{}/u1.json", crate::app::cache::DIR)]).to_string();
+    for name in ["\"bots\":", "\"agenda\":", "\"notice\":"] {
+        assert!(saved.contains(name), "{name} {saved}");
+    }
+}
+
+fn saved_home(world: &World) -> String {
+    String::from_utf8_lossy(&world.stored[&format!("{}/u1.json", crate::app::cache::DIR)]).to_string()
+}
+
+#[test]
+fn only_what_the_home_shows_is_written_to_the_phone() {
+    let token = "sk-test-aaaaaaaaaaaaaaaaaaaaaaaa";
+    let mut world = World::new(&signed_in(), move |r: &exact_runner::Request| {
+        Some(if r.url.ends_with("/bots") {
+            let bot = json!({ "id": "b1", "kind": "company", "displayName": "푸시", "createdAt": "2026-12-01T00:00:00Z", "postingUrl": "https://example.com/1",
+                "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": { "preview": token, "at": "x" },
+                "activity": { "phase": "waiting", "since": "2026-12-03T00:00:00Z", "cardTitle": token, "cardId": "c1" } });
+            reply(200, json!({ "data": [bot], "limit": { "plan": "FREE" } }))
+        } else if r.url.ends_with("/notice") {
+            reply(200, json!({ "data": { "key": "n1", "title": "공지", "extra": token } }))
+        } else {
+            let counts = json!({ "needsMe": 1, "inProgress": 0, "doneToday": 0 });
+            reply(
+                200,
+                json!({ "data": { "counts": counts, "sections": [{ "section": "needsMe", "items": [{ "token": token }], "nextCursor": null }] } }),
+            )
+        })
+    });
+    world.app.user_id = "u1".into();
+    for source in ["bots", "agenda", "currentNotice"] {
+        run(&mut world, source, &[]);
+    }
+    world.settle();
+    let saved = saved_home(&world);
+    for absent in ["limit", "createdAt", "postingUrl", "cardId", "extra", "needsMe\",", token] {
+        assert!(!saved.contains(absent), "{absent} {saved}");
+    }
+    assert!(saved.contains("\"sections\":[]") && saved.contains("[redacted]"), "{saved}");
+}
+
+#[test]
+fn a_sign_out_and_a_401_empty_the_home_held_in_memory() {
+    let server = Rc::new(Cell::new(200));
+    let mut world = after_a_read_as_u1(server.clone());
+    assert!(!world.app.library.kept_home.is_empty());
+    server.set(401);
+    let id = run(&mut world, "bots", &[]).unwrap();
+    world.settle();
+    world.done.remove(&id);
+    assert!(world.app.library.kept_home.is_empty());
+
+    let mut world = after_a_read_as_u1(Rc::new(Cell::new(200)));
+    world.run(crate::features::auth::SignOut::default());
+    assert!(world.app.library.kept_home.is_empty());
 }

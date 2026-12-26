@@ -577,3 +577,67 @@ fn a_search_for_a_resident_number_leaves_no_trace_in_the_saved_list() {
     load(&mut w, "doc", "600101-1234567", 1.0);
     assert!(w.stored.values().all(|bytes| !String::from_utf8_lossy(bytes).contains("600101")));
 }
+
+#[test]
+fn a_refused_read_takes_the_kept_materials_from_the_phone() {
+    for status in [401, 403] {
+        let refuse = std::rc::Rc::new(std::cell::Cell::new(false));
+        let flag = refuse.clone();
+        let mut w = world(move |_, _, _| if flag.get() { error(status, "X") } else { data(docs(&["a"], None)) });
+        w.app.user_id = "u1".into();
+        load(&mut w, "all", "", 1.0);
+        let kept = |w: &World| w.stored.values().any(|text| String::from_utf8_lossy(text).contains("\"all|\""));
+        assert!(kept(&w));
+        refuse.set(true);
+        assert_eq!(fails(&mut w, "materials", &[s("all"), s(""), n(2.0)]).status, status);
+        assert!(!kept(&w), "{status}");
+    }
+}
+
+fn kept(w: &mut World, tab: &str) -> shapes::MaterialsView {
+    ask(w, "materialsKept", &[s(tab), s("")])
+}
+
+fn after_a_read_as_u1() -> World {
+    let mut w = world(|_, _, _| data(docs(&["a"], None)));
+    w.app.user_id = "u1".into();
+    load(&mut w, "doc", "", 1.0);
+    w.app.library().materials.clear();
+    w
+}
+
+#[test]
+fn the_kept_list_answers_without_asking_the_server_and_only_for_its_own_tab() {
+    let mut w = after_a_read_as_u1();
+    w.app.user_id.clear();
+    let asked = w.calls.len();
+    let view = kept(&mut w, "doc");
+    assert_eq!((ids(&view), view.tab.as_str(), view.updated_at.as_str()), (vec!["a".to_string()], "doc", ""));
+    assert_eq!(kept(&mut w, "link").state, "");
+    assert_eq!(w.calls.len(), asked);
+}
+
+#[test]
+fn a_phone_with_nothing_kept_answers_no_list() {
+    let mut w = world(|_, _, _| data(docs(&["a"], None)));
+    w.app.user_id = "u1".into();
+    assert_eq!(kept(&mut w, "doc").state, "");
+    assert!(w.calls.is_empty());
+}
+
+#[test]
+fn the_list_kept_for_another_account_is_not_shown_and_is_removed() {
+    let mut w = after_a_read_as_u1();
+    w.app.user_id = "u2".into();
+    assert_eq!(kept(&mut w, "doc").state, "");
+    assert_eq!(cache_keys(&w), Vec::<String>::new());
+}
+
+#[test]
+fn the_kept_list_is_gone_after_sign_out() {
+    let mut w = after_a_read_as_u1();
+    w.run(crate::features::auth::SignOut::default());
+    w.app.user_id.clear();
+    assert_eq!(kept(&mut w, "doc").state, "");
+    assert_eq!(cache_keys(&w), Vec::<String>::new());
+}

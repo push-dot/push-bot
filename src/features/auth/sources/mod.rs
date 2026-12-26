@@ -1,11 +1,13 @@
 mod entry;
 mod legal;
+mod link_phone;
 mod push_devices;
 mod social;
 mod startup;
 
 pub use entry::*;
 pub use legal::*;
+pub use link_phone::*;
 pub use push_devices::*;
 pub use social::*;
 pub use startup::*;
@@ -83,7 +85,7 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
             app.set_client_version(&text(args, 0));
             app.set_build(&text(args, 1));
             app.set_language(&text(args, 2));
-            flow(Box::new(Tracked::<_, AccessPark>::new(AccessFlow::default(), StepKind::Access)))
+            flow(Box::new(Tracked::<_, AccessPark>::new(startup::AccessAndPhone::default(), StepKind::Access)))
         }
         "startupPush" => flow(Box::new(startup_push())),
         "sendCode" => flow(Box::new(SendCode(text(args, 0)))),

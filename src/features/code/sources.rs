@@ -1,10 +1,13 @@
+#[cfg(test)]
+mod attachment_tests;
+mod kept;
 pub mod keys;
 mod session;
 mod upload;
 
 use exact_runner::{DataError, Store, Value};
 
-use crate::app::diagnostics::{note_dropped, DropLog};
+use crate::app::diagnostics::DropLog;
 use crate::app::flow::Reply;
 use crate::app::runtime::Start;
 use crate::app::steps::{Fetched, Steps};
@@ -12,8 +15,8 @@ use crate::app::App;
 use crate::features::auth::failed as data_failed;
 use crate::features::chat::{inline_lines, line_shape};
 use crate::features::code::api::{
-    code_limits, files as read_files, get_code_limits, get_consents, get_files, get_plugins, get_publish, get_sessions, plugin as read_plugin,
-    plugins as read_plugins, post_plugin_action, publish as read_publish, ActionWire, AttachmentWire, PublishWire,
+    code_limits, files as read_files, get_code_limits, get_consents, get_files, get_plugins, get_publish, plugin as read_plugin, plugins as read_plugins,
+    post_plugin_action, publish as read_publish, ActionWire, AttachmentWire, PublishWire,
 };
 use crate::features::code::constants::{
     FILES_EMPTY, FILES_GITHUB_EMPTY, NO_PUBLISH, PLUGINS_FAILED, PLUGIN_ACTION_FAILED, PLUGIN_MISSING, PUBLISH_LOAD_FAILED,
@@ -24,16 +27,17 @@ use crate::shared::api::contract::read::{transfer_notice, TransferNotice};
 use crate::shared::api::errors::{failure_text, ApiFailure};
 use crate::shared::utils::catalog::catalog_text;
 pub use session::Desk;
-use session::{list_view_counted, ActionDecision, DeleteSession, PublishAction, Retry, Send, Stop, Thread};
+use session::{ActionDecision, DeleteSession, PublishAction, Retry, Send, Stop, Thread};
 pub use upload::{CancelReading, DropPicked, ReadingProgress, Upload};
 
-pub const SOURCES: [&str; 35] = [
+pub const SOURCES: [&str; 36] = [
     "codePlugins",
     "codePluginInstall",
     "codePluginEnable",
     "codePluginDisable",
     "codePluginUninstall",
     "codeSessions",
+    "codeSessionsKept",
     "codeConsents",
     "codeModels",
     "codeLimits",
@@ -291,16 +295,6 @@ fn list(language: &str) -> Steps {
     Steps::new(vec![get_plugins()], |app, _, _, got| plugins_view(&app.language, one(got)))
 }
 
-fn sessions() -> Steps {
-    Steps::new(vec![get_sessions()], |app, _, _, got| {
-        let (value, dropped) = list_view_counted(&app.language, one(got))?;
-        if dropped > 0 {
-            note_dropped(app, "code", dropped);
-        }
-        Ok(value)
-    })
-}
-
 fn action(language: &str, id: &str, verb: &str) -> Steps {
     if id.is_empty() {
         let missing = catalog_text(language, PLUGIN_MISSING, &[]);
@@ -394,7 +388,8 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
         "codePluginEnable" => flow(action(&app.language, &id, "enable")),
         "codePluginDisable" => flow(action(&app.language, &id, "disable")),
         "codePluginUninstall" => flow(action(&app.language, &id, "uninstall")),
-        "codeSessions" => flow(DropLog::new(sessions())),
+        "codeSessions" => flow(DropLog::new(kept::Load::default())),
+        "codeSessionsKept" => flow(kept::Kept::default()),
         "codeConsents" => flow(Steps::new(vec![get_consents()], |_, _, _, mut got| {
             let consents = got.remove(0)?.unwrap_or_default();
             let off = transfer_notice(&consents) == TransferNotice::Required;

@@ -194,18 +194,160 @@ test "a Code session URL is kept while access is loading"
   clock settle
   expect tree has "code-session-cs-boot"
 
-test "the home bots list is not refreshed before its first answer arrives"
+test "a first Bot list that cannot be reached says so, and the retry reads it again"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   at "/"
-  clock +1
-  expect tree missing "bots-error"
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" method GET with 200 {"data": []}
   clock data
-  expect tree has "bots-list"
+  expect tree has "bots-error"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" method GET with 500 {}
+  tap "bots-error-retry"
+  clock data
+  tap "bots-error-retry"
+  clock data
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" method GET times == 2
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" method GET with 200 {"data": []}
+  tap "bots-error-retry"
+  clock data
+  clock +600
+  expect tree has "bots-home-scroll"
   tap "tab-my"
   expect state nav.tab == "my"
   tap "tab-bots"
   expect state nav.tab == "bots"
+
+test "the kept Bots stand while the server has not answered, and the answer takes their place"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source botsHomeKept with {"data": {"loaded": true, "failed": false, "hasPush": false, "push": {"id": "", "name": "", "push": false, "mascot": "idle", "unreadDot": false, "readMascot": "idle", "readA11y": "", "line": "", "time": "", "a11y": "", "muted": false, "revision": 0, "body": "#000000", "foldDark": "#000000", "foldLight": "#000000"}, "companies": [{"id": "b1", "name": "푸시", "push": false, "mascot": "idle", "unreadDot": false, "readMascot": "idle", "readA11y": "푸시", "line": "", "time": "", "a11y": "푸시", "muted": false, "revision": 1, "body": "#000000", "foldDark": "#000000", "foldLight": "#000000"}], "pollMs": 0, "hasLimit": false, "limitTitle": "", "limitBody": "", "limitRows": [], "companyNames": [], "existing": [], "companyCount": "1"}, "agendaData": {"loaded": false, "failed": false, "counts": {"needsMe": 0, "inProgress": 0, "doneToday": 0}, "sections": []}, "notice": {"shown": false, "key": "", "title": ""}, "savedLine": "10월 1일에 저장한 내용"}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" method GET with 200 {"data": []}
+  hold fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" method GET
+  at "/"
+  clock data
+  clock settle
+  expect tree has "bot-row-b1"
+  expect tree missing "bots-loading"
+  expect tree missing "bots-updated"
+  expect disabled "bot-menu-read"
+  expect disabled "bot-menu-mute"
+  expect disabled "bot-menu-delete"
+  release fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" method GET
+  clock data
+  clock settle
+  expect tree missing "bot-row-b1"
+  expect tree has "bots-home-scroll"
+
+test "the kept Bots stand with the saved line when the server cannot be reached"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source botsHomeKept with {"data": {"loaded": true, "failed": false, "hasPush": false, "push": {"id": "", "name": "", "push": false, "mascot": "idle", "unreadDot": false, "readMascot": "idle", "readA11y": "", "line": "", "time": "", "a11y": "", "muted": false, "revision": 0, "body": "#000000", "foldDark": "#000000", "foldLight": "#000000"}, "companies": [{"id": "b1", "name": "푸시", "push": false, "mascot": "idle", "unreadDot": false, "readMascot": "idle", "readA11y": "푸시", "line": "", "time": "", "a11y": "푸시", "muted": false, "revision": 1, "body": "#000000", "foldDark": "#000000", "foldLight": "#000000"}], "pollMs": 0, "hasLimit": false, "limitTitle": "", "limitBody": "", "limitRows": [], "companyNames": [], "existing": [], "companyCount": "1"}, "agendaData": {"loaded": false, "failed": false, "counts": {"needsMe": 0, "inProgress": 0, "doneToday": 0}, "sections": []}, "notice": {"shown": false, "key": "", "title": ""}, "savedLine": "10월 1일에 저장한 내용"}
+  fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots"
+  at "/"
+  clock data
+  clock settle
+  expect tree has "bot-row-b1"
+  expect text "bots-updated" == "10월 1일에 저장한 내용"
+  expect tree missing "bots-error"
+
+test "a refused Bot list shows no kept Bot"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source botsHomeKept with {"data": {"loaded": true, "failed": false, "hasPush": false, "push": {"id": "", "name": "", "push": false, "mascot": "idle", "unreadDot": false, "readMascot": "idle", "readA11y": "", "line": "", "time": "", "a11y": "", "muted": false, "revision": 0, "body": "#000000", "foldDark": "#000000", "foldLight": "#000000"}, "companies": [{"id": "b1", "name": "푸시", "push": false, "mascot": "idle", "unreadDot": false, "readMascot": "idle", "readA11y": "푸시", "line": "", "time": "", "a11y": "푸시", "muted": false, "revision": 1, "body": "#000000", "foldDark": "#000000", "foldLight": "#000000"}], "pollMs": 0, "hasLimit": false, "limitTitle": "", "limitBody": "", "limitRows": [], "companyNames": [], "existing": [], "companyCount": "1"}, "agendaData": {"loaded": false, "failed": false, "counts": {"needsMe": 0, "inProgress": 0, "doneToday": 0}, "sections": []}, "notice": {"shown": false, "key": "", "title": ""}, "savedLine": "10월 1일에 저장한 내용"}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" method GET with 401 {"error": {"code": "UNAUTHORIZED", "message": "x"}}
+  at "/"
+  clock data
+  clock settle
+  expect tree missing "bot-row-b1"
+
+test "a first Bot list that failed is read again when the app comes to the front"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  at "/"
+  clock data
+  expect tree has "bots-error"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" method GET with 200 {"data": []}
+  prefer visibility-state hidden
+  prefer visibility-state visible
+  clock settle
+  clock data
+  clock +600
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" method GET times == 2
+  expect tree has "bots-home-scroll"
+
+test "a first Bot list that failed is read again when the person comes back to the tab"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  at "/"
+  clock data
+  expect tree has "bots-error"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" method GET with 200 {"data": []}
+  tap "tab-my"
+  clock settle
+  tap "tab-bots"
+  clock settle
+  clock data
+  clock +600
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" method GET times == 2
+  expect tree has "bots-home-scroll"
+
+test "coming to the front while the first Bot list is out sends no second request"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" method GET with 500 {}
+  hold fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" method GET
+  at "/"
+  clock +1
+  prefer visibility-state hidden
+  prefer visibility-state visible
+  clock +1
+  release fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" method GET
+  clock data
+  clock +600
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" method GET times == 1
+  expect tree has "bots-error"
+
+test "a Code list that failed is read again when the app comes to the front"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source meBilling with {"loaded": true, "plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "", "topupText": "", "open": true, "bots": [], "credits": {"priceText": "", "priceUnavailable": false, "buyable": true, "terms": []}}
+  at "/code"
+  clock data
+  clock settle
+  expect tree has "code-sessions-error"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method GET with 200 {"data": [], "page": {"nextCursor": null, "hasMore": false}}
+  prefer visibility-state hidden
+  prefer visibility-state visible
+  clock settle
+  clock data
+  clock settle
+  expect tree has "code-empty"
+
+test "the own page that cannot be read still signs out"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  at "/my"
+  clock data
+  clock settle
+  expect tree has "home-error"
+  expect tree has "account-logout"
+  tap "account-logout"
+  clock settle
+  tap "logout-confirm"
+  clock data
+  answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false}
+  clock data
+  expect tree has "title-signed-out"
+
+test "while the sign out is out the row waits and cannot be tapped again"
+  secret "session" "{\"accessToken\":\"a\",\"refreshToken\":\"r\",\"accessExpiresAt\":9000000000000}"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/logout" method POST with 200 {"data": {}}
+  hold fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/logout" method POST
+  at "/my"
+  clock data
+  clock settle
+  tap "account-logout"
+  clock settle
+  tap "logout-confirm"
+  clock settle
+  clock data
+  expect disabled "account-logout"
+  expect tree has "account-logout-busy"
+  release fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/logout" method POST
+  clock data
+  clock settle
+  expect tree missing "account-logout-busy"
 
 test "at the largest text size every tab icon stays inside its tab"
   locale "ko-KR"
@@ -340,7 +482,7 @@ test "a failed my home read keeps the Korean common error copy"
 test "a pending crash report opens a preview and sends only when 보내기 is tapped"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-  answer source crashReport with {"pending": true, "canPrompt": true, "canSend": true, "appVersion": "1.2.3", "build": "45", "platform": "ios", "osVersion": "ios 25.0", "message": "forced panic", "stackPreview": "at crash.rs:1", "diagnostics": "access 12ms network", "phase": "idle", "notice": ""}
+  answer source crashReport with {"pending": true, "canPrompt": true, "canSend": true, "appVersion": "1.2.3", "build": "45", "platform": "ios", "osVersion": "ios 25.0", "message": "forced panic", "stackPreview": "at crash.rs:1", "phase": "idle", "notice": ""}
   clock data
   clock +1
   clock settle
@@ -350,9 +492,8 @@ test "a pending crash report opens a preview and sends only when 보내기 is ta
   expect text "crash-os-version" == "ios 25.0"
   expect text "crash-message" == "forced panic"
   expect text "crash-stack" == "at crash.rs:1"
-  expect text "crash-diagnostics" == "access 12ms network"
   expect tree has "crash-send"
-  answer source sendCrashReport with {"pending": false, "canPrompt": false, "canSend": false, "appVersion": "", "build": "", "platform": "", "osVersion": "", "message": "", "stackPreview": "", "diagnostics": "", "phase": "sent", "notice": ""}
+  answer source sendCrashReport with {"pending": false, "canPrompt": false, "canSend": false, "appVersion": "", "build": "", "platform": "", "osVersion": "", "message": "", "stackPreview": "", "phase": "sent", "notice": ""}
   tap "crash-send"
   clock data
   clock settle
@@ -361,7 +502,7 @@ test "a pending crash report opens a preview and sends only when 보내기 is ta
 
 test "a crash report the server cannot take hides the send button"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-  answer source crashReport with {"pending": true, "canPrompt": true, "canSend": false, "appVersion": "1.2.3", "build": "45", "platform": "ios", "osVersion": "ios 25.0", "message": "forced panic", "stackPreview": "", "diagnostics": "", "phase": "unavailable", "notice": "지금은 보낼 수 없어요."}
+  answer source crashReport with {"pending": true, "canPrompt": true, "canSend": false, "appVersion": "1.2.3", "build": "45", "platform": "ios", "osVersion": "ios 25.0", "message": "forced panic", "stackPreview": "", "phase": "unavailable", "notice": "지금은 보낼 수 없어요."}
   clock data
   clock +1
   clock settle
@@ -373,12 +514,12 @@ test "a crash report the server cannot take hides the send button"
 test "a rate-limited crash report says it will send later"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-  answer source crashReport with {"pending": true, "canPrompt": true, "canSend": true, "appVersion": "1.2.3", "build": "45", "platform": "ios", "osVersion": "ios 25.0", "message": "forced panic", "stackPreview": "", "diagnostics": "", "phase": "idle", "notice": ""}
+  answer source crashReport with {"pending": true, "canPrompt": true, "canSend": true, "appVersion": "1.2.3", "build": "45", "platform": "ios", "osVersion": "ios 25.0", "message": "forced panic", "stackPreview": "", "phase": "idle", "notice": ""}
   clock data
   clock +1
   clock settle
   expect tree has "crash-sheet"
-  answer source sendCrashReport with {"pending": true, "canPrompt": false, "canSend": false, "appVersion": "1.2.3", "build": "45", "platform": "ios", "osVersion": "ios 25.0", "message": "forced panic", "stackPreview": "", "diagnostics": "", "phase": "retry", "notice": "잠시 뒤에 다시 보낼게요"}
+  answer source sendCrashReport with {"pending": true, "canPrompt": false, "canSend": false, "appVersion": "1.2.3", "build": "45", "platform": "ios", "osVersion": "ios 25.0", "message": "forced panic", "stackPreview": "", "phase": "retry", "notice": "잠시 뒤에 다시 보낼게요"}
   tap "crash-send"
   clock data
   clock settle

@@ -10,11 +10,9 @@ mod shapes {
 
 use exact_runner::{Answer, Changed, DataError, DataSource, Dispatch, InFlight, Outcome, Overlaid, Store, Target, Value, Write};
 
-use crate::app::runtime::Runtime;
-use crate::app::{App, GATE_TOPIC, UPDATE_TOPIC};
-use crate::shared::infra::constants::EAS_PROJECT_ID;
-use crate::shared::infra::expo::Expo;
+use crate::app::{runtime::Runtime, App, GATE_TOPIC, UPDATE_TOPIC};
 use crate::shared::infra::http::{base_url, API_ORIGIN};
+use crate::shared::infra::{constants::EAS_PROJECT_ID, expo::Expo};
 use crate::shared::utils::constants::SITE_ACTIONS_ENABLED;
 
 pub const RUST_SOURCES: &[&str] = &[
@@ -46,6 +44,7 @@ pub const RUST_SOURCES: &[&str] = &[
     "updateGate",
     "setTimeOffset",
     "bots",
+    "botsHomeKept",
     "botSwatches",
     "botSearch",
     "patchBot",
@@ -128,6 +127,7 @@ pub const RUST_SOURCES: &[&str] = &[
     "meRecover",
     "meSettle",
     "materials",
+    "materialsKept",
     "moreMaterials",
     "chatMaterials",
     "docVersions",
@@ -157,8 +157,10 @@ pub const RUST_SOURCES: &[&str] = &[
     "saveCareerEvidence",
     "archiveCareerEvidence",
     "applications",
+    "applicationsKept",
     "moreApplications",
     "application",
+    "applicationKept",
     "applicationSent",
     "withdrawApplication",
     "saveFile",
@@ -243,6 +245,7 @@ pub const RUST_SOURCES: &[&str] = &[
     "codePluginDisable",
     "codePluginUninstall",
     "codeSessions",
+    "codeSessionsKept",
     "codeConsents",
     "codeModels",
     "codeLimits",
@@ -301,13 +304,6 @@ impl Default for PushBot {
     }
 }
 
-fn library(source: &str, args: &[Value]) -> Option<Result<app::runtime::Start, DataError>> {
-    features::materials::flow(source, args)
-        .or_else(|| features::applications::flow(source, args))
-        .or_else(|| features::files::flow(source, args))
-        .map(|flow| Ok(app::runtime::Start::Flow(flow)))
-}
-
 fn shape(language: &str, source: &str, reply: app::flow::Reply) -> Result<Value, DataError> {
     if features::github::SOURCES.contains(&source) {
         features::github::shape(reply)
@@ -323,12 +319,8 @@ fn shape(language: &str, source: &str, reply: app::flow::Reply) -> Result<Value,
         features::vault::shape(language, reply)
     } else if features::chat::SOURCES.contains(&source) {
         features::chat::shape(reply)
-    } else if features::materials::SOURCES.contains(&source) || features::applications::SOURCES.contains(&source) || features::files::SOURCES.contains(&source)
-    {
-        match reply {
-            app::flow::Reply::Answer(answer) => answer.map_err(|f| features::auth::failed(&f.message)),
-            _ => Err(features::auth::failed("not a library answer")),
-        }
+    } else if app::library::owns(source) {
+        app::library::shape(reply)
     } else {
         features::auth::shape(reply)
     }
@@ -349,7 +341,7 @@ impl DataSource for PushBot {
         concat!(
             "net.fetch ",
             env!("PUSH_BOT_API_ORIGIN"),
-            "\nnet.fetch https://exp.host\nnet.fetch https://itunes.apple.com\nauth.session https://accounts.google.com\nauth.session https://github.com\nauth.session https://api.notion.com\nauth.callback push://auth/callback\nauth.callback push://integrations/github/callback\nauth.callback push://integrations/google/callback\nauth.callback push://integrations/notion/callback\nauth.callback push://integrations/drive/callback\nauth.apple app.push.bot\ndevice.notifications purpose.notifications\ndevice.push\ndevice.local-auth purpose.vault\nsecret.keep session\nsecret.keep invite\nsecret.keep push-token\nsecret.keep notice\nsecret.keep transfer-notice\nsecret.keep legal\nsecret.keep terms-seen\nfs.read app:/data/list-cache\nfs.write app:/data/list-cache\nfs.read app:/data/diagnostics\nfs.write app:/data/diagnostics\nfs.read app:/data/crash\nfs.write app:/data/crash\nfs.read app:/data/drafts\nfs.write app:/data/drafts\nfs.read app:/tmp/picked\nfs.read app:/cache/share\nfs.write app:/cache/share\nfs.read app:/cache/preview\nfs.write app:/cache/preview\nclipboard.read"
+            "\nnet.fetch https://exp.host\nnet.fetch https://itunes.apple.com\nauth.session https://accounts.google.com\nauth.session https://github.com\nauth.session https://api.notion.com\nauth.callback push://auth/callback\nauth.callback push://integrations/github/callback\nauth.callback push://integrations/google/callback\nauth.callback push://integrations/notion/callback\nauth.callback push://integrations/drive/callback\nauth.apple app.push.bot\ndevice.notifications purpose.notifications\ndevice.push\ndevice.local-auth purpose.vault\nsecret.keep session\nsecret.keep invite\nsecret.keep push-token\nsecret.keep notice\nsecret.keep transfer-notice\nsecret.keep legal\nsecret.keep terms-seen\nfs.read app:/data/list-cache\nfs.write app:/data/list-cache\nfs.read app:/data/diagnostics\nfs.write app:/data/diagnostics\nfs.read app:/data/crash\nfs.write app:/data/crash\nfs.read app:/data/drafts\nfs.write app:/data/drafts\nfs.read app:/tmp/picked\nfs.write app:/tmp/picked\nfs.read app:/cache/share\nfs.write app:/cache/share\nfs.read app:/cache/preview\nfs.write app:/cache/preview\nclipboard.read"
         )
     }
 
@@ -426,7 +418,7 @@ impl DataSource for PushBot {
             .or_else(|| features::billing::start(app, store, source, args))
             .or_else(|| features::code::start(app, store, source, args))
             .or_else(|| features::vault::start(app, store, source, args))
-            .or_else(|| library(source, args))
+            .or_else(|| app::library::flow(source, args))
             .or_else(|| features::chat::start(app, store, source, args))
         {
             Some(start) => {

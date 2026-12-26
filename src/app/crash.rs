@@ -1,5 +1,3 @@
-#[cfg(not(target_arch = "wasm32"))]
-use std::path::Path;
 use std::path::PathBuf;
 use std::sync::Mutex;
 
@@ -13,9 +11,12 @@ use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::redact_secrets;
 use crate::shared::infra::language::app_text;
 use crate::shared::utils::constants::DAY_MS;
-#[cfg(not(target_arch = "wasm32"))]
+use crate::shared::utils::resident_number::mask_resident_numbers;
 use crate::shared::utils::time::iso_string;
 use crate::shared::utils::time::Zone;
+
+mod allowed;
+use allowed::{is_place, is_system_version, is_version};
 
 pub const DIR: &str = "app:/data/crash";
 pub const FILE: &str = "app:/data/crash/pending.json";
@@ -24,13 +25,17 @@ pub const BLOCKED_FILE: &str = "app:/data/crash/blocked.json";
 pub const SOURCES: [&str; 4] = ["crashReport", "sendCrashReport", "dismissCrashReport", "debugCrash"];
 pub const MAX_AGE_MS: f64 = 7.0 * DAY_MS;
 
-const MAX_LABEL: usize = 32;
 const MAX_OS: usize = 64;
-const MAX_MESSAGE: usize = 2000;
-const MAX_STACK_BYTES: usize = 65536;
-const MAX_CRUMBS: usize = 50;
-const MAX_CRUMB_CHARS: usize = 500;
-const STACK_PREVIEW: usize = 600;
+const UNKNOWN_PANIC: &str = "Rust panic";
+const FORCED_PANIC: &str = "forced panic for crash report testing";
+const PANIC_KINDS: [&str; 6] = [
+    "index out of bounds",
+    "is not a char boundary",
+    "out of bounds of",
+    "Result::unwrap()",
+    "RefCell already",
+    FORCED_PANIC,
+];
 const RETRY_NOTICE: &str = "crash.retryNotice";
 const BLOCKED_NOTICE: &str = "crash.blocked";
 const FAILED_NOTICE: &str = "crash.failed";
@@ -70,12 +75,10 @@ pub struct CrashReport {
     pub os_version: String,
     pub message: String,
     pub stack: String,
-    pub breadcrumbs: Vec<String>,
     pub occurred_at: String,
 }
 
 impl CrashReport {
-    #[cfg(not(target_arch = "wasm32"))]
     fn to_json(&self) -> Json {
         json!({
             "appVersion": self.app_version,
@@ -84,7 +87,7 @@ impl CrashReport {
             "osVersion": self.os_version,
             "message": self.message,
             "stack": self.stack,
-            "breadcrumbs": self.breadcrumbs,
+            "breadcrumbs": [],
             "occurredAt": self.occurred_at,
         })
     }
@@ -94,59 +97,46 @@ impl CrashReport {
         if object.keys().any(|key| !REPORT_KEYS.contains(&key.as_str())) {
             return None;
         }
-        let app_version = label(object.get("appVersion")?.as_str()?, MAX_LABEL)?;
-        let build = label(object.get("build")?.as_str()?, MAX_LABEL)?;
+        let app_version = object.get("appVersion")?.as_str().filter(|text| is_version(text))?.to_string();
+        let build = object.get("build")?.as_str().filter(|text| is_version(text))?.to_string();
         let platform = match object.get("platform")?.as_str()? {
             "ios" => "ios".to_string(),
             "android" => "android".to_string(),
             _ => return None,
         };
-        let os_version = label(object.get("osVersion")?.as_str()?, MAX_OS)?;
+        let os_version = object.get("osVersion")?.as_str().filter(|text| is_system_version(text))?.to_string();
         let message = object.get("message")?.as_str()?;
         if message.is_empty() {
             return None;
         }
-        let stack = truncate_bytes(object.get("stack").and_then(Json::as_str).unwrap_or_default(), MAX_STACK_BYTES);
-        let breadcrumbs = object
-            .get("breadcrumbs")
-            .and_then(Json::as_array)
-            .map(|items| {
-                items
-                    .iter()
-                    .filter_map(Json::as_str)
-                    .take(MAX_CRUMBS)
-                    .map(|item| truncate_chars(item, MAX_CRUMB_CHARS))
-                    .collect()
-            })
+        let message = PANIC_KINDS.into_iter().find(|kind| *kind == message).unwrap_or(UNKNOWN_PANIC);
+        let stack = object
+            .get("stack")
+            .and_then(Json::as_str)
+            .and_then(|stack| stack.lines().next())
+            .filter(|line| is_place(line))
             .unwrap_or_default();
-        let occurred_at = object.get("occurredAt")?.as_str()?;
-        Zone::new(0).parse(occurred_at)?;
+        let occurred_at = Zone::new(0).parse(object.get("occurredAt")?.as_str()?)?.ms;
         Some(CrashReport {
             app_version,
             build,
             platform,
             os_version,
-            message: truncate_chars(message, MAX_MESSAGE),
-            stack,
-            breadcrumbs,
-            occurred_at: occurred_at.into(),
+            message: message.into(),
+            stack: stack.into(),
+            occurred_at: iso_string(occurred_at),
         })
     }
 
-    fn body(&self) -> Json {
+    fn body(&self, now: f64) -> Json {
         json!({
-            "appVersion": truncate_chars(&self.app_version, MAX_LABEL),
-            "build": truncate_chars(&self.build, MAX_LABEL),
+            "appVersion": self.app_version,
+            "build": self.build,
             "platform": self.platform,
-            "osVersion": truncate_chars(&self.os_version, MAX_OS),
-            "message": truncate_chars(&scrub(&self.message), MAX_MESSAGE),
-            "stack": truncate_bytes(&scrub(&self.stack), MAX_STACK_BYTES),
-            "breadcrumbs": self
-                .breadcrumbs
-                .iter()
-                .take(MAX_CRUMBS)
-                .map(|crumb| truncate_chars(&scrub(crumb), MAX_CRUMB_CHARS))
-                .collect::<Vec<_>>(),
+            "osVersion": self.os_version,
+            "message": scrub(&self.message, now),
+            "stack": scrub(&self.stack, now),
+            "breadcrumbs": [],
             "occurredAt": self.occurred_at,
         })
     }
@@ -181,8 +171,7 @@ pub fn view(crash: &Crash, now: f64) -> shapes::CrashReport {
         platform: report.map(|report| report.platform.clone()).unwrap_or_default(),
         os_version: report.map(|report| report.os_version.clone()).unwrap_or_default(),
         message: report.map(|report| report.message.clone()).unwrap_or_default(),
-        stack_preview: report.map(|report| truncate_chars(&report.stack, STACK_PREVIEW)).unwrap_or_default(),
-        diagnostics: report.map(|report| report.breadcrumbs.join("\n")).unwrap_or_default(),
+        stack_preview: report.map(|report| report.stack.clone()).unwrap_or_default(),
         phase: crash.phase.as_str().into(),
         notice: crash.notice.clone(),
     }
@@ -217,6 +206,7 @@ enum ReadStage {
     #[default]
     Report,
     Retry,
+    Rewrite,
     Blocked,
     BlockedFile,
     Remove,
@@ -242,9 +232,15 @@ impl Flow for ReadCrash {
                 let stored = storage_json(&got);
                 match stored.as_ref().and_then(CrashReport::from_json) {
                     Some(report) if !expired(&report, now) => {
+                        let clean = report.to_json();
                         app.crash.report = Some(report);
-                        self.stage = ReadStage::Blocked;
-                        Next::Need(Need::Storage("fs.readFile", json!({ "path": RETRY_FILE })))
+                        if stored.as_ref() == Some(&clean) {
+                            self.stage = ReadStage::Blocked;
+                            Next::Need(Need::Storage("fs.readFile", json!({ "path": RETRY_FILE })))
+                        } else {
+                            self.stage = ReadStage::Rewrite;
+                            Next::Need(Need::Storage("fs.atomicWriteFile", json!({ "path": FILE, "text": clean.to_string() })))
+                        }
                     }
                     Some(_) => {
                         app.crash.clear();
@@ -262,6 +258,16 @@ impl Flow for ReadCrash {
                             done(app, now)
                         }
                     }
+                }
+            }
+            ReadStage::Rewrite => {
+                if matches!(got, Got::Storage(Ok(_))) {
+                    self.stage = ReadStage::Blocked;
+                    Next::Need(Need::Storage("fs.readFile", json!({ "path": RETRY_FILE })))
+                } else {
+                    app.crash.clear();
+                    self.stage = ReadStage::Remove;
+                    Next::Need(Need::Storage("fs.rm", json!({ "path": DIR })))
                 }
             }
             ReadStage::Blocked => {
@@ -353,7 +359,7 @@ impl Flow for SendCrash {
                     self.stage = SendStage::Done;
                     return done(app, now);
                 }
-                let body = app.crash.report.as_ref().map(CrashReport::body).unwrap_or_default();
+                let body = app.crash.report.as_ref().map(|report| report.body(now)).unwrap_or_default();
                 app.crash.phase = Phase::Sending;
                 self.stage = SendStage::Delete;
                 Next::Need(Need::Api(
@@ -469,24 +475,8 @@ fn expired(report: &CrashReport, now: f64) -> bool {
     }
 }
 
-fn label(value: &str, max: usize) -> Option<String> {
-    let label = truncate_chars(value, max);
-    (!label.is_empty()).then_some(label)
-}
-
 fn truncate_chars(text: &str, max: usize) -> String {
     text.chars().take(max).collect()
-}
-
-fn truncate_bytes(text: &str, max: usize) -> String {
-    if text.len() <= max {
-        return text.into();
-    }
-    let mut end = max;
-    while !text.is_char_boundary(end) {
-        end -= 1;
-    }
-    text[..end].into()
 }
 
 fn is_email_byte(byte: u8) -> bool {
@@ -664,8 +654,9 @@ fn redact_assignments(text: &str) -> String {
     out
 }
 
-fn scrub(text: &str) -> String {
-    redact_assignments(&redact_phones(&redact_uuids(&redact_emails(&redact_secrets(text)))))
+fn scrub(text: &str, now: f64) -> String {
+    let redacted = redact_assignments(&redact_phones(&redact_uuids(&redact_emails(&redact_secrets(text)))));
+    mask_resident_numbers(&redacted, now).text
 }
 
 struct Context {
@@ -727,7 +718,11 @@ pub fn install() {
         let previous = std::panic::take_hook();
         std::panic::set_hook(Box::new(move |info| {
             let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| write_pending(info)));
-            previous(info);
+            if cfg!(any(debug_assertions, test)) {
+                previous(info);
+            } else {
+                eprintln!("{UNKNOWN_PANIC}");
+            }
         }));
     });
 }
@@ -765,30 +760,32 @@ fn now_ms() -> f64 {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn panic_message(info: &std::panic::PanicHookInfo<'_>) -> String {
+fn panic_message(info: &std::panic::PanicHookInfo<'_>) -> &'static str {
     let payload = info.payload();
-    if let Some(message) = payload.downcast_ref::<&str>() {
-        (*message).into()
-    } else if let Some(message) = payload.downcast_ref::<String>() {
-        message.clone()
-    } else {
-        "Rust panic".into()
+    let text = payload
+        .downcast_ref::<&str>()
+        .copied()
+        .or_else(|| payload.downcast_ref::<String>().map(String::as_str))
+        .unwrap_or_default();
+    PANIC_KINDS.into_iter().find(|kind| text.contains(kind)).unwrap_or(UNKNOWN_PANIC)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn source_file(file: &str) -> String {
+    let root = file!().strip_suffix("app/crash.rs").unwrap_or_default();
+    match file.strip_prefix(root) {
+        Some(ours) if !ours.starts_with('/') => format!("src/{ours}"),
+        _ => file.rsplit('/').next().unwrap_or_default().to_string(),
     }
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn breadcrumbs(dir: &Path) -> Vec<String> {
-    let Ok(bytes) = std::fs::read(dir.join("diagnostics").join("startup.json")) else {
-        return vec![];
+fn reported_system(full: &str) -> String {
+    let Some((system, release)) = full.split_once(' ') else {
+        return full.into();
     };
-    let Ok(value) = serde_json::from_slice::<Json>(&bytes) else {
-        return vec![];
-    };
-    super::diagnostics::startup_diagnostics(&value)
-        .lines()
-        .take(MAX_CRUMBS)
-        .map(|line| truncate_chars(&scrub(line), MAX_CRUMB_CHARS))
-        .collect()
+    let end = release.find(|c: char| !c.is_ascii_digit() && c != '.').unwrap_or(release.len());
+    format!("{system} {}", &release[..end]).trim_end().to_string()
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -799,25 +796,26 @@ fn write_pending(info: &std::panic::PanicHookInfo<'_>) {
     let Some(dir) = context.data_dir.clone() else {
         return;
     };
-    let app_version = if context.app_version.is_empty() {
-        crate::shared::utils::version::DEFAULT_APP_VERSION.to_string()
-    } else {
+    let app_version = if is_version(&context.app_version) {
         context.app_version.clone()
+    } else {
+        crate::shared::utils::version::DEFAULT_APP_VERSION.to_string()
     };
-    let build = if context.build.is_empty() { "0".to_string() } else { context.build.clone() };
+    let build = if is_version(&context.build) { context.build.clone() } else { "0".to_string() };
     drop(context);
-    let message = panic_message(info);
-    let location = info.location().map(|location| format!("at {location}\n")).unwrap_or_default();
-    let stack = format!("{location}{}", std::backtrace::Backtrace::force_capture());
+    let now = now_ms();
+    let stack = info
+        .location()
+        .map(|location| format!("at {}:{}:{}", source_file(location.file()), location.line(), location.column()))
+        .unwrap_or_default();
     let report = CrashReport {
-        app_version: truncate_chars(&app_version, MAX_LABEL),
-        build: truncate_chars(&build, MAX_LABEL),
+        app_version,
+        build,
         platform: platform().into(),
-        os_version: os_version(),
-        message: truncate_chars(&scrub(&message), MAX_MESSAGE),
-        stack: truncate_bytes(&scrub(&stack), MAX_STACK_BYTES),
-        breadcrumbs: breadcrumbs(&dir),
-        occurred_at: iso_string(now_ms()),
+        os_version: reported_system(&os_version()),
+        message: panic_message(info).into(),
+        stack: scrub(&stack, now),
+        occurred_at: iso_string(now),
     };
     let path = dir.join("crash").join("pending.json");
     if let Some(parent) = path.parent() {
@@ -828,7 +826,7 @@ fn write_pending(info: &std::panic::PanicHookInfo<'_>) {
 
 #[cfg(debug_assertions)]
 pub fn force_panic() -> ! {
-    panic!("forced panic for crash report testing");
+    panic!("{FORCED_PANIC}");
 }
 
 #[cfg(test)]
@@ -883,7 +881,7 @@ mod tests {
     }
 
     #[test]
-    fn the_panic_hook_writes_a_pending_report_with_startup_breadcrumbs() {
+    fn the_panic_hook_writes_a_pending_report_without_breadcrumbs() {
         let _guard = test_guard();
         let dir = temp_dir("hook");
         std::fs::create_dir_all(dir.join("diagnostics")).unwrap();
@@ -901,10 +899,9 @@ mod tests {
         assert_eq!(value["build"], "45");
         assert_eq!(value["platform"], "ios");
         assert!(value["osVersion"].as_str().is_some_and(|os| !os.is_empty()));
-        assert!(value["message"].as_str().unwrap().contains("forced panic"));
-        assert!(value["stack"].as_str().unwrap().contains("crash"));
-        let crumbs = value["breadcrumbs"].as_array().unwrap();
-        assert!(crumbs.iter().any(|crumb| crumb.as_str().unwrap().contains("access 12ms network")));
+        assert_eq!(value["message"], FORCED_PANIC);
+        assert!(value["stack"].as_str().unwrap().starts_with("at src/app/crash.rs:"), "{value}");
+        assert_eq!(value["breadcrumbs"], json!([]));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -934,7 +931,7 @@ mod tests {
         assert!(view.can_send);
         assert_eq!(view.app_version, "1.2.3");
         assert_eq!(view.build, "45");
-        assert!(view.diagnostics.contains("access 12ms network"));
+        assert_eq!(view.message, "Rust panic");
         assert!(world.calls.is_empty(), "{:?}", world.paths());
     }
 
@@ -961,16 +958,13 @@ mod tests {
         assert_eq!(body["build"], "45");
         assert_eq!(body["platform"], "ios");
         assert_eq!(body["occurredAt"], report["occurredAt"]);
-        assert!(body["message"].as_str().unwrap().chars().count() <= 2000);
-        assert!(body["stack"].as_str().unwrap().len() <= 65536);
-        let crumbs = body["breadcrumbs"].as_array().unwrap();
-        assert_eq!(crumbs.len(), 50);
-        assert!(crumbs.iter().all(|crumb| crumb.as_str().unwrap().chars().count() <= 500));
+        assert_eq!(body["message"], "Rust panic");
+        assert_eq!(body["stack"], "");
+        assert_eq!(body["breadcrumbs"], json!([]));
         let text = body.to_string();
         for secret in ["accountId=u1", "user@example.com", "010-1234-5678", "ExponentPushToken"] {
             assert!(!text.contains(secret), "{secret} leaked into {text}");
         }
-        assert!(text.contains("[redacted]"));
     }
 
     #[test]
@@ -1064,6 +1058,127 @@ mod tests {
         assert_eq!(view.phase, "failed");
         assert!(view.can_send);
         assert!(world.stored.contains_key(FILE));
+    }
+
+    fn report_from_hook(name: &str, fail: impl FnOnce()) -> (Json, Json) {
+        let _guard = test_guard();
+        let dir = temp_dir(name);
+        use_test_context(dir.clone(), "1.2.3", "45");
+        install();
+        assert!(std::panic::catch_unwind(std::panic::AssertUnwindSafe(fail)).is_err());
+        let bytes = std::fs::read(dir.join("crash/pending.json")).expect("the panic hook wrote a report");
+        let _ = std::fs::remove_dir_all(&dir);
+        let written: Json = serde_json::from_slice(&bytes).unwrap();
+        (written, sent_body(bytes))
+    }
+
+    fn sent_body(report: Vec<u8>) -> Json {
+        let mut world = World::new(&signed_in(), |_| Some(reply(202, json!({ "data": { "accepted": true } }))));
+        world.now = now_ms();
+        world.stored.insert(FILE.into(), report);
+        run_source(&mut world, "sendCrashReport");
+        world.calls[0].body.clone()
+    }
+
+    #[test]
+    fn a_string_slice_panic_is_reported_by_its_fixed_name() {
+        let made_up = String::from("홍길동 가짜 이력서");
+        let (written, body) = report_from_hook("slice", || {
+            let _ = &made_up[..std::hint::black_box(1)];
+        });
+        for report in [written, body] {
+            assert_eq!(report["message"], "is not a char boundary");
+            assert!(!report.to_string().contains("홍길동"), "{report}");
+        }
+    }
+
+    #[test]
+    fn an_unwrap_panic_is_reported_by_its_fixed_name() {
+        let (written, body) = report_from_hook("unwrap", || {
+            Err::<(), _>(std::hint::black_box("made-up chat line")).unwrap();
+        });
+        for report in [written, body] {
+            assert_eq!(report["message"], "Result::unwrap()");
+            assert!(!report.to_string().contains("made-up chat line"), "{report}");
+        }
+    }
+
+    #[test]
+    fn another_formatted_panic_is_reported_as_a_rust_panic() {
+        let (written, body) = report_from_hook("formatted", || {
+            panic!("no row for {}", std::hint::black_box("홍길동"));
+        });
+        for report in [written, body] {
+            assert_eq!(report["message"], "Rust panic");
+            assert!(!report.to_string().contains("홍길동"), "{report}");
+        }
+    }
+
+    #[test]
+    fn a_panic_with_a_number_is_reported_as_a_rust_panic() {
+        let (written, body) = report_from_hook("resident", || panic!("made-up row 900101-1234567"));
+        for report in [written, body] {
+            assert_eq!(report["message"], "Rust panic");
+            assert!(!report.to_string().contains("1234567"), "{report}");
+        }
+    }
+
+    #[test]
+    fn a_stored_report_is_rebuilt_from_the_allowed_parts() {
+        let mut stored = report_json();
+        stored["message"] = json!("홍길동 made-up chat line 900101-1234567");
+        stored["stack"] = json!("홍길동 made-up chat line 900101-1234567");
+        stored["breadcrumbs"] = json!(["홍길동 made-up chat line 900101-1234567"]);
+        let mut world = World::new(&signed_in(), |_| Some(reply(202, json!({ "data": { "accepted": true } }))));
+        world.stored.insert(FILE.into(), stored.to_string().into_bytes());
+        let view = view_of(run_source(&mut world, "crashReport"));
+        let kept = String::from_utf8(world.stored[FILE].clone()).unwrap();
+        let shown = format!("{} {}", view.message, view.stack_preview);
+        run_source(&mut world, "sendCrashReport");
+        for text in [kept, shown, world.calls[0].body.to_string()] {
+            for made_up in ["홍길동", "made-up chat line", "1234567"] {
+                assert!(!text.contains(made_up), "{made_up} in {text}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_stored_report_keeps_only_a_place_in_the_allowed_form() {
+        for (stack, kept) in [
+            ("at src/app/crash.rs:3:5\n0: made-up frame", "at src/app/crash.rs:3:5"),
+            ("at lib.rs:3:5", "at lib.rs:3:5"),
+            ("at /Users/made-up/app.rs:3:5", ""),
+            ("at src/app/crash.rs", ""),
+        ] {
+            let mut stored = report_json();
+            stored["stack"] = json!(stack);
+            assert_eq!(CrashReport::from_json(&stored).unwrap().stack, kept, "{stack}");
+        }
+    }
+
+    #[test]
+    fn a_stored_report_with_another_kind_of_version_is_deleted_unsent() {
+        for (key, value) in [("appVersion", "made-up name"), ("build", "1 made-up"), ("osVersion", "made-up 1.0")] {
+            let mut stored = report_json();
+            stored[key] = json!(value);
+            let mut world = World::new(&signed_in(), |_| Some(reply(202, json!({ "data": { "accepted": true } }))));
+            world.stored.insert(FILE.into(), stored.to_string().into_bytes());
+            assert!(!view_of(run_source(&mut world, "crashReport")).pending, "{key}");
+            assert!(!world.stored.contains_key(FILE), "{key}");
+            assert!(world.calls.is_empty());
+        }
+    }
+
+    #[test]
+    fn the_second_guard_masks_a_resident_number() {
+        assert_eq!(scrub("made-up 900101-1234567", 1_790_000_000_000.0), "made-up 900101-1******");
+    }
+
+    #[test]
+    fn a_kernel_suffix_is_cut_from_the_system_version() {
+        assert_eq!(reported_system("android 6.1.43-made-up"), "android 6.1.43");
+        assert_eq!(reported_system("ios 25.0.0"), "ios 25.0.0");
+        assert_eq!(source_file("/made-up/registry/src/serde-1.0/src/de.rs"), "de.rs");
     }
 
     #[test]

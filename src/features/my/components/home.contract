@@ -1,5 +1,5 @@
 use b1, c1, c2, headerEdge, radiusCard from "../../../theme/tokens.contract"
-use MyGroup, MyTitle, MyRow, MyRowButton, MyPick, MySwitch from "./parts.contract"
+use MyGroup, MyTitle, MyRow, MyRowButton, MyPick, MySwitch, MyLogout from "./parts.contract"
 use Chevron from "../../../shared/components/chevron.contract"
 use Toast from "../../../shared/components/toast.contract"
 use ScreenError from "../../../shared/components/screen_error.contract"
@@ -36,6 +36,7 @@ component MyHome
     theme: string
     siteActions: bool
     scope: string
+    sessionChanged: action
   state shown = false
   task show when active key=active
     after(1, markShown)
@@ -43,7 +44,7 @@ component MyHome
     shown = true
   view
     if active or shown
-      MyHomeLive(termsAgreed=termsAgreed, active=active, theme=theme, siteActions=siteActions, scope=scope)
+      MyHomeLive(termsAgreed=termsAgreed, active=active, theme=theme, siteActions=siteActions, scope=scope, sessionChanged=sessionChanged)
     else
       column flex=1 min-height=0
 
@@ -54,6 +55,7 @@ component MyHomeLive
     theme: string
     siteActions: bool
     scope: string
+    sessionChanged: action
   resource links = legalLinks(termsAgreed) as shape LegalLinks else empty() transient
   resource home = meHome() when active as shape MyHomeData else empty() transient
   resource page = exactPage() as shape MyPage else empty()
@@ -183,6 +185,8 @@ component MyHomeLive
         column padding="0 0 150px 0" display="flex" flex-direction="column"
           if not hasData and (failed(home) or failed(settings))
             ScreenError(testId="home-error", titleTestId="home-failed", retryTestId="home-retry", retry=reload)
+            MyGroup()
+              MyLogout(scope=scope, sessionChanged=sessionChanged)
           else if not hasData and (not current(home) or not current(settings))
             column align-items="center" padding="40px 24px" display="flex" flex-direction="column" testId="home-loading"
               progress aria-label=t("common.loadingLong")

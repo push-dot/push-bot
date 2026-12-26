@@ -96,6 +96,7 @@ enum SaveStep {
     Root(Download),
     Folder(Download),
     Get(Download),
+    Discard,
 }
 
 pub struct Save {
@@ -105,6 +106,7 @@ pub struct Save {
     photo: bool,
     preview: bool,
     step: SaveStep,
+    sign_in: u64,
 }
 
 impl Save {
@@ -116,6 +118,7 @@ impl Save {
             photo,
             preview: false,
             step: SaveStep::Start,
+            sign_in: 0,
         }
     }
 
@@ -132,6 +135,16 @@ impl Save {
             name: self.name.clone(),
             error_title: notice.title,
             error_body: notice.body,
+        })
+    }
+
+    fn dropped(&self) -> Next {
+        answer(shapes::SavedFile {
+            ok: false,
+            path: String::new(),
+            name: self.name.clone(),
+            error_title: String::new(),
+            error_body: String::new(),
         })
     }
 
@@ -161,7 +174,21 @@ impl Save {
 
 impl Flow for Save {
     fn step(&mut self, app: &mut App, _store: &mut Store, now: f64, got: Got) -> Next {
-        match std::mem::replace(&mut self.step, SaveStep::Start) {
+        let step = std::mem::replace(&mut self.step, SaveStep::Start);
+        let sign_in = app.auth.sessions.sign_in();
+        if matches!(step, SaveStep::Start) {
+            self.sign_in = sign_in;
+        } else if self.sign_in != sign_in {
+            return match step {
+                SaveStep::Get(d) => {
+                    self.step = SaveStep::Discard;
+                    storage("fs.rm", &d.target)
+                }
+                _ => self.dropped(),
+            };
+        }
+        match step {
+            SaveStep::Discard => self.dropped(),
             SaveStep::Start => match share_kind(&self.kind) {
                 None => self.failed(app, ""),
                 Some(ShareKind::Artifact) => match api_path_of(&self.reference, &app.auth.base) {
@@ -306,11 +333,13 @@ pub struct Upload {
     device_upload: bool,
     final_reply: Option<DoneUpload>,
     picked_dropped: bool,
+    sign_in: u64,
 }
 
 impl Upload {
     pub fn new(purpose: &str, picked: Picked) -> Upload {
         Upload {
+            sign_in: 0,
             purpose: if purpose == "chat" { UploadPurpose::Chat } else { UploadPurpose::Material },
             picked,
             id: String::new(),
@@ -496,6 +525,18 @@ fn native_scan_state(id: &str) -> Need {
 
 impl Flow for Upload {
     fn step(&mut self, app: &mut App, _store: &mut Store, now: f64, got: Got) -> Next {
+        let sign_in = app.auth.sessions.sign_in();
+        if matches!(self.step, UploadStep::Start) {
+            self.sign_in = sign_in;
+        } else if self.sign_in != sign_in && matches!(self.step, UploadStep::Read | UploadStep::Send | UploadStep::CheckCancel) {
+            let done = self.cancelled_done();
+            if let Some(path) = self.body_path.take() {
+                self.final_reply = Some(done);
+                self.step = UploadStep::Clean;
+                return Next::Need(native_delete_temp(&path));
+            }
+            return self.end(done);
+        }
         match self.step {
             UploadStep::Start => {
                 if self.id.is_empty() {

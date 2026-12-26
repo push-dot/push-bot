@@ -26,6 +26,7 @@ pub const FALLBACK_PRODUCTS: [FallbackProduct; 3] = [
 pub const MANAGE_SUBSCRIPTIONS_URL: &str = "https://apps.apple.com/account/subscriptions";
 pub const APP_STORE: &str = "APP_STORE";
 pub const INVALID_PURCHASE: &str = "purchase is not valid";
+pub const VERIFY_MAX_BYTES: u32 = 1 << 20;
 pub const PAID_TERMS_URL: &str = "https://push.devcyjoon.tech/paid-terms";
 
 pub const SUBSCRIPTION_TERMS: [&str; 6] = [

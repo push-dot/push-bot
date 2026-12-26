@@ -3,16 +3,21 @@ use serde_json::json;
 
 use crate::app::flow::{data_of, Flow, Got, Need, Next, Reply};
 use crate::app::App;
-use crate::features::code::api::{upload_need, MAX_ATTACHMENT_BYTES};
+use crate::features::code::api::MAX_ATTACHMENT_BYTES;
 use crate::features::code::constants::{
     UNREADABLE_SOURCE, UPLOAD_EMPTY_BODY, UPLOAD_EMPTY_TITLE, UPLOAD_FAILED_BODY, UPLOAD_FAILED_TITLE, UPLOAD_NO_BODY, UPLOAD_QUOTA_BODY, UPLOAD_QUOTA_TITLE,
     UPLOAD_TOO_BIG_BODY, UPLOAD_TOO_BIG_TITLE, UPLOAD_UNREADABLE_BODY, UPLOAD_UNREADABLE_TITLE, UPLOAD_UNSUPPORTED_BODY, UPLOAD_UNSUPPORTED_TITLE,
 };
-use crate::features::files::{joined_text, native_json, native_op, MAX_SCAN_PAGES, MIN_READABLE_CHARS, SCAN_TOPIC};
+use crate::features::files::{joined_text, native_json, native_op, MAX_SCAN_PAGES, MIN_READABLE_CHARS};
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::ApiFailure;
 use crate::shared::infra::language::app_text;
 use crate::shared::utils::resident_number::{mask_resident_numbers, pieces_with_numbers, TextPiece};
+
+mod body;
+mod picked;
+
+pub use picked::{CancelReading, DropPicked, ReadingProgress};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Step {
@@ -24,8 +29,10 @@ enum Step {
     PhotoRead,
     PhotoCover,
     ReadingCover,
+    Writing(usize),
     Posting,
     Cleanup,
+    Removing,
 }
 
 pub struct Upload {
@@ -40,6 +47,9 @@ pub struct Upload {
     covered_path: String,
     final_reply: Option<shapes::CodeUpload>,
     notice: String,
+    sign_in: u64,
+    body: Vec<u8>,
+    body_path: String,
 }
 
 impl Upload {
@@ -56,6 +66,9 @@ impl Upload {
             covered_path: String::new(),
             final_reply: None,
             notice: String::new(),
+            sign_in: 0,
+            body: Vec::new(),
+            body_path: String::new(),
         }
     }
 
@@ -186,119 +199,26 @@ impl Flow for Upload {
         if matches!(self.at, Step::Start) && !self.id.is_empty() {
             app.code().begin_reading(&self.id);
         }
-        let posted = matches!(self.at, Step::Posting | Step::Cleanup);
-        let mut next = self.advance(app, store, now, got);
-        if !posted && app.code().reading_cancelled(&self.id) {
-            let done = self.shape_value(false, String::new(), self.name.clone(), String::new(), self.size, String::new(), String::new());
-            let reply = Reply::Answer(Ok(done.clone().to_value()));
-            next = self.cleanup_with(reply, done);
+        let sign_in = app.auth.sessions.sign_in();
+        if matches!(self.at, Step::Start) {
+            self.sign_in = sign_in;
         }
+        let ending = matches!(self.at, Step::Cleanup | Step::Removing);
+        let posted = ending || matches!(self.at, Step::Posting);
+        let writing = matches!(self.at, Step::Writing(_));
+        let outlived = !ending && self.sign_in != sign_in;
+        let mut next = if outlived { self.silently() } else { self.advance(app, store, now, got) };
+        if !outlived && !posted && app.code().reading_cancelled(&self.id) {
+            if !writing {
+                self.body_path.clear();
+            }
+            next = self.silently();
+        }
+        next = self.without_body(next);
         if matches!(next, Next::Done(_)) {
             app.code().end_reading(&self.id);
         }
         next
-    }
-}
-
-pub struct ReadingProgress {
-    pub id: String,
-}
-
-impl Flow for ReadingProgress {
-    fn step(&mut self, _app: &mut App, store: &mut Store, _now: f64, got: Got) -> Next {
-        if matches!(got, Got::Start) && !self.id.is_empty() {
-            store.observe_topic(SCAN_TOPIC);
-            return Next::Need(native_op(json!({ "op": "scanState", "id": self.id })));
-        }
-        let value = native_json(got).unwrap_or_default();
-        let number = |key: &str| value.get(key).and_then(serde_json::Value::as_f64).unwrap_or_default();
-        let progress = shapes::ScanProgress {
-            id: value.get("id").and_then(serde_json::Value::as_str).unwrap_or_default().to_string(),
-            running: value.get("running").and_then(serde_json::Value::as_bool).unwrap_or_default(),
-            page: number("page"),
-            total: number("total"),
-        };
-        Next::Done(Reply::Answer(Ok(progress.to_value())))
-    }
-}
-
-pub struct CancelReading {
-    pub id: String,
-}
-
-impl Flow for CancelReading {
-    fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
-        if matches!(got, Got::Start) && app.code().cancel_reading(&self.id) {
-            return Next::Need(native_op(json!({ "op": "cancelScan", "id": self.id })));
-        }
-        Next::Done(Reply::Answer(Ok(shapes::Done { ok: true }.to_value())))
-    }
-}
-
-pub struct DropPicked {
-    upload: Option<Upload>,
-    path: String,
-    held: Option<shapes::CodeUpload>,
-}
-
-fn dropped() -> Reply {
-    Reply::Answer(Ok(shapes::Done { ok: true }.to_value()))
-}
-
-impl DropPicked {
-    pub fn after(upload: Upload) -> DropPicked {
-        DropPicked {
-            path: upload.path.clone(),
-            upload: Some(upload),
-            held: None,
-        }
-    }
-
-    pub fn only(path: &str) -> DropPicked {
-        DropPicked {
-            upload: None,
-            path: path.into(),
-            held: None,
-        }
-    }
-
-    fn picked(&self) -> bool {
-        self.path.starts_with("app:/tmp/picked/")
-    }
-
-    fn delete(&self) -> Next {
-        Next::Need(native_op(json!({ "op": "deleteTemp", "path": self.path })))
-    }
-}
-
-impl Flow for DropPicked {
-    fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Next {
-        if let Some(done) = self.held.take() {
-            return Next::Done(Reply::Answer(Ok(done.to_value())));
-        }
-        let Some(upload) = self.upload.as_mut() else {
-            return match got {
-                Got::Start if self.picked() => self.delete(),
-                _ => Next::Done(dropped()),
-            };
-        };
-        match upload.step(app, store, now, got) {
-            Next::Done(Reply::Answer(Ok(value))) if self.picked() => match shapes::CodeUpload::from_value(&value) {
-                Some(done) => {
-                    self.held = Some(done);
-                    self.upload = None;
-                    self.delete()
-                }
-                None => Next::Done(Reply::Answer(Ok(value))),
-            },
-            next => next,
-        }
-    }
-
-    fn cancel(&mut self, app: &mut App) {
-        if let Some(upload) = self.upload.as_mut() {
-            upload.cancel(app);
-        }
     }
 }
 
@@ -407,8 +327,7 @@ impl Upload {
                 }
                 if scan || masked.found {
                     let name = self.text_name();
-                    self.at = Step::Posting;
-                    return Next::Need(upload_need(&self.boundary, &name, "text/plain", masked.text.as_bytes()));
+                    return self.send(app, now, &name, "text/plain", masked.text.as_bytes());
                 }
                 self.at = Step::Reading;
                 Next::Need(Need::Storage("fs.readFile", json!({ "path": self.path })))
@@ -486,8 +405,8 @@ impl Upload {
                 if bytes.len() as f64 > MAX_ATTACHMENT_BYTES {
                     return self.fail_key(app, UPLOAD_TOO_BIG_TITLE, UPLOAD_TOO_BIG_BODY);
                 }
-                self.at = Step::Posting;
-                Next::Need(upload_need(&self.boundary, &self.name, &self.mime, &bytes))
+                let (name, mime) = (self.name.clone(), self.mime.clone());
+                self.send(app, now, &name, &mime, &bytes)
             }
             (Step::ReadingText, Got::Storage(Ok(value))) => {
                 let bytes = value
@@ -508,12 +427,12 @@ impl Upload {
                 if masked.found && !known {
                     return self.unreadable(app);
                 }
-                self.at = Step::Posting;
+                let (name, mime) = (self.name.clone(), self.mime.clone());
                 if masked.found {
                     self.notice = app_text(app, "files.scan.masked", &[]);
-                    Next::Need(upload_need(&self.boundary, &self.name, &self.mime, masked.text.as_bytes()))
+                    self.send(app, now, &name, &mime, masked.text.as_bytes())
                 } else {
-                    Next::Need(upload_need(&self.boundary, &self.name, &self.mime, &bytes))
+                    self.send(app, now, &name, &mime, &bytes)
                 }
             }
             (Step::ReadingCover, Got::Storage(Ok(value))) => {
@@ -528,16 +447,18 @@ impl Upload {
                 if bytes.len() as f64 > MAX_ATTACHMENT_BYTES {
                     return self.refuse_cover(app, UPLOAD_TOO_BIG_TITLE, UPLOAD_TOO_BIG_BODY);
                 }
-                self.at = Step::Posting;
                 let name = if self.covered_mime == "image/png" && self.extension() != "png" {
                     format!("{}.png", self.name.rsplit_once('.').map_or(self.name.as_str(), |(stem, _)| stem))
                 } else {
                     self.name.clone()
                 };
-                Next::Need(upload_need(&self.boundary, &name, &self.covered_mime, &bytes))
+                let mime = self.covered_mime.clone();
+                self.send(app, now, &name, &mime, &bytes)
             }
             (Step::Reading, Got::Storage(Err(_))) | (Step::ReadingText, Got::Storage(Err(_))) => self.fail_key(app, UPLOAD_FAILED_TITLE, UPLOAD_NO_BODY),
             (Step::ReadingCover, Got::Storage(Err(_))) => self.refuse_cover(app, UPLOAD_FAILED_TITLE, UPLOAD_NO_BODY),
+            (Step::Writing(to), Got::Storage(Ok(_))) => self.written(to),
+            (Step::Writing(_), _) => self.fail_key(app, UPLOAD_FAILED_TITLE, UPLOAD_NO_BODY),
             (Step::Posting, Got::Api(result)) => match data_of(Got::Api(result)) {
                 Ok(Some(body)) => {
                     let id = body.get("id").and_then(serde_json::Value::as_str).unwrap_or_default().to_string();
@@ -587,7 +508,7 @@ impl Upload {
                     self.cleanup_with(reply, done)
                 }
             },
-            (Step::Cleanup, _) => {
+            (Step::Cleanup | Step::Removing, _) => {
                 let fallback = self.shape_value(false, String::new(), self.name.clone(), String::new(), self.size, String::new(), String::new());
                 Next::Done(Reply::Answer(Ok(self.final_reply.take().unwrap_or(fallback).to_value())))
             }
@@ -717,6 +638,7 @@ mod tests {
         let mut upload = Upload::new("app:/tmp/picked/1.txt", "a.txt", "text/plain", 2.0, "B".into());
         let _ = upload.step(&mut app, &mut store, 0.0, Got::Start);
         let _ = upload.step(&mut app, &mut store, 0.0, Got::Storage(Ok(json!({ "base64": "aGk" }))));
+        let _ = upload.step(&mut app, &mut store, 0.0, Got::Storage(Ok(json!(null))));
         let body = json!({ "data": { "id": "att-1", "name": "a.txt", "mediaType": "text/plain", "kind": "text", "sizeBytes": 2, "createdAt": "now" } });
         let next = upload.step(
             &mut app,
@@ -727,6 +649,8 @@ mod tests {
                 _ => unreachable!(),
             })),
         );
+        assert!(matches!(next, Next::Need(Need::Storage("fs.rm", _))));
+        let next = upload.step(&mut app, &mut store, 0.0, Got::Storage(Ok(json!(null))));
         match next {
             Next::Done(Reply::Answer(Ok(value))) => {
                 let shape = shapes::CodeUpload::from_value(&value).unwrap();
@@ -817,11 +741,11 @@ mod scan_tests {
 
     fn api_bytes(next: Next) -> (String, Vec<u8>) {
         match next {
-            Next::Need(need) => (
-                crate::features::code::api::path_of(&need).unwrap_or_default().to_string(),
-                crate::features::code::api::body_of(&need).unwrap_or_default().to_vec(),
+            Next::Need(Need::Storage("fs.writeFile", args)) => (
+                "code/attachments".into(),
+                args["bytes"].as_array().unwrap().iter().filter_map(|b| b.as_u64()).map(|b| b as u8).collect(),
             ),
-            _ => panic!("expected an API request"),
+            _ => panic!("expected the body to be written"),
         }
     }
 
@@ -1306,9 +1230,13 @@ mod scan_tests {
         let exact_runner::Outcome::Response(response) = reply(201, body) else {
             unreachable!()
         };
+        let _ = upload.step(&mut app, &mut store, NOW, Got::Storage(Ok(json!(null))));
         let mut next = upload.step(&mut app, &mut store, NOW, Got::Api(Ok(response)));
         if matches!(next, Next::Need(Need::Native(_))) {
             next = upload.step(&mut app, &mut store, NOW, native(json!({"ok": true})));
+        }
+        if matches!(next, Next::Need(Need::Storage("fs.rm", _))) {
+            next = upload.step(&mut app, &mut store, NOW, Got::Storage(Ok(json!(null))));
         }
         let Next::Done(Reply::Answer(Ok(value))) = next else {
             panic!("expected an upload reply")

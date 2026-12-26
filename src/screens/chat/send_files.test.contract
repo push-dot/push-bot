@@ -17,6 +17,7 @@ test "a file picked while another uploads waits with the others picked after it 
   tap "import-file"
   pick "material-input" "fixtures/resume.pdf"
   clock settle
+  expect sent uploadFile times == 1
   expect tree has "upload-toast"
   tap "materials-empty-action"
   clock +300
@@ -64,6 +65,7 @@ test "파일에서 고르기 keeps the picked file as the draft's one file, and 
   pick "attach-input" "fixtures/resume.pdf"
   clock data
   clock settle
+  expect sent chatAttach times == 1
   expect text "staged-picked-file" == "resume"
   type "composer" "이 이력서 봐 줘"
   tap "composer-send"
@@ -99,6 +101,8 @@ test "a file push-be will not take ends the send with its words: a refused type,
   tap "attach-file"
   pick "attach-input" "fixtures/resume.pdf"
   clock data
+  clock settle
+  expect sent chatAttach times == 1
   type "composer" "봐 줘"
   tap "composer-send"
   clock data
@@ -111,6 +115,8 @@ test "a file push-be will not take ends the send with its words: a refused type,
   tap "attach-file"
   pick "attach-input" "fixtures/resume.pdf"
   clock data
+  clock settle
+  expect sent chatAttach times == 2
   type "composer" "다시 봐 줘"
   tap "composer-send"
   clock data

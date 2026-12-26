@@ -24,7 +24,7 @@ enum Again {
 
 #[derive(Debug, Default)]
 pub struct Purchases {
-    running: Option<u64>,
+    running: Option<(u64, u64)>,
     again: Option<Again>,
     last: Option<(u64, Result<Settled, String>)>,
     next: u64,
@@ -64,7 +64,7 @@ impl FakeStore {
 
 impl Purchases {
     pub fn finished(&self, run: u64) -> bool {
-        self.last.as_ref().is_some_and(|(r, _)| *r == run)
+        !matches!(self.running, Some((r, _)) if r == run)
     }
 
     pub fn buy_fake(&mut self, item_id: &str) {
@@ -123,6 +123,7 @@ pub struct Settle {
     restore: bool,
     step: Step,
     run: u64,
+    sign_in: u64,
     fake: bool,
     restoring: bool,
     items: Vec<StoreItem>,
@@ -139,6 +140,7 @@ impl Settle {
             restore,
             step: Step::Start,
             run: 0,
+            sign_in: 0,
             fake: false,
             restoring: restore,
             items: vec![],
@@ -166,6 +168,32 @@ impl Settle {
         Next::Done(Reply::Settled(result))
     }
 
+    fn superseded(&self, app: &App) -> bool {
+        self.sign_in != app.auth.sessions.sign_in()
+    }
+
+    fn leave(&mut self, app: &mut App) -> Next {
+        let result = Ok(Settled {
+            ok: false,
+            error: String::new(),
+        });
+        if matches!(app.billing.purchases.running, Some((run, _)) if run == self.run) {
+            return self.done(app, result);
+        }
+        Next::Done(Reply::Settled(result))
+    }
+
+    fn outlived(&mut self, app: &mut App, step: Step, got: Got) -> Next {
+        match step {
+            Step::Verify(at) if fetched(got).is_ok() => self.finish(app, at, true),
+            Step::Awaiting(_) => Next::Done(Reply::Settled(Ok(Settled {
+                ok: false,
+                error: String::new(),
+            }))),
+            _ => self.leave(app),
+        }
+    }
+
     fn read(&mut self, app: &mut App) -> Next {
         if self.fake {
             let fake = &app.billing.purchases.fake;
@@ -182,6 +210,9 @@ impl Settle {
     }
 
     fn next_item(&mut self, app: &mut App, from: usize) -> Next {
+        if self.superseded(app) {
+            return self.leave(app);
+        }
         for at in from..self.items.len() {
             let item = &self.items[at];
             if !item.purchased || self.settled.contains(&item.purchase_token) || self.dropped.contains(&item.purchase_token) {
@@ -276,10 +307,15 @@ fn native(got: Got) -> Outcome {
 
 impl Flow for Settle {
     fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
-        match std::mem::replace(&mut self.step, Step::Start) {
+        let step = std::mem::replace(&mut self.step, Step::Start);
+        if step != Step::Start && self.superseded(app) {
+            return self.outlived(app, step, got);
+        }
+        match step {
             Step::Start => {
+                self.sign_in = app.auth.sessions.sign_in();
                 let purchases = &mut app.billing.purchases;
-                if let Some(run) = purchases.running {
+                if let Some((run, _)) = purchases.running.filter(|(_, owner)| *owner == self.sign_in) {
                     if purchases.again != Some(Again::Restore) {
                         purchases.again = Some(if self.restore { Again::Restore } else { Again::Queue });
                     }
@@ -288,7 +324,8 @@ impl Flow for Settle {
                 }
                 self.run = purchases.next;
                 purchases.next += 1;
-                purchases.running = Some(self.run);
+                purchases.running = Some((self.run, self.sign_in));
+                purchases.again = None;
                 self.step = Step::Status;
                 Next::Need(Need::Native(purchases::purchases_status()))
             }

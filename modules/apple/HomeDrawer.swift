@@ -27,7 +27,7 @@ final class AppHatches: ExactModule {
     }
     private lazy var scanReader = ScanReader(context: context)
     override func later(_ request: [String: Any], reply: ExactReply) {
-        scanReader.later(request, reply: reply)
+        if !PhoneNotifications.took(request, reply: reply) { scanReader.later(request, reply: reply) }
     }
 }
 

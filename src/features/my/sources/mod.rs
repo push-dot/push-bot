@@ -9,6 +9,7 @@ mod google;
 mod notion;
 mod overlay;
 mod profile_write;
+mod usage_csv;
 
 pub use drive::{DriveConnect, CALLBACK as DRIVE_CALLBACK};
 pub use google::GoogleReconnect;
@@ -16,13 +17,14 @@ pub use notion::{NotionConnect, CALLBACK as NOTION_CALLBACK};
 pub use overlay::overlay;
 
 use self::profile_write::ProfileWrite;
+use self::usage_csv::UsageCsvFlow;
 use super::api::{
     careers, delete_conversation_memories, delete_drive, delete_drive_file, delete_google, delete_me, delete_memories, delete_memory, delete_memory_topic,
     delete_notion, delete_notion_page, get_bot_access, get_consents, get_contact, get_drive_integration, get_google_integration, get_invites, get_me,
     get_memories, get_memory_topics, get_notion_integration, get_notion_search, get_phone, get_profile, get_settings, google_integration, has_avatar, on,
     patch_memory, patch_profile, patch_settings, post_drive_import, post_invite, post_notion_import, post_phone_send, post_phone_verify, profile_applications,
     profile_documents, profile_list_gather, put_ai_transfer_agree, put_ai_transfer_off, put_consents, put_terms_consent, read_all, skills_counted, sync_google,
-    tenure, usage_csv_next, usage_csv_written, usage_summary, usage_summary_next, usage_summary_response, user_id,
+    tenure, usage_summary, usage_summary_next, usage_summary_response, user_id,
 };
 use crate::app::diagnostics::{failure_code, note_dropped, note_sign_in, DropLog, SignInLog, StepKind, Tracked, ValuePark};
 use crate::app::flow::{data_of, Flow, Got, Need, Next, Reply};
@@ -32,7 +34,7 @@ use crate::app::steps::{Fetch, Fetched, Steps};
 use crate::app::App;
 use crate::features::auth::failed as data_failed;
 use crate::features::auth::{apple_authorization_code, apple_request, AppleCode};
-use crate::features::auth::{status_of, BotAccessStatus, SHARE_DIR};
+use crate::features::auth::{status_of, BotAccessStatus};
 use crate::features::auth::{AccountDeleted, SignOut};
 use crate::features::billing::{billing as billing_of, get_billing};
 use crate::features::materials::avatar_src;
@@ -1034,9 +1036,6 @@ fn google_integration_value(app: &App, got: Fetched, now: f64, zone: Zone) -> Va
     value.to_value()
 }
 
-const USAGE_CSV_PATH: &str = "app:/cache/share/usage.csv";
-const USAGE_CSV_NAME: &str = "usage.csv";
-
 struct UsageSummaryFlow {
     period: String,
     tz: String,
@@ -1092,48 +1091,6 @@ impl Flow for UsageSummaryFlow {
             Err(failure) => Err(failure),
         };
         Next::Done(Reply::Answer(answer))
-    }
-}
-
-struct UsageCsvFlow {
-    period: String,
-    tz: String,
-    step: u8,
-}
-
-impl Flow for UsageCsvFlow {
-    fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Next {
-        match self.step {
-            0 => {
-                self.step = 1;
-                Next::Need(Need::Storage("fs.mkdir", json!({ "path": SHARE_DIR })))
-            }
-            1 => {
-                self.step = 2;
-                let (from, to) = usage_range(&self.period, now, app.time_zone(store));
-                usage_csv_next(&self.period, &from, &to, &self.tz, USAGE_CSV_PATH)
-            }
-            _ => {
-                let saved = if usage_csv_written(got) {
-                    shapes::SavedFile {
-                        ok: true,
-                        path: USAGE_CSV_PATH.into(),
-                        name: USAGE_CSV_NAME.into(),
-                        error_title: String::new(),
-                        error_body: String::new(),
-                    }
-                } else {
-                    shapes::SavedFile {
-                        ok: false,
-                        path: String::new(),
-                        name: USAGE_CSV_NAME.into(),
-                        error_title: String::new(),
-                        error_body: String::new(),
-                    }
-                };
-                Next::Done(Reply::Answer(Ok(saved.to_value())))
-            }
-        }
     }
 }
 
@@ -1580,11 +1537,7 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
             } else {
                 UsagePeriod::Month.as_str().into()
             };
-            flow(UsageCsvFlow {
-                period,
-                tz: text(args, 1),
-                step: 0,
-            })
+            flow(UsageCsvFlow::new(period, text(args, 1)))
         }
         _ => None,
     }
