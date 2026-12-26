@@ -117,8 +117,6 @@ pub const RUST_SOURCES: &[&str] = &[
     "driveImport",
     "driveRemoveFile",
     "driveDisconnect",
-    "feedbackScreenshot",
-    "feedbackScreenshotClear",
     "meUsage",
     "meUsageCsv",
     "meBilling",

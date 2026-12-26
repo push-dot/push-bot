@@ -1556,26 +1556,15 @@ test "notifications: the diagnostic line is hidden in an App Store install"
   clock data
   expect tree missing "notify-register-error"
 
-test "support: the mail carries app info and a screenshot is shared only after it is picked"
+test "support: the mail carries app info and My offers no screenshot upload"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [], "marketing": false, "conversationMemory": false, "memoryCoversSaved": false, "memoryConsentVersion": "", "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech?body=hello", "supportBody": "앱 버전: 1.2.3\n빌드: 45\n화면: 마이\nOS 버전: ios 26.0", "business": []}
-  answer source feedbackScreenshotClear with {"ok": true}
-  answer source feedbackScreenshot with {"ok": true, "path": "app:/cache/share/feedback/photo.png", "name": "photo.png", "errorTitle": "", "errorBody": ""}
   at "/my"
   clock data
   expect tree has "my-support"
-  expect tree has "my-support-screenshot"
-  expect tree has "my-support-screenshot-input"
-  expect sent feedbackScreenshot times == 0
-  tap "my-support-screenshot"
-  pick "my-support-screenshot-input" cancel
-  clock data
-  expect sent feedbackScreenshotClear times == 1
-  expect sent feedbackScreenshot times == 0
-  tap "my-support-screenshot"
-  pick "my-support-screenshot-input" "../code/fixtures/photo.png"
-  clock data
-  expect sent feedbackScreenshot times == 1
+  expect tree missing "my-support-screenshot"
+  expect tree missing "my-support-screenshot-input"
+  expect tree missing "my-support-screenshot-notice"
 
 test "a broken My home shape stays in the My tab and retry reads it again"
   locale "ko-KR"
@@ -1626,25 +1615,6 @@ test "the plan page uses the English catalog on an English device"
   expect text "title-my-plan" == "Plan"
   expect text "plan-upgrade" == "Upgrade to ULTRA"
   expect text "plan-restore" == "Restore purchases"
-
-test "the support screenshot notice is visible before the picker"
-  size 320x568
-  locale "ko-KR"
-  prefer root-font-size "53"
-  at "/my"
-  clock data
-  expect text "my-support-screenshot-notice" == "주⁠민⁠등⁠록⁠번⁠호⁠는 가⁠리⁠고 올⁠려 주⁠세⁠요⁠."
-  scroll "my-support-screenshot-notice"
-  expect layout "my-support-screenshot-notice" left >= layout "root" left
-  expect layout "my-support-screenshot-notice" right <= layout "root" right
-  expect layout "my-support-screenshot-notice" bottom <= layout "root" bottom
-  expect tree has "my-support-screenshot"
-
-test "the support screenshot notice is English on an English device"
-  locale "en-US"
-  at "/my"
-  clock data
-  expect text "my-support-screenshot-notice" == "Hide your resident registration number before you upload."
 
 test "topic notes: the section shows the title and body in full"
   locale "ko-KR"

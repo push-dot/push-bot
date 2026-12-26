@@ -5,8 +5,6 @@ use Toast from "../../../shared/components/toast.contract"
 use ScreenError from "../../../shared/components/screen_error.contract"
 use SheetBody from "../../../shared/components/sheet_body.contract"
 use MyOption, Reply, MySettings from "./shapes.contract"
-use SavedFile from "../../files/index.contract"
-use Done from "../../auth/index.contract"
 use NoticeSheet from "./legal.contract"
 use keepWords from "../../../shared/components/text.contract"
 use LegalLinks, legalUrl from "../../terms/index.contract"
@@ -70,12 +68,9 @@ component MyHomeLive
   resource settings = meSettings() when active as shape MySettings else empty() transient
   mutation saved as shape Reply refreshes home
   mutation remembered as shape Reply queue refreshes settings then afterRemembered
-  mutation stagedShot as shape SavedFile then afterStagedShot
-  mutation clearedShot as shape Done
   state toast = ""
   state notice = ""
   state noticeSeq = 0
-  state shotError = ""
   state noMail = false
   state copied = false
   derive supportAddress = match first(settings.supportUrl.split("?")) { case some(u) => u.split(":").slice(1).join(":"), case none => "" }
@@ -146,25 +141,6 @@ component MyHomeLive
     close(`my-notice-${scope}`)
   derive noticeTitle = notice == "termsOfService" ? t("my.terms") : notice == "paidTerms" ? t("my.paidTerms") : notice == "privacyPolicy" ? t("my.privacy") : ""
   derive noticeDoc = notice
-  action pickScreenshot
-    showPicker("my-support-screenshot-input")
-  action pickedScreenshot(files: Picked[])
-    match first(files)
-      case some(f)
-        send stagedShot = feedbackScreenshot(f.path, f.name)
-      case none
-        send clearedShot = feedbackScreenshotClear()
-  action afterStagedShot
-    match stagedShot
-      case some(f)
-        if f.ok
-          share(title=t("my.shareTitle"), text=settings.supportBody, files=[f.path])
-        else
-          shotError = f.errorBody
-      case none
-        shotError = shotError
-  action cancelScreenshot
-    send clearedShot = feedbackScreenshotClear()
   action openSupport
     if settings.supportUrl != ""
       noMail = false
@@ -244,15 +220,6 @@ component MyHomeLive
               MyRowButton(label=t("my.paidTerms"), first=false, testId="my-paid", press=openNotice("paidTerms"))
               MyRowButton(label=t("my.terms"), first=false, testId="my-terms", press=openNotice("termsOfService"))
               MyRow(label=t("my.licenses"), value="", href=path("terms", "openSourceLicenses"), first=false, bold=false, testId="my-licenses")
-            column margin="12px 20px 0" padding="0 16px" background-color="push.bg2" class=radiusCard display="flex" flex-direction="column"
-              button press=pickScreenshot testId="my-support-screenshot" display="flex" flex-direction="row" align-items="center" gap=12 min-height=56
-                text keepWords(t("my.screenshot")) overflow-wrap="break-word" flex=1 class=b1 color="push.t1" text-align="left"
-                image "symbol:photo" font-size=16 color="push.t3" aria-hidden=true
-              text keepWords(t("upload.residentNumberNotice")) overflow-wrap="anywhere" class=c2 color="push.t3" padding="0 0 12px 0" testId="my-support-screenshot-notice"
-              if shotError != ""
-
-                text keepWords(shotError) overflow-wrap="anywhere" color="push.red" class=c1 padding="0 0 12px 0" testId="my-support-screenshot-error"
-              input type="file" id="my-support-screenshot-input" accept="image/png,image/jpeg,image/gif,image/webp" change=pickedScreenshot cancel=cancelScreenshot display="none" aria-label=t("my.screenshot.aria") testId="my-support-screenshot-input"
       dialog id=`memory-off-${scope}` aria-label=t("my.memory.offTitle") testId="memory-off-dialog" width="100%" box-sizing="border-box" max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"
         SheetBody(title=keepWords(t("my.memory.offTitle")), description="", titleId="memory-off-title", testId="memory-off-sheet", gap=12, page=false, scrollBody=true, scrollTitle=true, actionLabel=t("my.memory.offConfirm"), action=confirmMemoryOff, actionId="memory-off-confirm", actionDisabled=memorySending, secondaryLabel=t("common.cancel"), secondary=cancelMemoryOff, secondaryId="memory-off-cancel", secondaryDisabled=false, slimAction=false, actionTone="brand")
           column display="flex" flex-direction="column"
