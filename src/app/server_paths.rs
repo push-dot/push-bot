@@ -4,7 +4,7 @@ use serde_json::json;
 use crate::app::flow::{Need, Next};
 use crate::app::steps::Fetch;
 use crate::app::world::BASE;
-use crate::features::{bots::api as bots, chat, code::api as code, github::api as github, materials, my, vault};
+use crate::features::{bots, chat, code, github, materials, my, vault};
 use crate::shared::infra::http::Method;
 
 const SERVER_PATHS: &str = include_str!("server_paths.txt");
