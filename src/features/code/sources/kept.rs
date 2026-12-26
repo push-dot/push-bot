@@ -270,9 +270,7 @@ mod tests {
     fn a_billing_read_remembers_a_paid_plan_until_a_free_one() {
         let paid = Rc::new(Cell::new(true));
         let now = paid.clone();
-        let mut w = world(move |_, _, _| {
-            reply(200, json!({ "data": { "plan": if now.get() { "PRO" } else { "FREE" } } }))
-        });
+        let mut w = world(move |_, _, _| reply(200, json!({ "data": { "plan": if now.get() { "PRO" } else { "FREE" } } })));
         let read_plan = |w: &mut World| {
             let Some(Ok(Start::Flow(flow))) = billing::start(&mut w.app, &mut w.store, "meBilling", &[]) else {
                 panic!("meBilling is a flow");
