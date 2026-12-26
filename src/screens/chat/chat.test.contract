@@ -845,11 +845,11 @@ test "a Push Bot asks for the consent when the account has not given it"
   expect tree has "consent-agree"
 
 test "the consent sheet waits while the header menu is open and opens after it closes"
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method GET with 200 {"data": {}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method GET with 200 {"data": {}} after 500
   at "/bots/b1"
-  clock data
+  clock +200
   tap "chat-more"
-  clock +1
+  clock +600
   expect tree missing "consent-sheet"
   clock settle
   tap "chat" at 20 400
