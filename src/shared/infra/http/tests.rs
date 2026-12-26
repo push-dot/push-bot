@@ -489,3 +489,37 @@ fn a_final_429_without_a_user_message_uses_the_app_words_not_the_body() {
     assert_eq!(failure.message, "request failed");
     assert!(!failure.message.contains("developer only"));
 }
+
+#[test]
+fn a_plain_read_gives_up_after_twenty_seconds_and_a_write_an_upload_and_a_download_to_a_file_do_not() {
+    let limit = |method, options| Exchange::new(method, "documents", options, keys()).send(BASE, Some("t")).timeout_ms;
+    assert_eq!(limit(Method::Get, Options::default()), Some(20_000));
+    for method in [Method::Post, Method::Put, Method::Patch, Method::Delete] {
+        assert_eq!(limit(method, Options::default()), None);
+    }
+    let upload = Options {
+        body_from: Some("app:/tmp/picked/a.pdf".into()),
+        ..Options::default()
+    };
+    assert_eq!(limit(Method::Post, upload), None);
+    let download = Options {
+        body_to: Some("app:/tmp/a.pdf".into()),
+        ..Options::default()
+    };
+    assert_eq!(limit(Method::Get, download), None);
+    let own = Options {
+        timeout_ms: Some(8_000),
+        ..Options::default()
+    };
+    assert_eq!(limit(Method::Get, own), Some(8_000));
+}
+
+#[test]
+fn a_read_whose_answer_holds_long_content_gets_sixty_seconds() {
+    let limit = |path: &str| Exchange::new(Method::Get, path, Options::default(), keys()).send(BASE, Some("t")).timeout_ms;
+    assert_eq!(limit("code/sessions/s1"), Some(60_000));
+    assert_eq!(limit("bots/b1/transcript"), Some(60_000));
+    assert_eq!(limit("code/sessions"), Some(20_000));
+    assert_eq!(limit("bots/b1"), Some(20_000));
+    assert_eq!(limit("me/profile"), Some(20_000));
+}

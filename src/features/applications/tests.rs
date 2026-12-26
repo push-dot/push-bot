@@ -154,6 +154,25 @@ fn reading_the_same_epoch_again_makes_no_request_and_a_new_epoch_reads_the_list_
 }
 
 #[test]
+fn a_read_that_runs_into_its_time_limit_leaves_the_list_that_is_on_the_screen() {
+    let silent = Rc::new(Cell::new(false));
+    let on = silent.clone();
+    let mut w = world(move |_, path, _| {
+        if on.get() {
+            exact_runner::Outcome::Failed {
+                kind: exact_runner::FailureKind::Timeout,
+                message: String::new(),
+            }
+        } else {
+            pages(path)
+        }
+    });
+    load(&mut w, 0.0);
+    silent.set(true);
+    assert_eq!(ids(&load(&mut w, 1.0)), ["1"]);
+}
+
+#[test]
 fn a_new_epoch_reads_as_many_pages_as_had_been_scrolled() {
     let mut w = world(|_, path, _| pages(path));
     load(&mut w, 0.0);

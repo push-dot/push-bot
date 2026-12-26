@@ -4,7 +4,7 @@ use serde_json::Value;
 
 use super::constants::{
     ACCEPT_HEADER, ACCEPT_LANGUAGE_HEADER, API_PATH, AUTHORIZATION_HEADER, CLIENT_APP, CLIENT_APP_HEADER, CLIENT_VERSION_HEADER, CONTENT_TYPE_HEADER,
-    IDEMPOTENCY_KEY_HEADER, JSON_TYPE, NETWORK_ERROR_MESSAGE, SESSION_SECRET, STREAM_SUFFIX,
+    IDEMPOTENCY_KEY_HEADER, JSON_TYPE, NETWORK_ERROR_MESSAGE, READ_TIMEOUT_MS, SESSION_SECRET, SLOW_READ_TIMEOUT_MS, STREAM_SUFFIX,
 };
 use super::envelope::unwrap;
 use crate::shared::api::errors::{aborted_failure, failure_from, malformed_failure, network_failure, user_message_of, ApiFailure};
@@ -248,7 +248,9 @@ impl Exchange {
             body,
             body_from: o.body_from.clone(),
             body_to: o.body_to.clone(),
-            timeout_ms: o.timeout_ms,
+            timeout_ms: o
+                .timeout_ms
+                .or((self.method == Method::Get && o.body_to.is_none()).then(|| read_limit(&self.path))),
             ..Request::get(&url_of(base, &self.path, &o.query))
         }
     }
@@ -303,6 +305,28 @@ impl Exchange {
             (false, None) if self.sent.is_some() && bearer.is_none() => Step::Done(Err(failure_from(HTTP_UNAUTHORIZED, None, REQUEST_FAILED))),
             _ => Step::Send(self.send(base, bearer)),
         }
+    }
+}
+
+fn read_limit(path: &str) -> u32 {
+    let parts: Vec<&str> = path.trim_matches('/').split('/').collect();
+    match parts.as_slice() {
+        ["ai", "jobs", _]
+        | ["applications", _]
+        | ["applications", _, "sent"]
+        | ["bots", _, "transcript"]
+        | ["career-evidence", _]
+        | ["code", "sessions", _]
+        | ["code", "sessions", _, "actions" | "files" | "publish"]
+        | ["documents", _]
+        | ["documents", _, "versions"]
+        | ["documents", _, "versions", _, "diff"]
+        | ["integrations", "github", "repos"]
+        | ["integrations", "notion", "search"]
+        | ["materials", _, _]
+        | ["me", "profile", "changes", _]
+        | ["sources", _] => SLOW_READ_TIMEOUT_MS,
+        _ => READ_TIMEOUT_MS,
     }
 }
 

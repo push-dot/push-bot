@@ -264,4 +264,22 @@ mod tests {
         assert_eq!(world.run(steps), Reply::Answer(Ok(Value::str("profilenotice"))));
         assert_eq!(world.paths(), ["GET /me/profile", "GET /me/notice", "POST /auth/refresh", "GET /me/profile"]);
     }
+
+    #[test]
+    fn the_token_renewal_has_no_time_limit_while_the_read_around_it_has_one() {
+        let asked = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+        let seen = asked.clone();
+        let mut world = World::new(&signed_in(), move |r: &exact_runner::Request| {
+            let name = r.url.rsplit('/').next().unwrap_or_default().to_string();
+            seen.borrow_mut().push((name.clone(), r.timeout_ms));
+            Some(match (name.as_str(), crate::shared::testing::header(r, "Authorization")) {
+                ("refresh", _) => reply(200, json!({ "data": { "accessToken": "a2", "refreshToken": "r2", "expiresIn": 900 } })),
+                (_, Some("Bearer a")) => reply(401, json!({ "error": { "code": "UNAUTHORIZED", "message": "x" } })),
+                _ => reply(200, json!({ "data": name })),
+            })
+        });
+        world.run(Steps::new(vec![Fetch::new(Method::Get, "me/notice")], |_, _, _, got| joined(got)));
+        let read = ("notice".to_string(), Some(20_000));
+        assert_eq!(*asked.borrow(), [read.clone(), ("refresh".to_string(), None), read]);
+    }
 }
