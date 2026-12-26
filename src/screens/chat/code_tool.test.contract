@@ -36,6 +36,7 @@ test "a Code card shows 3,000 characters with line breaks and closes in Korean"
   tap "tool-action-option-card-code-close-reject"
   clock data
   clock settle
+  expect sent chatAnswer times == 1
   expect text "tool-action-state-card-code-close" == "닫⁠았⁠어⁠요"
 
 test "a Code card shows 3,000 characters with line breaks and closes in English"
@@ -66,6 +67,7 @@ test "a Code card shows 3,000 characters with line breaks and closes in English"
   tap "tool-action-option-card-code-close-en-reject"
   clock data
   clock settle
+  expect sent chatAnswer times == 1
   expect text "tool-action-state-card-code-close-en" == "Closed"
 
 test "a Code card approves in Korean" on ios
@@ -96,6 +98,7 @@ test "a Code card approves in Korean" on ios
   presence allow
   clock data
   clock settle
+  expect sent chatAnswer times == 1
   expect text "tool-action-state-card-code-approve" == "승인했어요"
 
 test "a Code card approves in English" on ios
@@ -126,4 +129,5 @@ test "a Code card approves in English" on ios
   presence allow
   clock data
   clock settle
+  expect sent chatAnswer times == 1
   expect text "tool-action-state-card-code-approve-en" == "Approved"
