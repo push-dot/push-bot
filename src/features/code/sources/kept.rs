@@ -4,13 +4,12 @@ use serde_json::{json, Value as Json};
 use super::session::list_view_counted;
 use crate::app::cache::{self, CacheRead};
 use crate::app::diagnostics::note_dropped;
-use crate::app::flow::{data_of, Flow, Got, Need, Next, Reply};
+use crate::app::flow::{data_of, Flow, Got, Next, Reply};
 use crate::app::App;
-use crate::features::code::api::{sessions_counted, sessions_path, SessionWire};
+use crate::features::code::api::{list_sessions, sessions_counted, SessionWire};
 use crate::features::code::constants::SESSIONS_FAILED;
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::{failure_text, is_aborted, redact_secrets, ApiFailure};
-use crate::shared::infra::http::{Method, Options};
 use crate::shared::infra::secret::Sessions;
 
 fn answer(v: impl ContractValue) -> Next {
@@ -47,10 +46,6 @@ pub struct Load {
 }
 
 impl Load {
-    fn ask() -> Next {
-        Next::Need(Need::Api(Method::Get, sessions_path().into(), Options::default()))
-    }
-
     fn listed(app: &mut App, got: Result<Option<Json>, ApiFailure>) -> Next {
         match list_view_counted(&app.language, got) {
             Ok((value, dropped)) => {
@@ -88,7 +83,7 @@ impl Flow for Load {
     fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Next {
         if got == Got::Start {
             if app.user_id.is_empty() {
-                return Load::ask();
+                return list_sessions();
             }
             self.reading = true;
             return Next::Need(self.cache.start(app));
@@ -107,7 +102,7 @@ impl Flow for Load {
             self.reading = false;
             return match self.failure.take() {
                 Some(failure) => self.failed(app, failure),
-                None => Load::ask(),
+                None => list_sessions(),
             };
         }
         match data_of(got) {

@@ -93,6 +93,10 @@ pub fn get_sessions() -> Fetch {
     Fetch::new(Method::Get, sessions_path())
 }
 
+pub fn list_sessions() -> Next {
+    Next::Need(Need::Api(Method::Get, sessions_path().into(), Options::default()))
+}
+
 pub fn get_consents() -> Fetch {
     Fetch::new(Method::Get, "me/consents")
 }
