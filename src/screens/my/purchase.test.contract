@@ -65,7 +65,8 @@ test "payments closed by push-be at verify say so"
 
 test "any other refusal is the plain failure"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0}}
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing/iap/verify" method POST with 400 {"error": {"code": "VALIDATION_ERROR", "message": "purchase is not valid"}}
+  answer source meFakeBuy with {"ok": true, "error": ""}
+  answer source meSettle with {"ok": false, "error": "결제하지 못했어요. 잠시 후 다시 시도해 주세요.", "notice": ""}
   at "/my/plan"
   clock data
   tap "plan-upgrade"
@@ -75,7 +76,8 @@ test "any other refusal is the plain failure"
 
 test "ALREADY_SUBSCRIBED for a plan push-be did not apply keeps the purchase and says it failed"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0}}
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing/iap/verify" method POST with 409 {"error": {"code": "ALREADY_SUBSCRIBED", "message": "already subscribed"}}
+  answer source meFakeBuy with {"ok": true, "error": ""}
+  answer source meSettle with {"ok": false, "error": "결제하지 못했어요. 잠시 후 다시 시도해 주세요.", "notice": ""}
   at "/my/plan"
   clock data
   tap "plan-upgrade"
@@ -99,7 +101,8 @@ test "ALREADY_SUBSCRIBED for the plan billing already holds from push-bot is fin
 
 test "a 502 while push-be asks Stripe keeps the purchase and says it failed (push-be #492)"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0}}
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing/iap/verify" method POST with 502 {"error": {"code": "PROVIDER_ERROR", "message": "stripe subscription lookup failed"}}
+  answer source meFakeBuy with {"ok": true, "error": ""}
+  answer source meSettle with {"ok": false, "error": "결제하지 못했어요. 잠시 후 다시 시도해 주세요.", "notice": ""}
   at "/my/plan"
   clock data
   tap "plan-upgrade"
@@ -182,7 +185,8 @@ test "ULTRA bought here: PRO is a downgrade from the next renewal"
 
 test "크레딧 구매 on the plan page tops up through verify"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "PRO", "monthlyMicroCredits": 9000000, "spentMicroCredits": 9000000, "source": "APP_STORE", "sourceBundleId": "app.push.bot"}}
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing/iap/verify" method POST with 200 {"data": {"plan": "PRO", "periodEndsAt": null}}
+  answer source meFakeBuy with {"ok": true, "error": ""}
+  answer source meSettle with {"ok": true, "error": "", "notice": ""}
   at "/my/plan"
   clock data
   expect text "plan-credits-price" == "크⁠레⁠딧 1,500 · ₩14,000 (⁠부⁠가⁠세 포⁠함⁠)"
@@ -191,6 +195,8 @@ test "크레딧 구매 on the plan page tops up through verify"
   clock settle
   expect sent meFakeBuy.0 == "push.bot.credits.topup"
   expect tree missing "toast"
+  expect sent meSettle.0 == false
+  expect tree missing "plan-credits-alert-text"
 
 test "크레딧 구매 on the usage page buys credits too"
   locale "ko-KR"

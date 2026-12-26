@@ -459,7 +459,8 @@ test "signing in opens the tabs while the purchase recovery's verify is still ou
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method GET with 200 {"data": {"updatedAt": null, "terms": {"version": "1.3", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x", "marketing": false, "marketingAt": null}}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/bot-access" method GET with 200 {"data": {"status": "ADMITTED", "source": "OPEN", "invitesLeft": 2, "phoneVerified": true, "joinedAt": "x", "admittedAt": "x"}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" method GET with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing/iap/verify" method POST with 500 {"error": {"code": "INTERNAL", "message": "try again"}}
+  answer source meFakeBuy with {"ok": true, "error": ""}
+  answer source meSettle with {"ok": false, "error": "결제하지 못했어요. 잠시 후 다시 시도해 주세요.", "notice": ""}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/logout" method POST with 204
   tap "start-phone"
   type "phone-input" "01012345678"

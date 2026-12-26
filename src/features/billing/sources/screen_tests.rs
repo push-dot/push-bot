@@ -11,7 +11,8 @@ use crate::app::world::{no_store, signed_in, World};
 use crate::shapes::{ContractValue, MySettle, ReplyShapes};
 use crate::shared::testing::reply;
 
-const SCREENS: [&str; 2] = [
+const SCREENS: [&str; 3] = [
+    include_str!("../../../screens/auth/auth.test.contract"),
     include_str!("../../../screens/my/purchase.test.contract"),
     include_str!("../../../screens/chat/chat.test.contract"),
 ];
@@ -86,7 +87,8 @@ fn me_settle(phone: Phone) -> Run {
         } else if status == 200 {
             reply(200, json!({ "data": {} }))
         } else {
-            reply(status, json!({ "error": { "code": code, "message": code } }))
+            let message = if code == "VALIDATION_ERROR" { "purchase is not valid" } else { code };
+            reply(status, json!({ "error": { "code": code, "message": message } }))
         })
     });
     let finished = Rc::new(RefCell::new(Vec::new()));
@@ -169,6 +171,20 @@ fn refused() -> Run {
     })
 }
 
+fn provider_down() -> Run {
+    me_settle(Phone {
+        verify: (502, "PROVIDER_ERROR"),
+        ..bought(ULTRA, "FREE")
+    })
+}
+
+fn subscribed_but_not_applied() -> Run {
+    me_settle(Phone {
+        verify: (409, "ALREADY_SUBSCRIBED"),
+        ..bought(ULTRA, "FREE")
+    })
+}
+
 fn nothing_to_restore() -> Run {
     me_settle(restoring(json!([])))
 }
@@ -225,7 +241,21 @@ fn payments_closed_at_verify_keep_the_purchase() {
 fn any_other_refusal_of_a_plan_is_the_plain_failure() {
     let run = refused();
     posts_the_token(&run, "new");
-    assert_eq!(given(&run.answer), (false, FAILED, ""));
+    assert_eq!((given(&run.answer), run.finished), ((false, FAILED, ""), vec!["acknowledge".to_string()]));
+}
+
+#[test]
+fn a_provider_failure_keeps_the_purchase() {
+    let run = provider_down();
+    posts_the_token(&run, "new");
+    assert_eq!((given(&run.answer), run.finished.len()), ((false, FAILED, ""), 0));
+}
+
+#[test]
+fn already_subscribed_for_a_plan_billing_does_not_hold_keeps_the_purchase() {
+    let run = subscribed_but_not_applied();
+    posts_the_token(&run, "new");
+    assert_eq!((given(&run.answer), run.finished.len()), ((false, FAILED, ""), 0));
 }
 
 #[test]
@@ -270,6 +300,8 @@ fn every_written_purchase_answer_in_the_screen_tests_is_one_the_sources_give() {
         restore_refused,
         a_pack_bought,
         a_downgrade,
+        provider_down,
+        subscribed_but_not_applied,
     ]
     .iter()
     .map(|case| {
