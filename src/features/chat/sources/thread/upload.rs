@@ -1,13 +1,23 @@
 use super::{flush_sends, Reread, Step, Then, Thread};
 use crate::app::flow::{Got, Need, Next};
 use crate::app::App;
-use crate::features::chat::constants::{UNREADABLE_SOURCE, UPLOAD_NO_BODY, UPLOAD_PAGE_LIMIT, UPLOAD_TOO_LONG};
+use crate::features::chat::constants::{SEND_ACCEPT_MS, UNREADABLE_SOURCE, UPLOAD_NO_BODY, UPLOAD_PAGE_LIMIT, UPLOAD_TOO_LONG};
 use crate::features::chat::sources::session::Outgoing;
 use crate::features::chat::{ChatItem, ServerError, UPLOAD_FAILED, UPLOAD_QUOTA, UPLOAD_REJECTED, UPLOAD_TOO_LARGE};
 use crate::features::files::{device_upload_need, upload_failure_kind, Read, ScannedUpload, UploadFailure};
 use crate::shared::api::errors::ApiFailure;
 use exact_runner::{Request, Store};
 use serde_json::{json, Value as Json};
+
+impl Outgoing {
+    pub(in crate::features::chat::sources) fn accept_by(&self, now: f64) -> f64 {
+        if self.file.is_some() {
+            0.0
+        } else {
+            now + SEND_ACCEPT_MS
+        }
+    }
+}
 
 pub(super) fn upload_code(f: &ApiFailure) -> &'static str {
     match upload_failure_kind(f) {

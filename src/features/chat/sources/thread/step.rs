@@ -405,7 +405,7 @@ impl ChatFlow for Thread {
                             sending.scan = None;
                         }
                         s.orphan_file(file.as_ref());
-                        s.sending_accept_at = now + crate::features::chat::constants::SEND_ACCEPT_MS;
+                        s.sending_accept_at = body.accept_by(now);
                     }
                     if let Some(scan) = scan {
                         self.at = Step::UploadingCleanup { body, stream, send, local };

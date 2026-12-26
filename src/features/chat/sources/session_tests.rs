@@ -4654,3 +4654,19 @@ fn a_refused_handover_done_goes_out_once_and_the_card_is_not_done() {
     });
     assert_eq!(card, Some((HandoverStatus::Waiting, false)));
 }
+
+#[test]
+fn a_chat_left_while_its_file_uploads_has_no_accept_limit_when_it_opens_again() {
+    let session = json!({ "accessToken": "old", "refreshToken": "r1", "accessExpiresAt": NOW + 600_000.0 }).to_string();
+    let mut w = World::new(&[("session", session)], |r| (!r.url.contains("/sources")).then(empty));
+    thread(&mut w, "b1", 0.0);
+    stage_file(&mut w, "b1");
+    send(&mut w, "b1", "봐 줘");
+    let first = thread(&mut w, "b1", 1.0);
+    w.abandon(first);
+    let second = thread(&mut w, "b1", 2.0);
+    w.now += 60_000.0;
+    let v: shapes::ChatView = ask(&mut w, "chatReconnectTick", &[s("b1")]);
+    assert!(v.rows.iter().any(|r| r.kind == "sending" && r.text == "봐 줘"), "{:?}", texts(&v));
+    assert!(w.app.chat().sessions.of("b1").failed_sends.is_empty(), "{second}");
+}
