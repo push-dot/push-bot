@@ -5,6 +5,7 @@ mod account;
 mod connections;
 mod consent;
 mod drive;
+mod form_drafts;
 mod google;
 mod memory;
 mod notion;
@@ -43,7 +44,7 @@ use crate::shared::infra::language::app_text;
 use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::text::initial_of;
 
-pub const SOURCES: [&str; 51] = [
+pub const SOURCES: [&str; 56] = [
     "meHome",
     "meSetTalk",
     "meMemories",
@@ -57,6 +58,11 @@ pub const SOURCES: [&str; 51] = [
     "meProfiles",
     "meSaveProfile",
     "meSaveCareers",
+    "formDraft",
+    "careerDraft",
+    "formKeepDraft",
+    "careerKeepDraft",
+    "formPruneDrafts",
     "meInvites",
     "meCreateInvite",
     "meSettings",
@@ -274,6 +280,9 @@ impl Flow for UsageSummaryFlow {
 }
 
 pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> Option<Result<Start, DataError>> {
+    if let Some(drafts) = form_drafts::start(source, args) {
+        return flow(drafts);
+    }
     if let Some(started) = memory::start(app, store, source, args) {
         return Some(started);
     }

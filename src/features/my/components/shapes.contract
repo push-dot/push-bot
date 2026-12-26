@@ -102,3 +102,22 @@ shape MyPhone
 shape MyDesk
   business: string[]
   paid: string[]
+
+shape MyCareerDraft
+  key: string
+  company: string
+  role: string
+  start: string
+  end: string
+  current: bool
+  description: string
+
+shape FormDraft
+  found: bool
+  stale: bool
+  fields: string[]
+
+shape CareerFormDraft
+  found: bool
+  stale: bool
+  items: MyCareerDraft[]

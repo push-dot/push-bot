@@ -7,7 +7,7 @@ use crate::app::App;
 use crate::features::auth::{access_of, session_end_of, session_ended, Access, AccessKind, BotAccessStatus};
 use crate::shared::api::errors::{ApiFailure, ErrorKind};
 use crate::shared::infra::constants::ADMITTED_SECRET;
-use crate::shared::infra::secret::{kept, Sessions};
+use crate::shared::infra::secret::{forget_account_marks, kept, Sessions};
 
 fn fits(app: &App, store: &Store, terms: &str) -> Option<Value> {
     let user = Sessions::load(store)?.user_id;
@@ -63,6 +63,13 @@ impl Flow for AccessFlow {
 
 pub(super) fn signed_out_on_unauthorized(failure: &ApiFailure) -> Option<Access> {
     (failure.kind == ErrorKind::Unauthorized).then(|| session_ended(session_end_of(&failure.code)))
+}
+
+pub(super) fn drop_unauthorized(user_id: &mut String, store: &mut Store, failure: &ApiFailure) -> Option<Access> {
+    let next = signed_out_on_unauthorized(failure)?;
+    user_id.clear();
+    forget_account_marks(store);
+    Some(next)
 }
 
 pub(super) fn terms_version_of(consents: &Value) -> String {

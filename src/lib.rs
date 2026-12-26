@@ -15,7 +15,7 @@ use crate::shared::infra::{constants::EAS_PROJECT_ID, expo::Expo};
 use crate::shared::utils::constants::SITE_ACTIONS_ENABLED;
 use exact_runner::{Answer, Changed, DataError, DataSource, Dispatch, InFlight, Outcome, Overlaid, Store, Target, Value, Write};
 
-pub const RUST_SOURCES: &[&str] = &[
+pub const RUST_SOURCES: &[&str] = form_draft_names![
     "termsDocument",
     "siteActions",
     "crashReport",
@@ -80,7 +80,7 @@ pub const RUST_SOURCES: &[&str] = &[
     "meProfile",
     "meProfiles",
     "meSaveProfile",
-    "meSaveCareers",
+    ;
     "meInvites",
     "meCreateInvite",
     "meSettings",

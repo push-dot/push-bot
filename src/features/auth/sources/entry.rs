@@ -1,7 +1,7 @@
 use exact_runner::Store;
 use serde_json::{json, Value};
 
-use super::admitted::{self, signed_out_on_unauthorized, terms_version_of};
+use super::admitted::{self, drop_unauthorized, terms_version_of};
 use super::push_devices::Release;
 use super::Auth;
 use crate::app::diagnostics;
@@ -18,7 +18,7 @@ use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::ApiFailure;
 use crate::shared::api::session::session_of;
 use crate::shared::infra::constants::INVITE_SECRET;
-use crate::shared::infra::secret::{forget_account_marks, kept, Sessions};
+use crate::shared::infra::secret::{kept, Sessions};
 
 #[derive(Debug, Default)]
 pub struct Entry {
@@ -99,7 +99,7 @@ enum AccessStep {
     Entry,
     Redeem(Value),
     Apply(bool),
-    ClearCache(Access),
+    ClearCache(Access, bool),
 }
 
 #[derive(Debug)]
@@ -174,7 +174,7 @@ impl AccessFlow {
             let signed_in = session.is_some();
             if !signed_in {
                 if app.library.take_cache_clear() {
-                    self.0 = AccessStep::ClearCache(needs_phone());
+                    self.0 = AccessStep::ClearCache(needs_phone(), true);
                     return Next::Need(crate::app::cache::clear());
                 }
                 return Next::Done(Reply::Access(Ok(needs_phone())));
@@ -204,8 +204,12 @@ impl AccessFlow {
             return get_entry();
         }
         let step = self.0.clone();
-        if let AccessStep::ClearCache(access) = step {
-            return Next::Done(Reply::Access(Ok(access)));
+        if let AccessStep::ClearCache(access, drafts_gone) = step {
+            if drafts_gone {
+                return Next::Done(Reply::Access(Ok(access)));
+            }
+            self.0 = AccessStep::ClearCache(access, true);
+            return Next::Need(crate::app::drafts::clear());
         }
         if step == AccessStep::Private {
             self.0 = AccessStep::Entry;
@@ -224,10 +228,8 @@ impl AccessFlow {
                     terms_ok = !needed;
                 }
                 Some(Err(failure)) => {
-                    if let Some(next) = signed_out_on_unauthorized(&failure) {
-                        app.user_id.clear();
-                        forget_account_marks(store);
-                        self.0 = AccessStep::ClearCache(next);
+                    if let Some(next) = drop_unauthorized(&mut app.user_id, store, &failure) {
+                        self.0 = AccessStep::ClearCache(next, false);
                         return Next::Need(crate::app::cache::clear());
                     }
                     if failure.is_terms_required() {
@@ -259,10 +261,8 @@ impl AccessFlow {
             let access = match seat {
                 Some(Ok(value)) => value.unwrap_or_default(),
                 Some(Err(failure)) => {
-                    if let Some(next) = signed_out_on_unauthorized(&failure) {
-                        app.user_id.clear();
-                        forget_account_marks(store);
-                        self.0 = AccessStep::ClearCache(next);
+                    if let Some(next) = drop_unauthorized(&mut app.user_id, store, &failure) {
+                        self.0 = AccessStep::ClearCache(next, false);
                         return Next::Need(crate::app::cache::clear());
                     }
                     if failure.is_terms_required() {
@@ -295,7 +295,7 @@ impl AccessFlow {
             AccessStep::Redeem(_) if status_of(&value) == BotAccessStatus::Admitted => admitted(auth, store, now),
             AccessStep::Redeem(_) => self.line_up(auth, now, &value, false),
             AccessStep::Apply(failed) => finish(auth, now, access_of(status_of(&value), failed)),
-            AccessStep::Start | AccessStep::Private | AccessStep::Entry | AccessStep::ClearCache(_) => unreachable!(),
+            AccessStep::Start | AccessStep::Private | AccessStep::Entry | AccessStep::ClearCache(_, _) => unreachable!(),
         }
     }
 }

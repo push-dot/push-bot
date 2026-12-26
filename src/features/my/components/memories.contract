@@ -1,4 +1,7 @@
 use b1, c1, c2, radiusCard from "../../../theme/tokens.contract"
+use DraftOffer, fieldMark from "./form_draft.contract"
+use FormDraft from "./shapes.contract"
+use Done from "../../auth/index.contract"
 use MyPage, MyGroup, MyNote, MyButton from "./parts.contract"
 use Reply from "./shapes.contract"
 use keepWords from "../../../shared/components/text.contract"
@@ -49,6 +52,14 @@ component MyMemoriesScreen
   mutation topicRemoved as shape Reply refreshes memoryTopics then afterTopicRemoved
   mutation saved as shape MemoryEditReply refreshes memories then afterSave
   mutation forgot as shape Reply then afterForgot
+  mutation pruned as shape Done
+  mutation dropped as shape Done
+  mutation stored as shape Done
+  mutation read as shape FormDraft then draftRead
+  state heldMark = ""
+  state draftOffered = false
+  state draftAnswered = false
+  state noFields: string[] = []
   state toast = ""
   state editing = ""
   state draft = ""
@@ -110,9 +121,44 @@ component MyMemoriesScreen
       original = text
       originalUpdatedAt = updatedAt
       conflict = none
+      heldMark = ""
+      draftOffered = false
+      draftAnswered = false
+      send read = formDraft(`memory:${id}`, [text])
   action type(v: string)
     draft = v
+  task keepTyped when editing != "" and draftAnswered and fieldMark([draft], [original]) != heldMark key=draft
+    after(800, keepDraft)
+  action keepDraft
+    heldMark = fieldMark([draft], [original])
+    draftOffered = false
+    send stored = formKeepDraft(`memory:${editing}`, [draft], [original])
+  action draftRead
+    draftAnswered = true
+    match read
+      case some(r)
+        if r.found and editing != ""
+          if r.stale
+            draftOffered = true
+          else
+            draft = match r.fields.at(0) { case some(v) => v, case none => draft }
+            heldMark = fieldMark([draft], [original])
+      case none
+        draftAnswered = true
+  action takeDraft
+    draftOffered = false
+    match read
+      case some(r)
+        draft = match r.fields.at(0) { case some(v) => v, case none => draft }
+        heldMark = fieldMark([draft], [original])
+      case none
+        draftOffered = false
+  task pruneDrafts when memories.loaded key=memories.items.map(m => `memory:${m.id}`).join(",")
+    after(1, prune)
+  action prune
+    send pruned = formPruneDrafts(memories.items.map(m => `memory:${m.id}`))
   action cancel
+    send dropped = formKeepDraft(`memory:${editing}`, noFields, noFields)
     editing = ""
     saving = false
     conflict = none
@@ -127,6 +173,7 @@ component MyMemoriesScreen
     match saved
       case some(r)
         if r.ok and r.updatedAt != ""
+          send dropped = formKeepDraft(`memory:${editing}`, noFields, noFields)
           editing = ""
           conflict = none
           toast = t("memories.saved")
@@ -228,6 +275,8 @@ component MyMemoriesScreen
                 if editing == m.id
                   column padding="12px 0" gap=8 display="flex" flex-direction="column"
                     input value=draft input=type aria-label=t("memories.label") maxlength=300 testId="memory-input"
+                    if draftOffered
+                      DraftOffer(accept=takeDraft)
                     if conflicting
                       column gap=6 padding="10px 12px" border-radius=12 background-color="push.fill" display="flex" flex-direction="column" testId="memory-conflict"
                         text keepWords(t("memories.conflict")) overflow-wrap="anywhere" color="push.t2" class=c1

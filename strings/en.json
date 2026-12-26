@@ -14,6 +14,8 @@
   "common.screenLoadFailed": "Couldn't load this screen",
   "common.retry": "Try again",
   "common.ok": "OK",
+  "my.draft.offer": "You have text you typed earlier.",
+  "my.draft.take": "Use it",
   "my.subscription": "Subscription",
   "my.profile": "My profile",
   "my.section.bot": "Bot",
