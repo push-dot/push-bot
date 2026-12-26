@@ -60,4 +60,4 @@ test "the same line is English on an English device"
   clock settle
   clock +300
   clock data
-  expect text "notion-unimported" == "3 pages still aren't imported. Pick them again."
+  expect text "notion-unimported" == "Pages not imported yet: 3. Pick them again."
