@@ -7,6 +7,7 @@ use TextSizeProbe from "../../../shared/components/text_size_probe.contract"
 use SheetBody from "../../../shared/components/sheet_body.contract"
 use ComposerPill, ComposerGroup from "../../../shared/components/composer.contract"
 use QuickChips from "./quick.contract"
+use MentionList from "./mention_list.contract"
 use TranscriptLoading from "./transcript_loading.contract"
 use UserBubble, SendingUserBubble, FailedUserBubble, BotBubble, NoticeBubble, ReadOffBubble, QueuedBubble, FileCard, CodeSessionCard, SurfaceRow, ToolActivityBubble from "./bubbles.contract"
 use SavedFile from "../../files/index.contract"
@@ -30,9 +31,6 @@ shape ChatPage
 shape ChatClock
   epochAtZero: number
 
-keyframes mentionIn
-  0% opacity=0 translate="0px 10px"
-  100% opacity=1 translate="0px 0px"
 keyframes greetingIn
   0% opacity=0 translate="0px 12px" scale=0.96
   100% opacity=1 translate="0px 0px" scale=1
@@ -809,6 +807,7 @@ component ChatScreen
   action startMention
     draft = (draft == "" or draft.endsWith(" ") or draft.endsWith("\n")) ? `${draft}@` : `${draft} @`
     focus("composer")
+    setSelectionRange("composer", -1, -1)
   action pickMention(kind: string, id: string, title: string)
     send mentioned = chatMention(botId, kind, id, title, draft)
   action afterMention
@@ -816,6 +815,8 @@ component ChatScreen
       case some(m)
         draft = m.draft
         refresh staged
+        focus("composer")
+        setSelectionRange("composer", -1, -1)
       case none
         draft = draft
   action unstage(key: string)
@@ -935,23 +936,7 @@ component ChatScreen
           if view.history and not loadFailed and rows.length == 0 and not working and draft == ""
             QuickChips(botKind=head.kind, pick=quick)
           if mentionAt.open and mention.open and current(mention) and not limitOut
-            column max-height=280 border-radius=26 background-color="push.bg" box-shadow="push.shadow.pop" border="1px solid push.line" overflow="hidden" animation=(motion.prefersReducedMotion ? "none" : "mentionIn 200ms cubic-bezier(0.23, 1, 0.32, 1) both") testId="mention-list"
-              scroll padding=8
-                if mention.empty != ""
-                  text keepWords(mention.empty) overflow-wrap="anywhere" class=b2 color="push.t3" padding=10 testId="mention-empty"
-                for g in mention.groups key=g.title
-                  text g.title class=c2 font-weight=700 color="push.t3" padding="9px 10px 5px"
-                  for m in g.items key=m.id
-                    button press=pickMention(m.kind, m.id, m.title) aria-label=`${g.title}, ${m.title}` testId=`mention-${m.id}` display="flex" flex-direction="row" align-items="center" gap=12 padding=10 class=radiusSm text-align="left" background-color=(m.id == mention.firstId ? "push.fill" : "transparent")
-                      if m.kind == "posting"
-                        column width="2.25rem" height="2.25rem" flex-shrink=0 border-radius=4 align-items="center" justify-content="center" background-color=m.color
-                          if m.mark != ""
-                            text m.mark class=b2 font-weight=800 color="push.onFill"
-                          else
-                            image "symbol:sf/building.2" font-size=16 color="push.onFill" aria-hidden=true
-                      column flex=1 min-width=0
-                        text m.title class=b2 font-weight=600 line-height="1.3125rem" white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
-                        text m.sub class=c2 font-weight=(m.id == mention.firstId ? 700 : 400) line-height="1.3125rem" color="push.t3" white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
+            MentionList(mention=mention, pick=pickMention, still=motion.prefersReducedMotion)
           ComposerPill(box=box)
             textarea id="composer" order=(box ? 0 : 1) value=draft input=edit resize=grow disabled=limitOut rows=1 field-sizing="content" max-height=120 placeholder=placeholderText aria-label=t("chat.composer.message") border="none" outline="none" background-color="transparent" flex-grow=(box ? 0 : 1) flex-basis=(box ? "100%" : "auto") min-width=0 padding=(box ? "8px 8px 0" : "9px 4px") font-size="min(1.0625rem, 20px)" line-height="min(1.5rem, 28px)" letter-spacing=0 color="push.t1" testId="composer"
             ComposerGroup(order=(box ? 1 : 0))
