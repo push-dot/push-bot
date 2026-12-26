@@ -201,6 +201,8 @@ component ChatHome
   action reload
     if data.loaded
       refresh data
+  action retry
+    refresh data
   action moved(x: number, y: number)
     scrolled = y > 0
   action afterChanged
@@ -310,7 +312,7 @@ component ChatHome
         column padding="48px 36px 0" gap=8 align-items="center" role="alert" testId="bots-error"
           text keepWords(t("bot.listLoadFailed")) overflow-wrap="anywhere" class=h3 text-align="center"
           text keepWords(t("bot.networkError")) overflow-wrap="anywhere" class=b2 color="push.t3" text-align="center"
-          Button(label=t("common.retry"), variant="secondary", size="sm", icon="", press=reload, disabled=false, pending=false, testId="bots-error-retry")
+          Button(label=t("common.retry"), variant="secondary", size="sm", icon="", press=retry, disabled=false, pending=false, testId="bots-error-retry")
       else if not data.loaded or waiting
         HomeLoading()
       else

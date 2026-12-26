@@ -9,7 +9,7 @@
   "numbers": {
     "files_over_500": 31,
     "files_over_1000": 10,
-    "lines_over_500": 10777,
+    "lines_over_500": 10775,
     "todo": 0,
     "lint_off": 0,
     "any": 0,

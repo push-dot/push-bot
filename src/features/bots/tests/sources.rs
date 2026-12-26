@@ -51,7 +51,7 @@ fn a_form_opened_again_while_a_consented_create_is_out_starts_clean() {
 }
 
 #[test]
-fn a_boot_list_failure_before_the_first_answer_keeps_loading_instead_of_an_error() {
+fn a_first_list_that_cannot_reach_the_server_says_it_failed() {
     let mut world = World::new(&signed_in(), |_| {
         Some(Outcome::Failed {
             kind: FailureKind::Network,
@@ -61,7 +61,7 @@ fn a_boot_list_failure_before_the_first_answer_keeps_loading_instead_of_an_error
     let id = run(&mut world, "bots", &[]).unwrap();
     world.settle();
     let home = shapes::BotsData::from_value(&shape(world.done.remove(&id).unwrap()).unwrap()).unwrap();
-    assert_eq!((home.loaded, home.failed), (false, false));
+    assert_eq!((home.loaded, home.failed), (false, true));
 }
 
 #[test]
