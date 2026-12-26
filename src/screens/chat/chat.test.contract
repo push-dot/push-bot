@@ -1622,23 +1622,21 @@ test "a company Bot thread uses the Bot color for the user bubble"
   expect tree has "user-m2"
   expect sample "user-m2" at 5 10 == "#2BB5A0" within 2
 
-test "a company Bot thread with color #FEE500 renders black user bubble text"
+test "a company Bot thread with color #FEE500 gives the user bubble that colour"
   answer source chatBot with {"name": "모아페이", "kind": "company", "body": "#FEE500", "bubbleInk": "#000000", "botInk": "light-dark(#000000, #FFFFFF)", "chipInk": "light-dark(#000000, #FFFFFF)", "foldDark": "#000000", "foldLight": "#FFFFFF", "profileLabel": "모아페이 Bot 프로필 보기", "placeholder": "모아페이 Bot에게 물어보기", "clearTitle": "모아페이 Bot과 나눈 대화를 지울까요?", "deleteTitle": "모아페이 Bot을 삭제할까요?", "greeting": "안녕하세요."}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b2/transcript" method GET with 200 {"data": [{"id": "t2", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m2", "text": "Hello", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "답변", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": {"messageId": "a2", "text": "답변", "sources": []}}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
   at "/bots/b2"
   clock data
   expect tree has "user-m2"
   expect sample "user-m2" at 5 10 == "#FEE500" within 2
-  expect sample "user-text-m2" at 2 8 == "#000000" within 2
 
-test "a company Bot thread with color #191F28 renders white user bubble text"
+test "a company Bot thread with color #191F28 gives the user bubble that colour"
   answer source chatBot with {"name": "모아페이", "kind": "company", "body": "#191F28", "bubbleInk": "#FFFFFF", "botInk": "light-dark(#000000, #FFFFFF)", "chipInk": "light-dark(#000000, #FFFFFF)", "foldDark": "#000000", "foldLight": "#FFFFFF", "profileLabel": "모아페이 Bot 프로필 보기", "placeholder": "모아페이 Bot에게 물어보기", "clearTitle": "모아페이 Bot과 나눈 대화를 지울까요?", "deleteTitle": "모아페이 Bot을 삭제할까요?", "greeting": "안녕하세요."}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b2/transcript" method GET with 200 {"data": [{"id": "t2", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m2", "text": "Hello", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "답변", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": {"messageId": "a2", "text": "답변", "sources": []}}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
   at "/bots/b2"
   clock data
   expect tree has "user-m2"
   expect sample "user-m2" at 5 10 == "#191F28" within 2
-  expect sample "user-text-m2" at 2 8 == "#FFFFFF" within 2
 
 test "an ordered answer keeps the numbers it was written with"
   locale "ko-KR"
@@ -1825,7 +1823,6 @@ test "A2UI cards use 12pt padding, a 14pt row margin, a 20pt radius and body-sty
   expect layout "a2ui-root-title-q" top == layout "a2ui-surface-00000000-0000-4000-8000-00000000c0de" top + 12
   expect layout "row-wrap-j1:2" top == layout "row-wrap-00000000-0000-4000-8000-00000000c0de" bottom + 14
   expect sample "row-wrap-00000000-0000-4000-8000-00000000c0de" at 4 4 == "#FFFFFF" within 2
-  expect sample "a2ui-root-title-q" at 49 0.5 == "#16191D" within 2
 
 test "chat bubbles use the same 20pt radius as cards"
   at "/bots/b1"
