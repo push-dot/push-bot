@@ -44,8 +44,8 @@ component MyMemoriesScreen
     scope: string
   resource memories = meMemories() as shape MyMemories else empty() transient
   resource memoryTopics = meMemoryTopics() as shape MyMemoryTopics else empty() transient
-  mutation changed as shape Reply refreshes memories
-  mutation cleared as shape Reply refreshes memories, memoryTopics
+  mutation changed as shape Reply refreshes memories then afterRemove
+  mutation cleared as shape Reply refreshes memories, memoryTopics then afterClear
   mutation topicRemoved as shape Reply refreshes memoryTopics then afterTopicRemoved
   mutation saved as shape MemoryEditReply refreshes memories then afterSave
   mutation forgot as shape Reply then afterForgot
@@ -55,12 +55,16 @@ component MyMemoriesScreen
   state original = ""
   state originalUpdatedAt = ""
   state saving = false
+  state removing = ""
+  state removeError = ""
   state topicToDelete = ""
   state topicDeleting = false
   state topicErrorHidden = false
   state conflict: option<MemoryConflict> = none
-  derive writeError = match saved { case some(r) => saving ? "" : r.error, case none => "" }
+  derive writeError = removeError != "" ? removeError : match saved { case some(r) => saving ? "" : r.error, case none => "" }
   derive topicFailed = match failure(topicRemoved) { case some(_) => true, case none => false }
+  derive removeFailed = match failure(changed) { case some(_) => true, case none => false }
+  derive clearFailed = match failure(cleared) { case some(_) => true, case none => false }
   derive topicError = topicErrorHidden ? "" : topicFailed ? t("my.failed.memoryRemove") : match topicRemoved { case some(r) => r.ok ? "" : r.error, case none => "" }
   derive saveable = draft.trim() != "" and draft.trim().length <= 300 and draft.trim() != original and not saving
   derive conflicting = match conflict { case some(_) => true, case none => false }
@@ -88,6 +92,12 @@ component MyMemoriesScreen
     close(`memory-topic-delete-${scope}`)
   task topicDeleteFailed when topicFailed
     after(1, afterTopicRemoved)
+  task memoryRemoveFailed when removeFailed
+    after(1, showRemoveFailed)
+  task memoryClearFailed when clearFailed
+    after(1, showRemoveFailed)
+  action showRemoveFailed
+    removeError = t("my.failed.memoryRemove")
   action edit(id: string, text: string, updatedAt: string)
     if not saving
       editing = id
@@ -105,6 +115,7 @@ component MyMemoriesScreen
     if saveable and not pending(saved)
       saving = true
       conflict = none
+      removeError = ""
       send saved = meEditMemory(editing, draft.trim(), originalUpdatedAt)
   action afterSave
     saving = false
@@ -136,21 +147,39 @@ component MyMemoriesScreen
           originalUpdatedAt = c.updatedAt
           saving = true
           conflict = none
+          removeError = ""
           send saved = meEditMemory(editing, draft.trim(), c.updatedAt)
       case none
         conflict = none
   action drop
     if not pending(changed) and not saving
+      removing = editing
+      removeError = ""
       send changed = meRemoveMemory(editing)
-      editing = ""
-      conflict = none
+  action afterRemove
+    match changed
+      case some(r)
+        removeError = r.error
+        if r.ok and editing == removing
+          editing = ""
+          conflict = none
+      case none
+        removeError = ""
   action askClear
     showModal(`clear-memories-${scope}`)
   action clear
-    editing = ""
     saving = false
-    conflict = none
+    removeError = ""
     send cleared = meClearMemories()
+  action afterClear
+    match cleared
+      case some(r)
+        removeError = r.error
+        if r.ok
+          editing = ""
+          conflict = none
+      case none
+        removeError = ""
   action askForget
     showModal(`forget-conversations-${scope}`)
   action forget
@@ -180,6 +209,8 @@ component MyMemoriesScreen
         if canClear
           column padding="16px 20px 0 20px" display="flex" flex-direction="column"
             MyButton(label=t("memories.clearAll"), kind="quiet", disabled=(pending(cleared) or saving), press=askClear, testId="memories-clear")
+        if writeError != ""
+          text keepWords(writeError) overflow-wrap="anywhere" color="push.red" class=c1 padding="8px 24px 0 24px" role="alert" testId="memories-error"
       else
         MyNote(text=t("memories.intro"), testId="memories-intro")
         column margin-top=12 display="flex" flex-direction="column"
@@ -216,7 +247,7 @@ component MyMemoriesScreen
                       text m.source color="push.t3" class=c1 testId=`memory-source-${i}`
           MyNote(text=t("memories.hint"), testId="memories-hint")
         if writeError != ""
-          text keepWords(writeError) overflow-wrap="anywhere" color="push.red" class=c1 padding="8px 24px 0 24px" testId="memories-error"
+          text keepWords(writeError) overflow-wrap="anywhere" color="push.red" class=c1 padding="8px 24px 0 24px" role="alert" testId="memories-error"
         column padding="16px 20px 0 20px" display="flex" flex-direction="column"
           MyButton(label=t("memories.clearAll"), kind="quiet", disabled=(pending(cleared) or saving), press=askClear, testId="memories-clear")
       column margin-top=12 display="flex" flex-direction="column" testId="memory-topics-section"

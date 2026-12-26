@@ -285,6 +285,81 @@ test "memories: a list refresh during a failed save keeps the draft"
   expect tree has "memory-input"
   expect text "memory-input" == "내 초안"
 
+test "memories: a refused removal keeps the editor and its text and says why"
+  answer source meRemoveMemory with {"ok": false, "error": "기억을 지우지 못했어요"}
+  tap "tab-my"
+  clock data
+  type "root" "/my/memory"
+  clock settle
+  clock data
+  tap "memory-0"
+  type "memory-input" "내 초안"
+  tap "memory-remove"
+  clock data
+  expect text "memory-input" == "내 초안"
+  expect text "memories-error" == "기⁠억⁠을 지⁠우⁠지 못⁠했⁠어⁠요"
+
+test "memories: a removal closes the editor once the server has it"
+  tap "tab-my"
+  clock data
+  type "root" "/my/memory"
+  clock settle
+  clock data
+  tap "memory-0"
+  type "memory-input" "내 초안"
+  tap "memory-remove"
+  clock data
+  expect tree missing "memory-input"
+  expect tree missing "memories-error"
+
+test "memories: a refused clear keeps the editor and its text and says why"
+  answer source meClearMemories with {"ok": false, "error": "기억을 지우지 못했어요"}
+  tap "tab-my"
+  clock data
+  type "root" "/my/memory"
+  clock settle
+  clock data
+  tap "memory-0"
+  type "memory-input" "내 초안"
+  tap "memories-clear"
+  clock settle
+  tap "memories-clear-confirm"
+  clock data
+  expect text "memory-input" == "내 초안"
+  expect text "memories-error" == "기⁠억⁠을 지⁠우⁠지 못⁠했⁠어⁠요"
+
+test "memories: a removal with no answer keeps the editor and its text and says why"
+  locale "ko-KR"
+  fail source meRemoveMemory
+  tap "tab-my"
+  clock data
+  type "root" "/my/memory"
+  clock settle
+  clock data
+  tap "memory-0"
+  type "memory-input" "내 초안"
+  tap "memory-remove"
+  clock data
+  expect text "memory-input" == "내 초안"
+  expect text "memories-error" == "기⁠억⁠을 지⁠우⁠지 못⁠했⁠어⁠요"
+
+test "memories: a clear with no answer keeps the editor and its text and says why"
+  locale "ko-KR"
+  fail source meClearMemories
+  tap "tab-my"
+  clock data
+  type "root" "/my/memory"
+  clock settle
+  clock data
+  tap "memory-0"
+  type "memory-input" "내 초안"
+  tap "memories-clear"
+  clock settle
+  tap "memories-clear-confirm"
+  clock data
+  expect text "memory-input" == "내 초안"
+  expect text "memories-error" == "기⁠억⁠을 지⁠우⁠지 못⁠했⁠어⁠요"
+
 test "memories: a 409 shows the server text and can take it"
   answer source meEditMemory with {"ok": false, "error": "", "updatedAt": "", "conflict": true, "serverText": "서버에서 고친 글", "serverUpdatedAt": "2026-12-03T02:00:00Z"}
   tap "tab-my"
