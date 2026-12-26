@@ -114,9 +114,24 @@ component SignedOutScreen
   derive agreedVersion = match termsVersion { case some(v) => v, case none => "" }
   task tick when endsAt > now
     every(250, tickNow)
+  task freshForWay key=contact
+    change(startOver)
   task announceSessionExpired when sessionExpired and not sessionNoticeShown key=sessionExpired
     after(1, showSessionExpired)
 
+  action startOver
+    page = "start"
+    country = "KR"
+    digits = ""
+    code = ""
+    endsAt = 0
+    blocked = false
+    held = false
+    otpError = ""
+    notice = ""
+    ahead = false
+    stuck = false
+    reading = false
   action tickNow
     now = performanceNow()
   action showSessionExpired
@@ -127,6 +142,9 @@ component SignedOutScreen
     phoneFocused = true
   action signIn(provider: string)
     if not pending(signed)
+      country = "KR"
+      digits = ""
+      notice = ""
       send signed = signInWith(provider)
   action afterSignIn
     match signed

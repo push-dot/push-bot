@@ -637,6 +637,51 @@ test "a failed sign-in says which provider failed in an alert that closes back t
   tap "login-failed-close"
   expect text "title-signed-out" == "쌓⁠아⁠온 커⁠리⁠어⁠,\nAI 에⁠이⁠전⁠트 Bot⁠이 대⁠신 Push⁠해⁠요"
 
+test "the phone page starts empty after a session ends on the code page"
+  locale "ko-KR"
+  answer source access with {"kind": "signedOut", "step": "contact", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}}
+  type "phone-input" "01012345678"
+  tap "send-code"
+  clock data
+  expect tree has "title-otp"
+  answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false}
+  clock +5000
+  clock data
+  clock settle
+  expect tree has "start-phone"
+  expect tree missing "title-otp"
+  tap "start-phone"
+  expect tree has "title-phone"
+  expect disabled "send-code"
+
+test "a number typed to sign in is not on the phone page asked after a provider sign-in"
+  locale "ko-KR"
+  answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false}
+  answer source signInWith with {"ok": true, "message": ""}
+  tap "start-phone"
+  type "phone-input" "01012345678"
+  tap "phone-back"
+  tap "start-google"
+  answer source access with {"kind": "signedOut", "step": "contact", "inviteFailed": false}
+  clock data
+  clock settle
+  expect tree has "title-phone"
+  expect disabled "send-code"
+
+test "a number typed to sign in is gone after choosing a provider instead"
+  locale "ko-KR"
+  answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false}
+  answer source signInWith with {"ok": false, "message": ""}
+  tap "start-phone"
+  type "phone-input" "01012345678"
+  tap "phone-back"
+  tap "start-google"
+  clock data
+  clock settle
+  tap "start-phone"
+  expect disabled "send-code"
+
 test "a signed-in social account with no verified phone is asked for one and links it to the account"
   locale "ko-KR"
   answer source access with {"kind": "signedOut", "step": "contact", "inviteFailed": false}
