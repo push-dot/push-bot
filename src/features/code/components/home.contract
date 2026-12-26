@@ -21,6 +21,7 @@ shape CodeSessions
 shape CodeKeptSessions
   items: CodeSessionRow[]
   updatedAt: string
+  planSeen: bool
 
 shape CodePage
   visibilityState: string
@@ -46,9 +47,9 @@ component CodeHome
     seenList: bool
     markSeen: action
   resource sessions = codeSessions(codeListReload) when plan != "FREE" as shape CodeSessions else empty() transient
-  derive planKnown = not planWaiting and plan != "" and plan != "FREE"
   derive stale = failed(sessions) or sessions.error != ""
-  resource kept = codeSessionsKept(stale) when planKnown as shape CodeKeptSessions else empty() transient
+  resource kept = codeSessionsKept(stale) when plan != "FREE" as shape CodeKeptSessions else empty() transient
+  derive planKnown = (not planWaiting and plan != "" and plan != "FREE") or (plan == "" and kept.planSeen)
   derive unanswered = not sessions.loaded and not failed(sessions)
   derive onKept = unanswered or stale
   derive rows = unanswered ? (planKnown ? kept.items : []) : (stale and not planKnown ? [] : sessions.items)
