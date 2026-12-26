@@ -12,9 +12,7 @@ web_only() {
   printf '%s\n' \
     src/screens/my/my_data.test.contract \
     src/screens/my/purchase.test.contract \
-    src/screens/materials/upload.test.contract \
-    src/screens/chat/chat.test.contract \
-    src/screens/chat/attach.test.contract
+    src/screens/chat/chat.test.contract
 }
 
 listed() {
