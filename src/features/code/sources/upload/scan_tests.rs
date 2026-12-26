@@ -670,3 +670,84 @@ fn a_photo_without_a_number_uploads_the_original() {
     let (_, body) = api_bytes(next);
     assert!(body.windows(original.len()).any(|window| window == original));
 }
+
+fn read_pdf(info: serde_json::Value) -> (Upload, App, Next) {
+    let (mut app, mut store) = (app(), store(&[]));
+    let mut upload = Upload::new("app:/tmp/picked/1.pdf", "a.pdf", "application/pdf", 3.0, "B".into());
+    let _ = upload.step(&mut app, &mut store, 1_797_916_800_000.0, Got::Start);
+    let next = upload.step(&mut app, &mut store, 1_797_916_800_000.0, native(info));
+    (upload, app, next)
+}
+
+fn pages(count: usize, text: &str) -> serde_json::Value {
+    let page = json!({"chars": 100, "picture": false, "text": text});
+    json!({"ok": true, "pageCount": count, "pages": vec![page; count]})
+}
+
+#[test]
+fn a_number_in_a_pdf_without_pictures_sends_the_masked_text() {
+    let (_, _, next) = read_pdf(pages(1, "번호 900101-1234567"));
+    let text = body_text(&api_bytes(next).1);
+    assert!(text.contains("번호 900101-1******") && !text.contains("1234567"));
+}
+
+#[test]
+fn a_number_in_the_properties_sends_the_text_with_it_hidden() {
+    let mut info = pages(1, "본문");
+    info["properties"] = json!("이력서 900101-1234567");
+    let (_, _, next) = read_pdf(info);
+    let text = body_text(&api_bytes(next).1);
+    assert!(text.contains("이력서 900101-1******"));
+}
+
+#[test]
+fn a_pdf_with_attached_files_goes_as_text_alone() {
+    let mut info = pages(1, "본문");
+    info["attachments"] = json!(true);
+    let (_, _, next) = read_pdf(info);
+    assert!(body_text(&api_bytes(next).1).contains("a.txt"));
+}
+
+#[test]
+fn a_hundred_and_one_picture_pages_are_refused_and_thirty_are_read() {
+    let with = |count: usize| {
+        let page = json!({"chars": 100, "picture": true, "text": "글"});
+        read_pdf(json!({"ok": true, "pageCount": count, "pages": vec![page; count]})).2
+    };
+    assert!(matches!(with(30), Next::Need(Need::Native(_))));
+    match with(101) {
+        Next::Done(Reply::Answer(Ok(value))) => {
+            let shape = shapes::CodeUpload::from_value(&value).unwrap();
+            assert_eq!(shape.error_body, "그림이 있는 쪽은 100쪽까지 읽을 수 있어요. 이 파일에는 101쪽이 있어요.");
+        }
+        _ => panic!("expected a refusal"),
+    }
+}
+
+#[test]
+fn a_file_of_another_type_that_holds_text_is_masked_and_a_binary_one_goes_as_it_is() {
+    let send = |bytes: &[u8]| {
+        let (mut app, mut store) = (app(), store(&[]));
+        let mut upload = Upload::new("app:/tmp/picked/1.py", "a.py", "application/octet-stream", bytes.len() as f64, "B".into());
+        let _ = upload.step(&mut app, &mut store, 1_797_916_800_000.0, Got::Start);
+        api_bytes(upload.step(&mut app, &mut store, 1_797_916_800_000.0, storage(bytes))).1
+    };
+    assert!(body_text(&send("n = '900101-1234567'".as_bytes())).contains("900101-1******"));
+    let binary = b"PK\x03\x04\x00 900101-1234567";
+    assert!(send(binary).windows(binary.len()).any(|window| window == binary));
+}
+
+#[test]
+fn a_file_of_another_type_in_another_encoding_with_a_number_is_refused() {
+    let (mut app, mut store) = (app(), store(&[]));
+    let bytes = b"\xc1\xd6\xb9\xce,900101-1234567\n";
+    let mut upload = Upload::new("app:/tmp/picked/1.csv", "a.csv", "application/octet-stream", bytes.len() as f64, "B".into());
+    let _ = upload.step(&mut app, &mut store, 1_797_916_800_000.0, Got::Start);
+    match upload.step(&mut app, &mut store, 1_797_916_800_000.0, storage(bytes)) {
+        Next::Done(Reply::Answer(Ok(value))) => {
+            let shape = shapes::CodeUpload::from_value(&value).unwrap();
+            assert_eq!((shape.ok, shape.error_title.as_str()), (false, "글자를 읽을 수 없는 파일이에요"));
+        }
+        _ => panic!("expected a refusal"),
+    }
+}

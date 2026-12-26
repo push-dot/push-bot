@@ -429,7 +429,7 @@ impl Upload {
         self.end(done)
     }
 
-    fn page_limit_done(&self, app: &App, count: usize) -> DoneUpload {
+    fn page_limit_done(&self, app: &App, count: usize, words: &str) -> DoneUpload {
         let language = app_language(app);
         let count = count.to_string();
         DoneUpload {
@@ -437,13 +437,13 @@ impl Upload {
             id: String::new(),
             name: self.picked.name.clone(),
             title: catalog_text(language, "files.rejected.title", &[]),
-            body: catalog_text(language, "files.scan.pageLimit", &[("count", &count)]),
+            body: catalog_text(language, words, &[("count", &count)]),
             notice: String::new(),
         }
     }
 
-    fn page_limit(&mut self, app: &App, count: usize) -> Next {
-        let done = self.page_limit_done(app, count);
+    fn page_limit(&mut self, app: &App, count: usize, words: &str) -> Next {
+        let done = self.page_limit_done(app, count, words);
         self.end(done)
     }
 
@@ -506,7 +506,8 @@ impl Upload {
                 self.step = UploadStep::Send;
                 Next::Need(need)
             }
-            Read::PageLimit(count) => self.page_limit(app, count),
+            Read::PageLimit(count) => self.page_limit(app, count, "files.scan.pageLimit"),
+            Read::PicturePageLimit(count) => self.page_limit(app, count, "files.scan.picturePageLimit"),
             Read::TooLong => self.too_long(app),
             Read::Unreadable => self.unreadable(app),
             Read::Cancelled => self.cancelled(),

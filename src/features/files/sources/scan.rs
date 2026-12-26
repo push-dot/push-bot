@@ -10,6 +10,7 @@ use crate::shared::utils::resident_number::mask_resident_numbers;
 
 pub const MIN_READABLE_CHARS: f64 = 20.0;
 pub const MAX_SCAN_PAGES: usize = 20;
+pub const MAX_PICTURE_PAGES: usize = 100;
 pub const MAX_DEVICE_TEXT_CHARS: usize = 100_000;
 
 pub fn native_json(got: Got) -> Option<Json> {
@@ -54,11 +55,16 @@ pub fn scan_page_count(pages: &[Json]) -> usize {
         .count()
 }
 
+pub fn page_needs_reading(page: &Json) -> bool {
+    page.get("chars").and_then(Json::as_f64).unwrap_or_default() < MIN_READABLE_CHARS || page.get("picture").and_then(Json::as_bool).unwrap_or_default()
+}
+
 pub enum Read {
     Need(Need),
     Raw,
     Body(ScannedUpload),
     PageLimit(usize),
+    PicturePageLimit(usize),
     TooLong,
     Unreadable,
     Cancelled,
@@ -78,6 +84,8 @@ pub struct ScanReader {
     picked: Picked,
     id: String,
     step: ReadStep,
+    properties: String,
+    attachments: bool,
 }
 
 impl ScanReader {
@@ -86,6 +94,8 @@ impl ScanReader {
             picked,
             id,
             step: ReadStep::Start,
+            properties: String::new(),
+            attachments: false,
         }
     }
 
@@ -96,7 +106,7 @@ impl ScanReader {
                     return Read::Raw;
                 }
                 self.step = ReadStep::Info;
-                Read::Need(native_op(json!({ "op": "pdfText", "path": self.picked.path, "id": self.id })))
+                Read::Need(native_op(json!({ "op": "pdfText", "path": self.picked.path, "id": self.id, "texts": true })))
             }
             ReadStep::Info => {
                 let Some(value) = native_json(got) else {
@@ -105,21 +115,28 @@ impl ScanReader {
                 if value.get("ok").and_then(Json::as_bool) != Some(true) {
                     return match value.get("error").and_then(Json::as_str) {
                         Some("cancelled") => Read::Cancelled,
+                        Some("tooLarge") => Read::TooLong,
                         _ => Read::Unreadable,
                     };
                 }
                 let Some(pages) = value.get("pages").and_then(Json::as_array) else {
                     return Read::Unreadable;
                 };
-                let candidates = scan_page_count(pages);
-                if candidates > MAX_SCAN_PAGES {
-                    return Read::PageLimit(candidates);
+                let scans = scan_page_count(pages);
+                if scans > MAX_SCAN_PAGES {
+                    return Read::PageLimit(scans);
                 }
-                if candidates == 0 {
-                    return Read::Raw;
+                let reading = pages.iter().filter(|page| page_needs_reading(page)).count();
+                if reading > MAX_PICTURE_PAGES {
+                    return Read::PicturePageLimit(reading);
+                }
+                self.properties = value.get("properties").and_then(Json::as_str).unwrap_or_default().to_string();
+                self.attachments = value.get("attachments").and_then(Json::as_bool).unwrap_or_default();
+                if reading == 0 {
+                    return self.send(now, pages, false);
                 }
                 self.step = ReadStep::Scan;
-                Read::Need(native_op(json!({ "op": "readScan", "path": self.picked.path, "id": self.id })))
+                Read::Need(native_op(json!({ "op": "readScan", "path": self.picked.path, "id": self.id, "texts": true })))
             }
             ReadStep::Scan => {
                 let Some(value) = native_json(got) else {
@@ -129,36 +146,14 @@ impl ScanReader {
                     return match value.get("error").and_then(Json::as_str) {
                         Some("pageLimit") => Read::PageLimit(value.get("candidates").and_then(Json::as_u64).unwrap_or(21) as usize),
                         Some("cancelled") => Read::Cancelled,
+                        Some("tooLarge") => Read::TooLong,
                         _ => Read::Unreadable,
                     };
-                }
-                if value.get("scan").and_then(Json::as_bool) != Some(true) {
-                    return Read::Raw;
                 }
                 let Some(pages) = value.get("pages").and_then(Json::as_array) else {
                     return Read::Unreadable;
                 };
-                let text = joined_text(pages);
-                if text.chars().count() > MAX_DEVICE_TEXT_CHARS {
-                    return Read::TooLong;
-                }
-                let masked = mask_resident_numbers(&text, now);
-                self.step = ReadStep::Write;
-                let name = upload_name(&self.picked.name.nfc().collect::<String>());
-                let mut body = json!({
-                    "op": "writeUpload",
-                    "id": self.id,
-                    "kind": SOURCE_UPLOAD_KIND,
-                    "fileName": name,
-                    "text": masked.text,
-                    "textSource": "DEVICE",
-                    "residentNumberFound": if masked.found { "true" } else { "false" },
-                    "pageCount": scan_page_count(pages).max(1),
-                });
-                if !masked.found {
-                    body["filePath"] = json!(self.picked.path);
-                }
-                Read::Need(native_op(body))
+                self.send(now, pages, true)
             }
             ReadStep::Write => {
                 let Some(value) = native_json(got) else {
@@ -180,6 +175,44 @@ impl ScanReader {
                 })
             }
         }
+    }
+}
+
+impl ScanReader {
+    fn send(&mut self, now: f64, pages: &[Json], pictures_read: bool) -> Read {
+        let words = joined_text(pages);
+        let checked = if self.properties.is_empty() {
+            words.clone()
+        } else {
+            format!("{words}\n\n{}", self.properties)
+        };
+        let masked = mask_resident_numbers(&checked, now);
+        if self.attachments && !masked.found {
+            return Read::Unreadable;
+        }
+        let text = if masked.found { masked.text } else { words };
+        if text.chars().count() > MAX_DEVICE_TEXT_CHARS {
+            return if masked.found { Read::TooLong } else { Read::Raw };
+        }
+        if !masked.found && !pictures_read {
+            return Read::Raw;
+        }
+        self.step = ReadStep::Write;
+        let name = upload_name(&self.picked.name.nfc().collect::<String>());
+        let mut body = json!({
+            "op": "writeUpload",
+            "id": self.id,
+            "kind": SOURCE_UPLOAD_KIND,
+            "fileName": name,
+            "text": text,
+            "textSource": "DEVICE",
+            "residentNumberFound": if masked.found { "true" } else { "false" },
+            "pageCount": scan_page_count(pages).max(1),
+        });
+        if !masked.found {
+            body["filePath"] = json!(self.picked.path);
+        }
+        Read::Need(native_op(body))
     }
 }
 

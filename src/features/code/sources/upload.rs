@@ -8,7 +8,7 @@ use crate::features::code::constants::{
     UNREADABLE_SOURCE, UPLOAD_EMPTY_BODY, UPLOAD_EMPTY_TITLE, UPLOAD_FAILED_BODY, UPLOAD_FAILED_TITLE, UPLOAD_NO_BODY, UPLOAD_QUOTA_BODY, UPLOAD_QUOTA_TITLE,
     UPLOAD_TOO_BIG_BODY, UPLOAD_TOO_BIG_TITLE, UPLOAD_UNREADABLE_BODY, UPLOAD_UNREADABLE_TITLE, UPLOAD_UNSUPPORTED_BODY, UPLOAD_UNSUPPORTED_TITLE,
 };
-use crate::features::files::{joined_text, native_json, native_op, MAX_SCAN_PAGES, MIN_READABLE_CHARS};
+use crate::features::files::{joined_text, native_json, native_op, page_needs_reading, scan_page_count, MAX_PICTURE_PAGES, MAX_SCAN_PAGES, MIN_READABLE_CHARS};
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::ApiFailure;
 use crate::shared::infra::language::app_text;
@@ -53,6 +53,8 @@ pub struct Upload {
     sign_in: u64,
     body: Vec<u8>,
     body_path: String,
+    properties: String,
+    attachments: bool,
 }
 
 impl Upload {
@@ -72,6 +74,8 @@ impl Upload {
             sign_in: 0,
             body: Vec::new(),
             body_path: String::new(),
+            properties: String::new(),
+            attachments: false,
         }
     }
 
@@ -140,12 +144,29 @@ impl Upload {
         self
     }
 
-    fn page_limit(&self, app: &App, count: usize) -> Next {
+    fn page_limit(&self, app: &App, count: usize, words: &str) -> Next {
         let count = count.to_string();
-        self.fail(
-            app_text(app, "files.rejected.title", &[]),
-            app_text(app, "files.scan.pageLimit", &[("count", &count)]),
-        )
+        self.fail(app_text(app, "files.rejected.title", &[]), app_text(app, words, &[("count", &count)]))
+    }
+
+    fn send_pdf(&mut self, app: &mut App, now: f64, pages: &[serde_json::Value], scan: bool) -> Next {
+        let words = joined_text(pages);
+        let checked = if self.properties.is_empty() {
+            words.clone()
+        } else {
+            format!("{words}\n\n{}", self.properties)
+        };
+        let masked = mask_resident_numbers(&checked, now);
+        if masked.found {
+            self.notice = app_text(app, "files.scan.masked", &[]);
+        }
+        if scan || masked.found || self.attachments {
+            let text = if masked.found { masked.text } else { words };
+            let name = self.text_name();
+            return self.send(app, now, &name, "text/plain", text.as_bytes());
+        }
+        self.at = Step::Reading;
+        Next::Need(Need::Storage("fs.readFile", json!({ "path": self.path })))
     }
 
     fn unreadable(&self, app: &App) -> Next {
@@ -203,11 +224,7 @@ impl Upload {
                         "texts": true,
                     })));
                 }
-                if self.is_text() {
-                    self.at = Step::ReadingText;
-                    return Next::Need(Need::Storage("fs.readFile", json!({ "path": self.path })));
-                }
-                if self.is_image() {
+                if self.is_image() && !self.is_text() {
                     self.at = Step::PhotoRead;
                     return Next::Need(native_op(json!({
                         "op": "coverPhoto",
@@ -215,7 +232,7 @@ impl Upload {
                         "id": self.id,
                     })));
                 }
-                self.at = Step::Reading;
+                self.at = Step::ReadingText;
                 Next::Need(Need::Storage("fs.readFile", json!({ "path": self.path })))
             }
             (Step::PdfInfo, got) => {
@@ -226,7 +243,7 @@ impl Upload {
                     return match value.get("error").and_then(serde_json::Value::as_str) {
                         Some("pageLimit") => {
                             let count = value.get("candidates").and_then(serde_json::Value::as_u64).unwrap_or(21) as usize;
-                            self.page_limit(app, count)
+                            self.page_limit(app, count, "files.scan.pageLimit")
                         }
                         Some("cancelled") => self.fail(String::new(), String::new()),
                         _ => self.unreadable(app),
@@ -235,26 +252,24 @@ impl Upload {
                 let Some(pages) = value.get("pages").and_then(serde_json::Value::as_array) else {
                     return self.unreadable(app);
                 };
-                let vision = pages
-                    .iter()
-                    .filter(|page| {
-                        page.get("chars").and_then(serde_json::Value::as_f64).unwrap_or_default() < MIN_READABLE_CHARS
-                            || page.get("picture").and_then(serde_json::Value::as_bool).unwrap_or_default()
-                    })
-                    .count();
-                if vision > MAX_SCAN_PAGES {
-                    return self.page_limit(app, vision);
+                let scans = scan_page_count(pages);
+                if scans > MAX_SCAN_PAGES {
+                    return self.page_limit(app, scans, "files.scan.pageLimit");
                 }
-                if vision == 0 {
-                    self.at = Step::Reading;
-                    return Next::Need(Need::Storage("fs.readFile", json!({ "path": self.path })));
+                let reading = pages.iter().filter(|page| page_needs_reading(page)).count();
+                if reading > MAX_PICTURE_PAGES {
+                    return self.page_limit(app, reading, "files.scan.picturePageLimit");
+                }
+                self.properties = value.get("properties").and_then(serde_json::Value::as_str).unwrap_or_default().to_string();
+                self.attachments = value.get("attachments").and_then(serde_json::Value::as_bool).unwrap_or_default();
+                if reading == 0 {
+                    return self.send_pdf(app, now, pages, false);
                 }
                 self.at = Step::PdfScan;
                 Next::Need(native_op(json!({
                     "op": "readScan",
                     "path": self.path,
                     "id": self.id,
-                    "code": true,
                     "texts": true,
                 })))
             }
@@ -266,7 +281,7 @@ impl Upload {
                     return match value.get("error").and_then(serde_json::Value::as_str) {
                         Some("pageLimit") => {
                             let count = value.get("candidates").and_then(serde_json::Value::as_u64).unwrap_or(21) as usize;
-                            self.page_limit(app, count)
+                            self.page_limit(app, count, "files.scan.pageLimit")
                         }
                         Some("cancelled") => self.fail(String::new(), String::new()),
                         _ => self.unreadable(app),
@@ -280,16 +295,7 @@ impl Upload {
                 if scan && (text.chars().filter(|c| !c.is_whitespace()).count() as f64) < MIN_READABLE_CHARS {
                     return self.unreadable(app);
                 }
-                let masked = mask_resident_numbers(&text, now);
-                if masked.found {
-                    self.notice = app_text(app, "files.scan.masked", &[]);
-                }
-                if scan || masked.found {
-                    let name = self.text_name();
-                    return self.send(app, now, &name, "text/plain", masked.text.as_bytes());
-                }
-                self.at = Step::Reading;
-                Next::Need(Need::Storage("fs.readFile", json!({ "path": self.path })))
+                self.send_pdf(app, now, pages, scan)
             }
             (Step::PhotoRead, got) => {
                 let Some(value) = native_json(got) else {
@@ -380,6 +386,10 @@ impl Upload {
                     return self.fail_key(app, UPLOAD_TOO_BIG_TITLE, UPLOAD_TOO_BIG_BODY);
                 }
                 let decoded = utf16_text(&bytes).or_else(|| std::str::from_utf8(&bytes).ok().filter(|text| !text.contains('\0')).map(str::to_string));
+                if decoded.is_none() && !self.is_text() && bytes.contains(&0) {
+                    let (name, mime) = (self.name.clone(), self.mime.clone());
+                    return self.send(app, now, &name, &mime, &bytes);
+                }
                 let known = decoded.is_some();
                 let text = decoded.unwrap_or_else(|| String::from_utf8_lossy(&bytes).replace('\0', ""));
                 let masked = mask_resident_numbers(&text, now);

@@ -119,6 +119,10 @@ impl ChatFlow for Attach {
                 let count = count.to_string();
                 self.refused(app, "files.rejected.title", "files.scan.pageLimit", &[("count", &count)])
             }
+            Read::PicturePageLimit(count) => {
+                let count = count.to_string();
+                self.refused(app, "files.rejected.title", "files.scan.picturePageLimit", &[("count", &count)])
+            }
             Read::TooLong => self.refused(app, "files.rejected.title", "files.scan.tooLong", &[]),
             Read::Unreadable => self.refused(app, "files.unreadable.title", "files.unreadable.body", &[]),
             Read::WriteFailed => self.refused(app, "files.failed.title", "files.failed.retry", &[]),

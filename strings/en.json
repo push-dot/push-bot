@@ -1224,6 +1224,7 @@
   "files.scan.tooLong": "This file has too much text. Split it into smaller files and upload them.",
   "files.scan.masked": "We hid resident registration numbers and saved only the text.",
   "files.scan.pageLimit": "We can read up to 20 scanned pages. This file has {count}.",
+  "files.scan.picturePageLimit": "We can read up to 100 pages with pictures. This file has {count}.",
   "files.scan.progress": "Reading page {page} of {total}",
   "files.unreadable.title": "We can't read the text in this file",
   "files.unreadable.body": "Upload a PDF or Word file with text you can select.",

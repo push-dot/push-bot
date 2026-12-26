@@ -133,7 +133,7 @@ impl Thread {
                 }
                 return self.upload_scan(body, stream, send, local, scan);
             }
-            Read::PageLimit(count) => (UPLOAD_PAGE_LIMIT, Some(json!({ "count": count }))),
+            Read::PageLimit(count) | Read::PicturePageLimit(count) => (UPLOAD_PAGE_LIMIT, Some(json!({ "count": count }))),
             Read::TooLong => (UPLOAD_TOO_LONG, None),
             Read::Unreadable => (UNREADABLE_SOURCE, None),
             Read::Raw | Read::WriteFailed | Read::Cancelled => (UPLOAD_NO_BODY, None),

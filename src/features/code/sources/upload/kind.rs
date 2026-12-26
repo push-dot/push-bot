@@ -20,7 +20,11 @@ impl Upload {
     }
 
     pub(super) fn is_image(&self) -> bool {
-        self.mime.starts_with("image/") || matches!(self.extension().as_str(), "png" | "jpg" | "jpeg" | "gif" | "webp")
+        self.mime.starts_with("image/")
+            || matches!(
+                self.extension().as_str(),
+                "png" | "jpg" | "jpeg" | "gif" | "webp" | "heic" | "heif" | "tif" | "tiff" | "bmp"
+            )
     }
 
     pub(super) fn text_name(&self) -> String {

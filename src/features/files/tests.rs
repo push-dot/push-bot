@@ -11,6 +11,8 @@ use crate::app::world::{signed_in, World, BASE, NOW};
 use crate::shapes;
 use crate::shared::testing::header;
 
+mod pictures;
+
 type Seen = Rc<RefCell<Vec<Request>>>;
 
 fn world(route: impl Fn(&Request) -> exact_runner::Outcome + 'static) -> (World, Seen) {
@@ -501,12 +503,12 @@ fn cancel_scan_calls_the_native_cancel() {
 }
 
 #[test]
-fn a_readable_pdf_with_many_pages_uploads_as_today_without_page_texts() {
+fn a_readable_pdf_with_many_pages_and_no_pictures_uploads_its_own_bytes() {
     let (mut w, seen) = world(|_| reply(201, json!({ "data": { "id": "s1" } })));
     w.native = Box::new(|r| {
         let call: Json = serde_json::from_slice(&r.body).unwrap_or_default();
         assert_eq!(call["op"], "pdfText");
-        assert!(call.get("texts").is_none());
+        assert_eq!(call["texts"], true);
         let pages: Vec<Json> = (0..100).map(|index| json!({"index": index, "chars": 100, "picture": false})).collect();
         Some(native_reply(json!({"ok": true, "pageCount": 100, "pages": pages})))
     });
@@ -587,7 +589,8 @@ fn a_reader_error_uses_the_unreadable_texts() {
 #[test]
 fn text_over_one_hundred_thousand_code_points_is_refused_without_cutting() {
     let (mut w, seen) = world(|_| reply(201, json!({ "data": { "id": "s1" } })));
-    let long = "가".repeat(100_001);
+    let long = format!("{} 900101-1234567", "가".repeat(100_001));
+    w.now = 1_797_916_800_000.0;
     w.native = Box::new(move |r| {
         let call: Json = serde_json::from_slice(&r.body).unwrap_or_default();
         match call["op"].as_str().unwrap_or_default() {
