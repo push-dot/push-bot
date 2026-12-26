@@ -1,8 +1,9 @@
 mod kept;
+mod one;
 use exact_runner::{Store, Value};
 use serde_json::{json, Value as Json};
 
-use super::api::{application_detail, detail, fetch, page, page_from, raw_page_from, sent, withdraw, Detail, Page};
+use super::api::{detail, fetch, page, page_from, raw_page_from, sent, withdraw, Detail, Page};
 use crate::app::cache::{self, CacheRead};
 use crate::app::flow::{data_of, Flow, Got, Need, Next, Reply};
 use crate::app::App;
@@ -44,6 +45,10 @@ impl Feed {
         self.items.extend(fresh);
         self.cursor = page.next_cursor;
         self.total = page.total;
+    }
+
+    fn forget(&mut self, id: &str) {
+        self.items.retain(|a| a.id != id);
     }
 
     fn is_empty(&self) -> bool {
@@ -295,65 +300,6 @@ impl Flow for More {
     }
 }
 
-fn page_of_one(language: &str, zone: Zone, d: Detail, copy: &str) -> shapes::ApplicationDetail {
-    let a = &d.application;
-    let (app_url, web_url) = links_of(a);
-    let row = row_of_in(language, a, zone);
-    let closed = matches!(a.stage, ApplicationStage::Accepted | ApplicationStage::Rejected | ApplicationStage::Withdrawn);
-    shapes::ApplicationDetail {
-        id: row.id,
-        company: a.company.clone(),
-        title: row.title,
-        initial: row.initial,
-        brand: row.brand,
-        badge: row.badge,
-        solid: row.solid,
-        date: month_day_in(language, Some(a.applied_at.as_deref().unwrap_or(&a.created_at)), zone),
-        stage: d.stage,
-        revision: d.revision,
-        source_url: row.source_url,
-        app_url,
-        web_url,
-        sent: d.sent,
-        withdrawable: d.sent && !closed,
-        copy: copy.into(),
-    }
-}
-
-fn read_one(got: Got) -> Result<Detail, ApiFailure> {
-    data_of(got)?.as_ref().and_then(application_detail).ok_or_else(|| malformed_failure(200))
-}
-
-pub struct One {
-    id: String,
-    read: Option<Detail>,
-}
-
-impl Flow for One {
-    fn step(&mut self, app: &mut App, store: &mut Store, _now: f64, got: Got) -> Next {
-        let zone = app.time_zone(store);
-        if got == Got::Start {
-            return detail(&self.id);
-        }
-        if let Some(d) = self.read.take() {
-            let copy = match data_of(got) {
-                Ok(Some(body)) if body["copy"] == "KEPT" => "kept",
-                Ok(_) => "",
-                Err(_) => "failed",
-            };
-            return answer(page_of_one(&app.language, zone, d, copy));
-        }
-        match read_one(got) {
-            Ok(d) if d.sent => {
-                self.read = Some(d);
-                sent(&self.id)
-            }
-            Ok(d) => answer(page_of_one(&app.language, zone, d, "")),
-            Err(failure) => Next::Done(Reply::Answer(Err(failure))),
-        }
-    }
-}
-
 fn copy_of(language: &str, id: &str, v: &Json) -> shapes::SentCopy {
     let list = |key: &str| v[key].as_array().cloned().unwrap_or_default();
     let of = |v: &Json, key: &str| v[key].as_str().unwrap_or_default().to_string();
@@ -450,7 +396,7 @@ impl Flow for Withdraw {
             return withdraw(&self.id, self.revision);
         }
         if self.reading {
-            return match read_one(got) {
+            return match one::read_one(got) {
                 Ok(d) if d.application.stage == ApplicationStage::Withdrawn => told(app, true, DONE),
                 Ok(d) if d.stage != self.stage => told(app, false, "applications.withdraw.stageChanged"),
                 _ => told(app, false, FAILED),
@@ -467,11 +413,12 @@ impl Flow for Withdraw {
     }
 }
 
-pub const SOURCES: [&str; 6] = [
+pub const SOURCES: [&str; 7] = [
     "applications",
     "applicationsKept",
     "moreApplications",
     "application",
+    "applicationKept",
     "applicationSent",
     "withdrawApplication",
 ];
@@ -482,7 +429,8 @@ pub fn flow(source: &str, args: &[Value]) -> Option<Box<dyn Flow>> {
         "applications" => Box::new(Load::new(epoch)),
         "applicationsKept" => Box::new(kept::Kept::default()),
         "moreApplications" => Box::new(More::new(epoch)),
-        "application" => Box::new(One { id: text(args, 0), read: None }),
+        "application" => Box::new(one::One::new(text(args, 0))),
+        "applicationKept" => Box::new(one::KeptOne::new(text(args, 0))),
         "applicationSent" => Box::new(Sent {
             id: text(args, 0),
             cleared: false,

@@ -633,3 +633,66 @@ test "a refused reading takes the kept rows away"
   clock settle
   expect tree has "applications-error"
   expect tree missing "application-a1"
+
+test "the kept facts stand while the application has not answered, and the answer moves nothing"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source applicationKept with {"detail": {"id": "a1", "company": "푸시", "title": "백엔드 엔지니어", "initial": "푸", "brand": "#1F3A8A", "badge": "지원함", "solid": false, "date": "10월 14일", "stage": "", "revision": 0, "sourceUrl": "", "appUrl": "push://postings/p1", "webUrl": "https://example.com/p1", "sent": false, "withdrawable": false, "copy": ""}, "updatedAt": "마지막 업데이트 오후 3:20"}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/applications/a1" method GET with 200 {"data": {"id": "a1", "revision": 4, "company": "푸시", "title": "백엔드 엔지니어", "stage": "APPLIED", "appliedAt": "2026-10-14T00:00:00Z", "createdAt": "2026-10-01T00:00:00Z", "postingId": "p1", "sentToCompany": false}}
+  hold fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/applications/a1" method GET
+  at "/my/applications/a1"
+  clock data
+  clock settle
+  expect text "application-title" == "백⁠엔⁠드 엔⁠지⁠니⁠어"
+  expect tree has "application-reading"
+  expect tree missing "application-withdraw"
+  expect tree missing "application-sent"
+  expect tree missing "application-updated"
+  expect layout "application-title" top == 84 within 0.5
+  expect layout "application-posting" top == 167 within 0.5
+  release fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/applications/a1" method GET
+  clock data
+  clock settle
+  expect tree missing "application-reading"
+  expect layout "application-title" top == 84 within 0.5
+  expect layout "application-posting" top == 167 within 0.5
+
+test "an application that could not be read keeps its facts with the time and offers no action"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source applicationKept with {"detail": {"id": "a1", "company": "푸시", "title": "백엔드 엔지니어", "initial": "푸", "brand": "#1F3A8A", "badge": "지원함", "solid": false, "date": "10월 14일", "stage": "", "revision": 0, "sourceUrl": "", "appUrl": "push://postings/p1", "webUrl": "https://example.com/p1", "sent": false, "withdrawable": false, "copy": ""}, "updatedAt": "마지막 업데이트 오후 3:20"}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/applications/a1" method GET with 503 {}
+  at "/my/applications/a1"
+  clock data
+  clock settle
+  expect text "application-title" == "백⁠엔⁠드 엔⁠지⁠니⁠어"
+  expect text "application-updated" == "마지막 업데이트 오후 3:20"
+  expect tree missing "application-withdraw"
+  expect tree missing "application-sent-retry"
+  expect tree missing "application-reading"
+  expect tree missing "application-error"
+  expect tree has "application-kept-retry"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/applications/a1" method GET with 200 {"data": {"id": "a1", "revision": 4, "company": "푸시", "title": "백엔드 엔지니어", "stage": "APPLIED", "appliedAt": "2026-10-14T00:00:00Z", "createdAt": "2026-10-01T00:00:00Z", "postingId": "p1", "sentToCompany": false}}
+  tap "application-kept-retry"
+  clock data
+  clock settle
+  expect tree missing "application-kept-retry"
+  expect tree missing "application-updated"
+
+test "a gone application takes the kept facts away"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source applicationKept with {"detail": {"id": "a1", "company": "푸시", "title": "백엔드 엔지니어", "initial": "푸", "brand": "#1F3A8A", "badge": "지원함", "solid": false, "date": "10월 14일", "stage": "", "revision": 0, "sourceUrl": "", "appUrl": "push://postings/p1", "webUrl": "https://example.com/p1", "sent": false, "withdrawable": false, "copy": ""}, "updatedAt": "마지막 업데이트 오후 3:20"}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/applications/a1" method GET with 404 {}
+  hold fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/applications/a1" method GET
+  at "/my/applications/a1"
+  clock data
+  clock settle
+  expect tree has "application-title"
+  answer source applicationKept with {"detail": {"id": "", "company": "", "title": "", "initial": "", "brand": "", "badge": "", "solid": false, "date": "", "stage": "", "revision": 0, "sourceUrl": "", "appUrl": "", "webUrl": "", "sent": false, "withdrawable": false, "copy": ""}, "updatedAt": ""}
+  release fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/applications/a1" method GET
+  clock data
+  clock settle
+  expect tree has "application-error"
+  expect tree missing "application-title"
+  expect tree missing "application-updated"

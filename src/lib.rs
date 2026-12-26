@@ -11,9 +11,8 @@ mod shapes {
 use exact_runner::{Answer, Changed, DataError, DataSource, Dispatch, InFlight, Outcome, Overlaid, Store, Target, Value, Write};
 
 use crate::app::{runtime::Runtime, App, GATE_TOPIC, UPDATE_TOPIC};
-use crate::shared::infra::constants::EAS_PROJECT_ID;
-use crate::shared::infra::expo::Expo;
 use crate::shared::infra::http::{base_url, API_ORIGIN};
+use crate::shared::infra::{constants::EAS_PROJECT_ID, expo::Expo};
 use crate::shared::utils::constants::SITE_ACTIONS_ENABLED;
 
 pub const RUST_SOURCES: &[&str] = &[
@@ -160,6 +159,7 @@ pub const RUST_SOURCES: &[&str] = &[
     "applicationsKept",
     "moreApplications",
     "application",
+    "applicationKept",
     "applicationSent",
     "withdrawApplication",
     "saveFile",
