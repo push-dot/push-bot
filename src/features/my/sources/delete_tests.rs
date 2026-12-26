@@ -1,7 +1,7 @@
 use exact_runner::{Outcome, Request, Response};
 use serde_json::{json, Value as Json};
 
-use super::{Delete, DeleteAccount};
+use super::account::{Delete, DeleteAccount};
 use crate::app::flow::Reply;
 use crate::app::world::{signed_in, World, BASE};
 use crate::features::auth::AccountDeleted;
