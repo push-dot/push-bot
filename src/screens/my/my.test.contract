@@ -3589,3 +3589,24 @@ test "My has no Code section while Code is off"
   expect tree has "my-connections"
   expect tree missing "my-code-keys"
   expect tree missing "my-code-plugins"
+
+test "My ends with a small space below the last card"
+  locale "ko-KR"
+  tap "tab-my"
+  clock data
+  clock settle
+  scroll "my-end"
+  clock settle
+  expect layout "my-end" height == 24
+  expect layout "tabs" top >= layout "my-licenses" bottom + 23
+
+test "at the largest text on the smallest phone the last row of My is read above the tab bar"
+  size 320x568
+  locale "ko-KR"
+  prefer root-font-size "53"
+  tap "tab-my"
+  clock data
+  clock settle
+  scroll "my-end"
+  clock settle
+  expect layout "tabs" top >= layout "my-licenses" bottom + 23

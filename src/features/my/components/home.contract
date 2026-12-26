@@ -169,11 +169,11 @@ component MyHomeLive
   action openLanguage
     openURL("app-settings:")
   view
-    column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1"
+    column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" --my-bottom="var(--exact-safe-area-inset-bottom)"
       if toast != ""
         Toast(message=toast, dismiss=hideToast, seq=0)
       scroll background-color="push.bg" flex=1 min-height=0 class=headerEdge testId="my-home-scroll"
-        column padding="0 0 150px 0" display="flex" flex-direction="column"
+        column display="flex" flex-direction="column"
           if not hasData and (failed(home) or failed(settings))
             ScreenError(testId="home-error", titleTestId="home-failed", retryTestId="home-retry", retry=reload)
             MyGroup()
@@ -242,6 +242,7 @@ component MyHomeLive
               MyRowButton(label=t("my.paidTerms"), first=false, testId="my-paid", press=openNotice("paidTerms"))
               MyRowButton(label=t("my.terms"), first=false, testId="my-terms", press=openNotice("termsOfService"))
               MyRow(label=t("my.licenses"), value="", href=path("terms", "openSourceLicenses"), first=false, bold=false, testId="my-licenses")
+          column height="calc(var(--my-bottom) + 24px)" flex-shrink=0 testId="my-end"
       dialog id=`memory-off-${scope}` aria-label=t("my.memory.offTitle") testId="memory-off-dialog" width="100%" box-sizing="border-box" max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"
         SheetBody(title=keepWords(t("my.memory.offTitle")), description="", titleId="memory-off-title", testId="memory-off-sheet", gap=12, page=false, scrollBody=true, scrollTitle=true, actionLabel=t("my.memory.offConfirm"), action=confirmMemoryOff, actionId="memory-off-confirm", actionDisabled=memorySending, secondaryLabel=t("common.cancel"), secondary=cancelMemoryOff, secondaryId="memory-off-cancel", secondaryDisabled=false, slimAction=false, actionTone="brand")
           column display="flex" flex-direction="column"
