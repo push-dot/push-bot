@@ -2,6 +2,7 @@ use keepWords from "../../../shared/components/text.contract"
 use b1, b2, c1 from "../../../theme/tokens.contract"
 use ScreenError from "../../../shared/components/screen_error.contract"
 use ProGate from "../../billing/index.contract"
+use UpdatedLine from "../../../shared/components/updated_line.contract"
 use searchDock, searchDockBottom from "../../../shared/components/search_dock.contract"
 use searchFieldBox from "../../../shared/components/search_field.contract"
 use EmptyState from "../../../shared/components/empty_state.contract"
@@ -16,6 +17,10 @@ shape CodeSessions
   loaded: bool
   error: string
   items: CodeSessionRow[]
+
+shape CodeKeptSessions
+  items: CodeSessionRow[]
+  updatedAt: string
 
 shape CodePage
   visibilityState: string
@@ -41,6 +46,12 @@ component CodeHome
     seenList: bool
     markSeen: action
   resource sessions = codeSessions(codeListReload) when plan != "FREE" as shape CodeSessions else empty() transient
+  derive planKnown = not planWaiting and plan != "" and plan != "FREE"
+  derive stale = failed(sessions) or sessions.error != ""
+  resource kept = codeSessionsKept(stale) when planKnown as shape CodeKeptSessions else empty() transient
+  derive unanswered = not sessions.loaded and not failed(sessions)
+  derive onKept = unanswered or stale
+  derive rows = unanswered ? (planKnown ? kept.items : []) : (stale and not planKnown ? [] : sessions.items)
   resource page = exactPage() as shape CodePage else empty()
   state aimed = ""
   state deleteRunning = false
@@ -50,8 +61,8 @@ component CodeHome
   state seenDeleteRound = 0
   state firstShow = true
   derive reloadKey = `${active}@${page.visibilityState}`
-  derive shownItems = sessions.items.filter(s => not deletedIds.includes(s.id))
-  derive hasRunning = shownItems.filter(s => s.status == "running").length > 0
+  derive shownItems = rows.filter(s => not deletedIds.includes(s.id))
+  derive hasRunning = not onKept and shownItems.filter(s => s.status == "running").length > 0
   task showReload when active and page.visibilityState == "visible" key=reloadKey
     after(1, showReloadAction)
   task poll when active and page.visibilityState == "visible" and hasRunning
@@ -87,12 +98,12 @@ component CodeHome
   action reload
     refresh sessions
   action openSession(id: string, running: bool)
-    open(path("session", id) + "?running=" + (running ? "1" : "0"))
+    open(onKept ? path("session", id) : path("session", id) + "?running=" + (running ? "1" : "0"))
   action aim(id: string, running: bool)
     aimed = id
     deleteRunning = running
   action askDelete(id: string, running: bool)
-    if id != ""
+    if id != "" and not onKept
       deleteTarget = id
       deleteRunning = running
       shownDeleteError = ""
@@ -107,7 +118,7 @@ component CodeHome
     column flex=1 min-height=0 display="flex" flex-direction="column"
       if plan == "FREE"
         ProGate(title=t("code.pro.title"), body=t("code.pro.body"), actionLabel=t("code.pro.action"), testId="code-pro-gate", act=open(path("plan")))
-      else if not planWaiting and (failed(sessions) or sessions.error != "") and shownItems.length == 0
+      else if not planWaiting and stale and shownItems.length == 0
         ScreenError(testId="code-sessions-error", titleTestId="code-sessions-error-title", retryTestId="code-sessions-retry", retry=reload)
       else if (planWaiting or not current(sessions)) and shownItems.length == 0
         column flex=1 align-items="center" justify-content="center" display="flex" flex-direction="column" testId="code-sessions-loading"
@@ -120,16 +131,19 @@ component CodeHome
             column display="flex" flex-direction="column" padding="8px 16px" padding-bottom=150
               for s in shownItems key=s.id
                 row width="100%" position="relative" display="flex" flex-direction="column"
-                  button press=openSession(s.id, s.status == "running") pointerdown=aim(s.id, s.status == "running") contextmenu=aim(s.id, s.status == "running") contextPopover=`code-row-menu-${scope}` menuOrder="fixed" -exact-lift-background="transparent" -exact-press-scale=0.97 aria-actions=`code-session-delete-${s.id}` appearance="none" width="100%" min-height=64 display="flex" flex-direction="column" align-items="flex-start" justify-content="center" gap=2 padding="12px 0" border-bottom-width=1 border-bottom-style="solid" border-bottom-color="push.line" opacity=(deleting and deleteId == s.id ? 0.6 : 1) testId=`code-session-row-${s.id}`
+                  button press=openSession(s.id, s.status == "running") pointerdown=aim(s.id, s.status == "running") contextmenu=aim(s.id, s.status == "running") contextPopover=(onKept ? "" : `code-row-menu-${scope}`) menuOrder="fixed" -exact-lift-background="transparent" -exact-press-scale=0.97 aria-actions=`code-session-delete-${s.id}` appearance="none" width="100%" min-height=64 display="flex" flex-direction="column" align-items="flex-start" justify-content="center" gap=2 padding="12px 0" border-bottom-width=1 border-bottom-style="solid" border-bottom-color="push.line" opacity=(deleting and deleteId == s.id ? 0.6 : 1) testId=`code-session-row-${s.id}`
                     text (s.title != "" ? s.title : "Code") class=b1 font-weight=700 text-align="left" width="100%" testId=`code-session-row-${s.id}-title`
                     text keepWords(sessionStatus(s.status)) class=c1 color="push.t3" text-align="left" width="100%" testId=`code-session-row-${s.id}-status` overflow-wrap="anywhere"
-                  button id=`code-session-delete-${s.id}` press=askDelete(s.id, s.status == "running") aria-label=t("common.delete") tabindex=-1 width=1 height=1 opacity=0 position="absolute" right=0 top=2 z-index=1 testId=`code-session-delete-action-${s.id}`
+                  if not onKept
+                    button id=`code-session-delete-${s.id}` press=askDelete(s.id, s.status == "running") aria-label=t("common.delete") tabindex=-1 width=1 height=1 opacity=0 position="absolute" right=0 top=2 z-index=1 testId=`code-session-delete-action-${s.id}`
           column position="absolute" left=0 right=0 bottom=0 height="calc(var(--exact-safe-area-inset-bottom) + 8px + 22px)" z-index=4 background-color="push.bg" pointer-events="none" aria-hidden=true testId="code-list-cover"
       column id=`code-row-menu-${scope}` popover="auto" role="menu" width="300px" position-area="bottom" gap=4 padding=8 background-color="push.bg" border-radius=28 testId="code-row-menu"
         button press=askDelete(aimed, deleteRunning) popovertarget=`code-row-menu-${scope}` popovertargetaction="hide" destructive=true testId="code-row-menu-delete"
           image "symbol:sf/trash" aria-hidden=true
           text t("common.delete")
       CodeDeleteSheet(dialogId=`code-session-delete-${scope}`, titleId="code-session-delete-title", testId="code-session-delete", running=deleteRunning, busy=deleting, confirm=confirmDelete, cancel=cancelDelete, dismiss=cancelDelete)
+      if stale and shownItems.length > 0 and kept.updatedAt != "" and shownDeleteError == ""
+        UpdatedLine(line=kept.updatedAt, testId="code-sessions-updated", lift=68)
       column class=searchDock bottom=searchDockBottom(0) align-items="stretch" gap=8
         if shownDeleteError != ""
           text keepWords(shownDeleteError) class=c1 color="push.red" role="alert" text-align="center" background-color="push.bg" padding="8px 12px" border-radius=12 box-sizing="border-box" width="100%" testId="code-sessions-action-error" overflow-wrap="anywhere"

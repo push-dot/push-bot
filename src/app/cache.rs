@@ -15,9 +15,10 @@ pub const DIR: &str = "app:/data/list-cache";
 pub const LAST_USER: &str = "app:/data/list-cache/last-user.json";
 pub const MATERIALS: &str = "materials";
 pub const APPLICATIONS: &str = "applications";
+pub const CODE_SESSIONS: &str = "codeSessions";
 
 const MAX_AGE_MS: f64 = 7.0 * DAY_MS;
-const NAMES: [&str; 2] = [MATERIALS, APPLICATIONS];
+const NAMES: [&str; 3] = [MATERIALS, APPLICATIONS, CODE_SESSIONS];
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Entry {

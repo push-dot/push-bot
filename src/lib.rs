@@ -10,8 +10,7 @@ mod shapes {
 
 use exact_runner::{Answer, Changed, DataError, DataSource, Dispatch, InFlight, Outcome, Overlaid, Store, Target, Value, Write};
 
-use crate::app::runtime::Runtime;
-use crate::app::{App, GATE_TOPIC, UPDATE_TOPIC};
+use crate::app::{runtime::Runtime, App, GATE_TOPIC, UPDATE_TOPIC};
 use crate::shared::infra::constants::EAS_PROJECT_ID;
 use crate::shared::infra::expo::Expo;
 use crate::shared::infra::http::{base_url, API_ORIGIN};
@@ -245,6 +244,7 @@ pub const RUST_SOURCES: &[&str] = &[
     "codePluginDisable",
     "codePluginUninstall",
     "codeSessions",
+    "codeSessionsKept",
     "codeConsents",
     "codeModels",
     "codeLimits",
