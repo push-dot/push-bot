@@ -54,7 +54,7 @@ fn answer(url: &str, opens_at: &str) -> Outcome {
     }
 }
 
-fn storage(op: &[u8]) -> Outcome {
+pub(super) fn storage(op: &[u8]) -> Outcome {
     let op: Value = serde_json::from_slice(op).unwrap_or_default();
     let told = match op["op"].as_str() {
         Some("fs.readdir") => json!([]),

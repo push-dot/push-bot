@@ -9,6 +9,8 @@ pub mod keeping;
 pub mod kit;
 pub mod library;
 #[cfg(test)]
+mod native_access_tests;
+#[cfg(test)]
 mod native_tests;
 pub mod outgoing;
 #[cfg(test)]

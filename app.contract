@@ -54,6 +54,7 @@ shape Access
   inviteFailed: bool
   sessionEndReason: option<string>
   termsVersion: option<string>
+  unconfirmed: option<bool>
 
 shape SiteActions
   enabled: bool
@@ -611,6 +612,10 @@ component PushBot
   action sessionChanged
     refresh access
     refresh gate
+  task confirmAccess when access.unconfirmed == some(true)
+    after(1, askAccess)
+  action askAccess
+    refresh access
   mutation offsetSet as shape Done
   task syncOffset key=deviceTime.utcOffset
     after(1, sendOffset)
@@ -619,7 +624,7 @@ component PushBot
   resource pushPermission = pushPermissionState() as shape PushPermissionStatus transient
   state startupPushAsked = false
   mutation startupPushRead as shape PushPermissionStatus
-  task startupDiagnosticsPush when not startupPushAsked and not pending(access) and (access.kind == "admitted" or access.kind == "signedOut")
+  task startupDiagnosticsPush when not startupPushAsked and not pending(access) and access.unconfirmed != some(true) and (access.kind == "admitted" or access.kind == "signedOut")
     after(1, readStartupPush)
   action readStartupPush
     startupPushAsked = true
@@ -660,7 +665,7 @@ component PushBot
     send outcomeSent = suggestionOutcome(startedId, startedKey, "started")
   task openLaunchInvite when top(nav).name == "invite"
     after(1, openLaunch)
-  task openLaunchNotification when top(nav).name == "notificationOpen" and access.kind == "admitted"
+  task openLaunchNotification when top(nav).name == "notificationOpen" and access.kind == "admitted" and access.unconfirmed != some(true)
     after(1, openLaunch)
   action openLaunch
     send opened = openLink(top(nav).url)
@@ -737,8 +742,9 @@ component PushBot
         UpdateRequiredScreen()
       else
         if access.kind == "admitted"
-          PushDevice(termsRequired=gate.termsRequired, onError=notePushError, onRegistered=clearPushError)
-          PurchaseRecovery()
+          if access.unconfirmed != some(true)
+            PushDevice(termsRequired=gate.termsRequired, onError=notePushError, onRegistered=clearPushError)
+            PurchaseRecovery()
           column flex=1 min-height=0 position="relative" inert=(drawerShown ? true : false)
             for t in nav.tabs key=t.name
               if t.name != "code" or codeTab or nav.tab == "code"

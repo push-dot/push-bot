@@ -157,6 +157,7 @@ fn access_asks_consents_and_bot_access_at_once_and_answers_the_access_shape() {
             invite_failed: false,
             session_end_reason: None,
             terms_version: Some("1.3".into()),
+            unconfirmed: None,
         })
     );
 }

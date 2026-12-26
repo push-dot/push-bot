@@ -61,7 +61,7 @@ fn every_account_resource_is_read_fresh_at_a_start() {
 
 fn answered(url: &str) -> Outcome {
     let data = if url.contains("/me/consents") {
-        r#"{"terms":{"version":"1","termsValid":true}}"#
+        r#"{"updatedAt":null,"terms":{"version":"1.3","age14At":"x","serviceTermsAt":"x","privacyAt":"x","marketing":false,"marketingAt":null}}"#
     } else if url.contains("/me/bot-access") {
         r#"{"status":"ADMITTED","phoneVerified":true}"#
     } else if url.contains("/bots/b1") {
@@ -125,7 +125,7 @@ fn run<D: DataSource>(data: D, ready: impl FnOnce(), earlier: Option<&BTreeMap<S
     if every_resource_lasts {
         built.resources.iter_mut().for_each(|r| r.transient = false);
     }
-    let session = r#"{"accessToken":"a","refreshToken":"r","accessExpiresAt":9999999999999}"#;
+    let session = r#"{"accessToken":"a","refreshToken":"r","accessExpiresAt":9999999999999,"userId":"u1"}"#;
     let mut run = Start::default();
     run.store
         .extend(earlier.into_iter().flatten().map(|(name, value)| (name.clone(), value.clone())));
@@ -162,6 +162,10 @@ fn kept_of(store: &BTreeMap<String, Vec<u8>>) -> BTreeSet<&String> {
 fn first_frame<D: DataSource>(data: D, store: &BTreeMap<String, Vec<u8>>, path: &str) -> BTreeSet<String> {
     let snapshot = store.clone().into_iter().collect();
     let r = Runner::boot_stored(plan(), data, Kernel::with_monospace(), snapshot, Default::default(), path).expect("the app boots");
+    test_ids_on_screen(&r)
+}
+
+fn test_ids_on_screen<D: DataSource>(r: &Runner<D>) -> BTreeSet<String> {
     literal_test_ids(&Path::new(env!("CARGO_MANIFEST_DIR")).join(".."))
         .into_iter()
         .filter(|id| !r.kernel().find_by_test_id(id).is_empty())
@@ -220,4 +224,16 @@ fn answers_an_older_version_kept_are_never_shown() {
         let after = shipped(Some(&old), path, false);
         assert_eq!(kept_of(&after.store), BTreeSet::new(), "{path}");
     }
+}
+
+#[test]
+fn the_first_frame_of_a_later_start_is_what_an_older_version_showed_once_its_module_loaded() {
+    let old = older("/").store;
+    let ready = Arc::new(AtomicBool::new(false));
+    let snapshot = old.into_iter().collect();
+    let mut r = Runner::boot_stored(plan(), older_app(ready.clone()), Kernel::with_monospace(), snapshot, Default::default(), "/").expect("boots");
+    ready.store(true, Ordering::Relaxed);
+    r.data_ready().expect("the data module is ready");
+    let new = shipped(None, "/", false).store;
+    assert_eq!(first_frame(PushBot::default(), &new, "/"), test_ids_on_screen(&r));
 }

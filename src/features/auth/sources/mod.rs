@@ -1,3 +1,4 @@
+mod admitted;
 mod entry;
 mod legal;
 mod link_phone;
@@ -181,6 +182,7 @@ fn access_shape(access: Access) -> Value {
         invite_failed: access.invite_failed,
         session_end_reason: access.session_end.map(|end| end.as_str().into()),
         terms_version: (!access.terms_version.is_empty()).then_some(access.terms_version),
+        unconfirmed: access.unconfirmed.then_some(true),
     }
     .to_value()
 }
