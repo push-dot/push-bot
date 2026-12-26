@@ -42,6 +42,7 @@ const HEALTH: [&str; 2] = ["건강보험", "건강 보험"];
 const PASSPORT: [&str; 2] = ["여권", "passport"];
 const MOBILE: [&str; 6] = ["010", "011", "016", "017", "018", "019"];
 const ACCOUNT_GROUPS: usize = 8;
+const RESIDENT_DIGITS: usize = 13;
 
 pub struct Found {
     pub kind: Kind,
@@ -292,9 +293,7 @@ fn licence(span: &Span) -> Option<Found> {
 }
 
 fn domestic_card(span: &Span) -> bool {
-    let blank_or_hyphen = |ch: &Ch| matches!(ch.raw, ' ' | '-' | '\u{00A0}' | '\u{3000}' | '\u{FF0D}');
-    let parted = |after: usize| matches!(&span.text.chars[span.text.groups[after].end..span.text.groups[after + 1].start], [only] if blank_or_hyphen(only));
-    span.digits().starts_with('9') && span.lens() == [4, 4, 4, 4] && (span.from..span.to).all(parted)
+    span.digits().starts_with('9') && span.lens() == [4, 4, 4, 4] && span.gaps().all(|gap| matches!(gap.as_str(), " " | "-"))
 }
 
 fn card(span: &Span) -> Option<Found> {
@@ -427,7 +426,10 @@ fn settle(mut found: Vec<Found>, hide: &mut [bool], kinds: &mut Vec<Kind>) {
         let widest = group.iter().rev().max_by_key(|find| find.hide.len());
         let named = group.iter().min_by_key(|find| (find.near, find.kind));
         if let (Some(widest), Some(named)) = (widest, named) {
-            widest.hide.iter().for_each(|&place| hide[place] = true);
+            let residents = group
+                .iter()
+                .filter(|find| find.kind == Kind::Resident && (find.near <= CONTEXT || find.end - find.start > RESIDENT_DIGITS));
+            residents.chain([widest]).flat_map(|find| &find.hide).for_each(|&place| hide[place] = true);
             kinds.push(named.kind);
         }
         at = next;

@@ -184,15 +184,10 @@ fn pieces_with_numbers_marks_a_number_split_across_two_pieces_on_one_line() {
 #[test]
 fn a_nine_card_without_a_check_digit_needs_one_blank_or_hyphen_between_its_groups() {
     let now = now_ms();
-    for text in ["9410-0112-3456-7892", "9410 0112-3456 7892"] {
+    for text in ["9410-0112-3456-7892", "9410 0112-3456 7892", "9410.0112.3456.7892"] {
         assert_eq!(mask(text, now).kinds, [Kind::Card], "{text}");
     }
-    for text in [
-        "9410.0112.3456.7892",
-        "9410  0112  3456  7892",
-        "9410\n0112\n3456\n7892",
-        "| 9410 | 0112 | 3456 | 7892 |",
-    ] {
+    for text in ["9410  0112  3456  7892", "9410\n0112\n3456\n7892", "| 9410 | 0112 | 3456 | 7892 |"] {
         assert_eq!(mask(text, now).text, text);
     }
 }
@@ -270,5 +265,23 @@ fn a_shape_that_only_looks_like_a_phone_or_passport_number_is_read_as_what_it_is
         ("우리 | 0-1614996772 입금", "우리 | *-*******772 입금"),
         ("Passport No.20160805 원", "Passport No.20160805 원"),
         ("bank 4 5 0 6 1 7 1 3 0 4 5 5 3", "bank 4 5 0 6 1 7 1 * * * * * *"),
+    ]);
+}
+
+#[test]
+fn a_resident_number_stays_hidden_when_a_wider_account_covers_it() {
+    each_becomes(&[
+        ("| 계좌번호 | 960617\n6893925 |", "| 계좌번호 | ******\n******* |"),
+        ("account 번호 261001 1939954원", "account 번호 ****** *******원"),
+    ]);
+}
+
+#[test]
+fn a_nine_card_takes_the_signs_that_stand_for_a_hyphen() {
+    each_becomes(&[
+        ("9321_0298_1961_9819", "****_****_****_9819"),
+        ("9410.0112.3456.7892", "****.****.****.7892"),
+        ("9410~0112/3456~7892", "****~****/****~7892"),
+        ("9410..0112..3456..7892", "9410..0112..3456..7892"),
     ]);
 }
