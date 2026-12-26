@@ -199,7 +199,7 @@ impl ScanReader {
             return Read::Raw;
         }
         self.step = ReadStep::Write;
-        let name = upload_name(&self.picked.name.nfc().collect::<String>());
+        let name = mask(&upload_name(&self.picked.name.nfc().collect::<String>()), now).text;
         let mut body = json!({
             "op": "writeUpload",
             "id": self.id,

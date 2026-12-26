@@ -1668,3 +1668,27 @@ fn a_refused_approval_or_discard_goes_out_once_and_shows_as_a_failure() {
         }
     }
 }
+
+#[test]
+fn a_code_bubble_and_its_stream_body_show_the_number_hidden_from_the_start() {
+    let mut world = World::new(&signed_in(), |request: &exact_runner::Request| {
+        Some(if request.method == "POST" {
+            stream_status(204)
+        } else {
+            match request.url.replace(BASE, "").as_str() {
+                "/code/sessions/s1" => reply(200, session_body("idle")),
+                _ => session_route(request).unwrap_or_else(|| reply(200, json!({ "data": [] }))),
+            }
+        })
+    });
+    let thread = spawn_code(&mut world, "codeThread", &[Value::str("s1")]);
+    world.settle();
+    code_view(&mut world, thread);
+    let send = spawn_code(&mut world, "codeSend", &[Value::str("s1"), Value::str("번호 500101-1234567"), Value::str("")]);
+    world.settle();
+    assert!(code_view(&mut world, send).lines.iter().any(|line| line.body == "번호 500101-1******"));
+    spawn_code(&mut world, "codeThread", &[Value::str("s1")]);
+    world.settle();
+    assert!(world.calls.iter().any(|call| call.body["text"] == "번호 500101-1******"));
+    assert!(!world.calls.iter().any(|call| call.body.to_string().contains("1234567")));
+}

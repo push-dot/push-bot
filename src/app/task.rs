@@ -180,7 +180,7 @@ impl Task {
     }
 
     fn need(&mut self, app: &mut App, store: &mut Store, now: f64, need: Need) -> Want {
-        match need {
+        match crate::app::outgoing::masked(need, now) {
             Need::Api(method, path, options) => {
                 if mock::enabled() {
                     let result = mock_reply(method, &path, &options, now);

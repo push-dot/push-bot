@@ -10,6 +10,9 @@ pub mod kit;
 pub mod library;
 #[cfg(test)]
 mod native_tests;
+pub mod outgoing;
+#[cfg(test)]
+mod outgoing_tests;
 #[cfg(test)]
 pub mod parity;
 pub mod runtime;

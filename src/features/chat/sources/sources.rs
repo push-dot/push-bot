@@ -1032,7 +1032,7 @@ impl ChatFlow for QuickStartSend {
                     return refused();
                 };
                 let upload_key = super::core::upload_key(app, store, &bot);
-                let mut body = super::core::outgoing(app, &bot, &sent.message, Some((sent.intent, sent.document_id)));
+                let mut body = super::core::outgoing(app, &bot, &sent.message, Some((sent.intent, sent.document_id)), now);
                 body.upload_key = upload_key;
                 body.key = app.auth.key(store);
                 let ready_key = format!("{bot}/{key}/{refresh}");

@@ -396,7 +396,7 @@ fn a_send_posts_the_text_with_staged_materials_folds_tokens_and_resumes_after_a_
 }
 
 fn quick(w: &mut World, bot: &str, text: &str, intent: &str, document: &str) -> shapes::ChatView {
-    let body = super::core::outgoing(&mut w.app, bot, text, Some((intent.into(), document.into())));
+    let body = super::core::outgoing(&mut w.app, bot, text, Some((intent.into(), document.into())), w.now);
     w.app.chat().sessions.of(bot).send(body, w.now);
     w.app.chat().sessions.of(bot).view("ko", w.now, "")
 }
@@ -2614,6 +2614,17 @@ fn a_reason_for_an_unreadable_upload_shows_the_servers_sentence_on_the_line() {
     let id = thread(&mut w, "b1", 1.0);
     let v = answered(&w, id);
     assert!(v.rows.iter().any(|r| r.kind == "notice" && r.text == "잠긴 파일이에요."));
+}
+
+#[test]
+fn a_sent_bubble_and_its_stream_body_show_the_number_hidden_from_the_start() {
+    let mut w = world(|_| empty());
+    thread(&mut w, "b1", 0.0);
+    let v = send(&mut w, "b1", "번호 500101-1234567");
+    assert!(v.rows.iter().any(|r| r.kind == "sending" && r.text == "번호 500101-1******"));
+    thread(&mut w, "b1", 1.0);
+    assert!(streams(&w).iter().any(|c| c.body["text"] == "번호 500101-1******"));
+    assert!(!w.calls.iter().any(|c| c.body.to_string().contains("1234567")));
 }
 
 #[test]

@@ -11,6 +11,7 @@ use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::{failure_text, ApiFailure};
 use crate::shared::infra::language::app_text;
 use crate::shared::utils::catalog::catalog_text;
+use crate::shared::utils::sensitive::mask;
 use exact_runner::Store;
 
 pub struct Retry {
@@ -69,7 +70,8 @@ impl Send {
 }
 
 impl crate::app::flow::Flow for Send {
-    fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, _got: Got) -> Next {
+    fn step(&mut self, app: &mut App, _store: &mut Store, now: f64, _got: Got) -> Next {
+        let shown = mask(&self.text, now).text;
         let default_title = app_text(app, "code.session.new", &[]);
         let slot = app.code().slot(&self.route);
         if let Some(dead) = slot.unstarted_line.take() {
@@ -78,15 +80,15 @@ impl crate::app::flow::Flow for Send {
         slot.view.lines.push(Line {
             id: format!("local-{}", slot.view.lines.len() + 1),
             role: "user".into(),
-            body: self.text.clone(),
-            blocks: md_user_blocks(&self.text),
+            body: shown.clone(),
+            blocks: md_user_blocks(&shown),
             paragraphs: vec![],
             attachments: self.files.clone(),
             plan: false,
             plan_title: String::new(),
         });
         if slot.view.title.is_empty() || slot.view.title == default_title {
-            slot.view.title = title_of(&self.text);
+            slot.view.title = title_of(&shown);
         }
         slot.pending = Some(self.text.clone());
         slot.pending_model = self.model.clone();
