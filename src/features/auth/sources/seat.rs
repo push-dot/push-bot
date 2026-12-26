@@ -22,17 +22,12 @@ pub fn keep(auth: &mut Auth, value: &Value) {
 }
 
 pub fn note_agreed(auth: &mut Auth, body: Option<&Value>, invite: bool) {
-    let absent = match body {
-        Some(value) => {
-            keep(auth, value);
-            value.get("terms").is_none() || value.get("botAccess").is_none()
-        }
-        None => {
-            auth.held = None;
-            true
-        }
-    };
-    auth.redeem_next = invite && auth.held.is_none() && absent;
+    match body {
+        Some(value) => keep(auth, value),
+        None => auth.held = None,
+    }
+    let parked = auth.seat_at_terms.take();
+    auth.redeem_next = (invite && auth.held.is_none()).then_some(parked).flatten();
 }
 
 pub fn held_of(value: &Value) -> Option<Held> {

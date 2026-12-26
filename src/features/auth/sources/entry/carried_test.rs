@@ -114,17 +114,22 @@ fn a_terms_answer_joins_or_keeps_the_consent_and_an_invite_redeems_next() {
         &with(&[("invite", "INV1")]),
         router(vec![
             ("PUT /me/consents/terms", consent(terms())),
-            (
-                "POST /me/bot-access/redeem",
-                reply(200, json!({ "data": { "status": "ADMITTED", "phoneVerified": true } })),
-            ),
+            ("GET /me/consents", consent(terms())),
+            ("GET /me/bot-access", access("NONE")),
+            ("POST /me/bot-access/redeem", redeem_ok()),
         ]),
     );
     agree(&mut invited);
     assert!(invited.calls[0].body.get("joinBot").is_none());
     let screen = read_access(&mut invited);
-    assert_eq!(invited.paths(), ["PUT /me/consents/terms", "POST /me/bot-access/redeem"]);
-    assert_eq!(invited.calls[1].body, json!({ "code": "INV1" }));
+    assert_eq!(
+        invited.paths(),
+        ["PUT /me/consents/terms", "GET /me/consents", "GET /me/bot-access", "POST /me/bot-access/redeem"]
+    );
+    assert_eq!(
+        invited.calls.iter().find(|call| call.path == "/me/bot-access/redeem").unwrap().body,
+        json!({ "code": "INV1" })
+    );
     assert_eq!(screen.unwrap().kind, crate::features::auth::AccessKind::Admitted);
 
     let mut phone = World::new(
@@ -330,4 +335,67 @@ fn a_link_and_a_social_return_are_one_round_and_absent_fields_keep_today() {
     assert_eq!(terms_today.calls[0].body["joinBot"], json!(true));
     assert_eq!(read_access(&mut terms_today).unwrap().kind, crate::features::auth::AccessKind::Admitted);
     assert_eq!(terms_today.paths(), ["PUT /me/consents/terms", "GET /me/consents", "GET /me/bot-access"]);
+}
+
+fn stale_terms() -> Value {
+    let mut stale = terms();
+    stale["termsValid"] = json!(false);
+    stale
+}
+
+fn redeem_ok() -> Outcome {
+    reply(200, json!({ "data": { "status": "ADMITTED", "phoneVerified": true } }))
+}
+
+#[test]
+fn a_kept_invite_follows_the_known_seat_after_the_terms() {
+    let mut admitted = World::new(
+        &with(&[("invite", "INV1")]),
+        router(vec![
+            ("GET /me/consents", consent(stale_terms())),
+            ("GET /me/bot-access", access("ADMITTED")),
+            ("PUT /me/consents/terms", consent(terms())),
+        ]),
+    );
+    assert_eq!(read_access(&mut admitted).unwrap().step, Step::Terms);
+    agree(&mut admitted);
+    let screen = read_access(&mut admitted);
+    assert!(admitted.paths().iter().all(|path| !path.contains("redeem")));
+    assert!(crate::shared::infra::secret::kept(&admitted.store, crate::shared::infra::constants::INVITE_SECRET).is_none());
+    assert_eq!(screen.unwrap().kind, crate::features::auth::AccessKind::Admitted);
+
+    let mut waiting = World::new(
+        &with(&[("invite", "INV1")]),
+        router(vec![
+            ("GET /me/consents", consent(stale_terms())),
+            ("GET /me/bot-access", access("WAITLISTED")),
+            ("PUT /me/consents/terms", consent(terms())),
+            (
+                "POST /me/bot-access/redeem",
+                reply(404, json!({ "error": { "code": "NOT_FOUND", "message": "NOT_FOUND" } })),
+            ),
+        ]),
+    );
+    assert_eq!(read_access(&mut waiting).unwrap().step, Step::Terms);
+    agree(&mut waiting);
+    let screen = read_access(&mut waiting);
+    assert!(waiting.paths().iter().all(|path| path != "POST /me/bot-access"));
+    assert_eq!(screen.unwrap().kind, crate::features::auth::AccessKind::Waiting);
+
+    let mut created = World::new(
+        &with(&[("invite", "INV1")]),
+        router(vec![
+            ("GET /me/consents", consent(stale_terms())),
+            ("GET /me/bot-access", access("NONE")),
+            ("PUT /me/consents/terms", consent(terms())),
+            ("POST /me/bot-access/redeem", redeem_ok()),
+        ]),
+    );
+    assert_eq!(read_access(&mut created).unwrap().step, Step::Terms);
+    let before = created.paths().len();
+    agree(&mut created);
+    let screen = read_access(&mut created);
+    let after: Vec<_> = created.paths().into_iter().skip(before).collect();
+    assert_eq!(after, vec!["PUT /me/consents/terms".to_string(), "POST /me/bot-access/redeem".to_string()]);
+    assert_eq!(screen.unwrap().kind, crate::features::auth::AccessKind::Admitted);
 }

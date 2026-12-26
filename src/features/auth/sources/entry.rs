@@ -105,12 +105,6 @@ fn finish(auth: &mut Auth, now: f64, mut access: Access) -> Next {
     Next::Done(Reply::Access(Ok(access)))
 }
 
-fn ask_terms(auth: &mut Auth) -> Next {
-    let mut access = needs_consent();
-    access.terms_version = auth.entry.sync(&auth.sessions).terms_version.clone();
-    Next::Done(Reply::Access(Ok(access)))
-}
-
 fn admitted(auth: &mut Auth, store: &mut Store, now: f64) -> Next {
     if kept(store, INVITE_SECRET).is_some() {
         let _ = store.forget(INVITE_SECRET);
@@ -171,13 +165,13 @@ impl AccessFlow {
                 return hide_new_profile();
             }
             auth.profile_default_pending = false;
-            if auth.held.is_some() || auth.redeem_next {
+            if auth.held.is_some() || auth.redeem_next.is_some() {
                 return self.read_state(auth, store, now);
             }
             let entry = auth.entry.sync(&auth.sessions);
-            let (admitted, waiting_at) = (entry.admitted, entry.waiting_at);
-            if admitted {
-                return finish(auth, now, access_of(BotAccessStatus::Admitted, false));
+            let waiting_at = entry.waiting_at;
+            if entry.admitted {
+                return admitted(auth, store, now);
             }
             if waiting_at.is_some_and(|at| now - at < WAITING_REREAD_MS) {
                 let mut access = access_of(BotAccessStatus::Waitlisted, false);
@@ -240,11 +234,11 @@ impl AccessFlow {
             }
             let seat = answers.next();
             if !terms_ok {
-                return match seat {
-                    Some(Ok(Some(value))) if status_of(&value) != BotAccessStatus::Admitted && !phone_verified(&value) => {
+                return match &seat {
+                    Some(Ok(Some(value))) if status_of(value) != BotAccessStatus::Admitted && !phone_verified(value) => {
                         Next::Done(Reply::Access(Ok(needs_contact())))
                     }
-                    _ => ask_terms(auth),
+                    _ => carry::ask_terms(auth, seat.as_ref().and_then(|r| r.as_ref().ok()).and_then(|v| v.as_ref())),
                 };
             }
             let access = match seat {
@@ -469,7 +463,7 @@ fn forget(app: &mut App, store: &mut Store) {
     auth.push.forget(store);
     auth.profile_default_pending = false;
     auth.held = None;
-    auth.redeem_next = false;
+    (auth.redeem_next, auth.seat_at_terms) = (None, None);
     let _ = store.forget(INVITE_SECRET);
     let _ = auth.sessions.clear(store);
 }

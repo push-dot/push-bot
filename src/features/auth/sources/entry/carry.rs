@@ -1,27 +1,28 @@
 use exact_runner::Store;
-use serde_json::json;
+use serde_json::{json, Value};
 
 use super::admitted::terms_version_of;
 use super::seat;
-use super::{ask_terms, finish, AccessFlow, AccessStep, Auth};
+use super::{finish, AccessFlow, AccessStep, Auth};
 use crate::app::flow::{Next, Reply};
-use crate::features::auth::api::{get_entry, post_bot_access, post_redeem};
+use crate::features::auth::api::{get_entry, post_bot_access};
 use crate::features::auth::needs_terms;
-use crate::features::auth::{access_of, needs_contact, BotAccessStatus};
-use crate::shared::infra::constants::INVITE_SECRET;
-use crate::shared::infra::secret::kept;
+use crate::features::auth::{access_of, needs_consent, needs_contact, BotAccessStatus};
+
+pub(super) fn ask_terms(auth: &mut Auth, known: Option<&Value>) -> Next {
+    auth.seat_at_terms = known.cloned();
+    let mut access = needs_consent();
+    access.terms_version = auth.entry.sync(&auth.sessions).terms_version.clone();
+    Next::Done(Reply::Access(Ok(access)))
+}
 
 impl AccessFlow {
     pub(super) fn read_state(&mut self, auth: &mut Auth, store: &mut Store, now: f64) -> Next {
-        if auth.held.is_none() && auth.redeem_next {
-            auth.redeem_next = false;
-            if let Some(code) = kept(store, INVITE_SECRET) {
-                self.0 = AccessStep::Redeem(json!({ "status": "NONE", "phoneVerified": true }));
-                return post_redeem(&code);
-            }
-        }
-        auth.redeem_next = false;
+        let saved = auth.redeem_next.take();
         let Some(held) = auth.held.take() else {
+            if let Some(access) = saved {
+                return self.at_access(auth, store, now, &access);
+            }
             self.0 = AccessStep::Entry;
             return get_entry();
         };
@@ -32,7 +33,7 @@ impl AccessFlow {
             entry.terms_version = terms_version_of(&consents);
         }
         match seat::decide(&held) {
-            seat::NextSeat::Terms => ask_terms(auth),
+            seat::NextSeat::Terms => ask_terms(auth, Some(&held.access)),
             seat::NextSeat::Contact => Next::Done(Reply::Access(Ok(needs_contact()))),
             seat::NextSeat::Waiting => finish(auth, now, access_of(BotAccessStatus::Waitlisted, false)),
             seat::NextSeat::Read(access) => self.at_access(auth, store, now, &access),
