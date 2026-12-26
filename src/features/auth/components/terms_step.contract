@@ -195,16 +195,18 @@ component TermsStep
 
 component TermsUpdateAlert
   props
+    shown: bool
     date: string
     open: action
     later: action
   view
-    dialog id="terms-update-sheet" role="alertdialog" aria-label=t("terms.update.title") testId="terms-update-dialog"
-      text t("terms.update.body", date=date) testId="terms-update-body"
-      button press=later commandfor="terms-update-sheet" command="close" testId="terms-update-later"
-        text t("terms.update.later")
-      button press=open buttonStyle="filled" commandfor="terms-update-sheet" command="close" testId="terms-update-open"
-        text t("terms.update.open")
+    if shown
+      dialog id="terms-update-sheet" role="alertdialog" aria-label=t("terms.update.title") testId="terms-update-dialog"
+        text t("terms.update.body", date=date) testId="terms-update-body"
+        button press=later commandfor="terms-update-sheet" command="close" testId="terms-update-later"
+          text t("terms.update.later")
+        button press=open buttonStyle="filled" commandfor="terms-update-sheet" command="close" testId="terms-update-open"
+          text t("terms.update.open")
 
 component TermsUpdateLink
   props
