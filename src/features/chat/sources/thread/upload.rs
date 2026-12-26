@@ -7,7 +7,6 @@ use crate::features::chat::{ChatItem, ServerError, UPLOAD_FAILED, UPLOAD_QUOTA, 
 use crate::features::files::{device_upload_need, unreadable_sentence, upload_failure_kind, Read, ScannedUpload, UploadFailure};
 use crate::shared::api::errors::ApiFailure;
 use crate::shared::infra::language::app_language;
-use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::sensitive::{kinds_text, removed_reason};
 use exact_runner::{Request, Store};
 use serde_json::{json, Value as Json};

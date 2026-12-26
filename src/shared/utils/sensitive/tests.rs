@@ -196,3 +196,70 @@ fn a_nine_card_without_a_check_digit_needs_one_blank_or_hyphen_between_its_group
         assert_eq!(mask(text, now).text, text);
     }
 }
+
+fn each_becomes(cases: &[(&str, &str)]) {
+    let now = now_ms();
+    let wrong: Vec<String> = cases
+        .iter()
+        .filter_map(|(text, expected)| {
+            let masked = mask(text, now).text;
+            (masked != *expected).then(|| format!("{text:?} {masked:?}"))
+        })
+        .collect();
+    assert!(wrong.is_empty(), "{}\n{}", wrong.len(), wrong.join("\n"));
+}
+
+#[test]
+fn an_amount_without_separators_stays_and_a_parted_number_before_won_is_masked() {
+    each_becomes(&[
+        ("국민은행488-1308-50985 원", "국민은행***-****-**985 원"),
+        ("계좌 이체 1500000000 원", "계좌 이체 1500000000 원"),
+        ("계좌\n8861\n226770\n70193원", "계좌\n****\n******\n**193원"),
+    ]);
+}
+
+#[test]
+fn after_its_word_a_resident_number_may_be_parted_by_any_signs() {
+    each_becomes(&[
+        ("주민번호 900\n101 , 123 : 4567", "주민번호 900\n101 , 1** : ****"),
+        ("접수 900\n101 , 123 : 4567", "접수 900\n101 , 123 : 4567"),
+    ]);
+}
+
+#[test]
+fn health_insurance_takes_eleven_digits_but_no_phone_number() {
+    each_becomes(&[
+        ("건강보험 12 345 678 901", "건강보험 ** *** *** ***"),
+        ("건강보험 010 1748.5884", "건강보험 010 1748.5884"),
+        ("건강보험 1234567890", "건강보험 1234567890"),
+    ]);
+}
+
+#[test]
+fn nine_parted_digits_beside_passport_are_masked_unless_written_as_a_date() {
+    each_becomes(&[
+        ("여권 123 456 789", "여권 1** *** ***"),
+        ("여권 202403151", "여권 2********"),
+        ("여권 2024-03-15 1", "여권 2024-03-15 1"),
+    ]);
+}
+
+#[test]
+fn the_widest_of_the_finds_on_the_same_digits_is_masked() {
+    each_becomes(&[
+        ("13－40－492830－31 계좌", "13－**－******－** 계좌"),
+        ("우리\n20040722-2805", "우리\n********-*805"),
+        ("경기 1051206590820246 취득", "경기 ************0246 취득"),
+        ("license: 461166238777", "license: 46**********"),
+        ("유효기간 | 09 / 27", "유효기간 | ** / **"),
+    ]);
+}
+
+#[test]
+fn a_small_letter_a_longer_card_code_and_an_unparted_licence_shape_stay() {
+    each_becomes(&[
+        ("m 24815788", "m 24815788"),
+        ("CVV:\n950-31-95813", "CVV:\n950-31-95813"),
+        ("면허증 번호: 913-3913-35353", "면허증 번호: 913-3913-35353"),
+    ]);
+}

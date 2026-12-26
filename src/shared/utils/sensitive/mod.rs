@@ -65,9 +65,7 @@ pub fn mask(text: &str, now_ms: f64) -> Masked {
         at += c.len_utf8();
     }
     let mut hide = vec![false; chars.len()];
-    words::passports(&chars, &mut hide, &mut kinds);
     numbers::scan(&chars, now_ms, &mut hide, &mut kinds);
-    words::codes(&chars, &mut hide, &mut kinds);
     hidden.extend(chars.iter().zip(&hide).filter(|(_, hide)| **hide).map(|(ch, _)| (ch.at, ch.len, ch.stars)));
     hidden.sort_unstable();
     kinds.sort_unstable();

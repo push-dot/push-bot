@@ -1,5 +1,5 @@
 use super::fold::{folded, push, Ch};
-use super::{numbers, words, Kind};
+use super::{numbers, Kind};
 
 const BREAKS: &str = "/?=&#;";
 const ENDS: &str = "\"'<>()[]{}|`,";
@@ -87,9 +87,7 @@ pub fn scan(url: &str, from: usize, now_ms: f64, out: &mut Vec<(usize, usize, us
         if word.is_some() || signed(value) {
             let mut hide = vec![false; chars.len()];
             let mut kinds = Vec::new();
-            words::passports(&chars, &mut hide, &mut kinds);
             numbers::scan(&chars, now_ms, &mut hide, &mut kinds);
-            words::codes(&chars, &mut hide, &mut kinds);
             out.extend(chars.iter().zip(&hide).filter(|(_, hidden)| **hidden).map(|(ch, _)| (ch.at, ch.len, ch.stars)));
             found.append(&mut kinds);
         }
