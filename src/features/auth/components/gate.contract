@@ -126,8 +126,6 @@ component SignedOutScreen
           showModal("login-failed")
       case none
         failTitle = ""
-  action backToStart
-    page = "start"
   action phoneBack
     if contact
       send left = signOut()
@@ -289,7 +287,7 @@ component SignedOutScreen
                     progress width=20 height=20 color="push.onFill" aria-label=t("auth.otp.sending") testId="send-code-progress"
                   text keepWords((pending(sent) ? t("common.sending") : t("auth.otp.send"))) overflow-wrap="break-word" class=button color="push.onFill"
         dialog id="country-picker" aria-label=t("auth.phone.countryCode") testId="country-sheet" width="100%" box-sizing="border-box" max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"
-          SheetBody(title=t("auth.phone.countryCode"), description="", titleId="country-title", testId="country-sheet-body", gap=4, page=false, scrollBody=true, scrollTitle=true, closeId="", close=openCountry, actionLabel="", action=openCountry, actionId="", actionDisabled=false, secondaryLabel="", secondary=openCountry, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
+          SheetBody(title=t("auth.phone.countryCode"), description="", titleId="country-title", testId="country-sheet-body", gap=4, page=false, scrollBody=true, scrollTitle=true, actionLabel="", action=openCountry, actionId="", actionDisabled=false, secondaryLabel="", secondary=openCountry, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
             column
               for c in countryCodes() key=c
                 button press=pickCountry(c) commandfor="country-picker" command="close" testId=`country-${c}` appearance="none" display="flex" flex-direction="row" align-items="center" gap=8 min-height=52 padding="0 4px" text-align="left"

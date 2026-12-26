@@ -16,7 +16,6 @@ component SheetTitle
 
 component SheetActions
   props
-    gap: number
     actionLabel: string
     action: action
     actionId: string
@@ -45,8 +44,6 @@ component SheetBody
     page: bool
     scrollBody: bool
     scrollTitle: bool
-    closeId: string
-    close: action
     actionLabel: string
     action: action
     actionId: string
@@ -71,4 +68,4 @@ component SheetBody
             children
       else
         children
-      SheetActions(actionLabel=actionLabel, action=action, actionId=actionId, actionDisabled=actionDisabled, actionTone=actionTone, secondaryLabel=secondaryLabel, secondary=secondary, secondaryId=secondaryId, secondaryDisabled=secondaryDisabled, slimAction=slimAction, gap=gap)
+      SheetActions(actionLabel=actionLabel, action=action, actionId=actionId, actionDisabled=actionDisabled, actionTone=actionTone, secondaryLabel=secondaryLabel, secondary=secondary, secondaryId=secondaryId, secondaryDisabled=secondaryDisabled, slimAction=slimAction)

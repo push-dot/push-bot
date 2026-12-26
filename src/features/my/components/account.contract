@@ -43,13 +43,13 @@ component MyAccountScreen
     birthDate: string
     country: string
     open: action
-  resource links = legalLinks(termsAgreed) as shape LegalLinks else empty()
+  resource links = legalLinks(termsAgreed) as shape LegalLinks else empty() transient
   state toast = ""
-  resource settings = meSettings() as shape MySettings else empty()
-  resource profile = meProfile() as shape MyProfile else empty()
-  resource contact = mePhone() as shape MyPhone else empty()
+  resource settings = meSettings() as shape MySettings else empty() transient
+  resource profile = meProfile() as shape MyProfile else empty() transient
+  resource contact = mePhone() as shape MyPhone else empty() transient
   mutation marketed as shape MarketingReply queue refreshes settings then afterMarketed
-  resource aiTransfer = meAiTransfer(active) when active as shape AiTransferState else empty()
+  resource aiTransfer = meAiTransfer(active) when active as shape AiTransferState else empty() transient
   mutation aiOff as shape AiTransferReply then afterAiOff
   mutation aiAgreed as shape Reply then afterAiAgreed
   state aiCheck = false
@@ -214,7 +214,7 @@ component MyAccountScreen
         button commandfor=`logout-${scope}` command="close" testId="logout-cancel"
           text t("common.cancel")
       dialog id=`ai-transfer-notice-${scope}` testId="ai-transfer-notice-dialog" width="100%" box-sizing="border-box" cancel=closeAiNotice max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"
-        SheetBody(title=t("bot.consent.title"), description="", titleId="ai-transfer-notice-title", testId="ai-transfer-notice", gap=14, page=false, scrollBody=true, scrollTitle=true, closeId="", close=closeAiNotice, actionLabel="", action=closeAiNotice, actionId="", actionDisabled=false, secondaryLabel=t("common.close"), secondary=closeAiNotice, secondaryId="ai-transfer-notice-close", secondaryDisabled=false, slimAction=false, actionTone="brand")
+        SheetBody(title=t("bot.consent.title"), description="", titleId="ai-transfer-notice-title", testId="ai-transfer-notice", gap=14, page=false, scrollBody=true, scrollTitle=true, actionLabel="", action=closeAiNotice, actionId="", actionDisabled=false, secondaryLabel=t("common.close"), secondary=closeAiNotice, secondaryId="ai-transfer-notice-close", secondaryDisabled=false, slimAction=false, actionTone="brand")
           TransferNoticeBody(updated=false, readMore=readAiNotice, prefix="")
       dialog id=`ai-transfer-agree-${scope}` testId="ai-transfer-agree-dialog" width="100%" box-sizing="border-box" cancel=closeAiAgree max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"
         ConsentView(failed=aiAgreeFailed, busy=pending(aiAgreed), updated=(current(aiTransfer) and aiTransfer.on and not aiTransfer.valid), agree=agreeAiTransfer, decline=closeAiAgree, readMore=readAiAgree, prefix="")

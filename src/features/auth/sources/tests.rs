@@ -4,7 +4,9 @@ use std::collections::BTreeMap;
 use exact_runner::{Answer, DataSource, Dispatch, Outcome, Request, Store, Target};
 use serde_json::{json, Value as Json};
 
-use crate::shared::testing::{reply, store};
+use crate::shapes::{self, ContractValue};
+use crate::shared::infra::expo::{self, Expo};
+use crate::shared::testing::{body_of, reply, store};
 use crate::{PushBot, RUST_SOURCES};
 
 const NOW: f64 = 1_000_000.0;
@@ -400,4 +402,33 @@ fn the_native_runner_calls_forgotten_once_per_let_go_and_the_newer_call_still_ta
         .parse_fetch_for(target, newer[0].fetch, &mut s, "access", &[], ok(json!({ "status": "ADMITTED" })))
         .unwrap()
         .is_some());
+}
+
+fn expo_body(environment: Option<&str>, build_is_sandbox: bool) -> Json {
+    let module = shapes::PushSubscription {
+        android: None,
+        apple: Some(shapes::ApplePushSubscription {
+            app_id: "app.push.bot".into(),
+            device_token: "aa".into(),
+            environment: environment.map(Into::into),
+            installation_id: "i1".into(),
+        }),
+    };
+    let expo = Expo {
+        project_id: "p1".into(),
+        development: build_is_sandbox,
+    };
+    body_of(&expo::request(&super::subscription(Some(&module.to_value())), &expo).unwrap())
+}
+
+#[test]
+fn the_apns_environment_the_phone_read_decides_the_expo_sandbox_flag_and_the_build_setting_answers_without_it() {
+    let flag = |environment, build| expo_body(environment, build)["development"].as_bool().unwrap();
+    assert_eq!((flag(Some("development"), false), flag(Some("production"), true)), (true, false));
+    assert_eq!((flag(None, true), flag(None, false)), (true, false));
+}
+
+#[test]
+fn a_production_build_sends_expo_the_same_request_as_without_the_phone_s_answer() {
+    assert_eq!(expo_body(Some("production"), false), expo_body(None, false));
 }

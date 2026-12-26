@@ -46,8 +46,7 @@ component ReviewPlain
 component ReviewSheet
   props
     botId: string
-    back: action
-  resource page = chatReview(botId) as shape ReviewPage else empty()
+  resource page = chatReview(botId) as shape ReviewPage else empty() transient
   view
     column flex=1 min-height=0 padding="0 16px 4px" background-color="push.iosSheetFill" color="push.t1" testId="review-sheet"
       scroll flex=1 min-height=0

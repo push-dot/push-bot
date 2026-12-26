@@ -8,7 +8,7 @@ use crate::features::chat::constants::{
 };
 use crate::features::chat::types::{
     date_ms, handover_operation, Awaiting, ChatAction, ChatItem, ChatState, CloseReason, EvidenceAnswer, Frame, HandoverStatus, Link, Liveness, Run, RunNotice,
-    RunStatus, ServerError, StatusPhase, StreamEvent, ToolAnswer, ToolFrame, ToolItem, ToolState, VaultCard,
+    RunStatus, StatusPhase, StreamEvent, ToolAnswer, ToolFrame, ToolItem, ToolState, VaultCard,
 };
 use crate::features::vault::{STATUS_EXPIRED, STATUS_PENDING};
 use crate::shared::utils::catalog::catalog_text;

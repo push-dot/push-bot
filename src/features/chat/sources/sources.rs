@@ -2,7 +2,7 @@ use exact_runner::{DataError, Store, Value};
 use serde_json::Value as Json;
 
 use super::attach::Attach;
-use super::owned::{owned, ChatFlow};
+use super::owned::ChatFlow;
 use super::sweep::next_delete;
 use super::{FileLine, FilePreview};
 use crate::app::flow::{Got, Next, Reply};
@@ -21,7 +21,7 @@ use crate::features::chat::{
     ReportReason, HUB_DOC_ID, NEEDS,
 };
 use crate::features::chat::{credit_banner, header_of, refusal_cleared, review_view, spoken_name, ReviewKind, ReviewLine, ReviewSign};
-use crate::features::files::{refusal_of, Picked, UploadPurpose};
+use crate::features::files::Picked;
 use crate::features::materials::Staged;
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::contract::read::{list, number, text as read_text, transfer_notice, TransferNotice};

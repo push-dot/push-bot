@@ -47,8 +47,8 @@ component MaterialsHome
   state toast = ""
   state undoKind = ""
   state undoId = ""
-  resource lib = materials(tab, q, epoch) when tab != "career" as shape MaterialsView else empty()
-  resource evidence = careerEvidence(epoch) when tab == "career" as shape CareerEvidenceList else empty()
+  resource lib = materials(tab, q, epoch) when tab != "career" as shape MaterialsView else empty() transient
+  resource evidence = careerEvidence(epoch) when tab == "career" as shape CareerEvidenceList else empty() transient
   resource media = exactViewport() as shape Media else empty()
   mutation more as shape MoreDone refreshes lib
   mutation removed as shape Reply then afterRemove
@@ -59,7 +59,7 @@ component MaterialsHome
   state waiting: Picked[] = []
   state alertTitle = ""
   state alertBody = ""
-  resource scan = scanProgress() when uploading != "" as shape ScanProgress else empty()
+  resource scan = scanProgress() when uploading != "" as shape ScanProgress else empty() transient
   derive loaded = lib.state != ""
   derive fresh = loaded and lib.tab == tab and lib.q == q
   derive fault = failed(lib) and not fresh

@@ -171,9 +171,9 @@ component DocViewer
     open: action
     share: action
     shareError: string
-  resource doc = docView(kind, id, jobId) as shape DocView
-  resource pv = docPreview(kind, id) as shape DocPreview
-  resource marked = docMarks(doc.sections, doc.careers, doc.projects) as shape DocMarks else empty()
+  resource doc = docView(kind, id, jobId) as shape DocView transient
+  resource pv = docPreview(kind, id) as shape DocPreview transient
+  resource marked = docMarks(doc.sections, doc.careers, doc.projects) as shape DocMarks else empty() transient
   resource media = exactViewport() as shape Media else empty()
   state webUrl = ""
   state originalPath = ""

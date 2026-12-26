@@ -46,7 +46,7 @@ component ApplicationsHome
   state large = false
   action measure(w: number, h: number)
     large = h >= 28
-  resource view = applications(epoch) as shape ApplicationsView else empty()
+  resource view = applications(epoch) as shape ApplicationsView else empty() transient
   mutation more as shape Done refreshes view
   derive loaded = view.epoch > 0
   derive paging = pending(more)

@@ -26,7 +26,7 @@ component MaterialSheet
     back: action
     open: action
     openInTab: action
-  resource detail = materialDetail(kind, id) as shape MaterialDetailView
+  resource detail = materialDetail(kind, id) as shape MaterialDetailView transient
   state webUrl = ""
   action retry
     refresh detail
@@ -40,7 +40,7 @@ component MaterialSheet
     if result == "failed"
       openURL(webUrl)
   view
-    SheetBody(title=(detail.found ? detail.title : ""), description="", titleId="material-title", testId="material-sheet", gap=14, page=false, scrollBody=true, scrollTitle=true, closeId="material-close", close=back, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
+    SheetBody(title=(detail.found ? detail.title : ""), description="", titleId="material-title", testId="material-sheet", gap=14, page=false, scrollBody=true, scrollTitle=true, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
       column id="opener" change=opened display="none"
       button id="close" press=back aria-label=t("materials.close") display="none"
         text t("materials.close")

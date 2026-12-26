@@ -1,4 +1,3 @@
-#[allow(dead_code, clippy::all)]
 mod generated {
     include!(concat!(env!("OUT_DIR"), "/modules.rs"));
 }

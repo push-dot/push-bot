@@ -31,8 +31,8 @@ component BotProfile
   state toast = ""
   state toastSeq = 0
   state webUrl = ""
-  resource p = botProfile(id) as shape ProfileData else empty()
-  resource routines = botRoutines(id) as shape BotRoutines else empty()
+  resource p = botProfile(id) as shape ProfileData else empty() transient
+  resource routines = botRoutines(id) as shape BotRoutines else empty() transient
   mutation patched as shape Reply queue refreshes p then afterPatch
   mutation removed as shape Reply then afterRemove
   mutation cancelledRoutine as shape Reply then afterCancelRoutine
@@ -178,7 +178,7 @@ component BotProfile
         Toast(message=toast, dismiss=hideToast, seq=toastSeq)
 
 component BotCompanies
-  resource data = bots() as shape BotsData else empty()
+  resource data = bots() as shape BotsData else empty() transient
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1"
       scroll flex=1 min-height=0

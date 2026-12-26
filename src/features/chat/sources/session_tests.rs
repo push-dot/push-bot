@@ -8,6 +8,7 @@ use super::{shape, start};
 use crate::app::flow::Reply;
 use crate::app::runtime::Start;
 use crate::app::world::{Call, World, BASE, NOW};
+use crate::features::chat::{ChatItem, HandoverStatus};
 use crate::features::materials::Staged;
 use crate::shapes::{self, ContractValue};
 use crate::shared::testing::reply;
@@ -4556,4 +4557,36 @@ fn when_the_reader_gives_no_answer_at_a_retry_nothing_is_sent_and_the_message_st
         );
         assert!(w.removed_picks.is_empty(), "{silent_at} {how}");
     }
+}
+
+#[test]
+fn a_refused_handover_done_goes_out_once_and_the_card_is_not_done() {
+    let mut w = world(|r| {
+        if r.url.contains("/operations/") {
+            return reply(409, json!({ "error": { "code": "CONFLICT", "message": "no" } }));
+        }
+        empty()
+    });
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "해 줘");
+    let id = thread(&mut w, "b1", 1.0);
+    let operation = json!({
+        "id": "op-1", "type": "BROWSER_HANDOVER", "status": "NEEDS_INPUT",
+        "inputRequest": { "code": "HANDOVER", "message": "마치면 눌러 주세요", "fields": [{ "name": "done", "label": "done", "type": "BOOLEAN" }] }
+    });
+    push(&mut w, id, frame(json!({ "type": "done", "operation": operation }), 1.0, "job-1"));
+    let _: shapes::ChatView = ask(&mut w, "chatHandover", &[s("b1"), s("op-1")]);
+
+    let sent: Vec<_> = w
+        .calls
+        .iter()
+        .filter(|c| c.path == "/operations/op-1/input")
+        .map(|c| (c.method.clone(), c.body.clone()))
+        .collect();
+    assert_eq!(sent, [("POST".to_string(), json!({ "fields": { "done": true } }))]);
+    let card = w.app.chat().sessions.of("b1").state.items.iter().find_map(|item| match item {
+        ChatItem::Handover { status, error, .. } => Some((*status, error.is_empty())),
+        _ => None,
+    });
+    assert_eq!(card, Some((HandoverStatus::Waiting, false)));
 }

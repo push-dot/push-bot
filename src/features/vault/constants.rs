@@ -1,6 +1,5 @@
 pub const KIND_LOGIN: &str = "login";
 pub const KIND_OTP: &str = "otp";
-pub const KIND_SECRET: &str = "secret";
 pub const MODE_EPHEMERAL: &str = "ephemeral";
 
 pub const STATUS_PENDING: &str = "pending";

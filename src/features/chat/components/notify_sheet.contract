@@ -12,7 +12,7 @@ component NotifySheet
     askPush()
     back()
   view
-    SheetBody(title=t("chat.notify.title"), description=t("chat.notify.body"), titleId="notify-prompt-title", testId="notify-prompt", gap=12, page=false, scrollBody=true, scrollTitle=true, closeId="", close=back, actionLabel=(large ? "" : t("chat.notify.accept")), action=accept, actionId="notify-accept", actionDisabled=false, secondaryLabel=(large ? "" : t("chat.notify.later")), secondary=back, secondaryId="notify-later", secondaryDisabled=false, slimAction=false, actionTone="brand")
+    SheetBody(title=t("chat.notify.title"), description=t("chat.notify.body"), titleId="notify-prompt-title", testId="notify-prompt", gap=12, page=false, scrollBody=true, scrollTitle=true, actionLabel=(large ? "" : t("chat.notify.accept")), action=accept, actionId="notify-accept", actionDisabled=false, secondaryLabel=(large ? "" : t("chat.notify.later")), secondary=back, secondaryId="notify-later", secondaryDisabled=false, slimAction=false, actionTone="brand")
       TextSizeProbe(fit=measure)
       if large
-        SheetActions(actionLabel=t("chat.notify.accept"), action=accept, actionId="notify-accept", actionDisabled=false, actionTone="brand", secondaryLabel=t("chat.notify.later"), secondary=back, secondaryId="notify-later", secondaryDisabled=false, slimAction=false, gap=12)
+        SheetActions(actionLabel=t("chat.notify.accept"), action=accept, actionId="notify-accept", actionDisabled=false, actionTone="brand", secondaryLabel=t("chat.notify.later"), secondary=back, secondaryId="notify-later", secondaryDisabled=false, slimAction=false)

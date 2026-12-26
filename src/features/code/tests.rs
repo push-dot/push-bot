@@ -1610,3 +1610,61 @@ mod sent_once {
         assert_eq!((view.sent, view.taken.as_str()), (1.0, "hello"));
     }
 }
+
+#[test]
+fn a_refused_approval_or_discard_goes_out_once_and_shows_as_a_failure() {
+    for (source, path) in [
+        ("codeApprove", "/code/sessions/s1/publish/approve"),
+        ("codeDiscard", "/code/sessions/s1/publish/discard"),
+        ("codeActionApprove", "/code/sessions/s1/actions/a1/approve"),
+        ("codeActionDiscard", "/code/sessions/s1/actions/a1/discard"),
+    ] {
+        let mut world = World::new(&signed_in(), move |request: &exact_runner::Request| {
+            let asked = request.url.replace(BASE, "");
+            if asked == path {
+                return Some(reply(409, json!({ "error": { "code": "CONFLICT", "message": "no" } })));
+            }
+            match asked.as_str() {
+                "/code/sessions/s1" => Some(reply(200, session_body("running"))),
+                "/code/sessions/s1/publish" => Some(reply(404, json!({ "error": { "code": "NO_PUBLISH", "message": "none" } }))),
+                "/code/sessions/s1/actions" => Some(reply(200, json!({ "data": [{ "id": "a1", "type": "merge", "status": "PENDING" }] }))),
+                _ => None,
+            }
+        });
+        let thread = spawn_code(&mut world, "codeThread", &[Value::str("s1")]);
+        world.settle();
+        let pending = json!({ "type": "action_pending", "actionId": "a1", "actionType": "merge", "seq": 1 });
+        world.deliver(
+            thread,
+            Outcome::Message(Message {
+                data: pending.to_string(),
+                ..Message::default()
+            }),
+        );
+        world.deliver(thread, stream_failure());
+        world.settle();
+
+        let args: &[Value] = if source.contains("Action") {
+            &[Value::str("s1"), Value::str("a1")]
+        } else {
+            &[Value::str("s1")]
+        };
+        let asked = spawn_code(&mut world, source, args);
+        world.settle();
+        let view = code_view(&mut world, asked);
+
+        let sent: Vec<_> = world
+            .calls
+            .iter()
+            .filter(|c| c.method == "POST" && c.path == path)
+            .map(|c| c.body.clone())
+            .collect();
+        assert_eq!(sent, [json!({})], "{source}");
+        if source.contains("Action") {
+            assert_eq!(view.actions[0].status, "PENDING", "{source}");
+            assert!(!view.actions[0].client_error.is_empty(), "{source}");
+        } else {
+            assert!(!view.publish_error.is_empty(), "{source}");
+        }
+    }
+}

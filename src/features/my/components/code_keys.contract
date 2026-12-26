@@ -12,10 +12,10 @@ component MyCodeKeysScreen
     scope: string
     active: bool
     open: action
-  resource keys = codeKeys() as shape CodeKeys else empty()
+  resource keys = codeKeys() as shape CodeKeys else empty() transient
   state aimed = ""
   state toast = ""
-  resource runs = codeKeyRuns(aimed) when aimed != "" as shape CodeKeyRuns else empty()
+  resource runs = codeKeyRuns(aimed) when aimed != "" as shape CodeKeyRuns else empty() transient
   mutation removed as shape Reply then afterRemoved
   mutation noted as shape CodeKeyNotice then afterNoted
   task reload when active
@@ -93,7 +93,7 @@ component MyCodeKeysScreen
           if keys.blocked != ""
             text keepWords(keys.blocked) class=c1 color="push.t3" testId="code-keys-blocked" overflow-wrap="anywhere"
       dialog id=`code-key-delete-${scope}` aria-label=t("codeKeys.delete.title", company=keyName(keys, aimed)) testId="code-key-delete-dialog" width="100%" box-sizing="border-box" cancel=cancelDelete max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"
-        SheetBody(title=t("codeKeys.delete.title", company=keyName(keys, aimed)), description="", titleId="code-key-delete-title", testId="code-key-sheet", gap=12, page=false, scrollBody=true, scrollTitle=true, closeId="", close=cancelDelete, actionLabel=t("common.delete"), action=confirmDelete, actionId="code-key-delete-confirm", actionDisabled=(pending(removed) or (not current(runs) and not failed(runs))), secondaryLabel=t("common.cancel"), secondary=cancelDelete, secondaryId="code-key-delete-cancel", secondaryDisabled=false, slimAction=false, actionTone="brand")
+        SheetBody(title=t("codeKeys.delete.title", company=keyName(keys, aimed)), description="", titleId="code-key-delete-title", testId="code-key-sheet", gap=12, page=false, scrollBody=true, scrollTitle=true, actionLabel=t("common.delete"), action=confirmDelete, actionId="code-key-delete-confirm", actionDisabled=(pending(removed) or (not current(runs) and not failed(runs))), secondaryLabel=t("common.cancel"), secondary=cancelDelete, secondaryId="code-key-delete-cancel", secondaryDisabled=false, slimAction=false, actionTone="brand")
           column gap=8 display="flex" flex-direction="column"
             text keepWords(t("codeKeys.delete.body", company=keyName(keys, aimed))) class=b2 color="push.t3" testId="code-key-delete-body" overflow-wrap="anywhere"
             if current(runs) and not failed(runs) and runs.running

@@ -13,12 +13,12 @@ component ChangeSheet
   state text = ""
   state alertTitle = ""
   state alertBody = ""
-  resource c = chatChange(botId, step) as shape ChangeSheetView else empty()
+  resource c = chatChange(botId, step) as shape ChangeSheetView else empty() transient
   mutation added as shape Mentioned then afterAdd
   mutation attached as shape Uploaded then afterAttach
   mutation cancelledScan as shape Done
   state attaching = false
-  resource scan = scanProgress() when attaching as shape ScanProgress else empty()
+  resource scan = scanProgress() when attaching as shape ScanProgress else empty() transient
   derive canInsert = text.trim() != "" and not pending(added)
   action row(id: string, label: string)
     if step == "menu" and id == "file"
@@ -58,7 +58,7 @@ component ChangeSheet
   action cancelAttach
     send cancelledScan = cancelScan(scan.id)
   view
-    SheetBody(title=c.title, description="", titleId="change-title", testId="change-sheet", gap=12, page=true, scrollBody=false, scrollTitle=true, closeId="change-close", close=back, actionLabel=(step == "link" ? t("chat.change.insert") : ""), action=insert, actionId="change-insert", actionDisabled=(not canInsert), secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="mono")
+    SheetBody(title=c.title, description="", titleId="change-title", testId="change-sheet", gap=12, page=true, scrollBody=false, scrollTitle=true, actionLabel=(step == "link" ? t("chat.change.insert") : ""), action=insert, actionId="change-insert", actionDisabled=(not canInsert), secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="mono")
       if step == "link"
         row align-items="center" gap=10 height=52 box-sizing="border-box" padding="0 16px" border-radius=26 backgroundMaterial="glass" box-shadow="push.shadow.glass" testId="change-url-field"
           image "symbol:link" font-size=17 font-weight=600 color=(text != "" ? "push.t1" : "push.t3") aria-hidden=true

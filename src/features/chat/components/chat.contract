@@ -178,7 +178,6 @@ component ChatScreen
     openPlanScreen: action
     plan: string
     active: bool
-    askPush: action
     pushState: string
     pushPrompted: bool
     markPushPrompted: action
@@ -218,26 +217,25 @@ component ChatScreen
   derive wide = xl or large
   action measure(w: number, h: number)
     large = h >= 28
-  derive headerH = xl ? 52 : 44
   derive clearance = finding ? "calc(var(--chat-window-top) + 68px)" : "calc(var(--chat-top) + 8px)"
   derive transcriptPad = motion.keyboardHeight > 0 ? 8 : 16
-  resource head = chatBot(botId) as shape ChatHeader else empty()
-  resource placeholder = chatPlaceholder(botId) as shape ChatPlaceholder else empty()
+  resource head = chatBot(botId) as shape ChatHeader else empty() transient
+  resource placeholder = chatPlaceholder(botId) as shape ChatPlaceholder else empty() transient
   derive placeholderText = head.placeholder != "" ? head.placeholder : (placeholder.text != "" ? placeholder.text : t("chat.composer.message"))
   derive company = head.kind == "company"
   derive userBubble = company ? head.body : "push.bubbleFill"
   derive userInk = inkOr(head.bubbleInk)
   derive botInk = inkOr(head.botInk)
   derive chipInk = inkOr(head.chipInk)
-  resource chat = chatThread(botId, step + threadKick) as shape ChatView else empty()
-  resource savedDraft = chatDraft(botId, draftAsk) as shape ChatDraft else empty()
-  resource local = chatLocal(botId) as shape ChatView else empty()
+  resource chat = chatThread(botId, step + threadKick) as shape ChatView else empty() transient
+  resource savedDraft = chatDraft(botId, draftAsk) as shape ChatDraft else empty() transient
+  resource local = chatLocal(botId) as shape ChatView else empty() transient
   derive want = finding ? findWant : at
-  resource older = chatOlder(botId, epoch, pages, want) when current(chat) as shape OlderView else empty()
-  resource marked = chatMarked(botId, findQuery.trim(), want, findOrdinal, view.version, pages) when finding and findQuery.trim() != "" and findCount > 0 as shape MarkedView else empty()
-  resource staged = chatStaged(botId, step) as shape Staged else empty()
-  resource consents = chatConsent(botId, consentEpoch, active) when head.kind == "push" and active as shape ConsentState else empty()
-  resource credits = chatCredits(botId, view.creditsOut, active) as shape CreditBanner else empty()
+  resource older = chatOlder(botId, epoch, pages, want) when current(chat) as shape OlderView else empty() transient
+  resource marked = chatMarked(botId, findQuery.trim(), want, findOrdinal, view.version, pages) when finding and findQuery.trim() != "" and findCount > 0 as shape MarkedView else empty() transient
+  resource staged = chatStaged(botId, step) as shape Staged else empty() transient
+  resource consents = chatConsent(botId, consentEpoch, active) when head.kind == "push" and active as shape ConsentState else empty() transient
+  resource credits = chatCredits(botId, view.creditsOut, active) as shape CreditBanner else empty() transient
   mutation sent as shape ChatView then afterSend
   mutation retried as shape ChatView then afterSend
   mutation retriedAnswer as shape ChatView
@@ -267,9 +265,9 @@ component ChatScreen
   mutation copied as shape Done
   mutation clipPaste as shape string then afterClipPaste
   mutation mentioned as shape Mentioned then afterMention
-  resource mentionAt = chatMentionAt(draft) as shape MentionAt else empty()
-  resource mentionLists = chatMentionLists(botId) when mentionAt.open as shape MentionView else empty()
-  resource mention = chatMentions(mentionAt.query, mentionLists) when mentionAt.open and current(mentionLists) as shape MentionView else empty()
+  resource mentionAt = chatMentionAt(draft) as shape MentionAt else empty() transient
+  resource mentionLists = chatMentionLists(botId) when mentionAt.open as shape MentionView else empty() transient
+  resource mention = chatMentions(mentionAt.query, mentionLists) when mentionAt.open and current(mentionLists) as shape MentionView else empty() transient
   mutation taken as shape Mentioned then afterTake
   mutation saved as shape SavedFile then afterSave
   mutation reviewOpened as shape Done then afterReview
@@ -294,7 +292,7 @@ component ChatScreen
   mutation vaultChecked as shape LocalAuthentication then afterVaultCheck
   state usingRequest = ""
   state pendingSeen = false
-  resource vaultOpen = chatVaultPending(botId, epoch) when current(chat) and active as shape VaultReply else empty()
+  resource vaultOpen = chatVaultPending(botId, epoch) when current(chat) and active as shape VaultReply else empty() transient
   derive vaultAdopted = current(vaultOpen) and vaultOpen.ok and not pendingSeen
   task adoptPending when vaultAdopted
     after(1, adoptVault)
@@ -312,7 +310,7 @@ component ChatScreen
     after(1, notePlayed)
   derive loadFailed = failed(chat)
   derive undoIds = rows.filter(r => r.undo != "").map(r => r.undo)
-  resource changes = profileChanges(undoIds) as shape ChangeView[] else empty()
+  resource changes = profileChanges(undoIds) as shape ChangeView[] else empty() transient
   mutation undone as shape ChangeView refreshes changes then afterUndo
   derive undoError = match undone { case some(v) => v.error, case none => "" }
   derive working = view.running
@@ -1008,7 +1006,7 @@ component ChatScreen
         button commandfor=`chat-delete-${botId}` command="close"
           text t("common.cancel")
       dialog id=`chat-report-${botId}` aria-label=t("chat.menu.report") width="100%" box-sizing="border-box" max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"
-        SheetBody(title=t("chat.menu.report"), description="", titleId="report-title", testId="report-sheet", gap=8, page=false, scrollBody=false, scrollTitle=true, closeId="", close=back, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="mono")
+        SheetBody(title=t("chat.menu.report"), description="", titleId="report-title", testId="report-sheet", gap=8, page=false, scrollBody=false, scrollTitle=true, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="mono")
           column gap=8
             button press=report("harmful") commandfor=`chat-report-${botId}` command="close" testId="report-reason-harmful" width="100%" box-sizing="border-box" min-height=52 padding="0 16px" border-radius=16 background-color="push.fill" display="flex" align-items="center"
               text t("chat.report.harmful") class=b1 color="push.t1"

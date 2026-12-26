@@ -10,7 +10,7 @@ component BotColorSheet
     back: action
   state picked = ""
   state toast = ""
-  resource p = botProfile(id) as shape ProfileData else empty()
+  resource p = botProfile(id) as shape ProfileData else empty() transient
   mutation patched as shape Reply queue refreshes p then afterApply
   derive shown = picked != "" ? picked : p.colorName
   action reload
@@ -35,7 +35,7 @@ component BotColorSheet
   action hideToast
     toast = ""
   view
-    SheetBody(title="", description="", titleId="", testId="color-sheet", gap=16, page=false, scrollBody=false, scrollTitle=true, closeId="color-close", close=back, actionLabel=t("bot.apply"), action=apply, actionId="color-apply", actionDisabled=pending(patched), secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
+    SheetBody(title="", description="", titleId="", testId="color-sheet", gap=16, page=false, scrollBody=false, scrollTitle=true, actionLabel=t("bot.apply"), action=apply, actionId="color-apply", actionDisabled=pending(patched), secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
       row justify-content="center" align-items="center" min-height=52
         text t("bot.color.title") role="heading" aria-level=2 class=h3 text-align="center" testId="color-title"
       if p.failed
@@ -73,7 +73,7 @@ component BotAllowedSheet
     id: string
     back: action
   state toast = ""
-  resource p = botProfile(id) as shape ProfileData else empty()
+  resource p = botProfile(id) as shape ProfileData else empty() transient
   mutation revoked as shape Reply queue refreshes p then afterRevoke
   action revoke(host: string)
     send revoked = revokeSite(p.id, host)
@@ -93,7 +93,7 @@ component BotAllowedSheet
   action reload
     refresh p
   view
-    SheetBody(title="", description="", titleId="", testId="allowed-sheet", gap=8, page=false, scrollBody=true, scrollTitle=true, closeId="allowed-close", close=back, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
+    SheetBody(title="", description="", titleId="", testId="allowed-sheet", gap=8, page=false, scrollBody=true, scrollTitle=true, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
       text keepWords((p.loaded ? t("bot.allowed.count", n=p.sites.length) : t("bot.allowed.title"))) overflow-wrap="anywhere" role="heading" aria-level=2 class=h3 padding-top=4 testId="allowed-title"
       text keepWords(t("bot.allowed.body")) class=b2 color="push.t2"
       if p.failed

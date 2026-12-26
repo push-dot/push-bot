@@ -40,7 +40,7 @@ component CodeHome
     deletedIds: string[]
     seenList: bool
     markSeen: action
-  resource sessions = codeSessions(codeListReload) when plan != "FREE" as shape CodeSessions else empty()
+  resource sessions = codeSessions(codeListReload) when plan != "FREE" as shape CodeSessions else empty() transient
   resource page = exactPage() as shape CodePage else empty()
   state aimed = ""
   state deleteRunning = false

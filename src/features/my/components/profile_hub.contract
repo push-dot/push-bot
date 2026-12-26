@@ -20,8 +20,8 @@ component MyProfileHub
   props
     active: bool
   state writeError = ""
-  resource settings = meSettings() as shape MySettings else empty()
-  resource profiles = meProfiles() as shape MyProfileList else empty()
+  resource settings = meSettings() as shape MySettings else empty() transient
+  resource profiles = meProfiles() as shape MyProfileList else empty() transient
   mutation changed as shape Reply queue refreshes settings then afterChanged
   derive hasData = settings.loaded
   task showRefresh when active key=active

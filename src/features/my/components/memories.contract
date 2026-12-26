@@ -42,9 +42,8 @@ shape MemoryConflict
 component MyMemoriesScreen
   props
     scope: string
-    back: action
-  resource memories = meMemories() as shape MyMemories else empty()
-  resource memoryTopics = meMemoryTopics() as shape MyMemoryTopics else empty()
+  resource memories = meMemories() as shape MyMemories else empty() transient
+  resource memoryTopics = meMemoryTopics() as shape MyMemoryTopics else empty() transient
   mutation changed as shape Reply refreshes memories
   mutation cleared as shape Reply refreshes memories, memoryTopics
   mutation topicRemoved as shape Reply refreshes memoryTopics then afterTopicRemoved
@@ -267,5 +266,5 @@ component MyMemoriesScreen
         button commandfor=`forget-conversations-${scope}` command="close" testId="conversation-memory-clear-cancel"
           text t("common.cancel")
       dialog id=`memory-topic-delete-${scope}` aria-label=t("memories.topics.deleteTitle") testId="memory-topic-delete-dialog" width="100%" box-sizing="border-box" max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"
-        SheetBody(title=t("memories.topics.deleteTitle"), description="", titleId="memory-topic-delete-title", testId="memory-topic-delete-sheet", gap=12, page=false, scrollBody=true, scrollTitle=true, closeId="", close=cancelDeleteTopic, actionLabel=t("common.delete"), action=confirmDeleteTopic, actionId="memory-topic-delete-confirm", actionDisabled=false, secondaryLabel=t("common.cancel"), secondary=cancelDeleteTopic, secondaryId="memory-topic-delete-cancel", secondaryDisabled=false, slimAction=false, actionTone="brand")
+        SheetBody(title=t("memories.topics.deleteTitle"), description="", titleId="memory-topic-delete-title", testId="memory-topic-delete-sheet", gap=12, page=false, scrollBody=true, scrollTitle=true, actionLabel=t("common.delete"), action=confirmDeleteTopic, actionId="memory-topic-delete-confirm", actionDisabled=false, secondaryLabel=t("common.cancel"), secondary=cancelDeleteTopic, secondaryId="memory-topic-delete-cancel", secondaryDisabled=false, slimAction=false, actionTone="brand")
           text keepWords(t("memories.topics.deleteBody")) overflow-wrap="anywhere" font-size="0.9375rem" line-height="1.375rem" color="push.t3" testId="memory-topic-delete-body"

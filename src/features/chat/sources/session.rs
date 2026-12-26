@@ -7,8 +7,8 @@ use serde_json::{json, Value as Json};
 use super::view::{chat_view, Extra};
 use crate::features::chat::constants::{ANSWER_LOST_MS, CONSENT_REQUIRED, MATERIAL_KINDS, NO_ANSWER, SEND_ACCEPT_MS};
 use crate::features::chat::{
-    empty_chat, fail, message_ids_of, reduce, restore_turns, restore_turns_with, rows_of, text_row, thread_of, CardContext, ChatAction, ChatItem, ChatRow,
-    ChatState, CloseReason, Edits, Frame, HandoverStatus, Link, RowKind, Run, ServerError, StreamEvent, ThreadView, IDLE,
+    fail, message_ids_of, reduce, restore_turns, restore_turns_with, rows_of, text_row, thread_of, CardContext, ChatAction, ChatItem, ChatRow, ChatState,
+    CloseReason, Edits, Frame, HandoverStatus, Link, RowKind, Run, ServerError, StreamEvent, ThreadView, IDLE,
 };
 use crate::features::files::{is_picked, Picked};
 use crate::features::materials::Staged;
@@ -662,10 +662,6 @@ impl Session {
             || (self.state.liveness.last_byte_at > 0.0 && now - self.state.liveness.last_byte_at > FAR_MS)
             || (self.sending_accept_at > 0.0 && now - self.sending_accept_at > FAR_MS);
         self.tick_with(if relative_clock { relative } else { now }, runtime_now);
-    }
-
-    pub fn tick(&mut self, now: f64) {
-        self.tick_with(now, now);
     }
 
     fn tick_with(&mut self, at: f64, now: f64) {

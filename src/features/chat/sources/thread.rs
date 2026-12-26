@@ -138,6 +138,15 @@ enum Then {
     Send { body: Outgoing, stream: u64, send: u64, local: String },
 }
 
+struct Reread {
+    body: Outgoing,
+    stream: u64,
+    send: u64,
+    local: String,
+    reading: String,
+    reader: ScanReader,
+}
+
 enum Step {
     Start,
     Opening {
@@ -179,14 +188,7 @@ enum Step {
         file: Picked,
         scan: ScannedUpload,
     },
-    Rereading {
-        body: Outgoing,
-        stream: u64,
-        send: u64,
-        local: String,
-        reading: String,
-        reader: ScanReader,
-    },
+    Rereading(Reread),
     Discarding,
     UploadingCleanup {
         body: Outgoing,
@@ -753,19 +755,17 @@ impl ChatFlow for Thread {
                 let reading = app.library().files.next_id(now);
                 app.chat().sessions.of(&bot).rereading = Some(reading.clone());
                 let reader = ScanReader::new(file, reading.clone());
-                self.reread(app, store, now, Got::Start, body, stream, send, local, reading, reader)
-            }
-            (
-                Step::Rereading {
+                let reread = Reread {
                     body,
                     stream,
                     send,
                     local,
                     reading,
                     reader,
-                },
-                got,
-            ) => self.reread(app, store, now, got, body, stream, send, local, reading, reader),
+                };
+                self.reread(app, store, now, Got::Start, reread)
+            }
+            (Step::Rereading(reread), got) => self.reread(app, store, now, got, reread),
             (
                 Step::Uploading {
                     mut body,
@@ -854,20 +854,15 @@ impl Thread {
         Next::Need(need)
     }
 
-    #[allow(clippy::too_many_arguments)]
-    fn reread(
-        &mut self,
-        app: &mut App,
-        store: &Store,
-        now: f64,
-        got: Got,
-        body: Outgoing,
-        stream: u64,
-        send: u64,
-        local: String,
-        reading: String,
-        mut reader: ScanReader,
-    ) -> Next {
+    fn reread(&mut self, app: &mut App, store: &Store, now: f64, got: Got, reread: Reread) -> Next {
+        let Reread {
+            body,
+            stream,
+            send,
+            local,
+            reading,
+            mut reader,
+        } = reread;
         let read = reader.step(now, got, app.web);
         let s = app.chat().sessions.of(&self.bot);
         if s.rereading.as_deref() != Some(reading.as_str()) {
@@ -884,14 +879,14 @@ impl Thread {
         }
         let (code, details) = match read {
             Read::Need(need) => {
-                self.at = Step::Rereading {
+                self.at = Step::Rereading(Reread {
                     body,
                     stream,
                     send,
                     local,
                     reading,
                     reader,
-                };
+                });
                 return Next::Need(need);
             }
             Read::Body(scan) => {
@@ -934,7 +929,7 @@ impl Thread {
     fn cancel_send(&mut self, app: &mut App) {
         if let Step::Token(Then::Send { stream, send, .. })
         | Step::CheckingScan { stream, send, .. }
-        | Step::Rereading { stream, send, .. }
+        | Step::Rereading(Reread { stream, send, .. })
         | Step::Uploading { stream, send, .. } = &self.at
         {
             if send_over(app, &self.bot, *stream, *send) {
@@ -947,7 +942,7 @@ impl Thread {
                 | Step::Streaming { sent: true, .. }
                 | Step::CheckingSend { .. }
                 | Step::CheckingScan { .. }
-                | Step::Rereading { .. }
+                | Step::Rereading(_)
                 | Step::Uploading { .. }
         );
         if active {

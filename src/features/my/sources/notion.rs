@@ -1,6 +1,6 @@
 use exact_data::auth::{open_auth_session, reply as auth_reply};
 use exact_runner::{Store, Value};
-use serde_json::{json, Value as Json};
+use serde_json::Value as Json;
 
 use super::consent::consent_is_current;
 use crate::app::flow::{data_of, Flow, Got, Need, Next, Reply};

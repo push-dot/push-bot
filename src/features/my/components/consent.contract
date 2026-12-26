@@ -65,12 +65,12 @@ component ConnectionConsentScreen
     open: action
     swap: action
     grantConsent: action
-  resource links = legalLinks(termsAgreed) as shape LegalLinks else empty()
+  resource links = legalLinks(termsAgreed) as shape LegalLinks else empty() transient
   state errorText = ""
   state versionBlocked = false
-  resource calendar = meGoogleIntegration(termsAgreed) when service == "calendar" as shape GoogleConnection else empty()
-  resource drive = driveIntegration(termsAgreed) when service == "drive" as shape DriveConnection else empty()
-  resource notion = notionIntegration(termsAgreed) when service == "notion" as shape NotionConnection else empty()
+  resource calendar = meGoogleIntegration(termsAgreed) when service == "calendar" as shape GoogleConnection else empty() transient
+  resource drive = driveIntegration(termsAgreed) when service == "drive" as shape DriveConnection else empty() transient
+  resource notion = notionIntegration(termsAgreed) when service == "notion" as shape NotionConnection else empty() transient
   derive off = (service == "calendar" and current(calendar) and not failed(calendar) and calendar.error == "" and not calendar.enabled) or (service == "drive" and current(drive) and not failed(drive) and not drive.enabled) or (service == "notion" and current(notion) and not failed(notion) and not notion.enabled)
   mutation agreed as shape ConnectionConsentReply then afterAgreed
   task consentFailed when failed(agreed)

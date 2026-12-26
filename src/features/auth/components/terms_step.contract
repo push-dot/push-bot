@@ -30,8 +30,8 @@ component TermsStep
   state marketing = false
   state termsError = ""
   state termsRetried = false
-  resource legal = legalDocuments(language) as shape LegalDocuments else empty()
-  resource bundled = termsDocument("termsOfService", some(agreedVersion)) as shape TermsText
+  resource legal = legalDocuments(language) as shape LegalDocuments else empty() transient
+  resource bundled = termsDocument("termsOfService", some(agreedVersion)) as shape TermsText transient
   mutation agreed as shape AgreeReply then afterAgree
   derive requiredOk = age14 and service and privacy
   derive allOk = requiredOk and (early or marketing)
@@ -209,7 +209,7 @@ component TermsUpdateAlert
 component TermsUpdateLink
   props
     termsAgreed: option<string>
-  resource links = legalLinks(termsAgreed) as shape LegalLinks else empty()
+  resource links = legalLinks(termsAgreed) as shape LegalLinks else empty() transient
   view
     column display="flex" flex-direction="column" align-items="center"
       if links.update

@@ -43,7 +43,7 @@ component ApplicationSentScreen
   state path = ""
   state notice = ""
   state opening = ""
-  resource view = applicationSent(applicationId, epoch) as shape SentCopy else empty()
+  resource view = applicationSent(applicationId, epoch) as shape SentCopy else empty() transient
   mutation original as shape SavedFile then afterOriginal
   mutation dropped as shape SavedFile
   derive loaded = view.id != ""

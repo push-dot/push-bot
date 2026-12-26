@@ -12,7 +12,7 @@ component MyLegalScreen
     section: string
     termsAgreed: option<string>
     back: action
-  resource desk = meDesk() as shape MyDesk else empty()
+  resource desk = meDesk() as shape MyDesk else empty() transient
   view
     MyPage(toast="", dismiss=back)
       if failed(desk)
@@ -40,8 +40,8 @@ component NoticeSheet
     termsAgreed: option<string>
     openSeq: number
     close: action
-  resource doc = termsDocument(docKind, termsAgreed) when docKind != "" as shape TermsText else empty()
-  resource desk = meDesk() when docKind != "" as shape MyDesk else empty()
+  resource doc = termsDocument(docKind, termsAgreed) when docKind != "" as shape TermsText else empty() transient
+  resource desk = meDesk() when docKind != "" as shape MyDesk else empty() transient
   action retry
     refresh doc
   task showStart when openSeq > 0 key=openSeq
@@ -50,7 +50,7 @@ component NoticeSheet
     scrollIntoView(`${testId}-title`, block="start")
   view
     dialog id=dialogId testId=`${testId}-dialog` width="100%" box-sizing="border-box" max-width="100%" max-height="calc(100vh - 16px)" cancel=close display="flex" flex-direction="column"
-      SheetBody(title=title, description="", titleId=`${testId}-title`, testId=testId, gap=12, page=false, scrollBody=true, scrollTitle=true, closeId="", close=close, actionLabel="", action=close, actionId="", actionDisabled=false, secondaryLabel=t("common.close"), secondary=close, secondaryId=`${testId}-close`, secondaryDisabled=false, slimAction=false, actionTone="brand")
+      SheetBody(title=title, description="", titleId=`${testId}-title`, testId=testId, gap=12, page=false, scrollBody=true, scrollTitle=true, actionLabel="", action=close, actionId="", actionDisabled=false, secondaryLabel=t("common.close"), secondary=close, secondaryId=`${testId}-close`, secondaryDisabled=false, slimAction=false, actionTone="brand")
         if docKind != ""
           if failed(doc)
             column align-items="center" gap=12 padding="24px 0" display="flex" flex-direction="column" testId=`${testId}-error`

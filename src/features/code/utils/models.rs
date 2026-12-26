@@ -1,4 +1,4 @@
-use crate::shapes::{self, ContractValue};
+use crate::shapes;
 
 pub struct ModelFamily {
     pub key: &'static str,

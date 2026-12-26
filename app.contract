@@ -261,9 +261,9 @@ component PushBot
   resource pageHost = exactPage() as shape PageHost else empty()
   resource viewport = exactViewport() as shape AppViewport else empty()
   resource access = access(appVersion, delivery.buildNumber, deviceTime.resolvedLocale) as shape Access
-  resource siteActions = siteActions() as shape SiteActions
-  resource links = legalLinks(access.termsVersion) when access.kind == "admitted" as shape LegalLinks else empty()
-  resource gate = legalGate() as shape LegalGate
+  resource siteActions = siteActions() as shape SiteActions transient
+  resource links = legalLinks(access.termsVersion) when access.kind == "admitted" as shape LegalLinks else empty() transient
+  resource gate = legalGate() as shape LegalGate transient
   task watchGate when access.kind == "admitted"
     every(500, refreshGate)
   action refreshGate
@@ -271,7 +271,7 @@ component PushBot
   resource update = updateGate(minAppVersion, appVersion) as shape UpdateGate
   derive updateRequired = update.required
   derive darkLook = theme == "dark" or (theme != "light" and viewport.prefersColorScheme == "dark")
-  resource crash = crashReport() as shape CrashReport else empty()
+  resource crash = crashReport() as shape CrashReport else empty() transient
   state crashPrompted = false
   state crashToast = ""
   state crashToastSeq = 0
@@ -342,8 +342,8 @@ component PushBot
     every(1000, refreshUpdate)
   action refreshUpdate
     refresh update
-  resource me = meProfile() when access.kind == "admitted" as shape MyProfile else empty()
-  resource consentGrant = connectionConsentGrant() as shape ConnectionGrant else empty()
+  resource me = meProfile() when access.kind == "admitted" as shape MyProfile else empty() transient
+  resource consentGrant = connectionConsentGrant() as shape ConnectionGrant else empty() transient
   mutation consentGranted as shape Done refreshes consentGrant then afterConsentGranted
   mutation consentGrantCleared as shape Done refreshes consentGrant
   mutation consentGrantConsumed as shape ConnectionGrantUse refreshes consentGrant then afterConsentGrantConsumed
@@ -395,12 +395,12 @@ component PushBot
     consentGrantAccount = current(me) ? accountFingerprint : ""
   task clearConsentOnAccount when consentGrant.seq > 0 and consentGrantAccount != "" and accountFingerprint != consentGrantAccount key=accountFingerprint
     after(1, clearConsent)
-  resource codePlan = meBilling() when access.kind == "admitted" and ownsCode(top(nav).name) as shape MyBilling else empty()
-  resource chatPlan = meBilling() when access.kind == "admitted" and top(nav).name == "chat" as shape MyBilling else empty()
-  resource chatHead = chatBot(top(nav).params.botId) when top(nav).name == "chat" and access.kind == "admitted" as shape ChatHeader else empty()
-  resource chatPlaceholder = chatPlaceholder(top(nav).params.botId) when top(nav).name == "chat" and access.kind == "admitted" as shape ChatPlaceholder else empty()
+  resource codePlan = meBilling() when access.kind == "admitted" and ownsCode(top(nav).name) as shape MyBilling else empty() transient
+  resource chatPlan = meBilling() when access.kind == "admitted" and top(nav).name == "chat" as shape MyBilling else empty() transient
+  resource chatHead = chatBot(top(nav).params.botId) when top(nav).name == "chat" and access.kind == "admitted" as shape ChatHeader else empty() transient
+  resource chatPlaceholder = chatPlaceholder(top(nav).params.botId) when top(nav).name == "chat" and access.kind == "admitted" as shape ChatPlaceholder else empty() transient
   derive chatPlaceholderText = chatHead.placeholder != "" ? chatHead.placeholder : (chatPlaceholder.text != "" ? chatPlaceholder.text : t("chat.composer.message"))
-  resource docHead = docView(top(nav).params.kind, top(nav).params.id, searchParam(top(nav), "jobId")) when top(nav).name == "docView" and access.kind == "admitted" as shape DocView else empty()
+  resource docHead = docView(top(nav).params.kind, top(nav).params.id, searchParam(top(nav), "jobId")) when top(nav).name == "docView" and access.kind == "admitted" as shape DocView else empty() transient
   state docShareError = ""
   state gateDismissed = false
   state gateFailed = false
@@ -526,7 +526,7 @@ component PushBot
   action consumeQuickSend(seq: number)
     if quickSendSeq == seq
       quickSendSeq = 0
-  resource findMatches = chatMatches(top(nav).params.botId, findQuery.trim()) when findChat and top(nav).name == "chat" and findQuery.trim() != "" as shape Matches else empty()
+  resource findMatches = chatMatches(top(nav).params.botId, findQuery.trim()) when findChat and top(nav).name == "chat" and findQuery.trim() != "" as shape Matches else empty() transient
   derive findHitIds = findMatches.items.map(m => m.messageId)
   derive findHitId = match findHitIds.at(findHit) { case some(id) => id, case none => "" }
   derive findOrdinal = findHitIds.filter(id => id == findHitId).length - 1 - findHitIds.slice(0, findHit).filter(id => id == findHitId).length
@@ -556,7 +556,7 @@ component PushBot
   state codeDue = true
   state codeForced = false
   state codeHidden = false
-  resource codeFlag = codeFlag(codeEpoch) when access.kind == "admitted" as shape CodeFlag else empty()
+  resource codeFlag = codeFlag(codeEpoch) when access.kind == "admitted" as shape CodeFlag else empty() transient
   derive codeAnswer = current(codeFlag) and not failed(codeFlag) and codeFlag.known ? (codeFlag.enabled ? "on" : "off") : ""
   derive codeCalm = (top(nav).name == "bots" or top(nav).name == "code" or top(nav).name == "materials" or top(nav).name == "my" or top(nav).name == "unavailable") and viewport.keyboardHeight == 0 and not drawerOpen
   derive codeOn = codeKept == "on" or (codeKept == "" and codeAnswer == "on")
@@ -618,7 +618,7 @@ component PushBot
     after(1, sendOffset)
   action sendOffset
     send offsetSet = setTimeOffset(deviceTime.utcOffset)
-  resource pushPermission = pushPermissionState() as shape PushPermissionStatus
+  resource pushPermission = pushPermissionState() as shape PushPermissionStatus transient
   state startupPushAsked = false
   mutation startupPushRead as shape PushPermissionStatus
   task startupDiagnosticsPush when not startupPushAsked and not pending(access) and (access.kind == "admitted" or access.kind == "signedOut")
@@ -856,19 +856,19 @@ component PushBot
                       else if e.name == "terms" and e.params.section == "openSourceLicenses"
                         TitleHeader(title=t("my.licenses"), testId="title-my-legal")
                       if isCrashReport(e.name)
-                        CrashReportSheet(appVersion=crash.appVersion, build=crash.build, osVersion=crash.osVersion, message=crash.message, stackPreview=crash.stackPreview, diagnostics=crash.diagnostics, canSend=crash.canSend, busy=pending(crashSent), notice=crash.notice, send=sendCrash, dismiss=dismissCrash, close=back)
+                        CrashReportSheet(appVersion=crash.appVersion, build=crash.build, osVersion=crash.osVersion, message=crash.message, stackPreview=crash.stackPreview, diagnostics=crash.diagnostics, canSend=crash.canSend, busy=pending(crashSent), notice=crash.notice, send=sendCrash, dismiss=dismissCrash)
                       else if e.name == "notfound"
                         NotFoundScreen(home=goHome)
                       else if e.name == "unavailable"
                         CodeUnavailableScreen(termsAgreed=access.termsVersion, home=goHome)
                       else if ownsChat(e.name)
-                        ChatScreens(termsAgreed=access.termsVersion, route=e.name, botId=e.params.botId, updated=(searchParam(e, "updated") == "1"), qs=e.params.qs, requestId=e.params.requestId, at=searchParam(e, "at"), sessionChanged=sessionChanged, back=back, open=follow, openCodeSession=openCodeSession, openPlanScreen=openPlanScreen, plan=chatPlan.plan, swap=swap, active=(top(nav).name == e.name), askPush=askPush, pushState=pushPermission.state, pushPrompted=pushPrompted, markPushPrompted=markPushPrompted, onFind=setFinding, finding=findChat, findQuery=findQuery, editFind=editFinding, findWant=findWant, findOrdinal=findOrdinal, findCount=findHitIds.length, findLabel=findLabel, olderFind=olderFinding, newerFind=newerFinding, quickSendSeq=quickSendSeq, quickSendGo=quickSendGo, quickSendBot=quickSendBot, quickSendQs=quickSendQs, noteQuickSend=noteQuickSend, consumeQuickSend=consumeQuickSend)
+                        ChatScreens(termsAgreed=access.termsVersion, route=e.name, botId=e.params.botId, updated=(searchParam(e, "updated") == "1"), qs=e.params.qs, requestId=e.params.requestId, at=searchParam(e, "at"), back=back, open=follow, openCodeSession=openCodeSession, openPlanScreen=openPlanScreen, plan=chatPlan.plan, swap=swap, active=(top(nav).name == e.name), askPush=askPush, pushState=pushPermission.state, pushPrompted=pushPrompted, markPushPrompted=markPushPrompted, onFind=setFinding, finding=findChat, findQuery=findQuery, editFind=editFinding, findWant=findWant, findOrdinal=findOrdinal, findCount=findHitIds.length, findLabel=findLabel, olderFind=olderFinding, newerFind=newerFinding, quickSendSeq=quickSendSeq, quickSendGo=quickSendGo, quickSendBot=quickSendBot, quickSendQs=quickSendQs, noteQuickSend=noteQuickSend, consumeQuickSend=consumeQuickSend)
                       else if ownsBots(e.name)
-                        BotsScreens(termsAgreed=access.termsVersion, route=e.name, scope=`${e.id}`, botId=e.params.botId, postingId=e.params.postingId, color=e.params.color, sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openApplications=openApplications, recordOutcome=recordOutcome, noteStarted=noteStarted, openBot=openBot, openBotClosingSheet=openBotClosingSheet, toPlan=toPlan, pushState=pushPermission.state, askPush=askPush, organizing=organizingNewBot, setOrganizing=setOrganizingNewBot, onSearch=setSearching, overlay=coverHome)
+                        BotsScreens(termsAgreed=access.termsVersion, route=e.name, scope=`${e.id}`, botId=e.params.botId, postingId=e.params.postingId, color=e.params.color, active=(top(nav).name == e.name), back=back, open=follow, openApplications=openApplications, recordOutcome=recordOutcome, noteStarted=noteStarted, openBot=openBot, openBotClosingSheet=openBotClosingSheet, toPlan=toPlan, organizing=organizingNewBot, setOrganizing=setOrganizingNewBot, onSearch=setSearching, overlay=coverHome)
                       else if ownsCode(e.name)
                         CodeScreens(termsAgreed=access.termsVersion, route=e.name, scope=`${e.id}`, dark=darkLook, active=(top(nav).name == e.name), canGoBack=(depth(nav) > 1), sessionId=e.params.sessionId, askPush=askPush, plan=codePlan.plan, planWaiting=(not current(codePlan) and not failed(codePlan)), model=chosenModel(codePicks, e.params.sessionId), sessionModel=chosenModel(codeSessionModels, e.params.sessionId), pickedFiles=chosenPick(codePicked, e.params.sessionId).files, pickedSeq=chosenPick(codePicked, e.params.sessionId).seq, pickFiles=setCodePicked, clearPicked=clearCodePicked, pickModel=setCodeModel, cost=chosenModel(codeCosts, e.params.sessionId), sessionCost=chosenModel(codeSessionCosts, e.params.sessionId), pickCost=setCodeCost, rememberCost=setCodeSessionCost, rememberModel=setCodeSessionModel, open=openCode, follow=follow, openPlanScreen=openPlanScreen, swap=swap, back=back, deleteId=codeDeleteId, deleting=pending(codeDeleted), deleteError=codeDeleteError, deleteRound=codeDeleteRound, remove=deleteCodeSession, clearDeleteError=clearCodeDeleteError, codeListReload=codeListReload, deletedIds=codeDeletedIds, seenList=codeListSeen, markSeen=markCodeListSeen, reloadCodeSessions=reloadCodeSessions, runningHint=searchParam(e, "running") == "1", runningKnown=searchParam(e, "running") != "")
                       else if ownsMaterials(e.name)
-                        MaterialsScreens(route=e.name, scope=`${e.id}`, kind=e.params.kind, id=e.params.id, versionId=e.params.versionId, jobId=searchParam(e, "jobId"), sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openInTab=openInTab, onSearch=setSearching, share=shareDoc, shareError=docShareError, pickedFiles=materialPicked, pickedSeq=materialPickSeq, pickFiles=setMaterialPicked, clearPicked=clearMaterialPicked)
+                        MaterialsScreens(route=e.name, scope=`${e.id}`, kind=e.params.kind, id=e.params.id, versionId=e.params.versionId, jobId=searchParam(e, "jobId"), active=(top(nav).name == e.name), back=back, open=follow, openInTab=openInTab, onSearch=setSearching, share=shareDoc, shareError=docShareError, pickedFiles=materialPicked, pickedSeq=materialPickSeq, pickFiles=setMaterialPicked, clearPicked=clearMaterialPicked)
                       else if ownsMy(e.name)
                         MyScreens(route=e.name, codeOn=codeOn, language=deviceTime.resolvedLocale, agreedVersion=access.termsVersion, agreedTerms=agreedTerms, scope=`${e.id}`, dark=darkLook, section=e.params.section, sessionChanged=sessionChanged, back=back, open=follow, theme=theme, pickTheme=pickTheme, active=(top(nav).name == e.name), connectionsBelow=(depth(nav) > 1 ? (match stack(nav).at(depth(nav) - 2) { case some(x) => x.name == "connections", case none => false }) : false), askPush=askPush, pushState=pushPermission.state, pushAskedOK=pushAskedOK, pushAskedFailed=pushAskedFailed, pushAskedPending=pushAskedPending, pushAskedMessage=pushAskedMessage, pushError=pushError, birthDate=birthDate, country=country, siteActions=siteActions.enabled, service=e.params.service, consentOrigin=searchParam(e, "from"), consentOriginPresent=(searchParam(e, "from") == "notionPages" ? stack(nav).map(x => x.name).includes("notionPages") : searchParam(e, "from") == "driveFiles" ? stack(nav).map(x => x.name).includes("driveFiles") : searchParam(e, "from") == "connections" ? stack(nav).map(x => x.name).includes("connections") : false), connectionsPresent=connectionsOpen, connectionsOnly=connectionsOnly, reportConnections=reportConnections, consentGrant=consentGrant, consumedGrant=consumedGrant, consumedGrantSeq=consumedGrantSeq, consumedGrantOrigin=consumedGrantOrigin, consumeConsent=consumeConsent, clearConsumed=clearConsumedGrant, grantConsent=grantConsent, goHome=goHome, swap=swap, applicationId=e.params.applicationId, withdrawnId=withdrawnId, withdrawSeq=withdrawSeq, withdrawBusy=pending(withdrawal), withdraw=withdrawApplicationNow, withdrawNote=(e.params.applicationId == withdrawingId ? (match withdrawal { case some(r) => r.message, case none => "" }) : ""))
         else if failed(access) and access.kind != "admitted"

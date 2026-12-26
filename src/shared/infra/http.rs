@@ -50,7 +50,7 @@ pub struct Options {
     pub timeout_ms: Option<u32>,
 }
 
-#[allow(clippy::large_enum_variant)]
+#[allow(clippy::large_enum_variant, reason = "made and read once per request, so a box would only add an allocation")]
 #[derive(Debug, Clone, PartialEq)]
 pub enum Step {
     Send(Request),
@@ -212,11 +212,6 @@ impl Exchange {
     }
 
     pub fn send(&mut self, base: &str, token: Option<&str>) -> Request {
-        self.send_inner(base, token)
-    }
-
-    pub fn send_with_version(&mut self, base: &str, token: Option<&str>, version: &str) -> Request {
-        self.version = version.into();
         self.send_inner(base, token)
     }
 

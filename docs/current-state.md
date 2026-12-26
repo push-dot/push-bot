@@ -1,6 +1,6 @@
 # Push Bot 현재 상태
 
-- 기준: develop `09dfab3ac3bd4a9e9317d34bf0342c3bb0b23170` · 2026-12-26
+- 기준: develop `20567923ada7dfff61a7075efb61fba2a5b670b9` · 2026-12-26
 - 화면이나 기능이 바뀌는 PR에서 이 파일의 기준 SHA·날짜와 아래 표를 함께 고쳐요. `bun run check`가 형식과 develop 최신 SHA를 검사하고, 이 문서를 고치는 PR은 SHA 검사에서 예외예요.
 
 ## 앱 개요
@@ -203,7 +203,7 @@ PUSH_BOT_MOCK=1 bun exact.mjs ios --run
 - 빠른 시작 "제안 답장 쓰기": 받은 제안 3개
 - 자료함·마이: 서류·북마크·링크, 프로필, 구독, 사용량, 알림, 테마. 기억 화면은 홈의 `저장된 기억 보기`에서 열고, 주제별 메모를 보고 지워요
 
-목 데이터는 `src/shared/infra/mock/`에 있어요. 데이터 모듈이 앱 안에서 실행돼서 실행 시점 환경 변수를 읽지 못해요. 그래서 `PUSH_BOT_MOCK`은 빌드할 때 붙여야 하고 `SIMCTL_CHILD_PUSH_BOT_MOCK`로는 켜지지 않아요. `EXACT_UPDATE_TRUST=production` 빌드에 `PUSH_BOT_MOCK=1`이 붙으면 `build.rs`가 빌드를 멈춰요.
+목 데이터는 `src/shared/infra/mock/`에 있어요. 데이터 모듈이 앱 안에서 실행돼서 실행 시점 환경 변수를 읽지 못해요. 그래서 `PUSH_BOT_MOCK`은 빌드할 때 붙여야 하고 `SIMCTL_CHILD_PUSH_BOT_MOCK`로는 켜지지 않아요. 이 설정이 없는 빌드에는 목 코드가 들어가지 않아요. `EXACT_UPDATE_TRUST=production` 빌드에 `PUSH_BOT_MOCK=1`이 붙으면 `build.rs`가 빌드를 멈춰요.
 
 ## TestFlight 내부 배포
 

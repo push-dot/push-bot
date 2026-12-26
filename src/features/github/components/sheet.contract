@@ -28,7 +28,7 @@ component GitHubSheet
   derive showConnect = not github.connected or installStep or (github.userAuthorized and reposCurrent and not repos.connected)
   derive userLine = githubUserLine(github.accountLogin, github.userAuthorized, github.userLogin)
   view
-    SheetBody(title="", description="", titleId="", testId=bodyId, gap=12, page=false, scrollBody=true, scrollTitle=true, closeId="", close=close, actionLabel="", action=close, actionId="", actionDisabled=false, secondaryLabel=t("common.close"), secondary=close, secondaryId=closeId, secondaryDisabled=false, slimAction=false, actionTone="")
+    SheetBody(title="", description="", titleId="", testId=bodyId, gap=12, page=false, scrollBody=true, scrollTitle=true, actionLabel="", action=close, actionId="", actionDisabled=false, secondaryLabel=t("common.close"), secondary=close, secondaryId=closeId, secondaryDisabled=false, slimAction=false, actionTone="")
       column display="flex" flex-direction="column" gap=12
         SheetHeading(tile=tile, title="GitHub", titleId=titleId, testId=testId)
         if failed

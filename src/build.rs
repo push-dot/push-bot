@@ -1,4 +1,4 @@
-#[allow(dead_code)]
+#[allow(dead_code, reason = "the app's constants file is included here for five of its names")]
 #[path = "shared/infra/constants.rs"]
 mod constants;
 #[path = "shared/infra/origin.rs"]
@@ -16,6 +16,10 @@ fn main() {
     println!("cargo:rerun-if-env-changed={MOCK_SETTING}");
     let mock = std::env::var(MOCK_SETTING).ok();
     println!("cargo:rustc-env={MOCK_SETTING}={}", mock.as_deref().unwrap_or(""));
+    println!("cargo:rustc-check-cfg=cfg(push_bot_mock)");
+    if mock.as_deref() == Some("1") {
+        println!("cargo:rustc-cfg=push_bot_mock");
+    }
     let trust = std::env::var(TRUST_SETTING).ok();
     if mock.as_deref() == Some("1") && trust.as_deref() == Some(constants::PRODUCTION_TRUST) {
         panic!("{MOCK_SETTING}=1 is development-only: unset it for a production build");

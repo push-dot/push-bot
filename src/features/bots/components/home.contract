@@ -49,8 +49,6 @@ component HomeRowBody
     row: BotRowView
     line: string
     query: string
-    live: bool
-    index: number
     xl: bool
   view
     Mascot(size=52, state=row.mascot, body=row.body, foldDark=row.foldDark, foldLight=row.foldLight, unread=row.unreadDot, move=false, delay=0, eyes="auto")
@@ -74,8 +72,6 @@ component HomeRow
     row: BotRowView
     line: string
     query: string
-    index: number
-    live: bool
     menu: bool
     xl: bool
     aim: action
@@ -86,17 +82,15 @@ component HomeRow
   view
     if menu
       button press=open(row.id) pointerdown=aim(row.id) contextmenu=aim(row.id) contextPopover="bot-menu" menuOrder="fixed" -exact-lift-background="transparent" -exact-press-scale=0.97 aria-label=row.a11y appearance="none" color="push.t1" width="100%" display="flex" flex-direction="row" align-items="center" gap=14 padding="10px 0" min-height=76 box-sizing="border-box" text-align="left" testId=testId
-        HomeRowBody(row=row, line=line, query=query, live=live, index=index, xl=xl)
+        HomeRowBody(row=row, line=line, query=query, xl=xl)
     else
       button press=open(row.id) pointerdown=keepFocus -exact-press-scale=0.97 aria-label=row.a11y appearance="none" color="push.t1" width="100%" display="flex" flex-direction="row" align-items="center" gap=14 padding="10px 20px" min-height=76 box-sizing="border-box" text-align="left" testId=testId
-        HomeRowBody(row=row, line=line, query=query, live=live, index=index, xl=xl)
+        HomeRowBody(row=row, line=line, query=query, xl=xl)
 
 component MessageRow
   props
     message: SearchMessageView
     query: string
-    index: number
-    live: bool
     open: action
     testId: string
   action keepFocus
@@ -146,11 +140,11 @@ component ChatHome
   state aimed = ""
   state toast = ""
   state toastSeq = 0
-  resource data = bots() as shape BotsData else empty()
-  resource agendaData = agenda("all", "") as shape AgendaData else empty()
+  resource data = bots() as shape BotsData else empty() transient
+  resource agendaData = agenda("all", "") as shape AgendaData else empty() transient
   resource media = exactViewport() as shape Media else empty()
-  resource found = botSearch(q) as shape SearchData else empty()
-  resource notice = currentNotice() as shape NoticeData else empty()
+  resource found = botSearch(q) as shape SearchData else empty() transient
+  resource notice = currentNotice() as shape NoticeData else empty() transient
   resource page = exactPage() as shape HomePage else empty()
   mutation changed as shape Reply queue refreshes data then afterChanged
   mutation removed as shape Reply queue refreshes data then afterRemoved
@@ -268,10 +262,6 @@ component ChatHome
     open(path("chat", id))
   action openAgenda
     open(path("agenda"))
-  action openAccount
-    open(path("my"))
-  action openNew
-    open(path("newBot"))
   action openProfile
     open(path("botProfile", aimed))
   action openMessage(botId: string)
@@ -311,11 +301,11 @@ component ChatHome
                 if found.botTitle != ""
                   text found.botTitle font-size=13 line-height="18px" font-weight=700 color="push.t3" padding="6px 20px 4px" testId="search-bot-title"
                 for b, i in found.bots key=b.row.id
-                  HomeRow(row=b.row, line=b.line, query=q, index=i, live=move, menu=false, xl=xl, aim=aim, open=openChat, testId=`search-bot-${b.row.id}`)
+                  HomeRow(row=b.row, line=b.line, query=q, menu=false, xl=xl, aim=aim, open=openChat, testId=`search-bot-${b.row.id}`)
                 if found.messageTitle != ""
                   text found.messageTitle font-size=13 line-height="18px" font-weight=700 color="push.t3" padding="14px 20px 4px" testId="search-message-title"
                 for m, i in found.messages key=m.messageId
-                  MessageRow(message=m, query=q, index=i, live=move, open=openMessage, testId=`search-message-${m.messageId}`)
+                  MessageRow(message=m, query=q, open=openMessage, testId=`search-message-${m.messageId}`)
       else if not data.loaded and (data.failed or failed(data))
         column padding="48px 36px 0" gap=8 align-items="center" role="alert" testId="bots-error"
           text keepWords(t("bot.listLoadFailed")) overflow-wrap="anywhere" class=h3 text-align="center"
@@ -348,7 +338,7 @@ component ChatHome
                       column width=8 height=8 border-radius=4 background-color="push.ac" aria-hidden=true testId="bot-hero-dot"
             for r, i in data.companies key=r.id
               column width="100%" box-sizing="border-box" padding="0 20px"
-                HomeRow(row=r, line=r.line, query="", index=i, live=(move and i < 8), menu=true, xl=xl, aim=aim, open=openChat, testId=`bot-row-${r.id}`)
+                HomeRow(row=r, line=r.line, query="", menu=true, xl=xl, aim=aim, open=openChat, testId=`bot-row-${r.id}`)
       if toast != ""
         Toast(message=toast, dismiss=hideToast, seq=toastSeq)
       SearchDock(value=text, input=type, focus=openSearch, lostFocus=closeSearch, open=searchOpen, placeholder=t("bot.home.searchPlaceholder"), label=t("bot.home.searchLabel"), testId="home-search", clear=clearSearch, cancel=closeSearch)

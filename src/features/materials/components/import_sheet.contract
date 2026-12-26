@@ -15,7 +15,7 @@ component ImportSheet
   action makeBot
     open("/materials/create-bot")
   view
-    SheetBody(title=t("materials.import.title"), description="", titleId="import-title", testId="import-sheet", gap=8, page=false, scrollBody=true, scrollTitle=true, closeId="import-close", close=back, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
+    SheetBody(title=t("materials.import.title"), description="", titleId="import-title", testId="import-sheet", gap=8, page=false, scrollBody=true, scrollTitle=true, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
       column
         button press=pickDoc testId="import-file" display="flex" flex-direction="row" align-items="center" min-height=52 padding="0 4px" text-align="left"
           text keepWords(t("materials.import.fromFile")) overflow-wrap="break-word" class=h3 font-weight=400 flex=1

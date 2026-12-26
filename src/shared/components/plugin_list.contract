@@ -55,7 +55,7 @@ component PluginList
   state reapproveId = ""
   state reapprovePerms = []
   state reapproveError = ""
-  resource plugins = codePlugins(termsAgreed) as shape CodePlugins else empty()
+  resource plugins = codePlugins(termsAgreed) as shape CodePlugins else empty() transient
   mutation changed as shape CodePluginReply refreshes plugins then afterChanged
   mutation reapproved as shape CodePluginReply refreshes plugins then afterReapproved
   derive items = plugins.items.filter(p => pluginShows(p, only, query))
@@ -166,7 +166,7 @@ component PluginList
       dialog id=`plugin-sheet-${scope}` testId="plugin-sheet" width="100%" box-sizing="border-box" cancel=closeSheet max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"
         match sheetItems.at(0)
           case some(p)
-            SheetBody(title="", description="", titleId="", testId="plugin-sheet-body", gap=12, page=false, scrollBody=true, scrollTitle=true, closeId="", close=closeSheet, actionLabel="", action=closeSheet, actionId="", actionDisabled=false, secondaryLabel=t("common.close"), secondary=closeSheet, secondaryId="plugin-sheet-close", secondaryDisabled=false, slimAction=false, actionTone="brand")
+            SheetBody(title="", description="", titleId="", testId="plugin-sheet-body", gap=12, page=false, scrollBody=true, scrollTitle=true, actionLabel="", action=closeSheet, actionId="", actionDisabled=false, secondaryLabel=t("common.close"), secondary=closeSheet, secondaryId="plugin-sheet-close", secondaryDisabled=false, slimAction=false, actionTone="brand")
               column display="flex" flex-direction="column" gap=12
                 SheetHeading(tile=serviceTile("plugin", false), title=pluginName(p), titleId="plugin-sheet-title", testId="plugin-sheet")
                 text kindLabel(p.kind) class=c1 color="push.t3" testId="plugin-sheet-kind"
@@ -190,7 +190,7 @@ component PluginList
           case none
             text "" display="none"
       dialog id=`code-plugin-reapprove-${scope}` aria-label=t("code.plugins.reapprove.title") testId="code-plugin-reapprove-sheet" max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"
-        SheetBody(title=t("code.plugins.reapprove.title"), description=t("code.plugins.reapprove.description"), titleId="code-plugin-reapprove-title", testId="code-plugin-reapprove-body", gap=12, page=false, scrollBody=true, scrollTitle=true, closeId="", close=closeReapproval, actionLabel=t("code.plugins.reapprove.approve"), action=approveReapproval, actionId="code-plugin-reapprove-approve", actionDisabled=pending(reapproved), secondaryLabel=t("code.plugins.reapprove.later"), secondary=closeReapproval, secondaryId="code-plugin-reapprove-later", secondaryDisabled=pending(reapproved), slimAction=false, actionTone="brand")
+        SheetBody(title=t("code.plugins.reapprove.title"), description=t("code.plugins.reapprove.description"), titleId="code-plugin-reapprove-title", testId="code-plugin-reapprove-body", gap=12, page=false, scrollBody=true, scrollTitle=true, actionLabel=t("code.plugins.reapprove.approve"), action=approveReapproval, actionId="code-plugin-reapprove-approve", actionDisabled=pending(reapproved), secondaryLabel=t("code.plugins.reapprove.later"), secondary=closeReapproval, secondaryId="code-plugin-reapprove-later", secondaryDisabled=pending(reapproved), slimAction=false, actionTone="brand")
           column gap=8
             for perm, i in reapprovePerms key=i
               text perm class=b1 color="push.t1" testId=`code-plugin-reapprove-permission-${i}`

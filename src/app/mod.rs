@@ -13,6 +13,8 @@ pub mod parity;
 pub mod runtime;
 pub mod sent;
 pub mod seq;
+#[cfg(test)]
+mod server_paths;
 pub mod steps;
 #[cfg(test)]
 mod stream_tests;

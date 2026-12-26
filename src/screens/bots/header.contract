@@ -17,7 +17,7 @@ component NewBotHeader
       text (organizing ? t("bot.new.deleteTitle") : t("bot.new.title")) role="heading" aria-level=2 class=h3 flex=1 min-width=0 text-align="center" white-space="normal" overflow-wrap="anywhere" testId="new-title"
 
 component CompaniesHeader
-  resource data = bots() as shape BotsData else empty()
+  resource data = bots() as shape BotsData else empty() transient
   view
     header display="flex" align-items="center" gap=8
       text t("bot.companies.count", n=(data.companyCount == "" ? "0" : data.companyCount)) role="heading" aria-level=2 class=h3 flex=1 testId="companies-title"

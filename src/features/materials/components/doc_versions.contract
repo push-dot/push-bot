@@ -34,7 +34,7 @@ component DocVersions
   props
     id: string
     open: action
-  resource list = docVersions(id) as shape DocVersionList
+  resource list = docVersions(id) as shape DocVersionList transient
   derive loaded = list.state != ""
   derive fault = failed(list) and not loaded
   action retry
@@ -70,7 +70,7 @@ component DocVersionCompare
     id: string
     versionId: string
     open: action
-  resource diff = docVersionDiff(id, versionId) as shape VersionDiffView
+  resource diff = docVersionDiff(id, versionId) as shape VersionDiffView transient
   derive loaded = diff.state != ""
   derive fault = failed(diff) and not loaded
   action retry
@@ -120,7 +120,7 @@ component DocRestoreSheet
       open(path("docView", "document", id))
   view
     column display="flex" flex-direction="column" min-height=0 background-color="push.sheet" testId="restore-ground"
-      SheetBody(title=t("materials.restore.title"), description="", titleId="restore-title", testId="restore-sheet", gap=14, page=false, scrollBody=true, scrollTitle=true, closeId="", close=back, actionLabel=t("materials.restore.confirm"), action=restore, actionId="restore-confirm", actionDisabled=pending(restored), secondaryLabel=t("common.cancel"), secondary=back, secondaryId="restore-cancel", secondaryDisabled=false, slimAction=false, actionTone="brand")
+      SheetBody(title=t("materials.restore.title"), description="", titleId="restore-title", testId="restore-sheet", gap=14, page=false, scrollBody=true, scrollTitle=true, actionLabel=t("materials.restore.confirm"), action=restore, actionId="restore-confirm", actionDisabled=pending(restored), secondaryLabel=t("common.cancel"), secondary=back, secondaryId="restore-cancel", secondaryDisabled=false, slimAction=false, actionTone="brand")
         text keepWords(t("materials.restore.body")) overflow-wrap="anywhere" class=b2 color="push.t2" testId="restore-body"
         if failedRestore
           text keepWords((errorText != "" ? errorText : t("materials.restore.failed"))) overflow-wrap="anywhere" class=c1 color="push.red" role="alert" testId="restore-error"

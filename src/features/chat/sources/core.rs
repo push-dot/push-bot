@@ -6,7 +6,6 @@ use super::session::{refs_of, Outgoing, Pick};
 use super::sweep::Sweep;
 use super::thread::{Clear, Grant, Handover, PageBack, Paged, Resend, RetryAnswer, Stop, Thread};
 use crate::app::App;
-use crate::features::chat::{ChatAction, Run};
 use crate::features::materials::MAX_ATTACHMENTS;
 use crate::shapes::{self, ContractValue};
 

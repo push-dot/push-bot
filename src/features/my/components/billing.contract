@@ -122,7 +122,7 @@ component MyCheckout
   state tries = 0
   state waiting = false
   state waitSeq = 0
-  resource store = purchasesStatus() as shape PurchasesStatus else empty()
+  resource store = purchasesStatus() as shape PurchasesStatus else empty() transient
   mutation account as shape MyAccount then afterAccount
   mutation bought as shape PurchaseDetails then afterBuy
   mutation restored as shape PurchaseDetails[] then afterRestore
@@ -257,9 +257,8 @@ component MyUsage
     termsAgreed: option<string>
     codeOn: bool
     scope: string
-    back: action
     active: bool
-  resource links = legalLinks(termsAgreed) as shape LegalLinks else empty()
+  resource links = legalLinks(termsAgreed) as shape LegalLinks else empty() transient
   state toast = ""
   state period = "month"
   state notice = ""
@@ -278,11 +277,11 @@ component MyUsage
   action closeNotice
     close(`usage-notice-${scope}`)
   resource time = exactTime() as shape UsageTime
-  resource items = getDetails(itemIds=["push.bot.credits.topup"]) as shape ItemDetails[] else empty()
-  resource billing = meBilling() as shape MyBilling else empty()
-  resource store = purchasesStatus() as shape PurchasesStatus else empty()
-  resource usage = meUsage(period, time.timeZone) as shape MyUsageSummary else empty()
-  resource limits = codeLimits(time.epochAtZero, termsAgreed, false) as shape CodeLimits else empty()
+  resource items = getDetails(itemIds=["push.bot.credits.topup"]) as shape ItemDetails[] else empty() transient
+  resource billing = meBilling() as shape MyBilling else empty() transient
+  resource store = purchasesStatus() as shape PurchasesStatus else empty() transient
+  resource usage = meUsage(period, time.timeZone) as shape MyUsageSummary else empty() transient
+  resource limits = codeLimits(time.epochAtZero, termsAgreed, false) as shape CodeLimits else empty() transient
   resource page = exactPage() as shape UsagePage else empty()
   state heldBilling: option<MyBilling> = none
   state heldUsage: option<MyUsageSummary> = none
@@ -521,8 +520,7 @@ component MyPlan
     termsAgreed: option<string>
     codeOn: bool
     scope: string
-    back: action
-  resource links = legalLinks(termsAgreed) as shape LegalLinks else empty()
+  resource links = legalLinks(termsAgreed) as shape LegalLinks else empty() transient
   state toast = ""
   state notice = ""
   state noticeSeq = 0
@@ -539,9 +537,9 @@ component MyPlan
       showModal(`plan-notice-${scope}`)
   action closeNotice
     close(`plan-notice-${scope}`)
-  resource items = getDetails(itemIds=["push.bot.ultra.monthly", "push.bot.pro.monthly", "push.bot.credits.topup"]) as shape ItemDetails[] else empty()
-  resource plans = mePlans() as shape MyPlans else empty()
-  resource store = purchasesStatus() as shape PurchasesStatus else empty()
+  resource items = getDetails(itemIds=["push.bot.ultra.monthly", "push.bot.pro.monthly", "push.bot.credits.topup"]) as shape ItemDetails[] else empty() transient
+  resource plans = mePlans() as shape MyPlans else empty() transient
+  resource store = purchasesStatus() as shape PurchasesStatus else empty() transient
   state hasAnswer = false
   derive web = store.store == "none"
   derive currentItems = current(items)

@@ -43,7 +43,7 @@ component ApplicationDetailScreen
   state large = false
   action measure(w: number, h: number)
     large = h >= 28
-  resource view = application(applicationId, epoch) as shape ApplicationDetail else empty()
+  resource view = application(applicationId, epoch) as shape ApplicationDetail else empty() transient
   derive loaded = view.id != ""
   derive gone = withdrawnId != "" and withdrawnId == view.id
   derive badge = gone ? t("applications.stage.withdrawn") : view.badge

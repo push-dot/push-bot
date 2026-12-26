@@ -51,12 +51,12 @@ component MaterialPickSheet
   state text = ""
   state alertTitle = ""
   state alertBody = ""
-  resource lists = chatPickList(botId) as shape PickView else empty()
+  resource lists = chatPickList(botId) as shape PickView else empty() transient
   mutation added as shape Mentioned then afterAdd
   mutation attached as shape Uploaded then afterAttach
   mutation cancelledScan as shape Done
   state attaching = false
-  resource scan = scanProgress() when attaching as shape ScanProgress else empty()
+  resource scan = scanProgress() when attaching as shape ScanProgress else empty() transient
   derive rows = lists.sections.map(s => s.rows).flat()
   derive titles = rows.filter(r => picks.includes(r.id)).map(r => r.title).join(", ")
   derive canGo = not pending(added) and (pasting ? text.trim() != "" : picks.length > 0)
@@ -96,7 +96,7 @@ component MaterialPickSheet
   action cancelAttach
     send cancelledScan = cancelScan(scan.id)
   view
-    SheetBody(title=t("chat.pick.title"), description="", titleId="pick-title", testId="pick-sheet", gap=12, page=true, scrollBody=false, scrollTitle=true, closeId="pick-close", close=back, actionLabel=(pasting ? t("chat.pick.insert") : addLabel(picks.length)), action=go, actionId="pick-go", actionDisabled=(not canGo), secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="mono")
+    SheetBody(title=t("chat.pick.title"), description="", titleId="pick-title", testId="pick-sheet", gap=12, page=true, scrollBody=false, scrollTitle=true, actionLabel=(pasting ? t("chat.pick.insert") : addLabel(picks.length)), action=go, actionId="pick-go", actionDisabled=(not canGo), secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="mono")
       if pasting
         row align-items="center" gap=10 height=52 box-sizing="border-box" padding="0 16px" border-radius=26 backgroundMaterial="glass" box-shadow="push.shadow.glass" testId="pick-url-field"
           image "symbol:link" font-size=17 font-weight=600 color=(text != "" ? "push.t1" : "push.t3") aria-hidden=true

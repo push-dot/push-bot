@@ -109,20 +109,28 @@ pub fn kind_label(language: &str, doc_kind: &str) -> Option<String> {
     Some(catalog_text(language, key, &[]))
 }
 
-#[allow(clippy::too_many_arguments)]
-pub fn document_view(
-    language: &str,
-    id: &str,
-    title: &str,
-    doc_kind: &str,
-    has_posting: bool,
-    is_copy: bool,
-    posting: Option<&PostingLinks>,
-    making: bool,
-    make_failed: bool,
-    who: &DocWho,
-    body: &DocBody,
-) -> DocView {
+pub struct DocFacts<'a> {
+    pub id: &'a str,
+    pub title: &'a str,
+    pub doc_kind: &'a str,
+    pub has_posting: bool,
+    pub is_copy: bool,
+    pub posting: Option<&'a PostingLinks>,
+    pub making: bool,
+    pub make_failed: bool,
+}
+
+pub fn document_view(language: &str, facts: DocFacts, who: &DocWho, body: &DocBody) -> DocView {
+    let DocFacts {
+        id,
+        title,
+        doc_kind,
+        has_posting,
+        is_copy,
+        posting,
+        making,
+        make_failed,
+    } = facts;
     DocView {
         found: true,
         kind: "document".into(),

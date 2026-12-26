@@ -36,17 +36,15 @@ component DriveFilesScreen
   props
     termsAgreed: option<string>
     scope: string
-    back: action
     active: bool
     open: action
-    connectionsBelow: bool
     consentGrant: ConnectionGrant
     consumedGrant: ConnectionGrantUse
     consumedGrantSeq: number
     consumedGrantOrigin: string
     consumeConsent: action
     clearConsumed: action
-  resource integration = driveIntegration(termsAgreed) as shape DriveConnection else empty()
+  resource integration = driveIntegration(termsAgreed) as shape DriveConnection else empty() transient
   resource page = exactPage() as shape DrivePage else empty()
   mutation linked as shape Reply then afterLinked
   mutation imported as shape Reply then afterImported

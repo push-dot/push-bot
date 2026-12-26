@@ -23,7 +23,7 @@ component QuickHeader
     botId: string
     qs: string
     back: action
-  resource q = chatQuick(botId, qs) as shape QuickView else empty()
+  resource q = chatQuick(botId, qs) as shape QuickView else empty() transient
   view
     header display="flex" align-items="center" gap=8
       button id="close" buttonStyle="glass" press=back aria-label=t("chat.close") testId="sheet-close"
@@ -35,7 +35,7 @@ component ChangeHeader
     botId: string
     step: string
     back: action
-  resource c = chatChange(botId, step) as shape ChangeSheetView else empty()
+  resource c = chatChange(botId, step) as shape ChangeSheetView else empty() transient
   view
     header display="flex" align-items="center" gap=8
       button id="close" buttonStyle="glass" press=back aria-label=t("chat.close") testId="change-close"
@@ -46,7 +46,7 @@ component ReviewHeader
   props
     botId: string
     back: action
-  resource page = chatReview(botId) as shape ReviewPage else empty()
+  resource page = chatReview(botId) as shape ReviewPage else empty() transient
   view
     header display="flex" align-items="center" gap=8
       button id="close" buttonStyle="glass" press=back aria-label=t("chat.close") testId="review-close"
@@ -74,7 +74,7 @@ component SecureInputHeader
     botId: string
     requestId: string
     back: action
-  resource req = chatVaultRequest(botId, requestId) as shape VaultRequest else empty()
+  resource req = chatVaultRequest(botId, requestId) as shape VaultRequest else empty() transient
   view
     header display="flex" align-items="center" gap=8
       button id="close" buttonStyle="glass" press=back aria-label=t("chat.close") testId="secure-close"

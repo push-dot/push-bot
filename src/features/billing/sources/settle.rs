@@ -400,8 +400,7 @@ mod tests {
             "purchaseState": "purchased", "purchaseTime": 1, "purchaseToken": token, "quantity": 1, "willAutoRenew": null,
             "apple": {
                 "appAccountToken": PAYER, "environment": "xcode", "isUpgraded": false, "jwsRepresentation": format!("jws-{token}"),
-                "originalID": token, "ownershipType": "purchased", "revocationDate": null, "revocationReason": null,
-                "signedDate": 1, "storefront": "KOR"
+                "originalID": token, "ownershipType": "purchased", "revocationDate": null
             }
         })
     }
@@ -413,6 +412,11 @@ mod tests {
     }
 
     fn settle(restore: bool, signed_in_as: &'static str, refusal: Option<&'static str>) -> Run {
+        let both = json!([transaction("push.bot.pro.monthly", "plan"), transaction("push.bot.credits.topup", "pack")]);
+        settle_of(both, restore, signed_in_as, refusal)
+    }
+
+    fn settle_of(transactions: Value, restore: bool, signed_in_as: &'static str, refusal: Option<&'static str>) -> Run {
         let finished = Rc::new(RefCell::new(Vec::new()));
         let seen = finished.clone();
         let mut world = World::new(&signed_in(), move |request: &Request| {
@@ -424,12 +428,11 @@ mod tests {
         });
         world.native = Box::new(move |request: &Request| {
             let call: Value = serde_json::from_slice(&request.body).unwrap_or_default();
-            let transactions = json!([transaction("push.bot.pro.monthly", "plan"), transaction("push.bot.credits.topup", "pack")]);
             let body = match call["source"].as_str().or_else(|| call["send"].as_str())? {
                 "purchasesStatus" => {
                     json!({ "android": null, "apple": null, "available": true, "canMakePayments": true, "store": "app-store", "storefront": null })
                 }
-                "listPurchases" | "unfinishedPurchases" => transactions,
+                "listPurchases" | "unfinishedPurchases" => transactions.clone(),
                 source @ ("acknowledge" | "consume") => {
                     seen.borrow_mut().push(source.to_string());
                     Value::Null
@@ -450,6 +453,22 @@ mod tests {
         let verified = world.paths().iter().filter(|p| p.ends_with("billing/iap/verify")).count();
         let finished = finished.borrow().clone();
         Run { result, verified, finished }
+    }
+
+    #[test]
+    fn a_transaction_as_the_apple_module_builds_it_is_verified_and_finished() {
+        let renewing = json!({
+            "itemId": "push.bot.pro.monthly", "purchaseToken": "2000000000000001", "purchaseState": "purchased",
+            "purchaseTime": 1766700000000.0_f64, "acknowledged": false, "willAutoRenew": true, "quantity": 1,
+            "expirationTime": 1769378400000.0_f64, "android": null,
+            "apple": {
+                "jwsRepresentation": "jws", "originalID": "2000000000000001", "ownershipType": "purchased",
+                "environment": "sandbox", "revocationDate": null, "isUpgraded": false, "appAccountToken": OTHER.to_uppercase()
+            }
+        });
+        let run = settle_of(json!([renewing]), false, OTHER, None);
+        assert!(run.result.ok, "{}", run.result.error);
+        assert_eq!((run.verified, run.finished), (1, vec!["acknowledge".to_string()]));
     }
 
     #[test]

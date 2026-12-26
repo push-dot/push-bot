@@ -1,5 +1,5 @@
-use crate::features::code::api::{code_limits, CodeLimitBlockWire, CodeLimitWire, CodeLimitsWire, LIMIT_FIVE_HOURS, LIMIT_WEEK};
-use crate::shapes::{self, ContractValue};
+use crate::features::code::api::{CodeLimitBlockWire, CodeLimitWire, LIMIT_FIVE_HOURS, LIMIT_WEEK};
+use crate::shapes;
 use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::time::{Local, Zone};
 

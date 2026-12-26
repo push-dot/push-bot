@@ -45,14 +45,14 @@ component MyCodeKeyScreen
     open: action
     back: action
     swap: action
-  resource keys = codeKeys() as shape CodeKeys else empty()
+  resource keys = codeKeys() as shape CodeKeys else empty() transient
   resource page = exactPage() as shape CodeKeyPage
   mutation sent as shape CodeKeySaved then afterSave
   state key = ""
   state error = ""
   state agreeing = false
   state consented = false
-  resource links = legalLinks(termsAgreed) as shape LegalLinks else empty()
+  resource links = legalLinks(termsAgreed) as shape LegalLinks else empty() transient
   derive row = keyRow(keys, company)
   derive ready = current(keys) and not failed(keys)
   derive canSave = ready and keys.available and key.trim() != "" and not pending(sent)
@@ -124,7 +124,7 @@ component MyCodeKeyScreen
       case none
         error = agreeOnly ? t("connections.consent.failed") : t("codeKeys.save.failed")
   view
-    SheetBody(title="", description="", titleId="code-key-title", testId="code-key-add", gap=12, page=true, scrollBody=false, scrollTitle=true, closeId="code-key-close", close=back, actionLabel=(pending(sent) ? t("codeKeys.saving") : agreeOnly ? t("codeKeys.session.agree") : agreeing ? t("codeKeys.consent.agree") : t("codeKeys.save")), action=act, actionId=(step ? "code-key-agree" : "code-key-save"), actionDisabled=(step ? not canAgree : not canSave), secondaryLabel=(step ? t("connections.consent.notNow") : ""), secondary=notNow, secondaryId="code-key-not-now", secondaryDisabled=false, slimAction=false, actionTone="brand")
+    SheetBody(title="", description="", titleId="code-key-title", testId="code-key-add", gap=12, page=true, scrollBody=false, scrollTitle=true, actionLabel=(pending(sent) ? t("codeKeys.saving") : agreeOnly ? t("codeKeys.session.agree") : agreeing ? t("codeKeys.consent.agree") : t("codeKeys.save")), action=act, actionId=(step ? "code-key-agree" : "code-key-save"), actionDisabled=(step ? not canAgree : not canSave), secondaryLabel=(step ? t("connections.consent.notNow") : ""), secondary=notNow, secondaryId="code-key-not-now", secondaryDisabled=false, slimAction=false, actionTone="brand")
       if step
         scroll flex=1 min-height=0 testId="code-key-consent"
           column padding="8px 8px 24px" display="flex" flex-direction="column"

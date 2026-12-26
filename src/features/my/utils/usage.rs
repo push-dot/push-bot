@@ -4,7 +4,7 @@ use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::constants::{DAY_MS, MINUTE_MS};
 use crate::shared::utils::number::{js_round, js_text, with_commas};
 use crate::shared::utils::text::is_js_space;
-use crate::shared::utils::time::{iso_string, month_day, Local, Zone};
+use crate::shared::utils::time::{iso_string, Local, Zone};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PlanKey {
@@ -351,10 +351,6 @@ pub fn ago_text_in(language: &str, iso: &str, now: f64, zone: Zone) -> String {
         return catalog_text(language, "usage.ago.yesterday", &[]);
     }
     month_day_text_in(language, Some(iso), zone)
-}
-
-pub fn invites_left_text(left: f64) -> String {
-    invites_left_text_in("ko", left)
 }
 
 pub fn invites_left_text_in(language: &str, left: f64) -> String {
