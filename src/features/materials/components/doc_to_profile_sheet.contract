@@ -2,7 +2,7 @@ use keepWords from "../../../shared/components/text.contract"
 use b2, c1 from "../../../theme/tokens.contract"
 use DocReply from "./doc_viewer.contract"
 use SheetBody from "../../../shared/components/sheet_body.contract"
-use Done from "../../chat/index.contract"
+use Done from "../../auth/index.contract"
 
 component DocToProfileSheet
   props
