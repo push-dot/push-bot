@@ -62,9 +62,7 @@ test "a failed bot read after a good one keeps the header, placeholder and colou
   expect state chatHead.placeholder == "모아페이 Bot에게 물어보기"
   expect tree has "composer-attach"
   fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1"
-  tap "chat-more"
-  clock settle
-  tap "menu-materials"
+  tap "chat-title-profile"
   clock data
   back
   clock data
@@ -83,9 +81,7 @@ test "a failed bot read after a good one keeps the push kind"
   expect state chatHead.kind == "push"
   expect state chatHead.placeholder == "Push Bot에게 물어보기"
   fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1"
-  tap "chat-more"
-  clock settle
-  tap "menu-materials"
+  tap "chat-title-profile"
   clock data
   back
   clock data

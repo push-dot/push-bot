@@ -9,29 +9,33 @@ answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1" w
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [], "page": {"nextCursor": null, "hasMore": false}, "live": null}
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials?tab=all" method GET with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
 
-test "the chat menu opens this chat's materials with the bot filter"
+test "the profile opens this chat's materials with the bot filter"
   locale "ko"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1" with 200 {"data": {"id": "b1", "kind": "push", "displayName": "Push Bot", "companyName": "", "color": null, "postingId": null, "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": null, "unread": false, "activity": null, "outcome": null, "posting": null, "fit": null, "materialCount": 1}}
   at "/bots/b1"
   clock data
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials?bot=b1" method GET with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "document", "id": "d1", "title": "이력서", "docKind": "RESUME", "origin": "AI", "createdBy": null, "updatedAt": "2026-12-03T00:00:00Z", "baseDocumentId": null, "postingTitle": null}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
-  tap "chat-more"
-  clock settle
-  tap "menu-materials"
+  tap "chat-title-profile"
   clock data
   clock settle
-  expect text "chat-materials-title" == "이 대화의 자료"
+  tap "row-materials"
+  clock data
+  clock settle
+  expect text "chat-materials-title" == "자료"
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials?bot=b1" method GET times == 1
   expect tree has "open-document-d1"
   expect text "open-document-d1" == "이력서이력서 · 12월 3일"
 
 test "this chat's materials has its own empty state"
   locale "ko"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1" with 200 {"data": {"id": "b1", "kind": "push", "displayName": "Push Bot", "companyName": "", "color": null, "postingId": null, "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": null, "unread": false, "activity": null, "outcome": null, "posting": null, "fit": null, "materialCount": 1}}
   at "/bots/b1"
   clock data
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials?bot=b1" method GET with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
-  tap "chat-more"
+  tap "chat-title-profile"
+  clock data
   clock settle
-  tap "menu-materials"
+  tap "row-materials"
   clock data
   clock settle
   expect tree has "materials-empty"
@@ -42,11 +46,13 @@ test "this chat's materials has its own empty state"
 test "a failed chat materials read shows the list error and retries"
   locale "ko"
   fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials?bot=b1"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1" with 200 {"data": {"id": "b1", "kind": "push", "displayName": "Push Bot", "companyName": "", "color": null, "postingId": null, "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": null, "unread": false, "activity": null, "outcome": null, "posting": null, "fit": null, "materialCount": 1}}
   at "/bots/b1"
   clock data
-  tap "chat-more"
+  tap "chat-title-profile"
+  clock data
   clock settle
-  tap "menu-materials"
+  tap "row-materials"
   clock data
   clock settle
   expect tree has "materials-error"
@@ -59,13 +65,15 @@ test "a failed chat materials read shows the list error and retries"
 
 test "a chat material opens the existing material view"
   locale "ko"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1" with 200 {"data": {"id": "b1", "kind": "push", "displayName": "Push Bot", "companyName": "", "color": null, "postingId": null, "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": null, "unread": false, "activity": null, "outcome": null, "posting": null, "fit": null, "materialCount": 1}}
   at "/bots/b1"
   clock data
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials?bot=b1" method GET with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "document", "id": "d1", "title": "이력서", "docKind": "RESUME", "origin": "AI", "createdBy": null, "updatedAt": "2026-12-03T00:00:00Z", "baseDocumentId": null, "postingTitle": null}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/document/d1" method GET with 200 {"data": {"kind": "document", "id": "d1", "title": "이력서", "docKind": "RESUME", "origin": "AI", "createdBy": null, "updatedAt": "2026-12-03T00:00:00Z", "baseDocumentId": null, "postingTitle": null, "usedBy": []}}
-  tap "chat-more"
+  tap "chat-title-profile"
+  clock data
   clock settle
-  tap "menu-materials"
+  tap "row-materials"
   clock data
   clock settle
   tap "open-document-d1"
