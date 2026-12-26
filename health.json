@@ -8,8 +8,8 @@
   "exceptions": [],
   "numbers": {
     "files_over_500": 30,
-    "files_over_1000": 8,
-    "lines_over_500": 8997,
+    "files_over_1000": 7,
+    "lines_over_500": 8658,
     "todo": 0,
     "lint_off": 0,
     "any": 0,
