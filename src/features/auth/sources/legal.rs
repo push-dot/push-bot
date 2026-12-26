@@ -85,9 +85,8 @@ fn parse(value: &Value, language: &str) -> Option<shapes::LegalDocuments> {
 
 const FRESH_MS: f64 = 10.0 * 60.0 * 1000.0;
 
-pub(super) fn forget_legal(app: &mut App) -> bool {
+pub(super) fn forget_legal(app: &mut App) {
     app.auth.legal = None;
-    true
 }
 
 fn kept_legal(app: &App) -> Option<shapes::LegalDocuments> {

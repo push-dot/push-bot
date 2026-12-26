@@ -756,7 +756,9 @@ fn agreeing_sends_the_version_the_screen_showed() {
 #[test]
 fn a_refused_terms_version_is_read_again_once_then_shows_the_normal_error() {
     let refusal = error_with(400, "VALIDATION_ERROR", "old", json!({ "field": "termsVersion" }));
+    let cached = || Some((json!({ "version": "1.4" }), Some(1.0)));
     let mut first = World::new(&signed_in(), router(vec![("PUT /me/consents/terms", refusal.clone())]));
+    first.app.auth.legal = cached();
     assert_eq!(
         first.run(AgreeTerms {
             marketing: true,
@@ -769,7 +771,9 @@ fn a_refused_terms_version_is_read_again_once_then_shows_the_normal_error() {
             retry: true,
         }
     );
+    assert!(first.app.auth.legal.is_none());
     let mut second = World::new(&signed_in(), router(vec![("PUT /me/consents/terms", refusal)]));
+    second.app.auth.legal = cached();
     assert_eq!(
         second.run(AgreeTerms {
             marketing: true,
@@ -782,7 +786,9 @@ fn a_refused_terms_version_is_read_again_once_then_shows_the_normal_error() {
             retry: false,
         }
     );
+    assert!(second.app.auth.legal.is_some());
     let mut other = World::new(&signed_in(), router(vec![("PUT /me/consents/terms", error(400, "VALIDATION_ERROR"))]));
+    other.app.auth.legal = cached();
     assert_eq!(
         other.run(AgreeTerms {
             marketing: false,
@@ -795,6 +801,7 @@ fn a_refused_terms_version_is_read_again_once_then_shows_the_normal_error() {
             retry: false,
         }
     );
+    assert!(other.app.auth.legal.is_some());
 }
 
 #[test]

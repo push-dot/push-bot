@@ -5,9 +5,19 @@ use super::admitted::terms_version_of;
 use super::seat;
 use super::{finish, AccessFlow, AccessStep, Auth};
 use crate::app::flow::{Next, Reply};
+use crate::app::App;
 use crate::features::auth::api::{get_entry, post_bot_access};
 use crate::features::auth::needs_terms;
 use crate::features::auth::{access_of, needs_consent, needs_contact, BotAccessStatus};
+
+pub(super) fn retry_terms(app: &mut App) -> Next {
+    super::super::legal::forget_legal(app);
+    Next::Done(Reply::Agreed {
+        ok: false,
+        message: String::new(),
+        retry: true,
+    })
+}
 
 pub(super) fn ask_terms(auth: &mut Auth, known: Option<&Value>) -> Next {
     auth.seat_at_terms = known.cloned();
