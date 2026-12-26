@@ -12,7 +12,7 @@ component ChatNativeHeader
   view
     header display="flex" align-items="center" gap=8
       button id="close" testId="close" press=back aria-label=t("chat.back") display="none" width=1 height=1
-      button press=profile appearance="none" color="push.t1" text-align="left" display="flex" flex-direction="row" gap=8 align-items="center" flex=1 min-width=0 backgroundMaterial="glass" height=44 border-radius=22 padding="0 14px 0 6px" testId="chat-title-profile"
+      button press=profile appearance="none" text-align="left" display="flex" flex-direction="row" gap=8 align-items="center" flex=1 min-width=0 backgroundMaterial="glass" height=44 border-radius=22 padding="0 14px 0 6px" testId="chat-title-profile"
         column width=32 height=32 background-color="transparent"
           image mascotMark(body) width=32 height=32 object-fit="contain" aria-hidden=true testId="chat-title-mark"
         text title role="heading" aria-level=2 flex=1 testId="chat-title"
