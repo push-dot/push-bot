@@ -3,11 +3,11 @@ mod one;
 use exact_runner::{Store, Value};
 use serde_json::{json, Value as Json};
 
-use super::api::{detail, fetch, page, page_from, raw_page_from, sent, withdraw, Detail, Page};
+use super::api::{detail, fetch, page, page_from, raw_page_from, sent, withdraw, Page};
 use crate::app::cache::{self, CacheRead};
 use crate::app::flow::{data_of, Flow, Got, Need, Next, Reply};
 use crate::app::App;
-use crate::features::applications::{month_day_in, posting_id_of, row_of_in, Application, ApplicationStage};
+use crate::features::applications::{posting_id_of, row_of_in, Application, ApplicationStage};
 use crate::features::auth::PREVIEW_DIR;
 use crate::features::materials::{content_lines, file_size, job_tenure_line};
 use crate::features::my::{career_period_in, careers, skills_counted, tenure};
