@@ -242,6 +242,7 @@ pub struct Auth {
     pub base: String,
     pub profile_default_pending: bool,
     pub held: Option<seat::Held>,
+    pub redeem_next: bool,
     pub restored: Option<u64>,
     keys: Box<dyn FnMut(&Store) -> String + Send>,
 }
@@ -257,6 +258,7 @@ impl Auth {
             base: base.into(),
             profile_default_pending: false,
             held: None,
+            redeem_next: false,
             restored: None,
             keys: Box::new(keys),
         }

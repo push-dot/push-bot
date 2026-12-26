@@ -165,12 +165,13 @@ impl AccessFlow {
                 }
                 return Next::Done(Reply::Access(Ok(needs_phone())));
             }
-            if auth.profile_default_pending {
+            if auth.profile_default_pending && auth.held.is_none() {
                 auth.profile_default_pending = false;
                 self.0 = AccessStep::Private;
                 return hide_new_profile();
             }
-            if auth.held.is_some() {
+            auth.profile_default_pending = false;
+            if auth.held.is_some() || auth.redeem_next {
                 return self.read_state(auth, store, now);
             }
             let entry = auth.entry.sync(&auth.sessions);
@@ -286,25 +287,6 @@ impl AccessFlow {
             AccessStep::Start | AccessStep::Private | AccessStep::Entry | AccessStep::ClearCache(_, _) => unreachable!(),
         }
     }
-
-    fn read_state(&mut self, auth: &mut Auth, store: &mut Store, now: f64) -> Next {
-        let Some(held) = auth.held.take() else {
-            self.0 = AccessStep::Entry;
-            return get_entry();
-        };
-        let consents = json!({ "terms": held.terms.clone() });
-        {
-            let entry = auth.entry.sync(&auth.sessions);
-            entry.terms_valid = Some(!needs_terms(&consents));
-            entry.terms_version = terms_version_of(&consents);
-        }
-        match seat::decide(&held) {
-            seat::NextSeat::Terms => ask_terms(auth),
-            seat::NextSeat::Contact => Next::Done(Reply::Access(Ok(needs_contact()))),
-            seat::NextSeat::Waiting => finish(auth, now, access_of(BotAccessStatus::Waitlisted, false)),
-            seat::NextSeat::Read(access) => self.at_access(auth, store, now, &access),
-        }
-    }
 }
 
 pub struct VerifyCode {
@@ -344,7 +326,7 @@ pub struct AgreeTermsEarly(pub AgreeTerms);
 impl Flow for AgreeTermsEarly {
     fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Next {
         if matches!(got, Got::Start) {
-            return put_terms_early(&self.0.version);
+            return put_terms_early(&self.0.version, kept(store, INVITE_SECRET).is_none());
         }
         self.0.step(app, store, now, got)
     }
@@ -364,15 +346,12 @@ fn refused_version(failure: &ApiFailure) -> bool {
 }
 
 impl Flow for AgreeTerms {
-    fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
+    fn step(&mut self, app: &mut App, store: &mut Store, _now: f64, got: Got) -> Next {
         match got {
-            Got::Start => put_terms(self.marketing, &self.version),
+            Got::Start => put_terms(self.marketing, &self.version, kept(store, INVITE_SECRET).is_none()),
             got => match data_of(got) {
                 Ok(value) => {
-                    match &value {
-                        Some(body) => seat::keep(&mut app.auth, body),
-                        None => app.auth.held = None,
-                    }
+                    seat::note_agreed(&mut app.auth, value.as_ref(), kept(store, INVITE_SECRET).is_some());
                     app.gate.clear_terms();
                     app.auth.entry.agree_to(&self.version);
                     Next::Done(Reply::Agreed {
@@ -490,6 +469,7 @@ fn forget(app: &mut App, store: &mut Store) {
     auth.push.forget(store);
     auth.profile_default_pending = false;
     auth.held = None;
+    auth.redeem_next = false;
     let _ = store.forget(INVITE_SECRET);
     let _ = auth.sessions.clear(store);
 }
@@ -628,6 +608,8 @@ impl Flow for AccountDeleted {
         Next::Done(Reply::SignedOut)
     }
 }
+
+mod carry;
 
 #[cfg(test)]
 mod tests;

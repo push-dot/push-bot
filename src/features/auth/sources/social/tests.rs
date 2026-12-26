@@ -298,7 +298,8 @@ fn the_body_of_the_exchange_is_the_code_and_verifier_only() {
     let mut world = oauth_world(callback(200, "push://auth/callback?code=c1&state=s1"), session());
     world.run(OAuthSignIn::new(Provider::Google));
     let keys: Vec<String> = world.calls[2].body.as_object().unwrap().keys().cloned().collect();
-    assert_eq!(keys, ["code", "codeVerifier"]);
+    assert_eq!(keys, ["code", "codeVerifier", "profilePublic"]);
+    assert_eq!(world.calls[2].body["profilePublic"], json!(false));
 }
 
 const SECRETS: [&str; 6] = ["SECRET-TOKEN", "SECRET-NONCE", "SECRET-CODE", "SECRET-MESSAGE", "SECRET-NAME", "SECRET-MAIL"];

@@ -722,7 +722,7 @@ fn agreeing_sends_the_three_required_terms_with_the_marketing_choice_and_the_leg
     );
     assert_eq!(
         world.calls[0].body,
-        json!({ "age14": true, "serviceTerms": true, "privacy": true, "marketing": true, "termsVersion": "1.3" })
+        json!({ "age14": true, "serviceTerms": true, "privacy": true, "marketing": true, "termsVersion": "1.3", "joinBot": true })
     );
     let mut failing = World::new(&signed_in(), router(vec![("PUT /me/consents/terms", error(500, "X"))]));
     assert_eq!(
@@ -749,7 +749,7 @@ fn agreeing_sends_the_version_the_screen_showed() {
     });
     assert_eq!(
         world.calls[0].body,
-        json!({ "age14": true, "serviceTerms": true, "privacy": true, "marketing": false, "termsVersion": "1.4" })
+        json!({ "age14": true, "serviceTerms": true, "privacy": true, "marketing": false, "termsVersion": "1.4", "joinBot": true })
     );
 }
 
@@ -956,7 +956,7 @@ fn agreeing_early_sends_no_marketing_choice_and_keeps_the_new_version() {
     assert!(matches!(reply, Reply::Agreed { ok: true, .. }));
     assert_eq!(
         world.calls[0].body,
-        json!({ "age14": true, "serviceTerms": true, "privacy": true, "termsVersion": "1.4" })
+        json!({ "age14": true, "serviceTerms": true, "privacy": true, "termsVersion": "1.4", "joinBot": true })
     );
     assert_eq!(world.app.auth.entry.agreed_version(), "1.4");
 }
