@@ -16,9 +16,10 @@ pub const LAST_USER: &str = "app:/data/list-cache/last-user.json";
 pub const MATERIALS: &str = "materials";
 pub const APPLICATIONS: &str = "applications";
 pub const CODE_SESSIONS: &str = "codeSessions";
+pub const HOME: &str = "home";
 
 const MAX_AGE_MS: f64 = 7.0 * DAY_MS;
-const NAMES: [&str; 3] = [MATERIALS, APPLICATIONS, CODE_SESSIONS];
+const NAMES: [&str; 4] = [MATERIALS, APPLICATIONS, CODE_SESSIONS, HOME];
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Entry {
@@ -94,7 +95,7 @@ fn entry_from(value: &Value, now: f64) -> Option<Entry> {
 
 #[derive(Debug, Default)]
 pub struct Refusals {
-    seen: u64,
+    pub(super) seen: u64,
     every_list: u64,
     lists: BTreeMap<&'static str, u64>,
 }
@@ -243,6 +244,17 @@ impl CacheRead {
             self.last_user = self.user.clone();
         }
         self.writes.pop_front()
+    }
+
+    pub fn seed(&mut self, key: &str, sub: &str, view: Value, saved_at: f64) {
+        self.lists.put(
+            key,
+            sub,
+            Entry {
+                saved_at,
+                view: masked(view, saved_at),
+            },
+        );
     }
 
     pub fn refused(&mut self, key: &str, failure: &ApiFailure, app: &App) -> Option<Need> {

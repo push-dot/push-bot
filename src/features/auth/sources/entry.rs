@@ -498,6 +498,7 @@ fn forget(app: &mut App, store: &mut Store) {
     app.user_id.clear();
     app.startup.wipe();
     app.crash.clear();
+    app.library.kept_home.clear();
     let auth = &mut app.auth;
     auth.push.forget(store);
     auth.profile_default_pending = false;

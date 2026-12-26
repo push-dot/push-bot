@@ -7,7 +7,8 @@ use EmptyArea from "../../../shared/components/empty_area.contract"
 use Toast from "../../../shared/components/toast.contract"
 use Highlight from "../../../shared/components/highlight.contract"
 use SearchDock from "../../../shared/components/search_dock.contract"
-use AgendaData, BotRowView, BotsData, NoticeData, Reply from "./shapes.contract"
+use UpdatedLine from "../../../shared/components/updated_line.contract"
+use AgendaData, BotRowView, BotsData, BotsHomeKept, NoticeData, Reply from "./shapes.contract"
 
 shape SearchBotView
   row: BotRowView
@@ -146,11 +147,16 @@ component ChatHome
   resource found = botSearch(q) as shape SearchData else empty() transient
   resource notice = currentNotice() as shape NoticeData else empty() transient
   resource page = exactPage() as shape HomePage else empty()
+  resource kept = botsHomeKept(data.failed or failed(data) or agendaData.failed or failed(agendaData)) as shape BotsHomeKept else empty() transient
+  derive saved = not data.loaded and not failed(data) and kept.data.loaded
+  derive home = saved ? kept.data : data
+  derive agendaShown = agendaData.loaded or failed(agendaData) ? agendaData : kept.agendaData
+  derive noticeShown = notice.shown or not pending(notice) ? notice : kept.notice
   mutation changed as shape Reply queue refreshes data then afterChanged
   mutation removed as shape Reply queue refreshes data then afterRemoved
   mutation readOne as shape Reply queue refreshes data
   mutation noticeClosed as shape Reply refreshes notice
-  derive aimedRow = first(data.companies.concat([data.push]).filter(r => r.id == aimed))
+  derive aimedRow = first(home.companies.concat([home.push]).filter(r => r.id == aimed))
   derive rowName = match aimedRow { case some(r) => r.name, case none => "" }
   derive rowLine = match aimedRow { case some(r) => r.line, case none => "" }
   derive rowMascot = match aimedRow { case some(r) => r.mascot, case none => "idle" }
@@ -166,8 +172,8 @@ component ChatHome
   derive xl = media.accessibilityTextSize
   state agendaHeld = false
   state noticeHeld = false
-  derive agendaVisible = not agendaHeld and (agendaData.counts.needsMe > 0 or agendaData.counts.inProgress + agendaData.counts.doneToday > 0)
-  derive noticeVisible = not noticeHeld and notice.shown
+  derive agendaVisible = not agendaHeld and (agendaShown.counts.needsMe > 0 or agendaShown.counts.inProgress + agendaShown.counts.doneToday > 0)
+  derive noticeVisible = not noticeHeld and noticeShown.shown
   state shown = false
   derive oneFailed = failed(agendaData) or agendaData.failed or failed(notice)
   derive bothAnswered = (agendaData.loaded or failed(agendaData)) and not pending(notice)
@@ -177,15 +183,15 @@ component ChatHome
   task stopWaiting when data.loaded and waiting
     after(500, reveal)
   derive front = active and page.visibilityState != "hidden"
-  task holdAgenda when front and shown and pending(agendaData) and not agendaData.loaded and not agendaHeld
+  task holdAgenda when front and shown and pending(agendaData) and not agendaData.loaded and not kept.agendaData.loaded and not agendaHeld
     after(1, holdLateAgenda)
-  task holdNotice when front and shown and pending(notice) and not notice.shown and not noticeHeld
+  task holdNotice when front and shown and pending(notice) and not notice.shown and not kept.notice.shown and not noticeHeld
     after(1, holdLateNotice)
   task releaseHeld when not active and (agendaHeld or noticeHeld)
     after(600, releaseLateRows)
   task releaseHidden when page.visibilityState == "hidden" and (agendaHeld or noticeHeld)
     after(1, releaseLateRows)
-  derive agendaNeeds = agendaData.counts.needsMe
+  derive agendaNeeds = agendaShown.counts.needsMe
   derive hint = text.trim() == ""
   derive querying = q != "" and not hint
   derive noResults = querying and found.loaded and found.empty
@@ -285,7 +291,7 @@ component ChatHome
   action confirmDelete
     send removed = deleteBot(aimed)
   view
-    column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" testId="bots-list"
+    column position="relative" flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" testId="bots-list"
       if searchOpen
         column flex=1 min-height=0 display="flex" flex-direction="column" padding-top="calc(var(--exact-safe-area-inset-top) + 12px)"
           if centred
@@ -313,12 +319,12 @@ component ChatHome
                   text found.messageTitle font-size=13 line-height="18px" font-weight=700 color="push.t3" padding="14px 20px 4px" testId="search-message-title"
                 for m, i in found.messages key=m.messageId
                   MessageRow(message=m, query=q, open=openMessage, testId=`search-message-${m.messageId}`)
-      else if not data.loaded and (data.failed or failed(data))
+      else if not home.loaded and (data.failed or failed(data))
         column padding="48px 36px 0" gap=8 align-items="center" role="alert" testId="bots-error"
           text keepWords(t("bot.listLoadFailed")) overflow-wrap="anywhere" class=h3 text-align="center"
           text keepWords(t("bot.networkError")) overflow-wrap="anywhere" class=b2 color="push.t3" text-align="center"
           Button(label=t("common.retry"), variant="secondary", size="sm", icon="", press=retry, disabled=false, pending=false, testId="bots-error-retry")
-      else if not data.loaded or waiting
+      else if not home.loaded or (waiting and not saved and not kept.data.loaded)
         HomeLoading()
       else
         scroll flex=1 min-height=0 scroll=moved keyboardDismissMode="on-drag" -exact-scroll-edge-effect-style="top right bottom left soft" testId="bots-home-scroll"
@@ -332,20 +338,22 @@ component ChatHome
             if noticeVisible
               row align-items="center" gap=10 margin="8px 16px 0" padding="12px 14px" border-radius=16 background-color="push.bg2" testId="bot-notice"
                 image "symbol:alert" font-size=18 color="push.t2" aria-hidden=true
-                text notice.title class=b2 flex=1
-                button press=closeNotice aria-label=t("bot.home.noticeClose") width=36 height=36 display="flex" align-items="center" justify-content="center" testId="bot-notice-close"
+                text noticeShown.title class=b2 flex=1
+                button press=closeNotice disabled=(not notice.shown) aria-label=t("bot.home.noticeClose") width=36 height=36 display="flex" align-items="center" justify-content="center" testId="bot-notice-close"
                   image "symbol:close" font-size=14 color="push.t3"
-            if data.hasPush
+            if home.hasPush
               column width="100%" box-sizing="border-box" padding="0 20px"
-                button press=openChat(data.push.id) pointerdown=aim(data.push.id) contextmenu=aim(data.push.id) contextPopover="bot-menu" menuOrder="fixed" -exact-lift-background="transparent" -exact-press-scale=0.97 aria-label=data.push.a11y appearance="none" color="push.t1" width="100%" box-sizing="border-box" display="flex" flex-direction="column" align-items="center" margin-top=(agendaVisible or noticeVisible ? 12.72 : 0) padding="2px 12px 14px" testId="bot-hero"
-                  Mascot(size=96, state=data.push.mascot, body=data.push.body, foldDark=data.push.foldDark, foldLight=data.push.foldLight, unread=false, move=move, delay=0, eyes="auto")
+                button press=openChat(home.push.id) pointerdown=aim(home.push.id) contextmenu=aim(home.push.id) contextPopover="bot-menu" menuOrder="fixed" -exact-lift-background="transparent" -exact-press-scale=0.97 aria-label=home.push.a11y appearance="none" color="push.t1" width="100%" box-sizing="border-box" display="flex" flex-direction="column" align-items="center" margin-top=(agendaVisible or noticeVisible ? 12.72 : 0) padding="2px 12px 14px" testId="bot-hero"
+                  Mascot(size=96, state=home.push.mascot, body=home.push.body, foldDark=home.push.foldDark, foldLight=home.push.foldLight, unread=false, move=move, delay=0, eyes="auto")
                   row align-items="center" gap=6 margin-top=10
                     text "Push Bot" font-size="1.0625rem" line-height="1.5rem" font-weight=700 testId="bot-hero-name"
-                    if data.push.unreadDot
+                    if home.push.unreadDot
                       column width=8 height=8 border-radius=4 background-color="push.ac" aria-hidden=true testId="bot-hero-dot"
-            for r, i in data.companies key=r.id
+            for r, i in home.companies key=r.id
               column width="100%" box-sizing="border-box" padding="0 20px"
                 HomeRow(row=r, line=r.line, query="", menu=true, xl=xl, aim=aim, open=openChat, testId=`bot-row-${r.id}`)
+      if saved and data.failed and not searchOpen and kept.savedLine != ""
+        UpdatedLine(line=kept.savedLine, testId="bots-updated", lift=68)
       if toast != ""
         Toast(message=toast, dismiss=hideToast, seq=toastSeq)
       SearchDock(value=text, input=type, focus=openSearch, lostFocus=closeSearch, open=searchOpen, placeholder=t("bot.home.searchPlaceholder"), label=t("bot.home.searchLabel"), testId="home-search", clear=clearSearch, cancel=closeSearch)
@@ -364,14 +372,14 @@ component ChatHome
         button press=openChat(aimed) popovertarget="bot-menu" popovertargetaction="hide" testId="bot-menu-find"
           image "symbol:sf/magnifyingglass" aria-hidden=true
           text t("chat.find.placeholder")
-        button press=markRead popovertarget="bot-menu" popovertargetaction="hide" testId="bot-menu-read"
+        button press=markRead popovertarget="bot-menu" popovertargetaction="hide" disabled=saved testId="bot-menu-read"
           image "symbol:sf/checkmark.circle" aria-hidden=true
           text t("bot.home.markRead")
         if not rowPush
-          button press=toggleMute popovertarget="bot-menu" popovertargetaction="hide" testId="bot-menu-mute"
+          button press=toggleMute popovertarget="bot-menu" popovertargetaction="hide" disabled=saved testId="bot-menu-mute"
             image (rowMuted ? "symbol:sf/bell" : "symbol:sf/bell.slash") aria-hidden=true
             text (rowMuted ? t("bot.home.unmute") : t("bot.home.mute"))
-          button press=askDelete destructive=true popovertarget="bot-menu" popovertargetaction="hide" testId="bot-menu-delete"
+          button press=askDelete destructive=true popovertarget="bot-menu" popovertargetaction="hide" disabled=saved testId="bot-menu-delete"
             image "symbol:sf/trash" aria-hidden=true
             text t("bot.delete")
       dialog id=`bot-delete-${scope}` role="alertdialog" aria-label=t("bot.home.deleteTitle") close=deleteClosed

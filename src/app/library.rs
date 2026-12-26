@@ -10,6 +10,7 @@ pub struct Library {
     sign_in: u64,
     cache_clear_pending: bool,
     pub refusals: Refusals,
+    pub kept_home: std::collections::BTreeMap<&'static str, (u64, u64, f64, serde_json::Value)>,
     pub materials: Feed,
     pub stage: Stage,
     pub applications: crate::features::applications::Feed,
@@ -24,6 +25,7 @@ impl Library {
             self.materials.clear();
             self.stage.clear();
             self.applications.clear();
+            self.kept_home.clear();
         }
     }
 

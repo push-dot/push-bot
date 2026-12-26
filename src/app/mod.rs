@@ -3,6 +3,7 @@ pub mod crash;
 pub mod diagnostics;
 pub mod drafts;
 pub mod flow;
+pub mod keeping;
 #[cfg(test)]
 pub mod kit;
 pub mod library;

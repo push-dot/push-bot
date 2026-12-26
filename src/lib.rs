@@ -44,6 +44,7 @@ pub const RUST_SOURCES: &[&str] = &[
     "updateGate",
     "setTimeOffset",
     "bots",
+    "botsHomeKept",
     "botSwatches",
     "botSearch",
     "patchBot",

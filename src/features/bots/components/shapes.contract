@@ -193,3 +193,9 @@ shape TaskStatusReply
 shape SuggestionReply
   ok: bool
   error: string
+
+shape BotsHomeKept
+  data: BotsData
+  agendaData: AgendaData
+  notice: NoticeData
+  savedLine: string
