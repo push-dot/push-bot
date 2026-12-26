@@ -2,6 +2,7 @@ use keepWords from "../../../shared/components/text.contract"
 use h1, h2, h3, b1, c1, c2, radiusSm, radiusXs, radiusMd, radiusPill from "../../../theme/tokens.contract"
 use EmptyState from "../../../shared/components/empty_state.contract"
 use TextSizeProbe from "../../../shared/components/text_size_probe.contract"
+use UpdatedLine from "../../../shared/components/updated_line.contract"
 
 shape ApplicationItem
   id: string
@@ -40,21 +41,22 @@ component ApplicationsHome
     open: action
   state epoch = 1
   state pulled = false
-  state quiet = false
   state webUrl = ""
   state moreKey = 0
   state large = false
   action measure(w: number, h: number)
     large = h >= 28
   resource view = applications(epoch) as shape ApplicationsView else empty() transient
+  resource kept = applicationsKept() as shape ApplicationsView else empty() transient
   mutation more as shape Done refreshes view
   derive loaded = view.epoch > 0
+  derive unreadable = failed(view) and (not loaded or view.updatedAt != "")
+  derive shown = loaded or failed(view) ? view : kept
   derive paging = pending(more)
   derive moreFailed = moreKey == epoch and match more { case some(r) => not r.ok, case none => false }
   derive refreshing = pulled and loaded and pending(view)
   action reload
     pulled = true
-    quiet = false
     epoch = epoch + 1
   resource page = exactPage() as shape ApplicationsPage else empty()
   task reread when active and page.visibilityState == "visible" key=page.visibilityState
@@ -62,7 +64,6 @@ component ApplicationsHome
   action comeBack
     if (loaded or failed(view)) and not pending(view)
       pulled = false
-      quiet = not (view.updatedAt != "" and not quiet)
       epoch = epoch + 1
   action loadMore
     if loaded and view.hasMore and not paging
@@ -74,20 +75,20 @@ component ApplicationsHome
     webUrl = web
     openURL(appUrl, "opener")
   action browseJobs
-    openJobs(view.jobsAppUrl, view.jobsWebUrl)
+    openJobs(shown.jobsAppUrl, shown.jobsWebUrl)
   action opened(result: string)
     if result == "failed"
       openURL(webUrl)
   view
-    column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1"
+    column position="relative" flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1"
       column id="opener" change=opened display="none"
       TextSizeProbe(fit=measure)
-      if not loaded and failed(view)
+      if unreadable
         column flex=1 align-items="center" justify-content="center" gap=8 padding="0 40px" testId="applications-error"
           text keepWords(t("applications.loadFailed")) overflow-wrap="anywhere" class=b1 color="push.t2" text-align="center"
           button press=reload min-height=44 buttonStyle="bordered" testId="applications-retry"
             text t("common.retry")
-      else if not loaded
+      else if shown.epoch == 0
         column role="progressbar" aria-label=t("common.loading") testId="applications-loading"
           for i in [0, 1, 2, 3, 4] key=i
             row gap=12 align-items="flex-start" padding="12px 20px"
@@ -95,17 +96,14 @@ component ApplicationsHome
               column flex=1 gap=8
                 column width="60%" height=16 background-color="push.fill" class=radiusXs
                 column width="40%" height=12 background-color="push.fill" class=radiusXs
-      else if view.rows.length == 0
+      else if shown.rows.length == 0
         EmptyState(areaId="applications-empty-area", testId="applications-empty", title=t("applications.empty.title"), body=t("applications.empty.body"), actionLabel=t("applications.empty.action"), actionTestId="applications-jobs", act=browseJobs)
       else
         list id="applications" testId="applications" virtualized=true appearance="none" flex=1 min-height=0 estimated-item-height=80 refresh=reload refreshing=refreshing reachend=loadMore
           row justify-content="space-between" align-items="baseline" padding="16px 20px 4px"
             text t("applications.listTitle") role="heading" aria-level=2 class=h2
-            text countText(view.total) class=c1 color="push.t3" font-weight=600 testId="applications-count"
-          if view.updatedAt != "" and not quiet
-            row padding="0 20px 8px"
-              text view.updatedAt class=c1 color="push.t3" testId="applications-updated"
-          for r in view.rows key=r.id
+            text countText(shown.total) class=c1 color="push.t3" font-weight=600 testId="applications-count"
+          for r in shown.rows key=r.id
             button press=openRow(r.id) aria-label=(r.id == withdrawnId ? `${r.label}, ${t("applications.stage.withdrawn")}` : r.label) testId=`application-${r.id}` display="flex" flex-direction="row" align-items="center" padding="14px 20px" border-radius=6
               row width="100%" flex-wrap="wrap" align-items="center" gap=14
                 column width="3rem" height="3rem" align-items="center" justify-content="center" background-color=r.brand border-radius=15
@@ -125,3 +123,7 @@ component ApplicationsHome
                 text t("common.retry") class=c1 font-weight=700
           if paging
             text t("common.loading") role="status" class=c1 color="push.t3" padding=12 testId="applications-paging"
+          if shown.updatedAt != ""
+            row height=48
+      if not unreadable and shown.updatedAt != ""
+        UpdatedLine(line=shown.updatedAt, testId="applications-updated")

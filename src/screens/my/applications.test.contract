@@ -464,7 +464,7 @@ test "a list opened a second time asks the server again"
   clock settle
   expect text "application-badge-a1" == "면접"
 
-test "a silent reading that fails adds no line"
+test "a silent reading that fails adds the line"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source applications with {"epoch": 1, "updatedAt": "", "total": 1, "hasMore": false, "jobsAppUrl": "push://jobs", "jobsWebUrl": "https://example.com/jobs", "rows": [{"id": "a1", "sourceUrl": "", "initial": "푸", "brand": "#1F3A8A", "title": "백엔드", "meta": "푸시", "badge": "지원함", "solid": false, "label": "푸시 백엔드 지원함", "appUrl": "", "webUrl": ""}]}
@@ -477,9 +477,26 @@ test "a silent reading that fails adds no line"
   clock settle
   clock data
   clock settle
-  expect tree missing "applications-updated"
+  expect tree has "applications-updated"
 
 test "a saved-at line that stands stays through a silent reading that fails"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source applications with {"epoch": 1, "updatedAt": "10월 1일에 저장한 내용", "total": 1, "hasMore": false, "jobsAppUrl": "push://jobs", "jobsWebUrl": "https://example.com/jobs", "rows": [{"id": "a1", "sourceUrl": "", "initial": "푸", "brand": "#1F3A8A", "title": "백엔드", "meta": "푸시", "badge": "지원함", "solid": false, "label": "푸시 백엔드 지원함", "appUrl": "", "webUrl": ""}]}
+  at "/my/applications"
+  clock data
+  clock settle
+  expect tree has "applications-updated"
+  answer source applications with {"epoch": 1, "updatedAt": "10월 2일에 저장한 내용", "total": 1, "hasMore": false, "jobsAppUrl": "push://jobs", "jobsWebUrl": "https://example.com/jobs", "rows": [{"id": "a1", "sourceUrl": "", "initial": "푸", "brand": "#1F3A8A", "title": "백엔드", "meta": "푸시", "badge": "지원함", "solid": false, "label": "푸시 백엔드 지원함", "appUrl": "", "webUrl": ""}]}
+  prefer visibility-state hidden
+  prefer visibility-state visible
+  clock settle
+  clock data
+  clock settle
+  expect text "applications-updated" == "10월 2일에 저장한 내용"
+  expect tree has "application-a1"
+
+test "rows of saved content go when the next reading is refused"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source applications with {"epoch": 1, "updatedAt": "10월 1일에 저장한 내용", "total": 1, "hasMore": false, "jobsAppUrl": "push://jobs", "jobsWebUrl": "https://example.com/jobs", "rows": [{"id": "a1", "sourceUrl": "", "initial": "푸", "brand": "#1F3A8A", "title": "백엔드", "meta": "푸시", "badge": "지원함", "solid": false, "label": "푸시 백엔드 지원함", "appUrl": "", "webUrl": ""}]}
@@ -493,8 +510,8 @@ test "a saved-at line that stands stays through a silent reading that fails"
   clock settle
   clock data
   clock settle
-  expect tree has "applications-updated"
-  expect tree has "application-a1"
+  expect tree has "applications-error"
+  expect tree missing "application-a1"
 
 test "an answer that comes after the page was left is told by the banner"
   locale "ko-KR"
@@ -574,3 +591,31 @@ test "an application that failed is read again when the app comes to the front"
   clock data
   clock settle
   expect tree has "application-title"
+
+test "the kept list stands while the server has not answered, and the answer takes its place"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source applicationsKept with {"epoch": 1, "updatedAt": "", "total": 1, "hasMore": false, "jobsAppUrl": "push://jobs", "jobsWebUrl": "https://example.com/jobs", "rows": [{"id": "a1", "sourceUrl": "", "initial": "푸", "brand": "#1F3A8A", "title": "백엔드", "meta": "푸시", "badge": "지원함", "solid": false, "label": "푸시 백엔드 지원함", "appUrl": "", "webUrl": ""}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/applications?limit=50&applied=true" method GET with 200 {"data": [{"id": "a1", "revision": 1, "company": "푸시", "title": "백엔드", "stage": "INTERVIEW", "appliedAt": "2026-10-14T00:00:00Z", "createdAt": "2026-10-01T00:00:00Z"}], "page": {"nextCursor": null, "hasMore": false, "total": 1}}
+  hold fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/applications?limit=50&applied=true" method GET
+  at "/my/applications"
+  clock data
+  clock settle
+  expect text "application-badge-a1" == "지원함"
+  expect tree missing "applications-updated"
+  release fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/applications?limit=50&applied=true" method GET
+  clock data
+  clock settle
+  expect text "application-badge-a1" == "면접"
+  expect tree missing "applications-updated"
+
+test "a refused reading takes the kept rows away"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source applicationsKept with {"epoch": 1, "updatedAt": "", "total": 1, "hasMore": false, "jobsAppUrl": "push://jobs", "jobsWebUrl": "https://example.com/jobs", "rows": [{"id": "a1", "sourceUrl": "", "initial": "푸", "brand": "#1F3A8A", "title": "백엔드", "meta": "푸시", "badge": "지원함", "solid": false, "label": "푸시 백엔드 지원함", "appUrl": "", "webUrl": ""}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/applications?limit=50&applied=true" method GET with 403 {}
+  at "/my/applications"
+  clock data
+  clock settle
+  expect tree has "applications-error"
+  expect tree missing "application-a1"

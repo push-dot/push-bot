@@ -157,6 +157,7 @@ pub const RUST_SOURCES: &[&str] = &[
     "saveCareerEvidence",
     "archiveCareerEvidence",
     "applications",
+    "applicationsKept",
     "moreApplications",
     "application",
     "applicationSent",

@@ -677,3 +677,51 @@ fn a_reading_that_began_before_a_refusal_does_not_write_the_refused_list_back() 
         }
     }
 }
+
+fn kept_list(w: &mut World) -> shapes::ApplicationsView {
+    ask(w, "applicationsKept", &[])
+}
+
+fn after_a_read_as_u1() -> World {
+    let mut w = world(|_, path, _| pages(path));
+    w.app.user_id = "u1".into();
+    load(&mut w, 1.0);
+    w.app.library().applications.clear();
+    w
+}
+
+#[test]
+fn the_kept_list_answers_without_asking_the_server() {
+    let mut w = after_a_read_as_u1();
+    w.app.user_id.clear();
+    let asked = w.calls.len();
+    let kept = kept_list(&mut w);
+    assert_eq!((kept.epoch, ids(&kept), kept.updated_at.as_str()), (1.0, vec!["1".to_string()], ""));
+    assert_eq!(w.calls.len(), asked);
+}
+
+#[test]
+fn a_phone_with_nothing_kept_answers_no_list() {
+    let mut w = world(|_, path, _| pages(path));
+    w.app.user_id = "u1".into();
+    let kept = kept_list(&mut w);
+    assert_eq!((kept.epoch, kept.rows.len()), (0.0, 0));
+    assert!(w.calls.is_empty());
+}
+
+#[test]
+fn the_list_kept_for_another_account_is_not_shown_and_is_removed() {
+    let mut w = after_a_read_as_u1();
+    w.app.user_id = "u2".into();
+    assert_eq!(kept_list(&mut w).epoch, 0.0);
+    assert_eq!(cache_keys(&w), Vec::<String>::new());
+}
+
+#[test]
+fn the_kept_list_is_gone_after_sign_out() {
+    let mut w = after_a_read_as_u1();
+    w.run(crate::features::auth::SignOut::default());
+    w.app.user_id.clear();
+    assert_eq!(kept_list(&mut w).epoch, 0.0);
+    assert_eq!(cache_keys(&w), Vec::<String>::new());
+}

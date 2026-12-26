@@ -191,15 +191,27 @@ impl CacheRead {
         self.lists.get(key, sub)
     }
 
+    pub fn kept_entry(&self, app: &App, key: &str, sub: &str) -> Option<&Entry> {
+        if app.auth.sessions.sign_in() != self.sign_in || self.refused_since(app, key) {
+            return None;
+        }
+        self.entry_for(&app.user_id, key, sub)
+    }
+
+    fn refused_since(&self, app: &App, key: &str) -> bool {
+        let refusals = &app.library.refusals;
+        refusals.every_list > self.began || refusals.lists.get(key).is_some_and(|at| *at > self.began)
+    }
+
     pub fn save(&mut self, key: &str, sub: &str, view: Value, now: f64, app: &App) -> Option<Need> {
         let user = if app.user_id.is_empty() { self.user.clone() } else { app.user_id.clone() };
         if user.is_empty() || self.user.is_empty() || app.auth.sessions.sign_in() != self.sign_in || mask_resident_numbers(sub, now).found {
             return None;
         }
-        let refusals = &app.library.refusals;
-        if refusals.every_list > self.began || refusals.lists.get(key).is_some_and(|at| *at > self.began) {
+        if self.refused_since(app, key) {
             return None;
         }
+        let refusals = &app.library.refusals;
         for (name, at) in &refusals.lists {
             if *at > self.began {
                 self.lists.0.remove(*name);
@@ -401,6 +413,38 @@ mod tests {
         queued.sign_in = 0;
         assert!(queued.next_write(&app).is_none());
         assert!(ready(1).save(MATERIALS, "doc|", json!({}), 1.0, &app_of("")).is_none());
+    }
+
+    #[test]
+    fn a_kept_entry_is_not_given_after_a_refusal_or_a_sign_in_change() {
+        let mut lists = Lists::default();
+        lists.put(APPLICATIONS, "", entry(1.0));
+        let read = CacheRead {
+            stage: Stage::Ready,
+            user: "u1".into(),
+            lists,
+            ..CacheRead::default()
+        };
+        let mut app = app_of("u1");
+        assert!(read.kept_entry(&app, APPLICATIONS, "").is_some());
+        assert!(CacheRead {
+            sign_in: 1,
+            lists: read.lists.clone(),
+            user: "u1".into(),
+            ..CacheRead::default()
+        }
+        .kept_entry(&app, APPLICATIONS, "")
+        .is_none());
+        let refused = ApiFailure {
+            kind: ErrorKind::Unauthorized,
+            status: 401,
+            code: "X".into(),
+            message: "x".into(),
+            user_message: None,
+            details: None,
+        };
+        app.library.refusals.mark(APPLICATIONS, &refused);
+        assert!(read.kept_entry(&app, APPLICATIONS, "").is_none());
     }
 
     #[test]

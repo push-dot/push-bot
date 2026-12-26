@@ -1,3 +1,4 @@
+mod kept;
 use exact_runner::{Store, Value};
 use serde_json::{json, Value as Json};
 
@@ -45,6 +46,10 @@ impl Feed {
         self.total = page.total;
     }
 
+    fn is_empty(&self) -> bool {
+        self.items.is_empty()
+    }
+
     fn view(&self, language: &str, zone: Zone, epoch: f64) -> shapes::ApplicationsView {
         let jobs = jobs_links();
         shapes::ApplicationsView {
@@ -88,6 +93,16 @@ fn item(language: &str, zone: Zone, a: &Application) -> shapes::ApplicationItem 
 
 fn text(args: &[Value], at: usize) -> String {
     args.get(at).and_then(Value::as_str).unwrap_or_default().to_string()
+}
+
+fn cached_view(kept: &Json, language: &str, zone: Zone, epoch: f64) -> shapes::ApplicationsView {
+    let mut cached = Feed::default();
+    for body in kept.as_array().into_iter().flatten() {
+        if let Some(page) = page(body) {
+            cached.append(page);
+        }
+    }
+    cached.view(language, zone, epoch)
 }
 
 fn answer(v: impl ContractValue) -> Next {
@@ -150,13 +165,7 @@ impl Load {
             return answer(feed.view(&language, zone, self.epoch));
         }
         if let Some(entry) = entry {
-            let mut cached = Feed::default();
-            for body in entry.view.as_array().into_iter().flatten() {
-                if let Some(page) = page(body) {
-                    cached.append(page);
-                }
-            }
-            let mut view = cached.view(&app.language, zone, self.epoch);
+            let mut view = cached_view(&entry.view, &app.language, zone, self.epoch);
             view.updated_at = line.unwrap_or_default();
             return answer(view);
         }
@@ -458,12 +467,20 @@ impl Flow for Withdraw {
     }
 }
 
-pub const SOURCES: [&str; 5] = ["applications", "moreApplications", "application", "applicationSent", "withdrawApplication"];
+pub const SOURCES: [&str; 6] = [
+    "applications",
+    "applicationsKept",
+    "moreApplications",
+    "application",
+    "applicationSent",
+    "withdrawApplication",
+];
 
 pub fn flow(source: &str, args: &[Value]) -> Option<Box<dyn Flow>> {
     let epoch = args.first().and_then(Value::as_number).unwrap_or_default();
     Some(match source {
         "applications" => Box::new(Load::new(epoch)),
+        "applicationsKept" => Box::new(kept::Kept::default()),
         "moreApplications" => Box::new(More::new(epoch)),
         "application" => Box::new(One { id: text(args, 0), read: None }),
         "applicationSent" => Box::new(Sent {
