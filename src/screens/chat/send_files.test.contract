@@ -111,4 +111,4 @@ test "a file push-be will not take ends the send with its words: a refused type,
   tap "composer-send"
   clock data
   clock settle
-  expect text "notice-err-3" == "파⁠일⁠을 올⁠리⁠지 못⁠했⁠어⁠요⁠. 네⁠트⁠워⁠크⁠를 확⁠인⁠하⁠고 다⁠시 올⁠려 주⁠세⁠요⁠."
+  expect text "notice-err-2" == "파⁠일⁠을 올⁠리⁠지 못⁠했⁠어⁠요⁠. 네⁠트⁠워⁠크⁠를 확⁠인⁠하⁠고 다⁠시 올⁠려 주⁠세⁠요⁠."
