@@ -236,6 +236,12 @@ fn a_refused_upload_answers_the_words_for_its_status_and_reason() {
     assert_eq!(run(413, json!({ "reason": "UPLOAD_QUOTA" })), "파일을 더 올릴 수 없어요");
     assert_eq!(run(415, Json::Null), "올릴 수 없는 파일이에요");
     assert_eq!(run(500, Json::Null), "파일을 올리지 못했어요");
+    let (mut w, _) = world(|_| reply(400, json!({ "error": { "code": "VALIDATION", "message": "unsupported file type" } })));
+    let up = upload(&mut w, "material", "a.pdf", "application/pdf", 3.0);
+    assert_eq!(
+        (up.error_title.as_str(), up.error_body.as_str()),
+        ("올릴 수 없는 파일이에요", "PDF, Word 파일만 올릴 수 있어요.")
+    );
 }
 
 #[test]

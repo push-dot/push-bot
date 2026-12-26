@@ -67,17 +67,12 @@
 | 디스크에서 흘려 보내는 본문(`body_from`) | 웹 runner가 `exactBodyFrom cannot cross the Rust module seam`으로 거절 | 파일 올리기(`uploadFile`, 채팅 전송의 파일), 파일 공유(`saveFile`의 `body_to`) |
 | 엔트로피 | `data/src/crypto.rs:221` | 웹에서는 Idempotency-Key를 시계·카운터·세션 해시로 만듦 |
 
-CI `preview` job(`bun run test:preview`)은 웹 preview에서 통과하는 화면 테스트만 돌린다: auth, bots 전부, `screens/me/me.test.contract`, `screens/me/settings-refresh.test.contract`, `screens/materials/materials.test.contract`, `screens/materials/docs.test.contract`, `screens/applications/applications.test.contract`, `components/a2ui/fixtures.test.contract`. 채팅(`chat`, `attach`)은 web preview에서는 기록용 단계로 돌고, linux preview에서는 실패하면 job을 멈춘다(linux에서 54·16개 모두 통과).
+CI `preview` job(`bun run test:preview`)은 웹 preview에서 통과하는 화면 테스트만 돌린다: auth, bots 전부, `screens/me/me.test.contract`, `screens/me/settings-refresh.test.contract`, `screens/materials/materials.test.contract`, `screens/materials/docs.test.contract`, `screens/applications/applications.test.contract`, `components/a2ui/fixtures.test.contract`. 채팅(`chat`, `attach`)은 linux preview에서는 실패하면 job을 멈춘다(linux에서 54·16개 모두 통과).
 
 웹 preview에서만 실패하는 화면 테스트(원인: 웹 JS 호스트 한계):
 - `screens/me/me-data.test.contract`: "the 나 tab says it is loading until the profile arrives", "a failed billing read leaves the plan row out …", "memories: 모두 지우기 is not there while the list is still loading", "the profile page says it is loading, and an editor whose read failed retries it". 네 읽기를 한 번에 보내지 못해, 테스트가 정한 한 번의 `clock` 안에 끝나지 않는다.
-- `screens/materials/upload.test.contract`: 올리기 4개. Rust `uploadFile`은 파일을 `body_from`으로 디스크에서 흘려 보내는데, 웹 JS 호스트는 이것을 Rust 모듈로 넘기지 못한다(`exactBodyFrom cannot cross the Rust module seam`). 공유(`saveFile`) 1개는 통과한다.
-- `screens/chat/chat.test.contract`: "spent credits show the banner when the chat opens, and ULTRA offers credits …" 1개. 크레딧 구매 정산이 `purchase`와 같은 이유로 웹에서 되지 않는다.
-- `screens/chat/chat.test.contract`: "an @ opened again after its lists went stale …" 1개. @ 목록의 30초 캐시가 `now`(`store.epoch_at_zero()+store.clock_ms()`)로 만료를 보는데, 웹 JS 호스트의 Rust 모듈은 테스트의 `clock +31000`을 받지 못해 캐시가 계속 신선하다. 네이티브 World 테스트와 parity는 통과한다.
-- `screens/chat/chat.test.contract`: "the link sheet takes an address and sends it with the hub profile" 1개. Rust `chatReadClipboard`는 `Need::Native`(exact-native 요청)로 읽는데, 웹 호스트에서는 이 요청이 press 전체를 막아 시트가 열리지 않는다. TS는 `@exact/clipboard`를 모듈 seam으로 불러 통과한다.
-- `screens/chat/attach.test.contract`: "파일에서 고르기 keeps the picked file as the draft's one file …", "a file push-be will not take ends the send with its words …" 2개. 채팅 전송의 파일 올리기가 `body_from`을 쓰는데, 웹 JS 호스트가 이것을 Rust 모듈로 넘기지 못한다(`exactBodyFrom cannot cross the Rust module seam`).
-- `screens/chat/attach.test.contract`: "a result card's share reads the document and exports its PDF; a failed export says so" 1개. `saveFile`이 `body_to`로 디스크에 쓰는데, 웹 JS 호스트가 이것을 Rust 모듈로 넘기지 못한다(`exactBodyTo cannot cross the Rust module seam`).
-- `screens/me/purchase.test.contract`: 구매·복원 9개. 정산이 `@exact/purchases` 모듈 호출과 정산 합류(대기)를 쓰는데, 웹 JS 호스트의 Rust 모듈에서는 둘 다 TS처럼 되지 않는다.
+- 파일 본문을 보내는 화면 테스트 3개(`screens/chat/send_files.test.contract`)는 `on ios`라 iOS job에서만 돈다. 웹 JS 호스트가 `body_from`을 Rust 모듈로 넘기지 못한다. `materials/upload`와 `chat/attach`는 적어 둔 답(`answer source`)으로 확인해 웹에서 실패하면 job을 멈춘다.
+- 구매·정산 화면 테스트는 `meFakeBuy`·`meSettle`을 적어 둔 답으로 확인한다. 요청과 답은 `features/billing/sources/screen_tests.rs`가 확인하고, 적어 둔 값이 소스가 주는 값인지도 거기서 확인한다. web CI는 모든 화면 테스트 파일을 돌리고, 하나라도 실패하면 job을 멈춘다.
 
 Exact 팀에 보낼 요청은 `docs/exact-issues/web-js-rust-module-limits.md`에 초안만 남겼다(외부 게시는 owner 결정).
 

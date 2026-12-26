@@ -104,6 +104,7 @@ test "a site submit card hides a summary that equals the title"
   expect tree missing "tool-action-summary-card-same"
 
 test "mock-site-4 opens answerable and approve shows the approved state" on ios
+  locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/mock-site-4" with 200 {"data": {"id": "mock-site-4", "kind": "company", "displayName": "사이트 제출 4", "lastActivityAt": "2026-12-16T00:00:00Z", "posting": null, "fit": null}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/mock-site-4/transcript" method GET with 200 {"data": [{"id": "turn-mock-site-4", "status": "DONE", "createdAt": "2026-12-16T00:00:00Z", "user": {"messageId": "turn-mock-site-4-u", "text": "지원서를 내 줘", "attachments": []}, "answer": null, "events": [{"type": "approval", "id": "mock-site-4", "kind": "TOOL_ACTION", "title": "사이트에서 제출해요", "summary": "지원서를 보내기 전에 한 번 더 확인해 주세요.", "toolName": "update_application_stage", "args": {"i": 3, "label": "지원하기", "url": "https://example.co.kr/apply/123", "fields": []}, "options": [{"id": "approve", "label": "실행"}, {"id": "reject", "label": "닫기"}], "seq": 1, "at": "2026-12-16T00:00:00Z"}], "assistant": null}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/mock-site-4/approvals/mock-site-4" method POST with 200 {"data": {"id": "mock-site-4", "status": "APPROVED", "optionId": "approve", "jobId": "job-mock"}}
@@ -113,6 +114,7 @@ test "mock-site-4 opens answerable and approve shows the approved state" on ios
   clock settle
   expect tree has "tool-action-option-mock-site-4-approve"
   tap "tool-action-option-mock-site-4-approve"
+  presence allow
   clock data
   clock settle
   expect sent chatAnswer times == 1
@@ -199,6 +201,7 @@ test "approve sends nothing when the device check cannot complete" on web
   expect tree has "tool-action-option-card-a-approve"
 
 test "approve answers only after the device check" on ios
+  locale "ko-KR"
   at "/bots/b1"
   clock data
   prefer permission.local-auth granted

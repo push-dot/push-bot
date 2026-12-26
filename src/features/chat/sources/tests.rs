@@ -152,7 +152,13 @@ fn the_mention_lists_are_read_once_for_thirty_seconds_and_a_draft_without_an_at_
     let typed: shapes::MentionView = mentions(&mut w, "@토스");
     assert_eq!((typed.first_id.as_str(), calls.borrow().len()), ("p1", 3));
     w.now += 30_001.0;
-    mentions(&mut w, "@");
+    let reread = start(&mut w.app, &mut w.store, "chatMentionLists", &[s("b1")]);
+    let Some(Ok(Start::Flow(flow))) = reread else {
+        panic!("a list read is a flow")
+    };
+    let id = w.spawn_boxed(flow);
+    assert!(!w.done.contains_key(&id), "a stale list is not handed out while it is read again");
+    w.settle();
     assert_eq!(calls.borrow().len(), 6);
 }
 

@@ -12,5 +12,5 @@ Draft only, not sent (owner decision).
   On a simulator that has just booted, the first launch of a freshly installed app can take longer than that.
 - Ask: let the wait follow a first launch after boot (or an install), or retry the launch once before failing, so a
   slow first launch is not reported as a crash.
-- Our workaround: the CI step reboots the simulator and runs once more only when the log has
-  `never opened its agent socket`.
+- Our workaround: `scripts/ios-test-rounds.sh` runs only the files that did not start again, on the same simulator,
+  at most twice. The touch runner's 30 s miss (`no hello in 30 s`) gets the same treatment.

@@ -32,6 +32,7 @@ test "a Code card shows 3,000 characters with line breaks and closes in Korean"
   expect layout "tool-action-option-card-code-close-reject" top >= layout "tool-action-row-value-card-code-close-3" bottom within 1
   expect text "tool-action-option-card-code-close-approve" == "Code에 보내기"
   expect text "tool-action-option-card-code-close-reject" == "닫기"
+  expect layout "tool-action-option-card-code-close-reject" bottom <= layout "composer" top within 1
   tap "tool-action-option-card-code-close-reject"
   clock data
   clock settle
@@ -61,6 +62,7 @@ test "a Code card shows 3,000 characters with line breaks and closes in English"
   expect layout "tool-action-option-card-code-close-en-reject" top >= layout "tool-action-row-value-card-code-close-en-3" bottom within 1
   expect text "tool-action-option-card-code-close-en-approve" == "Send to Code"
   expect text "tool-action-option-card-code-close-en-reject" == "Close"
+  expect layout "tool-action-option-card-code-close-en-reject" bottom <= layout "composer" top within 1
   tap "tool-action-option-card-code-close-en-reject"
   clock data
   clock settle
@@ -91,6 +93,7 @@ test "a Code card approves in Korean" on ios
   expect text "tool-action-option-card-code-approve-approve" == "Code에 보내기"
   expect text "tool-action-option-card-code-approve-reject" == "닫기"
   tap "tool-action-option-card-code-approve-approve"
+  presence allow
   clock data
   clock settle
   expect text "tool-action-state-card-code-approve" == "승인했어요"
@@ -120,6 +123,7 @@ test "a Code card approves in English" on ios
   expect text "tool-action-option-card-code-approve-en-approve" == "Send to Code"
   expect text "tool-action-option-card-code-approve-en-reject" == "Close"
   tap "tool-action-option-card-code-approve-en-approve"
+  presence allow
   clock data
   clock settle
   expect text "tool-action-state-card-code-approve-en" == "Approved"

@@ -2945,7 +2945,7 @@ test "the chip of a file being read shows its page"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/attachments" method POST with 201 {"data": {"id": "att-1", "name": "hello.txt", "mediaType": "text/plain", "kind": "text", "sizeBytes": 17, "createdAt": "2026-12-16T00:00:00Z"}} after 8000
-  answer source codeScanProgress with {"id": "", "running": false, "page": 0, "total": 0}
+  answer source codeScanProgress with {"id": "app:/tmp/picked/1-1.txt#0", "running": true, "page": 3, "total": 5}
   answer source codeCancel with {"ok": true}
   at "/code/new"
   clock data
@@ -2954,19 +2954,15 @@ test "the chip of a file being read shows its page"
   tap "code-attach-file"
   pick "code-attach-file-input" "fixtures/hello.txt"
   clock +1000
-  clock data
-  answer source codeScanProgress with {"id": "app:/tmp/picked/1-1.txt#0", "running": true, "page": 3, "total": 5}
-  clock data
   expect text "code-staged-progress-hello.txt" == "5쪽 중 3쪽을 읽고 있어요"
   answer source codeScanProgress with {"id": "another", "running": true, "page": 4, "total": 5}
-  clock data
   expect tree missing "code-staged-progress-hello.txt"
   expect tree has "code-staged-uploading-hello.txt"
 
 test "taking off a file being read cancels it once and starts the next"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/attachments" method POST with 201 {"data": {"id": "att-1", "name": "hello.txt", "mediaType": "text/plain", "kind": "text", "sizeBytes": 17, "createdAt": "2026-12-16T00:00:00Z"}} after 8000
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/attachments" method POST with 201 {"data": {"id": "att-1", "name": "hello.txt", "mediaType": "text/plain", "kind": "text", "sizeBytes": 17, "createdAt": "2026-12-16T00:00:00Z"}} after 3500
   answer source codeScanProgress with {"id": "", "running": false, "page": 0, "total": 0}
   answer source codeCancel with {"ok": true}
   at "/code/new"
@@ -2976,19 +2972,16 @@ test "taking off a file being read cancels it once and starts the next"
   tap "code-attach-file"
   pick "code-attach-file-input" "fixtures/hello.txt"
   clock +1000
-  clock data
   tap "composer-attach"
   clock +1000
   tap "code-attach-file"
   pick "code-attach-file-input" "fixtures/numbers.txt"
   clock +1000
-  clock data
   tap "code-unstage-hello.txt"
   expect sent codeCancel times == 1
   expect sent codeCancel.0 == "app:/tmp/picked/1-1.txt#0"
   expect tree missing "code-staged-hello.txt"
-  clock +8000
-  clock data
+  clock +2000
   expect sent codeUpload times == 2
   expect tree missing "code-staged-error-hello.txt"
   expect tree has "code-staged-numbers.txt"
@@ -2996,7 +2989,7 @@ test "taking off a file being read cancels it once and starts the next"
 test "a file that was taken off shows no toast"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/attachments" method POST with 201 {"data": {"id": "att-1", "name": "hello.txt", "mediaType": "text/plain", "kind": "text", "sizeBytes": 17, "createdAt": "2026-12-16T00:00:00Z"}} after 8000
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/attachments" method POST with 201 {"data": {"id": "att-1", "name": "hello.txt", "mediaType": "text/plain", "kind": "text", "sizeBytes": 17, "createdAt": "2026-12-16T00:00:00Z"}} after 1500
   answer source codeScanProgress with {"id": "", "running": false, "page": 0, "total": 0}
   answer source codeCancel with {"ok": true}
   at "/code/new"
@@ -3006,10 +2999,8 @@ test "a file that was taken off shows no toast"
   tap "code-attach-file"
   pick "code-attach-file-input" "fixtures/numbers.txt"
   clock +1000
-  clock data
   tap "code-unstage-numbers.txt"
-  clock +8000
-  clock data
+  clock +1000
   expect tree missing "toast"
   expect tree missing "code-staged"
 
@@ -3502,13 +3493,11 @@ test "taking off the file being read leaves its copy until the reading ends"
   tap "code-attach-file"
   pick "code-attach-file-input" "fixtures/hello.txt"
   clock +1000
-  clock data
   tap "composer-attach"
   clock +1000
   tap "code-attach-file"
   pick "code-attach-file-input" "fixtures/numbers.txt"
   clock +1000
-  clock data
   tap "code-unstage-hello.txt"
   expect sent codeCancel times == 1
   expect sent codeDropFile times == 0

@@ -127,6 +127,7 @@ test "a field-name vault title is a bold title and a use-confirm question stays 
   expect text "vault-title-u5" == "사⁠람⁠인⁠에⁠서 저⁠장⁠한 정⁠보⁠를 써⁠도 될⁠까⁠요⁠?"
 
 test "a secret use card asks for the device check before it approves" on ios
+  locale "ko-KR"
   at "/bots/b1"
   clock data
   prefer permission.local-auth granted

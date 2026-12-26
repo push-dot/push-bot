@@ -29,7 +29,8 @@ fn recruiting_app_chips_stay_hidden_until_the_server_flag_exists() {
     assert_eq!(quick_starts_for("ko", "company").iter().map(|q| q.key).collect::<Vec<_>>(), ["exp"]);
     assert_eq!(
         HIDDEN_UNTIL_RECRUITING_APP,
-        ["match", "gap", "fit", "boost", "deadline", "status", "calendar", "hub", "reply", "coffee"]
+        ["match", "gap", "fit", "boost", "deadline", "status", "calendar", "hub", "reply", "coffee"],
+        "a chip comes back: bring back its screen test in chat.test.contract too (all seven are at 385c6a27)"
     );
 }
 
