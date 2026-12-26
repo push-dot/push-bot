@@ -118,8 +118,6 @@ jobs:
           files=$(sh scripts/web-test-parts.sh ${{ matrix.part }} ${{ strategy.job-total }})
           bun run xtask exact test web $files 2>&1 | tee test-web-${{ matrix.part }}.log
         shell: bash
-      - if: matrix.part == 2
-        run: find "$HOME"/.cache/push-bot/exact/*/target target -newer package.json \( -name '*.rlib' -o -name '*.wasm' -o -name contract -o -name exact-web-js \) -printf '%TT %p\n' | sort
       - if: matrix.part == 1 && steps.deps.outputs.cache-hit != 'true'
         uses: actions/cache/save@1bd1e32a3bdc45362d1e726936510720a7c30a57 # v4.2.0
         with:
