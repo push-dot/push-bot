@@ -25,6 +25,7 @@ component TermsStep
     gate: bool
     leave: action
     done: action
+    accessPending: bool
   state viewing = ""
   state age14 = false
   state service = false
@@ -35,6 +36,12 @@ component TermsStep
   resource legal = legalDocuments(language) as shape LegalDocuments else empty() transient
   resource bundled = termsDocument("termsOfService", some(agreedVersion)) as shape TermsText transient
   mutation agreed as shape AgreeReply then afterAgree
+  state following = false
+  task follow when following and not early
+    every(1, noteFollow)
+  action noteFollow
+    if not accessPending and not pending(agreed)
+      following = false
   derive requiredOk = age14 and service and privacy
   derive allOk = requiredOk and (early or marketing)
   derive legalOk = current(legal) and not failed(legal)
@@ -86,8 +93,10 @@ component TermsStep
     else
       openURL(url)
   action agree
-    if requiredOk and legalOk and not pending(agreed)
+    if requiredOk and legalOk and not pending(agreed) and (early or not following)
       termsError = ""
+      if not early
+        following = true
       if early
         send agreed = agreeTermsEarly(legal.version, termsRetried)
       else
@@ -99,6 +108,7 @@ component TermsStep
           termsError = ""
           done()
         else if r.retry
+          following = false
           termsRetried = true
           termsError = ""
           age14 = false
@@ -107,8 +117,10 @@ component TermsStep
           marketing = false
           refresh legal
         else
+          following = false
           termsError = r.message
       case none
+        following = false
         termsError = ""
   view
     column flex=1 min-height=0 display="flex" flex-direction="column"
@@ -188,11 +200,11 @@ component TermsStep
             if termsError != ""
               text keepWords(termsError) class=c1 color="push.red" role="alert" testId="terms-error"
           column flex-shrink=0 margin-top=(early ? "0" : "auto") padding=(early ? "14px 16px calc(var(--exact-safe-area-inset-bottom) + 16px)" : "14px 16px 6px")
-            button press=agree disabled=(not requiredOk or not legalOk or pending(agreed)) appearance="none" display="flex" align-items="center" justify-content="center" min-height=56 border-radius=28 background-color="push.ac" opacity=(requiredOk and legalOk and not pending(agreed) ? 1 : 0.45) testId="terms-start"
+            button press=agree disabled=(not requiredOk or not legalOk or pending(agreed) or (following and not early)) appearance="none" display="flex" align-items="center" justify-content="center" min-height=56 border-radius=28 background-color="push.ac" opacity=(requiredOk and legalOk and not pending(agreed) and (early or not following) ? 1 : 0.45) testId="terms-start"
               row align-items="center" justify-content="center" gap=8
-                if pending(agreed)
+                if pending(agreed) or (following and not early)
                   progress width=20 height=20 color="push.onFill" aria-label=t("auth.otp.sending") testId="terms-start-progress"
-                text keepWords((pending(agreed) ? t("common.sending") : (early ? t("my.termsUpdate") : t("auth.terms.agree")))) overflow-wrap="break-word" class=button color="push.onFill"
+                text keepWords(((pending(agreed) or (following and not early)) ? t("common.sending") : (early ? t("my.termsUpdate") : t("auth.terms.agree")))) overflow-wrap="break-word" class=button color="push.onFill"
             if early and showPrevious
               text keepWords(t("terms.update.refusal", date=legal.dateText)) class=c1 color="push.t2" user-select="text" overflow-wrap="break-word" margin="12px 8px 0" testId="terms-refusal"
 
