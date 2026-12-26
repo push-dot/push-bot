@@ -37,7 +37,9 @@ pub(super) fn remember(app: &App, store: &mut Store, access: &Access) {
     let Some(record) = fits(app, store, &access.terms_version).map(|record| record.to_string()) else {
         return;
     };
-    if kept(store, ADMITTED_SECRET).as_deref() != Some(record.as_str()) {
+    let held = kept(store, ADMITTED_SECRET);
+    let at_launch = app.auth.sessions.sign_in() == 0;
+    if held.is_none() || (at_launch && held.as_deref() != Some(record.as_str())) {
         let _ = store.set(ADMITTED_SECRET, &record);
     }
 }
