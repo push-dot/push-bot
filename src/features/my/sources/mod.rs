@@ -9,6 +9,7 @@ mod google;
 mod memory;
 mod notion;
 mod overlay;
+mod profile;
 mod profile_write;
 mod usage_csv;
 
@@ -17,16 +18,15 @@ pub use google::GoogleReconnect;
 pub use notion::{NotionConnect, CALLBACK as NOTION_CALLBACK};
 pub use overlay::overlay;
 
-use self::profile_write::ProfileWrite;
 use self::usage_csv::UsageCsvFlow;
 use super::api::{
     careers, delete_drive, delete_drive_file, delete_google, delete_me, delete_notion, delete_notion_page, get_bot_access, get_consents, get_contact,
     get_drive_integration, get_google_integration, get_invites, get_me, get_memories, get_notion_integration, get_notion_search, get_phone, get_profile,
-    get_settings, google_integration, has_avatar, on, patch_profile, patch_settings, post_drive_import, post_invite, post_notion_import, post_phone_send,
-    post_phone_verify, profile_applications, profile_documents, profile_list_gather, put_ai_transfer_agree, put_ai_transfer_off, put_consents,
-    put_terms_consent, read_all, skills_counted, sync_google, tenure, usage_summary, usage_summary_next, usage_summary_response, user_id,
+    get_settings, google_integration, on, patch_settings, post_drive_import, post_invite, post_notion_import, post_phone_send, post_phone_verify,
+    put_ai_transfer_agree, put_ai_transfer_off, put_consents, put_terms_consent, sync_google, tenure, usage_summary, usage_summary_next,
+    usage_summary_response,
 };
-use crate::app::diagnostics::{failure_code, note_dropped, note_sign_in, DropLog, SignInLog, StepKind, Tracked, ValuePark};
+use crate::app::diagnostics::{failure_code, note_dropped, note_sign_in, SignInLog};
 use crate::app::flow::{data_of, Flow, Got, Need, Next, Reply};
 use crate::app::runtime::Start;
 use crate::app::seq::Then;
@@ -37,12 +37,10 @@ use crate::features::auth::{apple_authorization_code, apple_request, AppleCode};
 use crate::features::auth::{status_of, BotAccessStatus};
 use crate::features::auth::{AccountDeleted, SignOut};
 use crate::features::billing::{billing as billing_of, get_billing};
-use crate::features::materials::avatar_src;
 use crate::features::my::{
-    aggregate_models, career_period_in, careers_changed, careers_from_drafts, careers_write, consent_version_is_current, count_text_in, credits_text_in,
-    current_role, google_connection_state, google_synced_text_in, has_usage, invites_left_text_in, parse_tenure, reply_for_in, skills_changed, skills_write,
-    tenure_text_in, to_career_draft, to_e164, usage_bucket_label, usage_line_text_in, usage_percent, usage_range, usage_tokens_text, CareerDraft,
-    GoogleLinkState, Tenure, UsagePeriod, ACCESS_MODES, AI_TRANSFER_OFF_TIMEOUT_MS, DEFAULT_ACCESS_MODE, INVITE_LIMIT, TONES,
+    aggregate_models, consent_version_is_current, count_text_in, credits_text_in, current_role, google_connection_state, google_synced_text_in, has_usage,
+    invites_left_text_in, reply_for_in, tenure_text_in, to_e164, usage_bucket_label, usage_line_text_in, usage_percent, usage_range, usage_tokens_text,
+    GoogleLinkState, UsagePeriod, ACCESS_MODES, AI_TRANSFER_OFF_TIMEOUT_MS, DEFAULT_ACCESS_MODE, INVITE_LIMIT, TONES,
 };
 use crate::features::my::{
     business_lines, marketing_opt_in_notice_in, marketing_result_in, paid_lines, phone_text, support_body_in, support_mail_in, SupportContext, LANGS,
@@ -285,324 +283,6 @@ fn home(app: &App, store: &Store, got: Vec<Fetched>) -> Result<Value, ApiFailure
     .to_value())
 }
 
-fn profile_value(app: &mut App, got: Fetched) -> Result<Value, ApiFailure> {
-    let p = got?.unwrap_or_default();
-    let id = user_id(&p);
-    if !id.is_empty() {
-        app.user_id = id;
-    }
-    let name = json_text(&p, "displayName");
-    let careers = careers(&p);
-    let (skills, dropped) = skills_counted(&p);
-    if dropped > 0 {
-        note_dropped(app, "my", dropped);
-    }
-    let tenure = tenure(&p);
-    Ok(shapes::MyProfile {
-        loaded: true,
-        initial: initial_of(&name),
-        name,
-        avatar: avatar_src(opt_text(&p, "avatarUrl").as_deref(), &format!("{}/", app.auth.base)),
-        photo: has_avatar(&p),
-        headline: json_text(&p, "headline"),
-        tenure: tenure_text_in(&app.language, tenure),
-        tenure_years: tenure.map(|t| crate::shared::utils::number::json_number(t).to_string()).unwrap_or_default(),
-        intro: json_text(&p, "intro"),
-        skills_text: skills.join(", "),
-        skills,
-        careers: careers
-            .iter()
-            .map(|c| shapes::MyCareer {
-                role: c.role.clone(),
-                company: c.company.clone(),
-                period: career_period_in(&app.language, c.started_on.as_deref(), c.ended_on.as_deref()),
-            })
-            .collect(),
-        career_drafts: careers
-            .iter()
-            .enumerate()
-            .map(|(i, c)| {
-                let d = to_career_draft(c, i);
-                shapes::MyCareerDraft {
-                    key: d.key,
-                    company: d.company,
-                    role: d.role,
-                    start: d.start,
-                    end: d.end,
-                    current: d.current,
-                    description: d.description,
-                }
-            })
-            .collect(),
-    }
-    .to_value())
-}
-
-fn base_card(language: &str, profile: &Json) -> Option<shapes::MyProfileCard> {
-    let name = json_text(profile, "displayName");
-    if name.is_empty() {
-        return None;
-    }
-    let jobs = careers(profile);
-    Some(shapes::MyProfileCard {
-        id: "base".into(),
-        initial: initial_of(&name),
-        name,
-        role: current_role(&json_text(profile, "headline"), &jobs),
-        detail: tenure(profile).map(|y| tenure_text_in(language, Some(y))).unwrap_or_default(),
-        kind: "base".into(),
-    })
-}
-
-fn document_items(materials: &Json) -> Vec<&Json> {
-    materials
-        .get("sections")
-        .and_then(Json::as_array)
-        .into_iter()
-        .flatten()
-        .filter_map(|section| section.get("items").and_then(Json::as_array))
-        .flatten()
-        .filter(|item| item.get("kind").and_then(Json::as_str) == Some("document"))
-        .collect()
-}
-
-fn application_ids(v: &Json) -> Vec<String> {
-    let mut ids = Vec::new();
-    let push = |ids: &mut Vec<String>, id: &str| {
-        let id = id.trim();
-        if !id.is_empty() && !ids.iter().any(|have| have == id) {
-            ids.push(id.to_string());
-        }
-    };
-    if let Some(id) = v.get("applicationId").and_then(Json::as_str) {
-        push(&mut ids, id);
-    }
-    if let Some(list) = v.get("applicationIds").and_then(Json::as_array) {
-        for id in list.iter().filter_map(Json::as_str) {
-            push(&mut ids, id);
-        }
-    }
-    ids
-}
-
-fn target_label(application: &Json) -> Option<String> {
-    let company = json_text(application, "company");
-    let title = json_text(application, "title");
-    let company = company.trim();
-    let title = title.trim();
-    match (company.is_empty(), title.is_empty()) {
-        (true, true) => None,
-        (false, true) => Some(company.to_string()),
-        (true, false) => Some(title.to_string()),
-        (false, false) => Some(format!("{company} · {title}")),
-    }
-}
-
-fn target_line(language: &str, item: &Json, head: Option<&Json>, applications: &[Json]) -> String {
-    let mut ids = application_ids(item);
-    if let Some(head) = head {
-        for id in application_ids(head) {
-            if !ids.iter().any(|have| have == &id) {
-                ids.push(id);
-            }
-        }
-    }
-    let mut labels = Vec::new();
-    for id in ids {
-        let Some(application) = applications.iter().find(|row| json_text(row, "id") == id) else {
-            continue;
-        };
-        let Some(label) = target_label(application) else { continue };
-        if !labels.iter().any(|have| have == &label) {
-            labels.push(label);
-        }
-    }
-    match labels.as_slice() {
-        [] => catalog_text(language, "applications.noTarget", &[]),
-        [one] => one.clone(),
-        [first, rest @ ..] => {
-            let count = rest.len().to_string();
-            catalog_text(language, "applications.otherPlaces", &[("first", first), ("count", &count)])
-        }
-    }
-}
-
-fn shown_documents(materials: &Json) -> Vec<&Json> {
-    document_items(materials)
-        .into_iter()
-        .filter(|item| !json_text(item, "id").is_empty() && !json_text(item, "title").is_empty())
-        .collect()
-}
-
-fn document_cards(language: &str, materials: &Json, heads: &[Fetched], applications: &[Json]) -> Vec<shapes::MyProfileCard> {
-    shown_documents(materials)
-        .into_iter()
-        .enumerate()
-        .filter_map(|(i, item)| {
-            let id = json_text(item, "id");
-            let name = json_text(item, "title");
-            if id.is_empty() || name.is_empty() {
-                return None;
-            }
-            let head = heads.get(i).and_then(|row| row.as_ref().ok()).and_then(|body| body.as_ref());
-            Some(shapes::MyProfileCard {
-                id,
-                initial: initial_of(&name),
-                name,
-                role: target_line(language, item, head, applications),
-                detail: String::new(),
-                kind: "document".into(),
-            })
-        })
-        .collect()
-}
-
-fn unavailable() -> ApiFailure {
-    ApiFailure {
-        kind: ErrorKind::Server,
-        status: 503,
-        code: "UNAVAILABLE".into(),
-        message: "down".into(),
-        user_message: None,
-        details: None,
-    }
-}
-
-fn profiles_value(language: &str, profile: Fetched, materials: Option<&Json>, heads: &[Fetched], applications: &[Json]) -> Result<Value, ApiFailure> {
-    let profile = match profile {
-        Ok(Some(profile)) => profile,
-        Ok(None) => return Err(unavailable()),
-        Err(failure) => return Err(failure),
-    };
-    let mut items = Vec::new();
-    if let Some(card) = base_card(language, &profile) {
-        items.push(card);
-    }
-    if let Some(materials) = materials {
-        items.extend(document_cards(language, materials, heads, applications));
-    }
-    Ok(shapes::MyProfileList { items }.to_value())
-}
-
-fn applications_of(fetched: &Fetched) -> Vec<Json> {
-    fetched
-        .as_ref()
-        .ok()
-        .and_then(|body| body.as_ref())
-        .and_then(Json::as_array)
-        .cloned()
-        .unwrap_or_default()
-}
-
-fn missing_application_ids(items: &[&Json], heads: &[Fetched], applications: &[Json]) -> Vec<String> {
-    let mut ids = Vec::new();
-    for (i, item) in items.iter().enumerate() {
-        for id in application_ids(item) {
-            if !ids.iter().any(|have| have == &id) {
-                ids.push(id);
-            }
-        }
-        let Some(head) = heads.get(i).and_then(|row| row.as_ref().ok()).and_then(|body| body.as_ref()) else {
-            continue;
-        };
-        for id in application_ids(head) {
-            if !ids.iter().any(|have| have == &id) {
-                ids.push(id);
-            }
-        }
-    }
-    ids.retain(|id| !applications.iter().any(|row| json_text(row, "id") == *id));
-    ids
-}
-
-enum ProfilePhase {
-    Open,
-    Listed,
-    Heads {
-        profile: Fetched,
-        materials: Json,
-        applications: Vec<Json>,
-    },
-    Extra {
-        profile: Fetched,
-        materials: Json,
-        heads: Vec<Fetched>,
-        applications: Vec<Json>,
-    },
-}
-
-struct ProfileList {
-    phase: ProfilePhase,
-}
-
-impl ProfileList {
-    fn new() -> ProfileList {
-        ProfileList { phase: ProfilePhase::Open }
-    }
-}
-
-impl Flow for ProfileList {
-    fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
-        match std::mem::replace(&mut self.phase, ProfilePhase::Open) {
-            ProfilePhase::Open => {
-                self.phase = ProfilePhase::Listed;
-                profile_list_gather()
-            }
-            ProfilePhase::Listed => {
-                let mut rows = read_all(got);
-                let applications = rows.get(2).map(applications_of).unwrap_or_default();
-                let materials = rows.get_mut(1).and_then(|row| row.as_mut().ok()).and_then(Option::take);
-                let profile = rows.into_iter().next().unwrap_or(Err(unavailable()));
-                if profile.is_err() {
-                    return Next::Done(Reply::Answer(profiles_value(&app.language, profile, None, &[], &[])));
-                }
-                let Some(materials) = materials else {
-                    return Next::Done(Reply::Answer(profiles_value(&app.language, profile, None, &[], &applications)));
-                };
-                let ids: Vec<String> = shown_documents(&materials).iter().map(|item| json_text(item, "id")).collect();
-                if ids.is_empty() {
-                    return Next::Done(Reply::Answer(profiles_value(&app.language, profile, Some(&materials), &[], &applications)));
-                }
-                self.phase = ProfilePhase::Heads {
-                    profile,
-                    materials,
-                    applications,
-                };
-                profile_documents(&ids)
-            }
-            ProfilePhase::Heads {
-                profile,
-                materials,
-                applications,
-            } => {
-                let heads = read_all(got);
-                let missing = missing_application_ids(&shown_documents(&materials), &heads, &applications);
-                if missing.is_empty() {
-                    return Next::Done(Reply::Answer(profiles_value(&app.language, profile, Some(&materials), &heads, &applications)));
-                }
-                self.phase = ProfilePhase::Extra {
-                    profile,
-                    materials,
-                    heads,
-                    applications,
-                };
-                profile_applications(&missing)
-            }
-            ProfilePhase::Extra {
-                profile,
-                materials,
-                heads,
-                mut applications,
-            } => {
-                for row in read_all(got).into_iter().flatten().flatten() {
-                    applications.push(row);
-                }
-                Next::Done(Reply::Answer(profiles_value(&app.language, profile, Some(&materials), &heads, &applications)))
-            }
-        }
-    }
-}
-
 fn settings_value(app: &mut App, got: Vec<Fetched>, diagnostics: &str) -> Result<Value, ApiFailure> {
     let mut got = got.into_iter();
     let s = match got.next().unwrap_or(Ok(None)) {
@@ -795,19 +475,6 @@ impl Flow for Settings {
             steps.cancel(app);
         }
     }
-}
-
-fn draft_of(value: &Value) -> Option<CareerDraft> {
-    let d = shapes::MyCareerDraft::from_value(value)?;
-    Some(CareerDraft {
-        key: d.key,
-        company: d.company,
-        role: d.role,
-        start: d.start,
-        end: d.end,
-        current: d.current,
-        description: d.description,
-    })
 }
 
 struct Phone {
@@ -1068,6 +735,9 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
     if let Some(started) = memory::start(app, store, source, args) {
         return Some(started);
     }
+    if let Some(started) = profile::start(app, store, source, args) {
+        return Some(started);
+    }
     match source {
         "meHome" => flow(
             Steps::new(vec![get_profile(), get_billing(), get_settings(), get_memories()], |app, store, _, got| {
@@ -1076,59 +746,6 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
             .parallel(),
         ),
         "meSetTalk" => flow(write(app.language.clone(), patch_settings(json!({ text(args, 0): text(args, 1) })), None)),
-        "meProfile" => flow(DropLog::new(Tracked::<_, ValuePark>::new(
-            Steps::new(vec![get_profile()], |app, _, _, mut got| profile_value(app, got.remove(0))),
-            StepKind::Me,
-        ))),
-        "meProfiles" => flow(ProfileList::new()),
-        "meSaveProfile" => match text(args, 0).as_str() {
-            "basic" => {
-                let tenure = parse_tenure(&text(args, 3));
-                let mut body = serde_json::Map::new();
-                for (key, now, was) in [("displayName", 1, 6), ("headline", 2, 7)] {
-                    if text(args, now).trim() != text(args, was).trim() {
-                        body.insert(key.into(), json!(text(args, now)));
-                    }
-                }
-                if tenure != parse_tenure(&text(args, 8)) {
-                    let years = match tenure {
-                        Tenure::Invalid => return now_value(reply_value_in(app, Some(&invalid("TENURE_INVALID")), "my.reply.later", "my.reply.later")),
-                        Tenure::Years(y) => json!(y),
-                        Tenure::Clear => Json::Null,
-                    };
-                    body.insert("tenureYears".into(), years);
-                }
-                if body.is_empty() {
-                    return now_value(ok());
-                }
-                flow(write(app.language.clone(), patch_profile(Json::Object(body)), None))
-            }
-            "intro" if text(args, 4) == text(args, 9) => now_value(ok()),
-            "intro" => flow(write(app.language.clone(), patch_profile(json!({ "intro": text(args, 4) })), None)),
-            _ => {
-                let (mine, base) = (text(args, 5), text(args, 10));
-                if !skills_changed(&base, &mine) {
-                    return now_value(ok());
-                }
-                flow(ProfileWrite::new(move |read| skills_write(read, &base, &mine)))
-            }
-        },
-        "meSaveCareers" => {
-            let drafts = |i: usize| -> Vec<CareerDraft> {
-                match args.get(i) {
-                    Some(Value::List(items)) => items.iter().filter_map(draft_of).collect(),
-                    _ => vec![],
-                }
-            };
-            let (mine, base) = (drafts(0), drafts(1));
-            if !careers_changed(&base, &mine) {
-                return now_value(ok());
-            }
-            if careers_from_drafts(&mine).is_none() {
-                return now_value(reply_value_in(app, Some(&invalid("CAREER_INVALID")), "my.reply.later", "my.reply.later"));
-            }
-            flow(ProfileWrite::new(move |read| careers_write(read, &base, &mine)))
-        }
         "meInvites" => flow(Invites {
             step: 0,
             admitted: false,
@@ -1479,137 +1096,6 @@ pub fn shape(reply: Reply) -> Result<Value, DataError> {
 }
 
 #[cfg(test)]
-mod profile_list_tests {
-    use super::{profiles_value, ProfileList};
-    use crate::app::flow::Reply;
-    use crate::app::kit::{json as reply, world};
-    use crate::shapes::ContractValue;
-    use serde_json::json;
-
-    fn ok(body: serde_json::Value) -> super::Fetched {
-        Ok(Some(body))
-    }
-
-    fn profile() -> serde_json::Value {
-        json!({
-            "displayName": "김푸시",
-            "headline": "백엔드 개발자",
-            "tenureYears": 3,
-            "careers": [{"company": "푸시", "role": "개발자", "startedOn": "2020-03-01", "endedOn": null}]
-        })
-    }
-
-    fn materials() -> serde_json::Value {
-        json!({
-            "sections": [{
-                "section": "doc",
-                "items": [
-                    {"kind": "document", "id": "doc-resume", "title": "이력서 v3"},
-                    {"kind": "file", "id": "file-1", "title": "포트폴리오.pdf"},
-                    {"kind": "document", "id": "doc-intro", "title": "경력 소개"},
-                    {"kind": "document", "id": "doc-plain", "title": "기본 이력서"}
-                ]
-            }]
-        })
-    }
-
-    fn applications() -> Vec<serde_json::Value> {
-        vec![
-            json!({ "id": "app-toss", "company": "토스", "title": "서버 개발자" }),
-            json!({ "id": "app-carrot", "company": "당근", "title": "백엔드 엔지니어" }),
-            json!({ "id": "app-musinsa", "company": "무신사", "title": "플랫폼 개발자" }),
-        ]
-    }
-
-    fn heads() -> Vec<super::Fetched> {
-        vec![
-            ok(json!({ "id": "doc-resume", "applicationId": "app-toss" })),
-            ok(json!({ "id": "doc-intro", "applicationId": "app-carrot", "applicationIds": ["app-musinsa"] })),
-            ok(json!({ "id": "doc-plain", "applicationId": null })),
-        ]
-    }
-
-    fn cards(value: exact_runner::Value) -> crate::shapes::MyProfileList {
-        crate::shapes::MyProfileList::from_value(&value).expect("list")
-    }
-
-    #[test]
-    fn a_document_card_names_the_application_it_was_made_for() {
-        let value = profiles_value("ko", ok(profile()), Some(&materials()), &heads(), &applications()).expect("cards");
-        let list = cards(value);
-        let roles: Vec<&str> = list.items.iter().map(|card| card.role.as_str()).collect();
-        assert_eq!(roles, ["개발자", "토스 · 서버 개발자", "당근 · 백엔드 엔지니어 외 1곳", "지원한 곳이 없어요"]);
-        assert_eq!(list.items[0].detail, "3년차");
-        let mut unsaved = profile();
-        unsaved.as_object_mut().expect("profile").remove("tenureYears");
-        let bare = cards(profiles_value("ko", ok(unsaved), Some(&materials()), &heads(), &applications()).expect("cards"));
-        assert_eq!(bare.items[0].detail, "");
-        assert_eq!(
-            list.items.iter().map(|card| card.id.as_str()).collect::<Vec<_>>(),
-            ["base", "doc-resume", "doc-intro", "doc-plain"]
-        );
-    }
-
-    #[test]
-    fn a_company_or_a_title_alone_is_still_the_target_and_a_blank_application_is_not() {
-        let materials = json!({
-            "sections": [{ "section": "doc", "items": [
-                {"kind": "document", "id": "doc-co", "title": "회사만"},
-                {"kind": "document", "id": "doc-job", "title": "공고만"},
-                {"kind": "document", "id": "doc-blank", "title": "빈 지원"}
-            ]}]
-        });
-        let heads = vec![
-            ok(json!({ "applicationId": "a1" })),
-            ok(json!({ "applicationId": "a2" })),
-            ok(json!({ "applicationId": "a3" })),
-        ];
-        let applications = vec![
-            json!({ "id": "a1", "company": "토스", "title": "" }),
-            json!({ "id": "a2", "company": "", "title": "서버 개발자" }),
-            json!({ "id": "a3", "company": "  ", "title": "" }),
-        ];
-        let list = cards(profiles_value("ko", ok(profile()), Some(&materials), &heads, &applications).expect("cards"));
-        let roles: Vec<&str> = list.items.iter().skip(1).map(|card| card.role.as_str()).collect();
-        assert_eq!(roles, ["토스", "서버 개발자", "지원한 곳이 없어요"]);
-    }
-
-    #[test]
-    fn a_materials_failure_still_keeps_the_base_profile() {
-        let value = profiles_value("ko", ok(profile()), None, &[], &[]).expect("base card");
-        let list = cards(value);
-        assert_eq!(list.items.len(), 1);
-        assert_eq!(list.items[0].id, "base");
-    }
-
-    #[test]
-    fn the_list_reads_each_document_and_any_application_missing_from_the_first_page() {
-        let mut w = world(|_, path, _| {
-            let body = match path.split('?').next().unwrap_or(path) {
-                "/me/profile" => profile(),
-                "/materials" => materials(),
-                "/applications" => json!([{ "id": "app-toss", "company": "토스", "title": "서버 개발자" }]),
-                "/documents/doc-resume" => json!({ "id": "doc-resume", "title": "이력서 v3", "applicationId": "app-toss" }),
-                "/documents/doc-intro" => json!({ "id": "doc-intro", "applicationId": "app-carrot" }),
-                "/documents/doc-plain" => json!({ "id": "doc-plain", "applicationId": null }),
-                "/applications/app-carrot" => json!({ "id": "app-carrot", "company": "당근", "title": "백엔드 엔지니어" }),
-                _ => json!(null),
-            };
-            reply(200, json!({ "data": body }))
-        });
-        let Reply::Answer(Ok(value)) = w.run(ProfileList::new()) else {
-            panic!("answer")
-        };
-        let list = cards(value);
-        assert_eq!(list.items[1].role, "토스 · 서버 개발자");
-        assert_eq!(list.items[2].role, "당근 · 백엔드 엔지니어");
-        assert_eq!(list.items[3].role, "지원한 곳이 없어요");
-        let paths = w.paths();
-        assert!(paths.iter().any(|path| path.contains("/documents/doc-resume")));
-        assert!(paths.iter().any(|path| path.contains("/applications/app-carrot")));
-        assert!(!paths.iter().any(|path| path.contains("/applications/app-toss")));
-    }
-}
-
-#[cfg(test)]
 mod delete_tests;
+#[cfg(test)]
+mod profile_list_tests;
