@@ -1,5 +1,4 @@
 use super::{parse_drops, parse_runs, parse_sends, MAX_CODE, MAX_RUNS};
-use crate::app::flow::Flow;
 use crate::shared::api::errors::{is_aborted, ApiFailure, ErrorKind};
 use serde_json::Value as Json;
 

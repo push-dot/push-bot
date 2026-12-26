@@ -2,9 +2,11 @@ use exact_runner::{Outcome, Response};
 use serde_json::{json, Value};
 
 use super::*;
+use crate::app::flow::Reply;
 use crate::app::runtime::Start;
 use crate::app::world::{signed_in, World, BASE, NOW};
 use crate::shapes::ContractValue;
+use crate::shared::api::errors::{ApiFailure, ErrorKind};
 use crate::shared::testing::{offline, reply};
 use crate::shared::utils::constants::LEGAL_VERSION;
 

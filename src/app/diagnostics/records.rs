@@ -1,5 +1,4 @@
 use super::{valid_code, MAX_STEPS, SCREEN_NAMES, STEP_NAMES};
-use crate::app::flow::Flow;
 use crate::features::chat::SendDiag;
 use serde_json::{json, Value as Json};
 
