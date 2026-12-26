@@ -101,9 +101,9 @@ jobs:
             target/web/build
             target/wasm32-unknown-unknown/web/build
             target/exact-filesystem-tool
-          key: deps-web-${{ runner.os }}-${{ hashFiles('exact.mjs', 'Cargo.lock', '.xtask/Cargo.lock', 'rust-toolchain.toml') }}
+          key: deps-web-${{ runner.os }}-${{ hashFiles('exact.mjs', 'Cargo.lock', '.xtask/Cargo.lock') }}
       - run: bun run setup --frozen-lockfile
-      # One part saves, so five runners do not write the same key.
+      # One part saves, so the runners do not write the same key.
       - if: matrix.part == 1 && steps.cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@1bd1e32a3bdc45362d1e726936510720a7c30a57 # v4.2.0
         with:
@@ -126,7 +126,7 @@ jobs:
             target/web/build
             target/wasm32-unknown-unknown/web/build
             target/exact-filesystem-tool
-          key: deps-web-${{ runner.os }}-${{ hashFiles('exact.mjs', 'Cargo.lock', '.xtask/Cargo.lock', 'rust-toolchain.toml') }}
+          key: ${{ steps.deps.outputs.cache-primary-key }}
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
