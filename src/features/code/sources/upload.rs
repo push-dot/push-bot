@@ -443,6 +443,7 @@ impl Upload {
                     let name = body.get("name").and_then(serde_json::Value::as_str).unwrap_or(self.name.as_str()).to_string();
                     let kind = body.get("kind").and_then(serde_json::Value::as_str).unwrap_or_default().to_string();
                     let size = body.get("sizeBytes").and_then(serde_json::Value::as_f64).unwrap_or(self.size);
+                    self.announce_painted(app, &body);
                     let done = self.shape_value(true, id, name, kind, size, String::new(), String::new());
                     let reply = Reply::Answer(Ok(done.clone().to_value()));
                     self.cleanup_with(reply, done)

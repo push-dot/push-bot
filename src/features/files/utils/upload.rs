@@ -59,6 +59,9 @@ pub fn upload_failure_kind(f: &ApiFailure) -> UploadFailure {
 }
 
 pub fn unreadable_sentence(f: &ApiFailure) -> Option<String> {
+    if matches!(f.code.as_str(), "PICTURE_HOLDS_NUMBER" | "PICTURE_NOT_READABLE" | "PICTURE_UPLOADS_OFF") {
+        return Some(f.message.clone()).filter(|message| !message.is_empty());
+    }
     let reason = f.details.as_ref().and_then(|d| d.get("reason")).and_then(Json::as_str)?;
     let known = matches!(reason, "SCANNED_PAGE" | "LOCKED_OR_DAMAGED" | "TOO_LONG");
     (known && f.code == UNREADABLE_SOURCE && !f.message.is_empty()).then(|| f.message.clone())

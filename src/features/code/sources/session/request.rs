@@ -126,6 +126,7 @@ pub(super) fn attachment_shape_in(language: &str, attachment: &AttachmentWire) -
         format: attachment.kind.to_ascii_lowercase(),
         size: size_label(attachment.size_bytes),
         notice: match attachment.original_removed_reason.as_deref() {
+            Some(reason) if attachment.kind == "image" => kinds_text(language, "code.upload.photoMasked", &[reason]),
             Some(reason) => kinds_text(language, "upload.originalRemoved", &[reason]),
             None => String::new(),
         },
