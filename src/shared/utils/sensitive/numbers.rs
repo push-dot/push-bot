@@ -1,4 +1,5 @@
 use super::fold::Ch;
+use super::stays;
 use super::words::Before;
 use super::Kind;
 use crate::shared::utils::time::Zone;
@@ -81,6 +82,13 @@ pub fn scan(chars: &[Ch], now_ms: f64, hide: &mut [bool], found: &mut Vec<Kind>)
             last += 1;
             size += all[last].end - all[last].start;
         }
+        let stays = (from..=last)
+            .rev()
+            .find(|&to| !tied(chars, &all, from, to) && stays::dates_or_phone(&chars[all[from].start..all[to].end]));
+        if let Some(to) = stays {
+            from = to + 1;
+            continue;
+        }
         let hit = (from..=last).rev().find_map(|to| {
             let slice = Slice {
                 chars,
@@ -116,7 +124,14 @@ fn kind_of(slice: &Slice, now_ms: f64) -> Option<Hit> {
     if resident && before.has(&["주민", "외국인", "resident", "rrn"]) {
         return hit(Kind::Resident, 7, 0);
     }
-    if (10..=16).contains(&len) && account_words(slice.chars, start, end, &before, slice.hyphenated()) && !phone(&digits) && !amount(slice.chars, end) {
+    let plus = start > 0 && slice.chars[start - 1].c == '+';
+    if (10..=16).contains(&len)
+        && !plus
+        && !stays::company_number(&slice.chars[start..end])
+        && account_words(slice.chars, start, end, &before, slice.hyphenated())
+        && !phone(&digits)
+        && !amount(slice.chars, end)
+    {
         return hit(Kind::Account, 0, 3);
     }
     if (10..=11).contains(&len) && before.has(&["건강보험"]) {

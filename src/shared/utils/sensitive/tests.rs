@@ -69,6 +69,13 @@ fn impossible_birthdays_are_kept_without_a_panic() {
 }
 
 #[test]
+fn an_area_code_after_the_country_code_is_a_phone_number() {
+    for input in ["Account +82 45 123 4567", "Account 82 45-123-4567", "account 82-505-123-4567"] {
+        assert_eq!(mask(input, now_ms()).text, input);
+    }
+}
+
+#[test]
 fn a_number_at_the_end_and_after_an_emoji_is_masked_without_a_panic() {
     let now = now_ms();
     for (input, expected) in [("주민번호 900101-1234567", "주민번호 900101-1******"), ("😀900101-1234567", "😀900101-1******")] {

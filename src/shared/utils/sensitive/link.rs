@@ -1,14 +1,16 @@
-use super::fold::{push, Ch};
+use super::fold::{folded, push, Ch};
 use super::{numbers, words, Kind};
 
 const BREAKS: &str = "/?=&#;";
+const ENDS: &str = "\"'<>()[]{}|`,";
 
 pub fn end_of(text: &str, at: usize) -> Option<usize> {
     let rest = &text[at..];
     if !rest.starts_with("https://") && !rest.starts_with("http://") {
         return None;
     }
-    Some(at + rest.find(char::is_whitespace).unwrap_or(rest.len()))
+    let ends = |c: char| c.is_whitespace() || folded(c).is_some_and(|c| ENDS.contains(c));
+    Some(at + rest.find(ends).unwrap_or(rest.len()))
 }
 
 fn named(name: &str) -> Option<&'static str> {

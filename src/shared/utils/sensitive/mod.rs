@@ -2,6 +2,7 @@ mod fold;
 mod link;
 mod numbers;
 mod pieces;
+mod stays;
 #[cfg(test)]
 mod tests;
 mod words;
