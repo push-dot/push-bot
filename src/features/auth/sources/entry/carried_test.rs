@@ -1,4 +1,7 @@
+use exact_runner::Response;
+
 use super::*;
+use crate::features::auth::{AppleSignIn, OAuthSignIn, Provider, APPLE_CONFIG_URL};
 
 fn verify_body(extra: Value) -> Outcome {
     let mut data = json!({ "accessToken": "A", "refreshToken": "R", "expiresIn": 900 });
@@ -171,4 +174,160 @@ fn a_terms_answer_joins_or_keeps_the_consent_and_an_invite_redeems_next() {
     let screen = read_access(&mut unknown);
     assert_eq!(unknown.paths(), ["PUT /me/consents/terms", "GET /me/consents", "GET /me/bot-access"]);
     assert_eq!(screen.unwrap().kind, crate::features::auth::AccessKind::Waiting);
+}
+
+fn server_rounds(world: &World) -> Vec<String> {
+    world
+        .paths()
+        .into_iter()
+        .filter(|path| !path.ends_with("exact-auth:") && !path.contains("/start?"))
+        .collect()
+}
+
+fn signed_in_ok(reply: Reply) {
+    let Reply::Answer(Ok(value)) = reply else {
+        panic!("expected a sign-in answer, got {reply:?}")
+    };
+    let parsed = crate::shared::testing::shape_json("SignInReply", &value);
+    assert_eq!(parsed["ok"], json!(true));
+}
+
+fn google_return(extra: Value, routes: Vec<(&'static str, Outcome)>) -> World {
+    let exchange = verify_body(extra);
+    let mut world = World::new(&[], move |r: &Request| {
+        let path = r.url.replace(BASE, "");
+        if path.contains("/start") {
+            return Some(reply(
+                200,
+                json!({ "data": { "authorizationUrl": "https://accounts.google.com/o/oauth2/v2/auth?client_id=g&state=s1", "state": "s1", "expiresAt": "x" } }),
+            ));
+        }
+        if r.is_auth() {
+            return Some(Outcome::Response(Response {
+                status: 200,
+                headers: vec![],
+                body: b"push://auth/callback?code=c1&state=s1".to_vec(),
+            }));
+        }
+        let key = format!("{} {}", r.method, path);
+        if key == "POST /auth/exchange" {
+            return Some(exchange.clone());
+        }
+        Some(
+            routes
+                .iter()
+                .find(|(name, _)| *name == key)
+                .map(|(_, outcome)| outcome.clone())
+                .unwrap_or_else(|| reply(404, json!({ "error": { "code": "NOT_FOUND", "message": "" } }))),
+        )
+    });
+    signed_in_ok(world.run(OAuthSignIn::new(Provider::Google)));
+    let posted = world.calls.iter().find(|call| call.path == "/auth/exchange").unwrap();
+    assert_eq!(posted.body["profilePublic"], json!(false));
+    world
+}
+
+fn apple_return(extra: Value) -> World {
+    let exchange = verify_body(extra);
+    let mut world = World::new(&[], move |r: &Request| {
+        let key = format!("{} {}", r.method, r.url.replace(BASE, ""));
+        Some(if key == "POST /auth/apple/native" {
+            exchange.clone()
+        } else {
+            reply(404, json!({ "error": { "code": "NOT_FOUND", "message": "" } }))
+        })
+    });
+    let credential = json!({
+        "type": "identity",
+        "id": "",
+        "configURL": APPLE_CONFIG_URL,
+        "isAutoSelected": false,
+        "token": { "authorization": { "id_token": "apple-jwt" } },
+        "handle": "h"
+    });
+    world.native = Box::new(move |_: &Request| {
+        Some(Outcome::Response(Response {
+            status: 200,
+            headers: vec![],
+            body: credential.to_string().into_bytes(),
+        }))
+    });
+    signed_in_ok(world.run(AppleSignIn::default()));
+    let posted = world.calls.iter().find(|call| call.path == "/auth/apple/native").unwrap();
+    assert_eq!(posted.body["profilePublic"], json!(false));
+    world
+}
+
+fn link(body: Value, routes: Vec<(&'static str, Outcome)>) -> World {
+    let mut routes = routes;
+    routes.insert(0, ("POST /me/contact/phone", reply(200, json!({ "data": body }))));
+    let mut world = World::new(&signed_in(), router(routes));
+    let linked = phone_of(world.run(LinkPhone {
+        phone: "+821012345678".into(),
+        code: "123456".into(),
+    }));
+    assert!(linked.ok);
+    assert_eq!(world.calls[0].body, json!({ "phone": "+821012345678", "code": "123456" }));
+    world
+}
+
+#[test]
+fn a_link_and_a_social_return_are_one_round_and_absent_fields_keep_today() {
+    let carried = json!({
+        "created": true,
+        "terms": { "version": "1.4", "termsValid": true, "age14At": "a", "serviceTermsAt": "b", "privacyAt": "c" },
+        "botAccess": { "status": "ADMITTED", "phoneVerified": true }
+    });
+    let mut linked = link(carried.clone(), vec![]);
+    assert_eq!(server_rounds(&linked), ["POST /me/contact/phone"]);
+    assert_eq!(read_access(&mut linked).unwrap().kind, crate::features::auth::AccessKind::Admitted);
+    assert_eq!(server_rounds(&linked), ["POST /me/contact/phone"]);
+
+    let mut google = google_return(carried.clone(), vec![]);
+    assert_eq!(server_rounds(&google), ["POST /auth/exchange"]);
+    assert_eq!(read_access(&mut google).unwrap().kind, crate::features::auth::AccessKind::Admitted);
+    assert_eq!(server_rounds(&google), ["POST /auth/exchange"]);
+
+    let mut apple = apple_return(carried);
+    assert_eq!(server_rounds(&apple), ["POST /auth/apple/native"]);
+    assert_eq!(read_access(&mut apple).unwrap().kind, crate::features::auth::AccessKind::Admitted);
+    assert_eq!(server_rounds(&apple), ["POST /auth/apple/native"]);
+
+    let mut linked_today = link(
+        json!({ "phone": "+821012345678" }),
+        vec![("GET /me/consents", consent(terms())), ("GET /me/bot-access", access("ADMITTED"))],
+    );
+    assert_eq!(read_access(&mut linked_today).unwrap().kind, crate::features::auth::AccessKind::Admitted);
+    assert_eq!(
+        server_rounds(&linked_today),
+        ["POST /me/contact/phone", "GET /me/consents", "GET /me/bot-access"]
+    );
+
+    let mut social_today = google_return(
+        json!({ "created": true }),
+        vec![
+            ("PATCH /me/settings", reply(200, json!({ "data": { "profilePublic": false } }))),
+            ("GET /me/consents", consent(terms())),
+            ("GET /me/bot-access", access("ADMITTED")),
+        ],
+    );
+    assert_eq!(server_rounds(&social_today), ["POST /auth/exchange"]);
+    assert_eq!(read_access(&mut social_today).unwrap().kind, crate::features::auth::AccessKind::Admitted);
+    assert_eq!(
+        server_rounds(&social_today),
+        ["POST /auth/exchange", "PATCH /me/settings", "GET /me/consents", "GET /me/bot-access"]
+    );
+
+    let mut terms_today = World::new(
+        &signed_in(),
+        router(vec![
+            ("PUT /me/consents/terms", terms_answer(json!({}))),
+            ("GET /me/consents", consent(terms())),
+            ("GET /me/bot-access", access("ADMITTED")),
+        ]),
+    );
+    agree(&mut terms_today);
+    assert_eq!(terms_today.calls[0].body["joinBot"], json!(true));
+    assert_eq!(read_access(&mut terms_today).unwrap().kind, crate::features::auth::AccessKind::Admitted);
+    assert_eq!(terms_today.paths(), ["PUT /me/consents/terms", "GET /me/consents", "GET /me/bot-access"]);
 }
