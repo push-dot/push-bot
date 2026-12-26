@@ -1,6 +1,7 @@
 use exact_runner::{DataError, Value};
 
 use crate::app::cache::Refusals;
+use crate::app::flow::Reply;
 use crate::app::runtime::Start;
 use crate::features::materials::{Feed, Stage};
 
@@ -36,4 +37,21 @@ pub fn flow(source: &str, args: &[Value]) -> Option<Result<Start, DataError>> {
         .or_else(|| crate::features::applications::flow(source, args))
         .or_else(|| crate::features::files::flow(source, args))
         .map(|flow| Ok(Start::Flow(flow)))
+}
+
+pub fn owns(source: &str) -> bool {
+    [
+        &crate::features::materials::SOURCES[..],
+        &crate::features::applications::SOURCES[..],
+        &crate::features::files::SOURCES[..],
+    ]
+    .iter()
+    .any(|sources| sources.contains(&source))
+}
+
+pub fn shape(reply: Reply) -> Result<Value, DataError> {
+    match reply {
+        Reply::Answer(answer) => answer.map_err(|f| crate::features::auth::failed(&f.message)),
+        _ => Err(crate::features::auth::failed("not a library answer")),
+    }
 }

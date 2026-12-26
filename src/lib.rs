@@ -317,12 +317,8 @@ fn shape(language: &str, source: &str, reply: app::flow::Reply) -> Result<Value,
         features::vault::shape(language, reply)
     } else if features::chat::SOURCES.contains(&source) {
         features::chat::shape(reply)
-    } else if features::materials::SOURCES.contains(&source) || features::applications::SOURCES.contains(&source) || features::files::SOURCES.contains(&source)
-    {
-        match reply {
-            app::flow::Reply::Answer(answer) => answer.map_err(|f| features::auth::failed(&f.message)),
-            _ => Err(features::auth::failed("not a library answer")),
-        }
+    } else if app::library::owns(source) {
+        app::library::shape(reply)
     } else {
         features::auth::shape(reply)
     }
