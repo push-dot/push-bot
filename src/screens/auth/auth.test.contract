@@ -450,7 +450,7 @@ test "a table in the legal text is drawn as a table"
   expect tree has "terms-table-9"
   expect text "terms-row-9-0" == "상호"
 
-test "signing in opens the tabs while the purchase recovery's verify is still out"
+test "after a failed purchase and signing out, signing in again opens the tabs"
   locale "ko-KR"
   answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "FREE", "usage": "", "toneKey": "as_is", "toneOptions": [], "accessKey": "AUTO", "accessOptions": [], "memories": ""}
   answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [], "marketing": false, "conversationMemory": false, "memoryCoversSaved": false, "memoryConsentVersion": "", "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": []}
@@ -492,7 +492,6 @@ test "signing in opens the tabs while the purchase recovery's verify is still ou
   clock data
   clock settle
   expect tree has "title-signed-out"
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing/iap/verify" method POST with 200 {"data": {"plan": "ULTRA", "periodEndsAt": "2027-01-03T00:00:00Z"}} after 30000
   tap "start-phone"
   type "phone-input" "01012345678"
   tap "send-code"

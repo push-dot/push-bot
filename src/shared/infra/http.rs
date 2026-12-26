@@ -48,6 +48,7 @@ pub struct Options {
     pub body_from: Option<String>,
     pub body_to: Option<String>,
     pub timeout_ms: Option<u32>,
+    pub independent: Option<u32>,
 }
 
 #[allow(clippy::large_enum_variant, reason = "made and read once per request, so a box would only add an allocation")]
@@ -242,7 +243,7 @@ impl Exchange {
             (None, Some(json)) => json.to_string().into_bytes(),
             (None, None) => Vec::new(),
         };
-        Request {
+        let request = Request {
             method: self.method.as_str().into(),
             headers: merged(defaults, &o.headers),
             body,
@@ -252,6 +253,10 @@ impl Exchange {
                 .timeout_ms
                 .or((self.method == Method::Get && o.body_to.is_none()).then(|| read_limit(&self.path))),
             ..Request::get(&url_of(base, &self.path, &o.query))
+        };
+        match o.independent {
+            Some(max_response_bytes) => request.independent_http(max_response_bytes),
+            None => request,
         }
     }
 
