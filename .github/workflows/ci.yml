@@ -231,7 +231,7 @@ jobs:
           IOS_LOG: ${{ runner.temp }}/test-ios.log
           MISS_DIR: ${{ runner.temp }}/ios-miss
         run: |
-          files="src/screens/bots/chat_home.test.contract src/screens/my/applications.test.contract src/screens/my/vault.test.contract src/screens/chat/vault.test.contract src/screens/chat/code_tool.test.contract src/screens/chat/site_submit.test.contract"
+          files="src/screens/bots/chat_home.test.contract src/screens/my/applications.test.contract src/screens/my/vault.test.contract src/screens/chat/vault.test.contract src/screens/chat/code_tool.test.contract src/screens/chat/site_submit.test.contract src/screens/chat/send_files.test.contract"
           bash scripts/ios-test-rounds.sh $files
         shell: bash
       # Saved once the build has run, even if a test failed, so the next run starts warm. A test run builds the app under

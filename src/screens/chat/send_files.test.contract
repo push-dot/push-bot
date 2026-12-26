@@ -1,0 +1,118 @@
+fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
+
+test "a file picked while another uploads waits with the others picked after it and all are uploaded in order, none dropped" on ios
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source applications with {"epoch": 1, "updatedAt": "", "total": 0, "hasMore": false, "jobsAppUrl": "push://jobs", "jobsWebUrl": "https://push-fo-web.youngjoon568.workers.dev/jobs", "rows": []}
+  answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "FREE", "usage": "", "toneKey": "as_is", "toneOptions": [{"key": "as_is", "label": "그대로"}], "accessKey": "AUTO", "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": ""}
+  answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "", "tenure": "", "tenureYears": "", "intro": "", "skills": [], "skillsText": "", "careers": [], "careerDrafts": []}
+  fail source bots
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/sources" method POST with 201 {"data": {"id": "s9", "fileName": "이력서.pdf", "mimeType": "application/pdf", "size": 45, "status": "STORED", "jobId": "j9"}} after 60000
+  tap "tab-materials"
+  clock +10
+  clock data
+  clock settle
+  tap "materials-empty-action"
+  clock settle
+  tap "import-file"
+  pick "material-input" "fixtures/resume.pdf"
+  clock settle
+  expect tree has "upload-toast"
+  tap "materials-empty-action"
+  clock +300
+  tap "import-file"
+  pick "material-input" "fixtures/photo.png"
+  clock settle
+  expect text "toast" == "올리는 중"
+  tap "materials-empty-action"
+  clock +300
+  tap "import-file"
+  pick "material-input" "fixtures/resume.pdf"
+  clock settle
+  clock +60000
+  clock data
+  clock settle
+  clock +60000
+  clock data
+  clock settle
+  clock +60000
+  clock data
+  clock settle
+  expect sent uploadFile times == 3
+  expect sent uploadFile.1 == "app:/tmp/picked/1-3.pdf"
+
+test "파일에서 고르기 keeps the picked file as the draft's one file, and it goes up only when the message is sent" on ios
+  stored pushPrompted true
+  answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [], "careerDrafts": []}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" with 200 {"data": {"aiTransfer": {"version": "2.0", "at": "2026-12-21T00:00:00Z", "aiTransferValid": true}, "updatedAt": null, "terms": {"version": "1.3", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x", "marketing": false, "marketingAt": null}}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true, "source": null, "sourceBundleId": null}}
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1" with 200 {"data": {"id": "b1", "kind": "push", "displayName": "Push Bot", "companyName": "", "color": null, "postingId": null, "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": null, "unread": false, "activity": null, "outcome": null, "posting": null, "fit": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [], "page": {"nextCursor": null, "hasMore": false}, "live": null}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/sources?kind=UPLOAD&limit=100" with 200 {"data": [{"id": "s1", "fileName": "이력서.pdf", "size": 120400, "createdAt": "2026-12-01T00:00:00Z"}], "page": {"nextCursor": null, "hasMore": false}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/bookmarks?limit=50" with 200 {"data": [{"id": "p1", "company": "토스", "title": "서버 개발자", "location": "서울", "careerMin": 3, "careerMax": 5, "deadline": null}], "page": {"nextCursor": null, "hasMore": false}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/sources" method POST with 201 {"data": {"id": "s9", "fileName": "resume.pdf", "mimeType": "application/pdf", "size": 52, "status": "STORED", "jobId": "j9"}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    event {"type": "token", "text": "읽었어요", "seq": 1, "at": "2026-12-03T00:00:01Z", "turn": "j1"}
+    event {"type": "done", "operation": null, "seq": 2, "at": "2026-12-03T00:00:02Z", "turn": "j1"}
+  at "/bots/b1"
+  clock data
+  tap "composer-attach"
+  clock data
+  clock settle
+  tap "attach-file"
+  pick "attach-input" "fixtures/resume.pdf"
+  clock data
+  clock settle
+  expect text "staged-picked-file" == "resume"
+  type "composer" "이 이력서 봐 줘"
+  tap "composer-send"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "이 이력서 봐 줘", "attachments": [{"kind": "file", "id": "s9", "title": "resume.pdf"}]}, "answer": null, "events": [], "assistant": null}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
+  clock data
+  clock settle
+  expect text "user-text-local-1" == "이 이⁠력⁠서 봐 줘"
+  expect text "user-chip-local-1" == "resume"
+  expect layout "user-chip-local-1" left >= layout "user-local-1" left
+  expect layout "user-chip-local-1" right <= layout "user-local-1" right
+  expect layout "user-chip-local-1" top >= layout "user-local-1" top
+  expect layout "user-chip-local-1" bottom <= layout "user-local-1" bottom
+  expect layout "user-chip-local-1" height >= 30
+  expect text "bot-j1:1" == "읽⁠었⁠어⁠요"
+  expect tree missing "chat-staged"
+
+test "a file push-be will not take ends the send with its words: a refused type, or a failed upload" on ios
+  stored pushPrompted true
+  answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [], "careerDrafts": []}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" with 200 {"data": {"aiTransfer": {"version": "2.0", "at": "2026-12-21T00:00:00Z", "aiTransferValid": true}, "updatedAt": null, "terms": {"version": "1.3", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x", "marketing": false, "marketingAt": null}}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true, "source": null, "sourceBundleId": null}}
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1" with 200 {"data": {"id": "b1", "kind": "push", "displayName": "Push Bot", "companyName": "", "color": null, "postingId": null, "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": null, "unread": false, "activity": null, "outcome": null, "posting": null, "fit": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [], "page": {"nextCursor": null, "hasMore": false}, "live": null}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/sources?kind=UPLOAD&limit=100" with 200 {"data": [{"id": "s1", "fileName": "이력서.pdf", "size": 120400, "createdAt": "2026-12-01T00:00:00Z"}], "page": {"nextCursor": null, "hasMore": false}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/bookmarks?limit=50" with 200 {"data": [{"id": "p1", "company": "토스", "title": "서버 개발자", "location": "서울", "careerMin": 3, "careerMax": 5, "deadline": null}], "page": {"nextCursor": null, "hasMore": false}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/sources" method POST with 400 {"error": {"code": "VALIDATION", "message": "unsupported file type text/x-markdown"}}
+  at "/bots/b1"
+  clock data
+  tap "composer-attach"
+  clock data
+  clock settle
+  tap "attach-file"
+  pick "attach-input" "fixtures/resume.pdf"
+  clock data
+  type "composer" "봐 줘"
+  tap "composer-send"
+  clock data
+  clock settle
+  expect text "notice-err-1" == "올⁠릴 수 없⁠는 파⁠일⁠이⁠에⁠요⁠. PDF, Word, 텍⁠스⁠트 파⁠일⁠만 올⁠릴 수 있⁠어⁠요⁠."
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/sources" method POST with 500 {"error": {"code": "INTERNAL", "message": "boom"}}
+  tap "composer-attach"
+  clock data
+  clock settle
+  tap "attach-file"
+  pick "attach-input" "fixtures/resume.pdf"
+  clock data
+  type "composer" "다시 봐 줘"
+  tap "composer-send"
+  clock data
+  clock settle
+  expect text "notice-err-3" == "파⁠일⁠을 올⁠리⁠지 못⁠했⁠어⁠요⁠. 네⁠트⁠워⁠크⁠를 확⁠인⁠하⁠고 다⁠시 올⁠려 주⁠세⁠요⁠."

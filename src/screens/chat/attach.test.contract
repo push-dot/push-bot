@@ -9,36 +9,6 @@ answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/tr
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/sources?kind=UPLOAD&limit=100" with 200 {"data": [{"id": "s1", "fileName": "이력서.pdf", "size": 120400, "createdAt": "2026-12-01T00:00:00Z"}], "page": {"nextCursor": null, "hasMore": false}}
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/bookmarks?limit=50" with 200 {"data": [{"id": "p1", "company": "토스", "title": "서버 개발자", "location": "서울", "careerMin": 3, "careerMax": 5, "deadline": null}], "page": {"nextCursor": null, "hasMore": false}}
 
-test "파일에서 고르기 keeps the picked file as the draft's one file, and it goes up only when the message is sent"
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/sources" method POST with 201 {"data": {"id": "s9", "fileName": "resume.pdf", "mimeType": "application/pdf", "size": 52, "status": "STORED", "jobId": "j9"}}
-  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
-    event {"type": "token", "text": "읽었어요", "seq": 1, "at": "2026-12-03T00:00:01Z", "turn": "j1"}
-    event {"type": "done", "operation": null, "seq": 2, "at": "2026-12-03T00:00:02Z", "turn": "j1"}
-  at "/bots/b1"
-  clock data
-  tap "composer-attach"
-  clock data
-  clock settle
-  tap "attach-file"
-  pick "attach-input" "fixtures/resume.pdf"
-  clock data
-  clock settle
-  expect text "staged-picked-file" == "resume"
-  type "composer" "이 이력서 봐 줘"
-  tap "composer-send"
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "이 이력서 봐 줘", "attachments": [{"kind": "file", "id": "s9", "title": "resume.pdf"}]}, "answer": null, "events": [], "assistant": null}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
-  clock data
-  clock settle
-  expect text "user-text-local-1" == "이 이⁠력⁠서 봐 줘"
-  expect text "user-chip-local-1" == "resume"
-  expect layout "user-chip-local-1" left >= layout "user-local-1" left
-  expect layout "user-chip-local-1" right <= layout "user-local-1" right
-  expect layout "user-chip-local-1" top >= layout "user-local-1" top
-  expect layout "user-chip-local-1" bottom <= layout "user-local-1" bottom
-  expect layout "user-chip-local-1" height >= 30
-  expect text "bot-j1:1" == "읽⁠었⁠어⁠요"
-  expect tree missing "chat-staged"
-
 test "a file stored on the server shows its chip when the transcript is read"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "이 파일 봐 줘", "attachments": [{"kind": "file", "id": "s9", "title": "normal-resume.pdf"}]}, "answer": null, "events": [], "assistant": null}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
   at "/bots/b1"
@@ -89,34 +59,6 @@ test "a picked file the chat cannot take is refused with fo-mobile's words, and 
   back
   clock data
   expect tree missing "chat-staged"
-
-test "a file push-be will not take ends the send with its words: a refused type, or a failed upload"
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/sources" method POST with 400 {"error": {"code": "VALIDATION", "message": "unsupported file type text/x-markdown"}}
-  at "/bots/b1"
-  clock data
-  tap "composer-attach"
-  clock data
-  clock settle
-  tap "attach-file"
-  pick "attach-input" "fixtures/resume.pdf"
-  clock data
-  type "composer" "봐 줘"
-  tap "composer-send"
-  clock data
-  clock settle
-  expect text "notice-err-1" == "올⁠릴 수 없⁠는 파⁠일⁠이⁠에⁠요⁠. PDF, Word, 텍⁠스⁠트 파⁠일⁠만 올⁠릴 수 있⁠어⁠요⁠."
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/sources" method POST with 500 {"error": {"code": "INTERNAL", "message": "boom"}}
-  tap "composer-attach"
-  clock data
-  clock settle
-  tap "attach-file"
-  pick "attach-input" "fixtures/resume.pdf"
-  clock data
-  type "composer" "다시 봐 줘"
-  tap "composer-send"
-  clock data
-  clock settle
-  expect text "notice-err-3" == "파⁠일⁠을 올⁠리⁠지 못⁠했⁠어⁠요⁠. 네⁠트⁠워⁠크⁠를 확⁠인⁠하⁠고 다⁠시 올⁠려 주⁠세⁠요⁠."
 
 test "an unreadable file in the chat picker shows what to upload and a second pick works"
   locale "ko-KR"
