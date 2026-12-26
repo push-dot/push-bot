@@ -134,7 +134,7 @@ component CodePlugins
               text t("code.pro.body") class=b2 color="push.t2" text-align="center" testId="code-plugins-plan-body"
               button press=openPlan appearance="none" min-height=56 padding="0 24px" border-radius=28 background-color="push.ac" testId="code-plugins-plan-action"
                 text t("code.pro.action") class=b1 font-weight=700 color="push.onFill"
-          PluginList(termsAgreed=termsAgreed, scope=scope, shown=true, only=false, query="", heading="", emptyText=t("code.plugins.empty"), first=false, changedList=reloadPlugins)
+          PluginList(termsAgreed=termsAgreed, scope=scope, emptyText=t("code.plugins.empty"), changedList=reloadPlugins)
       dialog id=`code-github-sheet-${scope}` testId="code-github-sheet" width="100%" box-sizing="border-box" cancel=closeGithubSheet max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"
         GitHubSheet(off=(not github.enabled), about=t("connections.about.github"), testId="code-github", bodyId="code-github-sheet-body", titleId="code-github-sheet-title", closeId="code-github-sheet-close", tile=serviceTile("github", dark), github=github, repos=repos, reposCurrent=current(repos), installStep=installStep, busy=(pending(linked) or pending(authorized) or pending(unlinked)), failed=(failed(github) or github.error != ""), retry=reloadGithub, close=closeGithubSheet, connect=connectFromSheet, authorize=authorizeFromSheet, disconnect=askGithubDisconnect, reloadRepos=reloadRepos)
       dialog id=`code-github-disconnect-${scope}` role="alertdialog" aria-label=t("github.disconnectTitle")

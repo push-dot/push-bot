@@ -12,6 +12,7 @@ test "pick a new page and import it"
   answer source notionImportPage with {"pageId": "p2", "ok": true, "error": "", "reconnect": false, "toConnections": false, "skipped": false, "sourceId": "src-p2", "title": "p2", "text": "본문", "key": "key-p2"}
   at "/my/connections/notion"
   clock data
+  clock settle
   clock +300
   clock data
   expect text "title-notion-pages" == "Notion 페이지"
@@ -33,6 +34,7 @@ test "a page picked but not imported starts checked and is imported"
   answer source notionImportPage with {"pageId": "p1", "ok": true, "error": "", "reconnect": false, "toConnections": false, "skipped": false, "sourceId": "src-p1", "title": "p1", "text": "본문", "key": "key-p1"}
   at "/my/connections/notion"
   clock data
+  clock settle
   clock +300
   clock data
   expect text "notion-import" == "1⁠개 가⁠져⁠오⁠기"
@@ -50,6 +52,7 @@ test "unchecking an unimported pick removes only it from the PUT"
   answer source notionImportPage with {"pageId": "p3", "ok": true, "error": "", "reconnect": false, "toConnections": false, "skipped": false, "sourceId": "src-p3", "title": "p3", "text": "본문", "key": "key-p3"}
   at "/my/connections/notion"
   clock data
+  clock settle
   clock +300
   clock data
   expect text "notion-import" == "1⁠개 가⁠져⁠오⁠기"
@@ -74,6 +77,7 @@ test "each row shows importing then imported"
   hold fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion/import" method POST
   at "/my/connections/notion"
   clock data
+  clock settle
   clock +300
   clock data
   tap "notion-page-p2"
@@ -93,6 +97,7 @@ test "a page the server refuses fails alone and the rest continues"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion/import" method POST with 403 {"error": {"code": "PAGE_NOT_SELECTED", "message": "x", "userMessage": "고르지 않은 페이지예요"}}
   at "/my/connections/notion"
   clock data
+  clock settle
   clock +300
   clock data
   tap "notion-page-p2"
@@ -113,6 +118,7 @@ test "a provider error also leaves the row failed and continues"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion/import" method POST with 502 {"error": {"code": "PROVIDER_ERROR", "message": "x"}}
   at "/my/connections/notion"
   clock data
+  clock settle
   clock +300
   clock data
   tap "notion-page-p2"
@@ -130,6 +136,7 @@ test "a reconnect error stops the queue and leaves unsent pages checked"
   answer source notionImportPage with {"pageId": "p2", "ok": false, "error": "Notion을 다시 연결해 주세요", "reconnect": true, "toConnections": false, "skipped": false, "sourceId": "", "title": "p2", "text": "본문", "key": "key-p2"}
   at "/my/connections/notion"
   clock data
+  clock settle
   clock +300
   clock data
   tap "notion-page-p2"
@@ -150,6 +157,7 @@ test "a not-connected import stops and points back to connections"
   answer source notionImportPage with {"pageId": "p2", "ok": false, "error": "Notion을 먼저 연결해 주세요", "reconnect": false, "toConnections": true, "skipped": false, "sourceId": "", "title": "p2", "text": "본문", "key": "key-p2"}
   at "/my/connections/notion"
   clock data
+  clock settle
   clock +300
   clock data
   tap "notion-page-p2"
@@ -172,6 +180,7 @@ test "leaving during an import does not send the same page twice"
   hold fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion/import" method POST
   at "/my/connections"
   clock data
+  clock settle
   tap "connection-notion-row"
   clock settle
   tap "connection-notion-pages"
@@ -202,6 +211,7 @@ test "a search with no results says so"
   answer source notionSearch with {"ok": true, "error": "", "reconnect": false, "toConnections": false, "seq": 1, "stale": false, "append": true, "pages": [{"key": "p1", "id": "p1", "title": "페이지", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}], "hasMore": false, "nextCursor": ""}
   at "/my/connections/notion"
   clock data
+  clock settle
   clock +300
   clock data
   answer source notionSearch with {"ok": true, "error": "", "reconnect": false, "toConnections": false, "seq": 2, "stale": false, "append": true, "pages": [], "hasMore": false, "nextCursor": ""}
@@ -218,6 +228,7 @@ test "no shared pages explains how to allow them"
   answer source notionSearch with {"ok": true, "error": "", "reconnect": false, "toConnections": false, "seq": 1, "stale": false, "append": true, "pages": [], "hasMore": false, "nextCursor": ""}
   at "/my/connections/notion"
   clock data
+  clock settle
   clock +300
   clock data
   expect tree has "notion-empty-pages"
@@ -228,6 +239,7 @@ test "scrolling to the end reads the next page"
   answer source notionSearch with {"ok": true, "error": "", "reconnect": false, "toConnections": false, "seq": 1, "stale": false, "append": true, "pages": [{"key": "p1", "id": "p1", "title": "페이지 1", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}, {"key": "p2", "id": "p2", "title": "페이지 2", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}, {"key": "p3", "id": "p3", "title": "페이지 3", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}, {"key": "p4", "id": "p4", "title": "페이지 4", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}, {"key": "p5", "id": "p5", "title": "페이지 5", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}, {"key": "p6", "id": "p6", "title": "페이지 6", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}, {"key": "p7", "id": "p7", "title": "페이지 7", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}, {"key": "p8", "id": "p8", "title": "페이지 8", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}, {"key": "p9", "id": "p9", "title": "페이지 9", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}, {"key": "p10", "id": "p10", "title": "페이지 10", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}, {"key": "p11", "id": "p11", "title": "페이지 11", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}, {"key": "p12", "id": "p12", "title": "페이지 12", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}, {"key": "p13", "id": "p13", "title": "페이지 13", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}, {"key": "p14", "id": "p14", "title": "페이지 14", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}, {"key": "p15", "id": "p15", "title": "페이지 15", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}, {"key": "p16", "id": "p16", "title": "페이지 16", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}, {"key": "p17", "id": "p17", "title": "페이지 17", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}, {"key": "p18", "id": "p18", "title": "페이지 18", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}, {"key": "p19", "id": "p19", "title": "페이지 19", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}, {"key": "p20", "id": "p20", "title": "페이지 20", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}, {"key": "p21", "id": "p21", "title": "페이지 21", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}, {"key": "p22", "id": "p22", "title": "페이지 22", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}, {"key": "p23", "id": "p23", "title": "페이지 23", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}, {"key": "p24", "id": "p24", "title": "페이지 24", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}, {"key": "p25", "id": "p25", "title": "페이지 25", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}, {"key": "p26", "id": "p26", "title": "페이지 26", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}, {"key": "p27", "id": "p27", "title": "페이지 27", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}, {"key": "p28", "id": "p28", "title": "페이지 28", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}, {"key": "p29", "id": "p29", "title": "페이지 29", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}, {"key": "p30", "id": "p30", "title": "페이지 30", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}], "hasMore": true, "nextCursor": "c2"}
   at "/my/connections/notion"
   clock data
+  clock settle
   clock +300
   clock data
   answer source notionSearch with {"ok": true, "error": "", "reconnect": false, "toConnections": false, "seq": 2, "stale": false, "append": true, "pages": [{"key": "p31", "id": "p31", "title": "다음 페이지", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}], "hasMore": false, "nextCursor": ""}
@@ -242,6 +254,7 @@ test "delete asks first and cancel sends nothing"
   answer source notionDeletePage with {"ok": true, "error": ""}
   at "/my/connections/notion"
   clock data
+  clock settle
   clock +300
   clock data
   tap "notion-menu-p1"
@@ -268,6 +281,7 @@ test "one hundred picks disables the rest"
   answer source notionSearch with {"ok": true, "error": "", "reconnect": false, "toConnections": false, "seq": 1, "stale": false, "append": true, "pages": [{"key": "new-1", "id": "new-1", "title": "새 페이지", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}, {"key": "new-2", "id": "new-2", "title": "또 새 페이지", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}], "hasMore": false, "nextCursor": ""}
   at "/my/connections/notion"
   clock data
+  clock settle
   clock +300
   clock data
   tap "notion-page-new-1"
@@ -279,6 +293,7 @@ test "the picker is English on an English device"
   answer source notionSearch with {"ok": true, "error": "", "reconnect": false, "toConnections": false, "seq": 1, "stale": false, "append": true, "pages": [{"key": "p1", "id": "p1", "title": "Imported page", "untitled": false, "edited": "", "lastEditedAt": "", "picked": true, "sourceId": "src-1", "url": ""}, {"key": "p2", "id": "p2", "title": "New page", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}], "hasMore": false, "nextCursor": ""}
   at "/my/connections/notion"
   clock data
+  clock settle
   clock +300
   clock data
   expect text "notion-import" == "Import 0"
@@ -291,6 +306,7 @@ test "a disabled Notion feature points back to connections"
   answer source notionSearch with {"ok": false, "error": "Notion을 먼저 연결해 주세요", "reconnect": false, "toConnections": true, "seq": 1, "stale": false, "append": true, "pages": [], "hasMore": false, "nextCursor": ""}
   at "/my/connections/notion"
   clock data
+  clock settle
   clock +300
   clock data
   expect text "notion-search-error" == "Notion⁠을 먼⁠저 연⁠결⁠해 주⁠세⁠요"
@@ -305,6 +321,7 @@ test "picks stay across searches and are imported together"
   answer source notionSearch with {"ok": true, "error": "", "reconnect": false, "toConnections": false, "seq": 1, "stale": false, "append": false, "pages": [{"key": "p1", "id": "p1", "title": "첫 페이지", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}], "hasMore": false, "nextCursor": ""}
   at "/my/connections/notion"
   clock data
+  clock settle
   clock +300
   clock data
   tap "notion-page-p1"
@@ -331,6 +348,7 @@ test "an unchecked picked page stays removed after a new search"
   answer source notionSearch with {"ok": true, "error": "", "reconnect": false, "toConnections": false, "seq": 1, "stale": false, "append": false, "pages": [{"key": "p1", "id": "p1", "title": "못 가져온 페이지", "untitled": false, "edited": "", "lastEditedAt": "", "picked": true, "sourceId": "", "url": ""}], "hasMore": false, "nextCursor": ""}
   at "/my/connections/notion"
   clock data
+  clock settle
   clock +300
   clock data
   expect text "notion-import" == "1⁠개 가⁠져⁠오⁠기"
@@ -355,6 +373,7 @@ test "a search that fails without an answer shows retry"
   fail source notionSearch
   at "/my/connections/notion"
   clock data
+  clock settle
   clock +300
   clock data
   expect text "notion-search-error" == "Notion 페⁠이⁠지⁠를 불⁠러⁠오⁠지 못⁠했⁠어⁠요⁠."
@@ -372,6 +391,7 @@ test "a save that fails without an answer shows the import error and ends runnin
   answer source notionSearch with {"ok": true, "error": "", "reconnect": false, "toConnections": false, "seq": 1, "stale": false, "append": false, "pages": [{"key": "p2", "id": "p2", "title": "새 페이지", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}], "hasMore": false, "nextCursor": ""}
   at "/my/connections/notion"
   clock data
+  clock settle
   clock +300
   clock data
   tap "notion-page-p2"
@@ -394,6 +414,7 @@ test "an import that fails without an answer fails its row and ends running"
   answer source notionSavePages with {"ok": true, "error": "", "reconnect": false, "toConnections": false, "tooMany": false, "pageIds": ["p2"]}
   at "/my/connections/notion"
   clock data
+  clock settle
   clock +300
   clock data
   tap "notion-page-p2"
@@ -414,6 +435,7 @@ test "a delete that fails without an answer says so"
   answer source notionSearch with {"ok": true, "error": "", "reconnect": false, "toConnections": false, "seq": 1, "stale": false, "append": false, "pages": [{"key": "p1", "id": "p1", "title": "가져온 페이지", "untitled": false, "edited": "", "lastEditedAt": "", "picked": true, "sourceId": "src-1", "url": ""}], "hasMore": false, "nextCursor": ""}
   at "/my/connections/notion"
   clock data
+  clock settle
   clock +300
   clock data
   fail source notionDeletePage
@@ -436,6 +458,7 @@ test "back to connections pops the picker instead of stacking connections"
   answer source notionSearch with {"ok": false, "error": "Notion을 먼저 연결해 주세요", "reconnect": false, "toConnections": true, "seq": 1, "stale": false, "append": false, "pages": [], "hasMore": false, "nextCursor": ""}
   at "/my/connections"
   clock data
+  clock settle
   tap "connection-notion-row"
   clock settle
   tap "connection-notion-pages"
@@ -456,6 +479,7 @@ test "a direct picker link opens connections"
   answer source notionSearch with {"ok": false, "error": "Notion을 먼저 연결해 주세요", "reconnect": false, "toConnections": true, "seq": 1, "stale": false, "append": false, "pages": [], "hasMore": false, "nextCursor": ""}
   at "/my/connections/notion"
   clock data
+  clock settle
   clock +300
   clock data
   expect tree has "title-notion-pages"
@@ -468,6 +492,7 @@ test "a search consent error shows the agreement text without retry"
   answer source notionSearch with {"ok": false, "error": "이 연결을 쓰려면 동의가 필요해요. 앱을 최신 버전으로 업데이트해 주세요.", "reconnect": false, "toConnections": false, "seq": 1, "stale": false, "append": false, "pages": [], "hasMore": false, "nextCursor": ""}
   at "/my/connections/notion"
   clock data
+  clock settle
   clock +300
   clock data
   expect text "notion-search-error" == "이 연⁠결⁠을 쓰⁠려⁠면 동⁠의⁠가 필⁠요⁠해⁠요⁠. 앱⁠을 최⁠신 버⁠전⁠으⁠로 업⁠데⁠이⁠트⁠해 주⁠세⁠요⁠."
@@ -479,6 +504,7 @@ test "a search consent error is English on an English device"
   answer source notionSearch with {"ok": false, "error": "You need to agree before using this connection. Update the app to the latest version.", "reconnect": false, "toConnections": false, "seq": 1, "stale": false, "append": false, "pages": [], "hasMore": false, "nextCursor": ""}
   at "/my/connections/notion"
   clock data
+  clock settle
   clock +300
   clock data
   expect text "notion-search-error" == "You need to agree before using this connection. Update the app to the latest version."
@@ -491,6 +517,7 @@ test "an import consent error shows the agreement text on the row and ends pendi
   answer source notionImportPage with {"pageId": "p2", "ok": false, "error": "이 연결을 쓰려면 동의가 필요해요. 앱을 최신 버전으로 업데이트해 주세요.", "reconnect": false, "toConnections": false, "skipped": false, "sourceId": "", "title": "p2", "text": "", "key": ""}
   at "/my/connections/notion"
   clock data
+  clock settle
   clock +300
   clock data
   tap "notion-page-p2"
@@ -507,6 +534,7 @@ test "a page selection consent error shows the agreement text and ends pending"
   answer source notionSavePages with {"ok": false, "error": "이 연결을 쓰려면 동의가 필요해요. 앱을 최신 버전으로 업데이트해 주세요.", "reconnect": false, "toConnections": false, "tooMany": false, "pageIds": []}
   at "/my/connections/notion"
   clock data
+  clock settle
   clock +300
   clock data
   tap "notion-page-p2"
@@ -521,6 +549,7 @@ test "a search consent-needed answer opens the agreement from the picker"
   answer source notionSearch with {"ok": false, "error": "계속 쓰려면 동의가 필요해요", "reconnect": false, "toConnections": false, "seq": 1, "stale": false, "append": false, "pages": [], "hasMore": false, "nextCursor": ""}
   at "/my/connections/notion"
   clock data
+  clock settle
   clock +300
   clock data
   expect text "notion-search-error" == "계⁠속 쓰⁠려⁠면 동⁠의⁠가 필⁠요⁠해⁠요"
@@ -537,6 +566,7 @@ test "an import consent-needed answer shows the way to the agreement"
   answer source notionImportPage with {"pageId": "p2", "ok": false, "error": "계속 쓰려면 동의가 필요해요", "reconnect": false, "toConnections": false, "skipped": false, "sourceId": "", "title": "p2", "text": "", "key": ""}
   at "/my/connections/notion"
   clock data
+  clock settle
   clock +300
   clock data
   tap "notion-page-p2"
@@ -554,6 +584,7 @@ test "a page selection consent-needed answer shows the way to the agreement"
   answer source notionSavePages with {"ok": false, "error": "계속 쓰려면 동의가 필요해요", "reconnect": false, "toConnections": false, "tooMany": false, "pageIds": []}
   at "/my/connections/notion"
   clock data
+  clock settle
   clock +300
   clock data
   tap "notion-page-p2"
@@ -572,6 +603,7 @@ test "agreeing from the picker returns to a fresh search without OAuth"
   answer source connectionConsent with {"ok": true, "error": "", "versionBlocked": false}
   at "/my/connections/notion"
   clock data
+  clock settle
   clock +300
   clock data
   tap "notion-consent-review"
@@ -591,4 +623,5 @@ test "the notion page of a service that is off shows one line"
   answer source notionIntegration with {"enabled": false, "connected": true, "needsReauth": false, "pageIds": [], "consentRequired": false, "consentVersion": "", "consentCurrent": false}
   at "/my/connections/notion"
   clock data
+  clock settle
   expect text "off-line" == "지⁠금⁠은 쓸 수 없⁠어⁠요⁠."

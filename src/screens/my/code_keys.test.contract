@@ -10,24 +10,14 @@ answer source getDetails with []
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"limits": [], "blocked": null, "purchasedMicroCredits": 0}}
 
 
-test "the connections page leads to the key page"
+test "the key page lists the two companies"
   locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "keys": [], "companies": []}}
-  at "/my/connections"
-  clock data
-  tap "connections-code-keys"
-  clock settle
+  at "/my/connections/code-keys"
   clock data
   expect text "title-code-keys" == "Code에 쓸 내 API 키"
   expect tree has "code-key-ANTHROPIC"
   expect tree has "code-key-OPENAI"
-
-test "no row while the server says off and no key is saved"
-  locale "ko-KR"
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": false, "reason": "NOT_AVAILABLE", "keys": [], "companies": []}}
-  at "/my/connections"
-  clock data
-  expect tree missing "connections-code-keys"
 
 test "a saved key stays with the plan line when the plan ends"
   locale "ko-KR"

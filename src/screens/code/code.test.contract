@@ -3788,3 +3788,57 @@ test "the empty Code tab wraps inside 320 wide at the largest text"
   expect layout "code-empty-body" right <= 320
   expect layout "code-empty-action" left >= 0
   expect layout "code-empty-action" right <= 320
+
+test "a known plugin is described in Korean and an unknown one as the server says"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/plugins" method GET with 200 {"data": [{"id": "pstack", "name": "pstack", "description": "if you want to go fast, go deep first.", "kind": "tools", "installed": false, "enabled": false, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}, {"id": "superpowers", "name": "superpowers", "description": "Test-driven development and debugging.", "kind": "tools", "installed": true, "enabled": false, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}, {"id": "x", "name": "Unknown", "description": "Server words stay.", "kind": "tools", "installed": true, "enabled": false, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}]}
+  at "/code/plugins"
+  clock data
+  clock settle
+  expect text "plugin-pstack-description" == "계⁠획⁠하⁠고 검⁠토⁠하⁠며 코⁠드⁠를 더 꼼⁠꼼⁠히 써⁠요⁠."
+  expect text "plugin-x-description" == "Server words stay."
+  tap "plugin-superpowers-row"
+  clock settle
+  expect text "plugin-sheet-description" == "테⁠스⁠트⁠와 디⁠버⁠깅⁠을 정⁠해⁠진 순⁠서⁠로 진⁠행⁠해⁠요⁠."
+
+test "English shows the app words for a known plugin"
+  locale "en-US"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/plugins" method GET with 200 {"data": [{"id": "pstack", "name": "pstack", "description": "if you want to go fast, go deep first.", "kind": "tools", "installed": false, "enabled": false, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}, {"id": "superpowers", "name": "superpowers", "description": "Test-driven development and debugging.", "kind": "tools", "installed": true, "enabled": false, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}, {"id": "x", "name": "Unknown", "description": "Server words stay.", "kind": "tools", "installed": true, "enabled": false, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}]}
+  at "/code/plugins"
+  clock data
+  clock settle
+  expect text "plugin-pstack-description" == "Plans and reviews so the code comes out more carefully."
+
+test "at the largest text a long plugin name breaks inside its sheet"
+  size 402x874
+  prefer root-font-size "53"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/plugins" method GET with 200 {"data": [{"id": "pstack", "name": "pstack", "description": "if you want to go fast, go deep first.", "kind": "tools", "installed": false, "enabled": false, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}, {"id": "superpowers", "name": "superpowers", "description": "Test-driven development and debugging.", "kind": "tools", "installed": true, "enabled": false, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}, {"id": "x", "name": "Unknown", "description": "Server words stay.", "kind": "tools", "installed": true, "enabled": false, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}]}
+  at "/code/plugins"
+  clock data
+  clock settle
+  tap "plugin-superpowers-row"
+  clock settle
+  expect layout "plugin-sheet-title" height >= 150
+  expect layout "plugin-sheet-title" right <= 386
+
+test "a plugin description is whole and its picture sits by the name at the largest text"
+  size 320x568
+  locale "ko-KR"
+  prefer root-font-size "53"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "planRequired": false, "items": [{"id": "push-app", "name": "Push App", "description": "공고를 읽고 서류를 고치고 지원 단계를 바꾸고 일정까지 챙기는 도구예요. 대화에서 바로 불러서 써요.", "kind": "tools", "installed": true, "enabled": true, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}, {"id": "pstack", "name": "pstack", "description": "더 깊게", "kind": "skill", "installed": false, "enabled": false, "ready": false, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}]}
+  at "/code/plugins"
+  clock data
+  clock settle
+  expect layout "plugin-push-app-description" height >= 250
+  expect layout "plugin-push-app-tile-symbol" top <= layout "plugin-push-app-name" top + 4

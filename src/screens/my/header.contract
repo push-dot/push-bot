@@ -15,9 +15,12 @@ component ConnectionsHeader
     count: number
     only: bool
     toggle: action
+    back: action
   view
     header display="flex" align-items="center" gap=8
-      text t("my.connections") role="heading" aria-level=2 class=h3 color="push.t1" flex=1 font-size="min(1.0625rem, 24px)" line-height="min(1.5rem, 30px)" testId="title-my-connections"
+      button id="close" buttonStyle="glass" press=back aria-label=t("common.close") testId="connections-close"
+        image "symbol:close"
+      text t("my.connections") role="heading" aria-level=2 class=h3 color="push.t1" flex=1 text-align="center" font-size="min(1.0625rem, 24px)" line-height="min(1.5rem, 30px)" testId="title-my-connections"
       if count > 0
         button buttonStyle="glass" press=toggle aria-pressed=only aria-label=t("connections.count", count=count) font-size="min(0.9375rem, 15px)" font-weight=700 testId="connections-count"
           text (only ? t("connections.countOn", count=count) : t("connections.count", count=count))

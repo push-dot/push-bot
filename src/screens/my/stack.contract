@@ -7,7 +7,7 @@ use MyVaultScreen from "../../features/vault/index.contract"
 use NotFoundScreen from "../shared/notfound.contract"
 
 fn ownsMy(route: string): bool = ["my", "applications", "applicationDetail", "applicationSent", "profileSection", "plan", "usage", "memory", "account", "connections", "codeKeys", "codeKey", "notionPages", "driveFiles", "connectionConsent", "notifications", "theme", "inviteLink", "vault", "deleteAccount", "terms", "termsUpdate"].includes(route)
-fn isMySheet(route: string, section: string): bool = ["inviteLink", "codeKey"].includes(route) or (route == "terms" and section == "openSourceLicenses")
+fn isMySheet(route: string, section: string): bool = ["inviteLink", "codeKey", "connections"].includes(route) or (route == "terms" and section == "openSourceLicenses")
 fn myDetent(route: string): string = route == "inviteLink" ? "fit-content" : ""
 fn isLegal(section: string): bool = ["termsOfService", "privacyPolicy", "paidService", "marketingConsent", "openSourceLicenses"].includes(section)
 
