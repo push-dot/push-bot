@@ -106,12 +106,11 @@ component SignedOutScreen
   state warmLegal = false
   state signing = ""
   state following = false
-  task follow when following
-    every(1, noteFollow)
-  action noteFollow
-    if not accessPending and not pending(verified) and not pending(signed)
-      following = false
-      signing = ""
+  task settleFollow when following and not accessPending and not pending(verified) and not pending(signed)
+    after(1, endFollow)
+  action endFollow
+    following = false
+    signing = ""
   task armLegal when page == "start" and step != "terms" and not contact and not warmLegal
     after(1, markWarmLegal)
   action markWarmLegal

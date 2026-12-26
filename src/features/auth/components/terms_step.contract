@@ -37,11 +37,10 @@ component TermsStep
   resource bundled = termsDocument("termsOfService", some(agreedVersion)) as shape TermsText transient
   mutation agreed as shape AgreeReply then afterAgree
   state following = false
-  task follow when following and not early
-    every(1, noteFollow)
-  action noteFollow
-    if not accessPending and not pending(agreed)
-      following = false
+  task settleFollow when following and not accessPending and not pending(agreed)
+    after(1, endFollow)
+  action endFollow
+    following = false
   derive requiredOk = age14 and service and privacy
   derive allOk = requiredOk and (early or marketing)
   derive legalOk = current(legal) and not failed(legal)
