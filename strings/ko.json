@@ -837,6 +837,7 @@
   "notion.importCount": "{count}개 가져오기",
   "notion.importDone": "{success}개 가져왔어요",
   "notion.importResult": "{success}개 가져왔어요. {failed}개는 가져오지 못했어요",
+  "notion.unimportedLeft": "{count}개 페이지를 아직 가져오지 않았어요. 다시 골라 주세요.",
   "my.delete.notice": "Push 계정도 함께 삭제돼요.",
   "my.delete.restore": "30일 안에 다시 로그인하면 복구돼요.",
   "my.delete.reconnect": "다시 로그인하면 계정은 돌아오지만, Google, Notion, GitHub 같은 앱 연결과 저장한 로그인 정보, 직접 넣은 Code 키는 다시 등록해야 해요.",

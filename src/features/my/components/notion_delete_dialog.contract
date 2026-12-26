@@ -1,0 +1,11 @@
+component NotionDeleteDialog
+  props
+    scope: string
+    confirm: action
+  view
+    dialog id=`notion-delete-${scope}` role="alertdialog" aria-label=t("notion.deleteTitle")
+      text t("notion.deleteBody") testId="notion-delete-body"
+      button press=confirm destructive=true commandfor=`notion-delete-${scope}` command="close" testId="notion-delete-confirm"
+        text t("notion.deleteConfirm")
+      button commandfor=`notion-delete-${scope}` command="close" testId="notion-delete-cancel"
+        text t("common.cancel")
