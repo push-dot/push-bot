@@ -1,3 +1,4 @@
+#[derive(Clone, Copy)]
 pub struct Ch {
     pub c: char,
     pub raw: char,
@@ -42,4 +43,32 @@ pub fn push(out: &mut Vec<Ch>, c: char, at: usize, len: usize, stars: usize) {
             stars,
         });
     }
+}
+
+fn parting(raw: char) -> Option<char> {
+    match raw {
+        '.' | '\u{00B7}' | '\u{FF0E}' => Some('.'),
+        '/' | '\u{FF0F}' => Some('/'),
+        '~' => Some('~'),
+        '_' => Some('_'),
+        _ => None,
+    }
+}
+
+fn dashed<'a>(mut side: impl Iterator<Item = &'a Ch>) -> bool {
+    let digit = |ch: &Ch| ch.c.is_ascii_digit();
+    let gap = side.by_ref().find(|ch| !digit(ch));
+    gap.is_some_and(|ch| matches!(ch.c, ' ' | '-')) && side.next().is_some_and(digit)
+}
+
+pub fn parted(chars: &[Ch]) -> Option<Vec<Ch>> {
+    let mut out: Vec<Ch> = chars.to_vec();
+    out.iter_mut().for_each(|ch| ch.c = parting(ch.raw).unwrap_or(ch.c));
+    let digit = |at: usize| out.get(at).is_some_and(|ch| ch.c.is_ascii_digit());
+    let lone: Vec<usize> = (1..out.len())
+        .filter(|&at| out[at].c == '.' && digit(at - 1) && digit(at + 1))
+        .filter(|&at| !dashed(out[..at].iter().rev()) && !dashed(out[at + 1..].iter()))
+        .collect();
+    lone.into_iter().for_each(|at| out[at].c = '-');
+    out.iter().zip(chars).any(|(one, other)| one.c != other.c).then_some(out)
 }

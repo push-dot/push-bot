@@ -1,10 +1,11 @@
-use super::fold::Ch;
+use super::fold::{self, Ch};
+use super::loose;
 use super::stays;
 use super::words;
 use super::Kind;
 use crate::shared::utils::time::Zone;
 
-const CONTEXT: usize = 12;
+pub const CONTEXT: usize = 12;
 const GAP_CHARS: usize = 5;
 const CLOCK_REACH_MS: f64 = 400.0 * 86_400_000.0;
 const COMPANY_KINDS: [&str; 8] = ["11", "12", "13", "14", "15", "21", "22", "31"];
@@ -34,15 +35,15 @@ const SHORT_BANKS: [&str; 21] = [
     "제주",
     "산업",
 ];
-const RESIDENT: [&str; 5] = ["주민", "외국인", "resident", "rrn", "jumin"];
+pub const RESIDENT: [&str; 5] = ["주민", "외국인", "resident", "rrn", "jumin"];
 const LICENCE: [&str; 3] = ["면허", "license", "licence"];
 const CARD: [&str; 2] = ["카드", "card"];
-const ACCOUNT: [&str; 5] = ["계좌", "account", "은행", "뱅크", "bank"];
-const HEALTH: [&str; 2] = ["건강보험", "건강 보험"];
-const PASSPORT: [&str; 2] = ["여권", "passport"];
-const MOBILE: [&str; 6] = ["010", "011", "016", "017", "018", "019"];
+const ACCOUNT: [&str; 6] = ["계좌", "통장", "account", "은행", "뱅크", "bank"];
+pub const HEALTH: [&str; 4] = ["건강보험", "건강 보험", "insurance", "insured"];
+pub const PASSPORT: [&str; 2] = ["여권", "passport"];
+pub const MOBILE: [&str; 6] = ["010", "011", "016", "017", "018", "019"];
 const ACCOUNT_GROUPS: usize = 8;
-const RESIDENT_DIGITS: usize = 13;
+pub const RESIDENT_DIGITS: usize = 13;
 
 pub struct Found {
     pub kind: Kind,
@@ -196,7 +197,7 @@ fn resident_shape(span: &Span) -> bool {
     lens[0] >= 6 || dated || single(6)
 }
 
-fn born(digits: &str, now_ms: f64) -> bool {
+pub fn born(digits: &str, now_ms: f64) -> bool {
     let number = |from: usize| digits[from..from + 2].parse::<u32>().unwrap_or_default();
     let seventh = digits.as_bytes()[6];
     if !(b'1'..=b'8').contains(&seventh) {
@@ -208,7 +209,7 @@ fn born(digits: &str, now_ms: f64) -> bool {
     day.year == year && day.month == number(2) && day.day == number(4) && day.ms <= now_ms && year >= Zone::new(0).at(now_ms).year - 100
 }
 
-fn company(digits: &str) -> bool {
+pub fn company(digits: &str) -> bool {
     if !(digits >= "11" && digits < "29" && COMPANY_KINDS.contains(&&digits[4..6])) {
         return false;
     }
@@ -221,7 +222,7 @@ fn company(digits: &str) -> bool {
     (total + u32::from(bytes[12] - b'0')) % 10 == 0
 }
 
-fn clock(digits: &str, now_ms: f64) -> bool {
+pub fn clock(digits: &str, now_ms: f64) -> bool {
     let value: f64 = digits.parse().unwrap_or_default();
     let millis = if digits.len() == 16 { value / 1000.0 } else { value };
     matches!(digits.len(), 13 | 16) && (millis - now_ms).abs() < CLOCK_REACH_MS
@@ -361,7 +362,7 @@ fn short_bank(lead: &str) -> bool {
     lead.chars().count() - trimmed.chars().count() <= 3 && SHORT_BANKS.iter().any(|name| trimmed.ends_with(name))
 }
 
-fn account(span: &Span) -> Option<Found> {
+fn account(span: &Span, hidden: &[bool]) -> Option<Found> {
     let digits = span.digits();
     let start = span.start();
     let lead = words::lead(span.text.chars, start);
@@ -384,14 +385,10 @@ fn account(span: &Span) -> Option<Found> {
     if near > CONTEXT && written.iter().any(|ch| ch.c == '-') && short_bank(&raw) {
         near = 0;
     }
-    let said = |words: &[&str]| words::nearest(&lead, words) <= CONTEXT;
-    let other = match digits.len() {
-        11 => said(&HEALTH),
-        12 => said(&LICENCE),
-        13 => said(&RESIDENT) || born(&digits, span.text.now_ms) && [&PASSPORT[..], &LICENCE, &CARD, &HEALTH].iter().any(|words| said(words)),
-        14..=16 => said(&CARD),
-        _ => false,
-    };
+    let said = [&RESIDENT[..], &PASSPORT, &LICENCE, &CARD, &HEALTH]
+        .iter()
+        .any(|words| words::nearest(&lead, words) <= CONTEXT);
+    let other = said && span.places().iter().any(|&place| hidden[place]);
     if near > CONTEXT && !other {
         let line = after.split('\n').next().unwrap_or_default();
         if let Some(at) = ACCOUNT.iter().filter_map(|word| line.find(word).map(|at| line[..at].chars().count())).min() {
@@ -436,7 +433,7 @@ fn settle(mut found: Vec<Found>, hide: &mut [bool], kinds: &mut Vec<Kind>) {
     }
 }
 
-pub fn scan(chars: &[Ch], now_ms: f64, hide: &mut [bool], kinds: &mut Vec<Kind>) {
+fn finds(chars: &[Ch], now_ms: f64, found: &mut Vec<Found>) {
     let mut groups: Vec<Group> = Vec::new();
     for (at, ch) in chars.iter().enumerate() {
         if !ch.c.is_ascii_digit() {
@@ -448,15 +445,32 @@ pub fn scan(chars: &[Ch], now_ms: f64, hide: &mut [bool], kinds: &mut Vec<Kind>)
         }
     }
     let text = Text { chars, groups, now_ms };
-    let mut found = Vec::new();
-    text.scan(13, any_signs, resident, &mut found);
-    text.scan(7, parted, back_half, &mut found);
-    text.scan(12, parted, licence, &mut found);
-    text.scan(16, parted, card, &mut found);
+    text.scan(13, any_signs, resident, found);
+    loose::residents(chars, now_ms, found);
+    loose::behind(chars, found);
+    text.scan(7, parted, back_half, found);
+    text.scan(12, parted, licence, found);
+    text.scan(16, parted, card, found);
+    text.runs(|_, gap| table(gap), health, found);
+    words::passports(chars, found);
+    words::codes(chars, found);
+    let mut hidden = vec![false; chars.len()];
+    found.iter().flat_map(|find| &find.hide).for_each(|&place| hidden[place] = true);
     let after_account = |from: usize| words::nearest(&words::lead(chars, text.groups[from].start), &ACCOUNT) <= CONTEXT;
-    text.runs(|from, gap| chained(gap) || after_account(from) && table(gap), account, &mut found);
-    text.runs(|_, gap| table(gap), health, &mut found);
-    words::passports(chars, &mut found);
-    words::codes(chars, &mut found);
+    text.runs(
+        |from, gap| chained(gap) || after_account(from) && table(gap),
+        |span| account(span, &hidden),
+        found,
+    );
+}
+
+pub fn scan(chars: &[Ch], now_ms: f64, hide: &mut [bool], kinds: &mut Vec<Kind>) {
+    let mut found = Vec::new();
+    finds(chars, now_ms, &mut found);
+    if let Some(parted) = fold::parted(chars) {
+        let mut beside = Vec::new();
+        finds(&parted, now_ms, &mut beside);
+        found.append(&mut beside);
+    }
     settle(found, hide, kinds);
 }

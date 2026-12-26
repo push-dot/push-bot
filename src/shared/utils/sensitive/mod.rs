@@ -1,5 +1,6 @@
 mod fold;
 mod link;
+mod loose;
 mod notice;
 mod numbers;
 mod pieces;

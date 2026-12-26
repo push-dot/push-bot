@@ -109,7 +109,7 @@ fn date(digits: &[char]) -> bool {
     day.month == part(4, 6) && day.day == part(6, 8)
 }
 
-fn written_as_date(written: &[Ch]) -> bool {
+pub fn written_as_date(written: &[Ch]) -> bool {
     let text: String = written.iter().map(|ch| ch.c).collect();
     let parts: Vec<&str> = text.splitn(3, '-').collect();
     let [year, month, rest] = parts[..] else { return false };
