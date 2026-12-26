@@ -8,6 +8,8 @@ shape AgreeReply
   message: string
   retry: bool
 
+fn legalUrl(docs: LegalDocuments, ready: bool, kind: string): string = not ready ? "" : (kind == "termsOfService" ? docs.documents.termsOfService.url : (kind == "privacyConsent" ? docs.documents.privacyConsent.url : (kind == "marketingConsent" ? docs.documents.marketingConsent.url : docs.documents.privacyPolicy.url)))
+
 component TermsBody
   slot
   view
@@ -71,20 +73,18 @@ component TermsStep
       marketing = true
     viewing = ""
   action openPolicy
-    if legalOk
-      openURL(legal.documents.privacyPolicy.url)
-    else
+    let url = legalUrl(legal, legalOk, "privacyPolicy")
+    if url == ""
       viewing = "privacyPolicy"
+    else
+      openURL(url)
 
   action openDoc(kind: string)
-    if not legalOk
+    let url = legalUrl(legal, legalOk, kind)
+    if url == ""
       viewing = kind
-    else if kind == "termsOfService"
-      openURL(legal.documents.termsOfService.url)
-    else if kind == "privacyConsent"
-      openURL(legal.documents.privacyConsent.url)
-    else if kind == "marketingConsent"
-      openURL(legal.documents.marketingConsent.url)
+    else
+      openURL(url)
   action agree
     if requiredOk and legalOk
       termsError = ""

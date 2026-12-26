@@ -1,7 +1,8 @@
 use TextSizeProbe from "../../../shared/components/text_size_probe.contract"
 use h1, h3, b1, b2, c1, c2, button, radiusSm, radiusLg from "../../../theme/tokens.contract"
 use BlinkingMascot from "../../../shared/components/mascot.contract"
-use TermsStep from "./terms_step.contract"
+use TermsStep, legalUrl from "./terms_step.contract"
+use TermsDocument, LegalDocuments from "../../terms/index.contract"
 use keepWords from "../../../shared/components/text.contract"
 use SheetBody from "../../../shared/components/sheet_body.contract"
 
@@ -94,6 +95,17 @@ component SignedOutScreen
   mutation left as shape Done then afterLeave
   mutation signed as shape SignInReply then afterSignIn
   derive contact = step == "contact"
+  state reading = false
+  state stuck = false
+  resource legal = legalDocuments(language) when (page == "phone" or contact) as shape LegalDocuments else empty() transient
+  action openNotice
+    let url = legalUrl(legal, current(legal) and not failed(legal), "privacyConsent")
+    if url == ""
+      reading = true
+    else
+      openURL(url)
+  action closeNotice
+    reading = false
   derive sessionExpired = match sessionEndReason { case some(reason) => reason == "expired" or reason == "replaced", case none => false }
   derive sessionReplaced = match sessionEndReason { case some(reason) => reason == "replaced", case none => false }
   derive ready = phoneReadyFor(country, digits)
@@ -178,6 +190,7 @@ component SignedOutScreen
     page = "phone"
     phoneFocused = true
     code = ""
+    stuck = false
     otpError = ""
     blocked = false
     held = false
@@ -185,6 +198,7 @@ component SignedOutScreen
     let next = digitsOf(v).slice(0, 6)
     otpError = next.length == 6 and next != code ? "" : otpError
     code = next
+    stuck = false
   action resend
     if not pending(sent)
       notice = ""
@@ -204,6 +218,9 @@ component SignedOutScreen
           code = ""
           if contact
             sessionChanged()
+        else if r.kind == "terms"
+          notice = r.message
+          stuck = true
         else if r.kind == "too-many"
           blocked = true
         else if r.kind == "invalid" or r.kind == "expired"
@@ -262,6 +279,8 @@ component SignedOutScreen
             text t("auth.sessionExpired.body") testId="session-expired-body"
           button commandfor="session-expired" command="close" testId="session-expired-close"
             text t("common.ok")
+      else if reading
+        TermsDocument(kind="privacyConsent", termsAgreed=none, canAgree=false, showBar=true, close=closeNotice, agree=closeNotice)
       else if page == "phone" or (contact and page == "start")
         header display="flex" align-items="center" padding="0 16px" min-height=44
           button press=phoneBack appearance="none" aria-label=t("common.back") testId="phone-back" width=44 height=44 border-radius=22 display="flex" align-items="center" justify-content="center" backgroundMaterial="glass"
@@ -271,6 +290,8 @@ component SignedOutScreen
             column flex-shrink=0 padding="12px 24px 0"
               text keepWords(t("auth.phone.title")) overflow-wrap="anywhere" role="heading" aria-level=1 class=h1 font-size="1.5rem" letter-spacing=-0.72 line-height="2.0625rem" testId="title-phone"
               text keepWords(t("auth.phone.purpose")) class=b2 color="push.t2" white-space="pre-line" margin-top=8 testId="phone-purpose"
+              button press=openNotice appearance="none" align-self="flex-start" min-height=44 display="flex" align-items="center" text-align="left" testId="phone-privacy"
+                text keepWords(t("auth.phone.privacy")) overflow-wrap="anywhere" class=c1 font-weight=700 color="push.acText" text-decoration="underline"
               row gap=8 flex-wrap="wrap" margin-top=28
                 button press=openCountry appearance="none" min-height=56 padding="0 16px" border-radius=20 background-color="push.bg2" display="flex" flex-direction="row" align-items="center" gap=4 aria-label=`${t("auth.phone.countryCode")} ${dialOf(country)}` testId="country-trigger"
                   text dialOf(country) class=b1 font-weight=700 testId="country-code"
@@ -330,6 +351,9 @@ component SignedOutScreen
                   text keepWords(t("auth.otp.expired")) overflow-wrap="anywhere" class=c1 color="push.red" role="alert" margin-top=16 testId="otp-error"
                 else if notice != ""
                   text keepWords(notice) overflow-wrap="anywhere" class=c1 color="push.red" role="alert" margin-top=16 testId="otp-error"
+                if stuck
+                  button press=sessionChanged appearance="none" align-self="flex-start" min-height=44 display="flex" align-items="center" testId="otp-recheck"
+                    text t("common.retry") class=c1 font-weight=700 color="push.acText"
                 row align-items="center" gap=12 margin-top=16
                   if remaining > 0
                     text keepWords(t("auth.otp.countdown", time=countdownOf(remaining))) overflow-wrap="break-word" class=c1 font-weight=600 color="push.t2" font-variant-numeric="tabular-nums" flex=1 testId="otp-countdown"

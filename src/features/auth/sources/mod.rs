@@ -1,11 +1,13 @@
 mod entry;
 mod legal;
+mod link_phone;
 mod push_devices;
 mod social;
 mod startup;
 
 pub use entry::*;
 pub use legal::*;
+pub use link_phone::*;
 pub use push_devices::*;
 pub use social::*;
 pub use startup::*;
