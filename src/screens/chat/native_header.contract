@@ -10,7 +10,7 @@ component ChatNativeHeader
     back: action
   view
     header display="flex" align-items="center" gap=8
-      button id="close" press=back aria-label=t("chat.back") display="none" width=1 height=1
+      button id="close" testId="close" press=back aria-label=t("chat.back") display="none" width=1 height=1
       row gap=8 align-items="center" flex=1 backgroundMaterial="glass" height=44 border-radius=22 padding="0 14px 0 6px"
         column width=32 height=32 background-color="transparent"
           image mascotMark(body) width=32 height=32 object-fit="contain" aria-hidden=true testId="chat-title-mark"
