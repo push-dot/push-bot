@@ -1,3 +1,5 @@
+#[cfg(test)]
+mod attachment_tests;
 pub mod keys;
 mod session;
 mod upload;

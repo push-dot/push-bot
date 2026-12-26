@@ -78,7 +78,7 @@ fn every_call_no_other_test_sends_is_one_the_server_has() {
         chat::report_message("m1", "b1", "OTHER", ""),
     ];
     let needs = [
-        of_need(code::upload_need("b", "a.txt", "text/plain", b"a")),
+        of_need(code::upload_need("b", "app:/tmp/picked/a")),
         of_next(code::approve_need("s1")),
         of_next(code::discard_need("s1")),
         of_next(code::action_approve_need("s1", "a1")),

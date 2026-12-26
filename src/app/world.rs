@@ -252,12 +252,15 @@ impl World {
                 None => json!({ "error": "ENOENT" }),
             },
             Some("fs.atomicWriteFile") | Some("fs.writeFile") | Some("fs.appendFile") => {
-                let text = op["args"]["text"].as_str().unwrap_or_default();
+                let bytes = match op["args"]["bytes"].as_array() {
+                    Some(bytes) => bytes.iter().filter_map(Value::as_u64).map(|byte| byte as u8).collect(),
+                    None => op["args"]["text"].as_str().unwrap_or_default().as_bytes().to_vec(),
+                };
                 let entry = self.stored.entry(path.clone()).or_default();
                 if op["op"].as_str() == Some("fs.appendFile") {
-                    entry.extend_from_slice(text.as_bytes());
+                    entry.extend(bytes);
                 } else {
-                    *entry = text.as_bytes().to_vec();
+                    *entry = bytes;
                 }
                 Value::Null
             }

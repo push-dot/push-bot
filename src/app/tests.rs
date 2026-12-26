@@ -58,6 +58,7 @@ fn the_build_names_one_origin_and_the_grants_fetch_only_from_it() {
             "fs.read app:/data/drafts",
             "fs.write app:/data/drafts",
             "fs.read app:/tmp/picked",
+            "fs.write app:/tmp/picked",
             "fs.read app:/cache/share",
             "fs.write app:/cache/share",
             "fs.read app:/cache/preview",

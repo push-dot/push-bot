@@ -34,7 +34,7 @@ use crate::app::steps::{Fetch, Fetched, Steps};
 use crate::app::App;
 use crate::features::auth::failed as data_failed;
 use crate::features::auth::{apple_authorization_code, apple_request, AppleCode};
-use crate::features::auth::{status_of, BotAccessStatus, SHARE_DIR};
+use crate::features::auth::{status_of, BotAccessStatus};
 use crate::features::auth::{AccountDeleted, SignOut};
 use crate::features::billing::{billing as billing_of, get_billing};
 use crate::features::materials::avatar_src;
