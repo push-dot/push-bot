@@ -122,8 +122,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn every_script_and_markup_extension_is_counted_but_the_launcher_eas_config_and_docs_are_not(
-    ) {
+    fn every_script_and_markup_extension_is_counted_but_the_launcher_eas_config_and_docs_are_not() {
         for file in [
             "a.ts",
             "a.tsx",
