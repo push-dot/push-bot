@@ -836,7 +836,7 @@
   "notion.importCount": "Import {count}",
   "notion.importDone": "Pages imported: {success}",
   "notion.importResult": "Pages imported: {success}. Failed: {failed}",
-  "notion.unimportedLeft": "{count} pages still aren't imported. Pick them again.",
+  "notion.unimportedLeft": "Pages not imported yet: {count}. Pick them again.",
   "my.delete.notice": "Your Push account will also be deleted.",
   "my.delete.restore": "Sign in again within 30 days to restore it.",
   "my.delete.reconnect": "Your account comes back when you sign in again, but you need to add these again: app connections such as Google, Notion, and GitHub, saved sign-in details, and your own Code keys.",
