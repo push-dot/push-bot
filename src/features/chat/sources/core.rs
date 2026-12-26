@@ -6,6 +6,7 @@ use super::session::{refs_of, Outgoing, Pick};
 use super::sweep::Sweep;
 use super::thread::{Clear, Grant, Handover, PageBack, Paged, Resend, RetryAnswer, Stop, Thread};
 use crate::app::App;
+use crate::app::UPLOAD_TOPIC;
 use crate::features::materials::MAX_ATTACHMENTS;
 use crate::shapes::{self, ContractValue};
 
@@ -119,7 +120,10 @@ pub fn upload_key(app: &mut App, store: &Store, bot: &str) -> String {
 pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> Started {
     let bot = text(args, 0);
     match source {
-        "chatThread" => plain(Sweep::before(Thread::new(&bot, number(args, 1)))),
+        "chatThread" => {
+            store.observe_topic(UPLOAD_TOPIC);
+            plain(Sweep::before(Thread::new(&bot, number(args, 1))))
+        }
         "chatSend" => {
             let text = text(args, 1);
             let upload_key = upload_key(app, store, &bot);

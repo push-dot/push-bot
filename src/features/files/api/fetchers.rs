@@ -5,9 +5,12 @@ use crate::app::flow::{api, Need, Next};
 use crate::features::files::constants::FILE_NAME_HEADER;
 use crate::features::files::types::Picked;
 use crate::features::files::utils::{mime_of, upload_name, SOURCE_UPLOAD_KIND};
+use crate::shared::api::errors::ApiFailure;
 use crate::shared::infra::constants::CONTENT_TYPE_HEADER;
-use crate::shared::infra::http::{Method, Options};
+use crate::shared::infra::http::{data, Exchange, Method, Options, Step};
 use crate::shared::utils::text::encode_uri_component;
+use exact_runner::Outcome;
+use serde_json::Value;
 
 pub fn document(reference: &str) -> Next {
     api(Method::Get, format!("documents/{}", encode_uri_component(reference)), None)
@@ -41,6 +44,13 @@ pub fn keyed(mut need: Need, key: &str) -> Need {
         }
     }
     need
+}
+
+pub fn uploaded(outcome: Outcome) -> Result<Option<Value>, ApiFailure> {
+    match Exchange::new(Method::Post, "sources", Options::default(), String::new).landed(outcome) {
+        Step::Done(result) => result.and_then(|response| data(&response)),
+        _ => Ok(None),
+    }
 }
 
 pub fn upload_need(picked: &Picked) -> Need {

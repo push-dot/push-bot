@@ -8,11 +8,12 @@ mod shapes {
     include!(concat!(env!("OUT_DIR"), "/shapes.rs"));
 }
 
-use exact_runner::{Answer, Changed, DataError, DataSource, Dispatch, InFlight, Outcome, Overlaid, Store, Target, Value, Write};
-use crate::app::{runtime::Runtime, App, GATE_TOPIC, UPDATE_TOPIC};
+use crate::app::runtime::{survives, untargeted, Runtime};
+use crate::app::{App, GATE_TOPIC, UPDATE_TOPIC};
 use crate::shared::infra::http::{base_url, API_ORIGIN};
 use crate::shared::infra::{constants::EAS_PROJECT_ID, expo::Expo};
 use crate::shared::utils::constants::SITE_ACTIONS_ENABLED;
+use exact_runner::{Answer, Changed, DataError, DataSource, Dispatch, InFlight, Outcome, Overlaid, Store, Target, Value, Write};
 
 pub const RUST_SOURCES: &[&str] = &[
     "termsDocument",
@@ -326,16 +327,6 @@ fn shape(language: &str, source: &str, reply: app::flow::Reply) -> Result<Value,
     }
 }
 
-const UNTARGETED: usize = usize::MAX;
-
-fn untargeted(source: &str, args: &[Value]) -> Target {
-    use std::hash::{Hash, Hasher};
-    let mut hasher = std::collections::hash_map::DefaultHasher::new();
-    source.hash(&mut hasher);
-    format!("{args:?}").hash(&mut hasher);
-    Target::Sent(UNTARGETED, hasher.finish())
-}
-
 impl DataSource for PushBot {
     fn grants(&self) -> &str {
         concat!(
@@ -490,14 +481,21 @@ impl DataSource for PushBot {
         self.0.discard(token);
     }
 
+    fn keep_sent(&mut self, store: &Store, let_go: &[InFlight<'_>], _refused: bool) -> Vec<Option<u64>> {
+        self.0.keep_sent(store, let_go)
+    }
+
+    fn take_aborted(&mut self) -> Vec<u64> {
+        self.0.take_aborted()
+    }
+
+    fn module_landed(&mut self, store: &mut Store, token: u64, outcome: Outcome) -> Result<(), DataError> {
+        self.0.landed(store, token, outcome, &self.1);
+        Ok(())
+    }
+
     fn forgotten(&mut self, _store: &Store, in_flight: &[InFlight<'_>]) {
-        self.0.forgotten_where(in_flight, |target, source| {
-            matches!(target, Target::Sent(UNTARGETED, _))
-                || matches!(
-                    source,
-                    "codeDelete" | "codeKeyDelete" | "codeKeySave" | "codeKeyAgree" | "codeUpload" | "codeStop"
-                )
-        });
+        self.0.forgotten_where(in_flight, survives);
     }
 }
 

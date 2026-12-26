@@ -1,5 +1,5 @@
 use super::outcome::{close_of, idempotency_conflict, outcome_diag};
-use super::upload::{fail_upload, scan_is_gone, send_over, upload_code};
+use super::upload::{accept_upload, fail_upload_reply, scan_is_gone, send_over};
 use super::{flush_sends, view_of, Reread, Step, Then, Thread};
 use crate::app::flow::{data_of, Got, Need, Next, Reply};
 use crate::app::App;
@@ -8,10 +8,8 @@ use crate::features::chat::api::{envelope, transcript_need, with_status};
 use crate::features::chat::constants::NEEDS_PERSON;
 use crate::features::chat::sources::owned::ChatFlow;
 use crate::features::chat::sources::session::error_of;
-use crate::features::chat::{parse_data, ChatAction, ChatItem, CloseReason, Link, ServerError};
+use crate::features::chat::{parse_data, ChatAction, ChatItem, CloseReason, Link};
 use crate::features::files::ScanReader;
-use crate::shared::infra::language::app_language;
-use crate::shared::utils::catalog::catalog_text;
 use exact_runner::{FailureKind, Message, Outcome, Request, Store};
 use serde_json::{json, Value as Json};
 
@@ -390,21 +388,10 @@ impl ChatFlow for Thread {
                 }
                 Err(_) if send_over(app, &bot, stream, send) => self.done(app, now),
                 Ok(made) => {
-                    if made.as_ref().and_then(|m| m.get("originalRemovedReason")).and_then(Json::as_str) == Some("RESIDENT_NUMBER") {
-                        let text = catalog_text(app_language(app), "files.scan.masked", &[]);
-                        app.chat().sessions.note(&bot, text);
-                    }
-                    let id = made.as_ref().and_then(|m| m.get("id")).and_then(Json::as_str).unwrap_or_default().to_string();
+                    let (id, _) = accept_upload(app, &bot, &local, &made);
                     body.attachments.push(("file".into(), id));
                     let s = app.chat().sessions.of(&bot);
                     if s.sending_id == local {
-                        let mut file = None;
-                        if let Some(sending) = s.sending.as_mut() {
-                            sending.attachments = body.attachments.clone();
-                            file = sending.file.take();
-                            sending.scan = None;
-                        }
-                        s.orphan_file(file.as_ref());
                         s.sending_accept_at = body.accept_by(now);
                     }
                     if let Some(scan) = scan {
@@ -416,14 +403,7 @@ impl ChatFlow for Thread {
                     self.token(false, Then::Send { body, stream, send, local })
                 }
                 Err(f) => {
-                    let error = ServerError {
-                        code: upload_code(&f).into(),
-                        message: f.message.clone(),
-                        user_message: f.user_message.clone().unwrap_or_default(),
-                        details: f.details.as_ref().map(|d| Json::Object(d.clone())),
-                    };
-                    let refused = matches!(f.status, 400 | 413 | 415 | 422);
-                    fail_upload(app, &bot, now, error, false, refused);
+                    fail_upload_reply(app, &bot, now, &f);
                     self.done(app, now)
                 }
             },

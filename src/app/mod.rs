@@ -47,6 +47,7 @@ use library::Library;
 
 pub const ZONE_TOPIC: &str = "pushbot:zone";
 pub const UPDATE_TOPIC: &str = "pushbot:update";
+pub const UPLOAD_TOPIC: &str = "pushbot:upload";
 pub const GATE_TOPIC: &str = "pushbot:gate";
 
 pub struct ConnectionGrant {
