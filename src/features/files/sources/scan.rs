@@ -6,7 +6,7 @@ use crate::app::flow::{Got, Need};
 use crate::features::files::constants::SOURCE_UPLOAD_KIND;
 use crate::features::files::types::{Picked, ScannedUpload};
 use crate::features::files::utils::{mime_of, upload_name};
-use crate::shared::utils::resident_number::mask_resident_numbers;
+use crate::shared::utils::sensitive::mask;
 
 pub const MIN_READABLE_CHARS: f64 = 20.0;
 pub const MAX_SCAN_PAGES: usize = 20;
@@ -186,15 +186,16 @@ impl ScanReader {
         } else {
             format!("{words}\n\n{}", self.properties)
         };
-        let masked = mask_resident_numbers(&checked, now);
-        if self.attachments && !masked.found {
+        let masked = mask(&checked, now);
+        let found = masked.found();
+        if self.attachments && !found {
             return Read::Unreadable;
         }
-        let text = if masked.found { masked.text } else { words };
+        let text = if found { masked.text } else { words };
         if text.chars().count() > MAX_DEVICE_TEXT_CHARS {
-            return if masked.found { Read::TooLong } else { Read::Raw };
+            return if found { Read::TooLong } else { Read::Raw };
         }
-        if !masked.found && !pictures_read {
+        if !found && !pictures_read {
             return Read::Raw;
         }
         self.step = ReadStep::Write;
@@ -206,10 +207,10 @@ impl ScanReader {
             "fileName": name,
             "text": text,
             "textSource": "DEVICE",
-            "residentNumberFound": if masked.found { "true" } else { "false" },
+            "residentNumberFound": if found { "true" } else { "false" },
             "pageCount": scan_page_count(pages).max(1),
         });
-        if !masked.found {
+        if !found {
             body["filePath"] = json!(self.picked.path);
         }
         Read::Need(native_op(body))

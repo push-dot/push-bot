@@ -14,7 +14,7 @@ use crate::features::files::{
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::ApiFailure;
 use crate::shared::infra::language::app_text;
-use crate::shared::utils::resident_number::{mask_resident_numbers, pieces_with_numbers, TextPiece};
+use crate::shared::utils::sensitive::{mask, pieces_with_numbers, TextPiece};
 
 mod body;
 mod kind;
@@ -159,12 +159,12 @@ impl Upload {
         } else {
             format!("{words}\n\n{}", self.properties)
         };
-        let masked = mask_resident_numbers(&checked, now);
-        if masked.found {
+        let masked = mask(&checked, now);
+        if masked.found() {
             self.notice = app_text(app, "files.scan.masked", &[]);
         }
-        if scan || masked.found || self.attachments {
-            let text = if masked.found { masked.text } else { words };
+        if scan || masked.found() || self.attachments {
+            let text = if masked.found() { masked.text } else { words };
             let name = self.text_name();
             return self.send(app, now, &name, "text/plain", text.as_bytes());
         }
@@ -395,12 +395,12 @@ impl Upload {
                 }
                 let known = decoded.is_some();
                 let text = decoded.unwrap_or_else(|| String::from_utf8_lossy(&bytes).replace('\0', ""));
-                let masked = mask_resident_numbers(&text, now);
-                if masked.found && !known {
+                let masked = mask(&text, now);
+                if masked.found() && !known {
                     return self.unreadable(app);
                 }
                 let (name, mime) = (self.name.clone(), self.mime.clone());
-                if masked.found {
+                if masked.found() {
                     self.notice = app_text(app, "files.scan.masked", &[]);
                     self.send(app, now, &name, &mime, masked.text.as_bytes())
                 } else {
