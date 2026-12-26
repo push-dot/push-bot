@@ -79,7 +79,7 @@ fn the_csv_export_asks_for_csv_and_shares_the_written_file() {
     let value = answer(run(&mut world, "meUsageCsv", &[Value::str("week"), Value::str("Asia/Seoul")]));
     let saved = crate::shapes::SavedFile::from_value(&value).expect("a saved file");
     assert!(saved.ok);
-    assert_eq!(saved.path, "app:/cache/share/usage.csv");
+    assert_eq!(saved.path, "app:/cache/share/0/usage.csv");
     assert_eq!(saved.name, "usage.csv");
     assert_eq!(world.calls.len(), 1);
     assert!(world.calls[0].path.contains("bucket=week"));

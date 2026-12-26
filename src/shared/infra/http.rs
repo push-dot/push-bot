@@ -1,10 +1,11 @@
 use exact_data::crypto::{digest, format_uuid, Sha};
-use exact_runner::{FailureKind, Outcome, Request, Response, Store};
+use exact_runner::{FailureKind, Outcome, Request, Response, Store, MAX_BODY_TO_BYTES};
 use serde_json::Value;
 
 use super::constants::{
     ACCEPT_HEADER, ACCEPT_LANGUAGE_HEADER, API_PATH, AUTHORIZATION_HEADER, CLIENT_APP, CLIENT_APP_HEADER, CLIENT_VERSION_HEADER, CONTENT_TYPE_HEADER,
     IDEMPOTENCY_KEY_HEADER, JSON_TYPE, NETWORK_ERROR_MESSAGE, READ_TIMEOUT_MS, SESSION_SECRET, SLOW_READ_TIMEOUT_MS, STREAM_SUFFIX,
+    TRANSFER_REPLY_MAX_BYTES,
 };
 use super::envelope::unwrap;
 use crate::shared::api::errors::{aborted_failure, failure_from, malformed_failure, network_failure, user_message_of, ApiFailure};
@@ -254,7 +255,12 @@ impl Exchange {
                 .or((self.method == Method::Get && o.body_to.is_none()).then(|| read_limit(&self.path))),
             ..Request::get(&url_of(base, &self.path, &o.query))
         };
-        match o.independent {
+        let transfer = match (&o.body_to, &o.body_from, &o.bytes) {
+            (Some(_), _, _) => Some(MAX_BODY_TO_BYTES),
+            (None, None, None) => None,
+            _ => Some(TRANSFER_REPLY_MAX_BYTES),
+        };
+        match o.independent.or(transfer) {
             Some(max_response_bytes) => request.independent_http(max_response_bytes),
             None => request,
         }

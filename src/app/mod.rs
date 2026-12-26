@@ -22,6 +22,8 @@ pub mod task;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
+mod transfer_tests;
+#[cfg(test)]
 pub mod world;
 
 use crate::shared::infra::secret::Sessions;

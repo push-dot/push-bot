@@ -6,6 +6,7 @@ pub const ACCEPT_LANGUAGE_HEADER: &str = "Accept-Language";
 pub const MIN_APP_VERSION_HEADER: &str = "X-Min-App-Version";
 pub const IDEMPOTENCY_KEY_HEADER: &str = "Idempotency-Key";
 pub const STREAM_SUFFIX: &str = "/stream";
+pub const TRANSFER_REPLY_MAX_BYTES: u32 = 1 << 20;
 pub const ORIGIN_SETTING: &str = "PUSH_BOT_API_ORIGIN";
 pub const TRUST_SETTING: &str = "EXACT_UPDATE_TRUST";
 pub const MOCK_SETTING: &str = "PUSH_BOT_MOCK";
