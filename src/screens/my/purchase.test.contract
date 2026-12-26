@@ -39,7 +39,8 @@ test "FREE: ULTRA로 업그레이드 buys ULTRA, push-be verifies it and the pag
 
 test "a purchase tied to another account says so and the plan stays"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing/iap/verify" method POST with 409 {"error": {"code": "CONFLICT", "message": "purchase belongs to another account"}}
+  answer source meFakeBuy with {"ok": true, "error": ""}
+  answer source meSettle with {"ok": false, "error": "다른 계정에 연결된 구독이에요. 구독한 Apple 계정으로 로그인해 주세요.", "notice": ""}
   at "/my/plan"
   clock data
   tap "plan-PRO"

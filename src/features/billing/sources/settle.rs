@@ -378,7 +378,7 @@ impl Flow for Settle {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use std::cell::RefCell;
     use std::rc::Rc;
 
@@ -391,10 +391,10 @@ mod tests {
     use crate::shared::testing::reply;
     use crate::shared::utils::catalog::catalog_text;
 
-    const PAYER: &str = "00000000-0000-4000-8000-000000000001";
+    pub(crate) const PAYER: &str = "00000000-0000-4000-8000-000000000001";
     const OTHER: &str = "9b0d4e21-7c3a-4f18-8a52-1d2e3f4a5b6c";
 
-    fn transaction(item: &str, token: &str) -> Value {
+    pub(crate) fn transaction(item: &str, token: &str) -> Value {
         json!({
             "acknowledged": false, "android": null, "expirationTime": null, "itemId": item,
             "purchaseState": "purchased", "purchaseTime": 1, "purchaseToken": token, "quantity": 1, "willAutoRenew": null,
