@@ -203,7 +203,7 @@ component TermsStep
             button press=agree disabled=(not requiredOk or not legalOk or pending(agreed) or (following and not early)) appearance="none" display="flex" align-items="center" justify-content="center" min-height=56 border-radius=28 background-color="push.ac" opacity=(requiredOk and legalOk and not pending(agreed) and (early or not following) ? 1 : 0.45) testId="terms-start"
               row align-items="center" justify-content="center" gap=8
                 if pending(agreed) or (following and not early)
-                  progress width=20 height=20 color="push.onFill" aria-label=t("auth.otp.sending") testId="terms-start-progress"
+                  progress width=20 height=20 color="push.onFill" aria-label=t("common.sending") testId="terms-start-progress"
                 text keepWords(((pending(agreed) or (following and not early)) ? t("common.sending") : (early ? t("my.termsUpdate") : t("auth.terms.agree")))) overflow-wrap="break-word" class=button color="push.onFill"
             if early and showPrevious
               text keepWords(t("terms.update.refusal", date=legal.dateText)) class=c1 color="push.t2" user-select="text" overflow-wrap="break-word" margin="12px 8px 0" testId="terms-refusal"

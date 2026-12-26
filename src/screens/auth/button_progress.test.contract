@@ -13,6 +13,7 @@ test "the confirm button says it is sending until the code check answers"
   tap "otp-confirm"
   clock data
   expect tree has "otp-confirm-progress"
+  expect name "otp-confirm-progress" == "보내는 중이에요"
   expect disabled "otp-confirm"
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/verify" method POST times == 1
   clock +500
@@ -60,6 +61,7 @@ test "agreeing says it is sending until the terms answer, and a refused version 
   tap "terms-start"
   clock data
   expect tree has "terms-start-progress"
+  expect name "terms-start-progress" == "보내는 중이에요"
   expect disabled "terms-start"
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/terms" method PUT times == 1
   clock +500
@@ -93,6 +95,8 @@ test "only the pressed provider says it is sending"
   tap "start-google"
   clock data
   expect tree has "start-google-progress"
+  expect text "start-google-label" == "Google로 로그인"
+  expect name "start-google-progress" == "보내는 중이에요"
   expect tree missing "start-apple-progress"
   expect tree missing "start-github-progress"
   expect disabled "start-google"

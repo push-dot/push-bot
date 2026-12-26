@@ -63,10 +63,10 @@ component ProviderButton
         -exact-press-scale = 0.97
       TextSizeProbe(fit=measure)
       if busy
-        progress width=20 height=20 color=fg aria-label=t("auth.otp.sending") testId=`${testId}-progress`
+        progress width=20 height=20 color=fg aria-label=t("common.sending") testId=`${testId}-progress`
       else
         children
-      text (busy ? t("common.sending") : label) class=h3 font-size="min(1.0625rem, 20px)" line-height="min(1.5rem, 28px)" color=fg testId=`${testId}-label`
+      text label class=h3 font-size="min(1.0625rem, 20px)" line-height="min(1.5rem, 28px)" color=fg testId=`${testId}-label`
 
 component SignedOutScreen
   props
@@ -423,7 +423,7 @@ component SignedOutScreen
                 button press=confirm disabled=(not codeFull or pending(verified) or following) appearance="none" display="flex" align-items="center" justify-content="center" min-height=56 border-radius=28 background-color="push.ac" opacity=(codeFull and not pending(verified) and not following ? 1 : 0.45) testId="otp-confirm"
                   row align-items="center" justify-content="center" gap=8
                     if pending(verified) or following
-                      progress width=20 height=20 color="push.onFill" aria-label=t("auth.otp.sending") testId="otp-confirm-progress"
+                      progress width=20 height=20 color="push.onFill" aria-label=t("common.sending") testId="otp-confirm-progress"
                     text keepWords((pending(verified) or following ? t("common.sending") : t("common.ok"))) overflow-wrap="break-word" class=button color="push.onFill"
 
 component WaitingScreen
