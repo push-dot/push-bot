@@ -33,7 +33,7 @@ fn pluginOn(p: CodePlugin): bool = p.installed and p.enabled
 fn pluginPillId(p: CodePlugin): string = p.reapprovalRequired ? "reapprove" : not p.installed ? "install" : not p.enabled ? "enable" : "on"
 fn pluginPillLabel(p: CodePlugin): string = p.reapprovalRequired ? t("connections.pill.review") : not p.installed ? t("code.plugins.install") : not p.enabled ? t("code.plugins.turnOn") : t("code.plugins.status.on")
 fn pluginPillTone(p: CodePlugin): string = p.reapprovalRequired ? "accent" : pluginOn(p) ? "dim" : "plain"
-fn pluginAbout(id: string): string = id == "pstack" ? t("code.plugins.about.pstack") : id == "superpowers" ? t("code.plugins.about.superpowers") : id == "push-app" ? t("code.plugins.about.pushApp") : ""
+fn pluginAbout(id: string): string = id == "pstack" ? t("code.plugins.about.pstack") : id == "superpowers" ? t("code.plugins.about.superpowers") : ""
 fn pluginDescription(p: CodePlugin): string = pluginAbout(p.id) != "" ? pluginAbout(p.id) : p.description
 fn pluginRow(p: CodePlugin, busyId: string): ConnectionRow = ConnectionRow(key=p.id, testId=`plugin-${p.id}`, tile=serviceTile("plugin", false), name=pluginName(p), description=pluginDescription(p), line="", lineId="status", label=pluginPillLabel(p), tone=pluginPillTone(p), pillId=pluginPillId(p), busy=busyId == p.id)
 

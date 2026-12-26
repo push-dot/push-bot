@@ -108,6 +108,18 @@ test "연결 opens the plugin list and install, enable, and disable post to code
   clock data
   expect sent codePluginEnable times == 1
 
+test "a server push-app row shows the server description"
+  locale "en-US"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "planRequired": false, "items": [{"id": "push-app", "name": "Push App", "description": "Server words for Push App.", "kind": "tools", "installed": true, "enabled": true, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}]}
+  tap "tab-code"
+  clock data
+  tap "connect-code"
+  clock settle
+  clock data
+  expect text "plugin-push-app-name" == "Push App"
+  expect text "plugin-push-app-description" == "Server words for Push App."
+
 test "a plugin that added permissions is approved from its re-approval sheet"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
