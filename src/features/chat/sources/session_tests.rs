@@ -3448,9 +3448,11 @@ fn stopped_during_the_second_reading(held: &'static str) -> (World, Rc<RefCell<S
     w.stored.remove(BODY);
     log.borrow_mut().held = Some(held);
     resend(&mut w);
+    let during: shapes::ChatView = ask(&mut w, "chatLocal", &[s("b1")]);
+    assert!(during.reading);
     let v: shapes::ChatView = ask(&mut w, "chatStop", &[s("b1")]);
     assert!(v.rows.iter().any(|r| r.kind == "failed" && r.retryable), "{:?}", texts(&v));
-    assert!(!v.running);
+    assert!(!v.running && !v.reading);
     assert!(w.app.chat().sessions.of("b1").sending.is_none());
     (w, log)
 }

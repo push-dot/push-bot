@@ -1,4 +1,8 @@
+mod notice;
+mod progress;
 mod scan;
+
+pub use progress::{CancelScan, Progress};
 
 pub use scan::*;
 
@@ -615,54 +619,20 @@ impl Flow for Upload {
     }
 }
 
-pub struct Progress;
-
-impl Flow for Progress {
-    fn step(&mut self, _app: &mut App, store: &mut Store, _now: f64, got: Got) -> Next {
-        match got {
-            Got::Start => {
-                store.observe_topic(SCAN_TOPIC);
-                Next::Need(Need::Native(Request::native(br#"{"op":"scanState"}"#.to_vec())))
-            }
-            Got::Native(Outcome::Response(response)) if response.status == 200 => {
-                let value: serde_json::Value = serde_json::from_slice(&response.body).unwrap_or_default();
-                answer(shapes::ScanProgress {
-                    id: value.get("id").and_then(serde_json::Value::as_str).unwrap_or_default().to_string(),
-                    running: value.get("running").and_then(serde_json::Value::as_bool).unwrap_or_default(),
-                    page: value.get("page").and_then(serde_json::Value::as_f64).unwrap_or_default(),
-                    total: value.get("total").and_then(serde_json::Value::as_f64).unwrap_or_default(),
-                })
-            }
-            _ => answer(shapes::ScanProgress {
-                id: String::new(),
-                running: false,
-                page: 0.0,
-                total: 0.0,
-            }),
-        }
-    }
-}
-
-pub struct CancelScan {
-    id: String,
-}
-
-impl Flow for CancelScan {
-    fn step(&mut self, _app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
-        match got {
-            Got::Start => Next::Need(Need::Native(Request::native(
-                json!({ "op": "cancelScan", "id": self.id }).to_string().into_bytes(),
-            ))),
-            _ => answer(shapes::Done { ok: true }),
-        }
-    }
-}
-
 fn text(args: &[Value], i: usize) -> String {
     args.get(i).and_then(Value::as_str).unwrap_or_default().to_string()
 }
 
-pub const SOURCES: [&str; 6] = ["saveFile", "previewFile", "dropPreview", "uploadFile", "scanProgress", "cancelScan"];
+pub const SOURCES: [&str; 8] = [
+    "saveFile",
+    "previewFile",
+    "dropPreview",
+    "uploadFile",
+    "scanProgress",
+    "cancelScan",
+    "attachNotice",
+    "markAttachNotice",
+];
 
 pub fn flow(source: &str, args: &[Value]) -> Option<Box<dyn Flow>> {
     Some(match source {
@@ -675,7 +645,9 @@ pub fn flow(source: &str, args: &[Value]) -> Option<Box<dyn Flow>> {
         "previewFile" => Box::new(Save::new(&text(args, 0), &text(args, 1), &text(args, 2), false).for_preview()),
         "dropPreview" => Box::new(DropPreview { started: false }),
         "scanProgress" => Box::new(Progress),
-        "cancelScan" => Box::new(CancelScan { id: text(args, 0) }),
+        "attachNotice" => Box::new(notice::Seen),
+        "markAttachNotice" => Box::new(notice::Mark::default()),
+        "cancelScan" => Box::new(CancelScan::new(text(args, 0))),
         "uploadFile" => Box::new(Upload::new(
             &text(args, 0),
             Picked {

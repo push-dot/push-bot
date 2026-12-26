@@ -255,6 +255,7 @@ impl Session {
                 history: self.loaded,
             },
         );
+        view.reading = self.rereading.is_some();
         view.last_event_at = self.state.liveness.last_event_at;
         view.last_byte_at = self.state.liveness.last_byte_at;
         view.byte_seq = self.state.liveness.bytes as f64;

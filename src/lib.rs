@@ -168,6 +168,8 @@ pub const RUST_SOURCES: &[&str] = &[
     "uploadFile",
     "scanProgress",
     "cancelScan",
+    "attachNotice",
+    "markAttachNotice",
     "forgetKeys",
     "a2uiView",
     "a2uiPreviewFrame",

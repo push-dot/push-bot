@@ -243,6 +243,7 @@ pub fn chat_view(t: &ThreadView, extra: Extra) -> shapes::ChatView {
         newest_result: t.newest_result.clone(),
         version: extra.version,
         sending: extra.sending,
+        reading: false,
         flushable: extra.flushable,
         stop_error: extra.stop_error,
         elapsed: t.elapsed,

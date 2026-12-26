@@ -11,6 +11,7 @@ use crate::app::world::{signed_in, World, BASE, NOW};
 use crate::shapes;
 use crate::shared::testing::header;
 
+mod notice;
 mod pictures;
 
 type Seen = Rc<RefCell<Vec<Request>>>;

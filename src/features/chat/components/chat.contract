@@ -13,6 +13,7 @@ use SavedFile from "../../files/index.contract"
 use Reply from "../../bots/index.contract"
 use A2uiEffect, A2uiEdit from "../../a2ui/index.contract"
 use VaultCard from "./vault.contract"
+use ComposerAttach, AttachProgress from "./attach.contract"
 use VaultReply from "../../vault/index.contract"
 use ToolActionCard, HandoverCard from "./tool_action.contract"
 use EvidenceCard from "./evidence_card.contract"
@@ -924,6 +925,7 @@ component ChatScreen
         text keepWords(actionError) overflow-wrap="anywhere" class=c1 color="push.red" padding="0 20px" role="alert" testId="chat-action-error"
       if not finding
         column gap=8 padding-left=12 padding-right=12 padding-bottom=(motion.keyboardHeight > 0 ? 10 : 6)
+          AttachProgress(botId=botId, reading=chat.reading, done=reloadStaged)
           if staged.items.length > 0
             row flex-wrap="wrap" align-items="flex-start" gap=8 testId="chat-staged"
               for a in staged.items key=a.key
@@ -954,9 +956,7 @@ component ChatScreen
           ComposerPill(box=box)
             textarea id="composer" order=(box ? 0 : 1) value=draft input=edit resize=grow disabled=limitOut rows=1 field-sizing="content" max-height=120 placeholder=placeholderText aria-label=t("chat.composer.message") border="none" outline="none" background-color="transparent" flex-grow=(box ? 0 : 1) flex-basis=(box ? "100%" : "auto") min-width=0 padding=(box ? "8px 8px 0" : "9px 4px") font-size="min(1.0625rem, 20px)" line-height="min(1.5rem, 28px)" letter-spacing=0 color="push.t1" testId="composer"
             ComposerGroup(order=(box ? 1 : 0))
-              button press=attach aria-label=t("chat.composer.attach") testId="composer-attach" width=44 height=44 display="flex" align-items="center" justify-content="center"
-                column width=36 height=36 border-radius=18 align-items="center" justify-content="center" backgroundMaterial="glass"
-                  image "symbol:add" font-size=20 color="push.t1"
+              ComposerAttach(botId=botId)
             if box
               column flex=1 order=2
             ComposerGroup(order=(box ? 3 : 2))
