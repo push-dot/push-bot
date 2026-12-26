@@ -39,6 +39,9 @@ const LICENCE: [&str; 3] = ["면허", "license", "licence"];
 const CARD: [&str; 2] = ["카드", "card"];
 const ACCOUNT: [&str; 5] = ["계좌", "account", "은행", "뱅크", "bank"];
 const HEALTH: [&str; 2] = ["건강보험", "건강 보험"];
+const PASSPORT: [&str; 2] = ["여권", "passport"];
+const MOBILE: [&str; 6] = ["010", "011", "016", "017", "018", "019"];
+const ACCOUNT_GROUPS: usize = 8;
 
 pub struct Found {
     pub kind: Kind,
@@ -336,14 +339,22 @@ fn phone(written: &[Ch]) -> bool {
     let digits = parts.concat();
     let area =
         |head: &str| head == "02" || head == "070" || head == "080" || head.starts_with("050") || matches!(head.as_bytes(), [b'0', b'3'..=b'6', b'1'..=b'5']);
-    let mobile = digits.len() >= 10 && digits.len() <= 11 && ["010", "011", "016", "017", "018", "019"].iter().any(|head| digits.starts_with(head));
-    mobile && parts.len() <= 3 || parts.len() == 3 && area(parts[0]) && (3..=4).contains(&parts[1].len()) && parts[2].len() == 4
+    let head = parts[0].len();
+    let marks: Vec<usize> = parts
+        .iter()
+        .scan(0, |end, part| {
+            *end += part.len();
+            Some(*end)
+        })
+        .collect();
+    let mobile = MOBILE.iter().any(|prefix| parts[0].starts_with(prefix))
+        && (3..=4).any(|middle| digits.len() == 3 + middle + 4 && marks.iter().all(|&at| at == 3 || at == 3 + middle || at == digits.len()));
+    mobile || parts.len() == 3 && head <= 4 && area(parts[0]) && (3..=4).contains(&parts[1].len()) && parts[2].len() == 4
 }
 
 fn health_phone(span: &Span) -> bool {
     let digits = span.digits();
-    let mobile = ["010", "011", "016", "017", "018", "019"].iter().any(|head| digits.starts_with(head));
-    mobile || stays::dates_or_phone(span.written())
+    MOBILE.iter().any(|prefix| digits.starts_with(prefix)) || stays::dates_or_phone(span.written())
 }
 
 fn short_bank(lead: &str) -> bool {
@@ -363,7 +374,7 @@ fn account(span: &Span) -> Option<Found> {
         .map(|ch| ch.c.to_ascii_lowercase())
         .collect();
     let money = span.from == span.to && (after.starts_with('원') || after.starts_with(" 원"));
-    if !(10..=16).contains(&digits.len()) || plus || money {
+    if !(10..=16).contains(&digits.len()) || span.to - span.from >= ACCOUNT_GROUPS || plus || money {
         return None;
     }
     let written = span.written();
@@ -374,8 +385,15 @@ fn account(span: &Span) -> Option<Found> {
     if near > CONTEXT && written.iter().any(|ch| ch.c == '-') && short_bank(&raw) {
         near = 0;
     }
-    let resident = digits.len() == 13 && words::nearest(&lead, &RESIDENT) <= CONTEXT;
-    if near > CONTEXT && !resident {
+    let said = |words: &[&str]| words::nearest(&lead, words) <= CONTEXT;
+    let other = match digits.len() {
+        11 => said(&HEALTH),
+        12 => said(&LICENCE),
+        13 => said(&RESIDENT) || born(&digits, span.text.now_ms) && [&PASSPORT[..], &LICENCE, &CARD, &HEALTH].iter().any(|words| said(words)),
+        14..=16 => said(&CARD),
+        _ => false,
+    };
+    if near > CONTEXT && !other {
         let line = after.split('\n').next().unwrap_or_default();
         if let Some(at) = ACCOUNT.iter().filter_map(|word| line.find(word).map(|at| line[..at].chars().count())).min() {
             near = at;

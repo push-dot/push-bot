@@ -92,7 +92,8 @@ fn expiry(chars: &[Ch], at: usize, found: &mut Vec<Found>) {
             (second, take_digits(chars, second, 5))
         }
     };
-    let whole = first == 4 || (second > at + 2 && (size == 2 || size == 4));
+    let this_century = chars.get(second).is_some_and(|ch| ch.c == '2') && chars.get(second + 1).is_some_and(|ch| ch.c == '0');
+    let whole = first == 4 || (second > at + 2 && (size == 2 || size == 4 && this_century));
     if (1..=12).contains(&month) && whole && !goes_on(chars, second + size) {
         found.push(code(Kind::CardCode, chars, at, second + size, 0));
     }
@@ -173,7 +174,8 @@ fn passport_at(chars: &[Ch], at: usize, named: bool) -> Option<Vec<usize>> {
             positions.push(cursor);
             shape.push(ch.c.to_ascii_uppercase());
         } else {
-            let parts = ch.c == ' ' || named && matches!(ch.c, '-' | '\n');
+            let between = chars[cursor - 1].c.is_ascii_digit();
+            let parts = ch.c == ' ' || named && between && matches!(ch.c, '-' | '\n');
             if !parts || positions.len() > 9 || !chars.get(cursor + 1).is_some_and(|next| next.c.is_ascii_digit()) {
                 break;
             }

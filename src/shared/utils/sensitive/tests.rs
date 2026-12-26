@@ -263,3 +263,12 @@ fn a_small_letter_a_longer_card_code_and_an_unparted_licence_shape_stay() {
         ("면허증 번호: 913-3913-35353", "면허증 번호: 913-3913-35353"),
     ]);
 }
+
+#[test]
+fn a_shape_that_only_looks_like_a_phone_or_passport_number_is_read_as_what_it_is() {
+    each_becomes(&[
+        ("우리 | 0-1614996772 입금", "우리 | *-*******772 입금"),
+        ("Passport No.20160805 원", "Passport No.20160805 원"),
+        ("bank 4 5 0 6 1 7 1 3 0 4 5 5 3", "bank 4 5 0 6 1 7 1 * * * * * *"),
+    ]);
+}
