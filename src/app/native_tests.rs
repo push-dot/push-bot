@@ -130,7 +130,7 @@ fn input(runner: &mut Runner<PushBot>, id: &str, value: ControlValue, change: bo
             "composer",
             "chat",
             "composer-attach",
-            "attach-input",
+            "chat-attach-input",
             "close",
             "tab-bots",
             "root",
@@ -276,7 +276,7 @@ fn a_message_goes_out_after_its_chat_was_left_while_the_file_uploaded() {
         };
         press(&mut runner, "composer-attach");
         pump(&mut runner, &mut wire);
-        input(&mut runner, "attach-input", ControlValue::Files(vec![file]), true);
+        input(&mut runner, "chat-attach-input", ControlValue::Files(vec![file]), true);
         pump(&mut runner, &mut wire);
         input(&mut runner, "composer", ControlValue::from("made up"), false);
         press(&mut runner, "composer-send");
