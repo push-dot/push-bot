@@ -46,7 +46,7 @@ test "a Code card shows 3,000 characters with line breaks and closes in Korean"
   tap "transcript" drag 0 -400
   clock data
   clock settle
-  expect text "tool-action-state-card-code-close" == "닫⁠았⁠어⁠요"
+  expect text "tool-action-state-card-code-close" == "Code⁠에 보⁠내⁠기 · 닫⁠았⁠어⁠요"
 
 test "a Code card shows 3,000 characters with line breaks and closes in English"
   size 320x568
@@ -83,7 +83,7 @@ test "a Code card shows 3,000 characters with line breaks and closes in English"
   expect tree missing "chat-error"
   expect tree missing "chat-action-error"
   expect tree missing "answer-error"
-  expect text "tool-action-state-card-code-close-en" == "Closed"
+  expect text "tool-action-state-card-code-close-en" == "Send to Code · Closed"
 
 test "a Code card approves in Korean" on ios
   size 320x568
@@ -120,7 +120,7 @@ test "a Code card approves in Korean" on ios
   expect tree missing "chat-error"
   expect tree missing "chat-action-error"
   expect tree missing "answer-error"
-  expect text "tool-action-state-card-code-approve" == "승인했어요"
+  expect text "tool-action-state-card-code-approve" == "Code⁠에 보⁠내⁠기 · 승⁠인⁠했⁠어⁠요"
 
 test "a Code card approves in English" on ios
   size 320x568
@@ -157,4 +157,4 @@ test "a Code card approves in English" on ios
   expect tree missing "chat-error"
   expect tree missing "chat-action-error"
   expect tree missing "answer-error"
-  expect text "tool-action-state-card-code-approve-en" == "Approved"
+  expect text "tool-action-state-card-code-approve-en" == "Send to Code · Approved"
