@@ -6,6 +6,7 @@ mod consent;
 mod drive;
 mod feedback;
 mod google;
+mod memory;
 mod notion;
 mod overlay;
 mod profile_write;
@@ -19,12 +20,11 @@ pub use overlay::overlay;
 use self::profile_write::ProfileWrite;
 use self::usage_csv::UsageCsvFlow;
 use super::api::{
-    careers, delete_conversation_memories, delete_drive, delete_drive_file, delete_google, delete_me, delete_memories, delete_memory, delete_memory_topic,
-    delete_notion, delete_notion_page, get_bot_access, get_consents, get_contact, get_drive_integration, get_google_integration, get_invites, get_me,
-    get_memories, get_memory_topics, get_notion_integration, get_notion_search, get_phone, get_profile, get_settings, google_integration, has_avatar, on,
-    patch_memory, patch_profile, patch_settings, post_drive_import, post_invite, post_notion_import, post_phone_send, post_phone_verify, profile_applications,
-    profile_documents, profile_list_gather, put_ai_transfer_agree, put_ai_transfer_off, put_consents, put_terms_consent, read_all, skills_counted, sync_google,
-    tenure, usage_summary, usage_summary_next, usage_summary_response, user_id,
+    careers, delete_drive, delete_drive_file, delete_google, delete_me, delete_notion, delete_notion_page, get_bot_access, get_consents, get_contact,
+    get_drive_integration, get_google_integration, get_invites, get_me, get_memories, get_notion_integration, get_notion_search, get_phone, get_profile,
+    get_settings, google_integration, has_avatar, on, patch_profile, patch_settings, post_drive_import, post_invite, post_notion_import, post_phone_send,
+    post_phone_verify, profile_applications, profile_documents, profile_list_gather, put_ai_transfer_agree, put_ai_transfer_off, put_consents,
+    put_terms_consent, read_all, skills_counted, sync_google, tenure, usage_summary, usage_summary_next, usage_summary_response, user_id,
 };
 use crate::app::diagnostics::{failure_code, note_dropped, note_sign_in, DropLog, SignInLog, StepKind, Tracked, ValuePark};
 use crate::app::flow::{data_of, Flow, Got, Need, Next, Reply};
@@ -39,15 +39,14 @@ use crate::features::auth::{AccountDeleted, SignOut};
 use crate::features::billing::{billing as billing_of, get_billing};
 use crate::features::materials::avatar_src;
 use crate::features::my::{
-    aggregate_models, ago_text_in, career_period_in, careers_changed, careers_from_drafts, careers_write, consent_version_is_current, count_text_in,
-    credits_text_in, current_role, google_connection_state, google_synced_text_in, has_usage, invites_left_text_in, parse_tenure, reduce_in, reply_for_in,
-    skills_changed, skills_write, tenure_text_in, to_career_draft, to_e164, usage_bucket_label, usage_line_text_in, usage_percent, usage_range,
-    usage_tokens_text, CareerDraft, GoogleLinkState, MemoryEditEvent, MemoryEditState, ServerMemory, Tenure, UsagePeriod, ACCESS_MODES,
-    AI_TRANSFER_OFF_TIMEOUT_MS, DEFAULT_ACCESS_MODE, INVITE_LIMIT, TONES,
+    aggregate_models, career_period_in, careers_changed, careers_from_drafts, careers_write, consent_version_is_current, count_text_in, credits_text_in,
+    current_role, google_connection_state, google_synced_text_in, has_usage, invites_left_text_in, parse_tenure, reply_for_in, skills_changed, skills_write,
+    tenure_text_in, to_career_draft, to_e164, usage_bucket_label, usage_line_text_in, usage_percent, usage_range, usage_tokens_text, CareerDraft,
+    GoogleLinkState, Tenure, UsagePeriod, ACCESS_MODES, AI_TRANSFER_OFF_TIMEOUT_MS, DEFAULT_ACCESS_MODE, INVITE_LIMIT, TONES,
 };
 use crate::features::my::{
-    business_lines, failed_text_in, marketing_opt_in_notice_in, marketing_result_in, paid_lines, phone_text, support_body_in, support_mail_in, SupportContext,
-    LANGS, READ_FILES_KEY, THEMES,
+    business_lines, marketing_opt_in_notice_in, marketing_result_in, paid_lines, phone_text, support_body_in, support_mail_in, SupportContext, LANGS,
+    READ_FILES_KEY, THEMES,
 };
 use crate::features::terms::operator;
 use crate::shapes::{self, ContractValue};
@@ -178,14 +177,6 @@ fn consent_marketing_at(consent: Option<&Json>) -> Option<&str> {
         .or_else(|| consent.and_then(|c| c.get("terms")).and_then(|t| t.get("marketingAt")).and_then(Json::as_str))
 }
 
-fn memory_source(language: &str, m: &Json) -> String {
-    match m.get("sourceConversationId") {
-        Some(Json::String(_)) => catalog_text(language, "my.memory.source.conversation", &[]),
-        Some(Json::Null) => catalog_text(language, "my.memory.source.deleted", &[]),
-        _ => String::new(),
-    }
-}
-
 pub(super) fn ok() -> Value {
     shapes::ReplyShapes {
         ok: true,
@@ -223,30 +214,6 @@ fn write(language: String, fetch: Fetch, failure: Option<String>) -> Steps {
             },
         })
     })
-}
-
-fn memory_conflict(failure: &ApiFailure) -> Option<ServerMemory> {
-    if failure.status != 409 {
-        return None;
-    }
-    let current = failure.details.as_ref()?.get("current")?.as_object()?;
-    Some(ServerMemory {
-        text: current.get("text")?.as_str()?.to_string(),
-        updated_at: current.get("updatedAt")?.as_str()?.to_string(),
-    })
-}
-
-fn memory_edit_reply(state: &MemoryEditState) -> Value {
-    let ok = !state.saving && state.editing.is_empty() && state.error.is_empty();
-    shapes::MemoryEditReply {
-        ok,
-        error: state.error.clone(),
-        updated_at: if ok { state.original_updated_at.clone() } else { String::new() },
-        conflict: state.conflict.is_some(),
-        server_text: state.conflict.as_ref().map(|c| c.text.clone()).unwrap_or_default(),
-        server_updated_at: state.conflict.as_ref().map(|c| c.updated_at.clone()).unwrap_or_default(),
-    }
-    .to_value()
 }
 
 fn flow(f: impl Flow + 'static) -> Option<Result<Start, DataError>> {
@@ -1098,6 +1065,9 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
     if let Some(flow) = feedback::start(source, args) {
         return Some(Ok(Start::Flow(flow)));
     }
+    if let Some(started) = memory::start(app, store, source, args) {
+        return Some(started);
+    }
     match source {
         "meHome" => flow(
             Steps::new(vec![get_profile(), get_billing(), get_settings(), get_memories()], |app, store, _, got| {
@@ -1106,107 +1076,6 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
             .parallel(),
         ),
         "meSetTalk" => flow(write(app.language.clone(), patch_settings(json!({ text(args, 0): text(args, 1) })), None)),
-        "meMemories" => flow(Steps::new(vec![get_memories()], |app, store, now, mut got| {
-            let zone = app.time_zone(store);
-            let rows = got.remove(0)?;
-            Ok(shapes::MyMemories {
-                loaded: true,
-                items: list(rows.as_ref(), |m| {
-                    Some(shapes::MyMemory {
-                        id: json_text(m, "id"),
-                        text: json_text(m, "text"),
-                        ago: ago_text_in(&app.language, &json_text(m, "updatedAt"), now, zone),
-                        updated_at: json_text(m, "updatedAt"),
-                        source: memory_source(&app.language, m),
-                    })
-                }),
-            }
-            .to_value())
-        })),
-        "meMemoryTopics" => flow(Steps::new(vec![get_memory_topics()], |_, _, _, mut got| {
-            let rows = got.remove(0)?;
-            Ok(shapes::MyMemoryTopics {
-                loaded: true,
-                items: list(rows.as_ref(), |m| {
-                    Some(shapes::MyMemoryTopic {
-                        id: json_text(m, "id"),
-                        title: json_text(m, "title"),
-                        body: json_text(m, "body"),
-                        bot_id: opt_text(m, "botId"),
-                        created_at: json_text(m, "createdAt"),
-                        updated_at: json_text(m, "updatedAt"),
-                    })
-                }),
-            }
-            .to_value())
-        })),
-        "meRemoveMemoryTopic" => {
-            let language = app.language.clone();
-            let id = text(args, 0);
-            flow(Steps::new(vec![delete_memory_topic(&id)], move |_, _, _, got| {
-                Ok(match &got[0] {
-                    Ok(_) => ok(),
-                    Err(failure) if failure.status == 404 && failure.code == "NOT_FOUND" => ok(),
-                    Err(_) => refused(failed_text_in(&language, "my.failed.memoryRemove")),
-                })
-            }))
-        }
-        "meEditMemory" => {
-            let id = text(args, 0);
-            let draft = text(args, 1);
-            let expected = text(args, 2);
-            flow(Steps::new(vec![patch_memory(&id, &draft, &expected)], move |app, _, _, got| {
-                let state = MemoryEditState {
-                    editing: id.clone(),
-                    draft: draft.clone(),
-                    original_updated_at: expected.clone(),
-                    saving: true,
-                    ..Default::default()
-                };
-                let state = match &got[0] {
-                    Ok(Some(memory)) => reduce_in(
-                        &app.language,
-                        &state,
-                        &MemoryEditEvent::Saved {
-                            updated_at: json_text(memory, "updatedAt"),
-                        },
-                    ),
-                    Ok(None) => reduce_in(
-                        &app.language,
-                        &state,
-                        &MemoryEditEvent::SaveFailed {
-                            error: failed_text_in(&app.language, "my.failed.memoryUpdate"),
-                        },
-                    ),
-                    Err(failure) => match memory_conflict(failure) {
-                        Some(server) => reduce_in(&app.language, &state, &MemoryEditEvent::Conflicted(server)),
-                        None => reduce_in(
-                            &app.language,
-                            &state,
-                            &MemoryEditEvent::SaveFailed {
-                                error: failed_text_in(&app.language, "my.failed.memoryUpdate"),
-                            },
-                        ),
-                    },
-                };
-                Ok(memory_edit_reply(&state))
-            }))
-        }
-        "meRemoveMemory" => flow(write(
-            app.language.clone(),
-            delete_memory(&text(args, 0)),
-            Some(failed_text_in(&app.language, "my.failed.memoryRemove")),
-        )),
-        "meClearMemories" => flow(write(
-            app.language.clone(),
-            delete_memories(),
-            Some(failed_text_in(&app.language, "my.failed.memoryRemove")),
-        )),
-        "meClearConversationMemories" => flow(write(
-            app.language.clone(),
-            delete_conversation_memories(),
-            Some(failed_text_in(&app.language, "my.failed.conversationMemoryRemove")),
-        )),
         "meProfile" => flow(DropLog::new(Tracked::<_, ValuePark>::new(
             Steps::new(vec![get_profile()], |app, _, _, mut got| profile_value(app, got.remove(0))),
             StepKind::Me,
@@ -1739,45 +1608,6 @@ mod profile_list_tests {
         assert!(paths.iter().any(|path| path.contains("/documents/doc-resume")));
         assert!(paths.iter().any(|path| path.contains("/applications/app-carrot")));
         assert!(!paths.iter().any(|path| path.contains("/applications/app-toss")));
-    }
-}
-
-#[cfg(test)]
-mod memory_edit_tests {
-    use super::*;
-
-    #[test]
-    fn a_memory_source_says_whether_its_conversation_is_gone() {
-        assert_eq!(memory_source("ko", &json!({ "sourceConversationId": "c1" })), "대화에서 저장했어요");
-        assert_eq!(memory_source("ko", &json!({ "sourceConversationId": null })), "지운 대화에서 저장했어요");
-        assert_eq!(memory_source("ko", &json!({})), "");
-    }
-
-    #[test]
-    fn a_409_carries_the_current_server_row() {
-        let details = json!({ "current": { "text": "서버에서 고친 글", "updatedAt": "v9" } });
-        let failure = ApiFailure {
-            kind: ErrorKind::Conflict,
-            status: 409,
-            code: "CONFLICT".into(),
-            message: "x".into(),
-            user_message: None,
-            details: details.as_object().cloned(),
-        };
-        assert_eq!(
-            memory_conflict(&failure),
-            Some(ServerMemory {
-                text: "서버에서 고친 글".into(),
-                updated_at: "v9".into()
-            })
-        );
-        assert_eq!(
-            memory_conflict(&ApiFailure {
-                status: 500,
-                ..failure.clone()
-            }),
-            None
-        );
     }
 }
 
