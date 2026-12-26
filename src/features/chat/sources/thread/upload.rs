@@ -2,7 +2,6 @@ use super::{flush_sends, Reread, Step, Then, Thread};
 use crate::app::flow::{Got, Need, Next};
 use crate::app::App;
 use crate::features::chat::constants::{UNREADABLE_SOURCE, UPLOAD_NO_BODY, UPLOAD_PAGE_LIMIT, UPLOAD_TOO_LONG};
-use crate::features::chat::sources::owned::ChatFlow;
 use crate::features::chat::sources::session::Outgoing;
 use crate::features::chat::{ChatItem, ServerError, UPLOAD_FAILED, UPLOAD_QUOTA, UPLOAD_REJECTED, UPLOAD_TOO_LARGE};
 use crate::features::files::{device_upload_need, upload_failure_kind, Read, ScannedUpload, UploadFailure};
