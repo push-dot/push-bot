@@ -274,6 +274,41 @@ test "a Code list that failed is read again when the app comes to the front"
   clock settle
   expect tree has "code-empty"
 
+test "the own page that cannot be read still signs out"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  at "/my"
+  clock data
+  clock settle
+  expect tree has "home-error"
+  expect tree has "account-logout"
+  tap "account-logout"
+  clock settle
+  tap "logout-confirm"
+  clock data
+  answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false}
+  clock data
+  expect tree has "title-signed-out"
+
+test "while the sign out is out the row waits and cannot be tapped again"
+  secret "session" "{\"accessToken\":\"a\",\"refreshToken\":\"r\",\"accessExpiresAt\":9000000000000}"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/logout" method POST with 200 {"data": {}}
+  hold fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/logout" method POST
+  at "/my"
+  clock data
+  clock settle
+  tap "account-logout"
+  clock settle
+  tap "logout-confirm"
+  clock settle
+  clock data
+  expect disabled "account-logout"
+  expect tree has "account-logout-busy"
+  release fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/logout" method POST
+  clock data
+  clock settle
+  expect tree missing "account-logout-busy"
+
 test "at the largest text size every tab icon stays inside its tab"
   locale "ko-KR"
   prefer root-font-size "53"

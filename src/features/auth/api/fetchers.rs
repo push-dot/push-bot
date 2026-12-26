@@ -110,8 +110,19 @@ pub fn post_contact_phone(phone: &str, code: &str) -> Next {
     api(Method::Post, "me/contact/phone", Some(json!({ "phone": phone, "code": code })))
 }
 
+const LEAVE_TIMEOUT_MS: u32 = 8_000;
+
+fn leaving(path: &str, body: Value) -> Next {
+    let options = Options {
+        body: Some(body),
+        timeout_ms: Some(LEAVE_TIMEOUT_MS),
+        ..Options::default()
+    };
+    Next::Need(Need::Api(Method::Post, path.into(), options))
+}
+
 pub fn post_logout(body: Value) -> Next {
-    api(Method::Post, "auth/logout", Some(body))
+    leaving("auth/logout", body)
 }
 
 pub fn encode_component(text: &str) -> String {
@@ -132,5 +143,5 @@ pub fn post_device(token: &str, platform: &str) -> Next {
 }
 
 pub fn delete_device(token: &str) -> Next {
-    api(Method::Post, "me/devices/unregister", Some(json!({ "token": token })))
+    leaving("me/devices/unregister", json!({ "token": token }))
 }
