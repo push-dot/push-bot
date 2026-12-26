@@ -12,6 +12,8 @@ pub mod library;
 mod native_access_tests;
 #[cfg(test)]
 mod native_tests;
+#[cfg(test)]
+mod native_upload_tests;
 pub mod outgoing;
 #[cfg(test)]
 mod outgoing_tests;

@@ -114,13 +114,13 @@ fn a_document_page_draws_the_marks_of_its_lines_on_the_native_runner() {
     assert_eq!(refused, Vec::<String>::new());
 }
 
-fn press(runner: &mut Runner<PushBot>, id: &str) {
+pub(super) fn press(runner: &mut Runner<PushBot>, id: &str) {
     let key = *runner.kernel().find_by_test_id(id).last().unwrap_or_else(|| panic!("no {id}"));
     let view = runner.kernel().node_by_key(key).unwrap().id;
     runner.dispatch(view, Event::Press).unwrap_or_else(|e| panic!("{id}: {e:?}"));
 }
 
-fn input(runner: &mut Runner<PushBot>, id: &str, value: ControlValue, change: bool) {
+pub(super) fn input(runner: &mut Runner<PushBot>, id: &str, value: ControlValue, change: bool) {
     let key = *runner.kernel().find_by_test_id(id).last().unwrap_or_else(|| {
         let ids = [
             "home",
@@ -145,13 +145,14 @@ fn input(runner: &mut Runner<PushBot>, id: &str, value: ControlValue, change: bo
 }
 
 #[derive(Default)]
-struct Wire {
-    held: Vec<u64>,
-    uploads: usize,
-    posts: usize,
-    clipboard_reads: usize,
-    refused_clipboard: bool,
-    at: f64,
+pub(super) struct Wire {
+    pub(super) held: Vec<u64>,
+    pub(super) uploads: usize,
+    pub(super) paths: Vec<String>,
+    pub(super) posts: usize,
+    pub(super) clipboard_reads: usize,
+    pub(super) refused_clipboard: bool,
+    pub(super) at: f64,
 }
 
 fn bot() -> Value {
@@ -167,6 +168,14 @@ fn chat_answer(url: &str) -> Outcome {
         "bots" => reply(200, json!({ "data": [bot()] })),
         "bots/b1" => reply(200, json!({ "data": bot() })),
         "bots/b1/transcript" => reply(200, json!({ "data": [], "page": { "nextCursor": null, "hasMore": false }, "live": null })),
+        "materials" => reply(
+            200,
+            json!({ "data": { "counts": { "doc": 0, "bookmark": 0, "link": 0 }, "sections": [
+                { "section": "doc", "items": [], "nextCursor": null },
+                { "section": "bookmark", "items": [], "nextCursor": null },
+                { "section": "link", "items": [], "nextCursor": null }
+            ] } }),
+        ),
         "me/consents" => reply(
             200,
             json!({ "data": { "aiTransfer": { "version": "2.0", "at": "2026-12-21T00:00:00Z", "aiTransferValid": true }, "updatedAt": null, "terms": { "version": "1.3", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x", "marketing": false, "marketingAt": null } } }),
@@ -175,7 +184,7 @@ fn chat_answer(url: &str) -> Outcome {
     }
 }
 
-fn chat_boot() -> Runner<PushBot> {
+pub(super) fn chat_boot() -> Runner<PushBot> {
     let plan = contract::compile_path(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../app.contract")).expect("compiles");
     let session = json!({ "accessToken": "a", "refreshToken": "r", "accessExpiresAt": 9.0e15 }).to_string();
     let store = vec![("session".into(), session.into_bytes())];
@@ -185,7 +194,7 @@ fn chat_boot() -> Runner<PushBot> {
     runner
 }
 
-fn pump(runner: &mut Runner<PushBot>, wire: &mut Wire) {
+pub(super) fn pump(runner: &mut Runner<PushBot>, wire: &mut Wire) {
     for _ in 0..12 {
         for sent in runner.take_requests() {
             let told = match sent.request.storage.as_deref() {
@@ -209,6 +218,9 @@ fn pump(runner: &mut Runner<PushBot>, wire: &mut Wire) {
                 None if sent.request.continuation.is_some() => continue,
                 None if sent.request.url.contains("/sources") && sent.request.method == "POST" => {
                     wire.uploads += 1;
+                    if let Some(path) = &sent.request.body_from {
+                        wire.paths.push(path.clone());
+                    }
                     wire.held.push(sent.ticket);
                     continue;
                 }
