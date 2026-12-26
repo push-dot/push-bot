@@ -1,0 +1,12 @@
+use b2 from "../../../theme/tokens.contract"
+
+component PlanCapsule
+  props
+    id: string
+    title: string
+    dark: bool
+  view
+    row width="100%" justify-content="center" testId=`code-plan-${id}-wrap`
+      row align-items="center" justify-content="center" gap=8 min-height=44 max-width="80%" padding="0 14px" border-radius=999 backgroundMaterial="glass" testId=`code-plan-${id}`
+        image (dark ? "assets/icons/mascot/push-dark.png" : "assets/icons/mascot/push.png") width=20 height=20 object-fit="contain" aria-hidden=true testId=`code-plan-${id}-icon`
+        text title class=b2 font-weight=600 line-clamp=1 text-align="left" testId=`code-plan-${id}-title`
