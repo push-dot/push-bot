@@ -209,11 +209,70 @@ test "a first Bot list that cannot be reached says so, and the retry reads it ag
   tap "bots-error-retry"
   clock data
   clock +600
-  expect tree has "bots-list"
+  expect tree has "bots-home-scroll"
   tap "tab-my"
   expect state nav.tab == "my"
   tap "tab-bots"
   expect state nav.tab == "bots"
+
+test "a first Bot list that failed is read again when the app comes to the front"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  at "/"
+  clock data
+  expect tree has "bots-error"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" method GET with 200 {"data": []}
+  prefer visibility-state hidden
+  prefer visibility-state visible
+  clock settle
+  clock data
+  clock +600
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" method GET times == 2
+  expect tree has "bots-home-scroll"
+
+test "a first Bot list that failed is read again when the person comes back to the tab"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  at "/"
+  clock data
+  expect tree has "bots-error"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" method GET with 200 {"data": []}
+  tap "tab-my"
+  clock settle
+  tap "tab-bots"
+  clock settle
+  clock data
+  clock +600
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" method GET times == 2
+  expect tree has "bots-home-scroll"
+
+test "coming to the front while the first Bot list is out sends no second request"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" method GET with 500 {}
+  hold fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" method GET
+  at "/"
+  clock +1
+  prefer visibility-state hidden
+  prefer visibility-state visible
+  clock +1
+  release fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" method GET
+  clock data
+  clock +600
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" method GET times == 1
+  expect tree has "bots-error"
+
+test "a Code list that failed is read again when the app comes to the front"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source meBilling with {"loaded": true, "plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "", "topupText": "", "open": true, "bots": [], "credits": {"priceText": "", "priceUnavailable": false, "buyable": true, "terms": []}}
+  at "/code"
+  clock data
+  clock settle
+  expect tree has "code-sessions-error"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method GET with 200 {"data": [], "page": {"nextCursor": null, "hasMore": false}}
+  prefer visibility-state hidden
+  prefer visibility-state visible
+  clock settle
+  clock data
+  clock settle
+  expect tree has "code-empty"
 
 test "at the largest text size every tab icon stays inside its tab"
   locale "ko-KR"

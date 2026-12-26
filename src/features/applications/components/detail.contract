@@ -57,7 +57,7 @@ component ApplicationDetailScreen
   task afterWrite when withdrawSeq > 0 key=withdrawSeq
     after(1, readAgain)
   action comeBack
-    if loaded and not pending(view)
+    if (loaded or failed(view)) and not pending(view)
       epoch = epoch + 1
   action readAgain
     if loaded

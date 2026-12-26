@@ -60,7 +60,7 @@ component ApplicationsHome
   task reread when active and page.visibilityState == "visible" key=page.visibilityState
     after(1, comeBack)
   action comeBack
-    if loaded and not pending(view)
+    if (loaded or failed(view)) and not pending(view)
       pulled = false
       quiet = not (view.updatedAt != "" and not quiet)
       epoch = epoch + 1

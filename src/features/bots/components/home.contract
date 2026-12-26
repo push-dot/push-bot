@@ -194,6 +194,8 @@ component ChatHome
   derive centred = hint or noResults or searchFailed or searchPending
   task showRefresh when active and data.loaded key=active
     after(1, reload)
+  task askAgain when front key=page.visibilityState
+    after(1, comeBack)
   task poll when active and data.pollMs > 0
     every(3000, reload)
   task debounce key=text
@@ -203,6 +205,9 @@ component ChatHome
       refresh data
   action retry
     refresh data
+  action comeBack
+    if not data.loaded and (data.failed or failed(data)) and not pending(data)
+      refresh data
   action moved(x: number, y: number)
     scrolled = y > 0
   action afterChanged

@@ -372,3 +372,48 @@ fn routines_read_the_contract_list_and_cancel_deletes() {
     assert!(reply.ok);
     assert_eq!(world.paths(), ["GET /bots/b1/routines", "DELETE /routines/r1"]);
 }
+
+#[test]
+fn a_first_list_is_given_up_after_eight_seconds_and_says_it_failed() {
+    let limit = Rc::new(Cell::new(None));
+    let seen = limit.clone();
+    let mut world = World::new(&signed_in(), move |request| {
+        if request.url.ends_with("/bots") {
+            seen.set(request.timeout_ms);
+        }
+        Some(Outcome::Failed {
+            kind: FailureKind::Timeout,
+            message: "timed out".into(),
+        })
+    });
+    let silent = Rc::new(Cell::new(true));
+    let held = silent.clone();
+    world.hold = Box::new(move |_| held.get());
+    let id = run(&mut world, "bots", &[]).unwrap();
+    world.settle();
+    assert!(!world.done.contains_key(&id));
+    silent.set(false);
+    world.settle();
+    assert_eq!(limit.get(), Some(8_000));
+    let home = shapes::BotsData::from_value(&shape(world.done.remove(&id).unwrap()).unwrap()).unwrap();
+    assert_eq!((home.loaded, home.failed), (false, true));
+}
+
+#[test]
+fn with_an_expired_token_and_no_server_the_first_list_fails_without_waiting_for_a_renewal() {
+    let expired = [(
+        "session",
+        json!({ "accessToken": "a", "refreshToken": "r", "accessExpiresAt": 1.0 }).to_string(),
+    )];
+    let mut world = World::new(&expired, |request| {
+        (!request.url.ends_with("/auth/refresh")).then(|| Outcome::Failed {
+            kind: FailureKind::Timeout,
+            message: "timed out".into(),
+        })
+    });
+    let id = run(&mut world, "bots", &[]).unwrap();
+    world.settle();
+    let home = shapes::BotsData::from_value(&shape(world.done.remove(&id).unwrap()).unwrap()).unwrap();
+    assert_eq!((home.loaded, home.failed), (false, true));
+    assert_eq!(world.paths(), ["GET /bots"]);
+}
