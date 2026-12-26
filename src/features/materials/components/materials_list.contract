@@ -53,6 +53,7 @@ component MaterialsList
     more: action
     showAll: action
     chat: bool
+    waiting: bool
   resource media = exactViewport() as shape Media else empty()
   derive xl = media.accessibilityTextSize
   action keepFocus
@@ -86,7 +87,7 @@ component MaterialsList
                 text keepWords(t("materials.refreshFailed")) overflow-wrap="break-word" class=c1 color="push.t3" flex=1
                 button press=retry pointerdown=keepFocus testId="materials-notice-retry"
                   text t("common.retry") class=c1 font-weight=700 color="push.acText"
-          if view.updatedAt != ""
+          if chat and view.updatedAt != ""
             section background-color="transparent"
               row padding="18px 20px 6px"
                 text view.updatedAt class=c1 color="push.t3" testId="materials-updated"
@@ -102,14 +103,14 @@ component MaterialsList
                       button press=showAll(r.section) pointerdown=keepFocus testId=`section-${r.section}-more` min-height=44 padding="0 4px"
                         text t("agenda.more") class=c1 font-weight=700 color="push.acText"
               else
-                row delete=remove(r.kind, r.id, r.title, r.askTitle, r.done) min-height=68 box-sizing="border-box" align-items="center" gap=12 padding=(r.type == "copy" ? "10px 16px 10px 44px" : "10px 16px 10px 20px") border-bottom="none" testId=`material-${r.kind}-${r.id}`
+                row delete=remove(r.kind, r.id, r.title, r.askTitle, r.done) disabled=waiting min-height=68 box-sizing="border-box" align-items="center" gap=12 padding=(r.type == "copy" ? "10px 16px 10px 44px" : "10px 16px 10px 20px") border-bottom="none" testId=`material-${r.kind}-${r.id}`
                   button press=open(`/materials/${r.kind}/${r.id}`) pointerdown=keepFocus -exact-press-scale=0.97 flex=1 min-width=0 text-align="left" testId=`open-${r.kind}-${r.id}`
                     column gap=2 min-width=0 align-items="flex-start"
                       text r.title class=b1 font-weight=600 line-height="1.375rem" line-clamp=2 text-align="left"
                       text r.sub class=c1 color="push.t3" line-clamp=(xl ? 2 : 1) text-align="left"
                       if r.notice != ""
                         text r.notice class=c2 color="push.t3" text-align="left" testId=`material-notice-${r.kind}-${r.id}`
-                  button press=open(`/materials/send/${r.kind}/${r.id}`) pointerdown=keepFocus aria-label=t("materials.sendAria", title=r.title) testId=`send-${r.kind}-${r.id}` width="fit-content" flex-shrink=0 min-height=44 box-sizing="border-box" padding="0 13px" display="flex" align-items="center" justify-content="center" background-color="push.fill" border-radius=22
+                  button press=open(`/materials/send/${r.kind}/${r.id}`) pointerdown=keepFocus aria-label=t("materials.sendAria", title=r.title) disabled=waiting opacity=(waiting ? 0.4 : 1) testId=`send-${r.kind}-${r.id}` width="fit-content" flex-shrink=0 min-height=44 box-sizing="border-box" padding="0 13px" display="flex" align-items="center" justify-content="center" background-color="push.fill" border-radius=22
                     text t("materials.send") class=c1 font-weight=700
           if view.hasMore
             section background-color="transparent"
@@ -119,7 +120,7 @@ component MaterialsList
                   button press=more pointerdown=keepFocus testId="materials-more-retry"
                     text t("common.retry") class=c1 font-weight=700 color="push.acText"
                 else
-                  button press=more pointerdown=keepFocus disabled=moreBusy testId="materials-more"
+                  button press=more pointerdown=keepFocus disabled=(moreBusy or waiting) testId="materials-more"
                     text (moreBusy ? t("materials.loading") : t("agenda.more")) class=c1 font-weight=700 color="push.acText"
           section background-color="transparent" aria-hidden=true
             column height=96 aria-hidden=true testId="materials-bottom-space"

@@ -15,4 +15,4 @@ component ChatMaterials
   action ignoreRemove(kind: string, id: string, title: string, askTitle: string, done: string)
   view
     column flex=1 min-height=0 background-color="push.bg" color="push.t1"
-      MaterialsList(view=view, loading=(not loaded and not fault), fault=fault, notice=false, moreBusy=false, moreFailed=false, open=open, remove=ignoreRemove, act=ignore, retry=retry, more=ignore, showAll=ignoreSection, chat=true)
+      MaterialsList(view=view, waiting=false, loading=(not loaded and not fault), fault=fault, notice=false, moreBusy=false, moreFailed=false, open=open, remove=ignoreRemove, act=ignore, retry=retry, more=ignore, showAll=ignoreSection, chat=true)

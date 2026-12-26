@@ -3,6 +3,7 @@ use h1, h3, b1, b2, c1, segLabel, radiusPill, radiusSm from "../../../theme/toke
 use CareerEvidenceList from "./career_list.contract"
 use MaterialsList, MaterialsView from "./materials_list.contract"
 use SearchDock from "../../../shared/components/search_dock.contract"
+use UpdatedLine from "../../../shared/components/updated_line.contract"
 use Uploaded, ScanProgress from "../../files/index.contract"
 use Done from "../../chat/index.contract"
 
@@ -48,6 +49,7 @@ component MaterialsHome
   state undoKind = ""
   state undoId = ""
   resource lib = materials(tab, q, epoch) when tab != "career" as shape MaterialsView else empty() transient
+  resource kept = materialsKept(tab, q) when tab != "career" as shape MaterialsView else empty() transient
   resource evidence = careerEvidence(epoch) when tab == "career" as shape CareerEvidenceList else empty() transient
   resource media = exactViewport() as shape Media else empty()
   mutation more as shape MoreDone refreshes lib
@@ -62,8 +64,11 @@ component MaterialsHome
   resource scan = scanProgress() when uploading != "" as shape ScanProgress else empty() transient
   derive loaded = lib.state != ""
   derive fresh = loaded and lib.tab == tab and lib.q == q
-  derive fault = failed(lib) and not fresh
-  derive notice = failed(lib) and fresh
+  derive saved = not fresh and not failed(lib) and kept.state != "" and kept.tab == tab and kept.q == q
+  derive shown = saved ? kept : lib
+  derive fault = failed(lib) and (not fresh or lib.updatedAt != "")
+  derive notice = failed(lib) and fresh and lib.updatedAt == ""
+  derive line = tab != "career" and not fault and (fresh or saved) ? shown.updatedAt : ""
   derive moreFailed = moreKey == `${tab}|${q}|${epoch}` and match more { case some(r) => not r.ok, case none => false }
   derive removeError = match removed { case some(r) => r.error, case none => "" }
 
@@ -191,9 +196,9 @@ component MaterialsHome
     after(4000, hideToast)
 
   view
-    column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" --materials-bottom="var(--exact-safe-area-inset-bottom)"
+    column position="relative" flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" --materials-bottom="var(--exact-safe-area-inset-bottom)"
       if searchOpen
-        MaterialsList(view=lib, loading=(not fresh and not failed(lib)), fault=fault, notice=notice, moreBusy=pending(more), moreFailed=moreFailed, open=open, remove=ask, act=emptyAction, retry=retry, more=loadMore, showAll=pickTab, chat=false)
+        MaterialsList(view=shown, waiting=saved, loading=(not fresh and not failed(lib) and not saved), fault=fault, notice=notice, moreBusy=pending(more), moreFailed=moreFailed, open=open, remove=ask, act=emptyAction, retry=retry, more=loadMore, showAll=pickTab, chat=false)
       else
         // exact-accept lower-list-beside-fixed
         row role="radiogroup" aria-label=t("materials.kindAria") margin="6px 16px 4px" padding=3 background-color="push.fill" class=radiusPill
@@ -213,7 +218,9 @@ component MaterialsHome
           else
             CareerEvidenceList(view=evidence, open=openEvidence)
         else
-          MaterialsList(view=lib, loading=(not fresh and not failed(lib)), fault=fault, notice=notice, moreBusy=pending(more), moreFailed=moreFailed, open=open, remove=ask, act=emptyAction, retry=retry, more=loadMore, showAll=pickTab, chat=false)
+          MaterialsList(view=shown, waiting=saved, loading=(not fresh and not failed(lib) and not saved), fault=fault, notice=notice, moreBusy=pending(more), moreFailed=moreFailed, open=open, remove=ask, act=emptyAction, retry=retry, more=loadMore, showAll=pickTab, chat=false)
+      if line != ""
+        UpdatedLine(line=line, testId="materials-updated", lift=68)
       if tab != "career"
         SearchDock(value=text, input=search, focus=openSearch, lostFocus=closeSearch, open=searchOpen, placeholder=t("materials.search.placeholder"), label=t("materials.search.label"), testId="materials-search", clear=clearSearch, cancel=closeSearch)
       if toast != ""

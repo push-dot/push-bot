@@ -128,6 +128,7 @@ pub const RUST_SOURCES: &[&str] = &[
     "meRecover",
     "meSettle",
     "materials",
+    "materialsKept",
     "moreMaterials",
     "chatMaterials",
     "docVersions",

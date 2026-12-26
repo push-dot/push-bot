@@ -32,6 +32,16 @@ impl Feed {
         items.into_iter().find(|item| item.kind() == kind && item.id() == id).map(|item| item.title())
     }
 
+    pub(super) fn held(&self, wanted: &str) -> Option<MaterialsPage> {
+        let (scope, _) = wanted.rsplit_once('|')?;
+        let same = self.key.as_deref().and_then(|key| key.rsplit_once('|')).is_some_and(|(held, _)| held == scope);
+        self.page.clone().filter(|_| same)
+    }
+
+    pub(super) fn none() -> exact_runner::Value {
+        shapes::MaterialsView::default().to_value()
+    }
+
     pub fn clear(&mut self) {
         self.generation += 1;
         self.key = None;
@@ -40,7 +50,7 @@ impl Feed {
     }
 }
 
-fn key_of(tab: &str, q: &str, epoch: f64) -> String {
+pub(super) fn key_of(tab: &str, q: &str, epoch: f64) -> String {
     format!("{tab}|{}|{epoch}", q.trim())
 }
 
@@ -55,7 +65,7 @@ fn list(tab: &str, q: &str, cursor: Option<&str>) -> Next {
     get_materials(query)
 }
 
-fn view(app: &App, store: &Store, now: f64, tab: MaterialTab, q: &str, page: Option<&MaterialsPage>, updated_at: &str) -> shapes::MaterialsView {
+pub(super) fn view(app: &App, store: &Store, now: f64, tab: MaterialTab, q: &str, page: Option<&MaterialsPage>, updated_at: &str) -> shapes::MaterialsView {
     let empty = MaterialsPage {
         counts: MaterialCounts {
             doc: 0.0,
@@ -75,7 +85,7 @@ fn view(app: &App, store: &Store, now: f64, tab: MaterialTab, q: &str, page: Opt
     view
 }
 
-fn answer(v: impl ContractValue) -> Next {
+pub(super) fn answer(v: impl ContractValue) -> Next {
     Next::Done(Reply::Answer(Ok(v.to_value())))
 }
 

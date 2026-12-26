@@ -126,4 +126,4 @@ component ApplicationsHome
           if shown.updatedAt != ""
             row height=48
       if not unreadable and shown.updatedAt != ""
-        UpdatedLine(line=shown.updatedAt, testId="applications-updated")
+        UpdatedLine(line=shown.updatedAt, testId="applications-updated", lift=8)
