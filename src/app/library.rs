@@ -1,4 +1,7 @@
+use exact_runner::{DataError, Value};
+
 use crate::app::cache::Refusals;
+use crate::app::runtime::Start;
 use crate::features::materials::{Feed, Stage};
 
 #[derive(Debug, Default)]
@@ -26,4 +29,11 @@ impl Library {
     pub fn take_cache_clear(&mut self) -> bool {
         std::mem::take(&mut self.cache_clear_pending)
     }
+}
+
+pub fn flow(source: &str, args: &[Value]) -> Option<Result<Start, DataError>> {
+    crate::features::materials::flow(source, args)
+        .or_else(|| crate::features::applications::flow(source, args))
+        .or_else(|| crate::features::files::flow(source, args))
+        .map(|flow| Ok(Start::Flow(flow)))
 }

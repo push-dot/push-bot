@@ -301,13 +301,6 @@ impl Default for PushBot {
     }
 }
 
-fn library(source: &str, args: &[Value]) -> Option<Result<app::runtime::Start, DataError>> {
-    features::materials::flow(source, args)
-        .or_else(|| features::applications::flow(source, args))
-        .or_else(|| features::files::flow(source, args))
-        .map(|flow| Ok(app::runtime::Start::Flow(flow)))
-}
-
 fn shape(language: &str, source: &str, reply: app::flow::Reply) -> Result<Value, DataError> {
     if features::github::SOURCES.contains(&source) {
         features::github::shape(reply)
@@ -426,7 +419,7 @@ impl DataSource for PushBot {
             .or_else(|| features::billing::start(app, store, source, args))
             .or_else(|| features::code::start(app, store, source, args))
             .or_else(|| features::vault::start(app, store, source, args))
-            .or_else(|| library(source, args))
+            .or_else(|| app::library::flow(source, args))
             .or_else(|| features::chat::start(app, store, source, args))
         {
             Some(start) => {
