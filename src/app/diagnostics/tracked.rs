@@ -67,7 +67,7 @@ impl<F: Flow, P: Park> Tracked<F, P> {
         match self.inner.step(app, store, now, got) {
             Next::Done(reply @ Reply::Access(Ok(Access { unconfirmed: true, .. }))) if at_once => Next::Done(reply),
             Next::Done(reply) if self.tracking => {
-                let action = match self.kind {
+                let coded = match self.kind {
                     StepKind::Access => {
                         let code = match &reply {
                             Reply::Access(Ok(access)) => {
@@ -77,8 +77,9 @@ impl<F: Flow, P: Park> Tracked<F, P> {
                             Reply::Access(Err(failure)) => Some(failure_code(failure)),
                             _ => Some("error".into()),
                         };
+                        let coded = code.is_some();
                         app.startup.end_step("access", now, code);
-                        app.startup.action()
+                        coded
                     }
                     StepKind::Me => {
                         let code = match &reply {
@@ -86,22 +87,31 @@ impl<F: Flow, P: Park> Tracked<F, P> {
                             Reply::Answer(Err(failure)) => Some(failure_code(failure)),
                             _ => Some("error".into()),
                         };
+                        let coded = code.is_some();
                         app.startup.end_step("me", now, code);
-                        app.startup.action()
+                        coded
                     }
                     StepKind::Push => {
                         let code = app.startup.push_error.take();
+                        let coded = code.is_some();
                         app.startup.end_step("push", now, code);
-                        app.startup.action()
+                        coded
                     }
                 };
-                self.after(app, reply, action)
+                let action = app.startup.action();
+                self.after(app, reply, action, coded)
             }
             next => next,
         }
     }
 
-    fn after(&mut self, app: &mut App, reply: Reply, action: Action) -> Next {
+    fn after(&mut self, app: &mut App, reply: Reply, action: Action, coded: bool) -> Next {
+        if action == Action::Write && coded {
+            if let Some(parked) = P::park(&reply) {
+                self.parked = Some(parked);
+                return self.start_flush(app);
+            }
+        }
         if action == Action::Write {
             app.startup.owed = Some(Action::Write);
             return Next::Done(reply);
@@ -151,6 +161,9 @@ impl<F: Flow, P: Park> Flow for Tracked<F, P> {
             }
             Phase::FlushWrite => {
                 self.phase = Phase::Run;
+                if let Some(parked) = self.parked.take() {
+                    return Next::Done(parked.rebuild());
+                }
                 self.open(app, now);
                 self.follow(app, store, now, Got::Start)
             }

@@ -64,12 +64,10 @@ fn stored_json(world: &World) -> Value {
 }
 
 #[test]
-fn the_access_reply_returns_before_the_diagnostics_file_is_written() {
+fn a_failed_access_writes_the_diagnostics_file_before_another_step() {
     let mut world = offline_world();
     let reply = run_source(&mut world, "access");
     assert!(matches!(reply, Reply::Access(Err(_))));
-    assert!(!world.stored.contains_key(FILE), "the screen changes before the diagnostics file is written");
-    assert!(matches!(run_source(&mut world, "access"), Reply::Access(Err(_))));
     let runs = parse_runs(&stored_json(&world)).unwrap();
     assert_eq!(runs.len(), 1);
     assert_eq!(runs[0].steps.len(), 1);
@@ -82,7 +80,8 @@ fn an_offline_access_leaves_the_network_code_and_a_successful_retry_clears_it() 
     let mut world = offline_world();
     let reply = run_source(&mut world, "access");
     assert!(matches!(reply, Reply::Access(Err(_))));
-    assert!(!world.stored.contains_key(FILE));
+    let first = parse_runs(&stored_json(&world)).unwrap();
+    assert_eq!(first[0].steps[0].code.as_deref(), Some("network"));
     assert!(matches!(run_source(&mut world, "access"), Reply::Access(Err(_))));
     let runs = parse_runs(&stored_json(&world)).unwrap();
     assert_eq!(runs.len(), 1);
@@ -106,7 +105,8 @@ fn an_offline_access_leaves_the_network_code_and_a_successful_retry_clears_it() 
 fn a_retry_after_a_failure_clears_the_record() {
     let mut world = offline_world();
     assert!(matches!(run_source(&mut world, "access"), Reply::Access(Err(_))));
-    assert!(!world.stored.contains_key(FILE));
+    let failed = parse_runs(&stored_json(&world)).unwrap();
+    assert_eq!(failed[0].steps[0].code.as_deref(), Some("network"));
     world.route = Box::new(|request| {
         let path = request.url.replace(BASE, "");
         let body = if path.ends_with("/me/consents") {
