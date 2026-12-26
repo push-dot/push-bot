@@ -613,9 +613,7 @@ component PushBot
     refresh access
     refresh gate
   task confirmAccess when access.unconfirmed == some(true)
-    after(1, askAccess)
-  action askAccess
-    refresh access
+    after(1, sessionChanged)
   mutation offsetSet as shape Done
   task syncOffset key=deviceTime.utcOffset
     after(1, sendOffset)
