@@ -3,7 +3,7 @@ use Reply from "./home.contract"
 use SavedFile from "../../files/index.contract"
 use keepWords from "../../../shared/components/text.contract"
 use Block, BotBlockView, RichText from "../../chat/index.contract"
-
+use ForgetKeys from "./forget_keys.contract"
 component DocAvatar
   props
     url: string
@@ -26,7 +26,6 @@ component DocBadge
 
 keyframes breathe
   50% opacity=0.4
-
 shape DocLine
   id: string
   text: string
@@ -319,6 +318,7 @@ component DocViewer
     barHeight = h
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color=(file ? "push.bg2" : "push.bg") color="push.t1" position="relative" testId="doc-viewer"
+      ForgetKeys(path="documents")
       if doc.found
         if shareError != ""
           text keepWords(shareError) overflow-wrap="anywhere" class=c1 color="push.red" role="alert" text-align="center" padding="0 20px 8px" testId="doc-share-error"

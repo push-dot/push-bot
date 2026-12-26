@@ -568,6 +568,31 @@ fn verify(route: Outcome) -> (PhoneReply, Option<String>) {
 }
 
 #[test]
+fn a_right_code_that_cancels_a_deletion_is_told_and_a_refresh_is_not() {
+    let session = |restored: bool| {
+        reply(
+            200,
+            json!({ "data": { "accessToken": "A", "refreshToken": "R", "expiresIn": 900, "restored": restored } }),
+        )
+    };
+    let mut world = World::new(&[], router(vec![("POST /auth/phone/verify", session(true))]));
+    world.run(VerifyCode {
+        phone: "+821012345678".into(),
+        code: "123456".into(),
+    });
+    assert_eq!(world.app.auth.restored, Some(world.app.auth.sessions.sign_in()));
+    let mut world = World::new(&signed_in(), move |r: &Request| match r.url.rsplit('/').next() {
+        Some("refresh") => Some(session(true)),
+        Some("consents") => Some(error(401, "UNAUTHORIZED")),
+        _ => Some(empty()),
+    });
+    world.spawn(AccessFlow::default());
+    world.settle();
+    assert!(world.calls.iter().any(|c| c.path == "/auth/refresh"));
+    assert_eq!(world.app.auth.restored, None);
+}
+
+#[test]
 fn a_right_code_saves_the_session_and_a_wrong_or_expired_one_says_so_in_the_fo_mobile_words() {
     let (good, session) = verify(reply(
         200,

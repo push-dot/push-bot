@@ -2,6 +2,7 @@ use super::quick_start_items::QsPosting;
 use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::names::display_name;
 use crate::shared::utils::number::{js_round, to_fixed};
+use crate::shared::utils::sensitive::kinds_text;
 use crate::shared::utils::time::Local;
 
 const BYTES_PER_KB: f64 = 1000.0;
@@ -124,8 +125,8 @@ pub fn doc_rows(language: &str, docs: &[PickDoc], now: &Local) -> Vec<PickRow> {
             title: display_name(&d.file_name).into(),
             meta: doc_meta(language, d.size, &d.created_at, now),
             notice: match d.original_removed_reason.as_deref() {
-                Some("RESIDENT_NUMBER") => catalog_text(language, "upload.originalRemoved", &[]),
-                _ => String::new(),
+                Some(reason) => kinds_text(language, "upload.originalRemoved", &[reason]),
+                None => String::new(),
             },
         })
         .collect()

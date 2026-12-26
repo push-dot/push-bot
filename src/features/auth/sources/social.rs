@@ -10,7 +10,6 @@ use crate::features::auth::api::{get_oauth_start, post_apple_native, post_exchan
 use crate::features::auth::constants::{APPLE_CLIENT_ID, APPLE_CONFIG_URL, AUTH_CALLBACK, AUTH_CANCELLED};
 use crate::features::auth::{callback_code, login_failed_in, pkce_challenge, sha256_hex, Provider};
 use crate::shapes::{self, ContractValue};
-use crate::shared::api::session::session_of;
 use crate::shared::infra::native::sign_in::{IdentityCredentialRequestOptions, IdentityProviderParams, IdentityProviderRequestOptions};
 use crate::shared::infra::secret::Sessions;
 
@@ -30,7 +29,7 @@ fn finish(app: &mut App, store: &mut Store, now: f64, got: Got, provider: Provid
             app.user_id = id.into();
         }
     }
-    let saved = value.and_then(|v| session_of(&v, now)).map(|session| app.auth.sessions.save(store, &session));
+    let saved = app.auth.save_sign_in(store, value, now);
     match saved {
         Ok(Ok(())) => signed_in(true, String::new()),
         _ => signed_in(false, login_failed_in(&app.language, provider)),

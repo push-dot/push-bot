@@ -31,6 +31,7 @@ pub const SOURCES: [&str; 6] = ["meBilling", "mePlans", "meFakeBuy", "meAccount"
 #[derive(Debug, Default)]
 pub struct Billing {
     pub purchases: Purchases,
+    pub paid_plan_in: Option<u64>,
 }
 
 fn text(args: &[Value], at: usize) -> String {
@@ -70,10 +71,11 @@ fn credits_shape(c: CreditsView) -> shapes::MyCredits {
     }
 }
 
-fn billing_value(app: &App, got: Fetched) -> Result<Value, ApiFailure> {
+fn billing_value(app: &mut App, got: Fetched) -> Result<Value, ApiFailure> {
     let b = billing(&got?.unwrap_or_default());
     let percent = usage_percent(b.billing.spent_micro_credits, b.billing.monthly_micro_credits);
     let plan = b.billing.plan.map_or("", |p| p.as_str());
+    app.billing.paid_plan_in = (!matches!(plan, "" | "FREE")).then(|| app.auth.sessions.sign_in());
     Ok(shapes::MyBilling {
         loaded: true,
         plan: plan.into(),

@@ -1,10 +1,11 @@
 use std::collections::HashSet;
 
-use exact_runner::{Answer, DataError, Dispatch, FailureKind, HostWork, InFlight, Outcome, Request, Store, Target, Value};
+use exact_runner::{Answer, Changed, DataError, Dispatch, FailureKind, HostWork, InFlight, Outcome, Request, Store, Target, Value};
 
 use super::flow::{Flow, Reply};
 use super::task::{Task, Want};
-use crate::app::App;
+use crate::app::{App, UPLOAD_TOPIC};
+use crate::features::chat::{keep_upload, take_aborted_uploads, upload_landed, upload_leaving, Upload};
 use crate::shared::api::errors::ApiFailure;
 use crate::shared::infra::http::body::{BodyCollector, Collected};
 use exact_runner::Work;
@@ -46,6 +47,25 @@ pub struct Runtime {
     next: u64,
     pulls: Vec<(Target, Option<u64>, BodyCollector)>,
     cancelled_streams: HashSet<u64>,
+    letting: Vec<(Target, u64, Upload)>,
+}
+
+pub const UNTARGETED: usize = usize::MAX;
+
+pub fn untargeted(source: &str, args: &[Value]) -> Target {
+    use std::hash::{Hash, Hasher};
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    source.hash(&mut hasher);
+    format!("{args:?}").hash(&mut hasher);
+    Target::Sent(UNTARGETED, hasher.finish())
+}
+
+pub fn survives(target: &Target, source: &str) -> bool {
+    matches!(target, Target::Sent(UNTARGETED, _))
+        || matches!(
+            source,
+            "codeDelete" | "codeKeyDelete" | "codeKeySave" | "codeKeyAgree" | "codeUpload" | "codeStop"
+        )
 }
 
 pub fn now(store: &Store) -> f64 {
@@ -66,6 +86,7 @@ impl Runtime {
             next: 0,
             pulls: vec![],
             cancelled_streams: HashSet::new(),
+            letting: vec![],
         }
     }
 
@@ -91,6 +112,9 @@ impl Runtime {
             for waiter in running.task.cancel(&mut self.app) {
                 self.release(waiter, false, None);
             }
+            if let Some(upload) = upload_leaving(&mut self.app) {
+                self.letting.push((running.target, running.task.id(), upload));
+            }
         }
         fetches
     }
@@ -98,6 +122,31 @@ impl Runtime {
     fn release(&mut self, id: u64, renewed: bool, failure: Option<ApiFailure>) {
         if let Some(running) = self.running.iter_mut().find(|r| r.task.id() == id) {
             running.task.release(renewed, failure);
+        }
+    }
+
+    pub fn keep_sent(&mut self, store: &Store, let_go: &[InFlight<'_>]) -> Vec<Option<u64>> {
+        let mut letting = std::mem::take(&mut self.letting);
+        let_go
+            .iter()
+            .map(|request| {
+                let at = letting
+                    .iter()
+                    .position(|(target, id, _)| *target == request.target && request.fetch == Some(*id))?;
+                let (_, id, upload) = letting.remove(at);
+                keep_upload(&mut self.app, id, upload, now(store)).then_some(id)
+            })
+            .collect()
+    }
+
+    pub fn take_aborted(&mut self) -> Vec<u64> {
+        take_aborted_uploads(&mut self.app)
+    }
+
+    pub fn landed(&mut self, store: &Store, token: u64, outcome: Outcome, changed: &Changed) {
+        self.app.take_user(store);
+        if upload_landed(&mut self.app, token, now(store), outcome) {
+            changed.topic(UPLOAD_TOPIC);
         }
     }
 

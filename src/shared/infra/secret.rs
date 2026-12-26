@@ -1,6 +1,6 @@
 use exact_runner::{Store, StoreError};
 
-use super::constants::{SESSION_SECRET, TERMS_SEEN_SECRET, TRANSFER_NOTICE_SECRET};
+use super::constants::{ADMITTED_SECRET, SESSION_SECRET, TERMS_SEEN_SECRET, TRANSFER_NOTICE_SECRET};
 use crate::shared::api::session::{parse_session, session_json, Session};
 use crate::shared::utils::constants::AI_TRANSFER_VERSION;
 
@@ -17,6 +17,7 @@ pub fn dismiss_transfer_notice(store: &mut Store) {
 }
 
 pub fn forget_account_marks(store: &mut Store) {
+    let _ = store.forget(ADMITTED_SECRET);
     let _ = store.forget(TERMS_SEEN_SECRET);
     let _ = store.forget(TRANSFER_NOTICE_SECRET);
 }
@@ -128,7 +129,15 @@ mod tests {
     #[test]
     fn every_secret_this_crate_keeps_is_granted_so_a_write_is_never_refused() {
         let grants = exact_runner::DataSource::grants(&crate::PushBot::default()).to_string();
-        for name in [SESSION_SECRET, INVITE_SECRET, PUSH_TOKEN_SECRET, NOTICE_SECRET, LEGAL_SECRET, TERMS_SEEN_SECRET] {
+        for name in [
+            SESSION_SECRET,
+            INVITE_SECRET,
+            PUSH_TOKEN_SECRET,
+            NOTICE_SECRET,
+            LEGAL_SECRET,
+            TERMS_SEEN_SECRET,
+            ADMITTED_SECRET,
+        ] {
             assert!(grants.lines().any(|l| l == format!("secret.keep {name}")), "{name}");
             let mut s = store(&[]);
             assert_eq!((s.set(name, "x"), s.forget(name)), (Ok(()), Ok(())));

@@ -84,7 +84,7 @@ test "no choice of cost while the server says off"
   expect tree missing "cost-add-key"
   expect tree has "model-option-Haiku"
 
-test "without a saved key the choice is one line to add a key"
+test "without a saved key the model picker lists only models"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
@@ -101,10 +101,8 @@ test "without a saved key the choice is one line to add a key"
   clock settle
   clock data
   expect tree missing "cost-title"
-  tap "cost-add-key"
-  clock settle
-  clock data
-  expect tree has "title-code-keys"
+  expect tree missing "cost-add-key"
+  expect tree has "model-option-Sonnet"
 
 test "a session whose key was deleted can still be moved to Push credits"
   locale "ko-KR"
@@ -443,7 +441,11 @@ test "a refusal of a picked company changes the key of that company"
   tap "code-key-change-here"
   clock settle
   clock data
-  expect text "code-key-title" == "OpenAI API 키 추가"
+  expect tree has "title-code-keys"
+  tap "code-keys-close"
+  clock settle
+  expect tree missing "title-code-keys"
+  expect tree has "composer"
 
 test "newer terms open once for one send"
   locale "ko-KR"

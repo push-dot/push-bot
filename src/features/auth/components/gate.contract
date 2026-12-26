@@ -85,6 +85,7 @@ component SignedOutScreen
   state notice = ""
   state sessionNoticeShown = false
   state ahead = false
+  state codeSent = false
   state phoneFocused = false
   resource window = exactViewport() as shape Window else empty()
   derive compact = window.height > 0 and window.height < 700
@@ -114,9 +115,24 @@ component SignedOutScreen
   derive agreedVersion = match termsVersion { case some(v) => v, case none => "" }
   task tick when endsAt > now
     every(250, tickNow)
+  task freshForWay key=contact
+    change(startOver)
   task announceSessionExpired when sessionExpired and not sessionNoticeShown key=sessionExpired
     after(1, showSessionExpired)
 
+  action startOver
+    page = "start"
+    country = "KR"
+    digits = ""
+    code = ""
+    endsAt = 0
+    blocked = false
+    held = false
+    otpError = ""
+    notice = ""
+    ahead = false
+    stuck = false
+    reading = false
   action tickNow
     now = performanceNow()
   action showSessionExpired
@@ -127,6 +143,9 @@ component SignedOutScreen
     phoneFocused = true
   action signIn(provider: string)
     if not pending(signed)
+      country = "KR"
+      digits = ""
+      notice = ""
       send signed = signInWith(provider)
   action afterSignIn
     match signed
@@ -162,18 +181,21 @@ component SignedOutScreen
       notice = ""
       page = "otp"
       ahead = true
+      codeSent = false
       send sent = sendCode(e164Of(country, digits))
   action afterSend
     match sent
       case some(r)
         now = performanceNow()
         if r.ok
+          codeSent = true
           endsAt = performanceNow() + r.retryAfterSec * 1000
           held = false
           code = ""
           otpError = ""
           blocked = false
         else if r.kind == "cooldown"
+          codeSent = true
           endsAt = performanceNow() + r.retryAfterSec * 1000
           held = true
           if page == "phone"
@@ -181,7 +203,7 @@ component SignedOutScreen
         else
           held = false
           notice = r.message
-          if ahead
+          if ahead and page == "otp"
             page = "phone"
         ahead = false
       case none
@@ -335,7 +357,7 @@ component SignedOutScreen
                 text keepWords(t("auth.otp.title")) overflow-wrap="anywhere" role="heading" aria-level=1 class=h1 font-size="1.5rem" letter-spacing=-0.72 line-height="2rem" testId="title-otp"
                 text class=b2 color="push.t2" margin-top=8
                   text `${formatPhone(country, digits)}` font-weight=700 font-variant-numeric="tabular-nums" testId="otp-phone"
-                  text keepWords(t("auth.otp.sentSuffix")) overflow-wrap="anywhere"
+                  text keepWords(codeSent ? t("auth.otp.sentSuffix") : t("auth.otp.sendingSuffix")) overflow-wrap="anywhere" testId="otp-sent-line"
                 column position="relative" margin-top=28
                   row gap=8 aria-hidden=true
                     for i in range(6) key=i

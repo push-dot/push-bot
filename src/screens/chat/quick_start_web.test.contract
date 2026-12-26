@@ -150,3 +150,14 @@ test "a failed history read shows no placeholder bubbles, and a retry starts the
   clock settle
   expect tree missing "chat-skeleton"
   expect tree has "chat-greeting"
+
+test "the link sheet opens when the clipboard refuses, and nothing hangs"
+  at "/bots/b1"
+  clock data
+  fail source chatClipboardText
+  tap "chip-link"
+  clock data
+  clock settle
+  expect tree has "qs-url"
+  type "qs-url" "https://toss.im/jobs/1"
+  expect tree has "qs-go"

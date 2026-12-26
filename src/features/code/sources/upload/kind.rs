@@ -1,6 +1,15 @@
 use super::Upload;
+use crate::app::App;
+use crate::shared::infra::language::app_language;
+use crate::shared::utils::sensitive::{kinds_text, removed_reason};
 
 impl Upload {
+    pub(super) fn announce_painted(&mut self, app: &App, body: &serde_json::Value) {
+        if let Some(reason) = removed_reason(body).filter(|_| self.notice.is_empty() && self.is_image()) {
+            self.notice = kinds_text(app_language(app), "code.upload.photoMasked", &[&reason]);
+        }
+    }
+
     pub(super) fn extension(&self) -> String {
         self.name.rsplit('.').next().unwrap_or_default().to_ascii_lowercase()
     }
@@ -20,7 +29,11 @@ impl Upload {
     }
 
     pub(super) fn is_image(&self) -> bool {
-        self.mime.starts_with("image/") || matches!(self.extension().as_str(), "png" | "jpg" | "jpeg" | "gif" | "webp")
+        self.mime.starts_with("image/")
+            || matches!(
+                self.extension().as_str(),
+                "png" | "jpg" | "jpeg" | "gif" | "webp" | "heic" | "heif" | "tif" | "tiff" | "bmp"
+            )
     }
 
     pub(super) fn text_name(&self) -> String {

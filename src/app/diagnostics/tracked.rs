@@ -1,6 +1,7 @@
 use super::{failure_code, make_dir, write, Action, Park, StepKind, FILE};
 use crate::app::flow::{Flow, Got, Need, Next, Reply};
 use crate::app::App;
+use crate::features::auth::Access;
 use exact_runner::Store;
 use serde_json::json;
 
@@ -87,14 +88,16 @@ impl<F: Flow, P: Park> Flow for Tracked<F, P> {
                     app.startup.begin(&version, &build, now);
                     self.tracking = app.startup.start_step(self.kind.name(), now);
                 }
+                let at_once = matches!(got, Got::Start);
                 match self.inner.step(app, store, now, got) {
+                    Next::Done(reply @ Reply::Access(Ok(Access { unconfirmed: true, .. }))) if at_once => Next::Done(reply),
                     Next::Done(reply) if self.tracking => {
                         let action = match self.kind {
                             StepKind::Access => {
                                 let code = match &reply {
                                     Reply::Access(Ok(access)) => {
                                         app.startup.access_kind = Some(access.kind);
-                                        None
+                                        access.unconfirmed.then(|| "network".into())
                                     }
                                     Reply::Access(Err(failure)) => Some(failure_code(failure)),
                                     _ => Some("error".into()),

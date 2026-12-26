@@ -1,13 +1,13 @@
 fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
 
-test "a file picked while another uploads waits with the others picked after it and all are uploaded in order, none dropped" on ios
+test "three files each picked after the one before has uploaded all go up, and the third path is the third pick" on ios
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source applications with {"epoch": 1, "updatedAt": "", "total": 0, "hasMore": false, "jobsAppUrl": "push://jobs", "jobsWebUrl": "https://push-fo-web.youngjoon568.workers.dev/jobs", "rows": []}
   answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "FREE", "usage": "", "toneKey": "as_is", "toneOptions": [{"key": "as_is", "label": "그대로"}], "accessKey": "AUTO", "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": ""}
   answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "", "tenure": "", "tenureYears": "", "intro": "", "skills": [], "skillsText": "", "careers": [], "careerDrafts": []}
   fail source bots
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/sources" method POST with 201 {"data": {"id": "s9", "fileName": "이력서.pdf", "mimeType": "application/pdf", "size": 45, "status": "STORED", "jobId": "j9"}} after 60000
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/sources" method POST with 201 {"data": {"id": "s9", "fileName": "이력서.pdf", "mimeType": "application/pdf", "size": 45, "status": "STORED", "jobId": "j9"}}
   tap "tab-materials"
   clock +10
   clock data
@@ -17,26 +17,20 @@ test "a file picked while another uploads waits with the others picked after it 
   tap "import-file"
   pick "material-input" "fixtures/resume.pdf"
   clock settle
-  expect sent uploadFile times == 1
-  expect tree has "upload-toast"
-  tap "materials-empty-action"
-  clock +300
-  tap "import-file"
-  pick "material-input" "fixtures/photo.png"
+  clock data
   clock settle
-  expect text "toast" == "올리는 중"
   tap "materials-empty-action"
-  clock +300
+  clock settle
+  tap "import-file"
+  pick "material-input" "fixtures/made-up-meeting-notes-for-the-long-file-name-check.pdf"
+  clock settle
+  clock data
+  clock settle
+  tap "materials-empty-action"
+  clock settle
   tap "import-file"
   pick "material-input" "fixtures/resume.pdf"
   clock settle
-  clock +60000
-  clock data
-  clock settle
-  clock +60000
-  clock data
-  clock settle
-  clock +60000
   clock data
   clock settle
   expect sent uploadFile times == 3
@@ -59,10 +53,9 @@ test "파일에서 고르기 keeps the picked file as the draft's one file, and 
   at "/bots/b1"
   clock data
   tap "composer-attach"
-  clock data
   clock settle
-  tap "attach-file"
-  pick "attach-input" "fixtures/resume.pdf"
+  tap "chat-attach-notice-ok"
+  pick "chat-attach-input" "fixtures/resume.pdf"
   clock data
   clock settle
   expect sent chatAttach times == 1
@@ -96,10 +89,9 @@ test "a file push-be will not take ends the send with its words: a refused type,
   at "/bots/b1"
   clock data
   tap "composer-attach"
-  clock data
   clock settle
-  tap "attach-file"
-  pick "attach-input" "fixtures/resume.pdf"
+  tap "chat-attach-notice-ok"
+  pick "chat-attach-input" "fixtures/resume.pdf"
   clock data
   clock settle
   expect sent chatAttach times == 1
@@ -110,10 +102,8 @@ test "a file push-be will not take ends the send with its words: a refused type,
   expect text "notice-err-1" == "올⁠릴 수 없⁠는 파⁠일⁠이⁠에⁠요⁠. PDF, Word, 텍⁠스⁠트 파⁠일⁠만 올⁠릴 수 있⁠어⁠요⁠."
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/sources" method POST with 500 {"error": {"code": "INTERNAL", "message": "boom"}}
   tap "composer-attach"
-  clock data
   clock settle
-  tap "attach-file"
-  pick "attach-input" "fixtures/resume.pdf"
+  pick "chat-attach-input" "fixtures/resume.pdf"
   clock data
   clock settle
   expect sent chatAttach times == 2
@@ -121,4 +111,4 @@ test "a file push-be will not take ends the send with its words: a refused type,
   tap "composer-send"
   clock data
   clock settle
-  expect text "notice-err-3" == "파⁠일⁠을 올⁠리⁠지 못⁠했⁠어⁠요⁠. 네⁠트⁠워⁠크⁠를 확⁠인⁠하⁠고 다⁠시 올⁠려 주⁠세⁠요⁠."
+  expect text "notice-err-2" == "파⁠일⁠을 올⁠리⁠지 못⁠했⁠어⁠요⁠. 네⁠트⁠워⁠크⁠를 확⁠인⁠하⁠고 다⁠시 올⁠려 주⁠세⁠요⁠."

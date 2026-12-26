@@ -5,6 +5,7 @@ use std::sync::Arc;
 use serde_json::Value as Json;
 
 use super::answer::{credit_refusal, usage_exhausted, CreditRefusal};
+use super::answered::{row_left_by_an_answered_card, status_of};
 use super::bot_text::{keep_block_words, plain_line, plain_of, split_bot_text, Block, Line};
 use crate::features::a2ui::{surface_view, CardInput, ModelEdit, SurfaceView, ViewInput};
 use crate::features::chat::constants::{
@@ -23,7 +24,7 @@ use crate::shared::utils::names::display_name;
 use crate::shared::utils::text::{encode_uri_component, keep_hangul_words, split_paragraphs};
 
 pub const READ_OFF_CODE: &str = "FILES_READ_OFF";
-const STORED_THINKING: [&str; 3] = ["생각 중", "생각하는 중…", "Thinking"];
+pub(super) const STORED_THINKING: [&str; 3] = ["생각 중", "생각하는 중…", "Thinking"];
 const CARD_BUTTON: [&str; 2] = ["누를 버튼", "Button to click"];
 const CARD_WARNING: [&str; 2] = ["되돌릴 수 없어요", "This can't be undone"];
 const CARD_SITE: [&str; 2] = ["사이트", "Site"];
@@ -506,7 +507,7 @@ fn scan_refusal(language: &str, body: &str) -> String {
 }
 
 fn error_row_text(language: &str, error: &ServerError) -> String {
-    if error.code == NEEDS_PERSON {
+    if error.code == NEEDS_PERSON || (error.code == UNREADABLE_SOURCE && !error.user_message.is_empty()) {
         return error.user_message.clone();
     }
     error_text(language, &error.code, error.details.as_ref())
@@ -797,7 +798,7 @@ pub fn rows_of(language: &str, items: &[ChatItem], ctx: &CardContext) -> Vec<Cha
         .iter()
         .enumerate()
         .filter_map(|(at, item)| {
-            let row = row_of(language, item, ctx)?;
+            let row = row_of(language, item, ctx).filter(|_| !row_left_by_an_answered_card(items, at))?;
             Some(if answer_says_it_was_cut(items, at) {
                 ChatRow {
                     text: String::new(),
@@ -809,31 +810,6 @@ pub fn rows_of(language: &str, items: &[ChatItem], ctx: &CardContext) -> Vec<Cha
             })
         })
         .collect()
-}
-
-fn status_of(language: &str, s: &ChatState) -> (String, Mascot) {
-    match &s.run {
-        Run::Awaiting { awaiting: Some(awaiting), .. } => (awaiting_text(language, *awaiting), Mascot::Help),
-        Run::Running { status, waiting_on, .. } => match status {
-            _ if waiting_on.is_some() => (status.as_ref().map(|s| s.text.clone()).unwrap_or_default(), Mascot::Help),
-            _ if s.liveness.slow && status.as_ref().is_none_or(|st| st.ahead.is_none()) => (catalog_text(language, "chat.status.slow", &[]), Mascot::Work),
-            None => (catalog_text(language, "chat.status.thinking", &[]), Mascot::Think),
-            Some(st) if STORED_THINKING.contains(&st.text.as_str()) => (catalog_text(language, "chat.status.thinking", &[]), Mascot::Think),
-            Some(st) => match st.ahead {
-                Some(ahead) if ahead > 0.0 => {
-                    let queue = catalog_text(language, "chat.status.queue", &[]);
-                    let ahead = ahead.to_string();
-                    (
-                        catalog_text(language, "chat.status.queueAhead", &[("queue", &queue), ("n", &ahead)]),
-                        Mascot::Idle,
-                    )
-                }
-                Some(_) => (catalog_text(language, "chat.status.queue", &[]), Mascot::Idle),
-                None => (st.text.strip_suffix('…').unwrap_or(&st.text).into(), Mascot::Work),
-            },
-        },
-        _ => (String::new(), Mascot::Idle),
-    }
 }
 
 fn elapsed_of(s: &ChatState, now: f64) -> f64 {

@@ -36,18 +36,12 @@ fn pluginPillTone(p: CodePlugin): string = p.reapprovalRequired ? "accent" : plu
 fn pluginAbout(id: string): string = id == "pstack" ? t("code.plugins.about.pstack") : id == "superpowers" ? t("code.plugins.about.superpowers") : id == "push-app" ? t("code.plugins.about.pushApp") : ""
 fn pluginDescription(p: CodePlugin): string = pluginAbout(p.id) != "" ? pluginAbout(p.id) : p.description
 fn pluginRow(p: CodePlugin, busyId: string): ConnectionRow = ConnectionRow(key=p.id, testId=`plugin-${p.id}`, tile=serviceTile("plugin", false), name=pluginName(p), description=pluginDescription(p), line="", lineId="status", label=pluginPillLabel(p), tone=pluginPillTone(p), pillId=pluginPillId(p), busy=busyId == p.id)
-fn pluginShows(p: CodePlugin, only: bool, query: string): bool = (pluginOn(p) or not only) and (query.trim() == "" or `${pluginName(p)} ${pluginDescription(p)} ${p.description}`.toLowerCase().includes(query.trim().toLowerCase()))
 
 component PluginList
   props
     termsAgreed: option<string>
     scope: string
-    shown: bool
-    only: bool
-    query: string
-    heading: string
     emptyText: string
-    first: bool
     changedList: action
   state writeError = ""
   state busyId = ""
@@ -58,7 +52,7 @@ component PluginList
   resource plugins = codePlugins(termsAgreed) as shape CodePlugins else empty() transient
   mutation changed as shape CodePluginReply refreshes plugins then afterChanged
   mutation reapproved as shape CodePluginReply refreshes plugins then afterReapproved
-  derive items = plugins.items.filter(p => pluginShows(p, only, query))
+  derive items = plugins.items
   derive sheetItems = plugins.items.filter(p => p.id == sheetId)
   action keepFocus
     preventDefault()
@@ -139,30 +133,25 @@ component PluginList
     openReapprove(id, perms)
   view
     column display="flex" flex-direction="column" flex-shrink=0
-      if shown
-        if not current(plugins)
-          column align-items="center" padding="24px" display="flex" flex-direction="column" testId="code-plugins-loading"
-            progress aria-label=t("code.plugins.loading")
-        else if plugins.error != "" and not plugins.planRequired and not (plugins.unavailable and heading != "")
-          column display="flex" flex-direction="column" align-items="center" gap=8 padding="20px 36px" role="alert" testId="code-plugins-error"
-            if heading != ""
-              text keepWords(heading) overflow-wrap="anywhere" role="heading" aria-level=2 class=h3 color="push.t1" align-self="flex-start"
-            text keepWords(plugins.error) overflow-wrap="anywhere" class=b2 text-align="center" testId="code-plugins-error-text"
-            if not plugins.unavailable
-              button press=reload pointerdown=keepFocus testId="code-plugins-retry" padding="8px 16px" background-color="push.fill" border-radius=18
-                text t("common.retry") class=c1 font-weight=700
-        else if plugins.items.length == 0
-          if emptyText != ""
-            column align-items="center" padding="40px 24px" display="flex" flex-direction="column" testId="code-plugins-empty"
-              text keepWords(emptyText) overflow-wrap="anywhere" class=b2 color="push.t3"
-        else if items.length > 0
-          column display="flex" flex-direction="column" gap=28 padding=(first ? "0 20px 0" : "28px 20px 0") testId="code-plugins-list"
-            if heading != ""
-              text keepWords(heading) overflow-wrap="anywhere" role="heading" aria-level=2 class=h3 color="push.t1" margin-bottom=-8 testId="connections-plugins"
-            for p in items key=p.id
-              ConnectionRowView(row=pluginRow(p, busyId), press=press(p.id, pluginPillId(p), p.addedPermissions), open=openSheet(p.id))
-            if writeError != ""
-              text keepWords(writeError) overflow-wrap="anywhere" class=c1 color="push.red" testId="code-plugins-write-error"
+      if not current(plugins)
+        column align-items="center" padding="24px" display="flex" flex-direction="column" testId="code-plugins-loading"
+          progress aria-label=t("code.plugins.loading")
+      else if plugins.error != "" and not plugins.planRequired
+        column display="flex" flex-direction="column" align-items="center" gap=8 padding="20px 36px" role="alert" testId="code-plugins-error"
+          text keepWords(plugins.error) overflow-wrap="anywhere" class=b2 text-align="center" testId="code-plugins-error-text"
+          if not plugins.unavailable
+            button press=reload pointerdown=keepFocus testId="code-plugins-retry" padding="8px 16px" background-color="push.fill" border-radius=18
+              text t("common.retry") class=c1 font-weight=700
+      else if plugins.items.length == 0
+        if emptyText != ""
+          column align-items="center" padding="40px 24px" display="flex" flex-direction="column" testId="code-plugins-empty"
+            text keepWords(emptyText) overflow-wrap="anywhere" class=b2 color="push.t3"
+      else if items.length > 0
+        column display="flex" flex-direction="column" gap=28 padding="28px 20px 0" testId="code-plugins-list"
+          for p in items key=p.id
+            ConnectionRowView(row=pluginRow(p, busyId), press=press(p.id, pluginPillId(p), p.addedPermissions), open=openSheet(p.id))
+          if writeError != ""
+            text keepWords(writeError) overflow-wrap="anywhere" class=c1 color="push.red" testId="code-plugins-write-error"
       dialog id=`plugin-sheet-${scope}` testId="plugin-sheet" width="100%" box-sizing="border-box" cancel=closeSheet max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"
         match sheetItems.at(0)
           case some(p)

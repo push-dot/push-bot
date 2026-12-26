@@ -30,6 +30,20 @@ fn an_english_picture_keeps_its_untranslated_format() {
 }
 
 #[test]
+fn a_kept_painted_picture_does_not_ask_for_another_file() {
+    let attachment = AttachmentWire {
+        id: "a1".into(),
+        name: "a.png".into(),
+        media_type: "image/png".into(),
+        kind: "image".into(),
+        size_bytes: 10.0,
+        created_at: String::new(),
+        original_removed_reason: Some("CARD".into()),
+    };
+    assert_eq!(attachment_shape_in("ko", &attachment).notice, "사진에서 카드 번호를 가렸어요.");
+}
+
+#[test]
 fn forgetting_a_session_drops_its_slot() {
     let mut desk = Desk::default();
     desk.slot("s1").view.id = "s1".into();

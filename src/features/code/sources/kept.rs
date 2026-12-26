@@ -146,10 +146,12 @@ impl Flow for Kept {
             return Next::Need(need);
         }
         let zone = app.time_zone(store);
+        let plan_seen = app.billing.paid_plan_in == Some(app.auth.sessions.sign_in());
         match self.cache.kept_entry(app, cache::CODE_SESSIONS, "") {
             Some(entry) => answer(shapes::CodeKeptSessions {
                 items: rows_of(&entry.view),
                 updated_at: cache::updated_line_in(&app.language, entry.saved_at, zone),
+                plan_seen,
             }),
             None => none(),
         }
@@ -167,7 +169,9 @@ mod tests {
     use crate::app::kit::{answer, error, json as reply, offline, world, Boxed};
     use crate::app::runtime::Start;
     use crate::app::world::World;
+    use crate::features::billing;
     use crate::shapes;
+    use crate::shared::api::session::Session;
 
     const TOKEN: &str = "sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789";
 
@@ -231,6 +235,52 @@ mod tests {
         for secret in [TOKEN, "900101-1234567", "conversationId"] {
             assert!(!text.contains(secret), "{secret} in {text}");
         }
+    }
+
+    #[test]
+    fn the_kept_rows_say_whether_this_sign_in_has_read_a_paid_plan() {
+        let (mut w, _) = after_a_read();
+        assert!(!kept(&mut w).plan_seen);
+        w.app.billing.paid_plan_in = Some(w.app.auth.sessions.sign_in());
+        assert!(kept(&mut w).plan_seen);
+        w.app.billing.paid_plan_in = Some(w.app.auth.sessions.sign_in() + 1);
+        assert!(!kept(&mut w).plan_seen);
+    }
+
+    #[test]
+    fn the_next_person_in_the_same_run_has_not_read_a_paid_plan() {
+        let (mut w, _) = after_a_read();
+        w.app.billing.paid_plan_in = Some(w.app.auth.sessions.sign_in());
+        w.run(crate::features::auth::SignOut::default());
+        let next = Session {
+            access_token: "b".into(),
+            refresh_token: "r".into(),
+            access_expires_at: w.now + 600_000.0,
+            user_id: "u2".into(),
+        };
+        w.app.auth.sessions.save(&mut w.store, &next).unwrap();
+        w.app.user_id = "u2".into();
+        read(&mut w);
+        let shown = kept(&mut w);
+        assert_eq!(shown.items.len(), 1);
+        assert!(!shown.plan_seen);
+    }
+
+    #[test]
+    fn a_billing_read_remembers_a_paid_plan_until_a_free_one() {
+        let paid = Rc::new(Cell::new(true));
+        let now = paid.clone();
+        let mut w = world(move |_, _, _| reply(200, json!({ "data": { "plan": if now.get() { "PRO" } else { "FREE" } } })));
+        let read_plan = |w: &mut World| {
+            let Some(Ok(Start::Flow(flow))) = billing::start(&mut w.app, &mut w.store, "meBilling", &[]) else {
+                panic!("meBilling is a flow");
+            };
+            let _: shapes::MyBilling = answer(w.run(Boxed(flow)));
+            w.app.billing.paid_plan_in
+        };
+        assert_eq!(read_plan(&mut w), Some(w.app.auth.sessions.sign_in()));
+        paid.set(false);
+        assert_eq!(read_plan(&mut w), None);
     }
 
     #[test]

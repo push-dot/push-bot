@@ -1,5 +1,5 @@
 use keepWords from "./src/shared/components/text.contract"
-use SignedOutScreen, WaitingScreen, AccessErrorScreen, TermsUpdateAlert, Done, PushDevice from "./src/features/auth/index.contract"
+use SignedOutScreen, WaitingScreen, AccessErrorScreen, TermsUpdateAlert, Done, PushDevice, RestoredToast from "./src/features/auth/index.contract"
 use BotsScreens, isBotsSheet, ownsBots, botsDetent from "./src/screens/bots/stack.contract"
 use ConsentView, SuggestionReply from "./src/features/bots/index.contract"
 use ChatScreens, isChatSheet, ownsChat, chatDetent, isQuickInput from "./src/screens/chat/stack.contract"
@@ -40,7 +40,6 @@ enum AccessKind
   "signedOut"
   "waiting"
   "admitted"
-
 shape Opened
   path: string
 
@@ -55,6 +54,7 @@ shape Access
   inviteFailed: bool
   sessionEndReason: option<string>
   termsVersion: option<string>
+  unconfirmed: option<bool>
 
 shape SiteActions
   enabled: bool
@@ -612,6 +612,8 @@ component PushBot
   action sessionChanged
     refresh access
     refresh gate
+  task confirmAccess when access.unconfirmed == some(true)
+    after(1, sessionChanged)
   mutation offsetSet as shape Done
   task syncOffset key=deviceTime.utcOffset
     after(1, sendOffset)
@@ -620,7 +622,7 @@ component PushBot
   resource pushPermission = pushPermissionState() as shape PushPermissionStatus transient
   state startupPushAsked = false
   mutation startupPushRead as shape PushPermissionStatus
-  task startupDiagnosticsPush when not startupPushAsked and not pending(access) and (access.kind == "admitted" or access.kind == "signedOut")
+  task startupDiagnosticsPush when not startupPushAsked and not pending(access) and access.unconfirmed != some(true) and (access.kind == "admitted" or access.kind == "signedOut")
     after(1, readStartupPush)
   action readStartupPush
     startupPushAsked = true
@@ -661,7 +663,7 @@ component PushBot
     send outcomeSent = suggestionOutcome(startedId, startedKey, "started")
   task openLaunchInvite when top(nav).name == "invite"
     after(1, openLaunch)
-  task openLaunchNotification when top(nav).name == "notificationOpen" and access.kind == "admitted"
+  task openLaunchNotification when top(nav).name == "notificationOpen" and access.kind == "admitted" and access.unconfirmed != some(true)
     after(1, openLaunch)
   action openLaunch
     send opened = openLink(top(nav).url)
@@ -690,10 +692,10 @@ component PushBot
     after(1, clearTabs)
   action clearTabs
     wasSignedIn = false
+    termsSheetHeld = false
     let mine = select(select(nav, "my"), "my")
     let coded = select(select(mine, "code"), "code")
-    let kept = select(select(coded, "materials"), "materials")
-    nav = select(select(kept, "bots"), "bots")
+    nav = select(select(select(select(coded, "materials"), "materials"), "bots"), "bots")
   action goHome
     nav = open(nav, "/")
   action pick(name: string)
@@ -738,14 +740,15 @@ component PushBot
         UpdateRequiredScreen()
       else
         if access.kind == "admitted"
-          PushDevice(termsRequired=gate.termsRequired, onError=notePushError, onRegistered=clearPushError)
-          PurchaseRecovery()
+          if access.unconfirmed != some(true)
+            PushDevice(termsRequired=gate.termsRequired, onError=notePushError, onRegistered=clearPushError)
+            PurchaseRecovery()
           column flex=1 min-height=0 position="relative" inert=(drawerShown ? true : false)
             for t in nav.tabs key=t.name
               if t.name != "code" or codeTab or nav.tab == "code"
                 column role="tabpanel" id=`panel-${t.name}` position="absolute" inset=0
                   for e in t.stack key=e.id
-                    column navigationKey=`${e.id}` navigationPresentation=(isCrashReport(e.name) or isBotsSheet(e.name) or isChatSheet(e.name) or isMaterialsSheet(e.name) or isMySheet(e.name) or isCodeSheet(e.name) ? "modal" : "push") navigationSizing="page" navigationBar=(((e.name == "bots" or e.name == "materials") and searching) ? "none" : (e.name == "bots" or e.name == "chat" ? "transparent" : (e.name == "notfound" or e.name == "unavailable" or (e.name == "connectionConsent" and not isConnectionService(e.params.service)) or (e.name == "codeKey" and not isCodeCompany(e.params.service))) ? "none" : "auto")) navigationDetent=(isCrashReport(e.name) ? "fit-content" : ownsMaterials(e.name) ? materialsDetent(e.name) : ownsChat(e.name) ? chatDetent(e.name, e.params.qs) : ownsMy(e.name) ? myDetent(e.name) : ownsCode(e.name) ? codeDetent(e.name) : botsDetent(e.name)) navigationGrabber="visible" position="absolute" inset=0 display="flex" flex-direction="column"
+                    column navigationKey=`${e.id}` navigationPresentation=(isCrashReport(e.name) or isBotsSheet(e.name) or isChatSheet(e.name) or isMaterialsSheet(e.name) or (isMySheet(e.name, e.params.section) and not (e.name == "connections" and pageHost.platform == "web")) or isCodeSheet(e.name) ? "modal" : "push") navigationSizing="page" navigationBar=(((e.name == "bots" or e.name == "materials") and searching) ? "none" : (e.name == "bots" or e.name == "chat" or (e.name == "connections" and pageHost.platform == "ios") ? "transparent" : (e.name == "notfound" or e.name == "unavailable" or (e.name == "connectionConsent" and not isConnectionService(e.params.service)) or (e.name == "codeKey" and not isCodeCompany(e.params.service))) ? "none" : "auto")) navigationDetent=(isCrashReport(e.name) ? "fit-content" : ownsMaterials(e.name) ? materialsDetent(e.name) : ownsChat(e.name) ? chatDetent(e.name, e.params.qs) : ownsMy(e.name) ? myDetent(e.name) : ownsCode(e.name) ? codeDetent(e.name) : botsDetent(e.name)) navigationGrabber="visible" position="absolute" inset=0 display="flex" flex-direction="column"
                       if e.name == "materials" and not searching
                         MaterialsHeader()
                       else if e.name == "bots" and not searching
@@ -753,7 +756,7 @@ component PushBot
                       else if e.name == "chat" and findChat
                         ChatFindHeader(back=back)
                       else if e.name == "chat"
-                        ChatNativeHeader(title=(chatHead.name != "" ? chatHead.name : chatPlaceholder.listed != "" ? chatPlaceholder.listed : "Push Bot"), body=(chatHead.body != "" ? chatHead.body : "push.botBody"), back=back)
+                        ChatNativeHeader(title=(chatHead.name != "" ? chatHead.name : chatPlaceholder.listed != "" ? chatPlaceholder.listed : "Push Bot"), body=(chatHead.body != "" ? chatHead.body : "push.botBody"), back=back, profile=follow(path("botProfile", e.params.botId)))
                       else if e.name == "chatMaterials"
                         TitleHeader(title=t("chat.materials.title"), testId="chat-materials-title")
                       else if e.name == "agenda"
@@ -825,9 +828,9 @@ component PushBot
                       else if e.name == "vault"
                         TitleHeader(title=t("my.vault"), testId="title-my-vault")
                       else if e.name == "connections"
-                        ConnectionsHeader(count=connectionsCount, only=connectionsOnly, toggle=toggleConnectionsOnly)
+                        ConnectionsHeader(count=connectionsCount, only=connectionsOnly, toggle=toggleConnectionsOnly, back=back)
                       else if e.name == "codeKeys"
-                        TitleHeader(title=t("codeKeys.title"), testId="title-code-keys")
+                        ModalTitleHeader(title=t("codeKeys.title"), titleId="title-code-keys", closeId="code-keys-close", back=back)
                       else if e.name == "codeKey" and isCodeCompany(e.params.service)
                         ModalTitleHeader(title=t("codeKeys.add.title", company=codeCompanyName(e.params.service)), titleId="code-key-title", closeId="code-key-close", back=back)
                       else if e.name == "codeKey"
@@ -853,7 +856,7 @@ component PushBot
                       else if e.name == "terms" and e.params.section == "marketingConsent"
                         TitleHeader(title=t("my.marketingTerms"), testId="title-my-legal")
                       else if e.name == "terms" and e.params.section == "openSourceLicenses"
-                        TitleHeader(title=t("my.licenses"), testId="title-my-legal")
+                        ModalTitleHeader(title=t("my.licenses"), titleId="title-my-legal", closeId="licenses-close", back=back)
                       if isCrashReport(e.name)
                         CrashReportSheet(appVersion=crash.appVersion, build=crash.build, osVersion=crash.osVersion, message=crash.message, stackPreview=crash.stackPreview, canSend=crash.canSend, busy=pending(crashSent), notice=crash.notice, send=sendCrash, dismiss=dismissCrash)
                       else if e.name == "notfound"
@@ -869,7 +872,7 @@ component PushBot
                       else if ownsMaterials(e.name)
                         MaterialsScreens(route=e.name, scope=`${e.id}`, kind=e.params.kind, id=e.params.id, versionId=e.params.versionId, jobId=searchParam(e, "jobId"), active=(top(nav).name == e.name), back=back, open=follow, openInTab=openInTab, onSearch=setSearching, share=shareDoc, shareError=docShareError, pickedFiles=materialPicked, pickedSeq=materialPickSeq, pickFiles=setMaterialPicked, clearPicked=clearMaterialPicked)
                       else if ownsMy(e.name)
-                        MyScreens(route=e.name, codeOn=codeOn, language=deviceTime.resolvedLocale, agreedVersion=access.termsVersion, agreedTerms=agreedTerms, scope=`${e.id}`, dark=darkLook, section=e.params.section, sessionChanged=sessionChanged, back=back, open=follow, theme=theme, pickTheme=pickTheme, active=(top(nav).name == e.name), connectionsBelow=(depth(nav) > 1 ? (match stack(nav).at(depth(nav) - 2) { case some(x) => x.name == "connections", case none => false }) : false), askPush=askPush, pushState=pushPermission.state, pushAskedOK=pushAskedOK, pushAskedFailed=pushAskedFailed, pushAskedPending=pushAskedPending, pushAskedMessage=pushAskedMessage, pushError=pushError, birthDate=birthDate, country=country, siteActions=siteActions.enabled, service=e.params.service, consentOrigin=searchParam(e, "from"), consentOriginPresent=(searchParam(e, "from") == "notionPages" ? stack(nav).map(x => x.name).includes("notionPages") : searchParam(e, "from") == "driveFiles" ? stack(nav).map(x => x.name).includes("driveFiles") : searchParam(e, "from") == "connections" ? stack(nav).map(x => x.name).includes("connections") : false), connectionsPresent=connectionsOpen, connectionsOnly=connectionsOnly, reportConnections=reportConnections, consentGrant=consentGrant, consumedGrant=consumedGrant, consumedGrantSeq=consumedGrantSeq, consumedGrantOrigin=consumedGrantOrigin, consumeConsent=consumeConsent, clearConsumed=clearConsumedGrant, grantConsent=grantConsent, goHome=goHome, swap=swap, applicationId=e.params.applicationId, withdrawnId=withdrawnId, withdrawSeq=withdrawSeq, withdrawBusy=pending(withdrawal), withdraw=withdrawApplicationNow, withdrawNote=(e.params.applicationId == withdrawingId ? (match withdrawal { case some(r) => r.message, case none => "" }) : ""))
+                        MyScreens(route=e.name, codeOn=codeOn, codeTab=codeTab, language=deviceTime.resolvedLocale, agreedVersion=access.termsVersion, agreedTerms=agreedTerms, scope=`${e.id}`, dark=darkLook, section=e.params.section, sessionChanged=sessionChanged, back=back, open=follow, theme=theme, pickTheme=pickTheme, active=(top(nav).name == e.name), connectionsBelow=(depth(nav) > 1 ? (match stack(nav).at(depth(nav) - 2) { case some(x) => x.name == "connections", case none => false }) : false), askPush=askPush, pushState=pushPermission.state, pushAskedOK=pushAskedOK, pushAskedFailed=pushAskedFailed, pushAskedPending=pushAskedPending, pushAskedMessage=pushAskedMessage, pushError=pushError, birthDate=birthDate, country=country, siteActions=siteActions.enabled, service=e.params.service, consentOrigin=searchParam(e, "from"), consentOriginPresent=(searchParam(e, "from") == "notionPages" ? stack(nav).map(x => x.name).includes("notionPages") : searchParam(e, "from") == "driveFiles" ? stack(nav).map(x => x.name).includes("driveFiles") : searchParam(e, "from") == "connections" ? stack(nav).map(x => x.name).includes("connections") : false), connectionsPresent=connectionsOpen, connectionsOnly=connectionsOnly, reportConnections=reportConnections, consentGrant=consentGrant, consumedGrant=consumedGrant, consumedGrantSeq=consumedGrantSeq, consumedGrantOrigin=consumedGrantOrigin, consumeConsent=consumeConsent, clearConsumed=clearConsumedGrant, grantConsent=grantConsent, goHome=goHome, swap=swap, applicationId=e.params.applicationId, withdrawnId=withdrawnId, withdrawSeq=withdrawSeq, withdrawBusy=pending(withdrawal), withdraw=withdrawApplicationNow, withdrawNote=(e.params.applicationId == withdrawingId ? (match withdrawal { case some(r) => r.message, case none => "" }) : ""))
         else if failed(access) and access.kind != "admitted"
           AccessErrorScreen(retry=sessionChanged)
         else if access.kind == "waiting"
@@ -930,7 +933,8 @@ component PushBot
         column position="absolute" inset=0 z-index=50 display="flex" flex-direction="column" background-color="push.bg" testId="consent-gate"
           ConsentView(failed=gateFailed, busy=pending(gateAgreed), updated=gate.transferUpdateRequired, agree=agreeGate, decline=declineGate, readMore=openGateTerms, prefix="gate-")
       A2uiTestHarness()
-      TermsUpdateAlert(date=links.updateDate, open=openTermsUpdate, later=laterTermsUpdate)
+      TermsUpdateAlert(shown=access.kind == "admitted", date=links.updateDate, open=openTermsUpdate, later=laterTermsUpdate)
+      RestoredToast(admitted=(access.kind == "admitted" and not updateRequired), busy=(crashToast != "" or gate.termsRequired or showConsentGate))
       if crashToast != ""
         Toast(message=crashToast, dismiss=clearCrashToast, seq=crashToastSeq)
 

@@ -46,6 +46,8 @@ component CodeScreens
     reloadCodeSessions: action
     runningHint: bool
     runningKnown: bool
+  action openKeys
+    follow(path("codeKeys"))
   action openModel
     follow(path("codeModel", sessionId))
   action openPublish
@@ -54,8 +56,6 @@ component CodeScreens
     follow(path("codeAttach", sessionId))
   action chooseCost(value: string)
     pickCost(sessionId, value)
-  action addKey
-    follow(path("codeKeys"))
   action chooseModel(name: string)
     pickModel(sessionId, name)
   action backToList
@@ -68,9 +68,9 @@ component CodeScreens
       if route == "session"
         CodeSession(termsAgreed=termsAgreed, scope=scope, sessionId=sessionId, active=active, askPush=askPush, swap=swap, backToList=backToList, open=follow, openPlan=openPlanScreen, openModel=openModel, openPublish=openPublish, openAttach=openAttach, plan=plan, pickedModel=model, sessionModel=sessionModel, pickModel=pickModel, pickedCost=cost, pickCost=pickCost, rememberCost=rememberCost, rememberModel=rememberModel, pickedFiles=pickedFiles, pickedSeq=pickedSeq, clearPicked=clearPicked, deleteId=deleteId, deleting=deleting, deleteError=deleteError, deleteRound=deleteRound, remove=remove, clearDeleteError=clearDeleteError, reloadCodeSessions=reloadCodeSessions, runningHint=runningHint, runningKnown=runningKnown)
       else if route == "codePlugins"
-        CodePlugins(termsAgreed=termsAgreed, scope=scope, dark=dark, openPlan=openPlanScreen)
+        CodePlugins(termsAgreed=termsAgreed, scope=scope, dark=dark, openPlan=openPlanScreen, active=active, openKeys=openKeys)
       else if route == "codeModel"
-        CodeModelPicker(plan=plan, picked=model, sessionModel=sessionModel, pick=chooseModel, back=back, pickedCost=cost, sessionCost=sessionCost, pickCost=chooseCost, addKey=addKey)
+        CodeModelPicker(plan=plan, picked=model, sessionModel=sessionModel, pick=chooseModel, back=back, pickedCost=cost, sessionCost=sessionCost, pickCost=chooseCost)
       else if route == "codePublish"
         CodePublishDiff(sessionId=sessionId, back=back)
       else if route == "codeAttach"

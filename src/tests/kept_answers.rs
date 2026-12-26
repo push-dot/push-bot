@@ -61,7 +61,7 @@ fn every_account_resource_is_read_fresh_at_a_start() {
 
 fn answered(url: &str) -> Outcome {
     let data = if url.contains("/me/consents") {
-        r#"{"terms":{"version":"1","termsValid":true}}"#
+        r#"{"updatedAt":null,"terms":{"version":"1.3","age14At":"x","serviceTermsAt":"x","privacyAt":"x","marketing":false,"marketingAt":null}}"#
     } else if url.contains("/me/bot-access") {
         r#"{"status":"ADMITTED","phoneVerified":true}"#
     } else if url.contains("/bots/b1") {
@@ -109,16 +109,23 @@ impl Start {
     }
 }
 
-fn start(earlier: Option<&BTreeMap<String, Vec<u8>>>, path: &str, every_resource_lasts: bool) -> Start {
-    let ready = Arc::new(AtomicBool::new(false));
+fn older_app(ready: Arc<AtomicBool>) -> Mixed<Script, PushBot> {
     let app_id = PushBot::default().app_id().to_string();
-    let script = Script { ready: ready.clone(), app_id };
-    let data = Mixed::new(script, PushBot::default(), &["chatClipboardText"], push_bot_data::RUST_SOURCES).expect("one app");
+    let script = Script { ready, app_id };
+    let rust: Vec<&str> = push_bot_data::RUST_SOURCES
+        .iter()
+        .copied()
+        .filter(|source| *source != "chatClipboardText")
+        .collect();
+    Mixed::new(script, PushBot::default(), &["chatClipboardText"], &rust).expect("one app")
+}
+
+fn run<D: DataSource>(data: D, ready: impl FnOnce(), earlier: Option<&BTreeMap<String, Vec<u8>>>, path: &str, every_resource_lasts: bool) -> Start {
     let mut built = plan();
     if every_resource_lasts {
         built.resources.iter_mut().for_each(|r| r.transient = false);
     }
-    let session = r#"{"accessToken":"a","refreshToken":"r","accessExpiresAt":9999999999999}"#;
+    let session = r#"{"accessToken":"a","refreshToken":"r","accessExpiresAt":9999999999999,"userId":"u1"}"#;
     let mut run = Start::default();
     run.store
         .extend(earlier.into_iter().flatten().map(|(name, value)| (name.clone(), value.clone())));
@@ -126,7 +133,7 @@ fn start(earlier: Option<&BTreeMap<String, Vec<u8>>>, path: &str, every_resource
     let snapshot = run.store.clone().into_iter().collect();
     let mut r = Runner::boot_stored(built, data, Kernel::with_monospace(), snapshot, Default::default(), path).expect("the app boots");
     run.persist(r.take_store_writes());
-    ready.store(true, Ordering::Relaxed);
+    ready();
     r.data_ready().expect("the data module is ready");
     for _ in 0..20 {
         for request in r.take_requests() {
@@ -138,33 +145,95 @@ fn start(earlier: Option<&BTreeMap<String, Vec<u8>>>, path: &str, every_resource
     run
 }
 
+fn shipped(earlier: Option<&BTreeMap<String, Vec<u8>>>, path: &str, every_resource_lasts: bool) -> Start {
+    run(PushBot::default(), || {}, earlier, path, every_resource_lasts)
+}
+
+fn older(path: &str) -> Start {
+    let ready = Arc::new(AtomicBool::new(false));
+    let data = older_app(ready.clone());
+    run(data, move || ready.store(true, Ordering::Relaxed), None, path, true)
+}
+
+fn kept_of(store: &BTreeMap<String, Vec<u8>>) -> BTreeSet<&String> {
+    store.keys().filter(|name| name.starts_with("exact.kept.")).collect()
+}
+
+fn first_frame<D: DataSource>(data: D, store: &BTreeMap<String, Vec<u8>>, path: &str) -> BTreeSet<String> {
+    let snapshot = store.clone().into_iter().collect();
+    let r = Runner::boot_stored(plan(), data, Kernel::with_monospace(), snapshot, Default::default(), path).expect("the app boots");
+    test_ids_on_screen(&r)
+}
+
+fn test_ids_on_screen<D: DataSource>(r: &Runner<D>) -> BTreeSet<String> {
+    literal_test_ids(&Path::new(env!("CARGO_MANIFEST_DIR")).join(".."))
+        .into_iter()
+        .filter(|id| !r.kernel().find_by_test_id(id).is_empty())
+        .collect()
+}
+
+fn literal_test_ids(app: &Path) -> BTreeSet<String> {
+    let mut files = vec![app.join("app.contract")];
+    let mut folders = vec![app.join("src")];
+    while let Some(folder) = folders.pop() {
+        for entry in std::fs::read_dir(folder).expect("a source folder").flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                folders.push(path);
+            } else if path.extension().is_some_and(|extension| extension == "contract") {
+                files.push(path);
+            }
+        }
+    }
+    files
+        .iter()
+        .flat_map(|file| {
+            let text = std::fs::read_to_string(file).expect("a contract file");
+            text.split("testId=\"")
+                .skip(1)
+                .filter_map(|rest| rest.split('"').next().map(str::to_string))
+                .collect::<Vec<_>>()
+        })
+        .collect()
+}
+
 const PATHS: [&str; 4] = ["/", "/bots/b1", "/code/s1", "/my"];
 
 #[test]
-fn account_contents_answered_once_are_read_fresh_at_the_next_start() {
-    let plan = plan();
-    let mut asked = BTreeSet::new();
-    let mut kept = BTreeSet::new();
-    let mut access = false;
+fn a_start_as_the_shell_builds_the_app_keeps_no_answer() {
     for path in PATHS {
-        let run = start(None, path, false);
-        access |= run.written.contains("exact.kept.access");
-        kept.extend(Start::account_entries(&plan, run.written.iter()));
-        asked.extend(run.asked);
+        for every_resource_lasts in [false, true] {
+            let run = shipped(None, path, every_resource_lasts);
+            assert!(!run.asked.is_empty(), "{path}");
+            let written: Vec<&String> = run.written.iter().filter(|name| name.starts_with("exact.kept.")).collect();
+            assert_eq!(written, Vec::<&String>::new(), "{path}");
+        }
     }
-    assert!(ACCOUNT_READINGS.iter().all(|name| asked.contains(*name)), "{asked:?}");
-    assert!(access, "keeping is on");
-    assert_eq!(kept, BTreeSet::new());
 }
 
 #[test]
-fn a_signed_in_start_reads_account_contents_fresh() {
-    let plan = plan();
+fn answers_an_older_version_kept_are_never_shown() {
     for path in PATHS {
-        let earlier = start(None, path, true).store;
-        let held = Start::account_entries(&plan, earlier.keys());
-        assert!(held.contains("me"), "{path}: {held:?}");
-        let run = start(Some(&earlier), path, false);
-        assert_eq!(Start::account_entries(&plan, run.store.keys()), BTreeSet::new(), "{path}");
+        let old = older(path).store;
+        assert!(old.contains_key("exact.kept.me"), "{path}: {:?}", kept_of(&old));
+        let mut clean = old.clone();
+        clean.retain(|name, _| !name.starts_with("exact.kept."));
+        let shown = first_frame(PushBot::default(), &clean, path);
+        assert!(!shown.is_empty(), "{path}");
+        assert_eq!(first_frame(PushBot::default(), &old, path), shown, "{path}");
+        let after = shipped(Some(&old), path, false);
+        assert_eq!(kept_of(&after.store), BTreeSet::new(), "{path}");
     }
+}
+
+#[test]
+fn the_first_frame_of_a_later_start_is_what_an_older_version_showed_once_its_module_loaded() {
+    let old = older("/").store;
+    let ready = Arc::new(AtomicBool::new(false));
+    let snapshot = old.into_iter().collect();
+    let mut r = Runner::boot_stored(plan(), older_app(ready.clone()), Kernel::with_monospace(), snapshot, Default::default(), "/").expect("boots");
+    ready.store(true, Ordering::Relaxed);
+    r.data_ready().expect("the data module is ready");
+    let new = shipped(None, "/", false).store;
+    assert_eq!(first_frame(PushBot::default(), &new, "/"), test_ids_on_screen(&r));
 }

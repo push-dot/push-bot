@@ -62,6 +62,7 @@ pub enum Step {
 
 #[derive(Debug, Clone)]
 pub struct Exchange {
+    pub intent: Option<String>,
     method: Method,
     path: String,
     options: Options,
@@ -200,6 +201,7 @@ impl Exchange {
             }
         }
         Exchange {
+            intent: None,
             method,
             path: path.into(),
             options,

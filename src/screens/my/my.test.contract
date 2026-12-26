@@ -55,7 +55,7 @@ test "the 마이 tab shows the account card, usage and subscription"
   expect text "my-theme" == "테⁠마시스템"
   expect text "my-notifications" == "알⁠림 설⁠정"
   expect text "my-language" == "언어"
-  expect layout "my-language" bottom <= layout "tabs" top
+  expect layout "my-language" top >= layout "my-theme" bottom
   expect text "my-support" == "고⁠객⁠센⁠터"
   expect text "my-privacy" == "개⁠인⁠정⁠보 처⁠리⁠방⁠침"
   expect text "my-paid" == "유⁠료 서⁠비⁠스 이⁠용⁠약⁠관"
@@ -74,9 +74,16 @@ test "open source licenses are reachable from my and name the MPL and IJG crates
   clock settle
   clock data
   expect text "title-my-legal" == "오픈소스 라이선스"
-  expect text "terms-title" == "오⁠픈⁠소⁠스 라⁠이⁠선⁠스"
+  expect tree has "licenses-close"
+  expect tree missing "terms-title"
+  expect tree has "terms-effective"
+  expect layout "terms-effective" left == layout "root" left + 24
   expect text "terms-block-1" == "jpeg-encoder 0.7.1: This software is based in part on the work of the Independent JPEG Group."
   expect text "terms-block-2" == "cssparser 0.38.0, dtoa-short 0.3.5 (MPL-2.0): https://github.com/servo/rust-cssparser https://github.com/servo/rust-cssparser/tree/main/dtoa-short"
+  tap "licenses-close"
+  clock settle
+  expect tree missing "title-my-legal"
+  expect tree has "my-licenses"
 
 test "usage shows the percent, the bar and the per-Bot split"
   locale "ko-KR"
@@ -285,6 +292,81 @@ test "memories: a list refresh during a failed save keeps the draft"
   expect tree has "memory-input"
   expect text "memory-input" == "내 초안"
 
+test "memories: a refused removal keeps the editor and its text and says why"
+  answer source meRemoveMemory with {"ok": false, "error": "기억을 지우지 못했어요"}
+  tap "tab-my"
+  clock data
+  type "root" "/my/memory"
+  clock settle
+  clock data
+  tap "memory-0"
+  type "memory-input" "내 초안"
+  tap "memory-remove"
+  clock data
+  expect text "memory-input" == "내 초안"
+  expect text "memories-error" == "기⁠억⁠을 지⁠우⁠지 못⁠했⁠어⁠요"
+
+test "memories: a removal closes the editor once the server has it"
+  tap "tab-my"
+  clock data
+  type "root" "/my/memory"
+  clock settle
+  clock data
+  tap "memory-0"
+  type "memory-input" "내 초안"
+  tap "memory-remove"
+  clock data
+  expect tree missing "memory-input"
+  expect tree missing "memories-error"
+
+test "memories: a refused clear keeps the editor and its text and says why"
+  answer source meClearMemories with {"ok": false, "error": "기억을 지우지 못했어요"}
+  tap "tab-my"
+  clock data
+  type "root" "/my/memory"
+  clock settle
+  clock data
+  tap "memory-0"
+  type "memory-input" "내 초안"
+  tap "memories-clear"
+  clock settle
+  tap "memories-clear-confirm"
+  clock data
+  expect text "memory-input" == "내 초안"
+  expect text "memories-error" == "기⁠억⁠을 지⁠우⁠지 못⁠했⁠어⁠요"
+
+test "memories: a removal with no answer keeps the editor and its text and says why"
+  locale "ko-KR"
+  fail source meRemoveMemory
+  tap "tab-my"
+  clock data
+  type "root" "/my/memory"
+  clock settle
+  clock data
+  tap "memory-0"
+  type "memory-input" "내 초안"
+  tap "memory-remove"
+  clock data
+  expect text "memory-input" == "내 초안"
+  expect text "memories-error" == "기⁠억⁠을 지⁠우⁠지 못⁠했⁠어⁠요"
+
+test "memories: a clear with no answer keeps the editor and its text and says why"
+  locale "ko-KR"
+  fail source meClearMemories
+  tap "tab-my"
+  clock data
+  type "root" "/my/memory"
+  clock settle
+  clock data
+  tap "memory-0"
+  type "memory-input" "내 초안"
+  tap "memories-clear"
+  clock settle
+  tap "memories-clear-confirm"
+  clock data
+  expect text "memory-input" == "내 초안"
+  expect text "memories-error" == "기⁠억⁠을 지⁠우⁠지 못⁠했⁠어⁠요"
+
 test "memories: a 409 shows the server text and can take it"
   answer source meEditMemory with {"ok": false, "error": "", "updatedAt": "", "conflict": true, "serverText": "서버에서 고친 글", "serverUpdatedAt": "2026-12-03T02:00:00Z"}
   tap "tab-my"
@@ -490,6 +572,7 @@ test "delete: the connection notice is shown above the delete button in Korean"
   expect text "delete-connections" == "연⁠결⁠한 서⁠비⁠스⁠는 바⁠로 연⁠결⁠이 끊⁠겨⁠요⁠. 계⁠정⁠을 되⁠돌⁠려⁠도 다⁠시 연⁠결⁠해⁠야 해⁠요⁠."
   expect tree has "delete-submit"
   expect layout "delete-connections" bottom <= layout "delete-submit" top
+  expect tree has "delete-reconnect"
 
 test "delete: the connection notice is shown above the delete button in English"
   locale "en-US"
@@ -506,6 +589,7 @@ test "delete: the connection notice is shown above the delete button in English"
   expect text "delete-connections" == "Your connected services are disconnected right away. If you restore your account, you'll need to connect them again."
   expect tree has "delete-submit"
   expect layout "delete-connections" bottom <= layout "delete-submit" top
+  expect tree has "delete-reconnect"
 
 test "delete: a refused delete keeps the page and says why"
   answer source meDeleteAccount with {"ok": false, "error": "탈퇴는 로그인한 지 10분 안에만 할 수 있어요. 인증번호를 다시 받아 주세요."}
@@ -789,6 +873,8 @@ test "account: a refused marketing switch says so in a toast"
 test "home: turning memory off asks first and sends only the flag"
   locale "ko-KR"
   answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"conversationMemory":true,"memoryCoversSaved":true,"memoryConsentVersion":"2.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
+  answer source meMemories with {"loaded": true, "items": []}
+  answer source meMemoryTopics with {"loaded": true, "items": []}
   tap "tab-my"
   clock data
   expect tree missing "my-memory-sub"
@@ -890,6 +976,8 @@ test "home: the memory off confirmation fits a narrow screen at the largest text
   prefer root-font-size "53"
   locale "ko-KR"
   answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"conversationMemory":true,"memoryCoversSaved":true,"memoryConsentVersion":"2.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
+  answer source meMemories with {"loaded": true, "items": []}
+  answer source meMemoryTopics with {"loaded": true, "items": []}
   tap "tab-my"
   clock data
   type "my-memory" "false"
@@ -934,6 +1022,8 @@ test "home: the memory on confirmation fits a narrow screen at the largest text 
 test "home: cancel and back from the memory confirmations send nothing"
   locale "ko-KR"
   answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"conversationMemory":true,"memoryCoversSaved":true,"memoryConsentVersion":"2.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
+  answer source meMemories with {"loaded": true, "items": []}
+  answer source meMemoryTopics with {"loaded": true, "items": []}
   tap "tab-my"
   clock data
   type "my-memory" "false"
@@ -1005,6 +1095,8 @@ test "home: a consent version for another text does not switch memory on"
 test "home: the saved memories row opens with the switch off"
   locale "ko-KR"
   answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"conversationMemory":false,"memoryCoversSaved":true,"memoryConsentVersion":"2.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
+  answer source meMemories with {"loaded": true, "items": [{"id": "m1", "text": "판교를 좋아해요", "ago": "어제", "updatedAt": "2026-12-03T00:00:00Z", "source": ""}]}
+  answer source meMemoryTopics with {"loaded": true, "items": []}
   tap "tab-my"
   clock data
   expect tree has "my-memory-saved"
@@ -1479,26 +1571,15 @@ test "notifications: the diagnostic line is hidden in an App Store install"
   clock data
   expect tree missing "notify-register-error"
 
-test "support: the mail carries app info and a screenshot is shared only after it is picked"
+test "support: the mail carries app info and My offers no screenshot upload"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [], "marketing": false, "conversationMemory": false, "memoryCoversSaved": false, "memoryConsentVersion": "", "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech?body=hello", "supportBody": "앱 버전: 1.2.3\n빌드: 45\n화면: 마이\nOS 버전: ios 26.0", "business": []}
-  answer source feedbackScreenshotClear with {"ok": true}
-  answer source feedbackScreenshot with {"ok": true, "path": "app:/cache/share/feedback/photo.png", "name": "photo.png", "errorTitle": "", "errorBody": ""}
   at "/my"
   clock data
   expect tree has "my-support"
-  expect tree has "my-support-screenshot"
-  expect tree has "my-support-screenshot-input"
-  expect sent feedbackScreenshot times == 0
-  tap "my-support-screenshot"
-  pick "my-support-screenshot-input" cancel
-  clock data
-  expect sent feedbackScreenshotClear times == 1
-  expect sent feedbackScreenshot times == 0
-  tap "my-support-screenshot"
-  pick "my-support-screenshot-input" "../code/fixtures/photo.png"
-  clock data
-  expect sent feedbackScreenshot times == 1
+  expect tree missing "my-support-screenshot"
+  expect tree missing "my-support-screenshot-input"
+  expect tree missing "my-support-screenshot-notice"
 
 test "a broken My home shape stays in the My tab and retry reads it again"
   locale "ko-KR"
@@ -1549,25 +1630,6 @@ test "the plan page uses the English catalog on an English device"
   expect text "title-my-plan" == "Plan"
   expect text "plan-upgrade" == "Upgrade to ULTRA"
   expect text "plan-restore" == "Restore purchases"
-
-test "the support screenshot notice is visible before the picker"
-  size 320x568
-  locale "ko-KR"
-  prefer root-font-size "53"
-  at "/my"
-  clock data
-  expect text "my-support-screenshot-notice" == "주⁠민⁠등⁠록⁠번⁠호⁠는 가⁠리⁠고 올⁠려 주⁠세⁠요⁠."
-  scroll "my-support-screenshot-notice"
-  expect layout "my-support-screenshot-notice" left >= layout "root" left
-  expect layout "my-support-screenshot-notice" right <= layout "root" right
-  expect layout "my-support-screenshot-notice" bottom <= layout "root" bottom
-  expect tree has "my-support-screenshot"
-
-test "the support screenshot notice is English on an English device"
-  locale "en-US"
-  at "/my"
-  clock data
-  expect text "my-support-screenshot-notice" == "Hide your resident registration number before you upload."
 
 test "topic notes: the section shows the title and body in full"
   locale "ko-KR"
@@ -1708,17 +1770,10 @@ test "memory empty states are centred at the largest text"
   clock settle
   clock data
   expect tree has "memories-empty"
-  expect tree has "memory-topics-empty"
   expect layout "memories-empty" left == layout "memories-empty-note" left + 24
   expect layout "memories-empty" right == layout "memories-empty-note" right - 24
   expect layout "memories-empty-body" left == layout "memories-empty-note" left + 24
   expect layout "memories-empty-body" right == layout "memories-empty-note" right - 24
-  expect layout "memory-topics-title" left == layout "memory-topics-section" left
-  expect layout "memory-topics-title" right == layout "memory-topics-section" right
-  expect layout "memory-topics-empty" left == layout "memory-topics-section" left
-  expect layout "memory-topics-empty" right == layout "memory-topics-section" right
-  expect layout "conversation-memory-intro" centerX == layout "root" centerX
-  expect layout "conversation-memory-intro" height >= 56
 
 test "topic notes: a double tap on delete sends one request"
   locale "ko-KR"
@@ -1775,7 +1830,8 @@ test "forget everything shows when only topic notes are saved"
   tap "memories-clear-confirm"
   clock data
   clock settle
-  expect tree has "memory-topics-empty"
+  expect tree has "memories-empty"
+  expect tree missing "memory-topics-section"
   expect tree missing "memories-clear"
 
 test "forget everything also clears topic notes after the confirm"
@@ -1796,7 +1852,7 @@ test "forget everything also clears topic notes after the confirm"
   clock data
   clock settle
   expect tree has "memories-empty"
-  expect tree has "memory-topics-empty"
+  expect tree missing "memory-topics-section"
 
 test "topic notes: a failed memory list does not hide them"
   locale "ko-KR"
@@ -1812,7 +1868,7 @@ test "topic notes: a failed memory list does not hide them"
 
 test "topic notes: a failed list retries on its own"
   locale "ko-KR"
-  fail source meMemoryTopics times 1
+  fail source meMemoryTopics times 2
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/memory-topics" method GET with 200 {"data": [{"id": "t1", "title": "이직 조건", "body": "서울 근무", "botId": null, "createdAt": "2026-12-03T00:00:00Z", "updatedAt": "2026-12-03T00:00:00Z"}]}
   tap "tab-my"
   clock data
@@ -2213,6 +2269,8 @@ test "account: the AI transfer notice starts at the date's left edge in English"
 test "home: a failed memory switch keeps the rows when the reads fail too"
   locale "ko-KR"
   answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"conversationMemory":true,"memoryCoversSaved":true,"memoryConsentVersion":"2.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
+  answer source meMemories with {"loaded": true, "items": []}
+  answer source meMemoryTopics with {"loaded": true, "items": []}
   tap "tab-my"
   clock data
   expect tree missing "my-memory-sub"
@@ -2379,6 +2437,8 @@ test "account: the notice returns after reading the privacy page"
 test "sheet buttons keep their normal height"
   locale "ko-KR"
   answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[],"marketing":false,"conversationMemory":false,"memoryCoversSaved":true,"memoryConsentVersion":"2.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[],"themeOptions":[],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":[]}
+  answer source meMemories with {"loaded": true, "items": []}
+  answer source meMemoryTopics with {"loaded": true, "items": []}
   tap "tab-my"
   clock data
   type "my-memory" "true"
@@ -2404,6 +2464,8 @@ test "memory sheets keep their buttons in view at the largest text size"
   prefer root-font-size "53"
   locale "ko-KR"
   answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[],"marketing":false,"conversationMemory":false,"memoryCoversSaved":true,"memoryConsentVersion":"2.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[],"themeOptions":[],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":[]}
+  answer source meMemories with {"loaded": true, "items": []}
+  answer source meMemoryTopics with {"loaded": true, "items": []}
   tap "tab-my"
   clock data
   type "my-memory" "true"
@@ -3294,3 +3356,236 @@ test "home: 고객센터 does nothing while the address is not read yet"
   clock data
   clock settle
   expect tree missing "my-support-no-mail"
+
+test "memory: with something saved the native alert asks, and off sends only the flag"
+  locale "ko-KR"
+  answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"conversationMemory":true,"memoryCoversSaved":true,"memoryConsentVersion":"2.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
+  answer source meMemories with {"loaded": true, "items": [{"id": "m1", "text": "판교를 좋아해요", "ago": "어제", "updatedAt": "2026-12-03T00:00:00Z", "source": ""}]}
+  answer source meMemoryTopics with {"loaded": true, "items": []}
+  tap "tab-my"
+  clock data
+  type "my-memory" "false"
+  clock settle
+  expect open "memory-off-alert"
+  expect closed "memory-off-dialog"
+  expect text "memory-off-alert-body" == "새로 기억하지 않아요. 저장된 기억은 남지만 답변에 쓰지 않아요. 지난 대화를 찾아보던 대화 기억은 지워지고 되돌릴 수 없어요."
+  tap "memory-off-alert-cancel"
+  clock settle
+  expect sent meSetConversationMemory times == 0
+  type "my-memory" "false"
+  clock settle
+  tap "memory-off-alert-confirm"
+  clock data
+  clock settle
+  expect sent meSetConversationMemory.0 == false
+
+test "memory: the alert leaves out saved memories while the server does not cover them"
+  locale "ko-KR"
+  answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"conversationMemory":true,"memoryCoversSaved":false,"memoryConsentVersion":"2.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
+  answer source meMemories with {"loaded": true, "items": [{"id": "m1", "text": "판교를 좋아해요", "ago": "어제", "updatedAt": "2026-12-03T00:00:00Z", "source": ""}]}
+  answer source meMemoryTopics with {"loaded": true, "items": []}
+  tap "tab-my"
+  clock data
+  type "my-memory" "false"
+  clock settle
+  expect text "memory-off-alert-body" == "새로 기억하지 않아요. 지난 대화를 찾아보던 대화 기억은 지워지고 되돌릴 수 없어요."
+
+test "memory: a topic note alone counts as saved"
+  locale "ko-KR"
+  answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"conversationMemory":true,"memoryCoversSaved":true,"memoryConsentVersion":"2.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
+  answer source meMemories with {"loaded": true, "items": []}
+  answer source meMemoryTopics with {"loaded": true, "items": [{"id": "t1", "title": "조건", "body": "판교", "botId": null, "createdAt": "2026-12-03T00:00:00Z", "updatedAt": "2026-12-03T00:00:00Z"}]}
+  tap "tab-my"
+  clock data
+  type "my-memory" "false"
+  clock settle
+  expect open "memory-off-alert"
+
+test "memory: when what is saved cannot be read the row stays"
+  locale "ko-KR"
+  answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"conversationMemory":false,"memoryCoversSaved":true,"memoryConsentVersion":"2.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
+  fail source meMemories "boom"
+  answer source meMemoryTopics with {"loaded": true, "items": []}
+  tap "tab-my"
+  clock data
+  expect tree has "my-memory-saved"
+
+test "memory: when what is saved cannot be read the switch asks with the alert"
+  locale "ko-KR"
+  answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"conversationMemory":true,"memoryCoversSaved":true,"memoryConsentVersion":"2.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
+  fail source meMemories "boom"
+  answer source meMemoryTopics with {"loaded": true, "items": []}
+  tap "tab-my"
+  clock data
+  type "my-memory" "false"
+  clock settle
+  expect open "memory-off-alert"
+
+test "memory: switched off with nothing saved there is no memory row"
+  locale "ko-KR"
+  answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"conversationMemory":false,"memoryCoversSaved":true,"memoryConsentVersion":"2.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
+  answer source meMemories with {"loaded": true, "items": []}
+  answer source meMemoryTopics with {"loaded": true, "items": []}
+  tap "tab-my"
+  clock data
+  expect tree has "my-memory"
+  expect tree missing "my-memory-saved"
+
+test "memory: the row is called 메모리 보기"
+  locale "ko-KR"
+  answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"conversationMemory":true,"memoryCoversSaved":true,"memoryConsentVersion":"2.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
+  answer source meMemories with {"loaded": true, "items": []}
+  answer source meMemoryTopics with {"loaded": true, "items": []}
+  tap "tab-my"
+  clock data
+  expect tree has "my-memory-saved"
+  tap "my-memory-saved"
+  clock settle
+  clock data
+  expect tree has "memories-empty"
+  expect tree missing "memory-topics-section"
+  expect tree missing "memories-clear"
+  expect tree missing "conversation-memory-intro"
+  expect tree missing "conversation-memory-clear"
+
+test "memory: topic notes alone show without the empty note"
+  locale "ko-KR"
+  answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"conversationMemory":true,"memoryCoversSaved":true,"memoryConsentVersion":"2.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
+  answer source meMemories with {"loaded": true, "items": []}
+  answer source meMemoryTopics with {"loaded": true, "items": [{"id": "t1", "title": "조건", "body": "판교", "botId": null, "createdAt": "2026-12-03T00:00:00Z", "updatedAt": "2026-12-03T00:00:00Z"}]}
+  tap "tab-my"
+  clock data
+  tap "my-memory-saved"
+  clock settle
+  clock data
+  expect tree missing "memories-empty"
+  expect tree has "memory-topic-t1-title"
+  expect tree has "conversation-memory-clear"
+
+test "memory: failed topic notes show retry and never say there is nothing"
+  locale "ko-KR"
+  answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"conversationMemory":true,"memoryCoversSaved":true,"memoryConsentVersion":"2.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
+  answer source meMemories with {"loaded": true, "items": []}
+  fail source meMemoryTopics "boom"
+  tap "tab-my"
+  clock data
+  tap "my-memory-saved"
+  clock settle
+  clock data
+  expect tree missing "memories-empty"
+  expect tree has "memory-topics-failed"
+  expect tree has "memory-topics-retry"
+
+test "memory: what a Bot saved while My was away is asked about"
+  locale "ko-KR"
+  answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"conversationMemory":true,"memoryCoversSaved":true,"memoryConsentVersion":"2.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
+  answer source meMemories with {"loaded": true, "items": []}
+  answer source meMemoryTopics with {"loaded": true, "items": []}
+  tap "tab-my"
+  clock data
+  tap "tab-bots"
+  answer source meMemories with {"loaded": true, "items": [{"id": "m1", "text": "판교", "ago": "방금", "updatedAt": "2026-12-03T00:00:00Z", "source": ""}]}
+  tap "tab-my"
+  clock data
+  type "my-memory" "false"
+  clock settle
+  expect open "memory-off-alert"
+
+test "memory: switched off, My waits for what is saved before it draws"
+  locale "ko-KR"
+  answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"conversationMemory":false,"memoryCoversSaved":true,"memoryConsentVersion":"2.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
+  answer source meMemories with {"loaded": true, "items": []}
+  pass source meMemoryTopics
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/memory-topics" method GET with 200 {"data": []} after 500
+  tap "tab-my"
+  clock +300
+  expect tree has "home-loading"
+  expect tree missing "my-memory-saved"
+  clock +900
+  clock data
+  expect tree missing "home-loading"
+  expect tree has "my-memory"
+  expect tree missing "my-memory-saved"
+
+test "memory: switched on, My does not wait for what is saved"
+  locale "ko-KR"
+  answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"conversationMemory":true,"memoryCoversSaved":true,"memoryConsentVersion":"2.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@push.devcyjoon.tech","supportBody":"","business":["상호 데브씨와이준","대표자 채영준"]}
+  answer source meMemories with {"loaded": true, "items": []}
+  pass source meMemoryTopics
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/memory-topics" method GET with 200 {"data": []} after 5000
+  tap "tab-my"
+  clock +300
+  expect tree missing "home-loading"
+  expect tree has "my-memory-saved"
+
+test "licenses: the longest address stays inside the smallest screen at the largest text"
+  size 320x568
+  locale "ko-KR"
+  prefer root-font-size "53"
+  at "/my/terms/openSourceLicenses"
+  clock settle
+  clock data
+  scroll "terms-block-17"
+  expect layout "terms-block-17" left >= layout "root" left
+  expect layout "terms-block-17" right <= layout "root" right
+
+test "My has a Code section that opens the API key modal"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeKeys with {"shown": true, "available": true, "credits": "", "blocked": "", "rows": []}
+  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "planRequired": false, "items": []}
+  tap "tab-my"
+  clock data
+  clock settle
+  expect layout "my-code-keys" top >= layout "my-connections" bottom
+  expect layout "my-code-plugins" top >= layout "my-code-keys" bottom
+  expect layout "my-notifications" top >= layout "my-code-plugins" bottom
+  tap "my-code-keys"
+  clock settle
+  clock data
+  expect tree has "title-code-keys"
+  tap "code-keys-close"
+  clock settle
+  expect tree missing "title-code-keys"
+  expect tree has "my-code-keys"
+
+test "the plug-in modal opened from My closes back to My"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeKeys with {"shown": true, "available": true, "credits": "", "blocked": "", "rows": []}
+  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "planRequired": false, "items": []}
+  tap "tab-my"
+  clock data
+  clock settle
+  tap "my-code-plugins"
+  clock settle
+  clock data
+  expect text "code-plugins-title" == "플러그인 연결"
+  tap "code-plugins-close"
+  clock settle
+  expect tree missing "code-plugins-title"
+  expect tree has "my-code-plugins"
+
+test "My hides only the API key row while keys are off"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeKeys with {"shown": false, "available": false, "credits": "", "blocked": "", "rows": []}
+  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "planRequired": false, "items": []}
+  tap "tab-my"
+  clock data
+  clock settle
+  expect tree missing "my-code-keys"
+  expect tree has "my-code-plugins"
+
+test "My has no Code section while Code is off"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeKeys with {"shown": true, "available": true, "credits": "", "blocked": "", "rows": []}
+  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "planRequired": false, "items": []}
+  answer source codeFlag with {"known": true, "enabled": false}
+  tap "tab-my"
+  clock data
+  clock settle
+  expect tree has "my-connections"
+  expect tree missing "my-code-keys"
+  expect tree missing "my-code-plugins"

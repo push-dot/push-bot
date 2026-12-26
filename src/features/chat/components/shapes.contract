@@ -159,6 +159,7 @@ shape ChatView
   returned: string
   returnedSeq: number
   stoppedUnsent: bool
+  reading: bool
 
 shape OlderView
   rows: ChatRow[]

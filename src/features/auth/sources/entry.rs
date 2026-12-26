@@ -1,6 +1,7 @@
 use exact_runner::Store;
 use serde_json::{json, Value};
 
+use super::admitted::{self, signed_out_on_unauthorized, terms_version_of};
 use super::push_devices::Release;
 use super::Auth;
 use crate::app::diagnostics;
@@ -9,12 +10,12 @@ use crate::app::App;
 use crate::features::auth::api::*;
 use crate::features::auth::constants::{KEPT_ON_REDEEM_FAILURE, PUSH_APP, SHARE_DIR, WAITING_REREAD_MS};
 use crate::features::auth::needs_terms;
-use crate::features::auth::{access_of, needs_consent, needs_contact, needs_phone, phone_verified, session_end_of, session_ended, Access, AccessKind};
+use crate::features::auth::{access_of, needs_consent, needs_contact, needs_phone, phone_verified, Access, AccessKind};
 use crate::features::auth::{invite_code_of, link_destination, link_path, Destination};
 use crate::features::auth::{map_phone_auth_error, phone_failure_line_in, PhoneAuthFailure};
 use crate::features::auth::{status_of, BotAccessStatus};
 use crate::shapes::{self, ContractValue};
-use crate::shared::api::errors::{ApiFailure, ErrorKind};
+use crate::shared::api::errors::ApiFailure;
 use crate::shared::api::session::session_of;
 use crate::shared::infra::constants::INVITE_SECRET;
 use crate::shared::infra::secret::{forget_account_marks, kept, Sessions};
@@ -26,6 +27,7 @@ pub struct Entry {
     waiting_at: Option<f64>,
     terms_valid: Option<bool>,
     terms_version: String,
+    asked_behind_kept: bool,
 }
 
 impl Entry {
@@ -109,25 +111,12 @@ impl Default for AccessFlow {
     }
 }
 
-fn signed_out_on_unauthorized(failure: &ApiFailure) -> Option<Access> {
-    (failure.kind == ErrorKind::Unauthorized).then(|| session_ended(session_end_of(&failure.code)))
-}
-
 fn finish(auth: &mut Auth, now: f64, mut access: Access) -> Next {
     let entry = auth.entry.sync(&auth.sessions);
     entry.admitted = access.kind == AccessKind::Admitted;
     entry.waiting_at = (access.kind == AccessKind::Waiting && !access.invite_failed).then_some(now);
     access.terms_version = entry.terms_version.clone();
     Next::Done(Reply::Access(Ok(access)))
-}
-
-fn terms_version_of(consents: &Value) -> String {
-    consents
-        .get("terms")
-        .and_then(|terms| terms.get("version"))
-        .and_then(Value::as_str)
-        .unwrap_or_default()
-        .to_string()
 }
 
 fn ask_terms(auth: &mut Auth) -> Next {
@@ -137,7 +126,9 @@ fn ask_terms(auth: &mut Auth) -> Next {
 }
 
 fn admitted(auth: &mut Auth, store: &mut Store, now: f64) -> Next {
-    let _ = store.forget(INVITE_SECRET);
+    if kept(store, INVITE_SECRET).is_some() {
+        let _ = store.forget(INVITE_SECRET);
+    }
     finish(auth, now, access_of(BotAccessStatus::Admitted, false))
 }
 
@@ -167,10 +158,9 @@ impl AccessFlow {
             status => finish(auth, now, access_of(status, failed)),
         }
     }
-}
 
-impl Flow for AccessFlow {
-    fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Next {
+    pub(super) fn ask(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Next {
+        let recalled = (self.0 == AccessStep::Start).then(|| admitted::recall(app, store)).flatten();
         let auth = &mut app.auth;
         if self.0 == AccessStep::Start {
             let sign_in = auth.sessions.sign_in();
@@ -203,6 +193,12 @@ impl Flow for AccessFlow {
                 let mut access = access_of(BotAccessStatus::Waitlisted, false);
                 access.terms_version = entry.terms_version.clone();
                 return Next::Done(Reply::Access(Ok(access)));
+            }
+            if !entry.asked_behind_kept {
+                if let Some(access) = recalled {
+                    entry.asked_behind_kept = true;
+                    return Next::Done(Reply::Access(Ok(access)));
+                }
             }
             self.0 = AccessStep::Entry;
             return get_entry();
@@ -341,7 +337,7 @@ impl Flow for VerifyCode {
                 app.user_id = id.into();
             }
         }
-        let saved = value.and_then(|v| session_of(&v, now)).map(|session| auth.sessions.save(store, &session));
+        let saved = auth.save_sign_in(store, value, now);
         Next::Done(Reply::Phone(match saved {
             Ok(_) => ok_reply(0.0),
             Err(failure) => phone_reply(&app.language, &failure),

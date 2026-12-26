@@ -1,3 +1,4 @@
+mod admitted;
 mod entry;
 mod legal;
 mod link_phone;
@@ -13,6 +14,7 @@ pub use social::*;
 pub use startup::*;
 
 use exact_runner::failure::FailureCode;
+use exact_runner::StoreError;
 use exact_runner::{DataError, Store, Value};
 use serde_json::{json, Value as Json};
 
@@ -24,9 +26,11 @@ use crate::features::auth::api::Refresher;
 use crate::features::auth::{needs_consent, session_end_of, session_ended, Access, Provider};
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::{ApiFailure, ErrorKind};
+use crate::shared::api::session::session_of;
+use crate::shared::infra::language::app_text;
 use crate::shared::infra::secret::Sessions;
 
-pub const SOURCES: [&str; 19] = [
+pub const SOURCES: [&str; 20] = [
     "access",
     "sendCode",
     "verifyCode",
@@ -46,6 +50,7 @@ pub const SOURCES: [&str; 19] = [
     "legalGate",
     "agreeConsents",
     "dismissConsent",
+    "takeRestored",
 ];
 
 pub fn failed(message: &str) -> DataError {
@@ -76,6 +81,12 @@ fn subscription(value: Option<&Value>) -> Json {
         "apple": s.apple.map(|a| json!({ "deviceToken": a.device_token, "appId": a.app_id, "installationId": a.installation_id, "environment": a.environment })),
         "android": s.android.map(|a| json!({ "token": a.token, "appId": a.app_id, "installationId": a.installation_id })),
     })
+}
+
+fn take_restored(app: &mut App) -> Value {
+    let mine = app.auth.restored.take() == Some(app.auth.sessions.sign_in());
+    let message = if mine { app_text(app, "auth.restored", &[]) } else { String::new() };
+    shapes::RestoredNotice { message }.to_value()
 }
 
 pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> Option<Result<Start, DataError>> {
@@ -123,6 +134,7 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
             asked: false,
         })),
         "signOut" => flow(Box::new(SignOut::default())),
+        "takeRestored" => Some(Ok(Start::Now(take_restored(app)))),
         "pushRegister" => {
             let register = Register::new(&mut app.auth, subscription(args.first()));
             flow(Box::new(register))
@@ -170,6 +182,7 @@ fn access_shape(access: Access) -> Value {
         invite_failed: access.invite_failed,
         session_end_reason: access.session_end.map(|end| end.as_str().into()),
         terms_version: (!access.terms_version.is_empty()).then_some(access.terms_version),
+        unconfirmed: access.unconfirmed.then_some(true),
     }
     .to_value()
 }
@@ -226,6 +239,7 @@ pub struct Auth {
     pub push: PushDevices,
     pub base: String,
     pub profile_default_pending: bool,
+    pub restored: Option<u64>,
     keys: Box<dyn FnMut(&Store) -> String + Send>,
 }
 
@@ -239,8 +253,18 @@ impl Auth {
             push: PushDevices::default(),
             base: base.into(),
             profile_default_pending: false,
+            restored: None,
             keys: Box::new(keys),
         }
+    }
+
+    pub fn save_sign_in(&mut self, store: &mut Store, value: Result<Json, ApiFailure>, now: f64) -> Result<Result<(), StoreError>, ApiFailure> {
+        let restored = matches!(&value, Ok(v) if v["restored"] == true);
+        let saved = value.and_then(|v| session_of(&v, now)).map(|session| self.sessions.save(store, &session));
+        if matches!(saved, Ok(Ok(()))) {
+            self.restored = restored.then(|| self.sessions.sign_in());
+        }
+        saved
     }
 
     pub fn key(&mut self, store: &Store) -> String {

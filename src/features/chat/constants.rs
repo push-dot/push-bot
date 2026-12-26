@@ -32,6 +32,7 @@ pub const UPLOAD_QUOTA: &str = "UPLOAD_QUOTA";
 pub const PROFILE_UPDATE_TOOL: &str = "update_my_profile";
 pub const REPORT_NOTE_LIMIT: usize = 500;
 pub const SEND_ACCEPT_MS: f64 = 15_000.0;
+pub const KEPT_UPLOAD_MS: f64 = 5.0 * 60_000.0;
 pub const STREAM_SILENT_MS: f64 = 45_000.0;
 pub const ANSWER_SLOW_MS: f64 = 30_000.0;
 pub const ANSWER_LOST_MS: f64 = 180_000.0;

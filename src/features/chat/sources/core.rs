@@ -6,8 +6,10 @@ use super::session::{refs_of, Outgoing, Pick};
 use super::sweep::Sweep;
 use super::thread::{Clear, Grant, Handover, PageBack, Paged, Resend, RetryAnswer, Stop, Thread};
 use crate::app::App;
+use crate::app::UPLOAD_TOPIC;
 use crate::features::materials::MAX_ATTACHMENTS;
 use crate::shapes::{self, ContractValue};
+use crate::shared::utils::sensitive::mask;
 
 type Started = Option<Result<super::owned::Started, DataError>>;
 
@@ -77,7 +79,7 @@ fn now_flow_plain(bot: String, change: impl FnOnce(&mut App, &str, f64) + Send +
     })
 }
 
-pub fn outgoing(app: &mut App, bot: &str, text: &str, quick: Option<(String, String)>) -> Outgoing {
+pub fn outgoing(app: &mut App, bot: &str, text: &str, quick: Option<(String, String)>, now: f64) -> Outgoing {
     let asked: Vec<(String, String)> = quick
         .as_ref()
         .filter(|(_, d)| !d.is_empty())
@@ -93,12 +95,12 @@ pub fn outgoing(app: &mut App, bot: &str, text: &str, quick: Option<(String, Str
     let mut attachments = refs_of(&staged);
     attachments.extend(asked);
     Outgoing {
-        text: text.into(),
+        text: mask(text, now).text,
         attachments,
         intent: quick.map(|(intent, _)| intent),
         file,
         scan,
-        chips: (!staged.is_empty()).then(|| staged.iter().map(|a| a.title.clone()).collect()),
+        chips: (!staged.is_empty()).then(|| staged.iter().map(|a| mask(&a.title, now).text).collect()),
         key: String::new(),
         upload_key: String::new(),
         restored: false,
@@ -119,13 +121,16 @@ pub fn upload_key(app: &mut App, store: &Store, bot: &str) -> String {
 pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> Started {
     let bot = text(args, 0);
     match source {
-        "chatThread" => plain(Sweep::before(Thread::new(&bot, number(args, 1)))),
+        "chatThread" => {
+            store.observe_topic(UPLOAD_TOPIC);
+            plain(Sweep::before(Thread::new(&bot, number(args, 1))))
+        }
         "chatSend" => {
             let text = text(args, 1);
             let upload_key = upload_key(app, store, &bot);
             let key = app.auth.key(store);
             now_flow(bot, move |app, bot, at| {
-                let mut body = outgoing(app, bot, &text, None);
+                let mut body = outgoing(app, bot, &text, None, at);
                 body.upload_key = upload_key;
                 body.key = key;
                 app.chat().sessions.of(bot).send(body, at);

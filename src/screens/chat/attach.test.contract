@@ -27,10 +27,9 @@ test "a picked file taken off before sending never goes up"
   at "/bots/b1"
   clock data
   tap "composer-attach"
-  clock data
   clock settle
-  tap "attach-file"
-  pick "attach-input" "fixtures/resume.pdf"
+  tap "chat-attach-notice-ok"
+  pick "chat-attach-input" "fixtures/resume.pdf"
   clock data
   tap "unstage-picked-file"
   clock data
@@ -48,16 +47,13 @@ test "a picked file the chat cannot take is refused with fo-mobile's words, and 
   at "/bots/b1"
   clock data
   tap "composer-attach"
-  clock data
   clock settle
-  tap "attach-file"
-  pick "attach-input" "fixtures/photo.png"
+  tap "chat-attach-notice-ok"
+  pick "chat-attach-input" "fixtures/photo.png"
   clock data
-  expect text "pick-alert-body" == "PDF, Word, 텍스트 파일만 올릴 수 있어요."
-  tap "pick-alert-ok"
+  expect text "chat-attach-alert-body" == "PDF, Word, 텍스트 파일만 올릴 수 있어요."
+  tap "chat-attach-alert-ok"
   clock settle
-  back
-  clock data
   expect tree missing "chat-staged"
 
 test "an unreadable file in the chat picker shows what to upload and a second pick works"
@@ -66,18 +62,19 @@ test "an unreadable file in the chat picker shows what to upload and a second pi
   at "/bots/b1"
   clock data
   tap "composer-attach"
-  clock data
   clock settle
-  tap "attach-file"
-  pick "attach-input" "fixtures/resume.pdf"
+  tap "chat-attach-notice-ok"
+  pick "chat-attach-input" "fixtures/resume.pdf"
   clock data
-  expect text "pick-alert-body" == "글자를 선택할 수 있는 PDF나 Word 파일로 올려 주세요."
+  expect text "chat-attach-alert-body" == "글자를 선택할 수 있는 PDF나 Word 파일로 올려 주세요."
   expect tree missing "chat-staged"
-  tap "pick-alert-ok"
+  expect tree missing "chat-action-error"
+  tap "chat-attach-alert-ok"
   clock settle
   answer source chatAttach with {"ok": true, "id": "s9", "name": "resume.pdf", "errorTitle": "", "errorBody": "", "notice": ""}
-  tap "attach-file"
-  pick "attach-input" "fixtures/resume.pdf"
+  tap "composer-attach"
+  clock settle
+  pick "chat-attach-input" "fixtures/resume.pdf"
   clock data
   clock settle
   expect tree missing "pick-sheet"
@@ -88,12 +85,11 @@ test "an unreadable file in the chat picker shows what to upload in English"
   at "/bots/b1"
   clock data
   tap "composer-attach"
-  clock data
   clock settle
-  tap "attach-file"
-  pick "attach-input" "fixtures/resume.pdf"
+  tap "chat-attach-notice-ok"
+  pick "chat-attach-input" "fixtures/resume.pdf"
   clock data
-  expect text "pick-alert-body" == "Upload a PDF or Word file with text you can select."
+  expect text "chat-attach-alert-body" == "Upload a PDF or Word file with text you can select."
   expect tree missing "chat-staged"
 
 test "a decomposed Hangul file name is joined between syllables only, as domain/text does"
@@ -207,10 +203,7 @@ test "a job card opens its posting in the Push app"
 
 test "the + sheet lists files and bookmarks; picks join the draft as n개 추가, and a pasted link goes in with 넣기"
   locale "ko-KR"
-  at "/bots/b1"
-  clock data
-  type "composer" "이걸로"
-  tap "composer-attach"
+  at "/bots/b1/pick"
   clock data
   clock settle
   expect text "pick-go" == "0⁠개 추⁠가"
@@ -222,8 +215,11 @@ test "the + sheet lists files and bookmarks; picks join the draft as n개 추가
   tap "pick-go"
   clock data
   clock settle
-  expect text "composer" == "이걸로 이력서, 토스 · 서버 개발자"
-  tap "composer-attach"
+  expect sent chatDraftAdd.1 == "이력서, 토스 · 서버 개발자"
+
+test "a link pasted in the pick sheet joins the draft with 넣기"
+  locale "ko-KR"
+  at "/bots/b1/pick"
   clock data
   clock settle
   tap "pick-paste"
@@ -232,7 +228,7 @@ test "the + sheet lists files and bookmarks; picks join the draft as n개 추가
   tap "pick-go"
   clock data
   clock settle
-  expect text "composer" == "이걸로 이력서, 토스 · 서버 개발자 https://toss.im/jobs/9"
+  expect sent chatDraftAdd.1 == "https://toss.im/jobs/9"
 
 test "a result card's 지원용 프로필로 makes the profile at once and opens it; a failure alerts"
   locale "ko-KR"
@@ -265,9 +261,7 @@ test "the upload notice sits under 파일에서 고르기 before the picker open
   size 320x568
   locale "ko-KR"
   prefer root-font-size "53"
-  at "/bots/b1"
-  clock data
-  tap "composer-attach"
+  at "/bots/b1/pick"
   clock data
   clock settle
   expect text "attach-file-notice" == "주⁠민⁠등⁠록⁠번⁠호⁠는 가⁠리⁠고 올⁠려 주⁠세⁠요⁠."
@@ -281,9 +275,7 @@ test "the upload notice sits under 파일에서 고르기 before the picker open
 test "the upload notice under 파일에서 고르기 is English on an English device"
   locale "en-US"
   answer source chatPickList with {"sections": [{"title": "Documents", "rows": [{"id": "s1", "title": "resume", "meta": "1KB · Dec 1", "notice": ""}]}]}
-  at "/bots/b1"
-  clock data
-  tap "composer-attach"
+  at "/bots/b1/pick"
   clock data
   clock settle
   expect text "attach-file-notice" == "Hide your resident registration number before you upload."
@@ -291,9 +283,7 @@ test "the upload notice under 파일에서 고르기 is English on an English de
 test "a file whose original was removed shows the notice in the chat picker"
   locale "ko-KR"
   answer source chatPickList with {"sections": [{"title": "서류", "rows": [{"id": "s1", "title": "이력서", "meta": "1KB · 12월 1일", "notice": "주민등록번호가 있어서 원본 파일을 지웠어요. 번호를 가린 파일을 다시 올려 주세요."}]}]}
-  at "/bots/b1"
-  clock data
-  tap "composer-attach"
+  at "/bots/b1/pick"
   clock data
   clock settle
   expect text "pick-notice-s1" == "주⁠민⁠등⁠록⁠번⁠호⁠가 있⁠어⁠서 원⁠본 파⁠일⁠을 지⁠웠⁠어⁠요⁠. 번⁠호⁠를 가⁠린 파⁠일⁠을 다⁠시 올⁠려 주⁠세⁠요⁠."
@@ -302,9 +292,7 @@ test "the chat picker's removed-original notice is English on an English device"
   locale "en-US"
   answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [], "marketing": false, "conversationMemory": false, "memoryCoversSaved": false, "memoryConsentVersion": "", "readFiles": true, "localeKey": "en", "localeLabel": "English", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "As is", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": []}
   answer source chatPickList with {"sections": [{"title": "Documents", "rows": [{"id": "s1", "title": "resume", "meta": "1KB · Dec 1", "notice": "We deleted the original because it contains a resident registration number. Upload a file with the number hidden."}]}]}
-  at "/bots/b1"
-  clock data
-  tap "composer-attach"
+  at "/bots/b1/pick"
   clock data
   clock settle
   expect text "pick-notice-s1" == "We deleted the original because it contains a resident registration number. Upload a file with the number hidden."
@@ -314,9 +302,7 @@ test "the pick sheet title stays above the list at the largest text size (320 ko
   prefer root-font-size "53"
   locale "ko-KR"
   answer source chatPickList with {"sections": [{"title": "서류", "rows": [{"id": "s1", "title": "이력서", "meta": "1KB · 12월 1일", "notice": ""}]}]}
-  at "/bots/b1"
-  clock data
-  tap "composer-attach"
+  at "/bots/b1/pick"
   clock data
   clock settle
   expect tree has "pick-s1"
@@ -330,9 +316,7 @@ test "the pick sheet title stays above the list at the largest text size (320 en
   prefer root-font-size "53"
   locale "en-US"
   answer source chatPickList with {"sections": [{"title": "Documents", "rows": [{"id": "s1", "title": "resume", "meta": "1KB · Dec 1", "notice": ""}]}]}
-  at "/bots/b1"
-  clock data
-  tap "composer-attach"
+  at "/bots/b1/pick"
   clock data
   clock settle
   expect tree has "pick-s1"
@@ -346,9 +330,7 @@ test "the pick sheet title stays above the list at the largest text size (440 ko
   prefer root-font-size "53"
   locale "ko-KR"
   answer source chatPickList with {"sections": [{"title": "서류", "rows": [{"id": "s1", "title": "이력서", "meta": "1KB · 12월 1일", "notice": ""}]}]}
-  at "/bots/b1"
-  clock data
-  tap "composer-attach"
+  at "/bots/b1/pick"
   clock data
   clock settle
   expect tree has "pick-s1"
@@ -362,9 +344,7 @@ test "the pick sheet title stays above the list at the largest text size (440 en
   prefer root-font-size "53"
   locale "en-US"
   answer source chatPickList with {"sections": [{"title": "Documents", "rows": [{"id": "s1", "title": "resume", "meta": "1KB · Dec 1", "notice": ""}]}]}
-  at "/bots/b1"
-  clock data
-  tap "composer-attach"
+  at "/bots/b1/pick"
   clock data
   clock settle
   expect tree has "pick-s1"
@@ -379,10 +359,9 @@ test "a staged file's name takes two lines at the largest text"
   at "/bots/b1"
   clock data
   tap "composer-attach"
-  clock data
   clock settle
-  tap "attach-file"
-  pick "attach-input" "fixtures/resume.pdf"
+  tap "chat-attach-notice-ok"
+  pick "chat-attach-input" "fixtures/resume.pdf"
   clock data
   clock settle
   expect text "staged-picked-file" == "resume"
@@ -392,10 +371,9 @@ test "a short file name keeps the chip's height"
   at "/bots/b1"
   clock data
   tap "composer-attach"
-  clock data
   clock settle
-  tap "attach-file"
-  pick "attach-input" "fixtures/resume.pdf"
+  tap "chat-attach-notice-ok"
+  pick "chat-attach-input" "fixtures/resume.pdf"
   clock data
   clock settle
   expect layout "chip-picked-file" height == 44 within 0.5
@@ -405,12 +383,79 @@ test "a long file name takes two lines and leaves send on the screen"
   at "/bots/b1"
   clock data
   tap "composer-attach"
-  clock data
   clock settle
-  tap "attach-file"
-  pick "attach-input" "fixtures/made-up-meeting-notes-for-the-long-file-name-check.pdf"
+  tap "chat-attach-notice-ok"
+  pick "chat-attach-input" "fixtures/made-up-meeting-notes-for-the-long-file-name-check.pdf"
   clock data
   clock settle
   expect layout "staged-picked-file" height >= 32
   expect layout "composer-send" right <= 320
   expect layout "composer-send" bottom <= 568
+
+test "+ opens the file window at once, after the resident number notice the first time only"
+  locale "ko-KR"
+  at "/bots/b1"
+  clock data
+  tap "composer-attach"
+  clock settle
+  expect tree missing "pick-sheet"
+  expect text "chat-attach-notice-body" == "주민등록번호는 가리고 올려 주세요."
+  expect open "chat-attach-notice-b1"
+  tap "chat-attach-notice-ok"
+  clock data
+  clock settle
+  tap "composer-attach"
+  clock settle
+  expect closed "chat-attach-notice-b1"
+  expect sent markAttachNotice times == 1
+
+test "the row and its cancel show for the reading this chat's send started"
+  locale "ko-KR"
+  answer source scanProgress with {"id": "u1", "running": true, "page": 2, "total": 5}
+  answer source chatThread with {"rows": [], "running": false, "status": "", "mascot": "", "link": "", "delayMs": 0, "refresh": false, "reconnectingBanner": false, "reconnectStartedAt": 0, "answerable": "", "newestResult": "", "version": 0, "sending": false, "reading": true, "flushable": false, "stopError": "", "elapsed": 0, "consent": false, "awaiting": false, "creditsOut": false, "creditsHeld": false, "failed": false, "unaccepted": false, "acceptInMs": 0, "retrying": false, "rereadMs": 0, "rereadKey": 0, "diagnosticsPending": false, "lastEventAt": 0, "lastByteAt": 0, "byteSeq": 0, "eventSeq": 0, "history": true, "notice": "", "noticeSeq": 0, "returned": "", "returnedSeq": 0, "stoppedUnsent": false}
+  at "/bots/b1"
+  clock data
+  clock settle
+  expect tree has "attach-scan-progress"
+  expect disabled "composer-attach"
+  tap "attach-scan-cancel"
+  clock data
+  expect sent cancelScan.0 == "u1"
+
+test "a reading this chat did not start shows no row above the composer"
+  answer source scanProgress with {"id": "u9", "running": true, "page": 1, "total": 3}
+  at "/bots/b1"
+  clock data
+  clock settle
+  expect tree missing "attach-scan-progress"
+
+test "a cancelled reading leaves no chip and no message"
+  locale "ko-KR"
+  answer source chatAttach with {"ok": false, "id": "", "name": "resume.pdf", "errorTitle": "", "errorBody": "", "notice": ""}
+  at "/bots/b1"
+  clock data
+  tap "composer-attach"
+  clock settle
+  tap "chat-attach-notice-ok"
+  clock settle
+  pick "chat-attach-input" "fixtures/resume.pdf"
+  clock data
+  clock settle
+  expect tree missing "chat-staged"
+  expect tree missing "chat-action-error"
+  expect closed "chat-attach-alert-b1"
+
+test "an attach that fails with no answer turns the + on again"
+  locale "ko-KR"
+  answer source chatAttach with {"ok": false, "id": "", "name": "resume.pdf", "errorTitle": "", "errorBody": "", "notice": ""}
+  fail source chatAttach
+  at "/bots/b1"
+  clock data
+  tap "composer-attach"
+  clock settle
+  tap "chat-attach-notice-ok"
+  clock settle
+  pick "chat-attach-input" "fixtures/resume.pdf"
+  clock data
+  clock settle
+  expect enabled "composer-attach"

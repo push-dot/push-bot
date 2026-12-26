@@ -2,6 +2,7 @@ use exact_runner::{DataError, Store, Value};
 use serde_json::Value as Json;
 
 use super::attach::Attach;
+use super::clipboard::{ClipboardText, ReadClipboard};
 use super::owned::ChatFlow;
 use super::sweep::next_delete;
 use super::{FileLine, FilePreview};
@@ -16,9 +17,9 @@ use crate::features::chat::api::{
 };
 use crate::features::chat::constants::{LIST_LIMIT, MENTION_BOOKMARK_LIMIT, MENTION_FRESH_MS, OPTIONAL_KEYS, REPORT_NOTE_LIMIT};
 use crate::features::chat::{
-    change_view, copied_link, doc_choices, filter_mentions, first_mention, insert_mention, items_of, mention_empty, mention_groups, mention_query,
-    pick_sections, picked_of, quick_start_of, quick_starts_for, start_of, with_material, MentionGroup, MentionKind, MentionSources, QsInput, QsItem, QsSources,
-    ReportReason, HUB_DOC_ID, NEEDS,
+    change_view, doc_choices, filter_mentions, first_mention, insert_mention, items_of, mention_empty, mention_groups, mention_query, pick_sections, picked_of,
+    quick_start_of, quick_starts_for, start_of, with_material, MentionGroup, MentionKind, MentionSources, QsInput, QsItem, QsSources, ReportReason, HUB_DOC_ID,
+    NEEDS,
 };
 use crate::features::chat::{credit_banner, header_of, refusal_cleared, review_view, spoken_name, ReviewKind, ReviewLine, ReviewSign};
 use crate::features::files::Picked;
@@ -32,7 +33,7 @@ use crate::shared::infra::secret::{dismiss_transfer_notice, transfer_notice_dism
 use crate::shared::utils::links::posting_links;
 use crate::shared::utils::names::display_name;
 
-pub const SOURCES: [&str; 64] = [
+pub const SOURCES: [&str; 65] = [
     "chatLocal",
     "chatPlaceholder",
     "chatVaultRequest",
@@ -64,6 +65,7 @@ pub const SOURCES: [&str; 64] = [
     "chatGrant",
     "chatOlder",
     "chatMarked",
+    "chatClipboardText",
     "chatReadClipboard",
     "chatBot",
     "chatCredits",
@@ -579,6 +581,7 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
                 }
             }
         }
+        "chatClipboardText" => flow(ClipboardText),
         "chatReadClipboard" => flow(ReadClipboard {
             bot,
             link: quick_start_of(app_language(app), &text(args, 1)).is_some_and(|q| q.layout == "link"),
@@ -864,53 +867,6 @@ impl ChatFlow for Mentions {
     }
 }
 
-pub struct ReadClipboard {
-    bot: String,
-    link: bool,
-    id: u64,
-    pasted: Option<String>,
-}
-
-impl ChatFlow for ReadClipboard {
-    fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, got: crate::app::flow::Got) -> crate::app::flow::Next {
-        use crate::app::flow::{Got, Need, Next};
-        let done = Next::Done(Reply::Answer(answer(shapes::DoneShapes { ok: true })));
-        if got == Got::Start {
-            let chat = app.chat();
-            if !self.link {
-                chat.copied.insert(self.bot.clone(), super::Copied::Read(String::new()));
-                return done;
-            }
-            if let Some(text) = self.pasted.take() {
-                chat.copied.insert(self.bot.clone(), super::Copied::Read(copied_link(&text)));
-                return done;
-            }
-            chat.reads += 1;
-            self.id = chat.reads;
-            chat.copied.insert(self.bot.clone(), super::Copied::Reading(self.id));
-            return Next::Need(Need::Native(crate::shared::infra::native::clipboard::read_text()));
-        }
-        let read = match got {
-            Got::Native(outcome) => crate::shared::infra::native::clipboard::read_text_reply(&outcome)
-                .map(|t| copied_link(&t))
-                .unwrap_or_default(),
-            _ => String::new(),
-        };
-        let ours = app.chat().copied.get(&self.bot) == Some(&super::Copied::Reading(self.id));
-        if ours {
-            app.chat().copied.insert(self.bot.clone(), super::Copied::Read(read));
-        }
-        done
-    }
-
-    fn cancel(&mut self, app: &mut App) {
-        let chat = app.chat();
-        if self.id != 0 && chat.copied.get(&self.bot) == Some(&super::Copied::Reading(self.id)) {
-            chat.copied.remove(&self.bot);
-        }
-    }
-}
-
 pub struct CopiedLink {
     bot: String,
 }
@@ -1076,7 +1032,7 @@ impl ChatFlow for QuickStartSend {
                     return refused();
                 };
                 let upload_key = super::core::upload_key(app, store, &bot);
-                let mut body = super::core::outgoing(app, &bot, &sent.message, Some((sent.intent, sent.document_id)));
+                let mut body = super::core::outgoing(app, &bot, &sent.message, Some((sent.intent, sent.document_id)), now);
                 body.upload_key = upload_key;
                 body.key = app.auth.key(store);
                 let ready_key = format!("{bot}/{key}/{refresh}");
