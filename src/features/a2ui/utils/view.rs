@@ -3,13 +3,14 @@ use std::collections::HashSet;
 use serde_json::{json, Value as Json};
 use url::Url;
 
-use super::answer::{can_submit, choice_state, respond, selection_path, submit_label, ChoiceInput, ChoiceOutcome};
+use super::answer::{respond, selection_path, ChoiceInput, ChoiceOutcome};
+use super::choice_view::choice_view;
 use super::local_action::{apply_button, local_effect, LocalAction, LocalContext, LocalEffect};
 use super::model::{path_of, read_pointer, resolve_boolean, resolve_json, resolve_string, resolve_todo_items, write_pointer};
 use super::parse::parse_frame;
 use crate::features::a2ui::constants::{CONTAINER_TYPES, DISTRIBUTED, ICONS, LOCAL_NAMES, LOCAL_PATH, MAX_DEPTH, MEDIA_ORIGINS, MINUS_SIGN, UNKNOWN_ICON};
-use crate::features::a2ui::types::{ButtonAction, ChoiceOption, DiffLine, Dyn, Node, NodeKind, PushChoice, Surface};
-use crate::shared::api::contract::{A2uiAnswerContext, A2uiKind, A2uiResultActionId};
+use crate::features::a2ui::types::{ButtonAction, DiffLine, Dyn, Node, NodeKind, PushChoice, Surface};
+use crate::shared::api::contract::{A2uiAnswerContext, A2uiResultActionId};
 use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::number::{js_number, to_fixed};
 use crate::shared::utils::text::keep_hangul_words;
@@ -410,7 +411,7 @@ fn effect_view(effect: &LocalEffect) -> EffectView {
     view
 }
 
-fn local_press(ctx: &ViewContext, action: LocalAction) -> PressView {
+pub(super) fn local_press(ctx: &ViewContext, action: LocalAction) -> PressView {
     match local_effect(&ctx.language, ctx.surface, &action, &ctx.local) {
         LocalEffect::None => ignore_press(),
         effect => PressView {
@@ -430,7 +431,7 @@ fn answer_press(body: A2uiAnswerContext) -> PressView {
     }
 }
 
-fn choice_press(ctx: &ViewContext, choice: &PushChoice, input: ChoiceInput) -> PressView {
+pub(super) fn choice_press(ctx: &ViewContext, choice: &PushChoice, input: ChoiceInput) -> PressView {
     match respond(choice, &ctx.model, ctx.interactive, &input) {
         ChoiceOutcome::Answer(body) => answer_press(body),
         ChoiceOutcome::Select(model) => {
@@ -646,124 +647,6 @@ fn field_type(variant: &str) -> &'static str {
         "number" => "number",
         "obscured" => "password",
         _ => "text",
-    }
-}
-
-fn option_view(ctx: &ViewContext, choice: &PushChoice, question_id: &str, c: &ChoiceOption) -> OptionView {
-    let state = choice_state(choice, &ctx.model);
-    let on = if state.open {
-        state.selected.get(question_id).is_some_and(|ids| ids.contains(&c.id))
-    } else {
-        state.picked.contains(&c.id)
-    };
-    let tap = ChoiceInput::Tap {
-        question_id: question_id.into(),
-        option_id: c.id.clone(),
-    };
-    OptionView {
-        id: c.id.clone(),
-        label: c.label.clone(),
-        desc: c.desc.clone().unwrap_or_default(),
-        recommended: c.recommended,
-        change: c.change,
-        on,
-        dim: !state.open && !on,
-        primary: false,
-        press: choice_press(ctx, choice, tap),
-        change_press: if c.change && state.open && ctx.interactive {
-            local_press(ctx, LocalAction::Change { option_id: c.id.clone() })
-        } else {
-            ignore_press()
-        },
-    }
-}
-
-fn choice_view(ctx: &ViewContext, choice: &PushChoice) -> ChoiceView {
-    let state = choice_state(choice, &ctx.model);
-    let live = state.open && ctx.interactive;
-    let buttons = match choice.questions.first() {
-        Some(first) if choice.form == "buttons" => first
-            .choices
-            .iter()
-            .take(2)
-            .enumerate()
-            .map(|(i, c)| OptionView {
-                primary: i == 1,
-                dim: !live,
-                ..option_view(ctx, choice, &first.id, c)
-            })
-            .collect(),
-        _ => vec![],
-    };
-    let show_submit = choice.submit.is_some() || choice.questions.last().is_some_and(|q| q.multiple);
-    let picked = if choice.form == "buttons" {
-        state.picked.first().cloned().unwrap_or_default()
-    } else {
-        String::new()
-    };
-    let picked_label = choice
-        .questions
-        .iter()
-        .flat_map(|q| q.choices.iter())
-        .find(|c| c.id == picked)
-        .map(|c| c.label.clone())
-        .unwrap_or_default();
-    let answered = if choice.form != "buttons" || state.open {
-        String::new()
-    } else if picked == "approve" {
-        "approved".into()
-    } else if picked == "reject" {
-        "closed".into()
-    } else if !picked.is_empty() && !picked_label.is_empty() {
-        "picked".into()
-    } else {
-        "resolved".into()
-    };
-    let picked_label = match answered.as_str() {
-        "approved" | "closed" => choice
-            .questions
-            .iter()
-            .flat_map(|q| q.choices.iter())
-            .find(|c| c.id == "approve" && ctx.surface.kind == A2uiKind::Approval)
-            .map(|c| c.label.clone())
-            .unwrap_or_default(),
-        _ => picked_label,
-    };
-    ChoiceView {
-        form: choice.form.clone(),
-        open: state.open,
-        live,
-        answered,
-        picked_label,
-        questions: choice
-            .questions
-            .iter()
-            .map(|q| QuestionView {
-                id: q.id.clone(),
-                title: q.title.clone().unwrap_or_default(),
-                detail: q.detail.clone().unwrap_or_default(),
-                options: q.choices.iter().map(|c| option_view(ctx, choice, &q.id, c)).collect(),
-            })
-            .collect(),
-        buttons,
-        secondary: choice
-            .secondary
-            .iter()
-            .map(|s| FooterButtonView {
-                label: s.label.clone(),
-                enabled: live,
-                press: choice_press(ctx, choice, ChoiceInput::Secondary),
-            })
-            .collect(),
-        submit: if show_submit {
-            vec![FooterButtonView {
-                label: submit_label(choice, &state.selected),
-                enabled: live && can_submit(choice, &state.selected),
-                press: choice_press(ctx, choice, ChoiceInput::Submit),
-            }]
-        } else {
-            vec![]
-        },
     }
 }
 
