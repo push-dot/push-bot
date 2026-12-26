@@ -1005,6 +1005,30 @@ fn a_restored_tool_action_is_answerable_until_the_transcript_answers_it() {
 }
 
 #[test]
+fn a_restored_tool_action_keeps_the_option_the_server_stored() {
+    let mut rejected = turn("t1", ("u1", "Code에 보내 줘"), vec![approval_event("card-1")], None);
+    rejected.answer = Some(json!({ "approvalId": "card-1", "optionId": "reject" }));
+    let v = view(&restore_turns(&[rejected], None));
+    assert_eq!(v.answerable, "");
+    let row = v.rows.iter().find(|r| r.kind == RowKind::ToolAction).unwrap();
+    let tool = row.tool_action.as_ref().unwrap();
+    assert_eq!(tool.answered, "rejected");
+    assert!(!tool.answerable);
+
+    let mut approved = turn("t1", ("u1", "Code에 보내 줘"), vec![approval_event("card-1")], None);
+    approved.answer = Some(json!({ "approvalId": "card-1", "optionId": "approve" }));
+    let v = view(&restore_turns(&[approved], None));
+    let row = v.rows.iter().find(|r| r.kind == RowKind::ToolAction).unwrap();
+    assert_eq!(row.tool_action.as_ref().unwrap().answered, "approved");
+
+    let mut status_only = turn("t1", ("u1", "지원해 줘"), vec![approval_event("card-1")], None);
+    status_only.answer = Some(json!({ "id": "card-1", "status": "REJECTED" }));
+    let v = view(&restore_turns(&[status_only], None));
+    let row = v.rows.iter().find(|r| r.kind == RowKind::ToolAction).unwrap();
+    assert_eq!(row.tool_action.as_ref().unwrap().answered, "");
+}
+
+#[test]
 fn a_tool_action_row_shows_the_host_and_marks_only_the_fields_between_button_and_warning() {
     let card = tool_card(Some(vec![
         ToolActionRow {
