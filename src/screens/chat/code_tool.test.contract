@@ -37,6 +37,15 @@ test "a Code card shows 3,000 characters with line breaks and closes in Korean"
   clock data
   clock settle
   expect sent chatAnswer times == 1
+  expect tree has "tool-action-card-code-close"
+  expect tree has "tool-action-row-card-code-close-0"
+  expect tree missing "tool-action-option-card-code-close-reject"
+  expect tree missing "chat-error"
+  expect tree missing "chat-action-error"
+  expect tree missing "answer-error"
+  tap "transcript" drag 0 -400
+  clock data
+  clock settle
   expect text "tool-action-state-card-code-close" == "닫⁠았⁠어⁠요"
 
 test "a Code card shows 3,000 characters with line breaks and closes in English"
@@ -68,6 +77,12 @@ test "a Code card shows 3,000 characters with line breaks and closes in English"
   clock data
   clock settle
   expect sent chatAnswer times == 1
+  expect tree has "tool-action-card-code-close-en"
+  expect tree has "tool-action-row-card-code-close-en-0"
+  expect tree missing "tool-action-option-card-code-close-en-reject"
+  expect tree missing "chat-error"
+  expect tree missing "chat-action-error"
+  expect tree missing "answer-error"
   expect text "tool-action-state-card-code-close-en" == "Closed"
 
 test "a Code card approves in Korean" on ios
@@ -99,6 +114,12 @@ test "a Code card approves in Korean" on ios
   clock data
   clock settle
   expect sent chatAnswer times == 1
+  expect tree has "tool-action-card-code-approve"
+  expect tree has "tool-action-row-card-code-approve-0"
+  expect tree missing "tool-action-option-card-code-approve-approve"
+  expect tree missing "chat-error"
+  expect tree missing "chat-action-error"
+  expect tree missing "answer-error"
   expect text "tool-action-state-card-code-approve" == "승인했어요"
 
 test "a Code card approves in English" on ios
@@ -130,4 +151,10 @@ test "a Code card approves in English" on ios
   clock data
   clock settle
   expect sent chatAnswer times == 1
+  expect tree has "tool-action-card-code-approve-en"
+  expect tree has "tool-action-row-card-code-approve-en-0"
+  expect tree missing "tool-action-option-card-code-approve-en-approve"
+  expect tree missing "chat-error"
+  expect tree missing "chat-action-error"
+  expect tree missing "answer-error"
   expect text "tool-action-state-card-code-approve-en" == "Approved"
