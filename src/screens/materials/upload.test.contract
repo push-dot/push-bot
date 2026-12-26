@@ -9,7 +9,7 @@ fail source bots
 test "서류 올리기 on an empty list uploads the picked file and the list reads it back"
   locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/sources" method POST with 201 {"data": {"id": "s9", "fileName": "이력서.pdf", "mimeType": "application/pdf", "size": 45, "status": "STORED", "jobId": "j9"}}
+  answer source uploadFile with {"ok": true, "id": "s9", "name": "이력서.pdf", "errorTitle": "", "errorBody": "", "notice": ""}
   tap "tab-materials"
   clock +10
   clock data
@@ -24,6 +24,9 @@ test "서류 올리기 on an empty list uploads the picked file and the list rea
   clock data
   clock settle
   expect tree has "open-file-s9"
+  expect sent uploadFile times == 1
+  expect sent uploadFile.0 == "material"
+  expect sent uploadFile.2 == "resume.pdf"
   expect tree missing "upload-toast"
 
 test "a file picked while another uploads waits with the others picked after it and all are uploaded in order, none dropped"
@@ -168,7 +171,7 @@ test "an uploaded file's viewer shares it; a share that fails says why"
 
 test "the + menu offers 서류 올리기 on a list that has materials; a type push-be refuses says so, not the network"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "file", "id": "s9", "title": "이력서.pdf", "mimeType": "application/pdf", "size": 45, "pageCount": 1, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-12-03T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/sources" method POST with 400 {"error": {"code": "VALIDATION", "message": "unsupported file type"}}
+  answer source uploadFile with {"ok": false, "id": "", "name": "이력서.pdf", "errorTitle": "올릴 수 없는 파일이에요", "errorBody": "PDF, Word 파일만 올릴 수 있어요.", "notice": ""}
   tap "tab-materials"
   clock +10
   clock data
@@ -183,6 +186,9 @@ test "the + menu offers 서류 올리기 on a list that has materials; a type pu
   clock settle
   clock data
   expect text "upload-alert-body" == "PDF, Word 파일만 올릴 수 있어요."
+  expect sent uploadFile times == 1
+  expect sent uploadFile.0 == "material"
+  expect sent uploadFile.2 == "resume.pdf"
 
 test "the import sheet shows the upload notice before the picker"
   size 320x568
