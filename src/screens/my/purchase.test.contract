@@ -848,7 +848,9 @@ test "plan notice lines and buttons stay inside the window at the largest text s
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
   at "/my/plan"
   clock data
+  clock settle
   expect tree has "plan-renew-line"
+  scroll "plan-renew-line"
   expect layout "plan-renew-line" left >= layout "root" left
   expect layout "plan-renew-line" right <= layout "root" right
   expect layout "plan-renew-line" bottom <= layout "root" bottom
@@ -877,6 +879,7 @@ test "plan notice lines and buttons stay inside the window at the largest text s
   expect layout "plan-info-privacy" height >= 44
   expect layout "plan-info-privacy" left >= layout "root" left
   expect layout "plan-info-privacy" right <= layout "root" right
+  scroll "plan-upgrade"
   expect layout "plan-upgrade" left >= layout "root" left
   expect layout "plan-upgrade" right <= layout "root" right
   expect layout "plan-upgrade" bottom <= layout "root" bottom
@@ -896,7 +899,9 @@ test "plan notice lines and buttons stay inside the window at the largest text s
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
   at "/my/plan"
   clock data
+  clock settle
   expect tree has "plan-renew-line"
+  scroll "plan-renew-line"
   expect layout "plan-renew-line" left >= layout "root" left
   expect layout "plan-renew-line" right <= layout "root" right
   expect layout "plan-renew-line" bottom <= layout "root" bottom
@@ -925,6 +930,7 @@ test "plan notice lines and buttons stay inside the window at the largest text s
   expect layout "plan-info-privacy" height >= 44
   expect layout "plan-info-privacy" left >= layout "root" left
   expect layout "plan-info-privacy" right <= layout "root" right
+  scroll "plan-upgrade"
   expect layout "plan-upgrade" left >= layout "root" left
   expect layout "plan-upgrade" right <= layout "root" right
   expect layout "plan-upgrade" bottom <= layout "root" bottom
@@ -936,6 +942,26 @@ test "plan notice lines and buttons stay inside the window at the largest text s
   expect layout "plan-restore" left >= layout "root" left
   expect layout "plan-restore" right <= layout "root" right
 
+test "at the largest text the buy button scrolls under the cards"
+  size 320x568
+  prefer root-font-size "53"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
+  at "/my/plan"
+  clock data
+  clock settle
+  expect layout "plan-card-ULTRA" bottom <= layout "plan-upgrade" top
+  scroll "plan-upgrade"
+  expect layout "plan-upgrade" top >= layout "root" top
+  expect layout "plan-upgrade" bottom <= layout "root" bottom
+  expect layout "plan-upgrade" height >= 44
+  scroll "plan-renew-line"
+  expect layout "plan-renew-line" right <= layout "root" right
+  expect layout "plan-renew-line" bottom <= layout "root" bottom
+  scroll "plan-restore"
+  expect layout "plan-restore" height >= 44
+  expect layout "plan-restore" bottom <= layout "root" bottom
+
 test "plan notice lines and buttons stay inside the window at the largest text size (440 ko)"
   size 440x956
   prefer root-font-size "53"
@@ -943,7 +969,9 @@ test "plan notice lines and buttons stay inside the window at the largest text s
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
   at "/my/plan"
   clock data
+  clock settle
   expect tree has "plan-renew-line"
+  scroll "plan-renew-line"
   expect layout "plan-renew-line" left >= layout "root" left
   expect layout "plan-renew-line" right <= layout "root" right
   expect layout "plan-renew-line" bottom <= layout "root" bottom
@@ -980,7 +1008,9 @@ test "plan notice lines and buttons stay inside the window at the largest text s
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
   at "/my/plan"
   clock data
+  clock settle
   expect tree has "plan-renew-line"
+  scroll "plan-renew-line"
   expect layout "plan-renew-line" left >= layout "root" left
   expect layout "plan-renew-line" right <= layout "root" right
   expect layout "plan-renew-line" bottom <= layout "root" bottom

@@ -529,8 +529,8 @@ component NotionPagesScreen
               button press=openConsent testId="notion-consent-review" padding="8px 12px" background-color="push.fill2" border-radius=16 flex-shrink=0
                 text t("connections.consentReview") class=c1 font-weight=700 color="push.t1"
           if leftOut > 0 and not leftClosed
-            text t("notion.unimportedLeft", count=leftOut) class=c1 color="push.t2" padding="8px 20px 0" testId="notion-unimported"
+            text t("notion.unimportedLeft", count=leftOut) class=c1 color="push.t2" font-size="min(0.8125rem, 22px)" line-height="min(1.125rem, 30px)" padding="8px 20px 0" testId="notion-unimported"
           row display="flex" align-items="center" padding="12px 20px" background-color="push.bg"
             button press=importPicked disabled=(not canImport) testId="notion-import" display="flex" align-items="center" justify-content="center" min-height=52 flex=1 class=radiusCard background-color="push.ac" opacity=(canImport ? 1 : 0.4)
-              text keepWords(t("notion.importCount", count=toImportIds.length)) overflow-wrap="anywhere" class=b1 font-weight=700 color="push.onFill"
+              text keepWords(t("notion.importCount", count=toImportIds.length)) overflow-wrap="anywhere" class=b1 font-size="min(1rem, 22px)" line-height="min(1.5rem, 30px)" font-weight=700 color="push.onFill"
           NotionDeleteDialog(scope=scope, confirm=confirmDelete)
