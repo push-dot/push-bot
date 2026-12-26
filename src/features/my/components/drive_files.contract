@@ -36,10 +36,8 @@ component DriveFilesScreen
   props
     termsAgreed: option<string>
     scope: string
-    back: action
     active: bool
     open: action
-    connectionsBelow: bool
     consentGrant: ConnectionGrant
     consumedGrant: ConnectionGrantUse
     consumedGrantSeq: number

@@ -257,7 +257,6 @@ component MyUsage
     termsAgreed: option<string>
     codeOn: bool
     scope: string
-    back: action
     active: bool
   resource links = legalLinks(termsAgreed) as shape LegalLinks else empty()
   state toast = ""
@@ -521,7 +520,6 @@ component MyPlan
     termsAgreed: option<string>
     codeOn: bool
     scope: string
-    back: action
   resource links = legalLinks(termsAgreed) as shape LegalLinks else empty()
   state toast = ""
   state notice = ""

@@ -9,7 +9,6 @@ component MaterialsScreens
   props
     route: string
     scope: string
-    sessionChanged: action
     kind: string
     id: string
     versionId: string

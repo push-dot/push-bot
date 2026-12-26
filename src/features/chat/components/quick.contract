@@ -170,7 +170,7 @@ component QuickStartSheet
     else
       failedStart = true
   view
-    SheetBody(title=q.title, description=(all ? "" : q.description), titleId="qs-title", testId=(all ? "quick-all" : "quick-sheet"), gap=12, page=(all or input), scrollBody=true, scrollTitle=true, closeId="sheet-close", close=back, actionLabel=actionLabel, action=go, actionId="qs-go", actionDisabled=(not canGo), secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="mono")
+    SheetBody(title=q.title, description=(all ? "" : q.description), titleId="qs-title", testId=(all ? "quick-all" : "quick-sheet"), gap=12, page=(all or input), scrollBody=true, scrollTitle=true, actionLabel=actionLabel, action=go, actionId="qs-go", actionDisabled=(not canGo), secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="mono")
       if not ready
         text keepWords((failed(q) ? t("chat.quick.loadFailed") : t("chat.quick.loading"))) overflow-wrap="anywhere" class=b2 color="push.t3" text-align="center" padding="24px 0 8px" testId="qs-loading"
         if failed(q)

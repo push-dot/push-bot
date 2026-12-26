@@ -24,8 +24,6 @@ fn sectionKey(section: AgendaSection): string = `${section.section}:${section.ne
 
 component AgendaScreen
   props
-    active: bool
-    back: action
     open: action
     openApplications: action
     recordOutcome: action

@@ -68,15 +68,15 @@ component MyScreens
       else if route == "applicationSent"
         ApplicationSentScreen(applicationId=applicationId, active=active)
       else if route == "plan"
-        MyPlan(termsAgreed=agreedVersion, codeOn=codeOn, scope=scope, back=back)
+        MyPlan(termsAgreed=agreedVersion, codeOn=codeOn, scope=scope)
       else if route == "usage"
-        MyUsage(termsAgreed=agreedVersion, codeOn=codeOn, scope=scope, back=back, active=active)
+        MyUsage(termsAgreed=agreedVersion, codeOn=codeOn, scope=scope, active=active)
       else if route == "memory"
-        MyMemoriesScreen(scope=scope, back=back)
+        MyMemoriesScreen(scope=scope)
       else if route == "account"
         MyAccountScreen(termsAgreed=agreedVersion, scope=scope, sessionChanged=sessionChanged, active=active, birthDate=birthDate, country=country, open=open)
       else if route == "connections"
-        MyConnectionsScreen(termsAgreed=agreedVersion, codeOn=codeOn, dark=dark, only=connectionsOnly, report=reportConnections, back=back, scope=scope, active=active, open=open, consentGrant=consentGrant, consumedGrant=consumedGrant, consumedGrantSeq=consumedGrantSeq, consumedGrantOrigin=consumedGrantOrigin, consumeConsent=consumeConsent, clearConsumed=clearConsumed)
+        MyConnectionsScreen(termsAgreed=agreedVersion, codeOn=codeOn, dark=dark, only=connectionsOnly, report=reportConnections, scope=scope, active=active, open=open, consentGrant=consentGrant, consumedGrant=consumedGrant, consumedGrantSeq=consumedGrantSeq, consumedGrantOrigin=consumedGrantOrigin, consumeConsent=consumeConsent, clearConsumed=clearConsumed)
       else if route == "codeKeys"
         MyCodeKeysScreen(scope=scope, active=active, open=open)
       else if route == "codeKey" and isCodeCompany(service)
@@ -86,7 +86,7 @@ component MyScreens
       else if route == "notionPages"
         NotionPagesScreen(termsAgreed=agreedVersion, scope=scope, back=back, active=active, open=open, connectionsBelow=connectionsBelow, consentGrant=consentGrant, consumedGrant=consumedGrant, consumedGrantSeq=consumedGrantSeq, consumedGrantOrigin=consumedGrantOrigin, consumeConsent=consumeConsent, clearConsumed=clearConsumed)
       else if route == "driveFiles"
-        DriveFilesScreen(termsAgreed=agreedVersion, scope=scope, back=back, active=active, open=open, connectionsBelow=connectionsBelow, consentGrant=consentGrant, consumedGrant=consumedGrant, consumedGrantSeq=consumedGrantSeq, consumedGrantOrigin=consumedGrantOrigin, consumeConsent=consumeConsent, clearConsumed=clearConsumed)
+        DriveFilesScreen(termsAgreed=agreedVersion, scope=scope, active=active, open=open, consentGrant=consentGrant, consumedGrant=consumedGrant, consumedGrantSeq=consumedGrantSeq, consumedGrantOrigin=consumedGrantOrigin, consumeConsent=consumeConsent, clearConsumed=clearConsumed)
       else if route == "connectionConsent" and isConnectionService(service)
         ConnectionConsentScreen(termsAgreed=agreedVersion, service=service, origin=consentOrigin, originPresent=consentOriginPresent, connectionsPresent=connectionsPresent, back=back, open=open, swap=swap, grantConsent=grantConsent)
       else if route == "connectionConsent"
@@ -102,7 +102,7 @@ component MyScreens
       else if route == "profileSection"
         MyProfileEdit(section=section, back=back)
       else if route == "vault"
-        MyVaultScreen(scope=scope, back=back)
+        MyVaultScreen(scope=scope)
       else if route == "inviteLink"
         MyInviteSheet(back=back)
       else if route == "deleteAccount"

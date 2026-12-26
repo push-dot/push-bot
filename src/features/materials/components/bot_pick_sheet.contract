@@ -33,7 +33,7 @@ component BotPickList
   action noop
     refresh bots
   view
-    SheetBody(title=title, description=subtitle, titleId="bot-pick-title", testId="bot-pick-sheet", gap=8, page=false, scrollBody=true, scrollTitle=true, closeId="", close=noop, actionLabel="", action=noop, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
+    SheetBody(title=title, description=subtitle, titleId="bot-pick-title", testId="bot-pick-sheet", gap=8, page=false, scrollBody=true, scrollTitle=true, actionLabel="", action=noop, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
       column display="flex" flex-direction="column" position="relative"
         TextSizeProbe(fit=measure)
         if failed(bots)
@@ -75,7 +75,7 @@ component SendBotSheet
     if head.found
       BotPickList(title=t("materials.send.title"), subtitle=head.title, pick=pick, back=back)
     else
-      SheetBody(title=t("materials.send.title"), description="", titleId="bot-pick-title", testId="bot-pick-sheet", gap=8, page=false, scrollBody=true, scrollTitle=true, closeId="", close=noop, actionLabel="", action=noop, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
+      SheetBody(title=t("materials.send.title"), description="", titleId="bot-pick-title", testId="bot-pick-sheet", gap=8, page=false, scrollBody=true, scrollTitle=true, actionLabel="", action=noop, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
         if pending(head)
           column align-items="center" padding="32px 24px" testId="bot-pick-loading"
             progress aria-label=t("materials.loadingAria")

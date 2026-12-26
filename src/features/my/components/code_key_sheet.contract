@@ -124,7 +124,7 @@ component MyCodeKeyScreen
       case none
         error = agreeOnly ? t("connections.consent.failed") : t("codeKeys.save.failed")
   view
-    SheetBody(title="", description="", titleId="code-key-title", testId="code-key-add", gap=12, page=true, scrollBody=false, scrollTitle=true, closeId="code-key-close", close=back, actionLabel=(pending(sent) ? t("codeKeys.saving") : agreeOnly ? t("codeKeys.session.agree") : agreeing ? t("codeKeys.consent.agree") : t("codeKeys.save")), action=act, actionId=(step ? "code-key-agree" : "code-key-save"), actionDisabled=(step ? not canAgree : not canSave), secondaryLabel=(step ? t("connections.consent.notNow") : ""), secondary=notNow, secondaryId="code-key-not-now", secondaryDisabled=false, slimAction=false, actionTone="brand")
+    SheetBody(title="", description="", titleId="code-key-title", testId="code-key-add", gap=12, page=true, scrollBody=false, scrollTitle=true, actionLabel=(pending(sent) ? t("codeKeys.saving") : agreeOnly ? t("codeKeys.session.agree") : agreeing ? t("codeKeys.consent.agree") : t("codeKeys.save")), action=act, actionId=(step ? "code-key-agree" : "code-key-save"), actionDisabled=(step ? not canAgree : not canSave), secondaryLabel=(step ? t("connections.consent.notNow") : ""), secondary=notNow, secondaryId="code-key-not-now", secondaryDisabled=false, slimAction=false, actionTone="brand")
       if step
         scroll flex=1 min-height=0 testId="code-key-consent"
           column padding="8px 8px 24px" display="flex" flex-direction="column"

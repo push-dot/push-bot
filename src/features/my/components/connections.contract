@@ -37,7 +37,6 @@ shape ConnectionsPage
 component MyConnectionsScreen
   props
     termsAgreed: option<string>
-    back: action
     scope: string
     codeOn: bool
     dark: bool
@@ -598,7 +597,7 @@ component MyConnectionsScreen
         if sheetService == "github"
           GitHubSheet(off=githubOff, about=githubRow.description, testId="connection-github", bodyId="connection-sheet-body", titleId="connection-sheet-title", closeId="connection-sheet-close", tile=githubRow.tile, github=github, repos=repos, reposCurrent=current(repos), installStep=githubInstallStep, busy=(sheetBusy or pending(githubAuthorized)), failed=githubFailed, retry=retryGithub, close=closeSheet, connect=connectGithubFromSheet, authorize=authorizeGithub, disconnect=askGithubDisconnectFromSheet, reloadRepos=reloadRepos)
         else
-          SheetBody(title="", description="", titleId="", testId="connection-sheet-body", gap=12, page=false, scrollBody=true, scrollTitle=true, closeId="", close=closeSheet, actionLabel="", action=closeSheet, actionId="", actionDisabled=false, secondaryLabel=t("common.close"), secondary=closeSheet, secondaryId="connection-sheet-close", secondaryDisabled=false, slimAction=false, actionTone="brand")
+          SheetBody(title="", description="", titleId="", testId="connection-sheet-body", gap=12, page=false, scrollBody=true, scrollTitle=true, actionLabel="", action=closeSheet, actionId="", actionDisabled=false, secondaryLabel=t("common.close"), secondary=closeSheet, secondaryId="connection-sheet-close", secondaryDisabled=false, slimAction=false, actionTone="brand")
             column display="flex" flex-direction="column" gap=12
               SheetHeading(tile=sheetRow.tile, title=sheetRow.name, titleId="connection-sheet-title", testId="connection-sheet")
               text keepWords(sheetRow.description) class=b2 color="push.t2" overflow-wrap="anywhere"

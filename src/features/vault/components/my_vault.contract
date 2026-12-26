@@ -28,7 +28,6 @@ shape VaultReply
 component MyVaultScreen
   props
     scope: string
-    back: action
   resource vault = vaultList() as shape VaultList else empty()
   mutation removed as shape VaultReply refreshes vault
   mutation left as shape VaultReply refreshes vault
