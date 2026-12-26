@@ -755,11 +755,7 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
         "deleteRoutine" => flow(write(delete_routine(&id))),
         "markBotRead" => flow(write(post_bot_read(&id))),
         "revokeSite" => flow(write(delete_site_grant(&id, &text(args, 1)))),
-        "currentNotice" => flow(Keeping::new(
-            "notice",
-            kept::notice_part,
-            Steps::new(vec![get_notice().whole()], |_, store, _, mut got| notice_data(store, got.remove(0))),
-        )),
+        "currentNotice" => flow(kept::notice()),
         "botsHomeKept" => flow(kept::HomeKept::default()),
         "dismissNotice" => {
             if !id.is_empty() {

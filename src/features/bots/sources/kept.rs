@@ -57,8 +57,13 @@ pub(super) fn agenda_part(body: &Json) -> Option<Json> {
     Some(json!({ "data": { "counts": counts, "sections": [] } }))
 }
 
-pub(super) fn notice_part(body: &Json) -> Option<Json> {
+fn notice_part(body: &Json) -> Option<Json> {
     Some(json!({ "data": body.get("data").map(|data| Json::Object(pick(data, &["key", "title"]))) }))
+}
+
+pub(super) fn notice() -> impl Flow {
+    let steps = Steps::new(vec![get_notice().whole()], |_, store, _, mut got| notice_data(store, got.remove(0)));
+    Keeping::new("notice", notice_part, steps)
 }
 
 pub(super) fn notice_view(store: &Store, envelope: &Json) -> shapes::NoticeData {
