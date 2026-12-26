@@ -205,6 +205,10 @@ pub fn redact(text: &str) -> String {
 }
 
 impl ApiFailure {
+    pub fn refused(&self) -> bool {
+        matches!(self.kind, ErrorKind::Unauthorized | ErrorKind::Forbidden)
+    }
+
     pub fn is_consent_required(&self) -> bool {
         self.kind == ErrorKind::ConsentRequired
     }

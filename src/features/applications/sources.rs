@@ -10,7 +10,7 @@ use crate::features::auth::PREVIEW_DIR;
 use crate::features::materials::{content_lines, file_size, job_tenure_line};
 use crate::features::my::{career_period_in, careers, skills_counted, tenure};
 use crate::shapes::{self, ContractValue};
-use crate::shared::api::errors::{is_aborted, malformed_failure, ApiFailure, ErrorKind};
+use crate::shared::api::errors::{is_aborted, malformed_failure, ApiFailure};
 use crate::shared::infra::secret::Sessions;
 use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::links::{jobs_links, posting_links};
@@ -105,7 +105,7 @@ pub struct Load {
     cache_started: bool,
     cache_ready: bool,
     failure: Option<ApiFailure>,
-    pending: Option<shapes::ApplicationsView>,
+    pending: Option<Result<shapes::ApplicationsView, ApiFailure>>,
     raw_pages: Vec<Json>,
 }
 
@@ -178,11 +178,11 @@ impl Flow for Load {
             return Next::Need(self.cache.start(app));
         }
         if let Some(pending) = self.pending.take() {
-            if let Some(need) = self.cache.next_write(app.auth.sessions.sign_in()) {
+            if let Some(need) = self.cache.next_write(app) {
                 self.pending = Some(pending);
                 return Next::Need(need);
             }
-            return answer(pending);
+            return pending.map_or_else(|failure| Next::Done(Reply::Answer(Err(failure))), answer);
         }
         if self.cache_started && !self.cache_ready {
             if let Some(need) = self.cache.advance(app, now, &got) {
@@ -190,6 +190,13 @@ impl Flow for Load {
             }
             self.cache_ready = true;
             if let Some(failure) = self.failure.take() {
+                if failure.refused() {
+                    app.library().applications.clear();
+                    let need = self.cache.refused(cache::APPLICATIONS, &failure, app);
+                    let Some(need) = need else { return Next::Done(Reply::Answer(Err(failure))) };
+                    self.pending = Some(Err(failure));
+                    return Next::Need(need);
+                }
                 return self.cached_or(failure, app, store);
             }
             let language = app.language.clone();
@@ -199,12 +206,13 @@ impl Flow for Load {
         let (raw, page) = match raw_page_from(got) {
             Ok(pair) => pair,
             Err(failure) => {
-                if matches!(failure.kind, ErrorKind::Unauthorized | ErrorKind::Forbidden) || is_aborted(&failure) {
+                if is_aborted(&failure) {
                     return Next::Done(Reply::Answer(Err(failure)));
                 }
-                if app.user_id.is_empty() && Sessions::load(store).is_none() {
+                if !failure.refused() && app.user_id.is_empty() && Sessions::load(store).is_none() {
                     return Next::Done(Reply::Answer(Err(failure)));
                 }
+                app.library().refusals.mark(cache::APPLICATIONS, &failure);
                 self.failure = Some(failure);
                 self.cache_started = true;
                 self.cache_ready = false;
@@ -238,7 +246,7 @@ impl Flow for Load {
         let view = feed.view(&language, zone, self.epoch);
         let raw = Json::Array(self.raw_pages.clone());
         if let Some(need) = self.cache.save(cache::APPLICATIONS, "", raw, now, app) {
-            self.pending = Some(view);
+            self.pending = Some(Ok(view));
             return Next::Need(need);
         }
         answer(view)

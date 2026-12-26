@@ -1,9 +1,11 @@
+use crate::app::cache::Refusals;
 use crate::features::materials::{Feed, Stage};
 
 #[derive(Debug, Default)]
 pub struct Library {
     sign_in: u64,
     cache_clear_pending: bool,
+    pub refusals: Refusals,
     pub materials: Feed,
     pub stage: Stage,
     pub applications: crate::features::applications::Feed,

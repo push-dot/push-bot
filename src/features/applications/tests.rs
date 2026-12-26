@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use serde_json::{json, Value as Json};
 
-use crate::app::kit::{answer, ask, error, fails, json as reply, n, offline, start, world};
+use crate::app::kit::{answer, ask, error, fails, json as reply, n, offline, s, start, world};
 use crate::app::world::World;
 use crate::shapes;
 use crate::shared::api::errors::ErrorKind;
@@ -587,4 +587,74 @@ fn a_read_that_fails_keeps_every_loaded_row_and_says_when_they_were_saved() {
     assert_eq!(load(&mut w, 2.0).updated_at, line);
     online.set(true);
     assert_eq!(load(&mut w, 3.0).updated_at, "");
+}
+
+fn lists_on_disk(w: &World) -> String {
+    w.stored
+        .iter()
+        .filter(|(path, _)| path.ends_with("/u1.json"))
+        .map(|(_, text)| String::from_utf8_lossy(text).into_owned())
+        .collect()
+}
+
+fn refused_after_a_kept_list(status: u16) -> (World, Rc<Cell<bool>>) {
+    let refuse = Rc::new(Cell::new(false));
+    let flag = refuse.clone();
+    let mut w = world(move |_, path, _| match (flag.get(), path.starts_with("/applications")) {
+        (true, true) => error(status, "X"),
+        (_, true) => pages(path),
+        _ => reply(200, json!({ "data": { "sections": [] } })),
+    });
+    w.app.user_id = "u1".into();
+    ask::<shapes::MaterialsView>(&mut w, "materials", &[s("all"), s(""), n(1.0)]);
+    load(&mut w, 1.0);
+    assert!(lists_on_disk(&w).contains("\"applications\""));
+    refuse.set(true);
+    assert_eq!(fails(&mut w, "applications", &[n(2.0)]).status, status);
+    (w, refuse)
+}
+
+#[test]
+fn a_403_takes_away_the_kept_list_of_that_page_only() {
+    let (w, _) = refused_after_a_kept_list(403);
+    let left = lists_on_disk(&w);
+    assert!(!left.contains("\"applications\""), "{left}");
+    assert!(left.contains("\"materials\""), "{left}");
+}
+
+#[test]
+fn a_401_deletes_every_kept_list_at_once() {
+    let (w, _) = refused_after_a_kept_list(401);
+    assert_eq!(cache_keys(&w), Vec::<String>::new());
+}
+
+#[test]
+fn a_reading_that_began_before_a_refusal_does_not_write_the_refused_list_back() {
+    for status in [403, 401] {
+        let refuse = Rc::new(Cell::new(false));
+        let flag = refuse.clone();
+        let mut w = world(move |_, path, _| match (flag.get(), path.starts_with("/applications")) {
+            (true, true) => error(status, "X"),
+            (_, true) => pages(path),
+            _ => reply(200, json!({ "data": { "sections": [] } })),
+        });
+        w.app.user_id = "u1".into();
+        ask::<shapes::MaterialsView>(&mut w, "materials", &[s("all"), s(""), n(1.0)]);
+        load(&mut w, 1.0);
+        let held = Rc::new(RefCell::new(HashSet::from([w.calls.len()])));
+        let gate = held.clone();
+        w.hold = Box::new(move |call| gate.borrow().contains(&call));
+        let pending = w.spawn(start("materials", &[s("all"), s(""), n(2.0)]));
+        w.settle();
+        refuse.set(true);
+        assert_eq!(fails(&mut w, "applications", &[n(2.0)]).status, status);
+        held.borrow_mut().clear();
+        w.settle();
+        assert!(w.done.contains_key(&pending));
+        let left = lists_on_disk(&w);
+        assert!(!left.contains("\"applications\""), "{status}: {left}");
+        if status == 401 {
+            assert_eq!(cache_keys(&w), Vec::<String>::new());
+        }
+    }
 }

@@ -4,6 +4,7 @@ use serde_json::{json, Value};
 
 use super::flow::{Got, Need};
 use crate::app::App;
+use crate::shared::api::errors::{ApiFailure, ErrorKind};
 use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::constants::DAY_MS;
 use crate::shared::utils::resident_number::mask_resident_numbers;
@@ -16,7 +17,7 @@ pub const MATERIALS: &str = "materials";
 pub const APPLICATIONS: &str = "applications";
 
 const MAX_AGE_MS: f64 = 7.0 * DAY_MS;
-const ALLOWED: [&str; 4] = ["userId", "version", "materials", "applications"];
+const NAMES: [&str; 2] = [MATERIALS, APPLICATIONS];
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Entry {
@@ -25,61 +26,53 @@ pub struct Entry {
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
-pub struct Lists {
-    materials: BTreeMap<String, Entry>,
-    applications: Option<Entry>,
-}
+pub struct Lists(BTreeMap<String, BTreeMap<String, Entry>>);
 
 impl Lists {
     pub fn get(&self, key: &str, sub: &str) -> Option<&Entry> {
-        match key {
-            MATERIALS => self.materials.get(sub),
-            APPLICATIONS => self.applications.as_ref(),
-            _ => None,
-        }
+        self.0.get(key)?.get(sub)
     }
 
     pub fn put(&mut self, key: &str, sub: &str, entry: Entry) -> bool {
-        match key {
-            MATERIALS => {
-                self.materials.insert(sub.into(), entry);
-                true
-            }
-            APPLICATIONS => {
-                self.applications = Some(entry);
-                true
-            }
-            _ => false,
+        if !NAMES.contains(&key) {
+            return false;
         }
+        self.0.entry(key.into()).or_default().insert(sub.into(), entry);
+        true
     }
 
     fn to_json(&self, user: &str, version: &str) -> Value {
-        let materials: serde_json::Map<String, Value> = self.materials.iter().map(|(key, entry)| (key.clone(), entry_json(entry))).collect();
-        json!({
-            "userId": user,
-            "version": version,
-            "materials": materials,
-            "applications": self.applications.as_ref().map(entry_json),
-        })
+        let mut object: serde_json::Map<String, Value> = self
+            .0
+            .iter()
+            .map(|(name, entries)| {
+                (
+                    name.clone(),
+                    Value::Object(entries.iter().map(|(sub, entry)| (sub.clone(), entry_json(entry))).collect()),
+                )
+            })
+            .collect();
+        object.insert("userId".into(), user.into());
+        object.insert("version".into(), version.into());
+        Value::Object(object)
     }
 
     fn from_json(value: &Value, user: &str, version: &str, now: f64) -> Option<Lists> {
         let object = value.as_object()?;
-        if object.keys().any(|key| !ALLOWED.contains(&key.as_str())) {
-            return None;
-        }
         if object.get("userId")?.as_str()? != user || object.get("version")?.as_str()? != version {
             return None;
         }
         let mut lists = Lists::default();
-        if let Some(materials) = object.get("materials").and_then(Value::as_object) {
-            for (key, value) in materials {
+        for (name, entries) in object.iter().filter(|(name, _)| !["userId", "version"].contains(&name.as_str())) {
+            if !NAMES.contains(&name.as_str()) {
+                return None;
+            }
+            for (sub, value) in entries.as_object().into_iter().flatten() {
                 if let Some(entry) = entry_from(value, now) {
-                    lists.materials.insert(key.clone(), entry);
+                    lists.put(name, sub, entry);
                 }
             }
         }
-        lists.applications = object.get("applications").and_then(|value| entry_from(value, now));
         Some(lists)
     }
 }
@@ -96,6 +89,27 @@ fn entry_from(value: &Value, now: f64) -> Option<Entry> {
     }
     let view = object.get("view")?.clone();
     Some(Entry { saved_at, view })
+}
+
+#[derive(Debug, Default)]
+pub struct Refusals {
+    seen: u64,
+    every_list: u64,
+    lists: BTreeMap<&'static str, u64>,
+}
+
+impl Refusals {
+    pub fn mark(&mut self, name: &'static str, failure: &ApiFailure) {
+        if !failure.refused() {
+            return;
+        }
+        self.seen += 1;
+        if failure.kind == ErrorKind::Unauthorized {
+            self.every_list = self.seen;
+        } else {
+            self.lists.insert(name, self.seen);
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -115,11 +129,14 @@ pub struct CacheRead {
     lists: Lists,
     writes: VecDeque<Need>,
     sign_in: u64,
+    began: u64,
+    queued: u64,
 }
 
 impl CacheRead {
     pub fn start(&mut self, app: &mut App) -> Need {
         self.sign_in = app.auth.sessions.sign_in();
+        self.began = app.library.refusals.seen;
         if app.library.take_cache_clear() {
             self.stage = Stage::Clear;
             self.user = app.user_id.clone();
@@ -179,6 +196,16 @@ impl CacheRead {
         if user.is_empty() || self.user.is_empty() || app.auth.sessions.sign_in() != self.sign_in || mask_resident_numbers(sub, now).found {
             return None;
         }
+        let refusals = &app.library.refusals;
+        if refusals.every_list > self.began || refusals.lists.get(key).is_some_and(|at| *at > self.began) {
+            return None;
+        }
+        for (name, at) in &refusals.lists {
+            if *at > self.began {
+                self.lists.0.remove(*name);
+            }
+        }
+        self.queued = refusals.seen;
         if self.user != user {
             self.lists = Lists::default();
             self.last_user.clear();
@@ -205,8 +232,24 @@ impl CacheRead {
         self.writes.pop_front()
     }
 
-    pub fn next_write(&mut self, sign_in: u64) -> Option<Need> {
-        if sign_in != self.sign_in {
+    pub fn refused(&mut self, key: &str, failure: &ApiFailure, app: &App) -> Option<Need> {
+        match failure.kind {
+            ErrorKind::Unauthorized => {
+                self.lists = Lists::default();
+                self.last_user.clear();
+                self.writes.clear();
+                Some(clear())
+            }
+            ErrorKind::Forbidden => {
+                self.lists.0.remove(key)?;
+                Some(write_user(&self.user, &self.lists.to_json(&self.user, &app.version)))
+            }
+            _ => None,
+        }
+    }
+
+    pub fn next_write(&mut self, app: &App) -> Option<Need> {
+        if app.auth.sessions.sign_in() != self.sign_in || app.library.refusals.seen != self.queued {
             self.writes.clear();
         }
         self.writes.pop_front()
@@ -277,6 +320,13 @@ mod tests {
         }
     }
 
+    fn both(materials: f64, applications: f64) -> Lists {
+        let mut lists = Lists::default();
+        lists.put(MATERIALS, "doc|", entry(materials));
+        lists.put(APPLICATIONS, "", entry(applications));
+        lists
+    }
+
     #[test]
     fn only_the_materials_and_applications_keys_are_stored() {
         let mut lists = Lists::default();
@@ -293,10 +343,7 @@ mod tests {
 
     #[test]
     fn a_cache_from_another_user_or_version_or_with_an_unknown_key_is_refused() {
-        let lists = Lists {
-            materials: BTreeMap::from([("doc|".into(), entry(10.0))]),
-            applications: Some(entry(11.0)),
-        };
+        let lists = both(10.0, 11.0);
         let value = lists.to_json("u1", "1.0.0");
         assert!(Lists::from_json(&value, "u1", "1.0.0", 20.0).is_some());
         assert!(Lists::from_json(&value, "u2", "1.0.0", 20.0).is_none());
@@ -307,11 +354,16 @@ mod tests {
     }
 
     #[test]
+    fn a_file_of_the_earlier_shape_keeps_its_materials() {
+        let value = json!({ "userId": "u1", "version": "1.0.0", "materials": { "doc|": entry_json(&entry(1.0)) }, "applications": entry_json(&entry(1.0)) });
+        let lists = Lists::from_json(&value, "u1", "1.0.0", 2.0).unwrap();
+        assert!(lists.get(MATERIALS, "doc|").is_some());
+        assert!(lists.get(APPLICATIONS, "").is_none());
+    }
+
+    #[test]
     fn entries_older_than_seven_days_are_dropped() {
-        let lists = Lists {
-            materials: BTreeMap::from([("doc|".into(), entry(0.0))]),
-            applications: Some(entry(MAX_AGE_MS)),
-        };
+        let lists = both(0.0, MAX_AGE_MS);
         let value = lists.to_json("u1", "1.0.0");
         let fresh = Lists::from_json(&value, "u1", "1.0.0", MAX_AGE_MS).unwrap();
         assert_eq!(fresh.get(MATERIALS, "doc|").map(|e| e.saved_at), Some(0.0));
@@ -344,8 +396,10 @@ mod tests {
         let app = app_of("u1");
         let mut queued = ready(0);
         assert!(queued.save(MATERIALS, "doc|", json!({}), 1.0, &app).is_some());
-        assert!(queued.next_write(1).is_none());
-        assert!(queued.next_write(0).is_none());
+        queued.sign_in = 1;
+        assert!(queued.next_write(&app).is_none());
+        queued.sign_in = 0;
+        assert!(queued.next_write(&app).is_none());
         assert!(ready(1).save(MATERIALS, "doc|", json!({}), 1.0, &app_of("")).is_none());
     }
 
