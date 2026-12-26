@@ -482,7 +482,7 @@ test "a failed my home read keeps the Korean common error copy"
 test "a pending crash report opens a preview and sends only when 보내기 is tapped"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-  answer source crashReport with {"pending": true, "canPrompt": true, "canSend": true, "appVersion": "1.2.3", "build": "45", "platform": "ios", "osVersion": "ios 25.0", "message": "forced panic", "stackPreview": "at crash.rs:1", "diagnostics": "access 12ms network", "phase": "idle", "notice": ""}
+  answer source crashReport with {"pending": true, "canPrompt": true, "canSend": true, "appVersion": "1.2.3", "build": "45", "platform": "ios", "osVersion": "ios 25.0", "message": "forced panic", "stackPreview": "at crash.rs:1", "phase": "idle", "notice": ""}
   clock data
   clock +1
   clock settle
@@ -492,9 +492,8 @@ test "a pending crash report opens a preview and sends only when 보내기 is ta
   expect text "crash-os-version" == "ios 25.0"
   expect text "crash-message" == "forced panic"
   expect text "crash-stack" == "at crash.rs:1"
-  expect text "crash-diagnostics" == "access 12ms network"
   expect tree has "crash-send"
-  answer source sendCrashReport with {"pending": false, "canPrompt": false, "canSend": false, "appVersion": "", "build": "", "platform": "", "osVersion": "", "message": "", "stackPreview": "", "diagnostics": "", "phase": "sent", "notice": ""}
+  answer source sendCrashReport with {"pending": false, "canPrompt": false, "canSend": false, "appVersion": "", "build": "", "platform": "", "osVersion": "", "message": "", "stackPreview": "", "phase": "sent", "notice": ""}
   tap "crash-send"
   clock data
   clock settle
@@ -503,7 +502,7 @@ test "a pending crash report opens a preview and sends only when 보내기 is ta
 
 test "a crash report the server cannot take hides the send button"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-  answer source crashReport with {"pending": true, "canPrompt": true, "canSend": false, "appVersion": "1.2.3", "build": "45", "platform": "ios", "osVersion": "ios 25.0", "message": "forced panic", "stackPreview": "", "diagnostics": "", "phase": "unavailable", "notice": "지금은 보낼 수 없어요."}
+  answer source crashReport with {"pending": true, "canPrompt": true, "canSend": false, "appVersion": "1.2.3", "build": "45", "platform": "ios", "osVersion": "ios 25.0", "message": "forced panic", "stackPreview": "", "phase": "unavailable", "notice": "지금은 보낼 수 없어요."}
   clock data
   clock +1
   clock settle
@@ -515,12 +514,12 @@ test "a crash report the server cannot take hides the send button"
 test "a rate-limited crash report says it will send later"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-  answer source crashReport with {"pending": true, "canPrompt": true, "canSend": true, "appVersion": "1.2.3", "build": "45", "platform": "ios", "osVersion": "ios 25.0", "message": "forced panic", "stackPreview": "", "diagnostics": "", "phase": "idle", "notice": ""}
+  answer source crashReport with {"pending": true, "canPrompt": true, "canSend": true, "appVersion": "1.2.3", "build": "45", "platform": "ios", "osVersion": "ios 25.0", "message": "forced panic", "stackPreview": "", "phase": "idle", "notice": ""}
   clock data
   clock +1
   clock settle
   expect tree has "crash-sheet"
-  answer source sendCrashReport with {"pending": true, "canPrompt": false, "canSend": false, "appVersion": "1.2.3", "build": "45", "platform": "ios", "osVersion": "ios 25.0", "message": "forced panic", "stackPreview": "", "diagnostics": "", "phase": "retry", "notice": "잠시 뒤에 다시 보낼게요"}
+  answer source sendCrashReport with {"pending": true, "canPrompt": false, "canSend": false, "appVersion": "1.2.3", "build": "45", "platform": "ios", "osVersion": "ios 25.0", "message": "forced panic", "stackPreview": "", "phase": "retry", "notice": "잠시 뒤에 다시 보낼게요"}
   tap "crash-send"
   clock data
   clock settle

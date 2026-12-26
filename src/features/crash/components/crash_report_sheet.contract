@@ -9,7 +9,6 @@ component CrashReportSheet
     osVersion: string
     message: string
     stackPreview: string
-    diagnostics: string
     canSend: bool
     busy: bool
     notice: string
@@ -31,9 +30,5 @@ component CrashReportSheet
           column display="flex" flex-direction="column" gap=4
             text t("crash.stackPreview") class=c1 color="push.t3"
             text stackPreview class=c1 color="push.t2" line-clamp=5 white-space="pre-wrap" testId="crash-stack"
-        if diagnostics != ""
-          column display="flex" flex-direction="column" gap=4
-            text t("crash.startupDiagnostics") class=c1 color="push.t3"
-            text diagnostics class=c1 color="push.t2" line-clamp=5 white-space="pre-wrap" testId="crash-diagnostics"
         if notice != ""
           text keepWords(notice) overflow-wrap="anywhere" class=b2 color="push.t2" testId="crash-notice"

@@ -96,7 +96,6 @@ shape CrashReport
   osVersion: string
   message: string
   stackPreview: string
-  diagnostics: string
   phase: string
   notice: string
 
@@ -856,7 +855,7 @@ component PushBot
                       else if e.name == "terms" and e.params.section == "openSourceLicenses"
                         TitleHeader(title=t("my.licenses"), testId="title-my-legal")
                       if isCrashReport(e.name)
-                        CrashReportSheet(appVersion=crash.appVersion, build=crash.build, osVersion=crash.osVersion, message=crash.message, stackPreview=crash.stackPreview, diagnostics=crash.diagnostics, canSend=crash.canSend, busy=pending(crashSent), notice=crash.notice, send=sendCrash, dismiss=dismissCrash)
+                        CrashReportSheet(appVersion=crash.appVersion, build=crash.build, osVersion=crash.osVersion, message=crash.message, stackPreview=crash.stackPreview, canSend=crash.canSend, busy=pending(crashSent), notice=crash.notice, send=sendCrash, dismiss=dismissCrash)
                       else if e.name == "notfound"
                         NotFoundScreen(home=goHome)
                       else if e.name == "unavailable"
