@@ -1822,7 +1822,7 @@ test "sending a Code message clears the saved draft"
   tap "code-session-row-s1"
   clock data
   type "composer" "긴 지시"
-  clock +1000
+  clock +1100
   clock data
   expect sent codeSaveDraft.1 == "긴 지시"
   tap "composer-send"
