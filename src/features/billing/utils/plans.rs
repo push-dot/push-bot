@@ -85,13 +85,14 @@ fn fallback(item_id: &str) -> Option<&'static FallbackProduct> {
     FALLBACK_PRODUCTS.iter().find(|p| p.item_id == item_id)
 }
 
+fn won(language: &str, product: &FallbackProduct) -> String {
+    catalog_text(language, "billing.price.won", &[("amount", product.display_price.trim_start_matches('₩'))])
+}
+
 fn plan_price_in(language: &str, key: PlanKey) -> (String, bool) {
     match key {
         PlanKey::Free => (catalog_text(language, "billing.free", &[]), false),
-        _ => {
-            let price = fallback(product_of(key)).map(|p| p.display_price).unwrap_or_default();
-            (format!("{price}{}", catalog_text(language, "billing.pricePerMonth", &[])), false)
-        }
+        _ => (fallback(product_of(key)).map(|p| won(language, p)).unwrap_or_default(), false),
     }
 }
 
@@ -119,10 +120,8 @@ pub fn credits_view() -> CreditsView {
 
 pub fn credits_view_in(language: &str) -> CreditsView {
     let fallback = fallback(PRODUCT_TOPUP).expect("a fallback for the credit pack");
-    let title = catalog_text(language, "billing.fallback.creditsTitle", &[]);
-    let vat = catalog_text(language, "billing.vatIncluded", &[]);
     CreditsView {
-        price_text: format!("{title} · {}{vat}", fallback.display_price),
+        price_text: won(language, fallback),
         price_unavailable: false,
         buyable: true,
         terms: CREDIT_TERMS.iter().map(|key| catalog_text(language, key, &[])).collect(),
@@ -310,9 +309,9 @@ mod tests {
     fn plan_prices_are_the_built_in_display_price_for_one_month() {
         let v = plan_view(&billing(None, None, None));
         let prices: Vec<&str> = v.cards.iter().map(|c| c.price_text.as_str()).collect();
-        assert_eq!(prices, ["₩149,000 / 1개월 (부가세 포함)", "₩44,000 / 1개월 (부가세 포함)", "무료"]);
+        assert_eq!(prices, ["149,000원", "44,000원", "무료"]);
         assert!(v.cards.iter().all(|c| !c.price_unavailable));
-        assert_eq!(v.credits.price_text, "크레딧 1,500 · ₩14,000 (부가세 포함)");
+        assert_eq!(v.credits.price_text, "14,000원");
         assert!(!v.credits.price_unavailable);
         assert!(v.credits.buyable);
         assert_eq!(v.subscription_terms.len(), SUBSCRIPTION_TERMS.len());
@@ -353,14 +352,11 @@ mod tests {
     fn the_built_in_price_shows_and_the_item_can_be_bought() {
         let v = plan_view(&billing(None, None, None));
         let ultra = &v.cards[0];
-        assert_eq!(
-            (ultra.price_text.as_str(), ultra.price_unavailable, ultra.buyable),
-            ("₩149,000 / 1개월 (부가세 포함)", false, true)
-        );
+        assert_eq!((ultra.price_text.as_str(), ultra.price_unavailable, ultra.buyable), ("149,000원", false, true));
         assert!(v.cards[1].buyable);
         assert_eq!(
             (v.credits.price_text.as_str(), v.credits.price_unavailable, v.credits.buyable),
-            ("크레딧 1,500 · ₩14,000 (부가세 포함)", false, true)
+            ("14,000원", false, true)
         );
         let buyable: Vec<bool> = v.cards.iter().map(|c| c.buyable).collect();
         assert_eq!(buyable, [true, true, false]);
@@ -371,13 +367,13 @@ mod tests {
     fn plan_prices_come_from_the_built_in_catalog() {
         let v = plan_view(&billing(None, None, None));
         let shown: Vec<&str> = v.cards.iter().map(|c| c.price_text.as_str()).collect();
-        assert_eq!(shown, ["₩149,000 / 1개월 (부가세 포함)", "₩44,000 / 1개월 (부가세 포함)", "무료"]);
-        assert_eq!(v.credits.price_text, "크레딧 1,500 · ₩14,000 (부가세 포함)");
+        assert_eq!(shown, ["149,000원", "44,000원", "무료"]);
+        assert_eq!(v.credits.price_text, "14,000원");
     }
 
     #[test]
     fn the_credit_price_is_the_built_in_catalog_price() {
-        assert_eq!(credits_view().price_text, "크레딧 1,500 · ₩14,000 (부가세 포함)");
+        assert_eq!(credits_view().price_text, "14,000원");
     }
 
     #[test]
