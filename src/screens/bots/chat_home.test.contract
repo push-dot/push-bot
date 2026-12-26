@@ -398,8 +398,8 @@ test "the home drawer labels are English on an English device"
   expect text "home-drawer-code" == "Code"
   expect text "home-drawer-library" == "Library"
   expect text "home-drawer-connections" == "App connections"
-  expect text "home-drawer-my" == "My"
-  expect text "home-drawer-new-bot" == "Add Bot"
+  expect name "home-drawer-my" == "My"
+  expect name "home-drawer-new-bot" == "Add Bot"
 
 test "the drawer shows the tab icons and no visible close X"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -643,10 +643,10 @@ test "the drawer fits its panel and stays hidden while closed at 320" on web, ma
   expect layout "home-drawer-chat-label" left == layout "home-drawer-code-label" left
   expect layout "home-drawer-chat-label" left == layout "home-drawer-library-label" left
   expect layout "home-drawer-chat-label" left == layout "home-drawer-connections-label" left
-  expect layout "home-drawer-chat" height == 48
-  expect layout "home-drawer-code" height == 48
-  expect layout "home-drawer-library" height == 48
-  expect layout "home-drawer-connections" height == 48
+  expect layout "home-drawer-chat" height == 56
+  expect layout "home-drawer-code" height == 56
+  expect layout "home-drawer-library" height == 56
+  expect layout "home-drawer-connections" height == 56
   expect layout "home-drawer-my" height >= 44
   expect layout "home-drawer-new-bot" height >= 44
   expect layout "home-drawer-my" left >= layout "home-drawer" left
@@ -681,10 +681,10 @@ test "the drawer fits its panel and stays hidden while closed at 320, on iOS" on
   expect layout "home-drawer-chat-label" left == layout "home-drawer-code-label" left
   expect layout "home-drawer-chat-label" left == layout "home-drawer-library-label" left
   expect layout "home-drawer-chat-label" left == layout "home-drawer-connections-label" left
-  expect layout "home-drawer-chat" height == 48
-  expect layout "home-drawer-code" height == 48
-  expect layout "home-drawer-library" height == 48
-  expect layout "home-drawer-connections" height == 48
+  expect layout "home-drawer-chat" height == 56
+  expect layout "home-drawer-code" height == 56
+  expect layout "home-drawer-library" height == 56
+  expect layout "home-drawer-connections" height == 56
   expect layout "home-drawer-my" height >= 44
   expect layout "home-drawer-new-bot" height >= 44
   expect layout "home-drawer-my" left >= layout "home-drawer" left
@@ -719,10 +719,10 @@ test "the drawer fits its panel and stays hidden while closed at 390" on web, ma
   expect layout "home-drawer-chat-label" left == layout "home-drawer-code-label" left
   expect layout "home-drawer-chat-label" left == layout "home-drawer-library-label" left
   expect layout "home-drawer-chat-label" left == layout "home-drawer-connections-label" left
-  expect layout "home-drawer-chat" height == 48
-  expect layout "home-drawer-code" height == 48
-  expect layout "home-drawer-library" height == 48
-  expect layout "home-drawer-connections" height == 48
+  expect layout "home-drawer-chat" height == 56
+  expect layout "home-drawer-code" height == 56
+  expect layout "home-drawer-library" height == 56
+  expect layout "home-drawer-connections" height == 56
   expect layout "home-drawer-my" height >= 44
   expect layout "home-drawer-new-bot" height >= 44
   expect layout "home-drawer-my" left >= layout "home-drawer" left
@@ -757,10 +757,10 @@ test "the drawer fits its panel and stays hidden while closed at 390, on iOS" on
   expect layout "home-drawer-chat-label" left == layout "home-drawer-code-label" left
   expect layout "home-drawer-chat-label" left == layout "home-drawer-library-label" left
   expect layout "home-drawer-chat-label" left == layout "home-drawer-connections-label" left
-  expect layout "home-drawer-chat" height == 48
-  expect layout "home-drawer-code" height == 48
-  expect layout "home-drawer-library" height == 48
-  expect layout "home-drawer-connections" height == 48
+  expect layout "home-drawer-chat" height == 56
+  expect layout "home-drawer-code" height == 56
+  expect layout "home-drawer-library" height == 56
+  expect layout "home-drawer-connections" height == 56
   expect layout "home-drawer-my" height >= 44
   expect layout "home-drawer-new-bot" height >= 44
   expect layout "home-drawer-my" left >= layout "home-drawer" left
@@ -795,10 +795,10 @@ test "the drawer fits its panel and stays hidden while closed at 440" on web, ma
   expect layout "home-drawer-chat-label" left == layout "home-drawer-code-label" left
   expect layout "home-drawer-chat-label" left == layout "home-drawer-library-label" left
   expect layout "home-drawer-chat-label" left == layout "home-drawer-connections-label" left
-  expect layout "home-drawer-chat" height == 48
-  expect layout "home-drawer-code" height == 48
-  expect layout "home-drawer-library" height == 48
-  expect layout "home-drawer-connections" height == 48
+  expect layout "home-drawer-chat" height == 56
+  expect layout "home-drawer-code" height == 56
+  expect layout "home-drawer-library" height == 56
+  expect layout "home-drawer-connections" height == 56
   expect layout "home-drawer-my" height >= 44
   expect layout "home-drawer-new-bot" height >= 44
   expect layout "home-drawer-my" left >= layout "home-drawer" left
@@ -833,10 +833,10 @@ test "the drawer fits its panel and stays hidden while closed at 440, on iOS" on
   expect layout "home-drawer-chat-label" left == layout "home-drawer-code-label" left
   expect layout "home-drawer-chat-label" left == layout "home-drawer-library-label" left
   expect layout "home-drawer-chat-label" left == layout "home-drawer-connections-label" left
-  expect layout "home-drawer-chat" height == 48
-  expect layout "home-drawer-code" height == 48
-  expect layout "home-drawer-library" height == 48
-  expect layout "home-drawer-connections" height == 48
+  expect layout "home-drawer-chat" height == 56
+  expect layout "home-drawer-code" height == 56
+  expect layout "home-drawer-library" height == 56
+  expect layout "home-drawer-connections" height == 56
   expect layout "home-drawer-my" height >= 44
   expect layout "home-drawer-new-bot" height >= 44
   expect layout "home-drawer-my" left >= layout "home-drawer" left
@@ -864,7 +864,7 @@ test "the hero badge keeps the section spacing below the agenda row, on iOS" on 
   expect tree has "mascot-help-badge"
   expect layout "bot-hero" top == layout "agenda-row" bottom + 12.72 within 0.5
 
-test "the drawer footer wraps inside the panel at the largest text size"
+test "the drawer footer stays inside the panel at the largest text size"
   size 320x700
   prefer root-font-size "53"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -878,10 +878,13 @@ test "the drawer footer wraps inside the panel at the largest text size"
   expect layout "home-drawer-new-bot" height >= 44
   expect layout "home-drawer-my" left >= layout "home-drawer" left
   expect layout "home-drawer-new-bot" right <= layout "home-drawer" right
-  expect layout "home-drawer-my-label" left >= layout "home-drawer-my" left
-  expect layout "home-drawer-my-label" right <= layout "home-drawer-my" right
-  expect layout "home-drawer-new-bot-label" left >= layout "home-drawer-new-bot" left
-  expect layout "home-drawer-new-bot-label" right <= layout "home-drawer-new-bot" right
+  expect tree missing "home-drawer-my-label"
+  expect tree missing "home-drawer-new-bot-label"
+  expect layout "home-drawer-my-icon" left >= layout "home-drawer-my" left
+  expect layout "home-drawer-my-icon" right <= layout "home-drawer-my" right
+  expect layout "home-drawer-new-bot-icon" left >= layout "home-drawer-new-bot" left
+  expect layout "home-drawer-new-bot-icon" right <= layout "home-drawer-new-bot" right
+  expect layout "home-drawer-my" right <= layout "home-drawer-new-bot" left
 
 test "the drawer keeps its labels whole at 320 largest text (ko)"
   size 320x700
@@ -898,10 +901,12 @@ test "the drawer keeps its labels whole at 320 largest text (ko)"
   expect layout "home-drawer-library-label" right <= layout "home-drawer" right
   expect layout "home-drawer-connections-label" right <= layout "home-drawer" right
   expect layout "home-drawer-connections-label" height <= 84
-  expect layout "home-drawer-new-bot-label" height <= 42
-  expect layout "home-drawer-new-bot-label" left <= layout "home-drawer-new-bot-icon" right + 8
+  expect tree missing "home-drawer-my-label"
+  expect tree missing "home-drawer-new-bot-label"
+  expect layout "home-drawer-my-icon" right <= layout "home-drawer-my" right
+  expect layout "home-drawer-new-bot-icon" right <= layout "home-drawer-new-bot" right
+  expect layout "home-drawer-my" right <= layout "home-drawer-new-bot" left
   expect layout "home-drawer-new-bot" right <= layout "home-drawer-footer" right
-  expect layout "home-drawer-my" bottom <= layout "home-drawer-new-bot" top within 1
 
 test "the drawer keeps its labels whole at 320 largest text (en)"
   size 320x700
@@ -918,10 +923,12 @@ test "the drawer keeps its labels whole at 320 largest text (en)"
   expect layout "home-drawer-library-label" right <= layout "home-drawer" right
   expect layout "home-drawer-connections-label" right <= layout "home-drawer" right
   expect layout "home-drawer-connections-label" height <= 84
-  expect layout "home-drawer-new-bot-label" height <= 42
-  expect layout "home-drawer-new-bot-label" left <= layout "home-drawer-new-bot-icon" right + 8
+  expect tree missing "home-drawer-my-label"
+  expect tree missing "home-drawer-new-bot-label"
+  expect layout "home-drawer-my-icon" right <= layout "home-drawer-my" right
+  expect layout "home-drawer-new-bot-icon" right <= layout "home-drawer-new-bot" right
+  expect layout "home-drawer-my" right <= layout "home-drawer-new-bot" left
   expect layout "home-drawer-new-bot" right <= layout "home-drawer-footer" right
-  expect layout "home-drawer-my" bottom <= layout "home-drawer-new-bot" top within 1
 
 test "the drawer keeps its labels whole at 440 largest text (ko)"
   size 440x900
@@ -938,8 +945,11 @@ test "the drawer keeps its labels whole at 440 largest text (ko)"
   expect layout "home-drawer-library-label" right <= layout "home-drawer" right
   expect layout "home-drawer-connections-label" right <= layout "home-drawer" right
   expect layout "home-drawer-connections-label" height <= 84
-  expect layout "home-drawer-new-bot-label" height <= 42
-  expect layout "home-drawer-new-bot-label" left <= layout "home-drawer-new-bot-icon" right + 8
+  expect tree missing "home-drawer-my-label"
+  expect tree missing "home-drawer-new-bot-label"
+  expect layout "home-drawer-my-icon" right <= layout "home-drawer-my" right
+  expect layout "home-drawer-new-bot-icon" right <= layout "home-drawer-new-bot" right
+  expect layout "home-drawer-my" right <= layout "home-drawer-new-bot" left
   expect layout "home-drawer-new-bot" right <= layout "home-drawer-footer" right
 
 test "the drawer keeps its labels whole at 440 largest text (en)"
@@ -957,8 +967,11 @@ test "the drawer keeps its labels whole at 440 largest text (en)"
   expect layout "home-drawer-library-label" right <= layout "home-drawer" right
   expect layout "home-drawer-connections-label" right <= layout "home-drawer" right
   expect layout "home-drawer-connections-label" height <= 84
-  expect layout "home-drawer-new-bot-label" height <= 42
-  expect layout "home-drawer-new-bot-label" left <= layout "home-drawer-new-bot-icon" right + 8
+  expect tree missing "home-drawer-my-label"
+  expect tree missing "home-drawer-new-bot-label"
+  expect layout "home-drawer-my-icon" right <= layout "home-drawer-my" right
+  expect layout "home-drawer-new-bot-icon" right <= layout "home-drawer-new-bot" right
+  expect layout "home-drawer-my" right <= layout "home-drawer-new-bot" left
   expect layout "home-drawer-new-bot" right <= layout "home-drawer-footer" right
 
 test "a slow agenda does not move the hero"
