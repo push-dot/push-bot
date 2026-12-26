@@ -91,6 +91,7 @@ pub(super) struct View {
 }
 
 impl View {
+    #[cfg(test)]
     pub(super) fn fresh(route: &str) -> View {
         View::fresh_in("ko", route)
     }

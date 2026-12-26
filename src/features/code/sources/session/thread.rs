@@ -9,7 +9,6 @@ use crate::features::code::sources::keys;
 use crate::features::code::sources::session::frames::fold_live;
 use crate::features::code::sources::session::request::{title_of, with_attachments, with_key_source, with_model};
 use crate::features::code::sources::session::view::{answer, clear_consent_send, consent_refusal, emit, View};
-use crate::shared::infra::language::app_text;
 use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::resume::next_resume_ms;
 use exact_runner::Store;
@@ -161,7 +160,6 @@ impl Thread {
 
     fn begin_send(&mut self, app: &mut App, store: &Store, now: f64, token: Option<&str>, text: String) -> Next {
         self.following = false;
-        let default_title = app_text(app, "code.session.new", &[]);
         let slot = app.code().slot(&self.route);
         slot.terminal = false;
         slot.cancel = false;
