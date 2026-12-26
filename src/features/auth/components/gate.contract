@@ -199,7 +199,7 @@ component SignedOutScreen
         else
           held = false
           notice = r.message
-          if ahead
+          if ahead and page == "otp"
             page = "phone"
         ahead = false
       case none

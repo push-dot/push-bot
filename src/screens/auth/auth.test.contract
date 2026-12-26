@@ -682,6 +682,23 @@ test "a number typed to sign in is gone after choosing a provider instead"
   tap "start-phone"
   expect disabled "send-code"
 
+test "a send that fails after the person left does not open the phone page by itself"
+  locale "ko-KR"
+  answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 500 {"error": {"code": "INTERNAL", "message": "x"}}
+  hold fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST
+  tap "start-phone"
+  type "phone-input" "01012345678"
+  tap "send-code"
+  tap "otp-back"
+  tap "phone-back"
+  expect tree has "start-phone"
+  release fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST
+  clock data
+  clock settle
+  expect tree has "start-phone"
+  expect tree missing "title-phone"
+
 test "a signed-in social account with no verified phone is asked for one and links it to the account"
   locale "ko-KR"
   answer source access with {"kind": "signedOut", "step": "contact", "inviteFailed": false}
