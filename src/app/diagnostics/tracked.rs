@@ -18,9 +18,9 @@ pub struct Tracked<F, P> {
 #[derive(Debug)]
 enum Phase {
     Run,
-    Load,
-    MakeDir,
-    Write,
+    FlushLoad,
+    FlushDir,
+    FlushWrite,
     Clear,
 }
 
@@ -45,98 +45,116 @@ impl<F: Flow, P: Park> Tracked<F, P> {
         write(FILE, text)
     }
 
+    fn open(&mut self, app: &mut App, now: f64) {
+        let version = app.version.clone();
+        let build = app.build.clone();
+        app.startup.begin(&version, &build, now);
+        self.tracking = app.startup.start_step(self.kind.name(), now);
+    }
+
+    fn start_flush(&mut self, app: &mut App) -> Next {
+        if app.startup.loaded {
+            self.phase = Phase::FlushDir;
+            make_dir()
+        } else {
+            self.phase = Phase::FlushLoad;
+            Next::Need(Need::Storage("fs.readFile", json!({ "path": FILE })))
+        }
+    }
+
+    fn follow(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Next {
+        let at_once = matches!(got, Got::Start);
+        match self.inner.step(app, store, now, got) {
+            Next::Done(reply @ Reply::Access(Ok(Access { unconfirmed: true, .. }))) if at_once => Next::Done(reply),
+            Next::Done(reply) if self.tracking => {
+                let action = match self.kind {
+                    StepKind::Access => {
+                        let code = match &reply {
+                            Reply::Access(Ok(access)) => {
+                                app.startup.access_kind = Some(access.kind);
+                                access.unconfirmed.then(|| "network".into())
+                            }
+                            Reply::Access(Err(failure)) => Some(failure_code(failure)),
+                            _ => Some("error".into()),
+                        };
+                        app.startup.end_step("access", now, code);
+                        app.startup.action()
+                    }
+                    StepKind::Me => {
+                        let code = match &reply {
+                            Reply::Answer(Ok(_)) => None,
+                            Reply::Answer(Err(failure)) => Some(failure_code(failure)),
+                            _ => Some("error".into()),
+                        };
+                        app.startup.end_step("me", now, code);
+                        app.startup.action()
+                    }
+                    StepKind::Push => {
+                        let code = app.startup.push_error.take();
+                        app.startup.end_step("push", now, code);
+                        app.startup.action()
+                    }
+                };
+                self.after(app, reply, action)
+            }
+            next => next,
+        }
+    }
+
     fn after(&mut self, app: &mut App, reply: Reply, action: Action) -> Next {
-        if action == Action::None {
+        if action == Action::Write {
+            app.startup.owed = Some(Action::Write);
+            return Next::Done(reply);
+        }
+        if action != Action::Clear {
             return Next::Done(reply);
         }
         let Some(parked) = P::park(&reply) else {
             return Next::Done(reply);
         };
         self.parked = Some(parked);
-        match action {
-            Action::None => unreachable!(),
-            Action::Write if !app.startup.loaded => {
-                self.phase = Phase::Load;
-                Next::Need(Need::Storage("fs.readFile", json!({ "path": FILE })))
-            }
-            Action::Write => {
-                self.phase = Phase::MakeDir;
-                make_dir()
-            }
-            Action::Clear => {
-                app.startup.clear_memory();
-                self.phase = Phase::Clear;
-                Next::Need(Need::Storage("fs.rm", json!({ "path": FILE })))
-            }
-        }
+        app.startup.clear_memory();
+        self.phase = Phase::Clear;
+        Next::Need(Need::Storage("fs.rm", json!({ "path": FILE })))
     }
 }
 
 impl<F: Flow, P: Park> Flow for Tracked<F, P> {
     fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Next {
         let wiped = *self.wiped.get_or_insert(app.startup.wiped);
-        if matches!(self.phase, Phase::Load | Phase::MakeDir) && wiped != app.startup.wiped {
-            let parked = self.parked.take().expect("a reply waits for the diagnostics write");
-            return Next::Done(parked.rebuild());
+        if matches!(self.phase, Phase::FlushLoad | Phase::FlushDir) && wiped != app.startup.wiped {
+            self.phase = Phase::Run;
+            self.open(app, now);
+            return self.follow(app, store, now, Got::Start);
         }
         match &mut self.phase {
             Phase::Run => {
                 if !self.started {
                     self.started = true;
-                    let version = app.version.clone();
-                    let build = app.build.clone();
-                    app.startup.begin(&version, &build, now);
-                    self.tracking = app.startup.start_step(self.kind.name(), now);
-                }
-                let at_once = matches!(got, Got::Start);
-                match self.inner.step(app, store, now, got) {
-                    Next::Done(reply @ Reply::Access(Ok(Access { unconfirmed: true, .. }))) if at_once => Next::Done(reply),
-                    Next::Done(reply) if self.tracking => {
-                        let action = match self.kind {
-                            StepKind::Access => {
-                                let code = match &reply {
-                                    Reply::Access(Ok(access)) => {
-                                        app.startup.access_kind = Some(access.kind);
-                                        access.unconfirmed.then(|| "network".into())
-                                    }
-                                    Reply::Access(Err(failure)) => Some(failure_code(failure)),
-                                    _ => Some("error".into()),
-                                };
-                                app.startup.end_step("access", now, code);
-                                app.startup.action()
-                            }
-                            StepKind::Me => {
-                                let code = match &reply {
-                                    Reply::Answer(Ok(_)) => None,
-                                    Reply::Answer(Err(failure)) => Some(failure_code(failure)),
-                                    _ => Some("error".into()),
-                                };
-                                app.startup.end_step("me", now, code);
-                                app.startup.action()
-                            }
-                            StepKind::Push => {
-                                let code = app.startup.push_error.take();
-                                app.startup.end_step("push", now, code);
-                                app.startup.action()
-                            }
-                        };
-                        self.after(app, reply, action)
+                    if app.startup.owed.take() == Some(Action::Write) {
+                        return self.start_flush(app);
                     }
-                    next => next,
+                    self.open(app, now);
                 }
+                self.follow(app, store, now, got)
             }
-            Phase::Load => {
+            Phase::FlushLoad => {
                 if let Got::Storage(stored) = got {
                     app.startup.load_stored(stored);
                 }
-                self.phase = Phase::MakeDir;
+                self.phase = Phase::FlushDir;
                 make_dir()
             }
-            Phase::MakeDir => {
-                self.phase = Phase::Write;
+            Phase::FlushDir => {
+                self.phase = Phase::FlushWrite;
                 self.write_need(app)
             }
-            Phase::Write | Phase::Clear => {
+            Phase::FlushWrite => {
+                self.phase = Phase::Run;
+                self.open(app, now);
+                self.follow(app, store, now, Got::Start)
+            }
+            Phase::Clear => {
                 let parked = self.parked.take().expect("a reply waits for the diagnostics write");
                 Next::Done(parked.rebuild())
             }
