@@ -19,6 +19,7 @@ component MyPlanCardView
     p: MyPlanCard
     price: string
     below: string
+    real: bool
     picked: bool
     pick: action
   view
@@ -30,11 +31,13 @@ component MyPlanCardView
             text keepWords(p.badge) color="push.acText" class=c1 font-weight=700 testId=`plan-badge-${p.key}` overflow-wrap="anywhere"
           view flex=1
           column width=22 height=22 flex-shrink=0 box-sizing="border-box" border-radius=11 border-style="solid" border-width=(picked ? 7 : 2) border-color=(picked ? "push.ac" : "push.line") aria-hidden=true testId=`plan-radio-${p.key}`
-        if price != ""
-          row display="flex" flex-wrap="wrap" align-items="baseline" column-gap=4
+        row display="flex" flex-wrap="wrap" align-items="baseline" column-gap=4 min-height="2.25rem" testId=`plan-price-row-${p.key}`
+          if price != ""
             text keepWords(price) font-size="1.75rem" line-height="2.25rem" font-weight=800 letter-spacing=-0.8 color="push.t1" font-variant-numeric="tabular-nums" min-width=0 overflow-wrap="anywhere" testId=`plan-price-${p.key}`
-            text keepWords(t("billing.perMonth")) class=b2 font-weight=600 color="push.t2" overflow-wrap="anywhere"
-        text keepWords(below == "" ? t("billing.vat") : below) class=c1 color="push.t2" testId=`plan-price-note-${p.key}` overflow-wrap="anywhere"
+          else
+            text "0" visibility="hidden" font-size="1.75rem" line-height="2.25rem" font-weight=800 letter-spacing=-0.8 aria-hidden=true
+          text keepWords(t("billing.perMonth")) class=b2 font-weight=600 color="push.t2" overflow-wrap="anywhere" visibility=(real ? "visible" : "hidden") testId=`plan-per-month-${p.key}`
+        text keepWords(below == "" ? t("billing.vat") : below) class=c1 color="push.t2" testId=`plan-price-note-${p.key}` overflow-wrap="anywhere" visibility=(real ? "visible" : "hidden")
         column gap=4 padding="4px 0 0" display="flex" flex-direction="column"
           for f, i in p.features.filter(f => codeOn or f != t("billing.features.code")) key=f
             row display="flex" align-items="center" gap=8
@@ -97,11 +100,11 @@ component MyPlan
   action retryMissing
     hasAnswer = true
     refresh items
-  derive chosenPro = picked == "PRO" or (picked == "" and not cardAt(plans, 0).buyable and cardAt(plans, 1).buyable)
+  derive chosenPro = picked == "PRO" or (picked == "" and not cardAt(plans, 0).buyable and not cardAt(plans, 0).current and cardAt(plans, 1).buyable)
   derive chosen = cardAt(plans, chosenPro ? 1 : 0)
   derive chosenCase = chosenPro ? proCase : ultraCase
   derive chosenPrice = priceText(chosen.priceText, items, chosen.itemId, chosenCase)
-  derive startLabel = startText(chosenPrice, chosen.key, chosenCase == "store" or chosenCase == "fallback", chosenCase == "store" and wonBelow(chosen.priceText, items, chosen.itemId, chosenCase) != "")
+  derive startLabel = chosen.current ? (chosen.key == "ULTRA" ? t("billing.ultraActive") : chosen.badge) : startText(chosenPrice, chosen.key, chosenCase == "store" or chosenCase == "fallback", chosenCase == "store" and wonBelow(chosen.priceText, items, chosen.itemId, chosenCase) != "")
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1"
       if toast != ""
@@ -119,8 +122,8 @@ component MyPlan
           else if plans.plan != ""
             text keepWords(plans.header) class=h2 font-size="min(1.25rem, 40px)" line-height="min(1.75rem, 56px)" align-self="center" text-align="center" white-space="pre-line" padding="10px 24px 16px 24px" testId="plan-header" overflow-wrap="anywhere"
             column padding="0 20px" gap=8 display="flex" flex-direction="column"
-              MyPlanCardView(codeOn=codeOn, p=cardAt(plans, 0), price=priceText(cardAt(plans, 0).priceText, items, cardAt(plans, 0).itemId, ultraCase), below=wonBelow(cardAt(plans, 0).priceText, items, cardAt(plans, 0).itemId, ultraCase), picked=(not chosenPro), pick=pickUltra)
-              MyPlanCardView(codeOn=codeOn, p=cardAt(plans, 1), price=priceText(cardAt(plans, 1).priceText, items, cardAt(plans, 1).itemId, proCase), below=wonBelow(cardAt(plans, 1).priceText, items, cardAt(plans, 1).itemId, proCase), picked=chosenPro, pick=pickPro)
+              MyPlanCardView(codeOn=codeOn, p=cardAt(plans, 0), price=priceText(cardAt(plans, 0).priceText, items, cardAt(plans, 0).itemId, ultraCase), below=wonBelow(cardAt(plans, 0).priceText, items, cardAt(plans, 0).itemId, ultraCase), real=(ultraCase == "store" or ultraCase == "fallback"), picked=(not chosenPro), pick=pickUltra)
+              MyPlanCardView(codeOn=codeOn, p=cardAt(plans, 1), price=priceText(cardAt(plans, 1).priceText, items, cardAt(plans, 1).itemId, proCase), below=wonBelow(cardAt(plans, 1).priceText, items, cardAt(plans, 1).itemId, proCase), real=(proCase == "store" or proCase == "fallback"), picked=chosenPro, pick=pickPro)
               row display="flex" flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-height=52 padding="8px 4px" box-sizing="border-box" testId=`plan-card-${cardAt(plans, 2).key}`
                 text keepWords(cardAt(plans, 2).priceText) role="heading" aria-level=2 class=b2 font-weight=700 color="push.t1" testId="plan-price-FREE" overflow-wrap="anywhere"
                 text keepWords(cardAt(plans, 2).current ? `${cardAt(plans, 2).badge} · ${cardAt(plans, 2).features.join(" · ")}` : cardAt(plans, 2).features.join(" · ")) class=c1 color="push.t2" min-width=0 testId="plan-free-line" overflow-wrap="anywhere"
