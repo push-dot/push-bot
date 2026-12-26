@@ -1,8 +1,10 @@
 use crate::features::applications::constants::BOARD_PALETTE;
 use crate::features::materials::is_web_url;
 use crate::shared::utils::catalog::catalog_text;
-use crate::shared::utils::number::js_number;
 use crate::shared::utils::text::initial_of;
+use crate::shared::utils::time::Zone;
+#[cfg(test)]
+use crate::shared::utils::time::KOREA;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ApplicationStage {
@@ -86,26 +88,24 @@ pub fn brand_color(name: &str) -> &'static str {
     BOARD_PALETTE[sum % BOARD_PALETTE.len()]
 }
 
+#[cfg(test)]
 pub fn month_day(iso: Option<&str>) -> String {
-    month_day_in("ko", iso)
+    month_day_in("ko", iso, KOREA)
 }
 
-pub fn month_day_in(language: &str, iso: Option<&str>) -> String {
-    let Some(iso) = iso.filter(|i| !i.is_empty()) else { return String::new() };
-    let head = String::from_utf16_lossy(&iso.encode_utf16().take(10).collect::<Vec<_>>());
-    let mut parts = head.split('-').skip(1).map(js_number);
-    let truthy = |n: Option<f64>| n.filter(|n| *n != 0.0 && !n.is_nan());
-    match (truthy(parts.next()), truthy(parts.next())) {
-        (Some(month), Some(day)) => catalog_text(language, "applications.date", &[("month", &month.to_string()), ("day", &day.to_string())]),
-        _ => String::new(),
-    }
+pub fn month_day_in(language: &str, iso: Option<&str>, zone: Zone) -> String {
+    let Some(at) = iso.and_then(|iso| zone.day_of(iso)) else {
+        return String::new();
+    };
+    catalog_text(language, "applications.date", &[("month", &at.month.to_string()), ("day", &at.day.to_string())])
 }
 
+#[cfg(test)]
 pub fn row_of(a: &Application) -> ApplicationRow {
-    row_of_in("ko", a)
+    row_of_in("ko", a, KOREA)
 }
 
-pub fn row_of_in(language: &str, a: &Application) -> ApplicationRow {
+pub fn row_of_in(language: &str, a: &Application, zone: Zone) -> ApplicationRow {
     let badge = stage_badge_in(language, a.stage);
     ApplicationRow {
         id: a.id.clone(),
@@ -116,7 +116,7 @@ pub fn row_of_in(language: &str, a: &Application) -> ApplicationRow {
         meta: format!(
             "{} · {}",
             a.company,
-            month_day_in(language, Some(a.applied_at.as_deref().unwrap_or(&a.created_at)))
+            month_day_in(language, Some(a.applied_at.as_deref().unwrap_or(&a.created_at)), zone)
         ),
         badge: badge.clone(),
         solid: stage_solid(a.stage),
@@ -167,12 +167,12 @@ mod tests {
 
     #[test]
     fn a_withdrawn_badge_is_neutral_and_reads_differently_from_a_rejection() {
-        let rejected = row_of_in("ko", &app("r", Rejected, APPLIED_AT));
-        let withdrawn = row_of_in("ko", &app("w", Withdrawn, APPLIED_AT));
+        let rejected = row_of_in("ko", &app("r", Rejected, APPLIED_AT), KOREA);
+        let withdrawn = row_of_in("ko", &app("w", Withdrawn, APPLIED_AT), KOREA);
         assert_eq!((rejected.badge.as_str(), withdrawn.badge.as_str()), ("불합격", "지원 취소"));
         assert_eq!((rejected.solid, withdrawn.solid), (false, false));
-        let rejected = row_of_in("en", &app("r", Rejected, APPLIED_AT));
-        let withdrawn = row_of_in("en", &app("w", Withdrawn, APPLIED_AT));
+        let rejected = row_of_in("en", &app("r", Rejected, APPLIED_AT), KOREA);
+        let withdrawn = row_of_in("en", &app("w", Withdrawn, APPLIED_AT), KOREA);
         assert_eq!((rejected.badge.as_str(), withdrawn.badge.as_str()), ("Rejected", "Withdrawn"));
         assert_eq!((rejected.solid, withdrawn.solid), (false, false));
     }

@@ -6,6 +6,7 @@ const WEB_INVITE_HOST: &str = "push.devcyjoon.tech";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Destination {
+    Application { id: String },
     Chat { bot_id: String, search: String },
     Home,
     Invite { code: String },
@@ -37,6 +38,7 @@ pub fn decode_component(text: &str) -> Option<String> {
 
 pub fn target_destination(kind: &str, id: &str) -> Destination {
     match kind {
+        "activity" if !id.is_empty() => Destination::Application { id: id.into() },
         "bot" if !id.is_empty() => Destination::Chat {
             bot_id: id.into(),
             search: String::new(),
@@ -139,6 +141,7 @@ pub fn invite_code_of(text: &str) -> Option<String> {
 
 pub fn path_of(dest: &Destination) -> String {
     match dest {
+        Destination::Application { id } => format!("/my/applications/{id}"),
         Destination::Chat { bot_id, search } => format!("/bots/{bot_id}{search}"),
         Destination::Home => BOT_HOME_PATH.into(),
         Destination::Invite { code } => format!("/invite/{code}"),
@@ -181,8 +184,14 @@ mod tests {
     }
 
     #[test]
+    fn an_application_notification_opens_that_application() {
+        assert_eq!(path_of(&target_destination("activity", "a1")), "/my/applications/a1");
+        assert_eq!(target_destination("activity", ""), Destination::None);
+    }
+
+    #[test]
     fn kinds_the_app_has_no_screen_for_stay_put() {
-        for kind in ["offer", "post", "calendar", "activity", "x"] {
+        for kind in ["offer", "post", "calendar", "x"] {
             assert_eq!(target_destination(kind, "1"), Destination::None);
         }
         assert_eq!(target_destination("bot", ""), Destination::None);

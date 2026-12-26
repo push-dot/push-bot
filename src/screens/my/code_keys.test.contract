@@ -550,3 +550,74 @@ test "the not-found page starts on the screen at the largest text"
   clock data
   clock settle
   expect layout "notfound-title" top >= 0
+
+test "a tap closes the banner at once"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "serverCreditsPer30Min": 7, "keys": [], "companies": [{"company": "ANTHROPIC", "models": [], "defaultModel": null, "consentRequired": false, "consentVersion": "1.0"}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys/ANTHROPIC" method PUT with 200 {"data": {"company": "ANTHROPIC", "last4": "0000", "savedAt": "2026-01-01T00:00:00Z", "status": "OK"}}
+  at "/my/connections/code-keys"
+  clock data
+  tap "code-key-add-ANTHROPIC"
+  clock settle
+  clock data
+  expect text "code-key-title" == "Anthropic API 키 추가"
+  expect tree has "code-key-credits"
+  type "code-key-input" "sk-test-aaaaaaaaaaaaaaaaaaaaaaaa"
+  tap "code-key-save"
+  clock settle
+  clock data
+  expect tree missing "code-key-input"
+  expect text "toast" == "키⁠를 저⁠장⁠했⁠어⁠요"
+  tap "toast"
+  clock settle
+  expect tree missing "toast"
+
+test "a touch that is no tap leaves the banner timer running"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "serverCreditsPer30Min": 7, "keys": [], "companies": [{"company": "ANTHROPIC", "models": [], "defaultModel": null, "consentRequired": false, "consentVersion": "1.0"}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys/ANTHROPIC" method PUT with 200 {"data": {"company": "ANTHROPIC", "last4": "0000", "savedAt": "2026-01-01T00:00:00Z", "status": "OK"}}
+  at "/my/connections/code-keys"
+  clock data
+  tap "code-key-add-ANTHROPIC"
+  clock settle
+  clock data
+  expect text "code-key-title" == "Anthropic API 키 추가"
+  expect tree has "code-key-credits"
+  type "code-key-input" "sk-test-aaaaaaaaaaaaaaaaaaaaaaaa"
+  tap "code-key-save"
+  clock settle
+  clock data
+  expect tree missing "code-key-input"
+  expect text "toast" == "키⁠를 저⁠장⁠했⁠어⁠요"
+  tap "toast" drag 0 40 over 100
+  clock +4100
+  expect tree missing "toast"
+
+test "a second banner gets its own four seconds"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "serverCreditsPer30Min": 7, "keys": [{"company": "ANTHROPIC", "last4": "0000", "savedAt": "2026-01-01T00:00:00Z", "status": "OK"}], "companies": [{"company": "ANTHROPIC", "models": [], "defaultModel": null, "consentRequired": false, "consentVersion": "1.0"}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys/ANTHROPIC" method PUT with 200 {"data": {"company": "ANTHROPIC", "last4": "0000", "savedAt": "2026-01-01T00:00:00Z", "status": "OK"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys/ANTHROPIC" method DELETE with 204
+  at "/my/connections/code-keys"
+  clock data
+  tap "code-key-ANTHROPIC"
+  tap "code-key-change-ANTHROPIC"
+  clock settle
+  clock data
+  type "code-key-input" "sk-test-aaaaaaaaaaaaaaaaaaaaaaaa"
+  tap "code-key-save"
+  clock settle
+  clock data
+  expect text "toast" == "키⁠를 저⁠장⁠했⁠어⁠요"
+  clock +3000
+  tap "code-key-ANTHROPIC"
+  tap "code-key-delete-ANTHROPIC"
+  clock settle
+  clock data
+  tap "code-key-delete-confirm"
+  clock settle
+  clock data
+  clock +3000
+  expect text "toast" == "키⁠를 지⁠웠⁠어⁠요"
+  clock +1500
+  expect tree missing "toast"

@@ -868,7 +868,7 @@ impl Thread {
         reading: String,
         mut reader: ScanReader,
     ) -> Next {
-        let read = reader.step(now, got);
+        let read = reader.step(now, got, app.web);
         let s = app.chat().sessions.of(&self.bot);
         if s.rereading.as_deref() != Some(reading.as_str()) {
             if let Read::Body(scan) = read {

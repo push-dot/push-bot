@@ -2,6 +2,7 @@ mod career;
 mod chat;
 pub(super) mod docs;
 mod feed;
+mod listed;
 mod materials;
 mod shape;
 mod stage;
@@ -29,7 +30,7 @@ fn number(args: &[Value], i: usize) -> f64 {
     args.get(i).and_then(Value::as_number).unwrap_or_default()
 }
 
-pub const SOURCES: [&str; 28] = [
+pub const SOURCES: [&str; 29] = [
     "materials",
     "moreMaterials",
     "chatMaterials",
@@ -47,6 +48,7 @@ pub const SOURCES: [&str; 28] = [
     "docView",
     "docMarks",
     "docName",
+    "docListed",
     "docPreview",
     "docShareLink",
     "docShareRevoke",
@@ -79,6 +81,7 @@ pub fn flow(source: &str, args: &[Value]) -> Option<Box<dyn Flow>> {
         "stageAttachment" => Box::new(materials::stage(&a, &b, &c, &text(args, 3))),
         "docView" => Box::new(docs::View::new(&a, &b, &c)),
         "docName" => Box::new(docs::Name::new(&a, &b)),
+        "docListed" => Box::new(listed::Listed::new(&a, &b)),
         "docMarks" => Box::new(docs::marks(
             args.first().and_then(Vec::<shapes::DocSection>::from_value).unwrap_or_default(),
             args.get(1).and_then(Vec::<shapes::ProfileCareer>::from_value).unwrap_or_default(),

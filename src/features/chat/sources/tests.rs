@@ -207,6 +207,16 @@ fn staged_materials_list_by_kind_and_id_and_one_comes_off_by_its_key() {
 #[test]
 fn a_picked_file_waits_as_the_drafts_one_file_and_a_refused_one_is_not_staged() {
     let (mut w, _) = world(|_, _| down());
+    w.native = Box::new(|_| {
+        let body = r#"{"ok":true,"pageCount":1,"pages":[{"index":0,"chars":100,"picture":false,"text":"readable"}]}"#
+            .as_bytes()
+            .to_vec();
+        Some(Outcome::Response(exact_runner::Response {
+            status: 200,
+            headers: vec![],
+            body,
+        }))
+    });
     let picked = |name: &str, size: f64| [s("b1"), s("app:/tmp/picked/1.pdf"), s(name), s("application/pdf"), Value::Number(size)];
     let ok: shapes::Uploaded = ask(&mut w, "chatAttach", &picked("이력서.pdf", 3.0));
     assert!(ok.ok);

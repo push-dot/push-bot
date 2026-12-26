@@ -225,6 +225,7 @@ pub struct Extra {
     pub retrying: bool,
     pub reread_ms: f64,
     pub reread_key: f64,
+    pub history: bool,
 }
 
 pub fn chat_view(t: &ThreadView, extra: Extra) -> shapes::ChatView {
@@ -260,6 +261,7 @@ pub fn chat_view(t: &ThreadView, extra: Extra) -> shapes::ChatView {
         last_byte_at: 0.0,
         byte_seq: 0.0,
         event_seq: 0.0,
+        history: extra.history,
         notice: String::new(),
         notice_seq: 0.0,
         returned: String::new(),

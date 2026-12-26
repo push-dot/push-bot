@@ -45,7 +45,6 @@ pub struct Runtime {
     running: Vec<Running>,
     next: u64,
     pulls: Vec<(Target, Option<u64>, BodyCollector)>,
-    untagged_reaches_streams: bool,
     cancelled_streams: HashSet<u64>,
 }
 
@@ -66,14 +65,13 @@ impl Runtime {
             running: vec![],
             next: 0,
             pulls: vec![],
-            untagged_reaches_streams: cfg!(target_arch = "wasm32"),
             cancelled_streams: HashSet::new(),
         }
     }
 
     #[cfg(test)]
     pub fn on_the_web_host(mut self) -> Runtime {
-        self.untagged_reaches_streams = true;
+        self.app.web = true;
         self
     }
 
@@ -224,7 +222,7 @@ impl Runtime {
                 .then(|| {
                     self.running
                         .iter()
-                        .position(|r| r.target == target && !other(r) && (self.untagged_reaches_streams || !r.task.streaming()))
+                        .position(|r| r.target == target && !other(r) && (self.app.web || !r.task.streaming()))
                 })
                 .flatten()
         });

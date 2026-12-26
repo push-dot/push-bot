@@ -25,6 +25,9 @@ shape ApplicationsView
   jobsWebUrl: string
   updatedAt: string
 
+shape ApplicationsPage
+  visibilityState: string
+
 shape Done
   ok: bool
 
@@ -33,7 +36,11 @@ fn countText(n: number): string = t("applications.count", count=n)
 component ApplicationsHome
   props
     active: bool
+    withdrawnId: string
+    open: action
   state epoch = 1
+  state pulled = false
+  state quiet = false
   state webUrl = ""
   state moreKey = 0
   state large = false
@@ -44,24 +51,25 @@ component ApplicationsHome
   derive loaded = view.epoch > 0
   derive paging = pending(more)
   derive moreFailed = moreKey == epoch and match more { case some(r) => not r.ok, case none => false }
-  derive refreshing = loaded and pending(view)
+  derive refreshing = pulled and loaded and pending(view)
   action reload
+    pulled = true
+    quiet = false
     epoch = epoch + 1
-  task showRefresh when active key=active
+  resource page = exactPage() as shape ApplicationsPage else empty()
+  task reread when active and page.visibilityState == "visible" key=page.visibilityState
     after(1, comeBack)
   action comeBack
-    if loaded
+    if loaded and not pending(view)
+      pulled = false
+      quiet = not (view.updatedAt != "" and not quiet)
       epoch = epoch + 1
   action loadMore
     if loaded and view.hasMore and not paging
       moreKey = epoch
       send more = moreApplications(epoch)
-  action openPosting(appUrl: string, web: string, sourceUrl: string)
-    if appUrl != ""
-      webUrl = web
-      openURL(appUrl, "opener")
-    else if sourceUrl != ""
-      openURL(sourceUrl)
+  action openRow(id: string)
+    open(`/my/applications/${id}`)
   action openJobs(appUrl: string, web: string)
     webUrl = web
     openURL(appUrl, "opener")
@@ -77,7 +85,7 @@ component ApplicationsHome
       if not loaded and failed(view)
         column flex=1 align-items="center" justify-content="center" gap=8 padding="0 40px" testId="applications-error"
           text keepWords(t("applications.loadFailed")) overflow-wrap="anywhere" class=b1 color="push.t2" text-align="center"
-          button press=reload buttonStyle="bordered" testId="applications-retry"
+          button press=reload min-height=44 buttonStyle="bordered" testId="applications-retry"
             text t("common.retry")
       else if not loaded
         column role="progressbar" aria-label=t("common.loading") testId="applications-loading"
@@ -94,11 +102,11 @@ component ApplicationsHome
           row justify-content="space-between" align-items="baseline" padding="16px 20px 4px"
             text t("applications.listTitle") role="heading" aria-level=2 class=h2
             text countText(view.total) class=c1 color="push.t3" font-weight=600 testId="applications-count"
-          if view.updatedAt != ""
+          if view.updatedAt != "" and not quiet
             row padding="0 20px 8px"
               text view.updatedAt class=c1 color="push.t3" testId="applications-updated"
           for r in view.rows key=r.id
-            button press=openPosting(r.appUrl, r.webUrl, r.sourceUrl) disabled=(r.appUrl == "" and r.sourceUrl == "") aria-label=r.label testId=`application-${r.id}` display="flex" flex-direction="row" align-items="center" padding="14px 20px" border-radius=6
+            button press=openRow(r.id) aria-label=(r.id == withdrawnId ? `${r.label}, ${t("applications.stage.withdrawn")}` : r.label) testId=`application-${r.id}` display="flex" flex-direction="row" align-items="center" padding="14px 20px" border-radius=6
               row width="100%" flex-wrap="wrap" align-items="center" gap=14
                 column width="3rem" height="3rem" align-items="center" justify-content="center" background-color=r.brand border-radius=15
                   if r.initial != ""
@@ -108,8 +116,8 @@ component ApplicationsHome
                 column flex-grow=1 flex-shrink=1 flex-basis="8rem" min-width=0 align-items="flex-start"
                   text r.title line-clamp=(large ? 2 : 1) overflow-wrap="break-word" text-align="left" class=b1 font-size="max(16px, calc(1rem - 1px))" line-height="max(24px, calc(1rem + 7px))" font-weight=700 color="push.t1" testId=`application-title-${r.id}`
                   text r.meta line-clamp=(large ? 2 : 1) text-align="left" class=c1 color="push.t3"
-                row align-items="center" justify-content="center" min-height=22 padding="0 7px" background-color=(r.solid ? "push.t1" : "push.fill") class=radiusXs
-                  text r.badge class=c2 font-weight=700 color=(r.solid ? "push.bg" : "push.t2") testId=`application-badge-${r.id}`
+                row align-items="center" justify-content="center" min-height=22 padding="0 7px" background-color=(r.solid and r.id != withdrawnId ? "push.t1" : "push.fill") class=radiusXs
+                  text (r.id == withdrawnId ? t("applications.stage.withdrawn") : r.badge) class=c2 font-weight=700 color=(r.solid and r.id != withdrawnId ? "push.bg" : "push.t2") testId=`application-badge-${r.id}`
           if moreFailed and not paging
             column align-items="center" gap=8 padding=12 role="alert" testId="applications-more-failed"
               text keepWords(t("common.loadFailed")) overflow-wrap="anywhere" class=c1 color="push.t3"

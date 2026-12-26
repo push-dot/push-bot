@@ -1,0 +1,133 @@
+use keepWords from "../../../shared/components/text.contract"
+use h2, h3, b1, c1, c2, radiusXs, radiusMd from "../../../theme/tokens.contract"
+use TextSizeProbe from "../../../shared/components/text_size_probe.contract"
+
+shape ApplicationDetail
+  id: string
+  company: string
+  title: string
+  initial: string
+  brand: string
+  badge: string
+  solid: bool
+  date: string
+  stage: string
+  revision: number
+  sourceUrl: string
+  appUrl: string
+  webUrl: string
+  sent: bool
+  withdrawable: bool
+  copy: string
+
+shape DetailPage
+  visibilityState: string
+
+shape WithdrawResult
+  ok: bool
+  message: string
+
+component ApplicationDetailScreen
+  props
+    applicationId: string
+    active: bool
+    withdrawnId: string
+    withdrawSeq: number
+    busy: bool
+    note: string
+    withdraw: action
+    open: action
+  state epoch = 1
+  state seenSeq = withdrawSeq
+  state webUrl = ""
+  state large = false
+  action measure(w: number, h: number)
+    large = h >= 28
+  resource view = application(applicationId, epoch) as shape ApplicationDetail else empty()
+  derive loaded = view.id != ""
+  derive gone = withdrawnId != "" and withdrawnId == view.id
+  derive badge = gone ? t("applications.stage.withdrawn") : view.badge
+  derive solid = view.solid and not gone
+  derive noted = note != "" and withdrawSeq > seenSeq and not busy
+  action reload
+    epoch = epoch + 1
+  resource page = exactPage() as shape DetailPage else empty()
+  task reread when active and page.visibilityState == "visible" key=page.visibilityState
+    after(1, comeBack)
+  task afterWrite when withdrawSeq > 0 key=withdrawSeq
+    after(1, readAgain)
+  action comeBack
+    if loaded and not pending(view)
+      epoch = epoch + 1
+  action readAgain
+    if loaded
+      epoch = epoch + 1
+  action openPosting
+    if view.appUrl != ""
+      webUrl = view.webUrl
+      openURL(view.appUrl, "opener")
+    else if view.sourceUrl != ""
+      openURL(view.sourceUrl)
+  action opened(result: string)
+    if result == "failed"
+      openURL(webUrl)
+  action openCopy
+    open(`/my/applications/${applicationId}/sent`)
+  action ask
+    showModal(`withdraw-${applicationId}`)
+  action confirm
+    if loaded and not busy
+      withdraw(view.id, view.revision, view.stage)
+  view
+    column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1"
+      column id="opener" change=opened display="none"
+      TextSizeProbe(fit=measure)
+      if not loaded and failed(view)
+        column flex=1 align-items="center" justify-content="center" gap=8 padding="0 40px" testId="application-error"
+          text keepWords(t("common.loadFailed")) overflow-wrap="anywhere" class=b1 color="push.t2" text-align="center"
+          button press=reload min-height=44 buttonStyle="bordered" testId="application-retry"
+            text keepWords(t("common.retry"))
+      else if not loaded
+        column role="progressbar" aria-label=t("common.loading") gap=8 padding="16px 20px" testId="application-loading"
+          column width="60%" height=20 background-color="push.fill" class=radiusXs
+          column width="40%" height=12 background-color="push.fill" class=radiusXs
+      else
+        scroll flex=1 min-height=0 testId="application-detail"
+          column gap=16 padding="16px 20px 32px"
+            row width="100%" flex-wrap="wrap" align-items="center" gap=14
+              column width="3rem" height="3rem" align-items="center" justify-content="center" background-color=view.brand border-radius=15
+                if view.initial != ""
+                  text view.initial class=h3 font-weight=800 color="push.onFill"
+                else
+                  image "symbol:sf/building.2" font-size=22 color="push.onFill" aria-hidden=true
+              column flex-grow=1 flex-shrink=1 flex-basis=(large ? "100%" : "8rem") min-width=0 align-items="flex-start"
+                text keepWords(view.company) overflow-wrap="anywhere" class=c1 color="push.t3" testId="application-company"
+                text keepWords(view.title) role="heading" aria-level=2 overflow-wrap="anywhere" class=h2 testId="application-title"
+            row flex-wrap="wrap" align-items="center" gap=8
+              row align-items="center" justify-content="center" min-height=22 padding="0 7px" background-color=(solid ? "push.t1" : "push.fill") class=radiusXs
+                text badge class=c2 font-weight=700 color=(solid ? "push.bg" : "push.t2") testId="application-stage"
+              text view.date class=c1 color="push.t3" testId="application-date"
+            if view.appUrl != "" or view.sourceUrl != ""
+              button press=openPosting min-height=44 buttonStyle="bordered" testId="application-posting"
+                text keepWords(t("materials.viewPosting"))
+            if view.copy == "kept"
+              button press=openCopy min-height=44 buttonStyle="bordered" testId="application-sent"
+                text keepWords(t("applications.sent.title"))
+            else if view.copy == "failed"
+              column align-items="center" gap=8 role="alert" testId="application-sent-failed"
+                text keepWords(t("common.loadFailed")) overflow-wrap="anywhere" class=c1 color="push.t3"
+                button press=reload min-height=44 buttonStyle="bordered" testId="application-sent-retry"
+                  text keepWords(t("common.retry"))
+            if view.withdrawable and not gone
+              button press=ask destructive=true disabled=busy min-height=44 buttonStyle="bordered" testId="application-withdraw"
+                text keepWords(t("applications.withdraw.button"))
+            if noted and not gone
+              text keepWords(note) role="alert" overflow-wrap="anywhere" class=c1 color="push.red" text-align="center" testId="application-withdraw-failed"
+            else if noted
+              text keepWords(note) role="status" overflow-wrap="anywhere" class=c1 color="push.t3" text-align="center" testId="application-withdraw-done"
+      dialog id=`withdraw-${applicationId}` role="alertdialog" aria-label=t("applications.withdraw.confirmTitle")
+        text t("applications.withdraw.confirmBody")
+        button press=confirm destructive=true commandfor=`withdraw-${applicationId}` command="close" testId="application-withdraw-confirm"
+          text t("applications.withdraw.confirm")
+        button commandfor=`withdraw-${applicationId}` command="close" testId="application-withdraw-keep"
+          text t("applications.withdraw.keep")

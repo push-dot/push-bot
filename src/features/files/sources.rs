@@ -76,6 +76,7 @@ fn share_kind(kind: &str) -> Option<ShareKind> {
         "source" => ShareKind::Source,
         "profile" => ShareKind::Profile,
         "document" => ShareKind::Document,
+        "sent" => ShareKind::Sent,
         _ => return None,
     })
 }
@@ -167,6 +168,11 @@ impl Flow for Save {
                     Some((path, query)) => self.download(app, now, path, query, self.name.clone()),
                     None => self.failed(app, ""),
                 },
+                Some(ShareKind::Sent) => {
+                    let (application, file) = self.reference.split_once('/').unwrap_or_default();
+                    let path = format!("applications/{}/sent/files/{}", encode_uri_component(application), encode_uri_component(file));
+                    self.download(app, now, path, vec![], self.name.clone())
+                }
                 Some(ShareKind::Source) => self.download(
                     app,
                     now,
@@ -508,7 +514,7 @@ impl Flow for Upload {
                 }
                 if self.purpose == UploadPurpose::Material && is_pdf(&self.picked) {
                     let mut reader = ScanReader::new(self.picked.clone(), self.id.clone());
-                    let read = reader.step(now, got);
+                    let read = reader.step(now, got, app.web);
                     self.reader = Some(reader);
                     self.step = UploadStep::Read;
                     return self.after_read(app, read);
@@ -520,7 +526,7 @@ impl Flow for Upload {
                 let Some(reader) = &mut self.reader else {
                     return self.cancelled();
                 };
-                let read = reader.step(now, got);
+                let read = reader.step(now, got, app.web);
                 self.after_read(app, read)
             }
             UploadStep::Send => {

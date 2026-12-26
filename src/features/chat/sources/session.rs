@@ -252,6 +252,7 @@ impl Session {
                 retrying: self.retrying,
                 reread_ms: self.state.liveness.reread_ms,
                 reread_key: self.state.liveness.reread_key,
+                history: self.loaded,
             },
         );
         view.last_event_at = self.state.liveness.last_event_at;

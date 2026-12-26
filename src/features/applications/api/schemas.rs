@@ -36,6 +36,22 @@ pub fn application(v: &Value) -> Application {
     }
 }
 
+pub struct Detail {
+    pub application: Application,
+    pub stage: String,
+    pub revision: f64,
+    pub sent: bool,
+}
+
+pub fn application_detail(v: &Value) -> Option<Detail> {
+    Some(Detail {
+        revision: v.get("revision")?.as_f64()?,
+        stage: text(v, "stage"),
+        sent: v.get("sentToCompany").and_then(Value::as_bool).unwrap_or_default(),
+        application: application(v),
+    })
+}
+
 pub struct Page {
     pub items: Vec<Application>,
     pub next_cursor: Option<String>,

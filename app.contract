@@ -27,6 +27,7 @@ use CodeDeleteResult from "./src/features/code/index.contract"
 use b1, b2, c1, h1, h3, tab, button from "./src/theme/tokens.contract"
 use subscribePush, pushPermissionState, PushSubscription, PushPermissionStatus from "@exact/push"
 use LegalLinks from "./src/features/terms/index.contract"
+use WithdrawResult from "./src/features/applications/index.contract"
 
 font "Noto Sans KR"
   400 = "assets/fonts/NotoSansKR-Regular.ttf"
@@ -156,6 +157,8 @@ routes nav
     crashReportMaterials "/crash-report/materials"
   tab my "/my"
     applications "/my/applications"
+    applicationDetail "/my/applications/:applicationId"
+    applicationSent "/my/applications/:applicationId/sent"
     profileSection "/my/profile/:section"
     plan "/my/plan"
     usage "/my/usage"
@@ -296,12 +299,10 @@ component PushBot
     match crashSent
       case some(r)
         if r.phase == "sent"
-          crashToast = t("crash.thanks")
-          crashToastSeq = crashToastSeq + 1
+          sayToast(t("crash.thanks"))
           closeCrashReport()
         else if r.phase == "retry"
-          crashToast = t("crash.retryNotice")
-          crashToastSeq = crashToastSeq + 1
+          sayToast(t("crash.retryNotice"))
           closeCrashReport()
         else if r.phase == "invalid"
           closeCrashReport()
@@ -312,6 +313,25 @@ component PushBot
   action closeCrashReport
     if isCrashReport(top(nav).name)
       nav = back(nav)
+  state withdrawingId = ""
+  state withdrawSeq = 0
+  mutation withdrawal as shape WithdrawResult then afterWithdraw
+  derive withdrawnId = pending(withdrawal) or (match withdrawal { case some(r) => r.ok, case none => false }) ? withdrawingId : ""
+  action withdrawApplicationNow(id: string, revision: number, stage: string)
+    if not pending(withdrawal)
+      withdrawingId = id
+      send withdrawal = withdrawApplication(id, revision, stage)
+  action afterWithdraw
+    withdrawSeq = withdrawSeq + 1
+    match withdrawal
+      case some(r)
+        if not (top(nav).name == "applicationDetail" and top(nav).params.applicationId == withdrawingId)
+          sayToast(r.message)
+      case none
+        crashToast = crashToast
+  action sayToast(message: string)
+    crashToast = message
+    crashToastSeq = crashToastSeq + 1
   action clearCrashToast
     crashToast = ""
   task rememberMinVersion when update.known and update.minVersion != minAppVersion
@@ -441,8 +461,7 @@ component PushBot
     nav = push(back(nav), path("termsUpdate"))
   action agreedTerms
     nav = back(nav)
-    crashToast = t("terms.update.done")
-    crashToastSeq = crashToastSeq + 1
+    sayToast(t("terms.update.done"))
     sessionChanged()
     readCodeFlag()
   action shareDoc
@@ -735,7 +754,7 @@ component PushBot
                       else if e.name == "chat" and findChat
                         ChatFindHeader(back=back)
                       else if e.name == "chat"
-                        ChatNativeHeader(title=(chatHead.name != "" ? chatHead.name : "Push Bot"), body=(chatHead.body != "" ? chatHead.body : "push.botBody"), back=back)
+                        ChatNativeHeader(title=(chatHead.name != "" ? chatHead.name : chatPlaceholder.listed != "" ? chatPlaceholder.listed : "Push Bot"), body=(chatHead.body != "" ? chatHead.body : "push.botBody"), back=back)
                       else if e.name == "chatMaterials"
                         TitleHeader(title=t("chat.materials.title"), testId="chat-materials-title")
                       else if e.name == "agenda"
@@ -743,7 +762,7 @@ component PushBot
                       else if e.name == "materials" or e.name == "bots"
                         text "" display="none"
                       else if e.name == "docView"
-                        DocViewHeader(title=(not docHead.found ? t("documents.viewTitle") : e.params.kind == "file" or docHead.hasPosting or docHead.isCopy ? docHead.title : docHead.kindLabel != "" ? docHead.kindLabel : t("documents.applicationProfile")), found=docHead.found, menu=(e.params.kind == "file" or docHead.found), shareDisabled=pending(docSaved), back=back, share=shareDoc)
+                        DocViewHeader(kind=e.params.kind, id=e.params.id, title=(not docHead.found ? t("documents.viewTitle") : e.params.kind == "file" or docHead.hasPosting or docHead.isCopy ? docHead.title : docHead.kindLabel != "" ? docHead.kindLabel : t("documents.applicationProfile")), found=docHead.found, menu=(e.params.kind == "file" or docHead.found), shareDisabled=pending(docSaved), back=back, share=shareDoc)
                       else if e.name == "docVersions"
                         TitleHeader(title=t("materials.versions.title"), testId="versions-title")
                       else if e.name == "docVersionDiff"
@@ -784,6 +803,10 @@ component PushBot
                         CodeSessionHeader(title=(e.params.sessionId == "new" ? t("code.session.new") : "Code"), sessionId=e.params.sessionId, menuId=`code-session-menu-${e.id}`, back=back)
                       else if e.name == "applications"
                         TitleHeader(title=t("applications.title"), testId="title-applications")
+                      else if e.name == "applicationDetail"
+                        TitleHeader(title=t("applications.detail.title"), testId="title-application")
+                      else if e.name == "applicationSent"
+                        TitleHeader(title=t("applications.sent.title"), testId="title-application-sent")
                       else if e.name == "my"
                         MyHeader(open=follow)
                       else if e.name == "profileSection"
@@ -847,7 +870,7 @@ component PushBot
                       else if ownsMaterials(e.name)
                         MaterialsScreens(route=e.name, scope=`${e.id}`, kind=e.params.kind, id=e.params.id, versionId=e.params.versionId, jobId=searchParam(e, "jobId"), sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openInTab=openInTab, onSearch=setSearching, share=shareDoc, shareError=docShareError, pickedFiles=materialPicked, pickedSeq=materialPickSeq, pickFiles=setMaterialPicked, clearPicked=clearMaterialPicked)
                       else if ownsMy(e.name)
-                        MyScreens(route=e.name, codeOn=codeOn, language=deviceTime.resolvedLocale, agreedVersion=access.termsVersion, agreedTerms=agreedTerms, scope=`${e.id}`, dark=darkLook, section=e.params.section, sessionChanged=sessionChanged, back=back, open=follow, theme=theme, pickTheme=pickTheme, active=(top(nav).name == e.name), connectionsBelow=(depth(nav) > 1 ? (match stack(nav).at(depth(nav) - 2) { case some(x) => x.name == "connections", case none => false }) : false), askPush=askPush, pushState=pushPermission.state, pushAskedOK=pushAskedOK, pushAskedFailed=pushAskedFailed, pushAskedPending=pushAskedPending, pushAskedMessage=pushAskedMessage, pushError=pushError, birthDate=birthDate, country=country, siteActions=siteActions.enabled, service=e.params.service, consentOrigin=searchParam(e, "from"), consentOriginPresent=(searchParam(e, "from") == "notionPages" ? stack(nav).map(x => x.name).includes("notionPages") : searchParam(e, "from") == "driveFiles" ? stack(nav).map(x => x.name).includes("driveFiles") : searchParam(e, "from") == "connections" ? stack(nav).map(x => x.name).includes("connections") : false), connectionsPresent=connectionsOpen, connectionsOnly=connectionsOnly, reportConnections=reportConnections, consentGrant=consentGrant, consumedGrant=consumedGrant, consumedGrantSeq=consumedGrantSeq, consumedGrantOrigin=consumedGrantOrigin, consumeConsent=consumeConsent, clearConsumed=clearConsumedGrant, grantConsent=grantConsent, goHome=goHome, swap=swap)
+                        MyScreens(route=e.name, codeOn=codeOn, language=deviceTime.resolvedLocale, agreedVersion=access.termsVersion, agreedTerms=agreedTerms, scope=`${e.id}`, dark=darkLook, section=e.params.section, sessionChanged=sessionChanged, back=back, open=follow, theme=theme, pickTheme=pickTheme, active=(top(nav).name == e.name), connectionsBelow=(depth(nav) > 1 ? (match stack(nav).at(depth(nav) - 2) { case some(x) => x.name == "connections", case none => false }) : false), askPush=askPush, pushState=pushPermission.state, pushAskedOK=pushAskedOK, pushAskedFailed=pushAskedFailed, pushAskedPending=pushAskedPending, pushAskedMessage=pushAskedMessage, pushError=pushError, birthDate=birthDate, country=country, siteActions=siteActions.enabled, service=e.params.service, consentOrigin=searchParam(e, "from"), consentOriginPresent=(searchParam(e, "from") == "notionPages" ? stack(nav).map(x => x.name).includes("notionPages") : searchParam(e, "from") == "driveFiles" ? stack(nav).map(x => x.name).includes("driveFiles") : searchParam(e, "from") == "connections" ? stack(nav).map(x => x.name).includes("connections") : false), connectionsPresent=connectionsOpen, connectionsOnly=connectionsOnly, reportConnections=reportConnections, consentGrant=consentGrant, consumedGrant=consumedGrant, consumedGrantSeq=consumedGrantSeq, consumedGrantOrigin=consumedGrantOrigin, consumeConsent=consumeConsent, clearConsumed=clearConsumedGrant, grantConsent=grantConsent, goHome=goHome, swap=swap, applicationId=e.params.applicationId, withdrawnId=withdrawnId, withdrawSeq=withdrawSeq, withdrawBusy=pending(withdrawal), withdraw=withdrawApplicationNow, withdrawNote=(e.params.applicationId == withdrawingId ? (match withdrawal { case some(r) => r.message, case none => "" }) : ""))
         else if failed(access) and access.kind != "admitted"
           AccessErrorScreen(retry=sessionChanged)
         else if access.kind == "waiting"

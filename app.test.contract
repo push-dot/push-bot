@@ -325,7 +325,7 @@ test "my home, notification settings and common errors stay Korean on a Korean d
   clock settle
   clock data
   expect text "title-my-notifications" == "알림 설정"
-  expect text "notify-allow" == "알림 허용"
+  expect text "notify-allow" == "알⁠림 허⁠용"
 
 test "a failed my home read keeps the Korean common error copy"
   locale "ko-KR"

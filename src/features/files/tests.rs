@@ -279,6 +279,14 @@ fn a_preview_keeps_its_own_file_so_a_share_never_removes_it_and_dropping_it_clea
 }
 
 #[test]
+fn a_sent_file_is_read_from_the_application_it_was_sent_with() {
+    let (mut w, _) = world(|_| reply(200, json!({ "data": {} })));
+    let shown: shapes::SavedFile = ask(&mut w, "previewFile", &[s("sent"), s("a1/f1"), s("이력서.pdf")]);
+    assert!(shown.path.starts_with("app:/cache/preview/") && shown.path.ends_with("/이력서.pdf"));
+    assert_eq!(w.paths(), ["GET /applications/a1/sent/files/f1"]);
+}
+
+#[test]
 fn scan_progress_reads_the_native_state_and_watches_its_topic() {
     let (mut w, _) = world(|_| reply(200, json!({})));
     w.native = Box::new(|r| {
@@ -459,8 +467,9 @@ fn a_number_the_server_finds_decides_the_notice_even_when_the_phone_found_none()
 }
 
 #[test]
-fn no_native_reader_uploads_as_today() {
+fn no_native_reader_on_the_web_uploads_as_before() {
     let (mut w, seen) = world(|_| reply(201, json!({ "data": { "id": "s1" } })));
+    w.app.web = true;
     w.native = Box::new(|_| {
         Some(Outcome::Failed {
             kind: exact_runner::FailureKind::Unsupported,
@@ -778,4 +787,46 @@ fn the_picked_copy_goes_after_the_library_accepted_refused_failed_or_cancelled_i
     });
     upload_unmocked(&mut w, "material", "scan.pdf", "application/pdf", 3.0);
     assert_eq!(w.removed_picks, [PICKED]);
+}
+
+fn no_answer(how: usize) -> Outcome {
+    match how {
+        0 => Outcome::Response(exact_runner::Response {
+            status: 500,
+            headers: vec![],
+            body: br#"{"ok":true}"#.to_vec(),
+        }),
+        1 => Outcome::Response(exact_runner::Response {
+            status: 200,
+            headers: vec![],
+            body: b"{".to_vec(),
+        }),
+        _ => Outcome::Failed {
+            kind: exact_runner::FailureKind::Unsupported,
+            message: "no answer".into(),
+        },
+    }
+}
+
+#[test]
+fn when_the_reader_gives_no_answer_the_upload_stops_and_the_picked_file_goes() {
+    for (silent_at, how) in ["pdfText", "readScan"].into_iter().flat_map(|op| (0..3).map(move |how| (op, how))) {
+        let (mut w, seen) = world(|_| reply(201, json!({ "data": { "id": "s1" } })));
+        w.native = Box::new(move |r| {
+            let call: Json = serde_json::from_slice(&r.body).unwrap_or_default();
+            Some(match call["op"].as_str().unwrap_or_default() {
+                op if op == silent_at => no_answer(how),
+                "pdfText" => native_reply(json!({"ok": true, "pageCount": 1, "pages": [{"index": 0, "chars": 0, "picture": true}]})),
+                _ => native_reply(json!({"ok": true})),
+            })
+        });
+        let up = upload_unmocked(&mut w, "material", "scan.pdf", "application/pdf", 3.0);
+        assert_eq!(
+            (up.ok, up.error_title.as_str(), up.error_body.as_str()),
+            (false, "글자를 읽을 수 없는 파일이에요", "글자를 선택할 수 있는 PDF나 Word 파일로 올려 주세요."),
+            "{silent_at} {how}"
+        );
+        assert!(seen.borrow().is_empty(), "{silent_at} {how}");
+        assert_eq!(w.removed_picks, ["app:/tmp/picked/1.pdf"], "{silent_at} {how}");
+    }
 }

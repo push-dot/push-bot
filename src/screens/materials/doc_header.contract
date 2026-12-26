@@ -1,17 +1,22 @@
 use h3 from "../../theme/tokens.contract"
+use DocName from "../../features/materials/index.contract"
 
 component DocViewHeader
   props
+    kind: string
+    id: string
     title: string
     found: bool
     menu: bool
     shareDisabled: bool
     back: action
     share: action
+  resource listed = docListed(kind, id) as shape DocName else empty()
+  derive shown = not found and listed.found ? listed.title : title
   view
     header display="flex" align-items="center" gap=8
       button id="close" press=back aria-label=t("materials.back") display="none" width=1 height=1 testId="doc-back"
-      text title role="heading" aria-level=2 class=h3 color="push.t1" flex=1 testId="doc-title"
+      text shown role="heading" aria-level=2 class=h3 color="push.t1" flex=1 testId="doc-title"
       if found
         button press=share disabled=shareDisabled aria-label=t("materials.share") testId="doc-share" width=44 height=44
           image "symbol:share"

@@ -1,6 +1,6 @@
 use serde_json::Value as Json;
 
-use super::doc_marks::{is_rule, unwrapped};
+use super::doc_marks::{is_rule, plain_text, unwrapped};
 use crate::features::materials::constants::{
     CAREERS_ALIASES, DONE_JOB, HEADLINE_ALIASES, INTRO_ALIASES, PROJECTS_ALIASES, PROJECT_SPLIT, SKILLS_ALIASES, STOPPED_JOB,
 };
@@ -203,6 +203,23 @@ fn visit(node: &Json, lines: &mut Vec<Raw>) {
         },
         _ => {}
     }
+}
+
+pub fn content_lines(content: &Json) -> Vec<(bool, String)> {
+    let parsed = content
+        .as_str()
+        .and_then(|s| serde_json::from_str::<Json>(s).ok())
+        .filter(|v| v.is_object() || v.is_array());
+    let mut lines = vec![];
+    match (&parsed, content.as_str()) {
+        (None, Some(plain)) => plain.split('\n').for_each(|l| push_lines(false, l, &mut lines)),
+        _ => visit(parsed.as_ref().unwrap_or(content), &mut lines),
+    }
+    lines
+        .into_iter()
+        .filter(|l| !l.text.is_empty())
+        .map(|l| (l.heading, format!("{}{}", l.marker, plain_text(&l.text))))
+        .collect()
 }
 
 fn section_of(label: &str) -> Section {

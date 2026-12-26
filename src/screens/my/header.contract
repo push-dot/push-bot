@@ -21,3 +21,5 @@ component ConnectionsHeader
       if count > 0
         button buttonStyle="glass" press=toggle aria-pressed=only aria-label=t("connections.count", count=count) font-size="min(0.9375rem, 15px)" font-weight=700 testId="connections-count"
           text (only ? t("connections.countOn", count=count) : t("connections.count", count=count))
+      else
+        text t("connections.count", count=1) padding="0 12px" opacity=0 aria-hidden=true font-size="min(0.9375rem, 15px)" font-weight=700 testId="connections-count-place"

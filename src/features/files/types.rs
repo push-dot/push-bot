@@ -35,6 +35,7 @@ pub enum ShareKind {
     Source,
     Profile,
     Document,
+    Sent,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

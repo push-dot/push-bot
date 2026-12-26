@@ -26,6 +26,9 @@ shape MyHomeData
 
 fn themeName(key: string): string = (key == "light" ? t("my.theme.light") : key == "dark" ? t("my.theme.dark") : t("my.theme.system"))
 
+shape MyPage
+  visibilityState: string
+
 component MyHome
   props
     termsAgreed: option<string>
@@ -53,6 +56,15 @@ component MyHomeLive
     scope: string
   resource links = legalLinks(termsAgreed) as shape LegalLinks else empty()
   resource home = meHome() when active as shape MyHomeData else empty()
+  resource page = exactPage() as shape MyPage else empty()
+  state termsHeld = false
+  derive termsRow = links.update and not termsHeld
+  task holdTerms when active and page.visibilityState != "hidden" and pending(links) and not termsRow and not termsHeld
+    after(1, holdLateTerms)
+  task releaseTerms when not active and termsHeld
+    after(600, releaseLateTerms)
+  task releaseHiddenTerms when page.visibilityState == "hidden" and termsHeld
+    after(1, releaseLateTerms)
   resource settings = meSettings() when active as shape MySettings else empty()
   mutation saved as shape Reply refreshes home
   mutation remembered as shape Reply queue refreshes settings then afterRemembered
@@ -62,6 +74,9 @@ component MyHomeLive
   state notice = ""
   state noticeSeq = 0
   state shotError = ""
+  state noMail = false
+  state copied = false
+  derive supportAddress = match first(settings.supportUrl.split("?")) { case some(u) => u.split(":").slice(1).join(":"), case none => "" }
   state memorySending = false
   derive saveError = match saved { case some(r) => r.error, case none => "" }
   derive toneRow = first(home.toneOptions.filter(o => o.key == home.toneKey))
@@ -70,6 +85,10 @@ component MyHomeLive
   derive accessRow = first(home.accessOptions.filter(o => o.key == home.accessKey))
   derive accessShown = match accessRow { case some(o) => o.label, case none => "" }
   derive hasData = settings.loaded and home.toneOptions.length > 0
+  action holdLateTerms
+    termsHeld = true
+  action releaseLateTerms
+    termsHeld = false
   action reload
     refresh home
     refresh settings
@@ -144,6 +163,16 @@ component MyHomeLive
         shotError = shotError
   action cancelScreenshot
     send clearedShot = feedbackScreenshotClear()
+  action openSupport
+    if settings.supportUrl != ""
+      noMail = false
+      copied = false
+      openURL(settings.supportUrl, "my-support-opener")
+  action supportOpened(result: string)
+    noMail = result == "failed"
+  action copyAddress
+    copyText(supportAddress)
+    copied = true
   action openLanguage
     openURL("app-settings:")
   view
@@ -169,11 +198,11 @@ component MyHomeLive
                   column flex=1 display="flex" flex-direction="column"
                     text home.name class=b1 font-weight=700 testId="my-account-name"
                   Chevron(size=18, color="push.t1")
-              if links.update
+              if termsRow
                 MyRow(label=t("my.termsUpdate"), value="", href=path("termsUpdate"), first=(home.name == ""), bold=false, testId="my-terms-update")
               if home.usage != ""
-                MyRow(label=home.usage, value="", href=path("usage"), first=(home.name == "" and not links.update), bold=false, testId="my-usage")
-              MyRow(label=t("my.subscription"), value="", href=path("plan"), first=(home.name == "" and home.usage == "" and not links.update), bold=false, testId="my-plan")
+                MyRow(label=home.usage, value="", href=path("usage"), first=(home.name == "" and not termsRow), bold=false, testId="my-usage")
+              MyRow(label=t("my.subscription"), value="", href=path("plan"), first=(home.name == "" and home.usage == "" and not termsRow), bold=false, testId="my-plan")
             column margin-top=12 display="flex" flex-direction="column"
               MyGroup()
                 MyRow(label=t("my.profile"), value="", href=path("profileSection", "home"), first=true, bold=false, testId="my-profile-home")
@@ -199,7 +228,14 @@ component MyHomeLive
                   Chevron(size=16, color="push.t3")
             MyTitle(label=t("my.section.support"))
             MyGroup()
-              MyRow(label=t("my.support"), value="", href=settings.supportUrl, first=true, bold=false, testId="my-support")
+              MyRowButton(label=t("my.support"), first=true, testId="my-support", press=openSupport)
+              column id="my-support-opener" change=supportOpened display="none"
+              if noMail
+                column gap=8 padding="0 0 12px 0" display="flex" flex-direction="column" align-items="flex-start" testId="my-support-no-mail"
+                  text keepWords(t("my.support.noMail")) overflow-wrap="anywhere" color="push.t2" class=c1 role="alert" testId="my-support-no-mail-text"
+                  text supportAddress overflow-wrap="anywhere" class=b1 color="push.t1" testId="my-support-address"
+                  button press=copyAddress min-height=44 buttonStyle="bordered" testId="my-support-copy"
+                    text keepWords(copied ? t("invite.copied") : t("my.support.copyAddress"))
               MyRowButton(label=t("my.privacy"), first=false, testId="my-privacy", press=openNotice("privacyPolicy"))
               MyRowButton(label=t("my.paidTerms"), first=false, testId="my-paid", press=openNotice("paidTerms"))
               MyRowButton(label=t("my.terms"), first=false, testId="my-terms", press=openNotice("termsOfService"))

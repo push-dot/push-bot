@@ -7,9 +7,9 @@
   ],
   "exceptions": [],
   "numbers": {
-    "files_over_500": 41,
-    "files_over_1000": 15,
-    "lines_over_500": 19514,
+    "files_over_500": 33,
+    "files_over_1000": 11,
+    "lines_over_500": 12776,
     "todo": 0,
     "lint_off": 9,
     "any": 0,

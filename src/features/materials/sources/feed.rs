@@ -10,7 +10,7 @@ use crate::features::materials::api::get_materials;
 use crate::features::materials::api::{page as page_of, page_counted};
 use crate::features::materials::{materials_view, merge_pages, AddAction, ListState, MaterialTab};
 use crate::shapes::{self, ContractValue};
-use crate::shared::api::contract::{MaterialCounts, MaterialsPage};
+use crate::shared::api::contract::{MaterialCounts, MaterialKind, MaterialsPage};
 use crate::shared::api::errors::{is_aborted, malformed_failure, ApiFailure, ErrorKind};
 use crate::shared::infra::language::app_language;
 use crate::shared::infra::secret::Sessions;
@@ -26,6 +26,12 @@ pub struct Feed {
 }
 
 impl Feed {
+    pub fn title(&self, file: bool, id: &str) -> Option<&str> {
+        let kind = if file { MaterialKind::File } else { MaterialKind::Document };
+        let items = self.page.iter().flat_map(|page| &page.sections).flat_map(|section| &section.items);
+        items.into_iter().find(|item| item.kind() == kind && item.id() == id).map(|item| item.title())
+    }
+
     pub fn clear(&mut self) {
         self.generation += 1;
         self.key = None;

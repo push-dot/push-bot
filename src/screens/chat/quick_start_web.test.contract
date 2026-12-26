@@ -102,3 +102,51 @@ test "the quick sheet option switch uses the accent colour when on"
   tap "qs-option"
   clock settle
   expect sample "qs-option" at 5 15 == "#FFFFFF" within 2
+
+test "a slow history shows placeholder bubbles after 300 ms until it is there"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [], "page": {"nextCursor": null, "hasMore": false}, "live": null} after 1000
+  before data
+  at "/bots/b1"
+  expect tree has "chat-loading"
+  expect tree missing "chat-skeleton"
+  clock +200
+  expect tree missing "chat-skeleton"
+  clock +200
+  expect tree has "chat-skeleton"
+  clock +800
+  clock data
+  clock settle
+  expect tree missing "chat-skeleton"
+  expect tree has "chat-greeting"
+
+test "a history that comes within 300 ms shows no placeholder bubbles"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [], "page": {"nextCursor": null, "hasMore": false}, "live": null} after 100
+  before data
+  at "/bots/b1"
+  expect tree missing "chat-skeleton"
+  clock +150
+  clock data
+  expect tree missing "chat-skeleton"
+  expect tree has "chat-greeting"
+  clock +400
+  expect tree missing "chat-skeleton"
+
+test "a failed history read shows no placeholder bubbles, and a retry starts the 300 ms again"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 500 {"error": {"code": "INTERNAL", "message": "down"}}
+  at "/bots/b1"
+  clock data
+  clock +400
+  expect tree has "chat-error"
+  expect tree missing "chat-skeleton"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [], "page": {"nextCursor": null, "hasMore": false}, "live": null} after 1000
+  tap "chat-retry"
+  expect tree missing "chat-skeleton"
+  clock +200
+  expect tree missing "chat-skeleton"
+  clock +200
+  expect tree has "chat-skeleton"
+  clock +800
+  clock data
+  clock settle
+  expect tree missing "chat-skeleton"
+  expect tree has "chat-greeting"
