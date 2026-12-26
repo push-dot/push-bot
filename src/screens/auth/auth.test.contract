@@ -1215,3 +1215,55 @@ test "at the largest text the sign-in labels stay on one line"
   expect layout "start-github-label" height <= 30
   expect layout "start-apple-label" height <= 30
   expect layout "start-google-label" height <= 30
+
+test "the code screen says the code is being sent until the server answers"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}} after 500
+  tap "start-phone"
+  type "phone-input" "01012345678"
+  tap "send-code"
+  expect text "otp-sent-line" == "로 6⁠자⁠리 번⁠호⁠를 보⁠내⁠는 중⁠이⁠에⁠요⁠."
+  clock +500
+  clock data
+  clock settle
+  expect text "otp-sent-line" == "로 6⁠자⁠리 번⁠호⁠를 보⁠냈⁠어⁠요⁠."
+
+test "the daily code limit keeps the phone screen and says the wait in hours"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 429 {"error": {"code": "RATE_LIMITED", "message": "too many requests", "details": {"retryAfterSec": 37580}}}
+  tap "start-phone"
+  type "phone-input" "01012345678"
+  tap "send-code"
+  clock data
+  clock settle
+  expect tree missing "title-otp"
+  expect text "phone-error" == "오⁠늘 받⁠을 수 있⁠는 인⁠증⁠번⁠호⁠를 모⁠두 썼⁠어⁠요⁠. 11⁠시⁠간 뒤⁠에 다⁠시 받⁠을 수 있⁠어⁠요⁠."
+
+test "a short address limit keeps the phone screen and does not say a code was sent"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 429 {"error": {"code": "RATE_LIMITED", "message": "too many requests", "details": {"retryAfterSec": 30}}}
+  tap "start-phone"
+  type "phone-input" "01012345678"
+  tap "send-code"
+  clock data
+  clock settle
+  expect tree missing "title-otp"
+  expect text "phone-error" == "0:30 후⁠에 다⁠시 받⁠을 수 있⁠어⁠요"
+
+test "a refused send-again after a real code keeps the code input"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}}
+  tap "start-phone"
+  type "phone-input" "01012345678"
+  tap "send-code"
+  clock data
+  clock +60000
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 429 {"error": {"code": "RATE_LIMITED", "message": "too many requests", "details": {"retryAfterSec": 37580}}}
+  tap "otp-resend-link"
+  clock data
+  clock settle
+  expect tree has "title-otp"
+  expect tree has "otp-input"
+  expect tree missing "otp-countdown"
+  expect text "otp-error" == "오⁠늘 받⁠을 수 있⁠는 인⁠증⁠번⁠호⁠를 모⁠두 썼⁠어⁠요⁠. 11⁠시⁠간 뒤⁠에 다⁠시 받⁠을 수 있⁠어⁠요⁠."
+  expect text "otp-sent-line" == "로 6⁠자⁠리 번⁠호⁠를 보⁠냈⁠어⁠요⁠."
