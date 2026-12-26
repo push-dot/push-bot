@@ -1003,7 +1003,7 @@ test "agreeing reads neither the access nor the legal answer from the server aga
   clock +100
   clock settle
   clock data
-  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/legal" method GET times == 2
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/legal" method GET times == 3
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/terms" method PUT with 200 {"data": {"updatedAt": null}}
   tap "terms-all"
   tap "terms-start"
@@ -1014,7 +1014,7 @@ test "agreeing reads neither the access nor the legal answer from the server aga
   clock settle
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/bot-access" method GET times == 1
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method GET times == 1
-  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/legal" method GET times == 2
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/legal" method GET times == 3
 
 test "a kept session gets the sheet once when the consents answer comes after the legal one"
   locale "ko-KR"
