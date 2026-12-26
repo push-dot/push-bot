@@ -13,7 +13,7 @@ use crate::features::materials::Staged;
 use crate::shapes::{self, ContractValue};
 use crate::shared::testing::reply;
 
-const AT: &str = "2026-11-25T21:00:00Z";
+pub const AT: &str = "2026-11-25T21:00:00Z";
 
 pub fn world(route: impl Fn(&Request) -> Outcome + 'static) -> World {
     let session = json!({ "accessToken": "old", "refreshToken": "r1", "accessExpiresAt": NOW + 600_000.0 }).to_string();

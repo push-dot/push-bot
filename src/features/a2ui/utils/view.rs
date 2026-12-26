@@ -9,7 +9,7 @@ use super::model::{path_of, read_pointer, resolve_boolean, resolve_json, resolve
 use super::parse::parse_frame;
 use crate::features::a2ui::constants::{CONTAINER_TYPES, DISTRIBUTED, ICONS, LOCAL_NAMES, LOCAL_PATH, MAX_DEPTH, MEDIA_ORIGINS, MINUS_SIGN, UNKNOWN_ICON};
 use crate::features::a2ui::types::{ButtonAction, ChoiceOption, DiffLine, Dyn, Node, NodeKind, PushChoice, Surface};
-use crate::shared::api::contract::{A2uiAnswerContext, A2uiResultActionId};
+use crate::shared::api::contract::{A2uiAnswerContext, A2uiKind, A2uiResultActionId};
 use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::number::{js_number, to_fixed};
 use crate::shared::utils::text::keep_hangul_words;
@@ -718,6 +718,16 @@ fn choice_view(ctx: &ViewContext, choice: &PushChoice) -> ChoiceView {
         "picked".into()
     } else {
         "resolved".into()
+    };
+    let picked_label = match answered.as_str() {
+        "approved" | "closed" => choice
+            .questions
+            .iter()
+            .flat_map(|q| q.choices.iter())
+            .find(|c| c.id == "approve" && ctx.surface.kind == A2uiKind::Approval)
+            .map(|c| c.label.clone())
+            .unwrap_or_default(),
+        _ => picked_label,
     };
     ChoiceView {
         form: choice.form.clone(),
