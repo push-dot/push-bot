@@ -1,4 +1,4 @@
-use Done from "../../chat/components/shapes.contract"
+use Done from "../../chat/index.contract"
 
 component ForgetKeys
   props

@@ -1,7 +1,7 @@
 use keepWords from "../../../shared/components/text.contract"
 use b1, c1 from "../../../theme/tokens.contract"
 use SheetBody from "../../../shared/components/sheet_body.contract"
-use Done from "../../chat/components/shapes.contract"
+use Done from "../../chat/index.contract"
 
 shape LinkReply
   ok: bool
