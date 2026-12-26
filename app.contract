@@ -1,5 +1,5 @@
 use keepWords from "./src/shared/components/text.contract"
-use SignedOutScreen, WaitingScreen, AccessErrorScreen, TermsUpdateAlert, Done, PushDevice from "./src/features/auth/index.contract"
+use SignedOutScreen, WaitingScreen, AccessErrorScreen, TermsUpdateAlert, Done, PushDevice, RestoredToast from "./src/features/auth/index.contract"
 use BotsScreens, isBotsSheet, ownsBots, botsDetent from "./src/screens/bots/stack.contract"
 use ConsentView, SuggestionReply from "./src/features/bots/index.contract"
 use ChatScreens, isChatSheet, ownsChat, chatDetent, isQuickInput from "./src/screens/chat/stack.contract"
@@ -40,7 +40,6 @@ enum AccessKind
   "signedOut"
   "waiting"
   "admitted"
-
 shape Opened
   path: string
 
@@ -931,6 +930,7 @@ component PushBot
           ConsentView(failed=gateFailed, busy=pending(gateAgreed), updated=gate.transferUpdateRequired, agree=agreeGate, decline=declineGate, readMore=openGateTerms, prefix="gate-")
       A2uiTestHarness()
       TermsUpdateAlert(shown=access.kind == "admitted", date=links.updateDate, open=openTermsUpdate, later=laterTermsUpdate)
+      RestoredToast(admitted=(access.kind == "admitted" and not updateRequired), busy=(crashToast != "" or gate.termsRequired or showConsentGate))
       if crashToast != ""
         Toast(message=crashToast, dismiss=clearCrashToast, seq=crashToastSeq)
 

@@ -565,6 +565,7 @@ test "delete: the connection notice is shown above the delete button in Korean"
   expect text "delete-connections" == "연⁠결⁠한 서⁠비⁠스⁠는 바⁠로 연⁠결⁠이 끊⁠겨⁠요⁠. 계⁠정⁠을 되⁠돌⁠려⁠도 다⁠시 연⁠결⁠해⁠야 해⁠요⁠."
   expect tree has "delete-submit"
   expect layout "delete-connections" bottom <= layout "delete-submit" top
+  expect tree has "delete-reconnect"
 
 test "delete: the connection notice is shown above the delete button in English"
   locale "en-US"
@@ -581,6 +582,7 @@ test "delete: the connection notice is shown above the delete button in English"
   expect text "delete-connections" == "Your connected services are disconnected right away. If you restore your account, you'll need to connect them again."
   expect tree has "delete-submit"
   expect layout "delete-connections" bottom <= layout "delete-submit" top
+  expect tree has "delete-reconnect"
 
 test "delete: a refused delete keeps the page and says why"
   answer source meDeleteAccount with {"ok": false, "error": "탈퇴는 로그인한 지 10분 안에만 할 수 있어요. 인증번호를 다시 받아 주세요."}

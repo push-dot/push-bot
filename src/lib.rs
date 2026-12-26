@@ -41,6 +41,7 @@ pub const RUST_SOURCES: &[&str] = &[
     "legalGate",
     "agreeConsents",
     "dismissConsent",
+    "takeRestored",
     "updateGate",
     "setTimeOffset",
     "bots",

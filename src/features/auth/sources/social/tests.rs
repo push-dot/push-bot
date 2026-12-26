@@ -57,7 +57,7 @@ fn query(url: &str, name: &str) -> String {
 fn oauth_world(auth: Outcome, exchange: Outcome) -> World {
     World::new(&[], move |r: &Request| {
         let path = r.url.replace(BASE, "");
-        Some(if path.starts_with("/auth/google/start") {
+        Some(if path.contains("/start") {
             reply(200, json!({ "data": { "authorizationUrl": AUTHORIZE, "state": "s1", "expiresAt": "x" } }))
         } else if r.is_auth() {
             auth.clone()
@@ -107,6 +107,53 @@ fn a_created_social_account_asks_for_the_private_profile_and_an_existing_one_doe
     let mut existing = oauth_world(callback(200, "push://auth/callback?code=c1&state=s1"), session());
     assert_eq!(answer(existing.run(OAuthSignIn::new(Provider::Google))), (true, String::new()));
     assert!(!existing.app.auth.profile_default_pending);
+}
+
+#[test]
+fn a_sign_in_that_cancels_a_deletion_is_told_once_and_not_after_sign_out() {
+    let restored = reply(
+        200,
+        json!({ "data": { "accessToken": "a", "refreshToken": "r", "expiresIn": 900, "restored": true } }),
+    );
+    let told = |answered: exact_runner::Outcome, provider: Option<Provider>| {
+        let mut world = oauth_world(callback(200, "push://auth/callback?code=c1&state=s1"), answered);
+        match provider {
+            Some(provider) => world.run(OAuthSignIn::new(provider)),
+            None => world.run(AppleSignIn::default()),
+        };
+        world
+    };
+    for provider in [Provider::Google, Provider::Github] {
+        let world = told(restored.clone(), Some(provider));
+        assert_eq!(world.app.auth.restored, Some(world.app.auth.sessions.sign_in()));
+    }
+    let mut world = told(restored.clone(), Some(Provider::Google));
+    world.app.auth.sessions.clear(&mut world.store).unwrap();
+    assert_ne!(world.app.auth.restored, Some(world.app.auth.sessions.sign_in()));
+    let world = told(session(), Some(Provider::Google));
+    assert_eq!(world.app.auth.restored, None);
+}
+
+#[test]
+fn an_apple_sign_in_that_cancels_a_deletion_is_told_too() {
+    let token = json!({ "authorization": { "id_token": "apple-jwt" } });
+    let mut world = World::new(&[], |r: &Request| {
+        Some(if r.url.ends_with("/auth/apple/native") {
+            reply(
+                200,
+                json!({ "data": { "accessToken": "a", "refreshToken": "r", "expiresIn": 900, "restored": true } }),
+            )
+        } else {
+            reply(404, json!({}))
+        })
+    });
+    world.native = Box::new(move |_: &Request| {
+        Some(native(
+            json!({ "type": "identity", "id": "", "configURL": APPLE_CONFIG_URL, "isAutoSelected": false, "token": token, "handle": "h" }),
+        ))
+    });
+    assert_eq!(answer(world.run(AppleSignIn::default())), (true, String::new()));
+    assert_eq!(world.app.auth.restored, Some(world.app.auth.sessions.sign_in()));
 }
 
 #[test]

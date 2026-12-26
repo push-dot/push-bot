@@ -341,7 +341,7 @@ impl Flow for VerifyCode {
                 app.user_id = id.into();
             }
         }
-        let saved = value.and_then(|v| session_of(&v, now)).map(|session| auth.sessions.save(store, &session));
+        let saved = auth.save_sign_in(store, value, now);
         Next::Done(Reply::Phone(match saved {
             Ok(_) => ok_reply(0.0),
             Err(failure) => phone_reply(&app.language, &failure),
