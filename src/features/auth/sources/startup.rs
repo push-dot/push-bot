@@ -1,11 +1,15 @@
-use exact_runner::Store;
+use exact_runner::{Request, Store};
+use serde_json::json;
 
 use crate::app::diagnostics::{StepKind, Tracked, ValuePark};
 use crate::app::flow::{Flow, Got, Need, Next, Reply};
 use crate::app::App;
+use crate::features::auth::Access;
 use crate::shapes::{self, ContractValue};
-use crate::shared::api::errors::malformed_failure;
+use crate::shared::api::errors::{malformed_failure, ApiFailure};
 use crate::shared::infra::native::push;
+
+use super::AccessFlow;
 
 #[derive(Debug, Default)]
 pub struct StartupPush;
@@ -40,4 +44,36 @@ impl Flow for StartupPush {
 
 pub fn startup_push() -> Tracked<StartupPush, ValuePark> {
     Tracked::new(StartupPush, StepKind::Push)
+}
+
+fn phone_notifications(on: bool) -> Request {
+    Request::native(json!({ "op": "notifications", "on": on }).to_string().into_bytes())
+}
+
+#[derive(Debug, Default)]
+pub struct AccessAndPhone {
+    access: AccessFlow,
+    told: Option<Result<Access, ApiFailure>>,
+}
+
+impl Flow for AccessAndPhone {
+    fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Next {
+        if let Some(access) = self.told.take() {
+            return Next::Done(Reply::Access(access));
+        }
+        match self.access.step(app, store, now, got) {
+            Next::Done(Reply::Access(access)) => match app.auth.sessions.take_notify() {
+                Some(on) => {
+                    self.told = Some(access);
+                    Next::Need(Need::Native(phone_notifications(on)))
+                }
+                None => Next::Done(Reply::Access(access)),
+            },
+            next => next,
+        }
+    }
+
+    fn cancel(&mut self, app: &mut App) {
+        self.access.cancel(app);
+    }
 }

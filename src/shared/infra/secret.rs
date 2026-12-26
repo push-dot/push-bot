@@ -24,6 +24,7 @@ pub fn forget_account_marks(store: &mut Store) {
 #[derive(Debug, Default)]
 pub struct Sessions {
     sign_in: u64,
+    notify: Option<bool>,
 }
 
 impl Sessions {
@@ -39,10 +40,17 @@ impl Sessions {
         self.sign_in
     }
 
+    pub fn take_notify(&mut self) -> Option<bool> {
+        self.notify.take()
+    }
+
     pub fn save(&mut self, store: &mut Store, session: &Session) -> Result<(), StoreError> {
         let signing_in = matches!(Sessions::read(store), Ok(None));
         store.set(SESSION_SECRET, &session_json(session))?;
         self.sign_in += u64::from(signing_in);
+        if signing_in {
+            self.notify = Some(true);
+        }
         Ok(())
     }
 
@@ -58,6 +66,9 @@ impl Sessions {
         store.forget(SESSION_SECRET)?;
         forget_account_marks(store);
         self.sign_in += u64::from(signing_out);
+        if signing_out {
+            self.notify = Some(false);
+        }
         Ok(())
     }
 }

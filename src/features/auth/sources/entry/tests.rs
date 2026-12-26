@@ -973,3 +973,43 @@ fn every_way_out_forgets_the_account_marks() {
         assert_eq!(world.store.get("transfer-notice"), None, "unauthorized");
     }
 }
+
+fn told_the_phone(world: &mut World) -> Rc<std::cell::RefCell<Vec<(Value, bool)>>> {
+    let told = Rc::new(std::cell::RefCell::new(Vec::new()));
+    let seen = told.clone();
+    world.native = Box::new(move |r| {
+        let call: Value = serde_json::from_slice(&r.body).unwrap_or_default();
+        seen.borrow_mut().push((call["on"].clone(), call["op"] == "notifications"));
+        Some(reply(200, json!({ "ok": true })))
+    });
+    told
+}
+
+#[test]
+fn a_session_the_server_ends_tells_the_phone_to_ask_for_no_notifications_once_and_only_after_it_is_deleted() {
+    let mut world = World::new(&signed_in(), |_| Some(error(401, "SESSION_REPLACED")));
+    let told = told_the_phone(&mut world);
+    assert!(read_access_and_tell(&mut world).is_ok());
+    assert_eq!(Sessions::load(&world.store), None);
+    assert_eq!(*told.borrow(), [(json!(false), true)]);
+    assert!(read_access_and_tell(&mut world).is_ok());
+    assert_eq!(told.borrow().len(), 1);
+}
+
+#[test]
+fn the_phone_hears_nothing_at_a_start_without_a_session_and_hears_each_sign_out_and_sign_in_once() {
+    let mut world = World::new(&[], |_| Some(error(404, "NOT_FOUND")));
+    let told = told_the_phone(&mut world);
+    assert!(read_access_and_tell(&mut world).is_ok());
+    assert!(told.borrow().is_empty());
+    let session = session_of(&json!({ "accessToken": "a", "refreshToken": "r", "expiresIn": 900 }), 0.0).unwrap();
+    world.app.auth.sessions.save(&mut world.store, &session).unwrap();
+    let _ = read_access_and_tell(&mut world);
+    world.app.auth.sessions.clear(&mut world.store).unwrap();
+    let _ = read_access_and_tell(&mut world);
+    assert_eq!(*told.borrow(), [(json!(true), true), (json!(false), true)]);
+}
+
+fn read_access_and_tell(world: &mut World) -> Result<Access, ApiFailure> {
+    access_of_reply(world.run(super::super::startup::AccessAndPhone::default()))
+}

@@ -469,3 +469,22 @@ fn a_turn_wait_times_out_after_thirty_seconds_and_retries() {
     w.settle();
     assert!(registered(&mut w, first).is_ok());
 }
+
+#[test]
+fn a_new_token_announced_while_the_old_one_is_being_posted_after_a_sign_in_is_the_one_the_server_keeps() {
+    let (open, shut) = gate();
+    let mut w = world(None, move |r| {
+        let held = r.method == "POST" && !shut.get() && r.url.ends_with("/me/devices");
+        (!held).then(|| answer(201)(r))
+    });
+    register(&mut w, apple("old"));
+    w.settle();
+    register(&mut w, apple("new"));
+    w.settle();
+    assert_eq!(w.paths(), ["POST /me/devices"]);
+    open.set(true);
+    w.settle();
+    assert_eq!(w.paths(), ["POST /me/devices", "POST /me/devices/unregister", "POST /me/devices"]);
+    assert_eq!(w.calls[1].body, json!({ "token": OLD }));
+    assert_eq!(w.store.get("push-token"), Some("ExponentPushToken[new]"));
+}
