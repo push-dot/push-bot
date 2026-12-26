@@ -501,6 +501,70 @@ fn a_link_quick_start_posts_messages_stream_after_hub_profile_loads() {
 }
 
 #[test]
+fn every_hidden_chip_sends_its_own_words_with_what_was_picked_or_typed() {
+    let cases: [(&str, &str, &str, bool, &str, &str); 6] = [
+        (
+            "deadline",
+            "",
+            "",
+            false,
+            "",
+            "북마크한 공고 중 일주일 안에 마감되는 공고와 준비할 일을 알려 주세요",
+        ),
+        (
+            "fit",
+            "p2",
+            "",
+            false,
+            "",
+            "당근 서버 공고와 내 프로필을 비교해서 적합도와 부족한 점을 알려 주세요",
+        ),
+        ("status", "a1", "", false, "", "토스 지원 현황을 정리하고 다음에 할 일을 알려 주세요"),
+        ("reply", "o1", "", false, "", "김푸시 님의 제안 “커피챗 어때요”에 보낼 답장 초안을 써 주세요"),
+        ("boost", "p1", "", false, "d1", "토스 백엔드 공고에 맞춰 이력서 점수를 올려 주세요"),
+        (
+            "match",
+            "",
+            "판교",
+            true,
+            "",
+            "판교 조건으로 공고를 찾아 주세요. 적합도 7점 이상인 공고만 보여 주세요",
+        ),
+    ];
+    for (key, ids, chips, only_fit, doc, text) in cases {
+        let mut w = world(|r| {
+            let rows = if r.url.contains("HUB_PROFILE") {
+                json!([{ "id": "hub1", "title": "허브 프로필" }])
+            } else if r.url.contains("/sources") {
+                json!([{ "id": "d1", "fileName": "이력서.pdf" }])
+            } else if r.url.contains("/me/bookmarks") {
+                json!([
+                    { "id": "p1", "company": "토스", "title": "백엔드", "location": "서울", "careerMin": 3, "careerMax": 5 },
+                    { "id": "p2", "company": "당근", "title": "서버", "location": "서울", "careerMin": 0, "careerMax": Json::Null }
+                ])
+            } else if r.url.contains("/applications") {
+                json!([{ "id": "a1", "revision": 1, "jobId": "j1", "company": "토스", "title": "백엔드", "stage": "INTERVIEW", "appliedAt": "2026-11-01T00:00:00Z", "createdAt": "2026-10-01T00:00:00Z" }])
+            } else if r.url.contains("/me/offers") {
+                json!([{ "id": "o1", "status": "SENT", "message": "커피챗 어때요", "createdAt": "2026-12-02T00:00:00Z", "sender": { "displayName": "김푸시" }, "posting": Json::Null }])
+            } else if r.url.contains("/me/posting-views") {
+                json!([])
+            } else {
+                return empty();
+            };
+            reply(200, json!({ "data": rows, "page": { "nextCursor": Json::Null, "hasMore": false } }))
+        });
+        thread(&mut w, "b1", 1.0);
+        let args = [s("b1"), s(key), s(ids), s(""), s(chips), Value::Bool(only_fit), s(doc), s(""), s(""), n(1.0)];
+        let started: shapes::DoneShapes = ask(&mut w, "chatQuickStart", &args);
+        assert!(started.ok, "{key}");
+        let _: shapes::ChatView = ask(&mut w, "chatQuickStartSend", &[s("b1"), s(key), n(1.0)]);
+        thread(&mut w, "b1", 2.0);
+        let posted = streams(&w);
+        assert_eq!(posted.last().expect(key).body["text"], text, "{key}");
+    }
+}
+
+#[test]
 fn a_quick_start_sent_without_its_pick_list_does_not_watch_the_time_zone() {
     let hub = json!({
         "data": [{ "id": "hub1", "title": "기본 프로필" }],
