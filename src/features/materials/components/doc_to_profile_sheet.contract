@@ -2,12 +2,14 @@ use keepWords from "../../../shared/components/text.contract"
 use b2, c1 from "../../../theme/tokens.contract"
 use DocReply from "./doc_viewer.contract"
 use SheetBody from "../../../shared/components/sheet_body.contract"
+use Done from "../../chat/components/shapes.contract"
 
 component DocToProfileSheet
   props
     id: string
     back: action
     openInTab: action
+  mutation forgotten as shape Done
   mutation made as shape DocReply then afterMake
   derive error = match made { case some(r) => r.error, case none => "" }
   action make
@@ -16,6 +18,10 @@ component DocToProfileSheet
   action afterMake
     if match made { case some(r) => r.ok, case none => false }
       openInTab(match made { case some(r) => r.jobId == "" ? `/materials/view/document/${r.id}` : `/materials/view/document/${r.id}?jobId=${r.jobId}`, case none => "" })
+  task forgetHeld mount
+    after(1, forget)
+  action forget
+    send forgotten = forgetKeys("documents")
   view
     SheetBody(title=t("materials.toProfile.title"), description="", titleId="to-profile-title", testId="doc-to-profile-sheet", gap=14, page=false, scrollBody=true, scrollTitle=true, actionLabel=t("materials.toProfile.make"), action=make, actionId="to-profile-make", actionDisabled=pending(made), secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
       text keepWords(t("materials.toProfile.body")) overflow-wrap="anywhere" class=b2 color="push.t2" text-align="center" testId="to-profile-body"

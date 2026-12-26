@@ -11,6 +11,7 @@ pub struct Library {
     cache_clear_pending: bool,
     pub refusals: Refusals,
     pub kept_home: std::collections::BTreeMap<&'static str, (u64, u64, f64, serde_json::Value)>,
+    pub intents: crate::app::intents::Intents,
     pub materials: Feed,
     pub stage: Stage,
     pub applications: crate::features::applications::Feed,
@@ -26,6 +27,7 @@ impl Library {
             self.stage.clear();
             self.applications.clear();
             self.kept_home.clear();
+            self.intents.clear();
         }
     }
 
@@ -38,6 +40,7 @@ pub fn flow(source: &str, args: &[Value]) -> Option<Result<Start, DataError>> {
     crate::features::materials::flow(source, args)
         .or_else(|| crate::features::applications::flow(source, args))
         .or_else(|| crate::features::files::flow(source, args))
+        .or_else(|| crate::app::intents::flow(source, args))
         .map(|flow| Ok(Start::Flow(flow)))
 }
 
@@ -46,6 +49,7 @@ pub fn owns(source: &str) -> bool {
         &crate::features::materials::SOURCES[..],
         &crate::features::applications::SOURCES[..],
         &crate::features::files::SOURCES[..],
+        &crate::app::intents::SOURCES[..],
     ]
     .iter()
     .any(|sources| sources.contains(&source))

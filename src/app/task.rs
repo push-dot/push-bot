@@ -189,7 +189,7 @@ impl Task {
                     }
                     return self.resume(app, store, now, Got::Api(result));
                 }
-                let mut exchange = Exchange::new(method, &path, options, || app.auth.key(store));
+                let mut exchange = app.library.intents.exchange(method, &path, options, || app.auth.key(store));
                 let request = exchange.send_with_context(&app.auth.base, access_token(store).as_deref(), &app.version, &app.language);
                 self.wait = Wait::Call(exchange);
                 Want::Send(request)
@@ -319,7 +319,7 @@ impl Task {
     }
 
     fn exchanged(&mut self, app: &mut App, store: &mut Store, now: f64, mut exchange: Exchange, step: Step) -> Want {
-        match step {
+        match app.library.intents.answered(&mut exchange, step) {
             Step::Send(request) => {
                 self.wait = Wait::Call(exchange);
                 Want::Send(request)

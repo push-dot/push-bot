@@ -9,7 +9,6 @@ mod shapes {
 }
 
 use exact_runner::{Answer, Changed, DataError, DataSource, Dispatch, InFlight, Outcome, Overlaid, Store, Target, Value, Write};
-
 use crate::app::{runtime::Runtime, App, GATE_TOPIC, UPDATE_TOPIC};
 use crate::shared::infra::http::{base_url, API_ORIGIN};
 use crate::shared::infra::{constants::EAS_PROJECT_ID, expo::Expo};
@@ -166,6 +165,7 @@ pub const RUST_SOURCES: &[&str] = &[
     "saveFile",
     "previewFile",
     "dropPreview",
+    "forgetKeys",
     "uploadFile",
     "scanProgress",
     "cancelScan",

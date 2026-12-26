@@ -1,6 +1,7 @@
 use keepWords from "../../../shared/components/text.contract"
 use b1, c1 from "../../../theme/tokens.contract"
 use SheetBody from "../../../shared/components/sheet_body.contract"
+use Done from "../../chat/components/shapes.contract"
 
 shape LinkReply
   ok: bool
@@ -16,6 +17,7 @@ component LinkAddSheet
     back: action
   state url = ""
   state picked = "job"
+  mutation forgotten as shape Done
   mutation added as shape LinkReply then afterAdd
   resource draft = linkDraft(url, picked) as shape LinkDraft else empty() transient
   derive error = match added { case some(r) => r.error, case none => "" }
@@ -31,6 +33,10 @@ component LinkAddSheet
       back()
   action noop
     url = url
+  task forgetHeld mount
+    after(1, forget)
+  action forget
+    send forgotten = forgetKeys("me/links")
   view
     SheetBody(title=t("materials.link.title"), description="", titleId="link-title", testId="link-sheet", gap=12, page=true, scrollBody=false, scrollTitle=true, actionLabel=t("materials.link.add"), action=submit, actionId="link-submit", actionDisabled=(not current(draft) or not draft.valid or pending(added)), secondaryLabel="", secondary=noop, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
       scroll flex=1 min-height=0 margin="-12px -16px 0" testId="link-scroll"
