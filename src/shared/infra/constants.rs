@@ -30,5 +30,4 @@ pub const PASSED_SETTINGS: [&str; 2] = ["PUSH_BOT_EAS_PROJECT_ID", "APNS_SANDBOX
 pub const LEGAL_SECRET: &str = "legal";
 pub const TERMS_SEEN_SECRET: &str = "terms-seen";
 pub const READ_TIMEOUT_MS: u32 = 20_000;
-// The limit counts the whole answer, so reads with long content or a third party behind them get longer.
 pub const SLOW_READ_TIMEOUT_MS: u32 = 60_000;
