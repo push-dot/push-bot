@@ -783,9 +783,6 @@ final class ScanReader {
             return
         }
         let uploadId = request["id"] as? String ?? ""
-        let textSource = request["textSource"] as? String ?? "DEVICE"
-        let found = request["residentNumberFound"] as? String ?? "false"
-        let pageCount = request["pageCount"] as? Int ?? 1
         let filePath = request["filePath"] as? String
         if !uploadId.isEmpty && state.sync(execute: { cancelledIds.contains(uploadId) }) {
             send(reply, ["ok": false, "error": "cancelled"])
@@ -813,15 +810,7 @@ final class ScanReader {
             var reader: FileHandle?
             do {
                 let write = { (text: String) throws in try handle.write(contentsOf: Data(text.utf8)) }
-                let field = { (name: String, value: String) throws in
-                    try write("--\(boundary)\r\nContent-Disposition: form-data; name=\"\(name)\"\r\n\r\n\(value)\r\n")
-                }
-                try field("kind", kind)
-                try field("fileName", fileName)
-                try field("text", text)
-                try field("textSource", textSource)
-                try field("residentNumberFound", found)
-                try field("pageCount", String(pageCount))
+                try write(uploadFields(boundary, kind: kind, fileName: fileName, text: text, request: request))
                 if let filePath {
                     guard let fileURL = self.context.file(filePath) else {
                         throw ScanFailure.read

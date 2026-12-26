@@ -210,7 +210,9 @@ impl ScanReader {
             "residentNumberFound": if found { "true" } else { "false" },
             "pageCount": scan_page_count(pages).max(1),
         });
-        if !found {
+        if found {
+            body["maskedKinds"] = json!(masked.kinds.iter().map(|kind| kind.name()).collect::<Vec<_>>());
+        } else {
             body["filePath"] = json!(self.picked.path);
         }
         Read::Need(native_op(body))

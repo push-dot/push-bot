@@ -563,3 +563,21 @@ fn a_library_row_takes_its_kind_from_the_masked_list() {
         keep_hangul_words("카드 번호가 있어서 원본 파일을 지웠어요. 번호를 가린 파일을 다시 올려 주세요.")
     );
 }
+
+#[test]
+fn a_file_that_holds_other_files_says_so_and_names_no_number() {
+    for mime in ["application/pdf", "text/plain"] {
+        let notice = removed_original_notice("ko", Some("HOLDS_FILES"), mime, "a.pdf");
+        assert_eq!(
+            notice,
+            keep_hangul_words("파일 안에 다른 파일이 들어 있어서 원본은 저장하지 않았어요."),
+            "{mime}"
+        );
+    }
+    let value = serde_json::json!({ "originalRemovedReason": "HOLDS_FILES", "maskedKinds": ["CARD"] });
+    let reason = crate::shared::utils::sensitive::removed_reason(&value).expect("a reason");
+    let answer = crate::shared::utils::sensitive::kinds_text("ko", "files.scan.masked", &[&reason]);
+    assert_eq!(answer, "파일 안에 다른 파일이 들어 있어서 글자만 저장했어요.");
+    let english = crate::shared::utils::sensitive::kinds_text("en", "files.scan.masked", &[&reason]);
+    assert_eq!(english, "This file has other files inside, so we saved only the text.");
+}

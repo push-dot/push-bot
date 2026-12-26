@@ -1079,6 +1079,8 @@
   "sensitive.account": "an account number",
   "sensitive.healthInsurance": "a health insurance number",
   "sensitive.several": "sensitive numbers such as a resident registration number",
+  "upload.holdsFiles.saved": "This file has other files inside, so we saved only the text.",
+  "upload.holdsFiles.row": "This file has other files inside, so we didn't keep the original.",
   "upload.originalRemoved": "We deleted the original because it contains {kind}. Upload a file with the number hidden.",
   "chat.header.pushGreeting": "Hi, I'm Push Bot. I'll help you find postings, prepare documents, and keep track of your applications. What would you like to start with?",
   "chat.header.postingContext": "I'll use the {title} posting to prepare your documents. ",

@@ -355,7 +355,11 @@ pub fn removed_original_notice(language: &str, reason: Option<&str>, mime_type: 
     } else {
         mime_type == "text/plain"
     };
-    let key = if saved_as_text { "files.scan.masked" } else { "upload.originalRemoved" };
+    let key = if saved_as_text && reason != "HOLDS_FILES" {
+        "files.scan.masked"
+    } else {
+        "upload.originalRemoved"
+    };
     keep_hangul_words(&crate::shared::utils::sensitive::kinds_text(language, key, &[reason]))
 }
 

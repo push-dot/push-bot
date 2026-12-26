@@ -391,6 +391,7 @@ fn a_scan_with_a_number_uploads_only_the_masked_text_and_deletes_the_body() {
     let write = calls.iter().find(|call| call["op"] == "writeUpload").unwrap();
     assert_eq!(write["text"], "주민번호 900101-1******");
     assert_eq!(write["residentNumberFound"], "true");
+    assert_eq!(write["maskedKinds"], json!(["RESIDENT_NUMBER"]));
     assert_eq!(write["pageCount"], 1);
     assert!(write.get("filePath").is_none());
     assert!(calls
@@ -436,6 +437,7 @@ fn a_scan_without_a_number_sends_the_pdf_and_the_text() {
     let calls = native_calls.borrow();
     let write = calls.iter().find(|call| call["op"] == "writeUpload").unwrap();
     assert_eq!(write["residentNumberFound"], "false");
+    assert!(write.get("maskedKinds").is_none());
     assert_eq!(write["filePath"], "app:/tmp/picked/1.pdf");
 }
 
