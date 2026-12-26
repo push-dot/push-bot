@@ -16,7 +16,7 @@ component HomeDrawer
     add: action
   view
     column hatch="home-drawer" data-drawer=(open ? "open" : "closed") data-home=(home ? "true" : "false") id="home-drawer" testId="home-drawer" position="absolute" left=0 top=0 bottom=0 width="80%" max-width=320 z-index=41 display=((shown or ios) ? "flex" : "none") flex-direction="column" transform=(open ? "translateX(0%)" : "translateX(-100%)") pointer-events=(shown ? "auto" : "none") aria-hidden=(shown ? false : true) aria-modal=(shown ? true : false) background-color="push.bg"
-      column hatch="home-drawer" id="home-drawer-bg" flex=1 min-height=0 width="100%" flex-direction="column" overflow="hidden"
+      column hatch="home-drawer" id="home-drawer-bg" flex=1 min-height=0 width="100%" flex-direction="column" overflow="hidden" background-color="push.bg"
         column id="home-drawer-scrim" width=1 height=1 position="absolute" left=-1 top=0 background-color="push.scrim" aria-hidden=true
         column flex=1 min-height=0 width="100%" padding-top="calc(var(--exact-safe-area-inset-top) + 8px)"
           text t("drawer.title") role="heading" aria-level=2 class=h3 color="push.t1" font-weight=700 font-size="min(1.25rem, 22px)" line-height="min(1.75rem, 28px)" padding="8px 20px 4px" testId="home-drawer-title"
