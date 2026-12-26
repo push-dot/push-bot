@@ -127,7 +127,7 @@ fn every_source_the_contract_declares_is_answered_from_rust() {
         .expect("a SourceMap");
     let declared: Vec<&str> = map.lines().filter_map(|l| l.trim().strip_prefix('"')?.split('"').next()).collect();
     assert!(declared.len() > 100, "{declared:?}");
-    const TYPESCRIPT_SOURCES: &[&str] = &["chatClipboardText"];
+    const TYPESCRIPT_SOURCES: &[&str] = &[];
     let missing: Vec<&&str> = declared
         .iter()
         .filter(|name| !RUST_SOURCES.contains(name) && !TYPESCRIPT_SOURCES.contains(name))

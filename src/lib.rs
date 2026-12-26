@@ -204,6 +204,7 @@ pub const RUST_SOURCES: &[&str] = &[
     "chatGrant",
     "chatOlder",
     "chatMarked",
+    "chatClipboardText",
     "chatReadClipboard",
     "chatBot",
     "chatCredits",

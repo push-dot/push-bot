@@ -2,6 +2,7 @@ mod attach;
 mod card;
 #[cfg(test)]
 mod chip_tests;
+mod clipboard;
 mod core;
 #[cfg(test)]
 mod gap_tests;

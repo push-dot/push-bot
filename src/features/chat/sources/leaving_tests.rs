@@ -1,7 +1,7 @@
 use exact_runner::{Answer, DataSource, InFlight, Outcome, Request, Store, Target, Value};
 use serde_json::json;
 
-use super::session_tests::{ask, empty, picked, s, send, stage_file, streams, thread};
+use super::session_tests::{ask, empty, page, picked, s, send, stage_file, streams, thread, turn};
 use crate::app::world::{World, NOW};
 use crate::features::chat::{keep_upload, upload_landed, upload_leaving};
 use crate::features::materials::Staged;
@@ -30,9 +30,9 @@ fn a_chat_left_and_opened_again_twice_uploads_its_file_once() {
     let first = thread(&mut w, "b1", 1.0);
     w.abandon(first);
     let token = keep(&mut w, first);
-    let second = thread(&mut w, "b1", 2.0);
+    let second = thread(&mut w, "b1", 0.0);
     w.abandon(second);
-    thread(&mut w, "b1", 3.0);
+    thread(&mut w, "b1", 0.0);
     assert_eq!(uploads(&w), 1, "{token} {:?}", w.paths());
 }
 
@@ -143,7 +143,7 @@ fn an_upload_that_ends_while_its_chat_is_closed_is_posted_once_when_it_opens_aga
     assert!(land(&mut w, token, made()));
     assert!(posted(&w).is_empty());
     assert_eq!(w.app.chat().sessions.take_orphan(), Some(picked().path));
-    thread(&mut w, "b1", 2.0);
+    thread(&mut w, "b1", 0.0);
     assert_eq!(posted(&w), [with_file()]);
     assert_eq!(uploads(&w), 1);
 }
@@ -152,10 +152,10 @@ fn an_upload_that_ends_while_its_chat_is_closed_is_posted_once_when_it_opens_aga
 fn a_chat_that_is_open_again_posts_when_the_kept_upload_ends() {
     let mut w = open_world();
     let token = left_while_uploading(&mut w, "b1");
-    thread(&mut w, "b1", 2.0);
+    thread(&mut w, "b1", 0.0);
     assert!(posted(&w).is_empty());
     assert!(land(&mut w, token, made()));
-    thread(&mut w, "b1", 2.0);
+    thread(&mut w, "b1", 0.0);
     assert_eq!(posted(&w), [with_file()]);
     assert_eq!(uploads(&w), 1);
 }
@@ -166,7 +166,7 @@ fn a_kept_upload_that_fails_shows_a_failed_message_and_is_not_sent_up_again() {
         let mut w = open_world();
         let token = left_while_uploading(&mut w, "b1");
         assert!(land(&mut w, token, outcome));
-        thread(&mut w, "b1", 2.0);
+        thread(&mut w, "b1", 0.0);
         assert_eq!(uploads(&w), 1);
         assert!(posted(&w).is_empty());
         assert!(w.app.chat().sessions.of("b1").sending.is_none());
@@ -186,10 +186,10 @@ fn a_kept_upload_that_met_a_server_error_can_be_tried_again() {
 fn a_send_stopped_while_its_kept_upload_runs_stays_stopped() {
     let mut w = open_world();
     let token = left_while_uploading(&mut w, "b1");
-    thread(&mut w, "b1", 2.0);
+    thread(&mut w, "b1", 0.0);
     ask::<crate::shapes::ChatView>(&mut w, "chatStop", &[s("b1")]);
     assert!(!land(&mut w, token, made()));
-    thread(&mut w, "b1", 3.0);
+    thread(&mut w, "b1", 0.0);
     assert!(posted(&w).is_empty());
 }
 
@@ -198,7 +198,7 @@ fn a_kept_upload_refused_for_its_token_goes_up_once_more_on_return() {
     let mut w = open_world();
     let token = left_while_uploading(&mut w, "b1");
     assert!(land(&mut w, token, reply(401, json!({}))));
-    thread(&mut w, "b1", 2.0);
+    thread(&mut w, "b1", 0.0);
     assert_eq!(uploads(&w), 2);
 }
 
@@ -217,12 +217,56 @@ fn two_chats_each_keep_their_own_upload() {
     let first = left_while_uploading(&mut w, "b1");
     let second = left_while_uploading(&mut w, "b2");
     assert!(land(&mut w, second, made()));
-    thread(&mut w, "b1", 2.0);
+    thread(&mut w, "b1", 0.0);
     assert!(posted(&w).is_empty());
-    thread(&mut w, "b2", 2.0);
+    thread(&mut w, "b2", 0.0);
     assert_eq!(posted(&w), [with_file()]);
     assert!(land(&mut w, first, made()));
     assert_eq!(uploads(&w), 2);
+}
+
+fn old_talk() -> World {
+    World::new(&session(), |r| match r.url.as_str() {
+        url if url.contains("/sources") => None,
+        url if url.contains("messages/stream") => Some(empty()),
+        _ => Some(page(vec![turn("t1", "봐 줘", "네", 1.0)], None, serde_json::Value::Null)),
+    })
+}
+
+#[test]
+fn a_return_before_or_after_the_upload_ends_posts_the_message_once() {
+    for world in [open_world, old_talk] {
+        for returns in [0, 1, 2] {
+            let mut w = world();
+            let token = left_while_uploading(&mut w, "b1");
+            for _ in 0..returns {
+                let open = thread(&mut w, "b1", 0.0);
+                assert!(posted(&w).is_empty());
+                w.abandon(open);
+            }
+            assert!(land(&mut w, token, made()));
+            thread(&mut w, "b1", 0.0);
+            thread(&mut w, "b1", 0.0);
+            assert_eq!(posted(&w), [with_file()], "{returns}");
+            assert_eq!(uploads(&w), 1);
+        }
+    }
+}
+
+#[test]
+fn a_failed_upload_shows_retry_in_either_order() {
+    for returns_first in [false, true] {
+        let mut w = open_world();
+        let token = left_while_uploading(&mut w, "b1");
+        if returns_first {
+            thread(&mut w, "b1", 0.0);
+        }
+        assert!(land(&mut w, token, reply(500, json!({}))));
+        thread(&mut w, "b1", 0.0);
+        assert!(posted(&w).is_empty());
+        let failed = &w.app.chat().sessions.of("b1").failed_sends;
+        assert!(matches!(failed.as_slice(), [send] if send.retryable), "{failed:?}");
+    }
 }
 
 #[test]
@@ -274,7 +318,7 @@ fn a_sign_out_after_leaving_cancels_the_kept_upload() {
 fn a_kept_upload_that_never_answers_ends_the_send_with_a_failed_message() {
     let mut w = open_world();
     let token = left_while_uploading(&mut w, "b1");
-    thread(&mut w, "b1", 2.0);
+    thread(&mut w, "b1", 0.0);
     w.now += 6.0 * 60_000.0;
     ask::<crate::shapes::ChatView>(&mut w, "chatReconnectTick", &[s("b1")]);
     assert_eq!(w.app.chat().sessions.of("b1").failed_sends.len(), 1);
@@ -289,6 +333,6 @@ fn an_answered_kept_upload_is_posted_however_late_the_chat_opens() {
     assert!(land(&mut w, token, made()));
     w.now += 60.0 * 60_000.0;
     ask::<crate::shapes::ChatView>(&mut w, "chatReconnectTick", &[s("b1")]);
-    thread(&mut w, "b1", 2.0);
+    thread(&mut w, "b1", 0.0);
     assert_eq!(posted(&w), [with_file()]);
 }
