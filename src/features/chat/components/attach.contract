@@ -1,11 +1,12 @@
 use keepWords from "../../../shared/components/text.contract"
 use c1 from "../../../theme/tokens.contract"
-use Done from "./shapes.contract"
+use Done, StagedItem from "./shapes.contract"
 use Uploaded, ScanProgress, AttachNotice from "../../files/index.contract"
 
 component ComposerAttach
   props
     botId: string
+    attaching: bool
   state shown = false
   state opening = false
   resource notice = attachNotice() as shape AttachNotice else empty() transient
@@ -26,7 +27,7 @@ component ComposerAttach
       showPicker("chat-attach-input")
   view
     column
-      button press=attach disabled=scan.running aria-label=t("chat.composer.attach") testId="composer-attach" width=44 height=44 display="flex" align-items="center" justify-content="center"
+      button press=attach disabled=(attaching or scan.running) aria-label=t("chat.composer.attach") testId="composer-attach" width=44 height=44 display="flex" align-items="center" justify-content="center"
         column width=36 height=36 border-radius=18 align-items="center" justify-content="center" backgroundMaterial="glass"
           image "symbol:add" font-size=20 color="push.t1"
       dialog id=`chat-attach-notice-${botId}` role="alertdialog" close=noticeClosed aria-label=t("upload.residentNumberNotice") testId=`chat-attach-notice-${botId}`
@@ -38,22 +39,24 @@ component AttachProgress
   props
     botId: string
     reading: bool
+    attaching: bool
+    started: action
+    ended: action
     done: action
   state alertTitle = ""
   state alertBody = ""
-  state attaching = false
   resource scan = scanProgress() when attaching or reading as shape ScanProgress else empty() transient
   mutation attached as shape Uploaded then afterAttach
   mutation cancelled as shape Done
   action picked(files: Picked[])
     match files.at(0)
       case some(f)
-        attaching = true
+        started()
         send attached = chatAttach(botId, f.path, f.name, f.type, f.size)
       case none
-        attaching = attaching
+        alertBody = alertBody
   action afterAttach
-    attaching = false
+    ended()
     match attached
       case some(u)
         if u.ok
@@ -81,3 +84,16 @@ component AttachProgress
         text alertBody testId="chat-attach-alert-body"
         button commandfor=`chat-attach-alert-${botId}` command="close" testId="chat-attach-alert-ok"
           text t("common.ok")
+
+component StagedChips
+  props
+    items: StagedItem[]
+    unstage: action
+  view
+    if items.length > 0
+      row flex-wrap="wrap" align-items="flex-start" gap=8 testId="chat-staged"
+        for a in items key=a.key
+          row align-items="center" gap=8 min-height=40 padding="0 10px 0 14px" box-sizing="border-box" border-radius=20 background-color="push.bg" box-shadow="push.shadow.composerAttachment" max-width="70%" testId=`chip-${a.key}`
+            text a.title class=c1 font-weight=600 line-clamp=2 overflow-wrap="anywhere" overflow="hidden" text-overflow="ellipsis" flex-shrink=1 min-width=0 testId=`staged-${a.key}`
+            button press=unstage(a.key) aria-label=t("chat.staged.remove", title=a.title) width=44 height=44 border-radius=22 display="flex" align-items="center" justify-content="center" flex-shrink=0 testId=`unstage-${a.key}`
+              image "symbol:close" color="push.t3" width=14 height=14
