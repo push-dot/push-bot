@@ -2,6 +2,7 @@ use exact_data::crypto::random_uuid;
 use exact_runner::{DataError, Store, Value};
 use serde_json::Value as Json;
 
+mod account;
 mod consent;
 mod drive;
 mod feedback;
@@ -23,33 +24,27 @@ use self::settings::{access_option_key, localized_options};
 pub(super) use self::settings::{language_option_key, tone_option_key};
 use self::usage_csv::UsageCsvFlow;
 use super::api::{
-    careers, delete_drive, delete_drive_file, delete_google, delete_me, delete_notion, delete_notion_page, get_bot_access, get_contact, get_drive_integration,
-    get_google_integration, get_invites, get_me, get_memories, get_notion_integration, get_notion_search, get_phone, get_profile, get_settings,
-    google_integration, post_drive_import, post_invite, post_notion_import, post_phone_send, post_phone_verify, sync_google, tenure, usage_summary,
-    usage_summary_next, usage_summary_response,
+    careers, delete_drive, delete_drive_file, delete_google, delete_notion, delete_notion_page, get_drive_integration, get_google_integration, get_memories,
+    get_notion_integration, get_notion_search, get_profile, get_settings, google_integration, post_drive_import, post_notion_import, sync_google, tenure,
+    usage_summary, usage_summary_next, usage_summary_response,
 };
-use crate::app::diagnostics::{failure_code, note_dropped, note_sign_in, SignInLog};
-use crate::app::flow::{data_of, Flow, Got, Need, Next, Reply};
+use crate::app::diagnostics::note_dropped;
+use crate::app::flow::{Flow, Got, Next, Reply};
 use crate::app::runtime::Start;
-use crate::app::seq::Then;
 use crate::app::steps::{Fetch, Fetched, Steps};
 use crate::app::App;
 use crate::features::auth::failed as data_failed;
-use crate::features::auth::{apple_authorization_code, apple_request, AppleCode};
-use crate::features::auth::{status_of, BotAccessStatus};
-use crate::features::auth::{AccountDeleted, SignOut};
 use crate::features::billing::{billing as billing_of, get_billing};
 use crate::features::my::{
     aggregate_models, consent_version_is_current, count_text_in, credits_text_in, current_role, google_connection_state, google_synced_text_in, has_usage,
-    invites_left_text_in, reply_for_in, tenure_text_in, to_e164, usage_bucket_label, usage_line_text_in, usage_percent, usage_range, usage_tokens_text,
-    GoogleLinkState, UsagePeriod, ACCESS_MODES, DEFAULT_ACCESS_MODE, INVITE_LIMIT, TONES,
+    reply_for_in, tenure_text_in, usage_bucket_label, usage_line_text_in, usage_percent, usage_range, usage_tokens_text, GoogleLinkState, UsagePeriod,
+    ACCESS_MODES, DEFAULT_ACCESS_MODE, TONES,
 };
-use crate::features::my::{business_lines, paid_lines, phone_text};
+use crate::features::my::{business_lines, paid_lines};
 use crate::features::terms::operator;
 use crate::shapes::{self, ContractValue};
-use crate::shared::api::contract::read::{list, opt_text, text as json_text};
+use crate::shared::api::contract::read::{opt_text, text as json_text};
 use crate::shared::api::errors::{malformed_failure, ApiFailure, ErrorKind};
-use crate::shared::api::session::session_of;
 use crate::shared::infra::language::app_text;
 use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::text::initial_of;
@@ -229,152 +224,6 @@ fn home(app: &App, store: &Store, got: Vec<Fetched>) -> Result<Value, ApiFailure
     .to_value())
 }
 
-struct Phone {
-    then: Box<dyn FnMut(String) -> Next + Send>,
-    asked: u8,
-    failed: Box<dyn Fn(&ApiFailure) -> Next + Send>,
-}
-
-impl Flow for Phone {
-    fn step(&mut self, _app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
-        self.asked += 1;
-        if self.asked == 1 {
-            return get_contact();
-        }
-        if self.asked > 2 {
-            return match data_of(got) {
-                Ok(_) => Next::Done(Reply::Answer(Ok(ok()))),
-                Err(f) => (self.failed)(&f),
-            };
-        }
-        match data_of(got) {
-            Ok(contact) => {
-                let e164 = to_e164(&contact.as_ref().map(|c| json_text(c, "phone")).unwrap_or_default());
-                if e164.is_empty() {
-                    return (self.failed)(&invalid("PHONE_MISSING"));
-                }
-                (self.then)(e164)
-            }
-            Err(f) => (self.failed)(&f),
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq)]
-enum Delete {
-    Contact,
-    Verify,
-    Provider,
-    Apple,
-    Remove,
-    Forget,
-}
-
-struct DeleteAccount {
-    code: String,
-    step: Delete,
-    forget: AccountDeleted,
-    apple: bool,
-}
-
-impl DeleteAccount {
-    fn error(message: &str) -> Next {
-        Next::Done(Reply::Answer(Ok(shapes::ReplyShapes {
-            ok: false,
-            error: message.into(),
-        }
-        .to_value())))
-    }
-}
-
-impl Flow for DeleteAccount {
-    fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Next {
-        let answer = |v: Value| Next::Done(Reply::Answer(Ok(v)));
-        match self.step {
-            Delete::Contact if got == Got::Start => get_contact(),
-            Delete::Contact => match data_of(got) {
-                Ok(contact) => {
-                    let phone = to_e164(&contact.as_ref().map(|c| json_text(c, "phone")).unwrap_or_default());
-                    if phone.is_empty() {
-                        return answer(reply_value_in(
-                            app,
-                            Some(&invalid("PHONE_MISSING")),
-                            "my.reply.deleteFailed",
-                            "auth.otp.invalid",
-                        ));
-                    }
-                    self.step = Delete::Verify;
-                    post_phone_verify(&phone, &self.code)
-                }
-                Err(f) => answer(reply_value_in(app, Some(&f), "my.reply.deleteFailed", "auth.otp.invalid")),
-            },
-            Delete::Verify => match data_of(got).and_then(|v| session_of(&v.unwrap_or_default(), now)) {
-                Ok(session) => {
-                    let _ = app.auth.sessions.renew(store, session);
-                    self.step = Delete::Provider;
-                    get_me()
-                }
-                Err(f) => answer(reply_value_in(app, Some(&f), "my.reply.deleteFailed", "auth.otp.invalid")),
-            },
-            Delete::Provider => match data_of(got) {
-                Ok(me) => {
-                    let provider = me.as_ref().map(|v| json_text(v, "provider")).unwrap_or_default();
-                    if provider != "apple" {
-                        self.step = Delete::Remove;
-                        return delete_me(None);
-                    }
-                    let nonce = app.auth.key(store);
-                    match apple_request(&nonce) {
-                        Some(request) => {
-                            self.step = Delete::Apple;
-                            Next::Need(Need::Native(request))
-                        }
-                        None => {
-                            note_sign_in(app, "request", "", None);
-                            Self::error(&app_text(app, "my.delete.appleFailed", &[]))
-                        }
-                    }
-                }
-                Err(f) => answer(reply_value_in(app, Some(&f), "my.reply.deleteFailed", "my.reply.later")),
-            },
-            Delete::Apple => match got {
-                Got::Native(outcome) => match apple_authorization_code(app, &outcome) {
-                    AppleCode::Code(code) => {
-                        self.step = Delete::Remove;
-                        self.apple = true;
-                        delete_me(Some(&code))
-                    }
-                    AppleCode::Cancelled => Self::error(&app_text(app, "my.delete.appleCancelled", &[])),
-                    AppleCode::Failed => Self::error(&app_text(app, "my.delete.appleFailed", &[])),
-                },
-                _ => {
-                    note_sign_in(app, "request", "", None);
-                    Self::error(&app_text(app, "my.delete.appleFailed", &[]))
-                }
-            },
-            Delete::Remove => match data_of(got) {
-                Ok(_) => {
-                    self.step = Delete::Forget;
-                    match self.forget.step(app, store, now, Got::Start) {
-                        Next::Done(_) => answer(ok()),
-                        need => need,
-                    }
-                }
-                Err(f) => {
-                    if self.apple {
-                        note_sign_in(app, "server", &failure_code(&f), None);
-                    }
-                    answer(reply_value_in(app, Some(&f), "my.reply.deleteFailed", "my.reply.later"))
-                }
-            },
-            Delete::Forget => match self.forget.step(app, store, now, got) {
-                Next::Done(_) => answer(ok()),
-                need => need,
-            },
-        }
-    }
-}
-
 fn google_integration_value(app: &App, got: Fetched, now: f64, zone: Zone) -> Value {
     let value = match got {
         Ok(Some(body)) => {
@@ -493,6 +342,9 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
     if let Some(started) = settings::start(app, store, source, args) {
         return Some(started);
     }
+    if let Some(started) = account::start(app, store, source, args) {
+        return Some(started);
+    }
     match source {
         "meHome" => flow(
             Steps::new(vec![get_profile(), get_billing(), get_settings(), get_memories()], |app, store, _, got| {
@@ -500,52 +352,6 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
             })
             .parallel(),
         ),
-        "meInvites" => flow(Invites {
-            step: 0,
-            admitted: false,
-            left: 0.0,
-        }),
-        "meCreateInvite" => flow(Steps::new(vec![post_invite()], |app, _, _, got| {
-            Ok(match &got[0] {
-                Ok(invite) => shapes::MyInviteReply {
-                    ok: true,
-                    error: String::new(),
-                    url: invite.as_ref().map(|i| json_text(i, "url")).unwrap_or_default(),
-                },
-                Err(f) => shapes::MyInviteReply {
-                    ok: false,
-                    error: reply_for_in(&app.language, Some(f), "my.reply.later", "my.reply.later").error,
-                    url: String::new(),
-                },
-            }
-            .to_value())
-        })),
-        "meLogout" => flow(Then::new(SignOut::default(), Steps::new(vec![], |_, _, _, _| Ok(ok())))),
-        "meSendCode" => {
-            let language = app.language.clone();
-            flow(Phone {
-                asked: 0,
-                then: Box::new(|phone| post_phone_send(&phone)),
-                failed: Box::new(move |f| {
-                    Next::Done(Reply::Answer(Ok(refused(
-                        reply_for_in(&language, Some(f), "my.reply.later", "my.reply.later").error,
-                    ))))
-                }),
-            })
-        }
-        "meDeleteAccount" => flow(SignInLog::new(DeleteAccount {
-            code: text(args, 0),
-            step: Delete::Contact,
-            forget: AccountDeleted::default(),
-            apple: false,
-        })),
-        "mePhone" => flow(Steps::new(vec![get_phone()], |_, _, _, got| {
-            let raw = match got.first() {
-                Some(Ok(Some(contact))) => json_text(contact, "phone"),
-                _ => String::new(),
-            };
-            Ok(shapes::MyPhone { phone: phone_text(&raw) }.to_value())
-        })),
         "meDesk" => now_value(
             shapes::MyDesk {
                 business: business_lines(&app.language, operator()),
@@ -687,65 +493,6 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
             flow(UsageCsvFlow::new(period, text(args, 1)))
         }
         _ => None,
-    }
-}
-
-struct Invites {
-    step: u8,
-    admitted: bool,
-    left: f64,
-}
-
-impl Flow for Invites {
-    fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
-        let done = |admitted: bool, left: f64, links: Vec<shapes::MyInviteLink>| {
-            Next::Done(Reply::Answer(Ok(shapes::MyInvites {
-                loaded: true,
-                admitted,
-                left,
-                left_text: invites_left_text_in(&app.language, left),
-                links,
-            }
-            .to_value())))
-        };
-        match self.step {
-            0 => {
-                self.step = 1;
-                get_bot_access()
-            }
-            1 => match data_of(got) {
-                Ok(access) => {
-                    let access = access.unwrap_or_default();
-                    self.admitted = status_of(&access) == BotAccessStatus::Admitted;
-                    self.left = access
-                        .get("invitesLeft")
-                        .and_then(Json::as_f64)
-                        .unwrap_or_default()
-                        .min(INVITE_LIMIT as f64)
-                        .max(0.0);
-                    if !self.admitted {
-                        return done(false, self.left, vec![]);
-                    }
-                    self.step = 2;
-                    get_invites()
-                }
-                Err(f) => Next::Done(Reply::Answer(Err(f))),
-            },
-            _ => match data_of(got) {
-                Ok(links) => done(
-                    true,
-                    self.left,
-                    list(links.as_ref(), |l| {
-                        Some(shapes::MyInviteLink {
-                            code: json_text(l, "code"),
-                            url: json_text(l, "url"),
-                            used: l.get("usedAt").is_some_and(|u| !u.is_null()),
-                        })
-                    }),
-                ),
-                Err(f) => Next::Done(Reply::Answer(Err(f))),
-            },
-        }
     }
 }
 
