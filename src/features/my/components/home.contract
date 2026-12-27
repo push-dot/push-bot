@@ -38,6 +38,7 @@ component MyHome
     siteActions: bool
     scope: string
     sessionChanged: action
+    openPlugins: action
   state shown = false
   task show when active key=active
     after(1, markShown)
@@ -45,7 +46,7 @@ component MyHome
     shown = true
   view
     if active or shown
-      MyHomeLive(termsAgreed=termsAgreed, active=active, theme=theme, codeTab=codeTab, siteActions=siteActions, scope=scope, sessionChanged=sessionChanged)
+      MyHomeLive(termsAgreed=termsAgreed, active=active, theme=theme, codeTab=codeTab, siteActions=siteActions, scope=scope, sessionChanged=sessionChanged, openPlugins=openPlugins)
     else
       column flex=1 min-height=0
 
@@ -58,6 +59,7 @@ component MyHomeLive
     siteActions: bool
     scope: string
     sessionChanged: action
+    openPlugins: action
   resource links = legalLinks(termsAgreed) as shape LegalLinks else empty() transient
   resource home = meHome() when active as shape MyHomeData else empty() transient
   resource page = exactPage() as shape MyPage else empty()
@@ -218,7 +220,7 @@ component MyHomeLive
               MyGroup()
                 if failed(keys) or not current(keys) or keys.shown
                   MyRow(label=t("my.code.apiKey"), value="", href=path("codeKeys"), first=true, bold=false, testId="my-code-keys")
-                MyRow(label=t("my.code.plugins"), value="", href=path("codePlugins"), first=(current(keys) and not keys.shown), bold=false, testId="my-code-plugins")
+                MyRowButton(label=t("my.code.plugins"), first=(current(keys) and not keys.shown), testId="my-code-plugins", press=openPlugins(path("codePlugins")))
             MyTitle(label=t("my.section.app"))
             MyGroup()
               MyRow(label=t("settings.notifications.title"), value="", href=path("notifications"), first=true, bold=false, testId="my-notifications")

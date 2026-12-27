@@ -52,8 +52,12 @@ test "a FREE person sees the Pro gate and upgrades from it"
   expect tree missing "code-empty"
   tap "code-pro-gate-action"
   clock settle
-  expect state nav.tab == "my"
+  expect state nav.tab == "code"
   expect tree has "title-my-plan"
+  expect layout "tabs" width == 0
+  back
+  expect state nav.tab == "code"
+  expect tree has "code-pro-gate"
 
 test "a FREE person who taps add goes to the plan"
   answer source meBilling with {"loaded": true, "plan": "FREE", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "FREE · 이번 달", "refill": "12월 5일에 다시 채워져요.", "topupText": "", "open": true, "bots": [], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
@@ -62,8 +66,12 @@ test "a FREE person who taps add goes to the plan"
   clock data
   tap "new-code-session"
   clock settle
-  expect state nav.tab == "my"
+  expect state nav.tab == "code"
   expect tree has "title-my-plan"
+  expect layout "tabs" width == 0
+  back
+  expect state nav.tab == "code"
+  expect tree has "code-pro-gate"
 
 test "a PRO person who taps add opens a safe draft session"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -77,6 +85,9 @@ test "a PRO person who taps add opens a safe draft session"
   expect tree has "code-session-new"
   expect tree has "composer"
   expect layout "tabs" width == 0
+  tap "code-session-back"
+  expect state nav.tab == "code"
+  expect tree has "code-empty"
 
 test "연결 opens the plugin list and install, enable, and disable post to code-api"
   locale "ko-KR"
@@ -3374,7 +3385,11 @@ test "PLAN_REQUIRED shows its message on the Code plugins page without a retry"
   expect tree missing "code-plugins-retry"
   tap "code-plugins-plan-action"
   clock settle
+  expect state nav.tab == "code"
   expect tree has "title-my-plan"
+  back
+  expect state nav.tab == "code"
+  expect text "code-plugins-title" == "플러그인 연결"
 
 test "CODE_UNAVAILABLE shows its message on the Code plugins page without a retry"
   locale "ko-KR"
@@ -3876,7 +3891,12 @@ test "the plug-in list leads to the API key modal and reads the key state again"
   tap "code-keys-close"
   clock settle
   clock data
+  expect state nav.tab == "code"
   expect text "code-api-key-open" == "연결됨"
+  tap "code-plugins-close"
+  clock settle
+  expect state nav.tab == "code"
+  expect tree has "connect-code"
 
 test "no API key row in the plug-in list while keys are off"
   locale "ko-KR"

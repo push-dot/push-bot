@@ -21,6 +21,7 @@ component MyScreens
     sessionChanged: action
     back: action
     open: action
+    openPlugins: action
     connectionsBelow: bool
     connectionsOnly: bool
     reportConnections: action
@@ -115,4 +116,4 @@ component MyScreens
       else if route == "terms"
         TermsDocument(kind=section, termsAgreed=agreedVersion, canAgree=false, showBar=false, close=back, agree=back)
       else
-        MyHome(termsAgreed=agreedVersion, active=active, theme=theme, codeTab=codeTab, siteActions=siteActions, scope=scope, sessionChanged=sessionChanged)
+        MyHome(termsAgreed=agreedVersion, active=active, theme=theme, codeTab=codeTab, siteActions=siteActions, scope=scope, sessionChanged=sessionChanged, openPlugins=openPlugins)

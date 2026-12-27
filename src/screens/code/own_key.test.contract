@@ -444,6 +444,7 @@ test "a refusal of a picked company changes the key of that company"
   expect tree has "title-code-keys"
   tap "code-keys-close"
   clock settle
+  expect state nav.tab == "code"
   expect tree missing "title-code-keys"
   expect tree has "composer"
 

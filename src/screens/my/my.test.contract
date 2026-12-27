@@ -255,6 +255,10 @@ test "the plan page marks the current plan and offers ULTRA"
   expect text "plan-upgrade" == "월 149,000⁠원⁠으⁠로 ULTRA 시⁠작"
   tap "plan-PRO"
   expect disabled "plan-upgrade"
+  expect state nav.tab == "my"
+  back
+  expect state nav.tab == "my"
+  expect tree has "my-plan"
 
 test "a memory is opened, fixed and saved; clearing all asks first"
   tap "tab-my"
@@ -3542,12 +3546,15 @@ test "My has a Code section that opens the API key modal"
   expect layout "my-code-keys" top >= layout "my-connections" bottom
   expect layout "my-code-plugins" top >= layout "my-code-keys" bottom
   expect layout "my-notifications" top >= layout "my-code-plugins" bottom
+  expect state nav.tab == "my"
   tap "my-code-keys"
   clock settle
   clock data
+  expect state nav.tab == "my"
   expect tree has "title-code-keys"
   tap "code-keys-close"
   clock settle
+  expect state nav.tab == "my"
   expect tree missing "title-code-keys"
   expect tree has "my-code-keys"
 
@@ -3559,12 +3566,15 @@ test "the plug-in modal opened from My closes back to My"
   tap "tab-my"
   clock data
   clock settle
+  expect state nav.tab == "my"
   tap "my-code-plugins"
   clock settle
   clock data
+  expect state nav.tab == "my"
   expect text "code-plugins-title" == "플러그인 연결"
   tap "code-plugins-close"
   clock settle
+  expect state nav.tab == "my"
   expect tree missing "code-plugins-title"
   expect tree has "my-code-plugins"
 
