@@ -45,6 +45,7 @@ component MyDeleteScreen
       column padding="16px 24px 0 24px" gap=12 display="flex" flex-direction="column"
         text keepWords(t("my.delete.notice")) overflow-wrap="anywhere" class=b1 font-weight=700 testId="delete-notice"
         text keepWords(t("my.delete.restore")) overflow-wrap="anywhere" color="push.t2" class=b2
+        text keepWords(t("my.delete.reconnect")) overflow-wrap="anywhere" color="push.t2" class=b2 testId="delete-reconnect"
         text keepWords(t("my.delete.connections")) overflow-wrap="anywhere" color="push.t2" class=b2 testId="delete-connections"
         text keepWords(t("my.delete.subscription")) overflow-wrap="anywhere" color="push.t2" class=b2 testId="delete-subscription"
         link href="https://apps.apple.com/account/subscriptions" testId="delete-subscription-link"

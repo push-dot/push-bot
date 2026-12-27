@@ -7,7 +7,7 @@ use MyVaultScreen from "../../features/vault/index.contract"
 use NotFoundScreen from "../shared/notfound.contract"
 
 fn ownsMy(route: string): bool = ["my", "applications", "applicationDetail", "applicationSent", "profileSection", "plan", "usage", "memory", "account", "connections", "codeKeys", "codeKey", "notionPages", "driveFiles", "connectionConsent", "notifications", "theme", "inviteLink", "vault", "deleteAccount", "terms", "termsUpdate"].includes(route)
-fn isMySheet(route: string): bool = ["inviteLink", "codeKey"].includes(route)
+fn isMySheet(route: string, section: string): bool = ["inviteLink", "codeKeys", "codeKey", "connections"].includes(route) or (route == "terms" and section == "openSourceLicenses")
 fn myDetent(route: string): string = route == "inviteLink" ? "fit-content" : ""
 fn isLegal(section: string): bool = ["termsOfService", "privacyPolicy", "paidService", "marketingConsent", "openSourceLicenses"].includes(section)
 
@@ -17,9 +17,11 @@ component MyScreens
     scope: string
     dark: bool
     codeOn: bool
+    codeTab: bool
     sessionChanged: action
     back: action
     open: action
+    openPlugins: action
     connectionsBelow: bool
     connectionsOnly: bool
     reportConnections: action
@@ -96,7 +98,7 @@ component MyScreens
       else if route == "theme"
         MyThemeScreen(theme=theme, pickTheme=pickTheme)
       else if route == "profileSection" and section == "home"
-        MyProfileHub(active=active)
+        MyProfileHub(active=active, openDoc=openPlugins)
       else if route == "profileSection" and section == "view"
         MyProfileScreen(back=back)
       else if route == "profileSection"
@@ -108,10 +110,10 @@ component MyScreens
       else if route == "deleteAccount"
         MyDeleteScreen(scope=scope, back=back, sessionChanged=sessionChanged)
       else if route == "termsUpdate"
-        TermsStep(language=language, agreedVersion=(match agreedVersion { case some(v) => v, case none => "" }), early=true, gate=false, leave=back, done=agreedTerms)
+        TermsStep(language=language, agreedVersion=(match agreedVersion { case some(v) => v, case none => "" }), early=true, gate=false, leave=back, done=agreedTerms, accessPending=false)
       else if route == "terms" and isLegal(section)
         MyLegalScreen(section=section, termsAgreed=agreedVersion, back=back)
       else if route == "terms"
         TermsDocument(kind=section, termsAgreed=agreedVersion, canAgree=false, showBar=false, close=back, agree=back)
       else
-        MyHome(termsAgreed=agreedVersion, active=active, theme=theme, siteActions=siteActions, scope=scope, sessionChanged=sessionChanged)
+        MyHome(termsAgreed=agreedVersion, active=active, theme=theme, codeTab=codeTab, siteActions=siteActions, scope=scope, sessionChanged=sessionChanged, openPlugins=openPlugins)

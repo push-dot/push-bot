@@ -1,9 +1,14 @@
 mod attach;
 mod card;
+#[cfg(test)]
+mod chip_tests;
+mod clipboard;
 mod core;
 #[cfg(test)]
 mod gap_tests;
 mod kept;
+#[cfg(test)]
+mod leaving_tests;
 mod owned;
 #[cfg(test)]
 mod parity;
@@ -35,6 +40,7 @@ pub fn forgetting(bot: String, delete: crate::app::steps::Steps) -> Box<dyn crat
     owned::boxed(kept::ForgetBot::new(bot, delete))
 }
 pub use sources::{shape, SOURCES};
+pub use thread::{keep_upload, take_aborted_uploads, upload_landed, upload_leaving, Upload};
 
 pub fn start(
     app: &mut crate::app::App,
@@ -87,6 +93,9 @@ pub struct Chat {
     reads: u64,
     sessions: session::Sessions,
     kept: kept::ChatKept,
+    leaving: Option<Upload>,
+    uploads: HashMap<u64, Upload>,
+    aborted: Vec<u64>,
 }
 
 impl Chat {
@@ -102,9 +111,12 @@ impl Chat {
     pub fn sync(&mut self, sign_in: u64) {
         if self.sign_in != sign_in {
             let sessions = std::mem::take(&mut self.sessions).forgotten();
+            let mut aborted = std::mem::take(&mut self.aborted);
+            aborted.extend(self.uploads.keys());
             *self = Chat {
                 sign_in,
                 sessions,
+                aborted,
                 reads: self.reads,
                 ..Chat::default()
             };

@@ -2,12 +2,14 @@ use keepWords from "../../../shared/components/text.contract"
 use b1, b2, c1 from "../../../theme/tokens.contract"
 use SheetBody from "../../../shared/components/sheet_body.contract"
 use MyInvites, MyInviteReply from "./invite.contract"
+use Done from "../../auth/index.contract"
 
 component MyInviteSheet
   props
     back: action
   resource invites = meInvites() as shape MyInvites else empty() transient
   state copied = false
+  mutation forgotten as shape Done
   mutation made as shape MyInviteReply refreshes invites
   derive reason = match made { case some(r) => r.error, case none => "" }
   derive linkUrl = match invites.links.at(0) { case some(l) => l.url, case none => "" }
@@ -22,6 +24,10 @@ component MyInviteSheet
     copied = true
   action shareLink(url: string)
     share(title=t("invite.shareTitle"), text=t("invite.shareText", url=url))
+  task forgetHeld mount
+    after(1, forget)
+  action forget
+    send forgotten = forgetKeys("me/bot-access/invites")
   view
     SheetBody(title=t("invite.title"), description="", titleId="invite-sheet-title", testId="invite-sheet", gap=12, page=false, scrollBody=true, scrollTitle=true, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
       column testId="invite-sheet-body" display="flex" flex-direction="column" gap=14

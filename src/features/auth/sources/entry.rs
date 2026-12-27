@@ -1,23 +1,29 @@
 use exact_runner::Store;
 use serde_json::{json, Value};
 
+use super::admitted::{self, drop_unauthorized, terms_version_of};
+use super::phone_code;
 use super::push_devices::Release;
+use super::seat;
 use super::Auth;
+
 use crate::app::diagnostics;
 use crate::app::flow::{data_of, Flow, Got, Need, Next, PhoneReply, Reply};
 use crate::app::App;
 use crate::features::auth::api::*;
 use crate::features::auth::constants::{KEPT_ON_REDEEM_FAILURE, PUSH_APP, SHARE_DIR, WAITING_REREAD_MS};
 use crate::features::auth::needs_terms;
-use crate::features::auth::{access_of, needs_consent, needs_contact, needs_phone, phone_verified, session_end_of, session_ended, Access, AccessKind};
+use crate::features::auth::{access_of, needs_consent, needs_contact, needs_phone, phone_verified, Access, AccessKind};
 use crate::features::auth::{invite_code_of, link_destination, link_path, Destination};
-use crate::features::auth::{map_phone_auth_error, phone_failure_line_in, PhoneAuthFailure};
+use crate::features::auth::{phone_failure_line_in, PhoneAuthFailure};
 use crate::features::auth::{status_of, BotAccessStatus};
 use crate::shapes::{self, ContractValue};
-use crate::shared::api::errors::{ApiFailure, ErrorKind};
+use crate::shared::api::errors::ApiFailure;
 use crate::shared::api::session::session_of;
 use crate::shared::infra::constants::INVITE_SECRET;
-use crate::shared::infra::secret::{forget_account_marks, kept, Sessions};
+use crate::shared::infra::secret::{kept, Sessions};
+pub use phone_code::SendCode;
+pub(super) use phone_code::{ok_reply, phone_reply};
 
 #[derive(Debug, Default)]
 pub struct Entry {
@@ -26,6 +32,7 @@ pub struct Entry {
     waiting_at: Option<f64>,
     terms_valid: Option<bool>,
     terms_version: String,
+    asked_behind_kept: bool,
 }
 
 impl Entry {
@@ -71,25 +78,6 @@ pub fn recheck(auth: &mut Auth) {
     auth.entry.sync(&auth.sessions).waiting_at = None;
 }
 
-pub(super) fn phone_reply(language: &str, failure: &ApiFailure) -> PhoneReply {
-    let mapped = map_phone_auth_error(failure);
-    PhoneReply {
-        ok: false,
-        kind: mapped.kind(),
-        message: phone_failure_line_in(language, mapped),
-        retry_after_sec: if let PhoneAuthFailure::Cooldown(wait) = mapped { wait } else { 0.0 },
-    }
-}
-
-pub(super) fn ok_reply(retry_after_sec: f64) -> PhoneReply {
-    PhoneReply {
-        ok: true,
-        kind: "ok",
-        message: String::new(),
-        retry_after_sec,
-    }
-}
-
 #[derive(Debug, Clone, PartialEq)]
 enum AccessStep {
     Start,
@@ -97,7 +85,7 @@ enum AccessStep {
     Entry,
     Redeem(Value),
     Apply(bool),
-    ClearCache(Access),
+    ClearCache(Access, bool),
 }
 
 #[derive(Debug)]
@@ -109,10 +97,6 @@ impl Default for AccessFlow {
     }
 }
 
-fn signed_out_on_unauthorized(failure: &ApiFailure) -> Option<Access> {
-    (failure.kind == ErrorKind::Unauthorized).then(|| session_ended(session_end_of(&failure.code)))
-}
-
 fn finish(auth: &mut Auth, now: f64, mut access: Access) -> Next {
     let entry = auth.entry.sync(&auth.sessions);
     entry.admitted = access.kind == AccessKind::Admitted;
@@ -121,23 +105,10 @@ fn finish(auth: &mut Auth, now: f64, mut access: Access) -> Next {
     Next::Done(Reply::Access(Ok(access)))
 }
 
-fn terms_version_of(consents: &Value) -> String {
-    consents
-        .get("terms")
-        .and_then(|terms| terms.get("version"))
-        .and_then(Value::as_str)
-        .unwrap_or_default()
-        .to_string()
-}
-
-fn ask_terms(auth: &mut Auth) -> Next {
-    let mut access = needs_consent();
-    access.terms_version = auth.entry.sync(&auth.sessions).terms_version.clone();
-    Next::Done(Reply::Access(Ok(access)))
-}
-
 fn admitted(auth: &mut Auth, store: &mut Store, now: f64) -> Next {
-    let _ = store.forget(INVITE_SECRET);
+    if kept(store, INVITE_SECRET).is_some() {
+        let _ = store.forget(INVITE_SECRET);
+    }
     finish(auth, now, access_of(BotAccessStatus::Admitted, false))
 }
 
@@ -167,10 +138,9 @@ impl AccessFlow {
             status => finish(auth, now, access_of(status, failed)),
         }
     }
-}
 
-impl Flow for AccessFlow {
-    fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Next {
+    pub(super) fn ask(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Next {
+        let recalled = (self.0 == AccessStep::Start).then(|| admitted::recall(app, store)).flatten();
         let auth = &mut app.auth;
         if self.0 == AccessStep::Start {
             let sign_in = auth.sessions.sign_in();
@@ -184,36 +154,49 @@ impl Flow for AccessFlow {
             let signed_in = session.is_some();
             if !signed_in {
                 if app.library.take_cache_clear() {
-                    self.0 = AccessStep::ClearCache(needs_phone());
+                    self.0 = AccessStep::ClearCache(needs_phone(), true);
                     return Next::Need(crate::app::cache::clear());
                 }
                 return Next::Done(Reply::Access(Ok(needs_phone())));
             }
-            if auth.profile_default_pending {
+            if auth.profile_default_pending && auth.held.is_none() {
                 auth.profile_default_pending = false;
                 self.0 = AccessStep::Private;
                 return hide_new_profile();
             }
+            auth.profile_default_pending = false;
+            if auth.held.is_some() || auth.redeem_next.is_some() {
+                return self.read_state(auth, store, now);
+            }
             let entry = auth.entry.sync(&auth.sessions);
-            let (admitted, waiting_at) = (entry.admitted, entry.waiting_at);
-            if admitted {
-                return finish(auth, now, access_of(BotAccessStatus::Admitted, false));
+            let waiting_at = entry.waiting_at;
+            if entry.admitted {
+                return admitted(auth, store, now);
             }
             if waiting_at.is_some_and(|at| now - at < WAITING_REREAD_MS) {
                 let mut access = access_of(BotAccessStatus::Waitlisted, false);
                 access.terms_version = entry.terms_version.clone();
                 return Next::Done(Reply::Access(Ok(access)));
             }
+            if !entry.asked_behind_kept {
+                if let Some(access) = recalled {
+                    entry.asked_behind_kept = true;
+                    return Next::Done(Reply::Access(Ok(access)));
+                }
+            }
             self.0 = AccessStep::Entry;
             return get_entry();
         }
         let step = self.0.clone();
-        if let AccessStep::ClearCache(access) = step {
-            return Next::Done(Reply::Access(Ok(access)));
+        if let AccessStep::ClearCache(access, drafts_gone) = step {
+            if drafts_gone {
+                return Next::Done(Reply::Access(Ok(access)));
+            }
+            self.0 = AccessStep::ClearCache(access, true);
+            return Next::Need(crate::app::drafts::clear());
         }
         if step == AccessStep::Private {
-            self.0 = AccessStep::Entry;
-            return get_entry();
+            return self.read_state(auth, store, now);
         }
         if step == AccessStep::Entry {
             let mut answers = entry_answers(got).into_iter();
@@ -228,10 +211,8 @@ impl Flow for AccessFlow {
                     terms_ok = !needed;
                 }
                 Some(Err(failure)) => {
-                    if let Some(next) = signed_out_on_unauthorized(&failure) {
-                        app.user_id.clear();
-                        forget_account_marks(store);
-                        self.0 = AccessStep::ClearCache(next);
+                    if let Some(next) = drop_unauthorized(&mut app.user_id, store, &failure) {
+                        self.0 = AccessStep::ClearCache(next, false);
                         return Next::Need(crate::app::cache::clear());
                     }
                     if failure.is_terms_required() {
@@ -253,20 +234,18 @@ impl Flow for AccessFlow {
             }
             let seat = answers.next();
             if !terms_ok {
-                return match seat {
-                    Some(Ok(Some(value))) if status_of(&value) != BotAccessStatus::Admitted && !phone_verified(&value) => {
+                return match &seat {
+                    Some(Ok(Some(value))) if status_of(value) != BotAccessStatus::Admitted && !phone_verified(value) => {
                         Next::Done(Reply::Access(Ok(needs_contact())))
                     }
-                    _ => ask_terms(auth),
+                    _ => carry::ask_terms(auth, seat.as_ref().and_then(|r| r.as_ref().ok()).and_then(|v| v.as_ref())),
                 };
             }
             let access = match seat {
                 Some(Ok(value)) => value.unwrap_or_default(),
                 Some(Err(failure)) => {
-                    if let Some(next) = signed_out_on_unauthorized(&failure) {
-                        app.user_id.clear();
-                        forget_account_marks(store);
-                        self.0 = AccessStep::ClearCache(next);
+                    if let Some(next) = drop_unauthorized(&mut app.user_id, store, &failure) {
+                        self.0 = AccessStep::ClearCache(next, false);
                         return Next::Need(crate::app::cache::clear());
                     }
                     if failure.is_terms_required() {
@@ -299,26 +278,7 @@ impl Flow for AccessFlow {
             AccessStep::Redeem(_) if status_of(&value) == BotAccessStatus::Admitted => admitted(auth, store, now),
             AccessStep::Redeem(_) => self.line_up(auth, now, &value, false),
             AccessStep::Apply(failed) => finish(auth, now, access_of(status_of(&value), failed)),
-            AccessStep::Start | AccessStep::Private | AccessStep::Entry | AccessStep::ClearCache(_) => unreachable!(),
-        }
-    }
-}
-
-pub struct SendCode(pub String);
-
-impl Flow for SendCode {
-    fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
-        match got {
-            Got::Start => post_phone_send(&self.0),
-            got => Next::Done(Reply::Phone(match data_of(got) {
-                Ok(sent) => ok_reply(sent.and_then(|s| s.get("cooldownSeconds").and_then(Value::as_f64)).unwrap_or_default()),
-                Err(failure) if map_phone_auth_error(&failure) == PhoneAuthFailure::Taken => PhoneReply {
-                    kind: PhoneAuthFailure::Unknown.kind(),
-                    message: phone_failure_line_in(&app.language, PhoneAuthFailure::Unknown),
-                    ..phone_reply(&app.language, &failure)
-                },
-                Err(failure) => phone_reply(&app.language, &failure),
-            })),
+            AccessStep::Start | AccessStep::Private | AccessStep::Entry | AccessStep::ClearCache(_, _) => unreachable!(),
         }
     }
 }
@@ -335,13 +295,18 @@ impl Flow for VerifyCode {
             return post_phone_verify(&self.phone, &self.code);
         }
         let value = data_of(got).map(|v| v.unwrap_or_default());
-        if let Ok(v) = &value {
+        let body = value.as_ref().ok().cloned();
+        if let Some(v) = &body {
             auth.profile_default_pending = v.get("created").and_then(Value::as_bool).unwrap_or(false);
             if let Some(id) = v.get("user").and_then(|u| u.get("id")).and_then(Value::as_str) {
                 app.user_id = id.into();
             }
         }
-        let saved = value.and_then(|v| session_of(&v, now)).map(|session| auth.sessions.save(store, &session));
+        let saved = auth.save_sign_in(store, value, now);
+        match (&body, matches!(saved, Ok(Ok(())))) {
+            (Some(v), true) => seat::keep(auth, v),
+            _ => auth.held = None,
+        }
         Next::Done(Reply::Phone(match saved {
             Ok(_) => ok_reply(0.0),
             Err(failure) => phone_reply(&app.language, &failure),
@@ -355,7 +320,7 @@ pub struct AgreeTermsEarly(pub AgreeTerms);
 impl Flow for AgreeTermsEarly {
     fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Next {
         if matches!(got, Got::Start) {
-            return put_terms_early(&self.0.version);
+            return put_terms_early(&self.0.version, kept(store, INVITE_SECRET).is_none());
         }
         self.0.step(app, store, now, got)
     }
@@ -375,11 +340,12 @@ fn refused_version(failure: &ApiFailure) -> bool {
 }
 
 impl Flow for AgreeTerms {
-    fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
+    fn step(&mut self, app: &mut App, store: &mut Store, _now: f64, got: Got) -> Next {
         match got {
-            Got::Start => put_terms(self.marketing, &self.version),
+            Got::Start => put_terms(self.marketing, &self.version, kept(store, INVITE_SECRET).is_none()),
             got => match data_of(got) {
-                Ok(_) => {
+                Ok(value) => {
+                    seat::note_agreed(&mut app.auth, value.as_ref(), kept(store, INVITE_SECRET).is_some());
                     app.gate.clear_terms();
                     app.auth.entry.agree_to(&self.version);
                     Next::Done(Reply::Agreed {
@@ -388,11 +354,7 @@ impl Flow for AgreeTerms {
                         retry: false,
                     })
                 }
-                Err(failure) if refused_version(&failure) && !self.retried => Next::Done(Reply::Agreed {
-                    ok: false,
-                    message: String::new(),
-                    retry: true,
-                }),
+                Err(failure) if refused_version(&failure) && !self.retried => carry::retry_terms(app),
                 Err(_) => Next::Done(Reply::Agreed {
                     ok: false,
                     message: phone_failure_line_in(&app.language, PhoneAuthFailure::Unknown),
@@ -496,6 +458,8 @@ fn forget(app: &mut App, store: &mut Store) {
     let auth = &mut app.auth;
     auth.push.forget(store);
     auth.profile_default_pending = false;
+    auth.held = None;
+    (auth.redeem_next, auth.seat_at_terms) = (None, None);
     let _ = store.forget(INVITE_SECRET);
     let _ = auth.sessions.clear(store);
 }
@@ -634,6 +598,8 @@ impl Flow for AccountDeleted {
         Next::Done(Reply::SignedOut)
     }
 }
+
+mod carry;
 
 #[cfg(test)]
 mod tests;

@@ -1,0 +1,47 @@
+fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
+answer source codeLimits with {"limits": [], "blocked": null, "purchasedCredits": 0, "retryMs": 0, "otherSideFree": false, "ownLimits": []}
+stored pushPrompted true
+answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [], "careerDrafts": []}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" with 200 {"data": {"aiTransfer": {"version": "2.0", "at": "2026-12-21T00:00:00Z", "aiTransferValid": true}, "updatedAt": null, "terms": {"version": "1.3", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x", "marketing": false, "marketingAt": null}}}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "PRO", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true, "source": null, "sourceBundleId": null}}
+answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1" with 200 {"data": {"id": "b1", "kind": "push", "displayName": "Push Bot", "companyName": "", "color": null, "postingId": null, "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": null, "unread": false, "activity": null, "outcome": null, "posting": null, "fit": null}}
+answer source codeSessions with {"loaded": true, "error": "", "items": []}
+answer source codeKeys with {"shown": false, "available": false, "credits": "", "blocked": "", "rows": []}
+answer source codeFlag with {"known": true, "enabled": true}
+
+test "a code card opened from the chat returns to that chat"
+  locale "ko-KR"
+  answer source meBilling with {"loaded": true, "plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "topupText": "", "open": true, "bots": [], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "코드 고쳐 줘", "attachments": []}, "answer": null, "events": [{"type": "codeSession", "sessionId": "cs-ready", "title": "버그 수정", "status": "ready", "createdAt": "2026-12-03T00:00:01Z", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": {"messageId": "a1", "text": "Code로 이어갈게요", "sources": []}}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/cs-ready" method GET with 200 {"data": {"id": "cs-ready", "title": "버그 수정", "status": "idle", "messages": [], "events": []}}
+  at "/bots/b1"
+  clock data
+  expect state nav.tab == "bots"
+  tap "code-session-card-cs-ready"
+  clock data
+  expect state nav.tab == "bots"
+  expect tree has "code-session-cs-ready"
+  expect layout "tabs" width == 0
+  back
+  expect state nav.tab == "bots"
+  expect tree has "code-session-card-cs-ready"
+  expect tree has "composer"
+  expect layout "tabs" width == 0
+
+test "a source opened from the chat returns to that chat"
+  locale "ko-KR"
+  answer source meBilling with {"loaded": true, "plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "topupText": "", "open": true, "bots": [], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "토스 공고 비교해 줘", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "비교했어요.", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": {"messageId": "a1", "text": "비교", "sources": [{"kind": "file", "id": "f1", "title": "이력서.pdf"}]}}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
+  at "/bots/b1"
+  clock data
+  expect state nav.tab == "bots"
+  expect tree has "source-file-f1"
+  tap "source-file-f1"
+  clock settle
+  expect state nav.tab == "bots"
+  expect tree has "material-sheet"
+  back
+  expect state nav.tab == "bots"
+  expect tree has "source-file-f1"
+  expect tree has "composer"

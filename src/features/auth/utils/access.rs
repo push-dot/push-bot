@@ -47,6 +47,7 @@ pub struct Access {
     pub invite_failed: bool,
     pub session_end: Option<SessionEnd>,
     pub terms_version: String,
+    pub unconfirmed: bool,
 }
 
 impl AccessKind {
@@ -77,6 +78,7 @@ pub const fn needs_phone() -> Access {
         invite_failed: false,
         session_end: None,
         terms_version: String::new(),
+        unconfirmed: false,
     }
 }
 
@@ -87,6 +89,7 @@ pub const fn session_ended(end: Option<SessionEnd>) -> Access {
         invite_failed: false,
         session_end: end,
         terms_version: String::new(),
+        unconfirmed: false,
     }
 }
 
@@ -101,6 +104,7 @@ pub const fn needs_consent() -> Access {
         invite_failed: false,
         session_end: None,
         terms_version: String::new(),
+        unconfirmed: false,
     }
 }
 
@@ -111,6 +115,7 @@ pub const fn needs_contact() -> Access {
         invite_failed: false,
         session_end: None,
         terms_version: String::new(),
+        unconfirmed: false,
     }
 }
 
@@ -125,6 +130,7 @@ pub fn access_of(status: BotAccessStatus, invite_failed: bool) -> Access {
         invite_failed,
         session_end: None,
         terms_version: String::new(),
+        unconfirmed: false,
     }
 }
 

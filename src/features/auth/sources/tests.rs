@@ -108,6 +108,7 @@ fn the_rust_list_names_the_terms_and_every_source() {
     expected.extend(crate::features::materials::SOURCES);
     expected.extend(crate::features::applications::SOURCES);
     expected.extend(crate::features::files::SOURCES);
+    expected.extend(crate::app::intents::SOURCES);
     expected.extend(crate::features::a2ui::SOURCES);
     expected.extend(crate::features::chat::SOURCES);
     expected.extend(crate::features::vault::SOURCES);
@@ -126,7 +127,7 @@ fn every_source_the_contract_declares_is_answered_from_rust() {
         .expect("a SourceMap");
     let declared: Vec<&str> = map.lines().filter_map(|l| l.trim().strip_prefix('"')?.split('"').next()).collect();
     assert!(declared.len() > 100, "{declared:?}");
-    const TYPESCRIPT_SOURCES: &[&str] = &["chatClipboardText"];
+    const TYPESCRIPT_SOURCES: &[&str] = &[];
     let missing: Vec<&&str> = declared
         .iter()
         .filter(|name| !RUST_SOURCES.contains(name) && !TYPESCRIPT_SOURCES.contains(name))
@@ -156,6 +157,7 @@ fn access_asks_consents_and_bot_access_at_once_and_answers_the_access_shape() {
             invite_failed: false,
             session_end_reason: None,
             terms_version: Some("1.3".into()),
+            unconfirmed: None,
         })
     );
 }

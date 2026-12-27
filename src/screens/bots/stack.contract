@@ -26,10 +26,11 @@ component BotsScreens
     setOrganizing: action
     onSearch: action
     overlay: action
+    offline: bool
   view
     column flex=1 min-height=0 display="flex" flex-direction="column"
       if route == "bots"
-        ChatHome(active=active, scope=scope, open=open, onSearch=onSearch, overlay=overlay)
+        ChatHome(active=active, scope=scope, open=open, onSearch=onSearch, overlay=overlay, offline=offline)
       else if route == "agenda"
         AgendaScreen(open=open, openApplications=openApplications, recordOutcome=recordOutcome, noteStarted=noteStarted)
       else if route == "botProfile"

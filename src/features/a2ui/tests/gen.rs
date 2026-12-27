@@ -175,12 +175,17 @@ fn frame_answer(name: &str, version: A2uiVersion) -> String {
 }
 
 fn answered_text_in(language: &str, choice: &ChoiceView) -> String {
-    match choice.answered.as_str() {
+    let text = match choice.answered.as_str() {
         "approved" => catalog_text(language, "chat.tool.approved", &[]),
         "closed" => catalog_text(language, "a2ui.choice.closed", &[]),
-        "resolved" => catalog_text(language, "chat.tool.resolved", &[]),
-        "picked" => choice.picked_label.clone(),
-        _ => String::new(),
+        "resolved" => return catalog_text(language, "chat.tool.resolved", &[]),
+        "picked" => return choice.picked_label.clone(),
+        _ => return String::new(),
+    };
+    if choice.picked_label.is_empty() {
+        text
+    } else {
+        keep_hangul_words(&format!("{} · {text}", choice.picked_label))
     }
 }
 

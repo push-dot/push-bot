@@ -136,6 +136,26 @@ pub(super) fn line_link(line: &str) -> Option<(&str, &str, &str)> {
     dotted(tail).then_some((label, route, tail))
 }
 
+const MASK_RUN: &str = "****";
+
+fn mask_rest(text: &str, at: usize) -> Option<usize> {
+    let here = &text[at..];
+    if !here.starts_with('*') {
+        return None;
+    }
+    let from = text[..at]
+        .rfind(is_js_space)
+        .map_or(0, |space| space + text[space..].chars().next().map_or(1, char::len_utf8));
+    let end = here.find(is_js_space).unwrap_or(here.len());
+    text[from..at + end].contains(MASK_RUN).then_some(end)
+}
+
+pub fn without_bold_marks(text: &str) -> String {
+    text.split_inclusive(is_js_space)
+        .map(|word| if word.contains(MASK_RUN) { word.into() } else { word.replace("**", "") })
+        .collect()
+}
+
 fn bold_at(s: &str) -> Option<usize> {
     let rest = s.strip_prefix("**")?;
     let mut chars = rest.char_indices();
@@ -273,6 +293,10 @@ fn parts_of_with(text: &str, inline_code: bool, autolink: bool) -> Vec<Part> {
     let mut at = 0;
     while at < text.len() {
         let here = &text[at..];
+        if let Some(end) = mask_rest(text, at) {
+            at += end;
+            continue;
+        }
         let italic = inline_code.then(|| italic_at(text, at)).flatten().map(|end| {
             let part = Part {
                 italic: true,

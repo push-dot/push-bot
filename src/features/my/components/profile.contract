@@ -1,23 +1,15 @@
 use h2, c2, h3, b1, b2, c1, radiusCard, radiusButtonSmIos from "../../../theme/tokens.contract"
 use MyPage, MyGroup, MyTitle, MyNote, MyButton from "./parts.contract"
 use Chevron from "../../../shared/components/chevron.contract"
-use Reply from "./shapes.contract"
+use Reply, MyCareerDraft from "./shapes.contract"
 use SavedFile from "../../files/index.contract"
 use keepWords from "../../../shared/components/text.contract"
+use TextDraft, CareerDraft from "./form_draft.contract"
 
 shape MyCareer
   role: string
   company: string
   period: string
-
-shape MyCareerDraft
-  key: string
-  company: string
-  role: string
-  start: string
-  end: string
-  current: bool
-  description: string
 
 shape MyProfile
   loaded: bool
@@ -110,6 +102,8 @@ component MyProfileScreen
             text (profile.skillsText == "" ? keepWords(t("profile.skillsEmpty")) : profile.skillsText) overflow-wrap="anywhere" flex=1 class=b1 color=(profile.skillsText == "" ? "push.t3" : "push.t1")
             Chevron(size=16, color="push.t3")
 
+fn fieldAt(fields: string[], i: number): string = match fields.at(i) { case some(v) => v, case none => "" }
+
 component MyProfileForm
   props
     section: string
@@ -138,6 +132,12 @@ component MyProfileForm
   derive yearsOk = yearsDraft.trim() == "" or match parseNumber(yearsDraft) { case some(n) => n >= 0 and n <= 20, case none => false }
   derive canSave = (section == "basic" ? nameDraft.trim() != "" and (nameDraft.trim().length <= 20 or nameDraft == name) and (headlineDraft.length <= 40 or headlineDraft == headline) and yearsOk : section == "intro" ? (introDraft.length <= 500 or introDraft == intro) : true) and not pending(saved)
   derive reason = match saved { case some(r) => r.error, case none => "" }
+  action restore(fields: string[])
+    nameDraft = fieldAt(fields, 0)
+    headlineDraft = fieldAt(fields, 1)
+    yearsDraft = fieldAt(fields, 2)
+    introDraft = fieldAt(fields, 3)
+    skillsDraft = fieldAt(fields, 4)
   action editName(v: string)
     nameDraft = v
   action editHeadline(v: string)
@@ -170,6 +170,7 @@ component MyProfileForm
   derive ok = match saved { case some(r) => r.ok, case none => false }
   view
     column padding="8px 20px 0 20px" gap=16 display="flex" flex-direction="column"
+      TextDraft(name=`profile:${section}`, value=[nameDraft, headlineDraft, yearsDraft, introDraft, skillsDraft], base=[baseName, baseHeadline, baseYears, baseIntro, baseSkills], take=restore)
       if section == "basic"
         column gap=8 display="flex" flex-direction="column"
           text t("my.account.name") color="push.t3" class=c1 font-weight=700
@@ -193,6 +194,9 @@ component MyProfileForm
         text keepWords(t("profile.saved")) overflow-wrap="anywhere" color="push.green" class=c1 testId="edit-saved"
       MyButton(label=t("common.save"), kind="primary", disabled=(not canSave), press=save, testId="edit-save")
 
+fn careerKeyTaken(items: MyCareerDraft[], key: string): bool = items.filter(it => it.key == key).length > 0
+fn freeCareerKey(items: MyCareerDraft[], n: number): number = match first([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30].filter(k => k >= n and not careerKeyTaken(items, `new-${k}`))) { case some(k) => k, case none => n }
+
 component MyCareerForm
   props
     initial: MyCareerDraft[]
@@ -204,6 +208,9 @@ component MyCareerForm
   mutation saved as shape Reply refreshes profile then afterSave
   derive complete = items.filter(it => it.company.trim() == "" or it.role.trim() == "" or (it.start.trim() == "" and not it.key.startsWith("nostart-")) or (not it.current and it.end.trim() == "")).length == 0
   derive reason = match saved { case some(r) => r.error, case none => "" }
+  action restore(kept: MyCareerDraft[])
+    items = kept
+    added = freeCareerKey(kept, 0)
   action editCompany(i: number, v: string)
     items = items.map((it, j) => j == i ? MyCareerDraft(key=it.key, company=v, role=it.role, start=it.start, end=it.end, current=it.current, description=it.description) : it)
   action editRole(i: number, v: string)
@@ -226,8 +233,9 @@ component MyCareerForm
     items = items.filter((it, j) => j != i)
   action add
     if items.length < 30
-      items = items.concat([MyCareerDraft(key=`new-${added}`, company="", role="", start="", end="", current=true, description="")])
-      added = added + 1
+      let next = freeCareerKey(items, added)
+      added = next + 1
+      items = items.concat([MyCareerDraft(key=`new-${next}`, company="", role="", start="", end="", current=true, description="")])
   action save
     if complete and not pending(saved)
       sent = items
@@ -242,6 +250,7 @@ component MyCareerForm
   derive ok = match saved { case some(r) => r.ok, case none => false }
   view
     column padding="8px 20px 0 20px" gap=12 display="flex" flex-direction="column"
+      CareerDraft(value=items, base=base, take=restore)
       for it, i in items key=it.key
         column padding="16px" gap=8 background-color="push.bg2" class=radiusCard display="flex" flex-direction="column" testId=`career-${i}`
           input value=it.company input=editCompany(i) aria-label=t("profile.career.company") maxlength=200 placeholder=t("profile.career.company") testId=`career-company-${i}`

@@ -81,6 +81,18 @@ test "a session that ends unmounts the tabs and resets navigation"
   expect tree missing "title-my"
   expect state nav.tab == "bots"
 
+test "an open drawer is closed for the next person"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  clock data
+  tap "home-drawer-open"
+  expect state drawerOpen == true
+  answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false}
+  clock +5000
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  clock +5000
+  clock settle
+  expect state drawerOpen == false
+
 test "a session that expired on refresh tells the person once on the welcome screen"
   locale "ko-KR"
   answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false, "sessionEndReason": "expired"}

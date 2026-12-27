@@ -5,7 +5,7 @@ use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 use serde_json::{json, Value as Json};
 
 use super::view::{chat_view, Extra};
-use crate::features::chat::constants::{ANSWER_LOST_MS, CONSENT_REQUIRED, MATERIAL_KINDS, NO_ANSWER, SEND_ACCEPT_MS};
+use crate::features::chat::constants::{ANSWER_LOST_MS, CONSENT_REQUIRED, MATERIAL_KINDS, NO_ANSWER};
 use crate::features::chat::{
     fail, message_ids_of, reduce, restore_turns, restore_turns_with, rows_of, text_row, thread_of, CardContext, ChatAction, ChatItem, ChatRow, ChatState,
     CloseReason, Edits, Frame, HandoverStatus, Link, RowKind, Run, ServerError, StreamEvent, ThreadView, IDLE,
@@ -255,6 +255,7 @@ impl Session {
                 history: self.loaded,
             },
         );
+        view.reading = self.rereading.is_some();
         view.last_event_at = self.state.liveness.last_event_at;
         view.last_byte_at = self.state.liveness.last_byte_at;
         view.byte_seq = self.state.liveness.bytes as f64;
@@ -292,7 +293,7 @@ impl Session {
         self.sending_started = false;
         self.sending_retry = false;
         self.sending_tap_at = body.tapped_at;
-        self.sending_accept_at = if body.file.is_some() { 0.0 } else { now + SEND_ACCEPT_MS };
+        self.sending_accept_at = body.accept_by(now);
         self.send_diag = Some(SendDiag {
             started: false,
             status: None,

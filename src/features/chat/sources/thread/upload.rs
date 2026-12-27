@@ -1,13 +1,25 @@
 use super::{flush_sends, Reread, Step, Then, Thread};
 use crate::app::flow::{Got, Need, Next};
 use crate::app::App;
-use crate::features::chat::constants::{UNREADABLE_SOURCE, UPLOAD_NO_BODY, UPLOAD_PAGE_LIMIT, UPLOAD_TOO_LONG};
+use crate::features::chat::constants::{SEND_ACCEPT_MS, UNREADABLE_SOURCE, UPLOAD_NO_BODY, UPLOAD_PAGE_LIMIT, UPLOAD_TOO_LONG};
 use crate::features::chat::sources::session::Outgoing;
 use crate::features::chat::{ChatItem, ServerError, UPLOAD_FAILED, UPLOAD_QUOTA, UPLOAD_REJECTED, UPLOAD_TOO_LARGE};
-use crate::features::files::{device_upload_need, upload_failure_kind, Read, ScannedUpload, UploadFailure};
+use crate::features::files::{device_upload_need, unreadable_sentence, upload_failure_kind, Read, ScannedUpload, UploadFailure};
 use crate::shared::api::errors::ApiFailure;
+use crate::shared::infra::language::app_language;
+use crate::shared::utils::sensitive::{kinds_text, removed_reason};
 use exact_runner::{Request, Store};
 use serde_json::{json, Value as Json};
+
+impl Outgoing {
+    pub(in crate::features::chat::sources) fn accept_by(&self, now: f64) -> f64 {
+        if self.file.is_some() {
+            0.0
+        } else {
+            now + SEND_ACCEPT_MS
+        }
+    }
+}
 
 pub(super) fn upload_code(f: &ApiFailure) -> &'static str {
     match upload_failure_kind(f) {
@@ -18,6 +30,41 @@ pub(super) fn upload_code(f: &ApiFailure) -> &'static str {
         UploadFailure::NoBody => UPLOAD_NO_BODY,
         UploadFailure::Failed => UPLOAD_FAILED,
     }
+}
+
+pub(super) fn accept_upload(app: &mut App, bot: &str, local: &str, made: &Option<Json>) -> (String, Option<ScannedUpload>) {
+    if let Some(reason) = made.as_ref().and_then(removed_reason) {
+        let text = kinds_text(app_language(app), "files.scan.masked", &[&reason]);
+        app.chat().sessions.note(bot, text);
+    }
+    let id = made.as_ref().and_then(|m| m.get("id")).and_then(Json::as_str).unwrap_or_default().to_string();
+    let s = app.chat().sessions.of(bot);
+    let mut scan = None;
+    if s.sending_id == local {
+        let mut file = None;
+        if let Some(sending) = s.sending.as_mut() {
+            sending.attachments.push(("file".into(), id.clone()));
+            file = sending.file.take();
+            scan = sending.scan.take();
+        }
+        s.orphan_file(file.as_ref());
+    }
+    (id, scan)
+}
+
+pub(super) fn fail_upload_reply(app: &mut App, bot: &str, now: f64, f: &ApiFailure) {
+    let error = ServerError {
+        code: upload_code(f).into(),
+        message: f.message.clone(),
+        user_message: match upload_code(f) {
+            UNREADABLE_SOURCE => unreadable_sentence(f),
+            _ => f.user_message.clone(),
+        }
+        .unwrap_or_default(),
+        details: f.details.as_ref().map(|d| Json::Object(d.clone())),
+    };
+    let refused = matches!(f.status, 400 | 413 | 415 | 422);
+    fail_upload(app, bot, now, error, false, refused);
 }
 
 impl Thread {
@@ -90,7 +137,7 @@ impl Thread {
                 }
                 return self.upload_scan(body, stream, send, local, scan);
             }
-            Read::PageLimit(count) => (UPLOAD_PAGE_LIMIT, Some(json!({ "count": count }))),
+            Read::PageLimit(count) | Read::PicturePageLimit(count) => (UPLOAD_PAGE_LIMIT, Some(json!({ "count": count }))),
             Read::TooLong => (UPLOAD_TOO_LONG, None),
             Read::Unreadable => (UNREADABLE_SOURCE, None),
             Read::Raw | Read::WriteFailed | Read::Cancelled => (UPLOAD_NO_BODY, None),
@@ -124,6 +171,9 @@ impl Thread {
                 | Step::Rereading(_)
                 | Step::Uploading { .. }
         );
+        if let Step::Uploading { local, .. } = &self.at {
+            app.chat().leaving = Some((self.bot.clone(), local.clone()));
+        }
         if active {
             let s = app.chat().sessions.of(&self.bot);
             if s.sending.is_some() {

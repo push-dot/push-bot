@@ -3,12 +3,20 @@ pub mod crash;
 pub mod diagnostics;
 pub mod drafts;
 pub mod flow;
+pub mod intents;
 pub mod keeping;
 #[cfg(test)]
 pub mod kit;
 pub mod library;
 #[cfg(test)]
+mod native_access_tests;
+#[cfg(test)]
 mod native_tests;
+#[cfg(test)]
+mod native_upload_tests;
+pub mod outgoing;
+#[cfg(test)]
+mod outgoing_tests;
 #[cfg(test)]
 pub mod parity;
 pub mod runtime;
@@ -46,6 +54,7 @@ use library::Library;
 
 pub const ZONE_TOPIC: &str = "pushbot:zone";
 pub const UPDATE_TOPIC: &str = "pushbot:update";
+pub const UPLOAD_TOPIC: &str = "pushbot:upload";
 pub const GATE_TOPIC: &str = "pushbot:gate";
 
 pub struct ConnectionGrant {

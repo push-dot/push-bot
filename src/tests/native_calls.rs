@@ -47,7 +47,6 @@ const LISTED: &[&str] = &[
     "rust op readScan",
     "rust op scanState",
     "rust op writeUpload",
-    "typescript readText",
     "contract authenticate",
     "contract getDetails",
     "contract purchase",
@@ -316,7 +315,7 @@ fn calls_of(file: &Path, text: &str, found: &mut BTreeSet<String>) {
 
 #[test]
 fn a_native_call_that_is_not_in_the_list_fails() {
-    let mut sources = vec![path("../app.contract"), path("../app.ts")];
+    let mut sources = vec![path("../app.contract")];
     files(&path("."), &mut sources);
     let mut found = BTreeSet::new();
     for file in sources {

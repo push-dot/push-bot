@@ -135,6 +135,24 @@ fn three_stars_are_bold_and_italic() {
 }
 
 #[test]
+fn a_masked_number_stays_as_it_is_and_bold_beside_it_still_works() {
+    for text in [
+        "900101-1******로 보였어요",
+        "11-**-******-**",
+        "M********",
+        "**** **** **** 1111",
+        "******-**-***456",
+    ] {
+        assert_eq!(parts_of(text), [part(text, false, "")]);
+    }
+    assert_eq!(
+        parts_of("이름은 **홍길동**, 번호는 900101-1******"),
+        [part("이름은 ", false, ""), part("홍길동", true, ""), part(", 번호는 900101-1******", false, "")]
+    );
+    assert_eq!(parts_of("`900101-1******`"), [code_part("900101-1******")]);
+}
+
+#[test]
 fn ordered_blocks_keep_the_number_they_start_with() {
     let blocks = split_bot_text("14. a\ntext\n15. b");
     assert_eq!(

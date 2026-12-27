@@ -3,7 +3,7 @@
 
 Run `bun exact.mjs --help` first to create `.exact/checkout`; set `EXACT=<checkout>` if needed.
 
-`app.contract` is the view, `app.ts` the data module, `app.test.contract` the tests, `app.json`
+`app.contract` is the view, `src/` the Rust data crate that answers its sources, `app.test.contract` the tests, `app.json`
 the manifest: set `app.name` and `app.id` before building. The app uses Exact at
 `.exact/checkout` by path (`EXACT` overrides it).
 

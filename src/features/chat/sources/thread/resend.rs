@@ -56,11 +56,7 @@ fn start_resend(s: &mut super::super::session::Session, failed: FailedSend, now:
     s.sending_started = false;
     s.sending_retry = true;
     s.sending_tap_at = now;
-    s.sending_accept_at = if failed.body.file.is_some() {
-        0.0
-    } else {
-        now + crate::features::chat::constants::SEND_ACCEPT_MS
-    };
+    s.sending_accept_at = failed.body.accept_by(now);
     s.send_diag = Some(super::super::session::SendDiag {
         started: false,
         status: None,

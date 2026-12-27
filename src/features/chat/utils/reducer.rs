@@ -141,7 +141,7 @@ fn status(s: &ChatState, text: &str, phase: &StatusPhase, since: &str) -> ChatSt
     let waiting = matches!(phase, StatusPhase::Waiting { .. });
     ChatState {
         run: Run::Running {
-            started_at: if waiting { started_at } else { date_ms(since) },
+            started_at: if waiting { started_at } else { started_at.min(date_ms(since)) },
             status: Some(RunStatus {
                 text: text.into(),
                 ahead: match phase {

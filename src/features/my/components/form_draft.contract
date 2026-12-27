@@ -1,0 +1,113 @@
+use keepWords from "../../../shared/components/text.contract"
+use c1 from "../../../theme/tokens.contract"
+use Done from "../../auth/index.contract"
+use FormDraft, CareerFormDraft, MyCareerDraft from "./shapes.contract"
+
+fn fieldMark(value: string[], base: string[]): string = value.join("\n") == base.join("\n") ? "" : value.join("\n")
+fn careerText(items: MyCareerDraft[]): string = items.map(it => `${it.key}\t${it.company}\t${it.role}\t${it.start}\t${it.end}\t${it.current}\t${it.description}`).join("\n")
+fn careerMark(value: MyCareerDraft[], base: MyCareerDraft[]): string = careerText(value) == careerText(base) ? "" : careerText(value)
+
+component DraftOffer
+  props
+    accept: action
+  view
+    column display="flex" flex-direction="column" gap=4 testId="draft-offer"
+      text keepWords(t("my.draft.offer")) overflow-wrap="anywhere" color="push.t2" class=c1
+      button press=accept testId="draft-take" min-height=44 align-self="flex-start"
+        text keepWords(t("my.draft.take")) overflow-wrap="anywhere" color="push.acText" font-weight=700
+
+component TextDraft
+  props
+    name: string
+    value: string[]
+    base: string[]
+    take: action
+  state asked = ""
+  state answered = false
+  state held = ""
+  state offered = false
+  mutation read as shape FormDraft then received
+  mutation stored as shape Done
+  derive mark = fieldMark(value, base)
+  task ask when name != asked key=name
+    after(1, askDraft)
+  task keep when answered and mark != held key=mark
+    after(800, keepDraft)
+  action askDraft
+    asked = name
+    answered = false
+    held = ""
+    offered = false
+    send read = formDraft(name, base)
+  action received
+    answered = true
+    match read
+      case some(r)
+        if r.found
+          if r.stale
+            offered = true
+          else
+            held = fieldMark(r.fields, base)
+            take(r.fields)
+      case none
+        answered = true
+  action keepDraft
+    held = mark
+    offered = false
+    send stored = formKeepDraft(name, value, base)
+  action accept
+    offered = false
+    match read
+      case some(r)
+        held = fieldMark(r.fields, base)
+        take(r.fields)
+      case none
+        offered = false
+  view
+    if offered
+      DraftOffer(accept=accept)
+
+component CareerDraft
+  props
+    value: MyCareerDraft[]
+    base: MyCareerDraft[]
+    take: action
+  state answered = false
+  state held = ""
+  state offered = false
+  mutation read as shape CareerFormDraft then received
+  mutation stored as shape Done
+  derive mark = careerMark(value, base)
+  task ask mount
+    after(1, askDraft)
+  task keep when answered and mark != held key=mark
+    after(800, keepDraft)
+  action askDraft
+    send read = careerDraft(base)
+  action received
+    answered = true
+    match read
+      case some(r)
+        if r.found
+          if r.stale
+            offered = true
+          else
+            held = careerMark(r.items, base)
+            take(r.items)
+      case none
+        answered = true
+  action keepDraft
+    held = mark
+    offered = false
+    send stored = careerKeepDraft(value, base)
+  action accept
+    offered = false
+    match read
+      case some(r)
+        held = careerMark(r.items, base)
+        take(r.items)
+      case none
+        offered = false
+  view
+    if offered
+      DraftOffer(accept=accept)

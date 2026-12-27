@@ -7,31 +7,29 @@ use TextSizeProbe from "../../../shared/components/text_size_probe.contract"
 use SheetBody from "../../../shared/components/sheet_body.contract"
 use ComposerPill, ComposerGroup from "../../../shared/components/composer.contract"
 use QuickChips from "./quick.contract"
+use MentionList from "./mention_list.contract"
 use TranscriptLoading from "./transcript_loading.contract"
 use UserBubble, SendingUserBubble, FailedUserBubble, BotBubble, NoticeBubble, ReadOffBubble, QueuedBubble, FileCard, CodeSessionCard, SurfaceRow, ToolActivityBubble from "./bubbles.contract"
 use SavedFile from "../../files/index.contract"
 use Reply from "../../bots/index.contract"
 use A2uiEffect, A2uiEdit from "../../a2ui/index.contract"
 use VaultCard from "./vault.contract"
+use ComposerAttach, AttachProgress, StagedChips from "./attach.contract"
 use VaultReply from "../../vault/index.contract"
 use ToolActionCard, HandoverCard from "./tool_action.contract"
 use EvidenceCard from "./evidence_card.contract"
+use ReadMark from "./read_mark.contract"
 use authenticate, LocalAuthentication from "@exact/local-auth"
-
 shape ChatMotion
   prefersReducedMotion: bool
   accessibilityTextSize: bool
   keyboardHeight: number
-
 shape ChatPage
   visibilityState: string
 
 shape ChatClock
   epochAtZero: number
 
-keyframes mentionIn
-  0% opacity=0 translate="0px 10px"
-  100% opacity=1 translate="0px 0px"
 keyframes greetingIn
   0% opacity=0 translate="0px 12px" scale=0.96
   100% opacity=1 translate="0px 0px" scale=1
@@ -47,9 +45,7 @@ keyframes pillFade
 keyframes pillFadeOut
   from opacity=1
   to opacity=0
-
 fn newer(a: ChatView, b: option<ChatView>): ChatView = match b { case some(v) => (v.version > a.version ? v : a), case none => a }
-
 fn noOptions(): string[] = []
 fn evidenceAnswerOf(rows: ChatRow[], id: string): string = match first(rows.filter(r => r.id == id)) { case some(r) => match r.evidence { case some(e) => e.answer, case none => "" }, case none => "" }
 
@@ -60,7 +56,7 @@ component StatusTail
   props
     base: number
   state ticks = 0
-  task tick mount
+  task tick key=base
     every(1000, bump)
   task resync key=base
     change(rebase)
@@ -119,16 +115,17 @@ component ChatRowView
     botInk: string
     chipInk: string
     openNotice: action
+    push: action
   state fresh = live
   view
     if r.kind == "user"
-      UserBubble(row=r, live=fresh, xl=xl, bubble=userBubble, ink=userInk, chipInk=chipInk, openNotice=openNotice)
+      UserBubble(row=r, live=fresh, xl=xl, bubble=userBubble, ink=userInk, chipInk=chipInk, openNotice=openNotice, push=push, tab="bots")
     else if r.kind == "sending"
-      SendingUserBubble(row=r, live=fresh, xl=xl, bubble=userBubble, ink=userInk, chipInk=chipInk, openNotice=openNotice)
+      SendingUserBubble(row=r, live=fresh, xl=xl, bubble=userBubble, ink=userInk, chipInk=chipInk, openNotice=openNotice, push=push, tab="bots")
     else if r.kind == "failed"
-      FailedUserBubble(row=r, live=fresh, xl=xl, bubble=userBubble, ink=userInk, chipInk=chipInk, retry=retry, openNotice=openNotice)
+      FailedUserBubble(row=r, live=fresh, xl=xl, bubble=userBubble, ink=userInk, chipInk=chipInk, retry=retry, openNotice=openNotice, push=push, tab="bots")
     else if r.kind == "bot"
-      BotBubble(row=r, live=fresh, xl=xl, ink=botInk, changeState=changeState, undoBusy=undoBusy, undo=undo, aimReport=aimReport)
+      BotBubble(row=r, live=fresh, xl=xl, ink=botInk, changeState=changeState, undoBusy=undoBusy, undo=undo, aimReport=aimReport, push=push, tab="bots")
     else if r.kind == "surface"
       SurfaceRow(row=r, live=fresh, answered=answered, edit=edit, local=local)
     else if r.kind == "toolAction"
@@ -164,9 +161,9 @@ component ChatRowView
     else if r.kind == "queued"
       QueuedBubble(row=r, live=fresh, ink=botInk)
     else if r.kind == "readOff"
-      ReadOffBubble(row=r, live=fresh, xl=xl, ink=botInk, attach=attach, open=open)
+      ReadOffBubble(row=r, live=fresh, xl=xl, ink=botInk, attach=attach, open=open, push=push, tab="bots")
     else
-      NoticeBubble(row=r, live=fresh, xl=xl, ink=botInk, retry=retryAnswer, retryBusy=retryBusy)
+      NoticeBubble(row=r, live=fresh, xl=xl, ink=botInk, retry=retryAnswer, retryBusy=retryBusy, push=push, tab="bots")
 
 component ChatScreen
   props
@@ -198,6 +195,7 @@ component ChatScreen
     quickSendGo: number
     quickSendBot: string
     consumeQuickSend: action
+    push: action
   state step = 0
   state epoch = 0
   state consentEpoch = 0
@@ -587,9 +585,9 @@ component ChatScreen
     if e.type == "send"
       send sent = chatSend(botId, e.text)
     else if e.type == "openPlan"
-      open(path("plan"))
+      openPlanScreen()
     else if e.type == "openDocument"
-      open(path("material", "document", e.documentId))
+      push(path("material", "document", e.documentId))
     else if e.type == "openReview"
       review(e.lines.map(l => ReviewLine(sign=l.sign, text=l.text)))
     else if e.type == "openFile"
@@ -607,7 +605,7 @@ component ChatScreen
     match converted
       case some(c)
         if c.ok
-          open(path("material", "document", c.documentId))
+          push(path("material", "document", c.documentId))
         else
           alert(t("chat.convert.failed"), t("chat.error.tryLater"))
       case none
@@ -642,6 +640,11 @@ component ChatScreen
       send retriedAnswer = chatRetryAnswer(botId, turn)
   action flushNext
     send flushed = chatFlush(botId)
+  state attaching = false
+  action attachStarted
+    attaching = true
+  action attachEnded
+    attaching = false
   action reloadStaged
     refresh staged
   action takeReturned
@@ -803,6 +806,7 @@ component ChatScreen
   action startMention
     draft = (draft == "" or draft.endsWith(" ") or draft.endsWith("\n")) ? `${draft}@` : `${draft} @`
     focus("composer")
+    setSelectionRange("composer", -1, -1)
   action pickMention(kind: string, id: string, title: string)
     send mentioned = chatMention(botId, kind, id, title, draft)
   action afterMention
@@ -810,6 +814,8 @@ component ChatScreen
       case some(m)
         draft = m.draft
         refresh staged
+        focus("composer")
+        setSelectionRange("composer", -1, -1)
       case none
         draft = draft
   action unstage(key: string)
@@ -874,6 +880,7 @@ component ChatScreen
               button press=onFind(false) aria-label=t("chat.find.close") testId="find-close" width=(xl ? 52 : 44) height=(xl ? 52 : 44) display="flex" align-items="center" justify-content="center"
                 image "symbol:close" font-size=16 font-weight=600
       TextSizeProbe(fit=measure)
+      ReadMark(botId=botId, loaded=view.history, away=away, lastId=lastId, lastKind=(match rows.at(-1) { case some(r) => r.kind, case none => "" }), unread=head.unread, visible=(page.visibilityState == "visible"), shown=showUi, running=view.running)
       if loadFailed and rows.length == 0
         column flex=1 align-items="center" justify-content="center" gap=8 padding="0 40px" role="alert" testId="chat-error"
           text keepWords(t("chat.loadFailed")) overflow-wrap="anywhere" class=b1 color="push.t2" text-align="center"
@@ -891,7 +898,7 @@ component ChatScreen
           list id="transcript" appearance="none" virtualized=true scroll-start="end" scrollFollowEnd=true flex=1 min-height=0 keyboardDismissMode="interactive" press=dismissKeyboard reachstart=loadOlder scroll=moved padding-top=clearance padding-right=20 padding-bottom=transcriptPad scroll-padding-bottom=transcriptPad padding-left=20 testId="transcript"
             for r in rows key=r.id
               column margin-bottom=14 testId=`row-wrap-${r.id}`
-                ChatRowView(r=r, xl=wide, answered=answerCard, toolAnswer=answerTool, handover=finishHandover, handoverBusy=pending(handoverSent), evidenceAnswer=answerEvidence, edit=editCard, local=onCardEffect, save=shareArtifact, saving=pending(saved), changeState=changeStateOf(changes, r.undo), undoBusy=pending(undone), undo=undoChange, attach=attach, open=open, openCode=openCodeCard, openVault=openVault, vaultCancel=vaultCancel, vaultApprove=vaultApprove, vaultDeny=vaultDeny, vaultBusy=(pending(vaulted) or pending(vaultChecked)), retry=retrySend, retryAnswer=retryAnswer, retryBusy=(pending(retriedAnswer) or pending(retried)), aimReport=aimReport, live=(r.live and not played.includes(r.id) and not motion.prefersReducedMotion), userBubble=userBubble, userInk=userInk, botInk=botInk, chipInk=chipInk, openNotice=openUnreadNotice)
+                ChatRowView(r=r, xl=wide, answered=answerCard, toolAnswer=answerTool, handover=finishHandover, handoverBusy=pending(handoverSent), evidenceAnswer=answerEvidence, edit=editCard, local=onCardEffect, save=shareArtifact, saving=pending(saved), changeState=changeStateOf(changes, r.undo), undoBusy=pending(undone), undo=undoChange, attach=attach, open=open, openCode=openCodeCard, openVault=openVault, vaultCancel=vaultCancel, vaultApprove=vaultApprove, vaultDeny=vaultDeny, vaultBusy=(pending(vaulted) or pending(vaultChecked)), retry=retrySend, retryAnswer=retryAnswer, retryBusy=(pending(retriedAnswer) or pending(retried)), aimReport=aimReport, live=(r.live and not played.includes(r.id) and not motion.prefersReducedMotion), userBubble=userBubble, userInk=userInk, botInk=botInk, chipInk=chipInk, openNotice=openUnreadNotice, push=push)
             column id="transcript-end" height=0
           if unseen > 0
             row position="absolute" left=0 right=0 bottom=12 justify-content="center" pointer-events="none" z-index=4 animation=(motion.prefersReducedMotion ? "none" : "pillIn 200ms cubic-bezier(0.23, 1, 0.32, 1) both") -exact-exit-animation=(motion.prefersReducedMotion ? "none" : "pillOut 140ms cubic-bezier(0.23, 1, 0.32, 1) both")
@@ -917,46 +924,23 @@ component ChatScreen
         row role="status" aria-live="polite" margin="0 16px 7px" align-items="center" gap=10 padding="10px 10px 10px 14px" border-radius=18 background-color="push.bg2" testId="reconnect-banner"
           text keepWords(t("chat.reconnecting")) overflow-wrap="anywhere" class=c1 font-size="0.875rem" line-height="1.25rem" color="push.t1" flex=1 min-width=0
       if limitOut and credits.text != ""
-        CreditBannerView(banner=credits, go=open(path("plan")))
+        CreditBannerView(banner=credits, go=openPlanScreen())
       else if limitOut
-        CreditBannerView(banner=CreditBanner(spent=true, text=t("chat.credits.spent"), label="", cleared=false), go=open(path("plan")))
+        CreditBannerView(banner=CreditBanner(spent=true, text=t("chat.credits.spent"), label="", cleared=false), go=openPlanScreen())
       if actionError != ""
         text keepWords(actionError) overflow-wrap="anywhere" class=c1 color="push.red" padding="0 20px" role="alert" testId="chat-action-error"
       if not finding
         column gap=8 padding-left=12 padding-right=12 padding-bottom=(motion.keyboardHeight > 0 ? 10 : 6)
-          if staged.items.length > 0
-            row flex-wrap="wrap" align-items="flex-start" gap=8 testId="chat-staged"
-              for a in staged.items key=a.key
-                row align-items="center" gap=8 min-height=40 padding="0 10px 0 14px" box-sizing="border-box" border-radius=20 background-color="push.bg" box-shadow="push.shadow.composerAttachment" max-width="70%" testId=`chip-${a.key}`
-                  text a.title class=c1 font-weight=600 line-clamp=2 overflow-wrap="anywhere" overflow="hidden" text-overflow="ellipsis" flex-shrink=1 min-width=0 testId=`staged-${a.key}`
-                  button press=unstage(a.key) aria-label=t("chat.staged.remove", title=a.title) width=44 height=44 border-radius=22 display="flex" align-items="center" justify-content="center" flex-shrink=0 testId=`unstage-${a.key}`
-                    image "symbol:close" color="push.t3" width=14 height=14
+          AttachProgress(botId=botId, reading=chat.reading, attaching=attaching, started=attachStarted, ended=attachEnded, done=reloadStaged)
+          StagedChips(items=staged.items, unstage=unstage)
           if view.history and not loadFailed and rows.length == 0 and not working and draft == ""
             QuickChips(botKind=head.kind, pick=quick)
           if mentionAt.open and mention.open and current(mention) and not limitOut
-            column max-height=280 border-radius=26 background-color="push.bg" box-shadow="push.shadow.pop" border="1px solid push.line" overflow="hidden" animation=(motion.prefersReducedMotion ? "none" : "mentionIn 200ms cubic-bezier(0.23, 1, 0.32, 1) both") testId="mention-list"
-              scroll padding=8
-                if mention.empty != ""
-                  text keepWords(mention.empty) overflow-wrap="anywhere" class=b2 color="push.t3" padding=10 testId="mention-empty"
-                for g in mention.groups key=g.title
-                  text g.title class=c2 font-weight=700 color="push.t3" padding="9px 10px 5px"
-                  for m in g.items key=m.id
-                    button press=pickMention(m.kind, m.id, m.title) aria-label=`${g.title}, ${m.title}` testId=`mention-${m.id}` display="flex" flex-direction="row" align-items="center" gap=12 padding=10 class=radiusSm text-align="left" background-color=(m.id == mention.firstId ? "push.fill" : "transparent")
-                      if m.kind == "posting"
-                        column width="2.25rem" height="2.25rem" flex-shrink=0 border-radius=4 align-items="center" justify-content="center" background-color=m.color
-                          if m.mark != ""
-                            text m.mark class=b2 font-weight=800 color="push.onFill"
-                          else
-                            image "symbol:sf/building.2" font-size=16 color="push.onFill" aria-hidden=true
-                      column flex=1 min-width=0
-                        text m.title class=b2 font-weight=600 line-height="1.3125rem" white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
-                        text m.sub class=c2 font-weight=(m.id == mention.firstId ? 700 : 400) line-height="1.3125rem" color="push.t3" white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
+            MentionList(mention=mention, pick=pickMention, still=motion.prefersReducedMotion)
           ComposerPill(box=box)
             textarea id="composer" order=(box ? 0 : 1) value=draft input=edit resize=grow disabled=limitOut rows=1 field-sizing="content" max-height=120 placeholder=placeholderText aria-label=t("chat.composer.message") border="none" outline="none" background-color="transparent" flex-grow=(box ? 0 : 1) flex-basis=(box ? "100%" : "auto") min-width=0 padding=(box ? "8px 8px 0" : "9px 4px") font-size="min(1.0625rem, 20px)" line-height="min(1.5rem, 28px)" letter-spacing=0 color="push.t1" testId="composer"
             ComposerGroup(order=(box ? 1 : 0))
-              button press=attach aria-label=t("chat.composer.attach") testId="composer-attach" width=44 height=44 display="flex" align-items="center" justify-content="center"
-                column width=36 height=36 border-radius=18 align-items="center" justify-content="center" backgroundMaterial="glass"
-                  image "symbol:add" font-size=20 color="push.t1"
+              ComposerAttach(botId=botId, attaching=attaching)
             if box
               column flex=1 order=2
             ComposerGroup(order=(box ? 3 : 2))
@@ -977,8 +961,6 @@ component ChatScreen
           text t("chat.menu.profile") class=b1
         button press=openFind popovertarget="chat-menu" popovertargetaction="hide" testId="menu-find" padding="12px 16px"
           text t("chat.find.placeholder") class=b1
-        button press=open(path("chatMaterials", botId)) popovertarget="chat-menu" popovertargetaction="hide" testId="menu-materials" padding="12px 16px"
-          text t("chat.materials.menu") class=b1
         if head.kind == "push"
           button press=askClear popovertarget="chat-menu" popovertargetaction="hide" destructive=true testId="menu-clear" padding="12px 16px"
             text t("chat.menu.clear") class=b1 color="push.red"

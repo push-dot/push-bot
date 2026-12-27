@@ -568,6 +568,31 @@ fn verify(route: Outcome) -> (PhoneReply, Option<String>) {
 }
 
 #[test]
+fn a_right_code_that_cancels_a_deletion_is_told_and_a_refresh_is_not() {
+    let session = |restored: bool| {
+        reply(
+            200,
+            json!({ "data": { "accessToken": "A", "refreshToken": "R", "expiresIn": 900, "restored": restored } }),
+        )
+    };
+    let mut world = World::new(&[], router(vec![("POST /auth/phone/verify", session(true))]));
+    world.run(VerifyCode {
+        phone: "+821012345678".into(),
+        code: "123456".into(),
+    });
+    assert_eq!(world.app.auth.restored, Some(world.app.auth.sessions.sign_in()));
+    let mut world = World::new(&signed_in(), move |r: &Request| match r.url.rsplit('/').next() {
+        Some("refresh") => Some(session(true)),
+        Some("consents") => Some(error(401, "UNAUTHORIZED")),
+        _ => Some(empty()),
+    });
+    world.spawn(AccessFlow::default());
+    world.settle();
+    assert!(world.calls.iter().any(|c| c.path == "/auth/refresh"));
+    assert_eq!(world.app.auth.restored, None);
+}
+
+#[test]
 fn a_right_code_saves_the_session_and_a_wrong_or_expired_one_says_so_in_the_fo_mobile_words() {
     let (good, session) = verify(reply(
         200,
@@ -628,6 +653,9 @@ fn a_new_account_turns_its_profile_private_once_before_the_first_entry_read() {
     assert!(world.done.contains_key(&again));
     assert_eq!(world.paths().iter().filter(|p| *p == "PATCH /me/settings").count(), 1);
 }
+
+#[path = "carried_test.rs"]
+mod carried_answer;
 
 #[test]
 fn an_existing_account_never_touches_its_profile_visibility_on_sign_in() {
@@ -694,7 +722,7 @@ fn agreeing_sends_the_three_required_terms_with_the_marketing_choice_and_the_leg
     );
     assert_eq!(
         world.calls[0].body,
-        json!({ "age14": true, "serviceTerms": true, "privacy": true, "marketing": true, "termsVersion": "1.3" })
+        json!({ "age14": true, "serviceTerms": true, "privacy": true, "marketing": true, "termsVersion": "1.3", "joinBot": true })
     );
     let mut failing = World::new(&signed_in(), router(vec![("PUT /me/consents/terms", error(500, "X"))]));
     assert_eq!(
@@ -721,14 +749,16 @@ fn agreeing_sends_the_version_the_screen_showed() {
     });
     assert_eq!(
         world.calls[0].body,
-        json!({ "age14": true, "serviceTerms": true, "privacy": true, "marketing": false, "termsVersion": "1.4" })
+        json!({ "age14": true, "serviceTerms": true, "privacy": true, "marketing": false, "termsVersion": "1.4", "joinBot": true })
     );
 }
 
 #[test]
 fn a_refused_terms_version_is_read_again_once_then_shows_the_normal_error() {
     let refusal = error_with(400, "VALIDATION_ERROR", "old", json!({ "field": "termsVersion" }));
+    let cached = || Some((json!({ "version": "1.4" }), Some(1.0)));
     let mut first = World::new(&signed_in(), router(vec![("PUT /me/consents/terms", refusal.clone())]));
+    first.app.auth.legal = cached();
     assert_eq!(
         first.run(AgreeTerms {
             marketing: true,
@@ -741,7 +771,9 @@ fn a_refused_terms_version_is_read_again_once_then_shows_the_normal_error() {
             retry: true,
         }
     );
+    assert!(first.app.auth.legal.is_none());
     let mut second = World::new(&signed_in(), router(vec![("PUT /me/consents/terms", refusal)]));
+    second.app.auth.legal = cached();
     assert_eq!(
         second.run(AgreeTerms {
             marketing: true,
@@ -754,7 +786,9 @@ fn a_refused_terms_version_is_read_again_once_then_shows_the_normal_error() {
             retry: false,
         }
     );
+    assert!(second.app.auth.legal.is_some());
     let mut other = World::new(&signed_in(), router(vec![("PUT /me/consents/terms", error(400, "VALIDATION_ERROR"))]));
+    other.app.auth.legal = cached();
     assert_eq!(
         other.run(AgreeTerms {
             marketing: false,
@@ -767,6 +801,7 @@ fn a_refused_terms_version_is_read_again_once_then_shows_the_normal_error() {
             retry: false,
         }
     );
+    assert!(other.app.auth.legal.is_some());
 }
 
 #[test]
@@ -928,7 +963,7 @@ fn agreeing_early_sends_no_marketing_choice_and_keeps_the_new_version() {
     assert!(matches!(reply, Reply::Agreed { ok: true, .. }));
     assert_eq!(
         world.calls[0].body,
-        json!({ "age14": true, "serviceTerms": true, "privacy": true, "termsVersion": "1.4" })
+        json!({ "age14": true, "serviceTerms": true, "privacy": true, "termsVersion": "1.4", "joinBot": true })
     );
     assert_eq!(world.app.auth.entry.agreed_version(), "1.4");
 }

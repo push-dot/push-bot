@@ -6,7 +6,7 @@ use super::resume::IDLE;
 use super::sse::event_of;
 use crate::features::a2ui::{is_open_card, surface_of, CardInput};
 use crate::features::chat::constants::{REREAD_DELAYS_MS, REREAD_MAX_MS};
-use crate::features::chat::types::{ChatAction, ChatItem, ChatState, Frame, Link, Liveness, Run, StreamEvent};
+use crate::features::chat::types::{ChatAction, ChatItem, ChatState, Frame, Link, Liveness, Run, StreamEvent, ToolAnswer};
 use crate::shared::api::contract::{Live, Turn};
 
 fn as_frame(turn: &Turn, event: &Json) -> Option<StreamEvent> {
@@ -75,6 +75,7 @@ fn replay(s: ChatState, turn: &Turn, live: Option<&Live>) -> ChatState {
         });
     }
     mark_rejected_tools(turn, &mut played.items);
+    apply_stored_option(turn, &mut played.items[user_count..]);
     let Some(assistant) = turn.assistant.as_ref() else { return played };
     if is_live(turn, live) || !matches!(played.link, Link::Open { .. }) {
         return played;
@@ -106,6 +107,22 @@ fn answer_status<'a>(turn: &'a Turn, card_id: &str) -> Option<&'a str> {
         return None;
     }
     answer.get("status")?.as_str()
+}
+
+fn apply_stored_option(turn: &Turn, items: &mut [ChatItem]) {
+    let Some(answer) = turn.answer.as_ref() else { return };
+    let Some(id) = answer.get("approvalId").and_then(Json::as_str) else { return };
+    let Some(option) = answer.get("optionId").and_then(Json::as_str) else {
+        return;
+    };
+    let Some(tool_answer) = ToolAnswer::of_option(option) else { return };
+    for item in items.iter_mut() {
+        if let ChatItem::ToolAction { card, answer } = item {
+            if card.id == id {
+                *answer = Some(tool_answer);
+            }
+        }
+    }
 }
 
 fn mark_rejected_tools(turn: &Turn, items: &mut [ChatItem]) {

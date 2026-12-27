@@ -20,6 +20,7 @@ pub const AUTHORIZATION_HEADER: &str = "Authorization";
 pub const JSON_TYPE: &str = "application/json";
 pub const NETWORK_ERROR_MESSAGE: &str = "network error";
 pub const SESSION_SECRET: &str = "session";
+pub const ADMITTED_SECRET: &str = "admitted";
 pub const INVITE_SECRET: &str = "invite";
 pub const PUSH_TOKEN_SECRET: &str = "push-token";
 pub const NOTICE_SECRET: &str = "notice";

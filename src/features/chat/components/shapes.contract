@@ -159,6 +159,7 @@ shape ChatView
   returned: string
   returnedSeq: number
   stoppedUnsent: bool
+  reading: bool
 
 shape OlderView
   rows: ChatRow[]
@@ -179,6 +180,7 @@ shape ChatHeader
   clearTitle: string
   deleteTitle: string
   greeting: string
+  unread: bool
 
 shape ChatPlaceholder
   text: string

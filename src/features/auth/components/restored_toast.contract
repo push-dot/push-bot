@@ -1,0 +1,28 @@
+use Toast from "../../../shared/components/toast.contract"
+
+shape RestoredNotice
+  message: string
+
+component RestoredToast
+  props
+    admitted: bool
+    busy: bool
+  mutation taken as shape RestoredNotice then show
+  state message = ""
+  task takeWhenArrived when admitted key=admitted
+    change(take)
+  action take
+    message = ""
+    send taken = takeRestored()
+  action show
+    match taken
+      case some(r)
+        message = r.message
+      case none
+        message = ""
+  action hide
+    message = ""
+  view
+    column
+      if admitted and not busy and message != ""
+        Toast(message=message, dismiss=hide, seq=0)

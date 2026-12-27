@@ -118,7 +118,7 @@ test "mock-site-4 opens answerable and approve shows the approved state" on ios
   clock data
   clock settle
   expect sent chatAnswer times == 1
-  expect text "tool-action-state-mock-site-4" == "승⁠인⁠했⁠어⁠요"
+  expect text "tool-action-state-mock-site-4" == "실⁠행 · 승⁠인⁠했⁠어⁠요"
 
 test "mock-site-7 opens answerable and cancel shows the closed state"
   locale "ko-KR"
@@ -133,7 +133,7 @@ test "mock-site-7 opens answerable and cancel shows the closed state"
   clock data
   clock settle
   expect sent chatAnswer times == 1
-  expect text "tool-action-state-mock-site-7" == "닫⁠았⁠어⁠요"
+  expect text "tool-action-state-mock-site-7" == "실⁠행 · 닫⁠았⁠어⁠요"
 
 test "mock-site-0 opens with an answerable card"
   locale "ko-KR"
@@ -147,7 +147,7 @@ test "mock-site-0 opens with an answerable card"
   clock data
   clock settle
   expect sent chatAnswer times == 1
-  expect text "tool-action-state-mock-site-0" == "닫⁠았⁠어⁠요"
+  expect text "tool-action-state-mock-site-0" == "실⁠행 · 닫⁠았⁠어⁠요"
 
 test "mock-site-no-rows opens with an answerable card"
   locale "ko-KR"
@@ -162,7 +162,7 @@ test "mock-site-no-rows opens with an answerable card"
   clock data
   clock settle
   expect sent chatAnswer times == 1
-  expect text "tool-action-state-mock-site-no-rows" == "닫⁠았⁠어⁠요"
+  expect text "tool-action-state-mock-site-no-rows" == "실⁠행 · 닫⁠았⁠어⁠요"
 
 test "reject answers without a device check" on web
   locale "ko-KR"
@@ -181,7 +181,7 @@ test "reject answers without a device check" on web
   clock settle
   expect sent chatAnswer times == 1
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/approvals/card-r" method POST body.optionId == "reject"
-  expect text "tool-action-state-card-r" == "닫⁠았⁠어⁠요"
+  expect text "tool-action-state-card-r" == "실⁠행 · 닫⁠았⁠어⁠요"
 
 test "approve sends nothing when the device check cannot complete" on web
   at "/bots/b1"
@@ -220,7 +220,7 @@ test "approve answers only after the device check" on ios
   clock settle
   expect sent chatAnswer times == 1
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/approvals/card-i" method POST body.optionId == "approve"
-  expect text "tool-action-state-card-i" == "승⁠인⁠했⁠어⁠요"
+  expect text "tool-action-state-card-i" == "실⁠행 · 승⁠인⁠했⁠어⁠요"
 test "a site_submit approval is hidden while site actions are off"
   at "/bots/b1"
   clock data

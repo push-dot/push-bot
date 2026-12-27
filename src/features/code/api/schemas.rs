@@ -155,7 +155,7 @@ pub fn attachment(v: &Json) -> Option<AttachmentWire> {
         kind: text(v, "kind"),
         size_bytes: v.get("sizeBytes").and_then(Json::as_f64).unwrap_or_default(),
         created_at: text(v, "createdAt"),
-        original_removed_reason: v.get("originalRemovedReason").and_then(Json::as_str).map(str::to_string),
+        original_removed_reason: crate::shared::utils::sensitive::removed_reason(v),
     })
 }
 

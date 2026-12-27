@@ -1,0 +1,48 @@
+component ReadMark
+  props
+    botId: string
+    loaded: bool
+    away: bool
+    lastId: string
+    lastKind: string
+    unread: bool
+    visible: bool
+    shown: bool
+    running: bool
+  inject
+    requestRead: action
+    readEcho: number
+    readOk: bool
+  state marked = ""
+  state tried = ""
+  state sent = ""
+  state born = ""
+  state saw = false
+  state heard = 0
+  derive tail = lastKind == "bot" or lastKind == "notice"
+  derive fresh = saw and lastId != born
+  derive due = shown and loaded and not away and visible and not running and tail and (unread or fresh) and lastId != "" and lastId != marked and lastId != tried
+  task capture when loaded and not saw
+    after(1, takeBorn)
+  action takeBorn
+    born = lastId
+    saw = true
+  task mark when due key=`${lastId}:${marked}`
+    after(1, markNow)
+  action markNow
+    if due
+      sent = lastId
+      tried = lastId
+      requestRead(botId)
+  task hear when readEcho != heard
+    after(1, applyEcho)
+  action applyEcho
+    heard = readEcho
+    if readOk
+      marked = sent
+  task rearm when tried != "" and (away or not visible or not loaded or not shown) key=`${away}:${visible}:${loaded}:${shown}`
+    after(1, clearTried)
+  action clearTried
+    tried = ""
+  view
+    column display="none" width=0 height=0 testId="chat-read-mark"

@@ -181,7 +181,7 @@ component QuickStartSheet
           if (all or input) and q.description != ""
             text keepWords(q.description) overflow-wrap="anywhere" class=b2 color="push.t3"
           if q.layout == "link"
-            input value=url input=editUrl placeholder="https://" aria-label=t("chat.quick.linkAria") inputmode="url" autofocus=true testId="qs-url" padding="14px 16px" border-radius=26 backgroundMaterial="glass" box-shadow="push.shadow.glass"
+            input value=url input=editUrl placeholder="https://" aria-label=t("chat.quick.linkAria") inputmode="url" autocapitalize="none" autocorrect="off" spellcheck=false writingsuggestions=false autofocus=true testId="qs-url" padding="14px 16px" border-radius=26 backgroundMaterial="glass" box-shadow="push.shadow.glass"
             if clip.url != "" and url != clip.url
               button press=pasteClip aria-label=t("chat.quick.paste") testId="qs-paste" display="flex" flex-direction="row" align-items="center" gap=12 padding="12px 16px" class=radiusMd background-color="push.fill2" text-align="left"
                 image "symbol:copy" font-size="1.125rem" color="push.t1" aria-hidden=true

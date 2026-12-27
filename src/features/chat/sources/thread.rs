@@ -11,10 +11,13 @@ use crate::features::chat::{ChatAction, Link};
 use crate::features::files::{Picked, ScanReader, ScannedUpload};
 use crate::shapes::ContractValue;
 use crate::shared::infra::language::app_language;
+mod leaving;
 mod outcome;
 mod resend;
 mod step;
 mod upload;
+use leaving::upload_held;
+pub use leaving::{keep_upload, take_aborted_uploads, upload_landed, upload_leaving, Upload};
 pub use resend::{Resend, RetryAnswer};
 mod controls;
 pub use controls::{Clear, Grant, Handover, Stop};
@@ -191,15 +194,16 @@ impl Thread {
     }
 
     fn drain(&mut self, app: &mut App, now: f64) -> Next {
+        let held = upload_held(app, &self.bot);
         let s = app.chat().sessions.of(&self.bot);
-        if s.pending.is_none() && s.sending.is_some() && s.send_interrupted && s.consent.is_none() {
+        if !held && s.pending.is_none() && s.sending.is_some() && s.send_interrupted && s.consent.is_none() {
             let body = s.sending.clone().unwrap();
+            s.sending_accept_at = body.accept_by(now);
             s.pending = Some(body);
             s.pending_local = s.sending_id.clone();
             s.retry_key = Some(s.sending_key.clone());
             s.send_interrupted = false;
             s.sending_started = false;
-            s.sending_accept_at = now + crate::features::chat::constants::SEND_ACCEPT_MS;
             s.dispatch(&ChatAction::Follow {
                 turn: None,
                 after: None,

@@ -43,6 +43,7 @@ fn the_build_names_one_origin_and_the_grants_fetch_only_from_it() {
             "device.push",
             "device.local-auth purpose.vault",
             "secret.keep session",
+            "secret.keep admitted",
             "secret.keep invite",
             "secret.keep push-token",
             "secret.keep notice",
@@ -313,7 +314,9 @@ const KOREAN_EXEMPTIONS: &[(&str, &str)] = &[
     ("src/shared/utils/hangul/constants.rs", "Hangul range constants"),
     ("src/shared/utils/hangul/particle.rs", "Korean particle handling"),
     ("src/shared/utils/names.rs", "name parsing"),
-    ("src/shared/utils/resident_number.rs", "resident number context words"),
+    ("src/shared/utils/sensitive/link.rs", "number kind words"),
+    ("src/shared/utils/sensitive/numbers.rs", "number context words"),
+    ("src/shared/utils/sensitive/words.rs", "number context words"),
     ("src/shared/utils/text.rs", "text parsing"),
 ];
 

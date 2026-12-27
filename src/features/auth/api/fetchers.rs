@@ -25,20 +25,20 @@ pub fn entry_answers(got: Got) -> Vec<Result<Option<Value>, ApiFailure>> {
     }
 }
 
-pub fn put_terms(marketing: bool, version: &str) -> Next {
-    api(
-        Method::Put,
-        "me/consents/terms",
-        Some(json!({ "age14": true, "serviceTerms": true, "privacy": true, "marketing": marketing, "termsVersion": version })),
-    )
+pub fn put_terms(marketing: bool, version: &str, join: bool) -> Next {
+    let mut body = json!({ "age14": true, "serviceTerms": true, "privacy": true, "marketing": marketing, "termsVersion": version });
+    if join {
+        body["joinBot"] = json!(true);
+    }
+    api(Method::Put, "me/consents/terms", Some(body))
 }
 
-pub fn put_terms_early(version: &str) -> Next {
-    api(
-        Method::Put,
-        "me/consents/terms",
-        Some(json!({ "age14": true, "serviceTerms": true, "privacy": true, "termsVersion": version })),
-    )
+pub fn put_terms_early(version: &str, join: bool) -> Next {
+    let mut body = json!({ "age14": true, "serviceTerms": true, "privacy": true, "termsVersion": version });
+    if join {
+        body["joinBot"] = json!(true);
+    }
+    api(Method::Put, "me/consents/terms", Some(body))
 }
 
 pub fn get_legal() -> Next {
@@ -78,7 +78,11 @@ pub fn post_phone_send(phone: &str) -> Next {
 }
 
 pub fn post_phone_verify(phone: &str, code: &str) -> Next {
-    api(Method::Post, "auth/phone/verify", Some(json!({ "phone": phone, "code": code })))
+    api(
+        Method::Post,
+        "auth/phone/verify",
+        Some(json!({ "phone": phone, "code": code, "profilePublic": false })),
+    )
 }
 
 pub fn get_oauth_start(provider: Provider, challenge: &str) -> Next {
@@ -95,14 +99,18 @@ pub fn get_oauth_start(provider: Provider, challenge: &str) -> Next {
 }
 
 pub fn post_exchange(code: &str, verifier: &str) -> Next {
-    api(Method::Post, "auth/exchange", Some(json!({ "code": code, "codeVerifier": verifier })))
+    api(
+        Method::Post,
+        "auth/exchange",
+        Some(json!({ "code": code, "codeVerifier": verifier, "profilePublic": false })),
+    )
 }
 
 pub fn post_apple_native(identity_token: &str, nonce: &str, full_name: Value) -> Next {
     api(
         Method::Post,
         "auth/apple/native",
-        Some(json!({ "identityToken": identity_token, "nonce": nonce, "fullName": full_name })),
+        Some(json!({ "identityToken": identity_token, "nonce": nonce, "fullName": full_name, "profilePublic": false })),
     )
 }
 

@@ -1,4 +1,5 @@
 mod answer;
+mod choice_view;
 mod local_action;
 mod model;
 mod parse;

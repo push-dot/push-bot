@@ -58,6 +58,15 @@ pub fn upload_failure_kind(f: &ApiFailure) -> UploadFailure {
     }
 }
 
+pub fn unreadable_sentence(f: &ApiFailure) -> Option<String> {
+    if matches!(f.code.as_str(), "PICTURE_HOLDS_NUMBER" | "PICTURE_NOT_READABLE" | "PICTURE_UPLOADS_OFF") {
+        return Some(f.message.clone()).filter(|message| !message.is_empty());
+    }
+    let reason = f.details.as_ref().and_then(|d| d.get("reason")).and_then(Json::as_str)?;
+    let known = matches!(reason, "SCANNED_PAGE" | "LOCKED_OR_DAMAGED" | "TOO_LONG");
+    (known && f.code == UNREADABLE_SOURCE && !f.message.is_empty()).then(|| f.message.clone())
+}
+
 pub fn storage_size_text(bytes: f64) -> String {
     if bytes >= GB {
         format!("{}GB", to_fixed(bytes / GB, 1))
@@ -80,7 +89,7 @@ pub fn upload_failure_of(language: &str, f: &ApiFailure, purpose: UploadPurpose)
         UploadFailure::Rejected => rejected(language, purpose),
         UploadFailure::Unreadable => notice(
             &catalog_text(language, "files.unreadable.title", &[]),
-            &catalog_text(language, "files.unreadable.body", &[]),
+            &unreadable_sentence(f).unwrap_or_else(|| catalog_text(language, "files.unreadable.body", &[])),
         ),
         UploadFailure::TooBig => notice(
             &too_big_title(language, MAX_DOCUMENT_UPLOAD_BYTES),
@@ -241,6 +250,23 @@ mod tests {
         let en = upload_failure_of("en", &unreadable, Material);
         assert_eq!(en.title, "We can't read the text in this file");
         assert_eq!(en.body, "Upload a PDF or Word file with text you can select.");
+    }
+
+    #[test]
+    fn a_reason_for_an_unreadable_source_shows_the_servers_sentence() {
+        let refused = |reason: &str| ApiFailure {
+            message: "스캔한 쪽이 있어요.".into(),
+            ..failure(422, UNREADABLE_SOURCE, Some(json!({ "reason": reason })))
+        };
+        for reason in ["SCANNED_PAGE", "LOCKED_OR_DAMAGED", "TOO_LONG"] {
+            let notice = upload_failure_of("ko", &refused(reason), Material);
+            assert_eq!(
+                (notice.title.as_str(), notice.body.as_str()),
+                ("글자를 읽을 수 없는 파일이에요", "스캔한 쪽이 있어요.")
+            );
+        }
+        let plain = upload_failure_of("ko", &refused("SOMETHING_NEW"), Chat);
+        assert_eq!(plain.body, "글자를 선택할 수 있는 PDF나 Word 파일로 올려 주세요.");
     }
 
     #[test]

@@ -21,6 +21,7 @@ shape CodeSessions
 shape CodeKeptSessions
   items: CodeSessionRow[]
   updatedAt: string
+  planSeen: bool
 
 shape CodePage
   visibilityState: string
@@ -45,10 +46,11 @@ component CodeHome
     deletedIds: string[]
     seenList: bool
     markSeen: action
+    offline: bool
   resource sessions = codeSessions(codeListReload) when plan != "FREE" as shape CodeSessions else empty() transient
-  derive planKnown = not planWaiting and plan != "" and plan != "FREE"
   derive stale = failed(sessions) or sessions.error != ""
-  resource kept = codeSessionsKept(stale) when planKnown as shape CodeKeptSessions else empty() transient
+  resource kept = codeSessionsKept(stale) when plan != "FREE" as shape CodeKeptSessions else empty() transient
+  derive planKnown = (not planWaiting and plan != "" and plan != "FREE") or (plan == "" and kept.planSeen)
   derive unanswered = not sessions.loaded and not failed(sessions)
   derive onKept = unanswered or stale
   derive rows = unanswered ? (planKnown ? kept.items : []) : (stale and not planKnown ? [] : sessions.items)
@@ -96,6 +98,16 @@ component CodeHome
       if current(sessions)
         refresh sessions
   action reload
+    refresh sessions
+  state wasOffline = false
+  task noteOffline when offline
+    after(1, markOffline)
+  action markOffline
+    wasOffline = true
+  task recover when wasOffline and not offline and (failed(sessions) or sessions.error != "") and not pending(sessions)
+    after(1, readRecovered)
+  action readRecovered
+    wasOffline = false
     refresh sessions
   action openSession(id: string, running: bool)
     open(onKept ? path("session", id) : path("session", id) + "?running=" + (running ? "1" : "0"))

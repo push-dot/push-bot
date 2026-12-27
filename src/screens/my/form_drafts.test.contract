@@ -1,0 +1,371 @@
+fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/legal" method GET with 200 {"data": {"version": "1.3", "effectiveOn": "2027-01-20", "documents": {"termsOfService": {"version": "1.3", "effectiveOn": "2027-01-20", "url": "https://push.devcyjoon.tech/terms/1.3"}, "privacyPolicy": {"version": "1.3", "effectiveOn": "2027-01-20", "url": "https://push.devcyjoon.tech/privacy/1.3"}, "privacyConsent": {"version": "1.3", "effectiveOn": "2027-01-20", "url": "https://push.devcyjoon.tech/privacy-consent/1.3"}, "marketingConsent": {"version": "1.3", "effectiveOn": "2027-01-20", "url": "https://push.devcyjoon.tech/marketing-consent/1.3"}, "paidTerms": {"version": "1.3", "effectiveOn": "2027-01-20", "url": "https://push.devcyjoon.tech/paid-terms/1.3"}}, "previous": null}}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/verify" method POST with 200 {"data": {"accessToken": "a", "refreshToken": "r", "expiresIn": 900, "created": false, "user": {"id": "u", "displayName": "u", "locale": "ko"}}}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method GET with 200 {"data": {"updatedAt": null, "terms": {"version": "1.3", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x", "marketing": false, "marketingAt": null}}}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/bot-access" method GET with 200 {"data": {"status": "ADMITTED", "source": "OPEN", "invitesLeft": 2, "phoneVerified": true, "joinedAt": "x", "admittedAt": "x"}}
+answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "PRO", "usage": "크레딧 42% 사용", "toneKey": "friendly", "accessKey": "AUTO", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": "2개"}
+answer source meBilling with {"loaded": true, "plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "topupText": "", "open": true, "bots": [{"name": "이력서 Bot", "used": "200 크레딧", "percent": "30%"}], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
+answer source codeLimits with {"limits": [], "blocked": null, "purchasedCredits": 0, "retryMs": 0, "otherSideFree": false, "ownLimits": []}
+answer source meUsage with {"hasUsage": true, "buckets": [{"label": "2026.07", "totalText": "1,000 크레딧"}, {"label": "2026.08", "totalText": "500 크레딧"}], "models": [{"model": "gpt-5", "creditsText": "900 크레딧", "inputTokens": "1,000", "outputTokens": "2,000"}, {"model": "claude-opus-5-5", "creditsText": "600 크레딧", "inputTokens": "300", "outputTokens": "400"}]}
+answer source meUsageCsv with {"ok": true, "path": "app:/cache/share/usage.csv", "name": "usage.csv", "errorTitle": "", "errorBody": ""}
+answer source mePlans with {"loaded": true, "header": "Push 업그레이드하기", "plan": "PRO", "open": true, "footer": "upgrade", "noticeTitle": "", "noticeBody": "", "manageUrl": "", "subscriptionTerms": ["PRO와 ULTRA는 1개월 구독이에요."], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}, "cards": [{"key": "ULTRA", "priceText": "₩149,000 / 1개월 (부가세 포함)", "priceUnavailable": false, "badge": "추천", "current": false, "buyable": true, "itemId": "push.bot.ultra.monthly", "features": ["PRO의 모든 혜택", "PRO의 4배 월간 크레딧"], "modelNote": "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요", "modelNoteAfter": 1}, {"key": "PRO", "priceText": "₩44,000 / 1개월 (부가세 포함)", "priceUnavailable": false, "badge": "지금 쓰는 중", "current": true, "buyable": false, "itemId": "push.bot.pro.monthly", "features": ["무료 플랜의 모든 혜택", "무료 플랜의 15배 월간 크레딧", "Push Code 사용"], "modelNote": "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요", "modelNoteAfter": 2}, {"key": "FREE", "priceText": "무료", "priceUnavailable": false, "badge": "", "current": false, "buyable": false, "itemId": "", "features": ["기본 크레딧"], "modelNote": "", "modelNoteAfter": -1}]}
+answer source meMemories with {"loaded": true, "items": [{"id": "m1", "text": "서울 근무를 원해요", "ago": "방금", "updatedAt": "2026-12-03T00:00:00Z", "source": ""}, {"id": "m2", "text": "스타트업 선호", "ago": "어제", "updatedAt": "2026-12-02T00:00:00Z", "source": ""}]}
+answer source meMemoryTopics with {"loaded": true, "items": []}
+answer source meRemoveMemoryTopic with {"ok": true, "error": ""}
+answer source meEditMemory with {"ok": true, "error": "", "updatedAt": "2026-12-03T00:00:00Z", "conflict": false, "serverText": "", "serverUpdatedAt": ""}
+answer source meRemoveMemory with {"ok": true, "error": ""}
+answer source meClearMemories with {"ok": true, "error": ""}
+answer source meClearConversationMemories with {"ok": true, "error": ""}
+answer source meInvites with {"loaded": true, "admitted": true, "left": 2, "leftText": "남은 초대 2개", "links": []}
+answer source meCreateInvite with {"ok": true, "error": "", "url": "pushbot://invite/ABCD2345"}
+answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [{"key": "notifyAiDone", "label": "Bot 작업 완료", "sub": "앱을 닫아도 끝나면 알려드려요", "on": true}, {"key": "notifyOffer", "label": "제안 받음", "sub": "", "on": false}], "marketing": false, "conversationMemory": false, "memoryCoversSaved": false, "memoryConsentVersion": "", "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [{"key": "ko", "label": "한국어"}, {"key": "en", "label": "English"}], "themeOptions": [{"key": "light", "label": "라이트"}, {"key": "dark", "label": "다크"}, {"key": "system", "label": "시스템"}], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": ["상호 데브씨와이준", "대표자 채영준"]}
+answer source meSetConversationMemory with {"ok": true, "error": ""}
+answer source meSetMarketing with {"ok": true, "error": "", "message": "2026년 11월 9일, Push 혜택·이벤트 알림을 받기로 했어요"}
+answer source meSetProductUpdates with {"ok": true, "error": "", "message": "2026년 12월 21일, 광고성 정보 수신에 동의했어요"}
+answer source meSetNotify with {"ok": true, "error": ""}
+answer source meLogout with {"ok": true, "error": ""}
+answer source mePhone with {"phone": "010-1234-5678"}
+answer source githubIntegration with {"loaded": true, "enabled": true, "connected": false, "accountLogin": "", "userAuthorized": false, "userLogin": "", "error": ""}
+answer source meSendCode with {"ok": true, "error": ""}
+answer source meDeleteAccount with {"ok": true, "error": ""}
+answer source meSaveCareers with {"ok": true, "error": ""}
+answer source meSaveProfile with {"ok": true, "error": ""}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/links" method POST with 201 {"data": {}}
+answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [{"role": "개발자", "company": "푸시", "period": "2020.03 – 현재"}], "careerDrafts": [{"key": "saved-0", "company": "푸시", "role": "개발자", "start": "2020.03", "end": "", "current": true, "description": ""}]}
+answer source meProfiles with {"items": [{"id": "base", "name": "김푸시", "initial": "김", "role": "백엔드 개발자", "detail": "3년차", "kind": "base"}]}
+answer source meSetTalk with {"ok": true, "error": ""}
+answer source vaultList with {"loaded": true, "failed": false, "secrets": [], "sites": []}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"limits": [], "blocked": null, "purchasedMicroCredits": 0}}
+
+
+test "typed intro comes back after the app is opened again"
+  locale "ko-KR"
+  tap "start-phone"
+  type "phone-input" "01012345678"
+  tap "send-code"
+  clock data
+  type "otp-input" "123456"
+  tap "otp-confirm"
+  clock data
+  clock settle
+  clock data
+  clock +1500
+  clock settle
+  type "root" "/my/profile/intro"
+  clock data
+  clock settle
+  type "edit-intro" "결제 서버를 만들었어요"
+  clock +2000
+  clock data
+  reload
+  clock data
+  clock settle
+  type "root" "/my"
+  clock data
+  type "root" "/my/profile/intro"
+  clock data
+  clock settle
+  clock data
+  expect text "edit-intro" == "결제 서버를 만들었어요"
+  expect tree missing "draft-offer"
+
+test "a newer saved intro stays and the typed one is only offered"
+  locale "ko-KR"
+  tap "start-phone"
+  type "phone-input" "01012345678"
+  tap "send-code"
+  clock data
+  type "otp-input" "123456"
+  tap "otp-confirm"
+  clock data
+  clock settle
+  clock data
+  clock +1500
+  clock settle
+  type "root" "/my/profile/intro"
+  clock data
+  clock settle
+  type "edit-intro" "결제 서버를 만들었어요"
+  clock +2000
+  clock data
+  type "root" "/my"
+  clock settle
+  answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "서버에서 고친 소개", "skills": ["Go"], "skillsText": "Go", "careers": [], "careerDrafts": []}
+  type "root" "/my/profile/intro"
+  clock data
+  clock settle
+  clock data
+  expect text "edit-intro" == "서버에서 고친 소개"
+  expect tree has "draft-offer"
+  tap "draft-take"
+  clock settle
+  expect text "edit-intro" == "결제 서버를 만들었어요"
+  expect tree missing "draft-offer"
+
+test "a typed memory comes back and cancel drops it"
+  locale "ko-KR"
+  tap "start-phone"
+  type "phone-input" "01012345678"
+  tap "send-code"
+  clock data
+  type "otp-input" "123456"
+  tap "otp-confirm"
+  clock data
+  clock settle
+  clock data
+  clock +1500
+  clock settle
+  type "root" "/my/memory"
+  clock settle
+  clock data
+  tap "memory-0"
+  type "memory-input" "서울이나 판교 근무"
+  clock +2000
+  clock data
+  reload
+  clock data
+  clock settle
+  type "root" "/my"
+  clock data
+  type "root" "/my/memory"
+  clock settle
+  clock data
+  tap "memory-0"
+  clock data
+  clock settle
+  expect text "memory-input" == "서울이나 판교 근무"
+  tap "memory-cancel"
+  clock data
+  clock settle
+  tap "memory-0"
+  clock data
+  clock settle
+  expect text "memory-input" == "서울 근무를 원해요"
+  expect tree missing "draft-offer"
+
+test "saving each form removes the typed text"
+  locale "ko-KR"
+  tap "start-phone"
+  type "phone-input" "01012345678"
+  tap "send-code"
+  clock data
+  type "otp-input" "123456"
+  tap "otp-confirm"
+  clock data
+  clock settle
+  clock data
+  clock +1500
+  clock settle
+  type "root" "/my/profile/intro"
+  clock data
+  clock settle
+  type "edit-intro" "결제 서버를 만들었어요"
+  clock +2000
+  clock data
+  tap "edit-save"
+  clock data
+  clock settle
+  clock +2000
+  clock data
+  answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "서버에서 고친 소개", "skills": ["Go"], "skillsText": "Go", "careers": [], "careerDrafts": []}
+  reload
+  clock data
+  clock settle
+  type "root" "/my"
+  clock data
+  type "root" "/my/profile/intro"
+  clock data
+  clock settle
+  clock data
+  expect text "edit-intro" == "서버에서 고친 소개"
+  expect tree missing "draft-offer"
+  answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "서버에서 고친 소개", "skills": ["Go"], "skillsText": "Go", "careers": [{"role": "개발자", "company": "푸시", "period": "2020.03 – 현재"}], "careerDrafts": [{"key": "saved-0", "company": "푸시", "role": "개발자", "start": "2020.03", "end": "", "current": true, "description": ""}]}
+  type "root" "/my/profile/career"
+  clock data
+  clock settle
+  type "career-description-0" "결제"
+  clock +2000
+  clock data
+  tap "career-save"
+  clock data
+  clock settle
+  clock +2000
+  clock data
+  answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "서버에서 고친 소개", "skills": ["Go"], "skillsText": "Go", "careers": [{"role": "개발자", "company": "푸시", "period": "2020.03 – 현재"}], "careerDrafts": [{"key": "saved-0", "company": "푸시", "role": "개발자", "start": "2020.03", "end": "", "current": true, "description": "서버 설명"}]}
+  reload
+  clock data
+  clock settle
+  type "root" "/my"
+  clock data
+  type "root" "/my/profile/career"
+  clock data
+  clock settle
+  clock data
+  expect text "career-description-0" == "서버 설명"
+  expect tree missing "draft-offer"
+  type "root" "/my/memory"
+  clock settle
+  clock data
+  tap "memory-0"
+  type "memory-input" "서울이나 판교 근무"
+  clock +2000
+  clock data
+  tap "memory-save"
+  clock data
+  clock settle
+  answer source meMemories with {"loaded": true, "items": [{"id": "m1", "text": "서버가 고친 기억", "ago": "방금", "updatedAt": "2026-12-03T00:00:00Z", "source": ""}]}
+  type "root" "/my"
+  clock data
+  type "root" "/my/memory"
+  clock settle
+  clock data
+  tap "memory-0"
+  clock data
+  clock settle
+  expect text "memory-input" == "서버가 고친 기억"
+  expect tree missing "draft-offer"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/links" method POST with 201 {"data": {}}
+  type "root" "/materials/link"
+  clock data
+  clock settle
+  type "link-url" "https://push.devcyjoon.tech"
+  clock data
+  clock +2000
+  clock data
+  expect enabled "link-submit"
+  tap "link-submit"
+  clock data
+  clock settle
+  expect sent addLink.1 == "job"
+  expect tree missing "link-error"
+  expect tree missing "link-sheet"
+  reload
+  clock data
+  clock settle
+  type "root" "/my"
+  clock data
+  type "root" "/materials/link"
+  clock data
+  clock settle
+  clock data
+  expect text "link-url" == ""
+  expect tree missing "draft-offer"
+
+test "adding a career after a restore does not reuse the restored row"
+  locale "ko-KR"
+  tap "start-phone"
+  type "phone-input" "01012345678"
+  tap "send-code"
+  clock data
+  type "otp-input" "123456"
+  tap "otp-confirm"
+  clock data
+  clock settle
+  clock data
+  clock +1500
+  clock settle
+  type "root" "/my/profile/career"
+  clock data
+  clock settle
+  tap "career-add"
+  type "career-company-1" "모아페이"
+  type "career-role-1" "백엔드"
+  type "career-start-1" "2024.01"
+  clock +2000
+  clock data
+  reload
+  clock data
+  clock settle
+  type "root" "/my"
+  clock data
+  type "root" "/my/profile/career"
+  clock data
+  clock settle
+  clock data
+  expect text "career-company-0" == "푸시"
+  expect text "career-company-1" == "모아페이"
+  tap "career-add"
+  type "career-company-2" "새회사"
+  expect text "career-company-0" == "푸시"
+  expect text "career-company-1" == "모아페이"
+  expect text "career-company-2" == "새회사"
+
+test "a memory deleted meanwhile drops its draft"
+  locale "ko-KR"
+  tap "start-phone"
+  type "phone-input" "01012345678"
+  tap "send-code"
+  clock data
+  type "otp-input" "123456"
+  tap "otp-confirm"
+  clock data
+  clock settle
+  clock data
+  clock +1500
+  clock settle
+  type "root" "/my/memory"
+  clock settle
+  clock data
+  tap "memory-0"
+  type "memory-input" "판교로 옮길 초안"
+  clock +2000
+  clock data
+  answer source meMemories with {"loaded": true, "items": [{"id": "m2", "text": "스타트업 선호", "ago": "어제", "updatedAt": "2026-12-02T00:00:00Z", "source": ""}]}
+  reload
+  clock data
+  clock settle
+  type "root" "/my"
+  clock data
+  type "root" "/my/memory"
+  clock settle
+  clock data
+  clock +200
+  clock data
+  answer source meMemories with {"loaded": true, "items": [{"id": "m1", "text": "서울 근무를 원해요", "ago": "방금", "updatedAt": "2026-12-03T00:00:00Z", "source": ""}, {"id": "m2", "text": "스타트업 선호", "ago": "어제", "updatedAt": "2026-12-02T00:00:00Z", "source": ""}]}
+  reload
+  clock data
+  clock settle
+  type "root" "/my"
+  clock data
+  type "root" "/my/memory"
+  clock settle
+  clock data
+  tap "memory-0"
+  clock data
+  clock settle
+  expect text "memory-input" == "서울 근무를 원해요"
+  expect tree missing "draft-offer"
+
+test "an unchanged page keeps nothing"
+  locale "ko-KR"
+  answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "이미 있는 소개", "skills": ["Go"], "skillsText": "Go", "careers": [], "careerDrafts": []}
+  tap "start-phone"
+  type "phone-input" "01012345678"
+  tap "send-code"
+  clock data
+  type "otp-input" "123456"
+  tap "otp-confirm"
+  clock data
+  clock settle
+  clock data
+  clock +1500
+  clock settle
+  type "root" "/my/profile/intro"
+  clock data
+  clock settle
+  clock +2000
+  clock data
+  answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "서버가 나중에 고친 소개", "skills": ["Go"], "skillsText": "Go", "careers": [], "careerDrafts": []}
+  reload
+  clock data
+  clock settle
+  type "root" "/my"
+  clock data
+  type "root" "/my/profile/intro"
+  clock data
+  clock settle
+  clock data
+  expect text "edit-intro" == "서버가 나중에 고친 소개"
+  expect tree missing "draft-offer"

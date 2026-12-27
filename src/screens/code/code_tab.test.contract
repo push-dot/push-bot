@@ -316,7 +316,7 @@ test "kept Code rows stand while the list has not answered, then the answer take
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source codeFlag with {"known": true, "enabled": true}
-  answer source codeSessionsKept with {"items": [{"id": "s1", "title": "저장해 둔 작업", "status": "running"}], "updatedAt": "마지막 업데이트 오후 3:20"}
+  answer source codeSessionsKept with {"items": [{"id": "s1", "title": "저장해 둔 작업", "status": "running"}], "updatedAt": "마지막 업데이트 오후 3:20", "planSeen": false}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method GET with 200 {"data": [{"id": "s1", "title": "새 화면", "status": "idle", "outcome": "completed"}]}
   answer source meBilling with {"loaded": true, "plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "topupText": "", "open": true, "bots": [{"name": "이력서 Bot", "used": "200 크레딧", "percent": "30%"}], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
   hold fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method GET
@@ -336,7 +336,7 @@ test "a Code list that could not be read keeps its rows with the time and no del
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source codeFlag with {"known": true, "enabled": true}
-  answer source codeSessionsKept with {"items": [{"id": "s1", "title": "저장해 둔 작업", "status": "running"}], "updatedAt": "마지막 업데이트 오후 3:20"}
+  answer source codeSessionsKept with {"items": [{"id": "s1", "title": "저장해 둔 작업", "status": "running"}], "updatedAt": "마지막 업데이트 오후 3:20", "planSeen": false}
   answer source codeSessions with {"loaded": true, "error": "불러오지 못했어요", "items": [{"id": "s1", "title": "저장해 둔 작업", "status": "running"}]}
   answer source meBilling with {"loaded": true, "plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "topupText": "", "open": true, "bots": [{"name": "이력서 Bot", "used": "200 크레딧", "percent": "30%"}], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
   tap "tab-code"
@@ -350,7 +350,7 @@ test "a refused Code list takes the kept rows away"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source codeFlag with {"known": true, "enabled": true}
-  answer source codeSessionsKept with {"items": [{"id": "s1", "title": "저장해 둔 작업", "status": "running"}], "updatedAt": "마지막 업데이트 오후 3:20"}
+  answer source codeSessionsKept with {"items": [{"id": "s1", "title": "저장해 둔 작업", "status": "running"}], "updatedAt": "마지막 업데이트 오후 3:20", "planSeen": false}
   answer source codeSessions with {"loaded": true, "error": "PRO부터 쓸 수 있어요", "items": []}
   answer source meBilling with {"loaded": true, "plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "topupText": "", "open": true, "bots": [{"name": "이력서 Bot", "used": "200 크레딧", "percent": "30%"}], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
   tap "tab-code"
@@ -364,7 +364,7 @@ test "kept Code rows do not stand while the plan cannot be read"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source codeFlag with {"known": true, "enabled": true}
-  answer source codeSessionsKept with {"items": [{"id": "s1", "title": "저장해 둔 작업", "status": "running"}], "updatedAt": "마지막 업데이트 오후 3:20"}
+  answer source codeSessionsKept with {"items": [{"id": "s1", "title": "저장해 둔 작업", "status": "running"}], "updatedAt": "마지막 업데이트 오후 3:20", "planSeen": false}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method GET with 200 {"data": []}
   fail source meBilling
   hold fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method GET
@@ -372,3 +372,49 @@ test "kept Code rows do not stand while the plan cannot be read"
   clock data
   clock settle
   expect tree missing "code-session-row-s1"
+
+test "a paid plan read in this run keeps the Code rows when the plan cannot be read again"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeFlag with {"known": true, "enabled": true}
+  answer source codeSessionsKept with {"items": [{"id": "s1", "title": "저장해 둔 작업", "status": "running"}], "updatedAt": "마지막 업데이트 오후 3:20", "planSeen": true}
+  answer source codeSessions with {"loaded": true, "error": "불러오지 못했어요", "items": [{"id": "s1", "title": "저장해 둔 작업", "status": "running"}]}
+  fail source meBilling
+  tap "tab-code"
+  clock data
+  clock settle
+  expect tree has "code-session-row-s1"
+  expect tree has "code-sessions-updated"
+  expect tree missing "code-session-delete-action-s1"
+
+test "the kept Code rows stay when the paid plan comes back and go with FREE"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeFlag with {"known": true, "enabled": true}
+  answer source codeSessionsKept with {"items": [{"id": "s1", "title": "저장해 둔 작업", "status": "running"}], "updatedAt": "마지막 업데이트 오후 3:20", "planSeen": true}
+  answer source codeSessions with {"loaded": true, "error": "불러오지 못했어요", "items": [{"id": "s1", "title": "저장해 둔 작업", "status": "running"}]}
+  fail source meBilling
+  tap "tab-code"
+  clock data
+  clock settle
+  expect tree has "code-session-row-s1"
+  expect tree has "code-sessions-updated"
+  expect tree missing "code-session-delete-action-s1"
+  answer source meBilling with {"loaded": true, "plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "topupText": "", "open": true, "bots": [{"name": "이력서 Bot", "used": "200 크레딧", "percent": "30%"}], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "저장해 둔 작업", "status": "running"}]}
+  tap "tab-my"
+  clock data
+  tap "tab-code"
+  clock data
+  clock settle
+  expect tree has "code-session-row-s1"
+  expect tree missing "code-sessions-updated"
+  expect tree has "code-session-delete-action-s1"
+  answer source meBilling with {"loaded": true, "plan": "FREE", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "FREE · 이번 달", "refill": "12월 5일에 다시 채워져요.", "topupText": "", "open": true, "bots": [], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
+  tap "tab-my"
+  clock data
+  tap "tab-code"
+  clock data
+  clock settle
+  expect tree missing "code-session-row-s1"
+  expect tree has "code-pro-gate"

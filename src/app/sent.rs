@@ -5,7 +5,7 @@ use serde_json::{json, Map, Value as Json};
 
 use crate::app::flow::{Got, Need};
 use crate::app::App;
-use crate::shared::utils::resident_number::mask_resident_numbers;
+use crate::shared::utils::sensitive::mask;
 use crate::shared::utils::text::{encode_uri_component, same_message_text};
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -24,13 +24,13 @@ impl Kept {
         let mut masked = body.clone();
         for field in ["title", "text"] {
             if let Some(value) = masked.get(field).and_then(Json::as_str) {
-                let value = mask_resident_numbers(value, now).text;
+                let value = mask(value, now).text;
                 masked[field] = json!(value);
             }
         }
         let same = kept.filter(|kept| kept.body.as_ref() == Some(&masked) && kept.raw.as_deref().is_none_or(|raw| raw == text));
         Kept {
-            text: mask_resident_numbers(text, now).text,
+            text: mask(text, now).text,
             raw: Some(text.into()),
             body: Some(masked),
             key: same.map_or_else(|| app.auth.key(store), |kept| kept.key.clone()),
@@ -41,7 +41,7 @@ impl Kept {
 
     pub fn message(now: f64, text: &str, known: Vec<String>) -> Kept {
         Kept {
-            text: mask_resident_numbers(text, now).text,
+            text: mask(text, now).text,
             raw: Some(text.into()),
             known,
             ..Kept::default()

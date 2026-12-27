@@ -10,30 +10,22 @@ answer source getDetails with []
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"limits": [], "blocked": null, "purchasedMicroCredits": 0}}
 
 
-test "the connections page leads to the key page"
+test "the key page lists the two companies"
   locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "keys": [], "companies": []}}
-  at "/my/connections"
+  at "/my/connections/code-keys"
   clock data
-  tap "connections-code-keys"
   clock settle
-  clock data
   expect text "title-code-keys" == "Code에 쓸 내 API 키"
   expect tree has "code-key-ANTHROPIC"
   expect tree has "code-key-OPENAI"
-
-test "no row while the server says off and no key is saved"
-  locale "ko-KR"
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": false, "reason": "NOT_AVAILABLE", "keys": [], "companies": []}}
-  at "/my/connections"
-  clock data
-  expect tree missing "connections-code-keys"
 
 test "a saved key stays with the plan line when the plan ends"
   locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": false, "reason": "PLAN_REQUIRED", "keys": [{"company": "ANTHROPIC", "last4": "0000", "savedAt": "2026-01-01T00:00:00Z", "status": "OK"}], "companies": []}}
   at "/my/connections/code-keys"
   clock data
+  clock settle
   expect text "code-key-last4-ANTHROPIC" == "••••0000"
   expect text "code-keys-blocked" == "PRO⁠나 ULTRA⁠에⁠서 다⁠시 쓸 수 있⁠어⁠요⁠."
   expect tree missing "code-key-OPENAI"
@@ -45,6 +37,7 @@ test "the delete sheet warns about a running job and deletes"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys/ANTHROPIC" method DELETE with 204
   at "/my/connections/code-keys"
   clock data
+  clock settle
   tap "code-key-ANTHROPIC"
   tap "code-key-delete-ANTHROPIC"
   clock settle
@@ -62,6 +55,7 @@ test "an unread session list does not block deleting a key"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys/ANTHROPIC" method DELETE with 204
   at "/my/connections/code-keys"
   clock data
+  clock settle
   tap "code-key-ANTHROPIC"
   tap "code-key-delete-ANTHROPIC"
   clock settle
@@ -78,6 +72,7 @@ test "asking again reads the sessions again"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method GET with 200 {"data": [{"id": "s1", "title": "t", "status": "running", "keySource": "OWN_KEY", "model": "anthropic/claude-sonnet-5-5"}]}
   at "/my/connections/code-keys"
   clock data
+  clock settle
   tap "code-key-ANTHROPIC"
   tap "code-key-delete-ANTHROPIC"
   clock settle
@@ -99,6 +94,7 @@ test "deleting the last key while the server says off leaves only the toast"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys/ANTHROPIC" method DELETE with 204
   at "/my/connections/code-keys"
   clock data
+  clock settle
   expect tree has "code-keys-blocked"
   expect tree missing "code-keys-intro"
   tap "code-key-ANTHROPIC"
@@ -120,6 +116,7 @@ test "adding a key sends it once and says it was saved"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys/ANTHROPIC" method PUT with 200 {"data": {"company": "ANTHROPIC", "last4": "0000", "savedAt": "2026-01-01T00:00:00Z", "status": "OK"}}
   at "/my/connections/code-keys"
   clock data
+  clock settle
   tap "code-key-add-ANTHROPIC"
   clock settle
   clock data
@@ -138,6 +135,7 @@ test "a refused key leaves an empty field and the reason"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys/ANTHROPIC" method PUT with 422 {"error": {"code": "CODE_KEY_INVALID", "message": "no"}}
   at "/my/connections/code-keys"
   clock data
+  clock settle
   tap "code-key-add-ANTHROPIC"
   clock settle
   clock data
@@ -153,6 +151,7 @@ test "a first key stops at the agreement and nothing is sent"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "serverCreditsPer30Min": 7, "keys": [], "companies": [{"company": "ANTHROPIC", "models": [], "defaultModel": null, "consentRequired": true, "consentVersion": "1.0"}]}}
   at "/my/connections/code-keys"
   clock data
+  clock settle
   tap "code-key-add-ANTHROPIC"
   clock settle
   clock data
@@ -173,6 +172,7 @@ test "an agreement version the app does not know sends nothing"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "serverCreditsPer30Min": 7, "keys": [], "companies": [{"company": "ANTHROPIC", "models": [], "defaultModel": null, "consentRequired": true, "consentVersion": "2.0"}]}}
   at "/my/connections/code-keys"
   clock data
+  clock settle
   tap "code-key-add-ANTHROPIC"
   clock settle
   clock data
@@ -188,6 +188,7 @@ test "leaving the app clears the typed key"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "serverCreditsPer30Min": 7, "keys": [], "companies": [{"company": "ANTHROPIC", "models": [], "defaultModel": null, "consentRequired": false, "consentVersion": "1.0"}]}}
   at "/my/connections/code-keys"
   clock data
+  clock settle
   tap "code-key-add-ANTHROPIC"
   clock settle
   clock data
@@ -205,6 +206,7 @@ test "changing a saved key opens the same sheet without a new agreement"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys/ANTHROPIC" method PUT with 200 {"data": {"company": "ANTHROPIC", "last4": "0000", "savedAt": "2026-01-01T00:00:00Z", "status": "OK"}}
   at "/my/connections/code-keys"
   clock data
+  clock settle
   tap "code-key-ANTHROPIC"
   tap "code-key-change-ANTHROPIC"
   clock settle
@@ -220,6 +222,7 @@ test "a key typed before the app was away is gone on the way back"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "serverCreditsPer30Min": 7, "keys": [], "companies": [{"company": "ANTHROPIC", "models": [], "defaultModel": null, "consentRequired": false, "consentVersion": "1.0"}]}}
   at "/my/connections/code-keys"
   clock data
+  clock settle
   tap "code-key-add-ANTHROPIC"
   clock settle
   clock data
@@ -235,6 +238,7 @@ test "newer terms move to the terms page and drop the key"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys/ANTHROPIC" method PUT with 403 {"error": {"code": "TERMS_UPDATE_REQUIRED", "message": "terms", "details": {"version": "1.4"}}}
   at "/my/connections/code-keys"
   clock data
+  clock settle
   tap "code-key-add-ANTHROPIC"
   clock settle
   clock data
@@ -261,6 +265,7 @@ test "a first key shows the agreement and saves only after the tap"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys/ANTHROPIC" method PUT with 200 {"data": {}}
   at "/my/connections/code-keys"
   clock data
+  clock settle
   tap "code-key-add-ANTHROPIC"
   clock settle
   clock data
@@ -287,6 +292,7 @@ test "not now at the agreement drops the key and sends nothing"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys/ANTHROPIC" method PUT with 200 {"data": {}}
   at "/my/connections/code-keys"
   clock data
+  clock settle
   tap "code-key-add-ANTHROPIC"
   clock settle
   clock data
@@ -308,6 +314,7 @@ test "close at the agreement drops the key and sends nothing"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys/ANTHROPIC" method PUT with 200 {"data": {}}
   at "/my/connections/code-keys"
   clock data
+  clock settle
   tap "code-key-add-ANTHROPIC"
   clock settle
   clock data
@@ -331,6 +338,7 @@ test "leaving the app at the agreement drops the key and sends nothing"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys/ANTHROPIC" method PUT with 200 {"data": {}}
   at "/my/connections/code-keys"
   clock data
+  clock settle
   tap "code-key-add-ANTHROPIC"
   clock settle
   clock data
@@ -353,6 +361,7 @@ test "a failed agreement saves nothing and keeps the field"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys/ANTHROPIC" method PUT with 200 {"data": {}}
   at "/my/connections/code-keys"
   clock data
+  clock settle
   tap "code-key-add-ANTHROPIC"
   clock settle
   clock data
@@ -374,6 +383,7 @@ test "a key refused after the agreement does not ask for it again"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys/ANTHROPIC" method PUT with 422 {"error": {"code": "CODE_KEY_INVALID", "message": "x"}}
   at "/my/connections/code-keys"
   clock data
+  clock settle
   tap "code-key-add-ANTHROPIC"
   clock settle
   clock data
@@ -418,6 +428,7 @@ test "a newer agreement than the app shows is not offered"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys/ANTHROPIC" method PUT with 200 {"data": {}}
   at "/my/connections/code-keys"
   clock data
+  clock settle
   tap "code-key-add-ANTHROPIC"
   clock settle
   clock data
@@ -480,6 +491,7 @@ test "a failed agreement keeps the typed key until the sheet is closed"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/connections/anthropic" method PUT with 500 {"error": {"code": "INTERNAL", "message": "x"}}
   at "/my/connections/code-keys"
   clock data
+  clock settle
   tap "code-key-add-ANTHROPIC"
   clock settle
   clock data
@@ -515,6 +527,7 @@ test "at the largest text the add button stands under the company name"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "serverCreditsPer30Min": 7, "keys": [], "companies": [{"company": "ANTHROPIC", "models": [], "defaultModel": null, "consentRequired": false, "consentVersion": "1.0"}]}}
   at "/my/connections/code-keys"
   clock data
+  clock settle
   expect layout "code-key-add-ANTHROPIC" top >= layout "code-key-name-ANTHROPIC" bottom
   tap "code-key-add-ANTHROPIC"
   clock settle
@@ -530,6 +543,7 @@ test "at the largest text the last digits of a saved key stand under the company
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": false, "reason": "PLAN_REQUIRED", "keys": [{"company": "ANTHROPIC", "last4": "0000", "savedAt": "2026-01-01T00:00:00Z", "status": "OK"}], "companies": []}}
   at "/my/connections/code-keys"
   clock data
+  clock settle
   expect layout "code-key-last4-ANTHROPIC" top >= layout "code-key-name-ANTHROPIC" bottom
 
 test "at the normal text size the last digits of a saved key stand beside the company name"
@@ -538,6 +552,7 @@ test "at the normal text size the last digits of a saved key stand beside the co
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": false, "reason": "PLAN_REQUIRED", "keys": [{"company": "ANTHROPIC", "last4": "0000", "savedAt": "2026-01-01T00:00:00Z", "status": "OK"}], "companies": []}}
   at "/my/connections/code-keys"
   clock data
+  clock settle
   expect layout "code-key-last4-ANTHROPIC" left >= layout "code-key-name-ANTHROPIC" right
 
 test "the not-found page starts on the screen at the largest text"
@@ -557,6 +572,7 @@ test "a tap closes the banner at once"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys/ANTHROPIC" method PUT with 200 {"data": {"company": "ANTHROPIC", "last4": "0000", "savedAt": "2026-01-01T00:00:00Z", "status": "OK"}}
   at "/my/connections/code-keys"
   clock data
+  clock settle
   tap "code-key-add-ANTHROPIC"
   clock settle
   clock data
@@ -578,6 +594,7 @@ test "a touch that is no tap leaves the banner timer running"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys/ANTHROPIC" method PUT with 200 {"data": {"company": "ANTHROPIC", "last4": "0000", "savedAt": "2026-01-01T00:00:00Z", "status": "OK"}}
   at "/my/connections/code-keys"
   clock data
+  clock settle
   tap "code-key-add-ANTHROPIC"
   clock settle
   clock data
@@ -600,6 +617,7 @@ test "a second banner gets its own four seconds"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys/ANTHROPIC" method DELETE with 204
   at "/my/connections/code-keys"
   clock data
+  clock settle
   tap "code-key-ANTHROPIC"
   tap "code-key-change-ANTHROPIC"
   clock settle

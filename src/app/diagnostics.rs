@@ -56,6 +56,7 @@ pub struct Startup {
     pub access_kind: Option<AccessKind>,
     pub push_error: Option<String>,
     dirty: bool,
+    owed: Option<Action>,
     pub send_dirty: bool,
     sign_in: Option<Json>,
     wiped: u64,
@@ -168,6 +169,7 @@ impl Startup {
         self.access_kind = None;
         self.push_error = None;
         self.dirty = false;
+        self.owed = None;
         self.send_dirty = false;
         self.sign_in = None;
         self.starts.clear();

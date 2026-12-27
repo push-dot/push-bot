@@ -1,3 +1,4 @@
 use AccessErrorScreen, Done, SignedOutScreen, WaitingScreen from "./components/gate.contract"
 use PushDevice from "./components/push_device.contract"
 use TermsStep, TermsUpdateAlert, TermsUpdateLink from "./components/terms_step.contract"
+use RestoredToast from "./components/restored_toast.contract"

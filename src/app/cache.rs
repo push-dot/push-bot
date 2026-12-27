@@ -7,7 +7,7 @@ use crate::app::App;
 use crate::shared::api::errors::{ApiFailure, ErrorKind};
 use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::constants::DAY_MS;
-use crate::shared::utils::resident_number::mask_resident_numbers;
+use crate::shared::utils::sensitive::mask;
 use crate::shared::utils::text::encode_uri_component;
 use crate::shared::utils::time::{clock_text_in, Zone};
 
@@ -207,7 +207,7 @@ impl CacheRead {
 
     pub fn save(&mut self, key: &str, sub: &str, view: Value, now: f64, app: &App) -> Option<Need> {
         let user = if app.user_id.is_empty() { self.user.clone() } else { app.user_id.clone() };
-        if user.is_empty() || self.user.is_empty() || app.auth.sessions.sign_in() != self.sign_in || mask_resident_numbers(sub, now).found {
+        if user.is_empty() || self.user.is_empty() || app.auth.sessions.sign_in() != self.sign_in || mask(sub, now).found() {
             return None;
         }
         if self.refused_since(app, key) {
@@ -319,7 +319,7 @@ fn write_last_user(user: &str) -> Need {
 
 fn masked(value: Value, now: f64) -> Value {
     match value {
-        Value::String(text) => Value::String(mask_resident_numbers(&text, now).text),
+        Value::String(text) => Value::String(mask(&text, now).text),
         Value::Array(items) => items.into_iter().map(|item| masked(item, now)).collect(),
         Value::Object(fields) => Value::Object(fields.into_iter().map(|(key, item)| (key, masked(item, now))).collect()),
         other => other,

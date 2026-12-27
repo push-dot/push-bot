@@ -56,6 +56,7 @@ component MaterialPickSheet
   mutation attached as shape Uploaded then afterAttach
   mutation cancelledScan as shape Done
   state attaching = false
+  state cancelledId = ""
   resource scan = scanProgress() when attaching as shape ScanProgress else empty() transient
   derive rows = lists.sections.map(s => s.rows).flat()
   derive titles = rows.filter(r => picks.includes(r.id)).map(r => r.title).join(", ")
@@ -77,10 +78,11 @@ component MaterialPickSheet
   action picked(files: Picked[])
     match files.at(0)
       case some(f)
+        cancelledId = ""
         attaching = true
         send attached = chatAttach(botId, f.path, f.name, f.type, f.size)
       case none
-        text = text
+        cancelledId = scan.id
   action afterAttach
     attaching = false
     match attached
@@ -93,14 +95,17 @@ component MaterialPickSheet
           showModal(`pick-alert-${botId}`)
       case none
         text = text
+  action pickerClosed
+    cancelledId = scan.id
   action cancelAttach
+    cancelledId = scan.id
     send cancelledScan = cancelScan(scan.id)
   view
     SheetBody(title=t("chat.pick.title"), description="", titleId="pick-title", testId="pick-sheet", gap=12, page=true, scrollBody=false, scrollTitle=true, actionLabel=(pasting ? t("chat.pick.insert") : addLabel(picks.length)), action=go, actionId="pick-go", actionDisabled=(not canGo), secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="mono")
       if pasting
         row align-items="center" gap=10 height=52 box-sizing="border-box" padding="0 16px" border-radius=26 backgroundMaterial="glass" box-shadow="push.shadow.glass" testId="pick-url-field"
           image "symbol:link" font-size=17 font-weight=600 color=(text != "" ? "push.t1" : "push.t3") aria-hidden=true
-          input id="pick-url" value=text input=edit submit=go placeholder="https://" aria-label=t("chat.pick.link") inputmode="url" autocapitalize="none" autocorrect="off" testId="pick-url" flex=1 min-width=0 border="none" background-color="transparent" class=b1 color="push.t1"
+          input id="pick-url" value=text input=edit submit=go placeholder="https://" aria-label=t("chat.pick.link") inputmode="url" autocapitalize="none" autocorrect="off" spellcheck=false writingsuggestions=false testId="pick-url" flex=1 min-width=0 border="none" background-color="transparent" class=b1 color="push.t1"
           if text != ""
             button press=edit("") aria-label=t("chat.pick.clearLink") testId="pick-clear" width=28 height=28 display="flex" align-items="center" justify-content="center"
               image "symbol:sf/xmark.circle.fill" font-size=18 color="push.t4" aria-hidden=true
@@ -117,15 +122,15 @@ component MaterialPickSheet
                 PickGroupTitle(label=s.title, count=`${s.rows.length}`)
                 for r in s.rows key=r.id
                   PickToggleRow(r=r, picked=picks.includes(r.id), toggle=toggle(r.id))
-      if scan.running
+      if attaching and scan.running and scan.id != cancelledId
         row padding="8px 20px" align-items="center" gap=8 testId="attach-scan-progress"
           if scan.total > 0
             text keepWords(t("files.scan.progress", page=scan.page, total=scan.total)) overflow-wrap="break-word" class=c1 flex=1 testId="attach-scan-progress-text"
           else
-            text t("materials.uploading") class=c1 flex=1
+            text t("materials.uploading") class=c1 flex=1 testId="attach-scan-progress-text"
           button press=cancelAttach testId="attach-scan-cancel"
             text t("common.cancel") class=c1
-      input type="file" id="attach-input" change=picked display="none" aria-label=t("chat.pick.fileAria") testId="attach-input"
+      input type="file" id="attach-input" change=picked cancel=pickerClosed display="none" aria-label=t("chat.pick.fileAria") testId="attach-input"
       dialog id=`pick-alert-${botId}` role="alertdialog" aria-label=alertTitle
         text alertBody testId="pick-alert-body"
         button commandfor=`pick-alert-${botId}` command="close" testId="pick-alert-ok"

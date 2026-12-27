@@ -15,10 +15,10 @@ use CodePublish, PublishCard from "./publish.contract"
 use CodeAction, ActionCard from "./actions.contract"
 use EmptyState from "../../../shared/components/empty_state.contract"
 use CodeDeleteSheet from "./delete_sheet.contract"
+use PlanCapsule from "./plan_capsule.contract"
 use CodeLimits from "../../../shared/components/code_limits.contract"
 use Toast from "../../../shared/components/toast.contract"
 use LegalLinks, legalUrl from "../../terms/index.contract"
-
 shape SessionPage
   visibilityState: string
 
@@ -104,16 +104,6 @@ fn codeParts(line: CodeLine): Block[][] = line.paragraphs.length > 0 ? line.para
 fn liveParts(view: CodeSessionView): Block[][] = view.liveParagraphs.length > 0 ? view.liveParagraphs : [view.liveBlocks]
 fn codeErrorText(code: string, message: string): string = code == "NEEDS_PERSON" and message == "" ? t("error.needsPerson") : message
 
-component PlanCapsule
-  props
-    id: string
-    title: string
-  view
-    row width="100%" justify-content="center" testId=`code-plan-${id}-wrap`
-      row align-items="center" justify-content="center" gap=8 min-height=44 max-width="80%" padding="0 14px" border-radius=999 backgroundMaterial="glass" testId=`code-plan-${id}`
-        image "assets/icons/mascot/push.png" width=20 height=20 object-fit="contain" aria-hidden=true testId=`code-plan-${id}-icon`
-        text title class=b2 font-weight=600 line-clamp=1 text-align="left" testId=`code-plan-${id}-title`
-
 component CodeSession
   props
     termsAgreed: option<string>
@@ -124,6 +114,7 @@ component CodeSession
     swap: action
     backToList: action
     open: action
+    push: action
     openPlan: action
     openModel: action
     openAttach: action
@@ -148,6 +139,7 @@ component CodeSession
     reloadCodeSessions: action
     runningHint: bool
     runningKnown: bool
+    dark: bool
   resource links = legalLinks(termsAgreed) as shape LegalLinks else empty() transient
   state draft = ""
   state draftRestored = false
@@ -305,7 +297,7 @@ component CodeSession
     after(1, hideReconnect)
   task followCreated when sessionId == "new" and view.id != "" and view.id != "new" and (not view.running or stopSettled) and canFollow key=view.id
     after(1, goCreated)
-  task followEnd when view.loaded and not away key=view.version
+  task followEnd when view.loaded and not away key=`${view.version}|${view.errorCode}|${view.error}`
     after(1, toEnd)
   task accepted when view.sent > 0 key=view.sent
     after(1, clearSent)
@@ -460,15 +452,9 @@ component CodeSession
   action toOwnKey
     pickCost(sessionId, savedCompany)
   action changeKey
-    if payingCompany == ""
-      open(path("codeKeys"))
-    else
-      open(path("codeKey", payingCompany))
+    open(path("codeKeys"))
   action addKey
-    if cost == "OWN"
-      open(path("codeKeys"))
-    else
-      open(path("codeKey", cost))
+    open(path("codeKeys"))
   action agreeKey
     if payingCompany != ""
       open(path("codeKey", payingCompany) + "?from=session")
@@ -626,40 +612,40 @@ component CodeSession
           EmptyState(areaId="code-session-empty-area", testId="code-session-empty", title=t("code.session.empty.title"), body=t("code.session.empty.body"), actionLabel="", actionTestId="code-session-empty-action", act=focusComposer)
         else
           scroll background-color="push.bg" flex=1 min-height=0 class=headerEdge testId="code-transcript" scrollFollowEnd=true scroll-restoration="manual" scroll=moved
-            column display="flex" flex-direction="column" gap=8 padding="16px 16px 8px"
+            column display="flex" flex-direction="column" gap=8 padding="16px 16px 0"
               for line in view.lines key=line.id
                 if line.plan
-                  PlanCapsule(id=line.id, title=line.planTitle)
+                  PlanCapsule(id=line.id, title=line.planTitle, dark=dark)
                 else
                   row display="flex" justify-content=(line.role == "user" ? "flex-end" : "flex-start")
                     if line.role == "user"
                       column max-width="85%" box-sizing="border-box" padding="10px 14px" class=radiusLg background-color="push.bubbleFill" color=view.userInk testId=`code-line-${line.id}`
                         // exact-accept lower-key-position
                         for b, i in line.blocks key=i
-                          BotBlockView(block=b, xl=false, color=view.userInk, muted=view.userInk, linkColor=view.userInk, mutedOpacity=1)
+                          BotBlockView(block=b, xl=false, color=view.userInk, muted=view.userInk, linkColor=view.userInk, mutedOpacity=1, push=push, tab="code")
                         if line.attachments.length > 0
                           column gap=4 padding-top=6
                             for a in line.attachments key=a.id
-                              row align-items="center" gap=6 max-width="100%" padding="4px 10px" border-radius=14 background-color="push.bg"
+                              row align-items="center" flex-wrap="wrap" gap=6 max-width="100%" padding="4px 10px" border-radius=14 background-color="push.bg"
                                 image attachmentSymbol(a.format) font-size=14 color=view.chipInk aria-hidden=true
                                 text `${a.name} · ${a.size}` class=c1 color=view.chipInk white-space="nowrap" overflow="hidden" text-overflow="ellipsis" flex-shrink=1 min-width=0 testId=`code-line-${line.id}-att-${a.id}`
                                 if a.notice != ""
-                                  text keepWords(a.notice) class=c2 color=view.chipInk testId=`code-att-notice-${a.id}` overflow-wrap="anywhere"
+                                  text keepWords(a.notice) class=c2 color=view.chipInk testId=`code-att-notice-${a.id}` flex-basis="100%" overflow-wrap="anywhere"
                     else
                       column max-width="85%" align-items="flex-start" gap=4
                         for p, pi in codeParts(line) key=pi
                           column max-width="100%" box-sizing="border-box" padding="10px 14px" class=radiusLg background-color="push.fill" color=view.botInk testId=(pi == 0 ? `code-line-${line.id}` : `code-line-${line.id}-${pi + 1}`)
                             // exact-accept lower-key-position
                             for b, i in p key=i
-                              BotBlockView(block=b, xl=false, color=view.botInk, muted=view.botInk, linkColor=view.botInk, mutedOpacity=0.6)
+                              BotBlockView(block=b, xl=false, color=view.botInk, muted=view.botInk, linkColor=view.botInk, mutedOpacity=0.6, push=push, tab="code")
                             if pi == codeParts(line).length - 1 and line.attachments.length > 0
                               column gap=4 padding-top=6
                                 for a in line.attachments key=a.id
-                                  row align-items="center" gap=6 max-width="100%" padding="4px 10px" border-radius=14 background-color="push.bg"
+                                  row align-items="center" flex-wrap="wrap" gap=6 max-width="100%" padding="4px 10px" border-radius=14 background-color="push.bg"
                                     image attachmentSymbol(a.format) font-size=14 color=view.chipInk aria-hidden=true
                                     text `${a.name} · ${a.size}` class=c1 color=view.chipInk white-space="nowrap" overflow="hidden" text-overflow="ellipsis" flex-shrink=1 min-width=0 testId=`code-line-${line.id}-att-${a.id}`
                                     if a.notice != ""
-                                      text keepWords(a.notice) class=c2 color=view.chipInk testId=`code-att-notice-${a.id}` overflow-wrap="anywhere"
+                                      text keepWords(a.notice) class=c2 color=view.chipInk testId=`code-att-notice-${a.id}` flex-basis="100%" overflow-wrap="anywhere"
               if view.live != ""
                 row display="flex" justify-content="flex-start"
                   column max-width="85%" align-items="flex-start" gap=4
@@ -667,12 +653,11 @@ component CodeSession
                       column max-width="100%" box-sizing="border-box" padding="10px 14px" class=radiusLg background-color="push.fill" color=view.botInk testId=(pi == 0 ? "code-live" : `code-live-${pi + 1}`)
                         // exact-accept lower-key-position
                         for b, i in p key=i
-                          BotBlockView(block=b, xl=false, color=view.botInk, muted=view.botInk, linkColor=view.botInk, mutedOpacity=0.6)
+                          BotBlockView(block=b, xl=false, color=view.botInk, muted=view.botInk, linkColor=view.botInk, mutedOpacity=0.6, push=push, tab="code")
               if view.hasPublish
-                PublishCard(ownKey=costRead.usedOwnKey, publish=view.publish, publishError=view.publishError, busy=pending(approved) or pending(discarded), approve=approve, askDiscard=askDiscard, openDiff=openDiff)
+                PublishCard(ownKey=costRead.usedOwnKey, publish=view.publish, publishError=view.publishError, busy=pending(approved) or pending(discarded), approve=approve, askDiscard=askDiscard, openDiff=openDiff, push=push)
               for action in view.actions key=action.id
                 ActionCard(action=action, busy=pending(actionApproved) or pending(actionDiscarded), approve=approveAction, discard=discardAction)
-              column id="code-transcript-end"
               if pending(stopped) or view.stopping
                 text keepWords(t("chat.status.stopping")) class=c1 color="push.t3" testId="code-status" overflow-wrap="anywhere"
               else if view.note != ""
@@ -696,6 +681,7 @@ component CodeSession
               if large and refusedCode != ""
                 column margin="0 -16px"
                   CodeKeyRefusal(code=refusedCode, gone=(not isKeyRefusal(view.errorCode)), change=changeKey, add=addKey, retry=askAgain, agree=agreeKey, toCredits=toCredits)
+              column id="code-transcript-end"
         if refusedCode != "" and (not large or emptyShown)
           CodeKeyRefusal(code=refusedCode, gone=(not isKeyRefusal(view.errorCode)), change=changeKey, add=addKey, retry=askAgain, agree=agreeKey, toCredits=toCredits)
         if reconnectShown and view.link == "resume"

@@ -1,8 +1,11 @@
+use keepWords from "../../../shared/components/text.contract"
 use A2uiChoice, A2uiOption from "./shapes.contract"
 use A2uiPushButton, A2uiPushLink, A2uiCaption from "./parts.contract"
 use b1, b2, c1, c2, radiusSm from "../../../theme/tokens.contract"
 
 fn choiceAnsweredText(answered: string): string = answered == "approved" ? t("chat.tool.approved") : answered == "closed" ? t("a2ui.choice.closed") : answered == "resolved" ? t("chat.tool.resolved") : ""
+
+fn choiceAnsweredLine(option: string, answered: string): string = (option == "" or answered == "resolved") ? choiceAnsweredText(answered) : keepWords(`${option} · ${choiceAnsweredText(answered)}`)
 
 component A2uiPushChoice
   props
@@ -28,7 +31,7 @@ component A2uiPushChoice
             image "symbol:checkmark" color="push.t3" font-size="0.875rem" font-weight=700 aria-hidden=true
             text choice.pickedLabel class=c1 color="push.t3" testId=`a2ui-${id}-answered`
         else
-          text choiceAnsweredText(choice.answered) class=c1 color="push.t3" testId=`a2ui-${id}-answered`
+          text choiceAnsweredLine(choice.pickedLabel, choice.answered) class=c1 color="push.t3" testId=`a2ui-${id}-answered`
       else if not choice.open
         for q in choice.questions key=q.id
           A2uiChoiceQuestion(id=id, qid=q.id, title=q.title, detail=q.detail, options=q.options, press=press)

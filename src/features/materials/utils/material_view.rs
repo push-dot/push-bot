@@ -347,16 +347,20 @@ fn grouped(items: &[Material]) -> Vec<(&Material, RowType)> {
 }
 
 pub fn removed_original_notice(language: &str, reason: Option<&str>, mime_type: &str, name: &str) -> String {
-    if reason != Some("RESIDENT_NUMBER") {
+    let Some(reason) = reason.filter(|reason| !reason.is_empty()) else {
         return String::new();
-    }
+    };
     let saved_as_text = if mime_type.is_empty() {
         name.ends_with(".txt")
     } else {
         mime_type == "text/plain"
     };
-    let key = if saved_as_text { "files.scan.masked" } else { "upload.originalRemoved" };
-    keep_hangul_words(&catalog_text(language, key, &[]))
+    let key = if saved_as_text && reason != "HOLDS_FILES" {
+        "files.scan.masked"
+    } else {
+        "upload.originalRemoved"
+    };
+    keep_hangul_words(&crate::shared::utils::sensitive::kinds_text(language, key, &[reason]))
 }
 
 fn original_removed_notice(language: &str, m: &Material) -> String {

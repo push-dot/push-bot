@@ -6,10 +6,11 @@ use crate::app::App;
 use crate::features::code::api::{inline_upload_need, multipart_file, upload_need};
 use crate::features::code::constants::ATTACHMENT_WRITE_BYTES;
 use crate::shapes::{self, ContractValue};
+use crate::shared::utils::sensitive::mask;
 
 impl Upload {
     pub(super) fn send(&mut self, app: &mut App, now: f64, name: &str, mime: &str, bytes: &[u8]) -> Next {
-        self.body = multipart_file(&self.boundary, name, mime, bytes);
+        self.body = multipart_file(&self.boundary, &mask(name, now).text, mime, bytes);
         if app.web {
             self.at = Step::Posting;
             return Next::Need(inline_upload_need(&self.boundary, std::mem::take(&mut self.body)));

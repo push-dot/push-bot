@@ -158,3 +158,5 @@ iOS 시뮬레이터(`test ios`)에서만 실패하던 4개를 원인별로 나�
   - `screens/bots/optimistic-before-reply.test.contract`: 웹에서는 fetch 답이 `clock data`에 도착해 `clock settle`이 보내기와 답 사이의 순간이다. 네이티브는 `answer fetch … after`가 있어도 탭 안에 답과 다시 읽기가 끝나므로 웹 전용이고, 네이티브는 `optimistic.test.contract`가 맡는다.
   - `screens/me/purchase.test.contract`: 웹에는 스토어가 없어(`purchasesStatus().available`이 false) 가짜 스토어가 거래를 쌓고 정산이 `POST billing/iap/verify`로 보낸다.
   - `screens/bots/sheets.contract`의 분절 슬라이더: `-exact-layout-transition="250ms ease-out"`은 fo-mobile `SEGMENT_SPRING`(speed 18, bounciness 2)의 대용이다. iOS에서 튕김이 보이면 스프링으로 맞춘다.
+
+`app.ts`는 지웠어요. 이 파일이 있으면 iPhone 셸이 data crate를 `exact_data::Mixed`로 감싸고, 그러면 나간 화면의 업로드를 이어 받지 못해요. 클립보드 읽기는 data crate의 `chatClipboardText`가 답해요.

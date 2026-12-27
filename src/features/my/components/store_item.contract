@@ -1,0 +1,11 @@
+use ItemDetails from "@exact/purchases"
+
+fn itemOf(items: ItemDetails[], id: string): option<ItemDetails> = first(items.filter(i => i.itemId == id))
+
+fn priceOf(items: ItemDetails[], id: string): string = match itemOf(items, id) { case some(i) => i.displayPrice, case none => "" }
+
+fn titleOf(items: ItemDetails[], id: string): string = match itemOf(items, id) { case some(i) => i.title, case none => "" }
+
+fn storeCase(items: ItemDetails[], id: string): string = priceOf(items, id) != "" ? "store" : "fallback"
+
+fn priceCase(items: ItemDetails[], id: string, currentItems: bool, failedItems: bool, hasAnswer: bool, web: bool): string = web ? "fallback" : failedItems ? "failed" : (currentItems or hasAnswer) ? storeCase(items, id) : "loading"

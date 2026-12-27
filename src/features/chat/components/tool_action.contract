@@ -5,6 +5,8 @@ use A2uiPushButton, A2uiTitle from "../../a2ui/index.contract"
 
 fn answeredText(answered: string, tool: string): string = answered == "approved" ? t("chat.tool.approved") : answered == "rejected" ? (tool == "site_submit" ? t("chat.tool.rejected") : t("a2ui.choice.closed")) : answered == "resolved" ? t("chat.tool.resolved") : ""
 
+fn answeredLine(option: string, answer: string, answered: string): string = (answered == "approved" or answered == "rejected") and option != "" ? `${option} · ${answer}` : answer
+
 component ToolActionRowLine
   props
     row: ToolActionRow
@@ -39,6 +41,8 @@ component ToolActionCard
     press: action
   state expanded = false
   derive toggleAt = expanded ? view.fieldCount - 1 : 3
+  derive approving = view.options.filter(o => o.id == "approve")
+  derive approveLabel = match approving.at(-1) { case some(o) => o.label, case none => "" }
   action toggle
     expanded = not expanded
   action choose(id: string)
@@ -63,7 +67,7 @@ component ToolActionCard
       if view.tool == "site_submit"
         text keepWords(t("chat.tool.factCheck")) overflow-wrap="anywhere" class=c1 color="push.t3" testId=`tool-action-ai-notice-${view.id}`
       if view.answered != ""
-        text keepWords(answeredText(view.answered, view.tool)) overflow-wrap="anywhere" class=c1 color="push.t3" testId=`tool-action-state-${view.id}`
+        text keepWords(answeredLine(approveLabel, answeredText(view.answered, view.tool), view.answered)) overflow-wrap="anywhere" class=c1 color="push.t3" testId=`tool-action-state-${view.id}`
       else
         row gap=8 width="100%" opacity=(view.answerable ? 1 : 0.45)
           for o in view.options key=o.id

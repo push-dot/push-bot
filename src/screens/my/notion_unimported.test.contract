@@ -1,0 +1,117 @@
+fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive" method GET with 404 {"error": {"code": "NOT_FOUND", "message": ""}}
+answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+answer source notionIntegration with {"enabled": true, "connected": true, "needsReauth": false, "pageIds": ["a", "b", "c", "done", "gone"], "consentRequired": false, "consentVersion": "", "consentCurrent": false}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"limits": [], "blocked": null, "purchasedMicroCredits": 0}}
+
+test "coming back shows how many chosen pages are still not imported"
+  locale "ko-KR"
+  answer source notionSearch with {"ok": true, "error": "", "reconnect": false, "toConnections": false, "seq": 1, "stale": false, "append": true, "pages": [{"key": "a", "id": "a", "title": "가", "untitled": false, "edited": "", "lastEditedAt": "", "picked": true, "sourceId": "", "url": ""}, {"key": "b", "id": "b", "title": "나", "untitled": false, "edited": "", "lastEditedAt": "", "picked": true, "sourceId": "", "url": ""}, {"key": "c", "id": "c", "title": "다", "untitled": false, "edited": "", "lastEditedAt": "", "picked": true, "sourceId": "", "url": ""}, {"key": "done", "id": "done", "title": "가져온 페이지", "untitled": false, "edited": "", "lastEditedAt": "", "picked": true, "sourceId": "lib", "url": ""}, {"key": "extra", "id": "extra", "title": "고르지 않은 페이지", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}], "hasMore": false, "nextCursor": ""}
+  at "/my/connections/notion"
+  clock data
+  clock settle
+  clock +300
+  clock data
+  expect text "notion-unimported" == "3개 페이지를 아직 가져오지 않았어요. 다시 골라 주세요."
+  type "root" "/my"
+  clock data
+  expect tree missing "notion-unimported"
+  type "root" "/my/connections/notion"
+  clock data
+  clock settle
+  clock +300
+  clock data
+  expect text "notion-unimported" == "3개 페이지를 아직 가져오지 않았어요. 다시 골라 주세요."
+  tap "notion-page-a"
+  expect tree missing "notion-unimported"
+  clock +300
+  clock data
+  expect tree missing "notion-unimported"
+
+test "no line when every chosen page is already imported"
+  locale "ko-KR"
+  answer source notionIntegration with {"enabled": true, "connected": true, "needsReauth": false, "pageIds": ["done"], "consentRequired": false, "consentVersion": "", "consentCurrent": false}
+  answer source notionSearch with {"ok": true, "error": "", "reconnect": false, "toConnections": false, "seq": 1, "stale": false, "append": true, "pages": [{"key": "done", "id": "done", "title": "가져온 페이지", "untitled": false, "edited": "", "lastEditedAt": "", "picked": true, "sourceId": "lib", "url": ""}, {"key": "extra", "id": "extra", "title": "고르지 않은 페이지", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}], "hasMore": false, "nextCursor": ""}
+  at "/my/connections/notion"
+  clock data
+  clock settle
+  clock +300
+  clock data
+  expect text "notion-title-done" == "가져온 페이지"
+  expect tree missing "notion-unimported"
+
+test "no line when nothing was chosen"
+  locale "ko-KR"
+  answer source notionIntegration with {"enabled": true, "connected": true, "needsReauth": false, "pageIds": [], "consentRequired": false, "consentVersion": "", "consentCurrent": false}
+  answer source notionSearch with {"ok": true, "error": "", "reconnect": false, "toConnections": false, "seq": 1, "stale": false, "append": true, "pages": [{"key": "extra", "id": "extra", "title": "고르지 않은 페이지", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}], "hasMore": false, "nextCursor": ""}
+  at "/my/connections/notion"
+  clock data
+  clock settle
+  clock +300
+  clock data
+  expect text "notion-title-extra" == "고르지 않은 페이지"
+  expect tree missing "notion-unimported"
+
+test "the same line is English on an English device"
+  locale "en-US"
+  answer source notionSearch with {"ok": true, "error": "", "reconnect": false, "toConnections": false, "seq": 1, "stale": false, "append": true, "pages": [{"key": "a", "id": "a", "title": "A", "untitled": false, "edited": "", "lastEditedAt": "", "picked": true, "sourceId": "", "url": ""}, {"key": "b", "id": "b", "title": "B", "untitled": false, "edited": "", "lastEditedAt": "", "picked": true, "sourceId": "", "url": ""}, {"key": "c", "id": "c", "title": "C", "untitled": false, "edited": "", "lastEditedAt": "", "picked": true, "sourceId": "", "url": ""}], "hasMore": false, "nextCursor": ""}
+  at "/my/connections/notion"
+  clock data
+  clock settle
+  clock +300
+  clock data
+  expect text "notion-unimported" == "Pages not imported yet: 3. Pick them again."
+
+test "at the largest text the import note and button stay whole"
+  size 320x568
+  prefer root-font-size "53"
+  locale "ko-KR"
+  answer source notionIntegration with {"enabled": true, "connected": true, "needsReauth": false, "pageIds": ["a", "p0", "p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8", "p9", "p10", "p11", "p12", "p13", "p14", "p15", "p16", "p17", "p18", "p19", "p20", "p21", "p22", "p23", "p24", "p25", "p26", "p27", "p28", "p29", "p30", "p31", "p32", "p33", "p34", "p35", "p36", "p37", "p38", "p39", "p40", "p41", "p42", "p43", "p44", "p45", "p46", "p47", "p48", "p49", "p50", "p51", "p52", "p53", "p54", "p55", "p56", "p57", "p58", "p59", "p60", "p61", "p62", "p63", "p64", "p65", "p66", "p67", "p68", "p69", "p70", "p71", "p72", "p73", "p74", "p75", "p76", "p77", "p78", "p79", "p80", "p81", "p82", "p83", "p84", "p85", "p86", "p87", "p88", "p89", "p90", "p91", "p92", "p93", "p94", "p95", "p96", "p97", "p98"], "consentRequired": false, "consentVersion": "", "consentCurrent": false}
+  answer source notionSearch with {"ok": true, "error": "", "reconnect": false, "toConnections": false, "seq": 1, "stale": false, "append": true, "pages": [{"key": "a", "id": "a", "title": "가", "untitled": false, "edited": "", "lastEditedAt": "", "picked": true, "sourceId": "", "url": ""}], "hasMore": false, "nextCursor": ""}
+  at "/my/connections/notion"
+  clock data
+  clock settle
+  clock +300
+  clock data
+  expect text "notion-unimported" == "1개 페이지를 아직 가져오지 않았어요. 다시 골라 주세요."
+  expect text "notion-limit" == "페⁠이⁠지⁠는 100⁠개⁠까⁠지 고⁠를 수 있⁠어⁠요"
+  expect layout "notion-pages" height >= 200
+  expect layout "notion-import" top >= layout "root" top
+  expect layout "notion-import" bottom <= layout "root" bottom
+  expect layout "notion-import" left >= layout "root" left
+  expect layout "notion-import" right <= layout "root" right
+  expect layout "notion-import" height >= 44
+  expect layout "notion-unimported" top >= layout "root" top
+  expect layout "notion-unimported" bottom <= layout "root" bottom
+  expect layout "notion-unimported" left >= layout "root" left
+  expect layout "notion-unimported" right <= layout "root" right
+  expect text "notion-import" == "1⁠개 가⁠져⁠오⁠기"
+  tap "notion-page-a"
+  expect text "notion-import" == "0⁠개 가⁠져⁠오⁠기"
+
+test "at the largest text the import note and button stay whole in English"
+  size 320x568
+  prefer root-font-size "53"
+  locale "en-US"
+  answer source notionIntegration with {"enabled": true, "connected": true, "needsReauth": false, "pageIds": ["a", "p0", "p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8", "p9", "p10", "p11", "p12", "p13", "p14", "p15", "p16", "p17", "p18", "p19", "p20", "p21", "p22", "p23", "p24", "p25", "p26", "p27", "p28", "p29", "p30", "p31", "p32", "p33", "p34", "p35", "p36", "p37", "p38", "p39", "p40", "p41", "p42", "p43", "p44", "p45", "p46", "p47", "p48", "p49", "p50", "p51", "p52", "p53", "p54", "p55", "p56", "p57", "p58", "p59", "p60", "p61", "p62", "p63", "p64", "p65", "p66", "p67", "p68", "p69", "p70", "p71", "p72", "p73", "p74", "p75", "p76", "p77", "p78", "p79", "p80", "p81", "p82", "p83", "p84", "p85", "p86", "p87", "p88", "p89", "p90", "p91", "p92", "p93", "p94", "p95", "p96", "p97", "p98"], "consentRequired": false, "consentVersion": "", "consentCurrent": false}
+  answer source notionSearch with {"ok": true, "error": "", "reconnect": false, "toConnections": false, "seq": 1, "stale": false, "append": true, "pages": [{"key": "a", "id": "a", "title": "A", "untitled": false, "edited": "", "lastEditedAt": "", "picked": true, "sourceId": "", "url": ""}], "hasMore": false, "nextCursor": ""}
+  at "/my/connections/notion"
+  clock data
+  clock settle
+  clock +300
+  clock data
+  expect text "notion-unimported" == "Pages not imported yet: 1. Pick them again."
+  expect text "notion-limit" == "You can pick up to 100 pages"
+  expect layout "notion-pages" height >= 200
+  expect layout "notion-import" top >= layout "root" top
+  expect layout "notion-import" bottom <= layout "root" bottom
+  expect layout "notion-import" left >= layout "root" left
+  expect layout "notion-import" right <= layout "root" right
+  expect layout "notion-import" height >= 44
+  expect layout "notion-unimported" top >= layout "root" top
+  expect layout "notion-unimported" bottom <= layout "root" bottom
+  expect layout "notion-unimported" left >= layout "root" left
+  expect layout "notion-unimported" right <= layout "root" right
+  expect text "notion-import" == "Import 1"
+  tap "notion-page-a"
+  expect text "notion-import" == "Import 0"

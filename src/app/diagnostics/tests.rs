@@ -64,10 +64,25 @@ fn stored_json(world: &World) -> Value {
 }
 
 #[test]
+fn a_failed_access_writes_the_diagnostics_file_before_another_step() {
+    let mut world = offline_world();
+    let reply = run_source(&mut world, "access");
+    assert!(matches!(reply, Reply::Access(Err(_))));
+    let runs = parse_runs(&stored_json(&world)).unwrap();
+    assert_eq!(runs.len(), 1);
+    assert_eq!(runs[0].steps.len(), 1);
+    assert_eq!(runs[0].steps[0].step, "access");
+    assert_eq!(runs[0].steps[0].code.as_deref(), Some("network"));
+}
+
+#[test]
 fn an_offline_access_leaves_the_network_code_and_a_successful_retry_clears_it() {
     let mut world = offline_world();
     let reply = run_source(&mut world, "access");
     assert!(matches!(reply, Reply::Access(Err(_))));
+    let first = parse_runs(&stored_json(&world)).unwrap();
+    assert_eq!(first[0].steps[0].code.as_deref(), Some("network"));
+    assert!(matches!(run_source(&mut world, "access"), Reply::Access(Err(_))));
     let runs = parse_runs(&stored_json(&world)).unwrap();
     assert_eq!(runs.len(), 1);
     assert_eq!(runs[0].steps.len(), 1);
@@ -77,7 +92,7 @@ fn an_offline_access_leaves_the_network_code_and_a_successful_retry_clears_it() 
     let mut world = admitted_world();
     let reply = run_source(&mut world, "access");
     assert!(matches!(reply, Reply::Access(Ok(_))));
-    assert!(world.stored.contains_key(FILE));
+    assert!(!world.stored.contains_key(FILE));
     let reply = run_me(&mut world);
     assert!(matches!(reply, Reply::Answer(Ok(_))));
     assert!(world.stored.contains_key(FILE), "the push step has not run yet");
@@ -90,7 +105,8 @@ fn an_offline_access_leaves_the_network_code_and_a_successful_retry_clears_it() 
 fn a_retry_after_a_failure_clears_the_record() {
     let mut world = offline_world();
     assert!(matches!(run_source(&mut world, "access"), Reply::Access(Err(_))));
-    assert!(world.stored.contains_key(FILE));
+    let failed = parse_runs(&stored_json(&world)).unwrap();
+    assert_eq!(failed[0].steps[0].code.as_deref(), Some("network"));
     world.route = Box::new(|request| {
         let path = request.url.replace(BASE, "");
         let body = if path.ends_with("/me/consents") {
@@ -103,6 +119,8 @@ fn a_retry_after_a_failure_clears_the_record() {
         Some(reply(200, body))
     });
     assert!(matches!(run_source(&mut world, "access"), Reply::Access(Ok(_))));
+    let kept = parse_runs(&stored_json(&world)).unwrap();
+    assert_eq!(kept[0].steps[0].code.as_deref(), Some("network"));
     assert!(matches!(run_me(&mut world), Reply::Answer(Ok(_))));
     assert!(matches!(run_source(&mut world, "startupPush"), Reply::Answer(Ok(_))));
     assert!(!world.stored.contains_key(FILE));
@@ -113,6 +131,8 @@ fn a_signed_out_start_clears_only_after_the_push_step() {
     let mut world = World::new(&[], |_request| Some(reply(200, json!({ "data": {} }))));
     let reply = run_source(&mut world, "access");
     assert!(matches!(reply, Reply::Access(Ok(access)) if access.kind == AccessKind::SignedOut));
+    assert!(!world.stored.contains_key(FILE));
+    assert!(matches!(run_source(&mut world, "access"), Reply::Access(Ok(access)) if access.kind == AccessKind::SignedOut));
     assert!(world.stored.contains_key(FILE));
     assert!(matches!(run_source(&mut world, "startupPush"), Reply::Answer(Ok(_))));
     assert!(!world.stored.contains_key(FILE));
@@ -131,6 +151,7 @@ fn a_push_failure_keeps_the_record_and_a_successful_retry_clears_it() {
         }))
     });
     assert!(matches!(run_source(&mut world, "startupPush"), Reply::Answer(Ok(_))));
+    assert!(matches!(run_source(&mut world, "access"), Reply::Access(Ok(_))));
     let runs = parse_runs(&stored_json(&world)).unwrap();
     let push = runs[0].steps.iter().find(|step| step.step == "push").expect("the push step is recorded");
     assert_eq!(push.code.as_deref(), Some("unavailable"));
@@ -155,6 +176,7 @@ fn only_the_five_most_recent_cold_starts_are_kept() {
         world.now = NOW + index as f64 * 1000.0;
         world.stored = stored;
         assert!(matches!(run_source(&mut world, "access"), Reply::Access(Err(_))));
+        assert!(matches!(run_source(&mut world, "access"), Reply::Access(Err(_))));
         stored = world.stored;
     }
     let value: Value = serde_json::from_slice(stored.get(FILE).unwrap()).unwrap();
@@ -175,6 +197,7 @@ fn the_record_keeps_server_codes_but_never_tokens_phone_numbers_or_email_address
                 } }),
         ))
     });
+    assert!(matches!(run_source(&mut world, "access"), Reply::Access(Err(_))));
     assert!(matches!(run_source(&mut world, "access"), Reply::Access(Err(_))));
     let bytes = world.stored.get(FILE).unwrap();
     let text = String::from_utf8(bytes.clone()).unwrap();
@@ -232,6 +255,7 @@ fn a_code_that_is_not_a_server_code_falls_back_to_the_http_status() {
 fn diagnostics_never_add_a_network_request() {
     let mut world = offline_world();
     assert!(matches!(run_source(&mut world, "access"), Reply::Access(Err(_))));
+    assert!(matches!(run_source(&mut world, "access"), Reply::Access(Err(_))));
     assert!(world.stored.contains_key(FILE));
     assert!(!world.calls.is_empty());
     for call in &world.calls {
@@ -278,6 +302,7 @@ fn the_push_step_reads_the_permission_state_and_records_it() {
     let status = crate::shapes::PushPermissionStatus::from_value(&value).unwrap();
     assert!(status.available);
     assert_eq!(status.state, "granted");
+    assert!(matches!(run_source(&mut world, "startupPush"), Reply::Answer(Ok(_))));
     let runs = parse_runs(&stored_json(&world)).unwrap();
     assert_eq!(runs[0].steps[0].step, "push");
     assert_eq!(runs[0].steps[0].code, None);

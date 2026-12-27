@@ -5,6 +5,7 @@ use b1, b2, c1, c2, h3, headerEdge, radiusCard, radiusPill from "../../../theme/
 use Toast from "../../../shared/components/toast.contract"
 use Reply, ConnectionGrant, ConnectionGrantUse from "./shapes.contract"
 use NotionConnection from "./connections.contract"
+use NotionDeleteDialog from "./notion_delete_dialog.contract"
 
 shape NotionPageRow
   key: string
@@ -53,8 +54,7 @@ shape NotionKey
   pageId: string
   key: string
 
-fn emptyRow(): NotionPageRow = NotionPageRow(key="", id="", title="", untitled=false, edited="", lastEditedAt="", picked=false, sourceId="", url="")
-fn rowOf(rows: NotionPageRow[], id: string): NotionPageRow = match first(rows.filter(r => r.id == id)) { case some(r) => r, case none => emptyRow() }
+fn rowOf(rows: NotionPageRow[], id: string): NotionPageRow = match first(rows.filter(r => r.id == id)) { case some(r) => r, case none => NotionPageRow(key="", id="", title="", untitled=false, edited="", lastEditedAt="", picked=false, sourceId="", url="") }
 fn keyOf(rows: NotionPageRow[], id: string): string = rowOf(rows, id).key
 fn unimported(rows: NotionPageRow[], id: string): bool = match first(rows.filter(r => r.id == id)) { case some(r) => r.sourceId == "", case none => false }
 fn keyFor(keys: NotionKey[], id: string): string = match first(keys.filter(k => k.pageId == id)) { case some(k) => k.key, case none => "" }
@@ -147,6 +147,7 @@ component NotionPagesScreen
   state limitHit = false
   state toast = ""
   state deleteId = ""
+  state leftClosed = false
   resource integration = notionIntegration(termsAgreed) as shape NotionConnection else empty() transient
   mutation found as shape NotionSearchReply then afterSearch
   mutation saved as shape NotionSaveReply then afterSaved
@@ -158,6 +159,7 @@ component NotionPagesScreen
   derive autoPicked = kept.filter(r => (r.picked or r.sourceId != "") and not unpicked.includes(r.key)).map(r => r.id)
   derive checked = selected.concat(autoPicked.filter(id => not selected.includes(id)))
   derive toImportIds = checked.filter(id => unimported(kept, id))
+  derive leftOut = serverPageIds.filter(id => unimported(rows, id)).length
   derive newIds = toImportIds.filter(id => not serverKeys.includes(keyOf(kept, id)))
   derive removedIds = kept.filter(r => unpicked.includes(r.key) and r.sourceId == "").map(r => r.id)
   derive existingCount = serverPageIds.length
@@ -211,6 +213,7 @@ component NotionPagesScreen
     results = []
     send found = notionSearch(text.trim(), "", false)
   action toggle(id: string, key: string)
+    leftClosed = true
     if checked.includes(id)
       selected = selected.filter(x => x != id)
       if autoPicked.includes(id)
@@ -479,7 +482,7 @@ component NotionPagesScreen
         column flex=1 min-height=0 display="flex" flex-direction="column"
           if toast != ""
             Toast(message=toast, dismiss=hideToast, seq=0)
-          row align-items="center" gap=8 height=52 margin="8px 20px" padding="0 16px" border-radius=26 background-color="push.fill" box-sizing="border-box"
+          row align-items="center" gap=8 min-height=52 margin="8px 20px max(0px, calc(24px - 1rem))" padding="0 16px" border-radius=26 background-color="push.fill" box-sizing="border-box"
             image "symbol:search" font-size=17 color="push.t3" aria-hidden=true
             input id="notion-search" type="search" value=text input=editSearch placeholder=t("notion.searchPlaceholder") aria-label=t("notion.searchPlaceholder") maxlength=200 testId="notion-search" flex=1 min-width=0 border="none" background-color="transparent" class=b1 color="push.t1"
           if reconnect and reconnectMessage != ""
@@ -525,12 +528,9 @@ component NotionPagesScreen
               text keepWords(t("connections.consentNeeded")) overflow-wrap="anywhere" class=c1 color="push.t2" flex=1 min-width=0 testId="notion-consent-needed"
               button press=openConsent testId="notion-consent-review" padding="8px 12px" background-color="push.fill2" border-radius=16 flex-shrink=0
                 text t("connections.consentReview") class=c1 font-weight=700 color="push.t1"
+          if leftOut > 0 and not leftClosed
+            text t("notion.unimportedLeft", count=leftOut) class=c1 color="push.t2" font-size="min(0.8125rem, 22px)" line-height="min(1.125rem, 30px)" padding="8px 20px 0" testId="notion-unimported"
           row display="flex" align-items="center" padding="12px 20px" background-color="push.bg"
             button press=importPicked disabled=(not canImport) testId="notion-import" display="flex" align-items="center" justify-content="center" min-height=52 flex=1 class=radiusCard background-color="push.ac" opacity=(canImport ? 1 : 0.4)
-              text keepWords(t("notion.importCount", count=toImportIds.length)) overflow-wrap="anywhere" class=b1 font-weight=700 color="push.onFill"
-          dialog id=`notion-delete-${scope}` role="alertdialog" aria-label=t("notion.deleteTitle")
-            text t("notion.deleteBody") testId="notion-delete-body"
-            button press=confirmDelete destructive=true commandfor=`notion-delete-${scope}` command="close" testId="notion-delete-confirm"
-              text t("notion.deleteConfirm")
-            button commandfor=`notion-delete-${scope}` command="close" testId="notion-delete-cancel"
-              text t("common.cancel")
+              text keepWords(t("notion.importCount", count=toImportIds.length)) overflow-wrap="anywhere" class=b1 font-size="min(1rem, 22px)" line-height="min(1.5rem, 30px)" font-weight=700 color="push.onFill"
+          NotionDeleteDialog(scope=scope, confirm=confirmDelete)

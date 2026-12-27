@@ -1,7 +1,7 @@
 use super::table_columns::column_percents;
 use crate::shared::utils::text::{is_js_space, js_trim};
 use crate::shared::utils::text::{keep_hangul_words, keep_parts_whole};
-pub use inline::{line_depth, parts_of};
+pub use inline::{line_depth, parts_of, without_bold_marks};
 use inline::{line_link, line_of_with, plain_part};
 
 mod inline;

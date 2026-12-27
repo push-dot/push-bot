@@ -62,9 +62,7 @@ test "a failed bot read after a good one keeps the header, placeholder and colou
   expect state chatHead.placeholder == "모아페이 Bot에게 물어보기"
   expect tree has "composer-attach"
   fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1"
-  tap "chat-more"
-  clock settle
-  tap "menu-materials"
+  tap "chat-title-profile"
   clock data
   back
   clock data
@@ -83,9 +81,7 @@ test "a failed bot read after a good one keeps the push kind"
   expect state chatHead.kind == "push"
   expect state chatHead.placeholder == "Push Bot에게 물어보기"
   fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1"
-  tap "chat-more"
-  clock settle
-  tap "menu-materials"
+  tap "chat-title-profile"
   clock data
   back
   clock data
@@ -849,11 +845,11 @@ test "a Push Bot asks for the consent when the account has not given it"
   expect tree has "consent-agree"
 
 test "the consent sheet waits while the header menu is open and opens after it closes"
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method GET with 200 {"data": {}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method GET with 200 {"data": {}} after 500
   at "/bots/b1"
-  clock data
+  clock +200
   tap "chat-more"
-  clock +1
+  clock +600
   expect tree missing "consent-sheet"
   clock settle
   tap "chat" at 20 400
@@ -888,6 +884,27 @@ test "a run counts its seconds next to the status text"
   expect text "chat-status-tail" == "3초"
   clock +62000
   expect text "chat-status-tail" == "1분 5초"
+
+test "a new elapsed base restarts the second count so it does not run ahead"
+  locale "ko-KR"
+  at "/bots/b1"
+  clock 100
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    event {"type": "status", "text": "공고 읽는 중…", "phase": "working", "since": "1969-12-31T23:59:56.000Z", "seq": 1, "at": "1969-12-31T23:59:56.000Z", "turn": "j1"} after 3950
+    event {"type": "status", "text": "공고 읽는 중…", "phase": "working", "since": "1969-12-31T23:59:55.000Z", "seq": 2, "at": "1969-12-31T23:59:55.000Z", "turn": "j1"} after 5100
+    event {"type": "done", "operation": null, "seq": 3, "at": "1970-01-01T00:00:20.000Z", "turn": "j1"} after 20000
+  type "composer" "공고 봐 줘"
+  tap "composer-send"
+  clock data
+  clock 4080
+  expect text "chat-status-text" == "공고 읽는 중"
+  expect text "chat-status-tail" == "4초"
+  clock 4150
+  expect text "chat-status-tail" == "4초"
+  clock 5150
+  expect text "chat-status-tail" == "5초"
+  clock 5250
+  expect text "chat-status-tail" == "5초"
 
 test "the new messages pill counts bot replies that came in while the reader was above the end, and a tap clears it"
   locale "ko-KR"
@@ -1474,6 +1491,25 @@ test "spent credits keep the banner on limit even after a failed turn"
   expect text "chat-credit-text" == "크⁠레⁠딧⁠을 모⁠두 썼⁠어⁠요"
   expect tree has "read-off-err-j1:1"
 
+test "the credit banner opens the plan over the chat even when My already shows the plan"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "PRO", "monthlyMicroCredits": 600000, "spentMicroCredits": 700000, "paymentsEnabled": true}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "j1", "status": "FAILED", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "내 이력서 봐 줘", "attachments": []}, "answer": null, "events": [{"type": "error", "error": {"code": "FILES_READ_OFF", "message": "off"}, "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": null}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
+  at "/my/plan"
+  clock data
+  expect state nav.tab == "my"
+  type "root" "/notification/bot/b1"
+  clock data
+  clock settle
+  expect state nav.tab == "bots"
+  tap "chat-credit-action"
+  clock settle
+  expect state nav.tab == "bots"
+  expect tree has "plan-header"
+  back
+  clock settle
+  expect state nav.tab == "bots"
+  expect tree has "chat-credit-banner"
+
 test "the chat mascot holds its thinking face for 300ms when the status flickers to working"
   at "/bots/b1"
   clock data
@@ -1507,7 +1543,7 @@ test "a code session card from the transcript opens the code session for PRO"
   expect layout "code-session-card-cs-ready" height >= 44
   expect layout "code-session-card-cs-ready" centerX == layout "code-session-card-cs-ready-wrap" centerX within 1
   tap "code-session-card-cs-ready"
-  expect state nav.tab == "code"
+  expect state nav.tab == "bots"
   expect tree has "code-session-cs-ready"
 
 test "a code card shows the session's current status and a long title wraps by word at the left"
@@ -1536,7 +1572,7 @@ test "a FREE user who taps a code card is sent to the plan screen"
   at "/bots/b1"
   clock data
   tap "code-session-card-cs-free"
-  expect state nav.tab == "my"
+  expect state nav.tab == "bots"
   expect tree has "title-my-plan"
 
 test "failed and archived code session cards show their status on the card"
@@ -1624,7 +1660,7 @@ test "a company Bot thread uses the Bot color for the user bubble"
   expect sample "user-m2" at 5 10 == "#2BB5A0" within 2
 
 test "a company Bot thread with color #FEE500 gives the user bubble that colour"
-  answer source chatBot with {"name": "모아페이", "kind": "company", "body": "#FEE500", "bubbleInk": "#000000", "botInk": "light-dark(#000000, #FFFFFF)", "chipInk": "light-dark(#000000, #FFFFFF)", "foldDark": "#000000", "foldLight": "#FFFFFF", "profileLabel": "모아페이 Bot 프로필 보기", "placeholder": "모아페이 Bot에게 물어보기", "clearTitle": "모아페이 Bot과 나눈 대화를 지울까요?", "deleteTitle": "모아페이 Bot을 삭제할까요?", "greeting": "안녕하세요."}
+  answer source chatBot with {"name": "모아페이", "kind": "company", "body": "#FEE500", "bubbleInk": "#000000", "botInk": "light-dark(#000000, #FFFFFF)", "chipInk": "light-dark(#000000, #FFFFFF)", "foldDark": "#000000", "foldLight": "#FFFFFF", "profileLabel": "모아페이 Bot 프로필 보기", "placeholder": "모아페이 Bot에게 물어보기", "clearTitle": "모아페이 Bot과 나눈 대화를 지울까요?", "deleteTitle": "모아페이 Bot을 삭제할까요?", "greeting": "안녕하세요.", "unread": false}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b2/transcript" method GET with 200 {"data": [{"id": "t2", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m2", "text": "Hello", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "답변", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": {"messageId": "a2", "text": "답변", "sources": []}}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
   at "/bots/b2"
   clock data
@@ -1632,7 +1668,7 @@ test "a company Bot thread with color #FEE500 gives the user bubble that colour"
   expect sample "user-m2" at 5 10 == "#FEE500" within 2
 
 test "a company Bot thread with color #191F28 gives the user bubble that colour"
-  answer source chatBot with {"name": "모아페이", "kind": "company", "body": "#191F28", "bubbleInk": "#FFFFFF", "botInk": "light-dark(#000000, #FFFFFF)", "chipInk": "light-dark(#000000, #FFFFFF)", "foldDark": "#000000", "foldLight": "#FFFFFF", "profileLabel": "모아페이 Bot 프로필 보기", "placeholder": "모아페이 Bot에게 물어보기", "clearTitle": "모아페이 Bot과 나눈 대화를 지울까요?", "deleteTitle": "모아페이 Bot을 삭제할까요?", "greeting": "안녕하세요."}
+  answer source chatBot with {"name": "모아페이", "kind": "company", "body": "#191F28", "bubbleInk": "#FFFFFF", "botInk": "light-dark(#000000, #FFFFFF)", "chipInk": "light-dark(#000000, #FFFFFF)", "foldDark": "#000000", "foldLight": "#FFFFFF", "profileLabel": "모아페이 Bot 프로필 보기", "placeholder": "모아페이 Bot에게 물어보기", "clearTitle": "모아페이 Bot과 나눈 대화를 지울까요?", "deleteTitle": "모아페이 Bot을 삭제할까요?", "greeting": "안녕하세요.", "unread": false}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b2/transcript" method GET with 200 {"data": [{"id": "t2", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m2", "text": "Hello", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "답변", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": {"messageId": "a2", "text": "답변", "sources": []}}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
   at "/bots/b2"
   clock data
@@ -2249,7 +2285,7 @@ test "a code session card that opens a deleted session shows the deleted state"
   expect tree has "code-session-card-cs-gone"
   tap "code-session-card-cs-gone"
   clock data
-  expect state nav.tab == "code"
+  expect state nav.tab == "bots"
   expect tree has "code-session-deleted"
   expect text "code-session-deleted-text" == "지⁠운 세⁠션⁠이⁠에⁠요"
   expect tree missing "code-session-error"
@@ -2337,3 +2373,22 @@ test "at the largest text an answer bubble takes the full row"
   clock +1000
   clock settle
   expect layout "bot-j1:1" width >= 270
+
+test "an @ with no letters and no materials says there is nothing to mention yet"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/bookmarks" with 200 {"data": [], "page": {"nextCursor": null, "hasMore": false}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/sources?kind=UPLOAD&limit=100" with 200 {"data": [], "page": {"nextCursor": null, "hasMore": false}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/links?limit=100" with 200 {"data": [], "page": {"nextCursor": null, "hasMore": false}}
+  at "/bots/b1"
+  clock data
+  tap "composer-mention"
+  clock data
+  expect text "mention-empty" == "아⁠직 언⁠급⁠할 항⁠목⁠이 없⁠어⁠요"
+
+test "a dark code capsule tints its mark with the text colour"
+  prefer prefers-color-scheme dark
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "코드", "attachments": []}, "answer": null, "events": [{"type": "codeSession", "sessionId": "cs-long", "title": "버그 수정", "status": "active", "createdAt": "2026-12-03T00:00:01Z", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": null}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method GET with 200 {"data": [{"id": "cs-long", "title": "버그 수정", "status": "completed"}]}
+  at "/bots/b1"
+  clock data
+  expect text "code-session-card-cs-long-hint" == "완료"
+  expect sample "code-session-card-icon" at 10 10 == "#F3F4F6" within 12

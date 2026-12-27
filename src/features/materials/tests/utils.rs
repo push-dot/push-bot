@@ -534,3 +534,50 @@ fn a_document_is_named_after_its_kind_and_an_unknown_kind_stays_a_push_profile()
         assert_eq!(sheet.facts[0], fact("종류", name), "{kind}");
     }
 }
+
+#[test]
+fn a_removed_original_names_the_kind_only_when_there_is_one() {
+    for (reason, kind) in [
+        ("PASSPORT", "여권번호가"),
+        ("SENSITIVE_NUMBER", "주민등록번호 같은 민감한 번호가"),
+        ("SOMETHING_NEW", "주민등록번호 같은 민감한 번호가"),
+    ] {
+        let notice = removed_original_notice("ko", Some(reason), "application/pdf", "a.pdf");
+        assert_eq!(
+            notice,
+            keep_hangul_words(&format!("{kind} 있어서 원본 파일을 지웠어요. 번호를 가린 파일을 다시 올려 주세요.")),
+            "{reason}"
+        );
+    }
+    assert_eq!(removed_original_notice("ko", None, "application/pdf", "a.pdf"), "");
+}
+
+#[test]
+fn a_library_row_takes_its_kind_from_the_masked_list() {
+    let value = serde_json::json!({ "kind": "file", "id": "f9", "title": "a.pdf", "mimeType": "application/pdf", "originalRemovedReason": "SENSITIVE_NUMBER", "maskedKinds": ["CARD"] });
+    let item = crate::features::materials::api::material(&value).expect("a file row");
+    let view = materials_view("ko", &page(vec![vec![item], vec![], vec![]]), ALL, "", &now());
+    let row = view.rows.iter().find(|r| r.id == "f9").expect("the file row");
+    assert_eq!(
+        row.notice,
+        keep_hangul_words("카드 번호가 있어서 원본 파일을 지웠어요. 번호를 가린 파일을 다시 올려 주세요.")
+    );
+}
+
+#[test]
+fn a_file_that_holds_other_files_says_so_and_names_no_number() {
+    for mime in ["application/pdf", "text/plain"] {
+        let notice = removed_original_notice("ko", Some("HOLDS_FILES"), mime, "a.pdf");
+        assert_eq!(
+            notice,
+            keep_hangul_words("파일 안에 다른 파일이 들어 있어서 원본은 저장하지 않았어요."),
+            "{mime}"
+        );
+    }
+    let value = serde_json::json!({ "originalRemovedReason": "HOLDS_FILES", "maskedKinds": ["CARD"] });
+    let reason = crate::shared::utils::sensitive::removed_reason(&value).expect("a reason");
+    let answer = crate::shared::utils::sensitive::kinds_text("ko", "files.scan.masked", &[&reason]);
+    assert_eq!(answer, "파일 안에 다른 파일이 들어 있어서 글자만 저장했어요.");
+    let english = crate::shared::utils::sensitive::kinds_text("en", "files.scan.masked", &[&reason]);
+    assert_eq!(english, "This file has other files inside, so we saved only the text.");
+}

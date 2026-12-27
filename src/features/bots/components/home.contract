@@ -131,6 +131,11 @@ component ChatHome
     open: action
     onSearch: action
     overlay: action
+    offline: bool
+  inject
+    readAsk: number
+    readId: string
+    reportRead: action
   state menuOpen = false
   state deleteOpen = false
   derive covered = menuOpen or deleteOpen
@@ -155,6 +160,20 @@ component ChatHome
   mutation changed as shape Reply queue refreshes data then afterChanged
   mutation removed as shape Reply queue refreshes data then afterRemoved
   mutation readOne as shape Reply queue refreshes data
+  mutation chatRead as shape Reply queue refreshes data then afterChatRead
+  state sentAsk = 0
+  task relay key=readAsk
+    change(relayNow)
+  action relayNow
+    if readAsk != sentAsk and readId != ""
+      sentAsk = readAsk
+      send chatRead = markBotRead(readId)
+  action afterChatRead
+    match chatRead
+      case some(v)
+        reportRead(v.ok)
+      case none
+        reportRead(false)
   mutation noticeClosed as shape Reply refreshes notice
   derive aimedRow = first(home.companies.concat([home.push]).filter(r => r.id == aimed))
   derive rowName = match aimedRow { case some(r) => r.name, case none => "" }
@@ -207,13 +226,22 @@ component ChatHome
   task debounce key=text
     after(300, commit)
   action reload
-    if data.loaded
-      refresh data
+    refresh data
   action retry
     refresh data
   action comeBack
     if not data.loaded and (data.failed or failed(data)) and not pending(data)
       refresh data
+  state wasOffline = false
+  task noteOffline when offline
+    after(1, markOffline)
+  action markOffline
+    wasOffline = true
+  task recover when wasOffline and not offline and not data.loaded and (data.failed or failed(data)) and not pending(data)
+    after(1, readAgain)
+  action readAgain
+    wasOffline = false
+    refresh data
   action moved(x: number, y: number)
     scrolled = y > 0
   action afterChanged

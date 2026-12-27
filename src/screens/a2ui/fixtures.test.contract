@@ -90,7 +90,7 @@ test "1.0 approval-tool-answered draws every node"
   expect text "a2ui-row0" == "김⁠푸⁠시 · 서⁠류 → 면⁠접"
   expect tree has "a2ui-choice"
   expect tree has "a2ui-choice-answered"
-  expect text "a2ui-choice-answered" == "승인했어요"
+  expect text "a2ui-choice-answered" == "실⁠행 · 승⁠인⁠했⁠어⁠요"
   expect tree missing "a2ui-choice-reject"
   expect tree missing "a2ui-choice-approve"
 
@@ -449,7 +449,7 @@ test "v0.9.1 approval-tool-answered draws every node"
   expect text "a2ui-row0" == "김⁠푸⁠시 · 서⁠류 → 면⁠접"
   expect tree has "a2ui-choice"
   expect tree has "a2ui-choice-answered"
-  expect text "a2ui-choice-answered" == "승인했어요"
+  expect text "a2ui-choice-answered" == "실⁠행 · 승⁠인⁠했⁠어⁠요"
   expect tree missing "a2ui-choice-reject"
   expect tree missing "a2ui-choice-approve"
 
@@ -729,7 +729,7 @@ test "1.0 approval-tool: the answer sent is the one approval-tool-answered recor
   clock data
   expect text "a2ui-preview-picked" == "[approve]"
   expect tree has "a2ui-choice-answered"
-  expect text "a2ui-choice-answered" == "승인했어요"
+  expect text "a2ui-choice-answered" == "실⁠행 · 승⁠인⁠했⁠어⁠요"
   expect tree missing "a2ui-choice-reject"
   expect tree missing "a2ui-choice-approve"
   expect tree missing "a2ui-choice-submit"
@@ -793,7 +793,7 @@ test "v0.9.1 approval-tool: the answer sent is the one approval-tool-answered re
   clock data
   expect text "a2ui-preview-picked" == "[approve]"
   expect tree has "a2ui-choice-answered"
-  expect text "a2ui-choice-answered" == "승인했어요"
+  expect text "a2ui-choice-answered" == "실⁠행 · 승⁠인⁠했⁠어⁠요"
   expect tree missing "a2ui-choice-reject"
   expect tree missing "a2ui-choice-approve"
   expect tree missing "a2ui-choice-submit"
@@ -1012,7 +1012,7 @@ test "1.0 approval-tool-answered finished card in en-US"
   locale "en-US"
   clock data
   expect tree has "a2ui-choice-answered"
-  expect text "a2ui-choice-answered" == "Approved"
+  expect text "a2ui-choice-answered" == "실⁠행 · Approved"
   expect tree missing "a2ui-choice-reject"
   expect tree missing "a2ui-choice-approve"
 
@@ -1041,7 +1041,7 @@ test "v0.9.1 approval-tool-answered finished card in en-US"
   locale "en-US"
   clock data
   expect tree has "a2ui-choice-answered"
-  expect text "a2ui-choice-answered" == "Approved"
+  expect text "a2ui-choice-answered" == "실⁠행 · Approved"
   expect tree missing "a2ui-choice-reject"
   expect tree missing "a2ui-choice-approve"
 

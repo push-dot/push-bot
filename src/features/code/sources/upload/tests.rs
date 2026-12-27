@@ -187,3 +187,51 @@ fn upload_errors_map_to_their_korean_text() {
     assert_eq!(title(&failure(400, None)), "파일을 올리지 못했어요");
     assert_eq!(title(&failure(500, None)), "파일을 올리지 못했어요");
 }
+
+#[test]
+fn a_refused_picture_shows_the_sentence_the_server_sent() {
+    for code in ["PICTURE_HOLDS_NUMBER", "PICTURE_NOT_READABLE", "PICTURE_UPLOADS_OFF"] {
+        let failure = ApiFailure {
+            kind: crate::shared::api::errors::ErrorKind::Invalid,
+            status: 422,
+            code: code.into(),
+            message: "사진에 있는 글자를 확인하지 못했어요.".into(),
+            user_message: None,
+            details: json!({ "field": "file" }).as_object().cloned(),
+        };
+        let upload = Upload::new("app:/tmp/picked/1.png", "a.png", "image/png", 2.0, "B".into());
+        let Next::Done(Reply::Answer(Ok(value))) = upload.failure(&app(), &failure) else {
+            panic!("expected a failure")
+        };
+        let shape = shapes::CodeUpload::from_value(&value).unwrap();
+        assert_eq!(
+            (shape.ok, shape.error_body.as_str()),
+            (false, "사진에 있는 글자를 확인하지 못했어요."),
+            "{code}"
+        );
+    }
+}
+
+fn posted(phone_notice: &str) -> String {
+    let mut app = app();
+    let mut store = store(&[]);
+    let mut upload = Upload::new("app:/tmp/picked/1.txt", "a.txt", "image/jpeg", 2.0, "B".into());
+    upload.at = Step::Posting;
+    upload.notice = phone_notice.into();
+    let body = json!({ "data": { "id": "att-1", "name": "a.png", "kind": "image", "sizeBytes": 2,
+        "originalRemovedReason": "SENSITIVE_NUMBER", "maskedKinds": ["CARD"] } });
+    let exact_runner::Outcome::Response(response) = reply(201, body) else {
+        unreachable!()
+    };
+    let next = upload.step(&mut app, &mut store, 0.0, Got::Api(Ok(response)));
+    let Next::Done(Reply::Answer(Ok(value))) = next else {
+        panic!("expected an upload reply")
+    };
+    shapes::CodeUpload::from_value(&value).unwrap().notice
+}
+
+#[test]
+fn a_picture_the_server_painted_is_announced_once() {
+    assert_eq!(posted(""), "사진에서 카드 번호를 가렸어요.");
+    assert_eq!(posted("이미 알렸어요."), "이미 알렸어요.");
+}

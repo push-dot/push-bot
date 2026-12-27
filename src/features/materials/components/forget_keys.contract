@@ -1,0 +1,12 @@
+use Done from "../../auth/index.contract"
+
+component ForgetKeys
+  props
+    path: string
+  mutation forgotten as shape Done
+  task forgetHeld mount
+    after(1, forget)
+  action forget
+    send forgotten = forgetKeys(path)
+  view
+    column display="none"

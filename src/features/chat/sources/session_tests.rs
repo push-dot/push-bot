@@ -13,7 +13,7 @@ use crate::features::materials::Staged;
 use crate::shapes::{self, ContractValue};
 use crate::shared::testing::reply;
 
-const AT: &str = "2026-11-25T21:00:00Z";
+pub const AT: &str = "2026-11-25T21:00:00Z";
 
 pub fn world(route: impl Fn(&Request) -> Outcome + 'static) -> World {
     let session = json!({ "accessToken": "old", "refreshToken": "r1", "accessExpiresAt": NOW + 600_000.0 }).to_string();
@@ -396,7 +396,7 @@ fn a_send_posts_the_text_with_staged_materials_folds_tokens_and_resumes_after_a_
 }
 
 fn quick(w: &mut World, bot: &str, text: &str, intent: &str, document: &str) -> shapes::ChatView {
-    let body = super::core::outgoing(&mut w.app, bot, text, Some((intent.into(), document.into())));
+    let body = super::core::outgoing(&mut w.app, bot, text, Some((intent.into(), document.into())), w.now);
     w.app.chat().sessions.of(bot).send(body, w.now);
     w.app.chat().sessions.of(bot).view("ko", w.now, "")
 }
@@ -2598,6 +2598,36 @@ fn an_unreadable_upload_gives_the_text_back_and_leaves_no_failed_row() {
 }
 
 #[test]
+fn a_reason_for_an_unreadable_upload_shows_the_servers_sentence_on_the_line() {
+    let mut w = world(|r| {
+        if r.url.contains("/sources") {
+            return reply(
+                422,
+                json!({ "error": { "code": "UNREADABLE_SOURCE", "message": "잠긴 파일이에요.", "details": { "reason": "LOCKED_OR_DAMAGED" } } }),
+            );
+        }
+        empty()
+    });
+    thread(&mut w, "b1", 0.0);
+    stage_file(&mut w, "b1");
+    send(&mut w, "b1", "봐 줘");
+    let id = thread(&mut w, "b1", 1.0);
+    let v = answered(&w, id);
+    assert!(v.rows.iter().any(|r| r.kind == "notice" && r.text == "잠긴 파일이에요."));
+}
+
+#[test]
+fn a_sent_bubble_and_its_stream_body_show_the_number_hidden_from_the_start() {
+    let mut w = world(|_| empty());
+    thread(&mut w, "b1", 0.0);
+    let v = send(&mut w, "b1", "번호 500101-1234567");
+    assert!(v.rows.iter().any(|r| r.kind == "sending" && r.text == "번호 500101-1******"));
+    thread(&mut w, "b1", 1.0);
+    assert!(streams(&w).iter().any(|c| c.body["text"] == "번호 500101-1******"));
+    assert!(!w.calls.iter().any(|c| c.body.to_string().contains("1234567")));
+}
+
+#[test]
 fn a_cancelled_send_keeps_its_known_turns_and_posts_when_the_chat_opens_again() {
     let mut w = world(|_| empty());
     thread(&mut w, "b1", 0.0);
@@ -3418,9 +3448,11 @@ fn stopped_during_the_second_reading(held: &'static str) -> (World, Rc<RefCell<S
     w.stored.remove(BODY);
     log.borrow_mut().held = Some(held);
     resend(&mut w);
+    let during: shapes::ChatView = ask(&mut w, "chatLocal", &[s("b1")]);
+    assert!(during.reading);
     let v: shapes::ChatView = ask(&mut w, "chatStop", &[s("b1")]);
     assert!(v.rows.iter().any(|r| r.kind == "failed" && r.retryable), "{:?}", texts(&v));
-    assert!(!v.running);
+    assert!(!v.running && !v.reading);
     assert!(w.app.chat().sessions.of("b1").sending.is_none());
     (w, log)
 }
@@ -4653,4 +4685,20 @@ fn a_refused_handover_done_goes_out_once_and_the_card_is_not_done() {
         _ => None,
     });
     assert_eq!(card, Some((HandoverStatus::Waiting, false)));
+}
+
+#[test]
+fn a_chat_left_while_its_file_uploads_has_no_accept_limit_when_it_opens_again() {
+    let session = json!({ "accessToken": "old", "refreshToken": "r1", "accessExpiresAt": NOW + 600_000.0 }).to_string();
+    let mut w = World::new(&[("session", session)], |r| (!r.url.contains("/sources")).then(empty));
+    thread(&mut w, "b1", 0.0);
+    stage_file(&mut w, "b1");
+    send(&mut w, "b1", "봐 줘");
+    let first = thread(&mut w, "b1", 1.0);
+    w.abandon(first);
+    let second = thread(&mut w, "b1", 2.0);
+    w.now += 60_000.0;
+    let v: shapes::ChatView = ask(&mut w, "chatReconnectTick", &[s("b1")]);
+    assert!(v.rows.iter().any(|r| r.kind == "sending" && r.text == "봐 줘"), "{:?}", texts(&v));
+    assert!(w.app.chat().sessions.of("b1").failed_sends.is_empty(), "{second}");
 }

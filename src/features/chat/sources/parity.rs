@@ -53,6 +53,8 @@ fn flat(value: Json) -> Json {
         Json::Object(mut fields) => {
             fields.remove("history");
             fields.remove("listed");
+            fields.remove("reading");
+            fields.remove("unread");
             if fields.contains_key("parts") && fields.get("depth") == Some(&json!(0)) {
                 fields.remove("depth");
             }

@@ -65,6 +65,7 @@ component PublishCard
     approve: action
     askDiscard: action
     openDiff: action
+    push: action
   state filesTall = false
   action setFilesTall(v: bool)
     filesTall = v
@@ -79,7 +80,7 @@ component PublishCard
         if publish.summary != ""
           column testId="publish-summary"
             for l, i in publish.summaryLines key=i
-              RichText(line=l, size="c1", weight=400, color="push.t3", linkColor="push.t3", xl=false, opacity=1)
+              RichText(line=l, size="c1", weight=400, color="push.t3", linkColor="push.t3", xl=false, opacity=1, push=push, tab="code")
       column display="flex" flex-direction="column" gap=4
         CappedBody(maxHeight=240, testId="publish-files", onTall=setFilesTall)
           column display="flex" flex-direction="column" gap=4

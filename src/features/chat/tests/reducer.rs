@@ -198,6 +198,31 @@ fn takes_the_run_start_from_the_status_frame_so_a_reopened_chat_shows_the_real_e
 }
 
 #[test]
+fn a_later_status_in_the_same_turn_keeps_the_earlier_start_and_a_new_send_starts_again() {
+    let s = run(
+        &[
+            send(),
+            ev(1.0, json!({ "type": "status", "text": "생각 중", "phase": "thinking", "since": iso(0.0) })),
+            ev(2.0, json!({ "type": "status", "text": "답하는 중", "phase": "working", "since": iso(4_000.0) })),
+        ],
+        empty_chat(),
+    );
+    let Run::Running { started_at, .. } = &s.run else { panic!("running") };
+    assert_eq!(*started_at, t0());
+    let next = reduce(
+        &s,
+        &crate::features::chat::ChatAction::Send {
+            id: "u2".into(),
+            text: "다음".into(),
+            at: t0() + 10_000.0,
+            chips: None,
+        },
+    );
+    let Run::Running { started_at, .. } = &next.run else { panic!("next") };
+    assert_eq!(*started_at, t0() + 10_000.0);
+}
+
+#[test]
 fn appends_streamed_tokens_to_the_last_agent_line_only() {
     let s = run(
         &[

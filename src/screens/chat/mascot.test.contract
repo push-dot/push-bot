@@ -1,0 +1,58 @@
+fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
+answer source codeLimits with {"limits": [], "blocked": null, "purchasedCredits": 0, "retryMs": 0, "otherSideFree": false, "ownLimits": []}
+stored pushPrompted true
+answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [], "careerDrafts": []}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" with 200 {"data": {"aiTransfer": {"version": "2.0", "at": "2026-12-21T00:00:00Z", "aiTransferValid": true}, "updatedAt": null, "terms": {"version": "1.3", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x", "marketing": false, "marketingAt": null}}}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "PRO", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true, "source": null, "sourceBundleId": null}}
+answer source getDetails with []
+answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1" with 200 {"data": {"id": "b1", "kind": "push", "displayName": "Push Bot", "companyName": "", "color": null, "postingId": null, "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": null, "unread": false, "activity": null, "outcome": null, "posting": null, "fit": null}}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [], "page": {"nextCursor": null, "hasMore": false}, "live": null}
+answer source codeFlag with {"known": true, "enabled": true}
+answer source codeConsents with {"off": false}
+answer source meBilling with {"loaded": true, "plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "", "topupText": "", "open": true, "bots": [], "credits": {"priceText": "", "priceUnavailable": false, "buyable": false, "terms": []}}
+answer source codeSessions with {"loaded": true, "error": "", "items": []}
+
+test "a dark device shows the white Push Bot mark in the chat header"
+  prefer prefers-color-scheme dark
+  locale "ko-KR"
+  at "/bots/b1"
+  clock data
+  expect text "chat-title" == "Push Bot"
+  expect sample "chat-title-mark" at 8 8 == "#FFFFFF" within 12
+
+test "a chosen dark theme shows the white mark even on a light device"
+  stored theme "dark"
+  prefer prefers-color-scheme light
+  locale "en-US"
+  at "/bots/b1"
+  clock data
+  expect sample "chat-title-mark" at 8 8 == "#FFFFFF" within 12
+
+test "a chosen light theme keeps the black mark on a dark device"
+  stored theme "light"
+  prefer prefers-color-scheme dark
+  locale "ko-KR"
+  at "/bots/b1"
+  clock data
+  expect sample "chat-title-mark" at 8 8 == "#16191D" within 12
+
+test "a company Bot keeps its colour in the dark look"
+  prefer prefers-color-scheme dark
+  locale "en-US"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1" with 200 {"data": {"id": "b1", "kind": "company", "displayName": "모아페이", "companyName": "", "color": "teal", "postingId": null, "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": null, "unread": false, "activity": null, "outcome": null, "posting": null, "fit": null}}
+  at "/bots/b1"
+  clock data
+  expect sample "chat-title-mark" at 8 8 == "#2BB5A0" within 12
+
+test "the Code plan capsule uses the white mark in the dark look"
+  prefer prefers-color-scheme dark
+  locale "ko-KR"
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "포트폴리오 사이트", "status": "completed"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "포트폴리오 사이트", "status": "completed", "conversationId": "c1", "approvalId": null, "messages": [{"id": "m1", "role": "user", "body": "# 포트폴리오 사이트\n\n## 공고 요건\n- 하나", "createdAt": "2026-12-13T00:00:00Z"}], "events": []}}
+  tap "tab-code"
+  clock data
+  tap "code-session-row-s1"
+  clock data
+  expect tree has "code-plan-m1-icon"
+  expect sample "code-plan-m1-icon" at 5 5 == "#FFFFFF" within 12

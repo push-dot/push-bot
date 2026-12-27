@@ -11,7 +11,7 @@ use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::redact_secrets;
 use crate::shared::infra::language::app_text;
 use crate::shared::utils::constants::DAY_MS;
-use crate::shared::utils::resident_number::mask_resident_numbers;
+use crate::shared::utils::sensitive::mask;
 use crate::shared::utils::time::iso_string;
 use crate::shared::utils::time::Zone;
 
@@ -656,7 +656,7 @@ fn redact_assignments(text: &str) -> String {
 
 fn scrub(text: &str, now: f64) -> String {
     let redacted = redact_assignments(&redact_phones(&redact_uuids(&redact_emails(&redact_secrets(text)))));
-    mask_resident_numbers(&redacted, now).text
+    mask(&redacted, now).text
 }
 
 struct Context {

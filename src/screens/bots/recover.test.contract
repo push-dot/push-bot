@@ -1,0 +1,26 @@
+fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
+answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "", "tenure": "", "tenureYears": "", "intro": "", "skills": [], "skillsText": "", "careers": [], "careerDrafts": []}
+answer source meBilling with {"loaded": true, "plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "topupText": "", "open": true, "bots": [], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
+answer source codeLimits with {"limits": [], "blocked": null, "purchasedCredits": 0, "retryMs": 0, "otherSideFree": false, "ownLimits": []}
+answer source codeFlag with {"known": true, "enabled": true}
+answer source codeSessions with {"loaded": true, "error": "", "items": []}
+
+test "the home reads its list when a failed start then succeeds and then stops"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false, "unconfirmed": true}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" method GET with 500 {}
+  answer source botsHomeKept with {"data": {"loaded": true, "failed": false, "hasPush": false, "push": {"id": "", "name": "", "push": false, "mascot": "idle", "unreadDot": false, "readMascot": "idle", "readA11y": "", "line": "", "time": "", "a11y": "", "muted": false, "revision": 0, "body": "#000000", "foldDark": "#000000", "foldLight": "#000000"}, "companies": [{"id": "b1", "name": "푸시", "push": false, "mascot": "idle", "unreadDot": false, "readMascot": "idle", "readA11y": "푸시", "line": "", "time": "", "a11y": "푸시", "muted": false, "revision": 1, "body": "#000000", "foldDark": "#000000", "foldLight": "#000000"}], "pollMs": 0, "hasLimit": false, "limitTitle": "", "limitBody": "", "limitRows": [], "companyNames": [], "existing": [], "companyCount": "1"}, "agendaData": {"loaded": false, "failed": false, "counts": {"needsMe": 0, "inProgress": 0, "doneToday": 0}, "sections": []}, "notice": {"shown": false, "key": "", "title": ""}, "savedLine": "10월 1일에 저장한 내용"}
+  at "/"
+  clock data
+  clock settle
+  expect text "bots-updated" == "10월 1일에 저장한 내용"
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" method GET times == 2
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" method GET with 200 {"data": []}
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  clock +5
+  clock data
+  clock settle
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" method GET times == 4
+  expect tree missing "bots-updated"
+  clock +8000
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" method GET times == 4
