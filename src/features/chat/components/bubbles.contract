@@ -375,13 +375,14 @@ component CodeSessionCard
     open: action
   view
     row width="100%" justify-content="center" animation=rowMotion(live) testId=`code-session-card-${row.sessionId}-wrap`
-      button press=open(row.sessionId) appearance="none" display="flex" align-items="center" justify-content="center" gap=8 min-height=44 max-width="80%" padding="0 14px" border-radius=999 backgroundMaterial="glass" testId=`code-session-card-${row.sessionId}` aria-label=codeCardLabel(row)
-        image "assets/icons/tabs/code-fill.png" width=20 height=20 object-fit="contain" aria-hidden=true testId="code-session-card-icon"
-        text keepWords(codeCardTitle(row.text)) class=b2 font-weight=600 line-clamp=1 text-align="left" flex-shrink=1 min-width=0 testId=`code-session-card-${row.sessionId}-title`
-        if codeStatusLine(row.codeStatus, row.label) != ""
-          text codeStatusLine(row.codeStatus, row.label) class=c1 flex-shrink=0 white-space="nowrap" testId=`code-session-card-${row.sessionId}-status`
-        else if row.label != ""
-          text row.label class=c1 flex-shrink=0 white-space="nowrap" testId=`code-session-card-${row.sessionId}-hint`
+      row align-items="center" max-width="80%" min-height=44 border-radius=999 backgroundMaterial="glass"
+        button press=open(row.sessionId) appearance="none" display="flex" align-items="center" justify-content="center" gap=8 width="100%" min-height=44 padding="0 14px" testId=`code-session-card-${row.sessionId}` aria-label=codeCardLabel(row)
+          image "assets/icons/tabs/code-fill.png" width=20 height=20 object-fit="contain" aria-hidden=true -exact-tint-color="push.t1" testId="code-session-card-icon"
+          text keepWords(codeCardTitle(row.text)) class=b2 font-weight=600 line-clamp=1 text-align="left" flex-shrink=1 min-width=0 testId=`code-session-card-${row.sessionId}-title`
+          if codeStatusLine(row.codeStatus, row.label) != ""
+            text codeStatusLine(row.codeStatus, row.label) class=c1 flex-shrink=0 white-space="nowrap" testId=`code-session-card-${row.sessionId}-status`
+          else if row.label != ""
+            text row.label class=c1 flex-shrink=0 white-space="nowrap" testId=`code-session-card-${row.sessionId}-hint`
 
 component FileCard
   props

@@ -2343,3 +2343,12 @@ test "an @ with no letters and no materials says there is nothing to mention yet
   tap "composer-mention"
   clock data
   expect text "mention-empty" == "아⁠직 언⁠급⁠할 항⁠목⁠이 없⁠어⁠요"
+
+test "a dark code capsule tints its mark with the text colour"
+  prefer prefers-color-scheme dark
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "코드", "attachments": []}, "answer": null, "events": [{"type": "codeSession", "sessionId": "cs-long", "title": "버그 수정", "status": "active", "createdAt": "2026-12-03T00:00:01Z", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": null}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method GET with 200 {"data": [{"id": "cs-long", "title": "버그 수정", "status": "completed"}]}
+  at "/bots/b1"
+  clock data
+  expect text "code-session-card-cs-long-hint" == "완료"
+  expect sample "code-session-card-icon" at 10 10 == "#F3F4F6" within 12
