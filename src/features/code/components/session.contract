@@ -612,7 +612,7 @@ component CodeSession
           EmptyState(areaId="code-session-empty-area", testId="code-session-empty", title=t("code.session.empty.title"), body=t("code.session.empty.body"), actionLabel="", actionTestId="code-session-empty-action", act=focusComposer)
         else
           scroll background-color="push.bg" flex=1 min-height=0 class=headerEdge testId="code-transcript" scrollFollowEnd=true scroll-restoration="manual" scroll=moved
-            column display="flex" flex-direction="column" gap=8 padding="16px 16px 8px"
+            column display="flex" flex-direction="column" gap=8 padding="16px 16px 0"
               for line in view.lines key=line.id
                 if line.plan
                   PlanCapsule(id=line.id, title=line.planTitle, dark=dark)

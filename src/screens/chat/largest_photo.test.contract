@@ -74,3 +74,23 @@ test "code refused photo retry at the largest text"
   expect layout "code-session-back" height >= 44
   type "composer" "다시"
   expect text "composer" == "다시"
+
+test "a lost code stream leaves a reader who scrolled up where they are"
+  locale "ko-KR"
+  size 320x568
+  prefer root-font-size "53"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "사진", "status": "idle", "model": "anthropic/claude-haiku-5-5", "messages": [{"id": "m1", "role": "user", "body": "첫 번째로 물어본 긴 말이에요. 화면을 넘길 만큼 길어요.", "attachments": []}, {"id": "m2", "role": "assistant", "body": "두 번째로 답한 긴 말이에요. 화면을 넘길 만큼 길어요. 조금 더 길게 적어요.", "attachments": []}], "events": []}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 200
+    event {"type": "error", "error": {"code": "STREAM_LOST", "message": "연결이 끊겼어요.", "userMessage": "연결이 끊겼어요."}, "seq": 1, "at": "2026-12-13T00:00:00Z"} after 2000
+  at "/code/s1"
+  clock data
+  clock settle
+  type "composer" "더 알려 줘"
+  tap "composer-send"
+  clock data
+  tap "code-transcript" drag 0 400
+  clock +2500
+  clock data
+  clock settle
+  expect tree has "code-session-error"
+  expect layout "code-session-error" top >= layout "code-transcript" bottom
