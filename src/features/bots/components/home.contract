@@ -131,6 +131,7 @@ component ChatHome
     open: action
     onSearch: action
     overlay: action
+    offline: bool
   state menuOpen = false
   state deleteOpen = false
   derive covered = menuOpen or deleteOpen
@@ -206,14 +207,27 @@ component ChatHome
     every(3000, reload)
   task debounce key=text
     after(300, commit)
+  state readOnce = false
   action reload
-    if data.loaded
+    if data.loaded and not readOnce
       refresh data
+    readOnce = false
   action retry
     refresh data
   action comeBack
     if not data.loaded and (data.failed or failed(data)) and not pending(data)
       refresh data
+  state wasOffline = false
+  task noteOffline when offline
+    after(1, markOffline)
+  action markOffline
+    wasOffline = true
+  task recover when wasOffline and not offline and not data.loaded and (data.failed or failed(data)) and not pending(data)
+    after(1, readAgain)
+  action readAgain
+    wasOffline = false
+    readOnce = true
+    refresh data
   action moved(x: number, y: number)
     scrolled = y > 0
   action afterChanged

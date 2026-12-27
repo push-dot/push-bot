@@ -46,6 +46,7 @@ component CodeScreens
     reloadCodeSessions: action
     runningHint: bool
     runningKnown: bool
+    offline: bool
   action openKeys
     follow(path("codeKeys"))
   action openModel
@@ -76,4 +77,4 @@ component CodeScreens
       else if route == "codeAttach"
         CodeAttachPicker(sessionId=sessionId, pick=pickFiles, back=back)
       else
-        CodeHome(scope=scope, plan=plan, planWaiting=planWaiting, active=active, open=open, deleteId=deleteId, deleting=deleting, deleteError=deleteError, deleteRound=deleteRound, remove=remove, clearDeleteError=clearDeleteError, codeListReload=codeListReload, deletedIds=deletedIds, seenList=seenList, markSeen=markSeen)
+        CodeHome(scope=scope, plan=plan, planWaiting=planWaiting, active=active, open=open, deleteId=deleteId, deleting=deleting, deleteError=deleteError, deleteRound=deleteRound, remove=remove, clearDeleteError=clearDeleteError, codeListReload=codeListReload, deletedIds=deletedIds, seenList=seenList, markSeen=markSeen, offline=offline)
