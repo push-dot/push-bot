@@ -58,7 +58,7 @@ component LinkAddSheet
           TextDraft(name="link", value=[url, picked], base=["", "job"], take=restore)
           row align-items="center" gap=10 min-height=52 flex-shrink=0 box-sizing="border-box" padding="4px 16px" border-radius=26 backgroundMaterial="glass" box-shadow="push.shadow.glass" testId="link-url-field"
             image "symbol:link" font-size=17 font-weight=600 color=(url != "" ? "push.t1" : "push.t3") aria-hidden=true
-            input value=url input=edit placeholder="https://" aria-label=t("materials.link.urlAria") autofocus=true inputmode="url" flex=1 min-width=0 border="none" background-color="transparent" class=b1 color="push.t1" testId="link-url"
+            input value=url input=edit placeholder="https://" aria-label=t("materials.link.urlAria") autofocus=true inputmode="url" autocapitalize="none" autocorrect="off" spellcheck=false writingsuggestions=false flex=1 min-width=0 border="none" background-color="transparent" class=b1 color="push.t1" testId="link-url"
             if url != ""
               button press=edit("") aria-label=t("materials.link.clearAria") testId="link-clear" width=44 height=44 display="flex" align-items="center" justify-content="center"
                 image "symbol:sf/xmark.circle.fill" font-size=18 color="push.t4" aria-hidden=true

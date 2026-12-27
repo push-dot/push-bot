@@ -469,7 +469,7 @@ component WaitingScreen
           if inviteFailed
             text keepWords(t("auth.waiting.inviteFailed")) overflow-wrap="anywhere" class=c1 color="push.red" role="alert" margin-top=16 testId="invite-failed"
           text keepWords(t("auth.waiting.inviteLabel")) overflow-wrap="anywhere" class=b2 color="push.t2" margin-top=16 testId="waiting-invite-label"
-          input value=inviteText input=editInvite submit=submitInvite placeholder=t("auth.waiting.inviteLabel") aria-label=t("auth.waiting.inviteLabel") autocapitalize="none" autocorrect="off" testId="waiting-invite-input" min-height=52 padding="14px 16px" border-radius=16 border="none" background-color="push.bg2" class=b1 color="push.t1" outline="none" margin-top=8
+          input value=inviteText input=editInvite submit=submitInvite placeholder=t("auth.waiting.inviteLabel") aria-label=t("auth.waiting.inviteLabel") autocapitalize="none" autocorrect="off" spellcheck=false writingsuggestions=false testId="waiting-invite-input" min-height=52 padding="14px 16px" border-radius=16 border="none" background-color="push.bg2" class=b1 color="push.t1" outline="none" margin-top=8
           if inviteError
             text keepWords(t("auth.waiting.inviteInvalid")) overflow-wrap="anywhere" class=c1 color="push.red" role="alert" margin-top=8 testId="waiting-invite-error"
           column margin-top=24 gap=8

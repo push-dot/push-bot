@@ -105,7 +105,7 @@ component MaterialPickSheet
       if pasting
         row align-items="center" gap=10 height=52 box-sizing="border-box" padding="0 16px" border-radius=26 backgroundMaterial="glass" box-shadow="push.shadow.glass" testId="pick-url-field"
           image "symbol:link" font-size=17 font-weight=600 color=(text != "" ? "push.t1" : "push.t3") aria-hidden=true
-          input id="pick-url" value=text input=edit submit=go placeholder="https://" aria-label=t("chat.pick.link") inputmode="url" autocapitalize="none" autocorrect="off" testId="pick-url" flex=1 min-width=0 border="none" background-color="transparent" class=b1 color="push.t1"
+          input id="pick-url" value=text input=edit submit=go placeholder="https://" aria-label=t("chat.pick.link") inputmode="url" autocapitalize="none" autocorrect="off" spellcheck=false writingsuggestions=false testId="pick-url" flex=1 min-width=0 border="none" background-color="transparent" class=b1 color="push.t1"
           if text != ""
             button press=edit("") aria-label=t("chat.pick.clearLink") testId="pick-clear" width=28 height=28 display="flex" align-items="center" justify-content="center"
               image "symbol:sf/xmark.circle.fill" font-size=18 color="push.t4" aria-hidden=true
