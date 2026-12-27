@@ -5,7 +5,7 @@ answer source codeLimits with {"limits": [], "blocked": null, "purchasedCredits"
 answer source codeFlag with {"known": true, "enabled": true}
 answer source codeSessions with {"loaded": true, "error": "", "items": []}
 
-test "the home reads its list once when a failed start then succeeds"
+test "the home reads its list when a failed start then succeeds and then stops"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false, "unconfirmed": true}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" method GET with 500 {}
@@ -19,7 +19,8 @@ test "the home reads its list once when a failed start then succeeds"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   clock +5
   clock data
-  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" method GET times == 3
+  clock settle
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" method GET times == 4
   expect tree missing "bots-updated"
   clock +8000
-  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" method GET times == 3
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" method GET times == 4

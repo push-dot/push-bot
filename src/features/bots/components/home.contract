@@ -207,11 +207,8 @@ component ChatHome
     every(3000, reload)
   task debounce key=text
     after(300, commit)
-  state readOnce = false
   action reload
-    if data.loaded and not readOnce
-      refresh data
-    readOnce = false
+    refresh data
   action retry
     refresh data
   action comeBack
@@ -226,7 +223,6 @@ component ChatHome
     after(1, readAgain)
   action readAgain
     wasOffline = false
-    readOnce = true
     refresh data
   action moved(x: number, y: number)
     scrolled = y > 0
