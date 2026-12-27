@@ -1256,7 +1256,7 @@ test "every 마이 sub screen has a back button that returns to the 마이 tab"
   type "root" "/my/memory"
   clock settle
   clock data
-  expect text "title-my-memories" == "기억"
+  expect text "title-my-memories" == "메모리"
   back
   clock settle
   expect tree has "title-my"
@@ -1621,7 +1621,7 @@ test "the memory screen uses the English catalog on an English device"
   type "root" "/my/memory"
   clock settle
   clock data
-  expect text "title-my-memories" == "Memories"
+  expect text "title-my-memories" == "Memory"
   expect text "memories-empty" == "Nothing remembered yet"
 
 test "the plan page uses the English catalog on an English device"
