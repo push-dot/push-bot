@@ -19,6 +19,7 @@ shape MyProfileList
 component MyProfileHub
   props
     active: bool
+    openDoc: action
   state writeError = ""
   resource settings = meSettings() as shape MySettings else empty() transient
   resource profiles = meProfiles() as shape MyProfileList else empty() transient
@@ -64,7 +65,7 @@ component MyProfileHub
         else
           column display="flex" flex-direction="column" gap=12 testId="profile-cards"
             for card in profiles.items key=card.id
-              ProfileCard(name=card.name, initial=card.initial, role=card.role, detail=card.detail, href=(card.kind == "base" ? path("profileSection", "view") : path("docView", "document", card.id)), testId=(card.kind == "base" ? "my-profile" : `profile-card-${card.id}`), nameId=(card.kind == "base" ? "profile-list-name" : `profile-card-${card.id}-name`), roleId=(card.kind == "base" ? "profile-list-sub" : `profile-card-${card.id}-role`))
+              ProfileCard(name=card.name, initial=card.initial, role=card.role, detail=card.detail, href=(card.kind == "base" ? path("profileSection", "view") : path("docView", "document", card.id)), pushed=(card.kind != "base"), open=openDoc, testId=(card.kind == "base" ? "my-profile" : `profile-card-${card.id}`), nameId=(card.kind == "base" ? "profile-list-name" : `profile-card-${card.id}-name`), roleId=(card.kind == "base" ? "profile-list-sub" : `profile-card-${card.id}-role`))
         column margin-top=14 display="flex" flex-direction="column"
           MyGroup()
             MySwitch(label=t("profile.public"), sub="", learn="", href="", on=settings.profilePublic, first=true, testId="my-profile-public", toggle=togglePublic, learnAction=reload, loaded=settings.loaded)

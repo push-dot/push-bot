@@ -674,6 +674,21 @@ test "profile hub: each profile is its own card and the base card opens that pro
   expect text "profile-name" == "김푸시"
   expect text "title-my-profile" == "기본 프로필"
 
+test "a profile document opened from the hub returns to the hub"
+  locale "ko-KR"
+  answer source meProfiles with {"items": [{"id": "base", "name": "김푸시", "initial": "김", "role": "백엔드 개발자", "detail": "3년차", "kind": "base"}, {"id": "doc-resume", "name": "이력서 v3", "initial": "이", "role": "토스 · 서버 개발자", "detail": "", "kind": "document"}]}
+  tap "tab-my"
+  clock data
+  tap "my-profile-home"
+  clock settle
+  tap "profile-card-doc-resume"
+  clock settle
+  expect tree has "doc-viewer"
+  expect state nav.tab == "my"
+  back
+  expect state nav.tab == "my"
+  expect text "title-my-profile-home" == "내 프로필"
+
 test "profile: sections open from the profile and a career is edited and saved"
   locale "ko-KR"
   tap "tab-my"

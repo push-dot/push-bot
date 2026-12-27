@@ -28,3 +28,20 @@ test "a code card opened from the chat returns to that chat"
   expect tree has "code-session-card-cs-ready"
   expect tree has "composer"
   expect layout "tabs" width == 0
+
+test "a source opened from the chat returns to that chat"
+  locale "ko-KR"
+  answer source meBilling with {"loaded": true, "plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "topupText": "", "open": true, "bots": [], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "토스 공고 비교해 줘", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "비교했어요.", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": {"messageId": "a1", "text": "비교", "sources": [{"kind": "file", "id": "f1", "title": "이력서.pdf"}]}}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
+  at "/bots/b1"
+  clock data
+  expect state nav.tab == "bots"
+  expect tree has "source-file-f1"
+  tap "source-file-f1"
+  clock settle
+  expect state nav.tab == "bots"
+  expect tree has "material-sheet"
+  back
+  expect state nav.tab == "bots"
+  expect tree has "source-file-f1"
+  expect tree has "composer"

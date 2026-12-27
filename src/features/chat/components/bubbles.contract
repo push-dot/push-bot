@@ -24,6 +24,8 @@ fn unreadText(code: string): string = code == "CONSENT_REQUIRED" ? t("chat.unrea
 
 fn markFill(mark: number): string = mark == 2 ? "push.t1" : mark == 1 ? "push.fill2" : "transparent"
 
+fn otherTab(url: string, tab: string): bool = not url.startsWith("/") ? false : tab == "bots" ? (url.startsWith("/materials") or url.startsWith("/docs/") or url.startsWith("/my") or url.startsWith("/code") or url.startsWith("/invite") or url.startsWith("/unavailable") or url.startsWith("/notification") or url.startsWith("/crash-report/code") or url.startsWith("/crash-report/materials") or url.startsWith("/crash-report/my")) : tab == "code" ? (url == "/" or url.startsWith("/?") or url.startsWith("/materials") or url.startsWith("/docs/") or url.startsWith("/my") or url.startsWith("/agenda") or url.startsWith("/new-bot") or url.startsWith("/bots") or url.startsWith("/companies") or url.startsWith("/invite") or url.startsWith("/unavailable") or url.startsWith("/notification") or url.startsWith("/crash-report/bots") or url.startsWith("/crash-report/materials") or url.startsWith("/crash-report/my")) : tab == "materials" ? (url == "/" or url.startsWith("/?") or url.startsWith("/my") or url.startsWith("/code") or url.startsWith("/agenda") or url.startsWith("/new-bot") or url.startsWith("/bots") or url.startsWith("/companies") or url.startsWith("/invite") or url.startsWith("/unavailable") or url.startsWith("/notification") or url.startsWith("/crash-report/bots") or url.startsWith("/crash-report/code") or url.startsWith("/crash-report/my")) : (url == "/" or url.startsWith("/?") or url.startsWith("/materials") or url.startsWith("/docs/") or url.startsWith("/code") or url.startsWith("/agenda") or url.startsWith("/new-bot") or url.startsWith("/bots") or url.startsWith("/companies") or url.startsWith("/invite") or url.startsWith("/unavailable") or url.startsWith("/notification") or url.startsWith("/crash-report/bots") or url.startsWith("/crash-report/code") or url.startsWith("/crash-report/materials"))
+
 fn richSize(size: string, xl: bool): string = size == "notice" ? "min(1rem, 28px)" : size == "user" ? (xl ? "1.3125rem" : "1rem") : size == "b1" ? (xl ? "1.3125rem" : "1rem") : size == "b2" ? "0.9375rem" : size == "h3" ? "1.0625rem" : size == "cell" ? "0.875rem" : size == "c1" ? "0.8125rem" : "1rem"
 fn richLine(size: string, xl: bool): string = size == "notice" ? "min(1.5rem, 42px)" : size == "user" ? (xl ? "1.875rem" : "1.4375rem") : size == "b1" ? (xl ? "1.9375rem" : "1.5rem") : size == "b2" ? "1.375rem" : size == "h3" ? "1.5rem" : size == "cell" ? "1.25rem" : size == "c1" ? "1.125rem" : "1.5rem"
 fn richTrack(size: string, xl: bool): number = size == "h3" ? -0.34 : (xl and (size == "user" or size == "b1") ? -0.315 : -0.32)
@@ -37,12 +39,16 @@ component RichText
     linkColor: string
     xl: bool
     opacity: number
+    push: action
+    tab: string
   view
     text font-size=richSize(size, xl) line-height=richLine(size, xl) letter-spacing=richTrack(size, xl) font-weight=weight color=color opacity=opacity white-space="pre-wrap" overflow-wrap="break-word"
       // exact-accept lower-key-position
       for p, i in line.parts key=i
         if p.code
           text p.text font-family="ui-monospace, monospace" color=(p.mark == 2 ? "push.bg" : color) background-color=markFill(p.mark) border-radius=4
+        else if p.route != "" and otherTab(p.route, tab)
+          text p.text href=p.route press=push(p.route) color=(p.mark == 2 ? "push.bg" : linkColor) text-decoration-line="underline" background-color=markFill(p.mark) border-radius=4 testId=`bot-link-${p.route}`
         else if p.route != ""
           text p.text href=p.route color=(p.mark == 2 ? "push.bg" : linkColor) text-decoration-line="underline" background-color=markFill(p.mark) border-radius=4 testId=`bot-link-${p.route}`
         else if p.italic
@@ -60,6 +66,8 @@ component RichLines
     color: string
     linkColor: string
     xl: bool
+    push: action
+    tab: string
   view
     text font-size=richSize(size, xl) line-height=richLine(size, xl) letter-spacing=richTrack(size, xl) font-weight=weight color=color white-space="pre-wrap" overflow-wrap="break-word"
       // exact-accept lower-key-position
@@ -70,6 +78,8 @@ component RichLines
         for p, j in l.parts key=j
           if p.code
             text p.text font-family="ui-monospace, monospace" color=(p.mark == 2 ? "push.bg" : color) background-color=markFill(p.mark) border-radius=4
+          else if p.route != "" and otherTab(p.route, tab)
+            text p.text href=p.route press=push(p.route) color=(p.mark == 2 ? "push.bg" : linkColor) text-decoration-line="underline" background-color=markFill(p.mark) border-radius=4 testId=`bot-link-${p.route}`
           else if p.route != ""
             text p.text href=p.route color=(p.mark == 2 ? "push.bg" : linkColor) text-decoration-line="underline" background-color=markFill(p.mark) border-radius=4 testId=`bot-link-${p.route}`
           else if p.italic
@@ -89,6 +99,8 @@ component MdTable
     muted: string
     linkColor: string
     mutedOpacity: number
+    push: action
+    tab: string
   view
     scroll overflow-x="auto" overflow-y="hidden" margin="2px 0" testId="md-table"
       table border-spacing=0 width="100%"
@@ -105,7 +117,7 @@ component MdTable
               // exact-accept lower-key-position
               for c, ci in r.cells key=ci
                 td width=widthAt(block.widths, ci) padding=(ci == r.cells.length - 1 ? "6px 0" : "6px 14px 6px 0") border-bottom=(ri == block.rows.length - 1 ? "0px solid push.line" : "1px solid push.line")
-                  RichText(line=c, size="cell", weight=400, color=color, linkColor=linkColor, xl=xl, opacity=1)
+                  RichText(line=c, size="cell", weight=400, color=color, linkColor=linkColor, xl=xl, opacity=1, push=push, tab=tab)
 
 component BotBlockView
   props
@@ -115,29 +127,37 @@ component BotBlockView
     muted: string
     linkColor: string
     mutedOpacity: number
+    push: action
+    tab: string
   view
     if block.kind == "heading"
       column margin-top=(block.level == 1 ? 0 : 4)
         // exact-accept lower-key-position
         for l, i in block.lines key=i
-          RichText(line=l, size=(block.level == 1 ? "h3" : "b2"), weight=(block.level == 1 ? 700 : 600), color=color, linkColor=linkColor, xl=xl, opacity=1)
+          RichText(line=l, size=(block.level == 1 ? "h3" : "b2"), weight=(block.level == 1 ? 700 : 600), color=color, linkColor=linkColor, xl=xl, opacity=1, push=push, tab=tab)
     else if block.kind == "table"
-      MdTable(block=block, xl=xl, color=color, muted=muted, linkColor=linkColor, mutedOpacity=mutedOpacity)
+      MdTable(block=block, xl=xl, color=color, muted=muted, linkColor=linkColor, mutedOpacity=mutedOpacity, push=push, tab=tab)
     else if block.kind == "sub"
       // exact-accept lower-key-position
       for l, i in block.lines key=i
-        if block.route != ""
+        if block.route != "" and otherTab(block.route, tab)
+          link appearance="none" href=block.route press=push(block.route) color=muted opacity=mutedOpacity
+            RichText(line=l, size="cell", weight=400, color=muted, linkColor=linkColor, xl=xl, opacity=mutedOpacity, push=push, tab=tab)
+        else if block.route != ""
           link appearance="none" href=block.route color=muted opacity=mutedOpacity
-            RichText(line=l, size="cell", weight=400, color=muted, linkColor=linkColor, xl=xl, opacity=mutedOpacity)
+            RichText(line=l, size="cell", weight=400, color=muted, linkColor=linkColor, xl=xl, opacity=mutedOpacity, push=push, tab=tab)
         else
-          RichText(line=l, size="cell", weight=400, color=muted, linkColor=linkColor, xl=xl, opacity=mutedOpacity)
+          RichText(line=l, size="cell", weight=400, color=muted, linkColor=linkColor, xl=xl, opacity=mutedOpacity, push=push, tab=tab)
     else if block.kind == "link"
       text font-size="0.875rem" line-height="1.25rem" color=muted opacity=mutedOpacity
         // exact-accept lower-key-position
         for l, li in block.lines key=li
           // exact-accept lower-key-position
           for p, i in l.parts key=i
-            text p.text href=(li == 0 ? block.route : "") color=(li == 0 ? linkColor : muted) text-decoration-line=(li == 0 ? "underline" : "none") testId=(li == 0 ? "bot-doc-link" : "bot-doc-link-tail")
+            if li == 0 and otherTab(block.route, tab)
+              text p.text href=block.route press=push(block.route) color=linkColor text-decoration-line="underline" testId="bot-doc-link"
+            else
+              text p.text href=(li == 0 ? block.route : "") color=(li == 0 ? linkColor : muted) text-decoration-line=(li == 0 ? "underline" : "none") testId=(li == 0 ? "bot-doc-link" : "bot-doc-link-tail")
     else if block.kind == "code"
       scroll overflow-x="auto" overflow-y="hidden" max-width="100%" margin="2px 0" testId="md-code"
         text class=mono color=color white-space="pre"
@@ -149,7 +169,7 @@ component BotBlockView
             for p, j in l.parts key=j
               text p.text
     else if block.kind == "paragraph"
-      RichLines(lines=block.lines, size="b1", weight=400, color=color, linkColor=linkColor, xl=xl)
+      RichLines(lines=block.lines, size="b1", weight=400, color=color, linkColor=linkColor, xl=xl, push=push, tab=tab)
     else if block.kind == "ordered"
       column gap=2 margin-top=2
         // exact-accept lower-key-position
@@ -157,7 +177,7 @@ component BotBlockView
           row align-items="flex-start" gap=4 padding-left=(l.depth * 16)
             text `${(block.level > 0 ? block.level : 1) + i}.` class=b1 color=color min-width=24 flex-shrink=0 white-space="nowrap" padding-right=6 box-sizing="border-box" testId=`ordered-${block.level}-${i}`
             column flex=1 min-width=0 testId=`ordered-text-${block.level}-${i}`
-              RichText(line=l, size="b1", weight=400, color=color, linkColor=linkColor, xl=xl, opacity=1)
+              RichText(line=l, size="b1", weight=400, color=color, linkColor=linkColor, xl=xl, opacity=1, push=push, tab=tab)
     else
       column gap=4 margin-top=4
         // exact-accept lower-key-position
@@ -166,7 +186,7 @@ component BotBlockView
             column height=richLine("b1", xl) justify-content="center" flex-shrink=0
               column width=6 height=6 border-radius=3 background-color=color testId=`bot-dot-${l.depth}-${i}`
             column flex=1 min-width=0 testId=`bot-item-text-${l.depth}-${i}`
-              RichText(line=l, size="b1", weight=400, color=color, linkColor=linkColor, xl=xl, opacity=1)
+              RichText(line=l, size="b1", weight=400, color=color, linkColor=linkColor, xl=xl, opacity=1, push=push, tab=tab)
 
 component UserBubbleBody
   props
@@ -175,10 +195,12 @@ component UserBubbleBody
     ink: string
     chipInk: string
     openNotice: action
+    push: action
+    tab: string
   view
     column
       column testId=`user-text-${row.id}`
-        RichText(line=row.marked, size="user", weight=400, color=ink, linkColor=ink, xl=xl, opacity=1)
+        RichText(line=row.marked, size="user", weight=400, color=ink, linkColor=ink, xl=xl, opacity=1, push=push, tab=tab)
       if row.files.length > 0
         for f, i in row.files key=f.id
           column margin-top=8 padding="8px 10px" border-radius=12 background-color="push.bubbleChipFill" testId=`user-file-${row.id}-${i}`
@@ -205,14 +227,16 @@ component UserBubble
     ink: string
     chipInk: string
     openNotice: action
+    push: action
+    tab: string
   view
     row justify-content="flex-end" testId=`row-${row.id}`
       if row.files.length > 0
         column max-width=(xl ? "100%" : "calc(82% + 30px)") padding="11px 15px" box-sizing="border-box" class=radiusLg background-color=bubble animation=bubbleMotion(live) transform-origin="right bottom" testId=`user-${row.id}`
-          UserBubbleBody(row=row, xl=xl, ink=ink, chipInk=chipInk, openNotice=openNotice)
+          UserBubbleBody(row=row, xl=xl, ink=ink, chipInk=chipInk, openNotice=openNotice, push=push, tab=tab)
       else
         column max-width=(xl ? "100%" : "calc(82% + 30px)") padding="11px 15px" box-sizing="border-box" class=radiusLg background-color=bubble animation=bubbleMotion(live) transform-origin="right bottom" aria-label=(row.label == "" ? row.text : `${row.text} ${row.label}`) testId=`user-${row.id}`
-          UserBubbleBody(row=row, xl=xl, ink=ink, chipInk=chipInk, openNotice=openNotice)
+          UserBubbleBody(row=row, xl=xl, ink=ink, chipInk=chipInk, openNotice=openNotice, push=push, tab=tab)
 
 component SendingUserBubble
   props
@@ -223,10 +247,12 @@ component SendingUserBubble
     ink: string
     chipInk: string
     openNotice: action
+    push: action
+    tab: string
   view
     column align-items="flex-end"
       column opacity=0.55
-        UserBubble(row=row, live=live, xl=xl, bubble=bubble, ink=ink, chipInk=chipInk, openNotice=openNotice)
+        UserBubble(row=row, live=live, xl=xl, bubble=bubble, ink=ink, chipInk=chipInk, openNotice=openNotice, push=push, tab=tab)
       text t("chat.bubble.sending") class=c1 color="push.t3" margin-top=6 testId=`user-sending-${row.id}`
 
 component FailedUserBubble
@@ -239,9 +265,11 @@ component FailedUserBubble
     chipInk: string
     retry: action
     openNotice: action
+    push: action
+    tab: string
   view
     column align-items="flex-end"
-      UserBubble(row=row, live=live, xl=xl, bubble=bubble, ink=ink, chipInk=chipInk, openNotice=openNotice)
+      UserBubble(row=row, live=live, xl=xl, bubble=bubble, ink=ink, chipInk=chipInk, openNotice=openNotice, push=push, tab=tab)
       row align-items="center" gap=8 margin-top=6
         text keepWords(t("chat.bubble.sendFailed")) overflow-wrap="break-word" class=c1 color="push.t2" testId=`user-failed-${row.id}`
         if row.retryable
@@ -258,6 +286,8 @@ component BotBubble
     undoBusy: bool
     undo: action
     aimReport: action
+    push: action
+    tab: string
   view
     row justify-content="flex-start" testId=`row-${row.id}`
       column max-width=(xl ? "100%" : "88%") align-items="flex-start" gap=4
@@ -265,7 +295,7 @@ component BotBubble
           column max-width="100%" gap=6 padding="11px 15px" box-sizing="border-box" class=radiusLg background-color="push.fill" color=ink animation=bubbleMotion(live) transform-origin="right bottom" aria-label=(pi == 0 ? row.label : "") testId=(pi == 0 ? `bot-${row.id}` : `bot-${row.id}-${pi + 1}`) pointerdown=aimReport(row.messageId) contextmenu=aimReport(row.messageId) contextPopover="bot-report-menu" menuOrder="fixed"
             // exact-accept lower-key-position
             for b, i in p key=i
-              BotBlockView(block=b, xl=xl, color=ink, muted=ink, linkColor=ink, mutedOpacity=0.6)
+              BotBlockView(block=b, xl=xl, color=ink, muted=ink, linkColor=ink, mutedOpacity=0.6, push=push, tab=tab)
             if pi == botParts(row).length - 1
               if row.undo != ""
                 ProfileUndo(changeId=row.undo, state=changeState, busy=undoBusy, undo=undo, ink=ink)
@@ -273,7 +303,7 @@ component BotBubble
                 row flex-wrap="wrap" column-gap=10 row-gap=6 testId=`sources-${row.id}`
                   text t("chat.bubble.sources") font-size="0.875rem" line-height="1.25rem" color=ink opacity=0.6
                   for s in row.sources key=s.key
-                    link appearance="none" href=s.path font-size="0.875rem" line-height="1.25rem" color=ink text-decoration-line="underline" testId=`source-${s.key}`
+                    link appearance="none" href=s.path press=push(s.path) font-size="0.875rem" line-height="1.25rem" color=ink text-decoration-line="underline" testId=`source-${s.key}`
                       text s.title
 
 component NoticeBubble
@@ -284,6 +314,8 @@ component NoticeBubble
     ink: string
     retry: action
     retryBusy: bool
+    push: action
+    tab: string
   view
     row justify-content="flex-start" testId=`row-${row.id}`
       column max-width=(xl ? "100%" : "88%") padding="11px 15px" box-sizing="border-box" class=radiusLg background-color="push.fill" color=ink animation=bubbleMotion(live) transform-origin="right bottom" testId=`notice-${row.id}`
@@ -292,13 +324,13 @@ component NoticeBubble
             if row.errorCode == "NEEDS_PERSON" and row.text == ""
               text keepWords(t("error.needsPerson")) overflow-wrap="anywhere" class=b1 color=ink testId=`notice-text-${row.id}`
             else if row.text != ""
-              RichText(line=row.marked, size=(xl ? "notice" : "b1"), weight=400, color=ink, linkColor=ink, xl=xl, opacity=1)
+              RichText(line=row.marked, size=(xl ? "notice" : "b1"), weight=400, color=ink, linkColor=ink, xl=xl, opacity=1, push=push, tab=tab)
           button press=retry(row.retryTurn) disabled=retryBusy min-height=(row.text == "" ? 44 : 32) padding="0 10px" border-radius=16 background-color="push.bg" margin-top=(row.text == "" ? 0 : 8) testId="answer-retry"
             text t("chat.bubble.resend") class=c1 font-weight=600 color="push.t1"
         else if row.errorCode == "NEEDS_PERSON" and row.text == ""
           text keepWords(t("error.needsPerson")) overflow-wrap="anywhere" class=b1 color=ink testId=`notice-text-${row.id}`
         else
-          RichText(line=row.marked, size=(xl ? "notice" : "b1"), weight=400, color=ink, linkColor=ink, xl=xl, opacity=1)
+          RichText(line=row.marked, size=(xl ? "notice" : "b1"), weight=400, color=ink, linkColor=ink, xl=xl, opacity=1, push=push, tab=tab)
 
 component ToolActivityBubble
   props
@@ -327,11 +359,13 @@ component ReadOffBubble
     ink: string
     attach: action
     open: action
+    push: action
+    tab: string
   view
     row justify-content="flex-start" testId=`row-${row.id}`
       column max-width=(xl ? "100%" : "88%") padding="11px 15px" box-sizing="border-box" class=radiusLg background-color="push.fill" color=ink animation=bubbleMotion(live) transform-origin="right bottom" testId=`read-off-${row.id}`
         column testId=`read-off-text-${row.id}`
-          RichText(line=row.marked, size="b1", weight=400, color=ink, linkColor=ink, xl=xl, opacity=1)
+          RichText(line=row.marked, size="b1", weight=400, color=ink, linkColor=ink, xl=xl, opacity=1, push=push, tab=tab)
         row gap=8 margin-top=12
           button press=attach min-height=40 padding="0 14px" background-color="push.bg" class=radiusButtonSmIos testId=`read-off-attach-${row.id}`
             text t("chat.bubble.attachDoc") class=c1 font-size="0.875rem" font-weight=700 color=ink

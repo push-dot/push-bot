@@ -98,7 +98,7 @@ component MyScreens
       else if route == "theme"
         MyThemeScreen(theme=theme, pickTheme=pickTheme)
       else if route == "profileSection" and section == "home"
-        MyProfileHub(active=active)
+        MyProfileHub(active=active, openDoc=openPlugins)
       else if route == "profileSection" and section == "view"
         MyProfileScreen(back=back)
       else if route == "profileSection"

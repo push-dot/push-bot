@@ -19,7 +19,6 @@ use PlanCapsule from "./plan_capsule.contract"
 use CodeLimits from "../../../shared/components/code_limits.contract"
 use Toast from "../../../shared/components/toast.contract"
 use LegalLinks, legalUrl from "../../terms/index.contract"
-
 shape SessionPage
   visibilityState: string
 
@@ -115,6 +114,7 @@ component CodeSession
     swap: action
     backToList: action
     open: action
+    push: action
     openPlan: action
     openModel: action
     openAttach: action
@@ -622,7 +622,7 @@ component CodeSession
                       column max-width="85%" box-sizing="border-box" padding="10px 14px" class=radiusLg background-color="push.bubbleFill" color=view.userInk testId=`code-line-${line.id}`
                         // exact-accept lower-key-position
                         for b, i in line.blocks key=i
-                          BotBlockView(block=b, xl=false, color=view.userInk, muted=view.userInk, linkColor=view.userInk, mutedOpacity=1)
+                          BotBlockView(block=b, xl=false, color=view.userInk, muted=view.userInk, linkColor=view.userInk, mutedOpacity=1, push=push, tab="code")
                         if line.attachments.length > 0
                           column gap=4 padding-top=6
                             for a in line.attachments key=a.id
@@ -637,7 +637,7 @@ component CodeSession
                           column max-width="100%" box-sizing="border-box" padding="10px 14px" class=radiusLg background-color="push.fill" color=view.botInk testId=(pi == 0 ? `code-line-${line.id}` : `code-line-${line.id}-${pi + 1}`)
                             // exact-accept lower-key-position
                             for b, i in p key=i
-                              BotBlockView(block=b, xl=false, color=view.botInk, muted=view.botInk, linkColor=view.botInk, mutedOpacity=0.6)
+                              BotBlockView(block=b, xl=false, color=view.botInk, muted=view.botInk, linkColor=view.botInk, mutedOpacity=0.6, push=push, tab="code")
                             if pi == codeParts(line).length - 1 and line.attachments.length > 0
                               column gap=4 padding-top=6
                                 for a in line.attachments key=a.id
@@ -653,9 +653,9 @@ component CodeSession
                       column max-width="100%" box-sizing="border-box" padding="10px 14px" class=radiusLg background-color="push.fill" color=view.botInk testId=(pi == 0 ? "code-live" : `code-live-${pi + 1}`)
                         // exact-accept lower-key-position
                         for b, i in p key=i
-                          BotBlockView(block=b, xl=false, color=view.botInk, muted=view.botInk, linkColor=view.botInk, mutedOpacity=0.6)
+                          BotBlockView(block=b, xl=false, color=view.botInk, muted=view.botInk, linkColor=view.botInk, mutedOpacity=0.6, push=push, tab="code")
               if view.hasPublish
-                PublishCard(ownKey=costRead.usedOwnKey, publish=view.publish, publishError=view.publishError, busy=pending(approved) or pending(discarded), approve=approve, askDiscard=askDiscard, openDiff=openDiff)
+                PublishCard(ownKey=costRead.usedOwnKey, publish=view.publish, publishError=view.publishError, busy=pending(approved) or pending(discarded), approve=approve, askDiscard=askDiscard, openDiff=openDiff, push=push)
               for action in view.actions key=action.id
                 ActionCard(action=action, busy=pending(actionApproved) or pending(actionDiscarded), approve=approveAction, discard=discardAction)
               if pending(stopped) or view.stopping

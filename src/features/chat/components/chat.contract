@@ -20,12 +20,10 @@ use ToolActionCard, HandoverCard from "./tool_action.contract"
 use EvidenceCard from "./evidence_card.contract"
 use ReadMark from "./read_mark.contract"
 use authenticate, LocalAuthentication from "@exact/local-auth"
-
 shape ChatMotion
   prefersReducedMotion: bool
   accessibilityTextSize: bool
   keyboardHeight: number
-
 shape ChatPage
   visibilityState: string
 
@@ -117,16 +115,17 @@ component ChatRowView
     botInk: string
     chipInk: string
     openNotice: action
+    push: action
   state fresh = live
   view
     if r.kind == "user"
-      UserBubble(row=r, live=fresh, xl=xl, bubble=userBubble, ink=userInk, chipInk=chipInk, openNotice=openNotice)
+      UserBubble(row=r, live=fresh, xl=xl, bubble=userBubble, ink=userInk, chipInk=chipInk, openNotice=openNotice, push=push, tab="bots")
     else if r.kind == "sending"
-      SendingUserBubble(row=r, live=fresh, xl=xl, bubble=userBubble, ink=userInk, chipInk=chipInk, openNotice=openNotice)
+      SendingUserBubble(row=r, live=fresh, xl=xl, bubble=userBubble, ink=userInk, chipInk=chipInk, openNotice=openNotice, push=push, tab="bots")
     else if r.kind == "failed"
-      FailedUserBubble(row=r, live=fresh, xl=xl, bubble=userBubble, ink=userInk, chipInk=chipInk, retry=retry, openNotice=openNotice)
+      FailedUserBubble(row=r, live=fresh, xl=xl, bubble=userBubble, ink=userInk, chipInk=chipInk, retry=retry, openNotice=openNotice, push=push, tab="bots")
     else if r.kind == "bot"
-      BotBubble(row=r, live=fresh, xl=xl, ink=botInk, changeState=changeState, undoBusy=undoBusy, undo=undo, aimReport=aimReport)
+      BotBubble(row=r, live=fresh, xl=xl, ink=botInk, changeState=changeState, undoBusy=undoBusy, undo=undo, aimReport=aimReport, push=push, tab="bots")
     else if r.kind == "surface"
       SurfaceRow(row=r, live=fresh, answered=answered, edit=edit, local=local)
     else if r.kind == "toolAction"
@@ -162,9 +161,9 @@ component ChatRowView
     else if r.kind == "queued"
       QueuedBubble(row=r, live=fresh, ink=botInk)
     else if r.kind == "readOff"
-      ReadOffBubble(row=r, live=fresh, xl=xl, ink=botInk, attach=attach, open=open)
+      ReadOffBubble(row=r, live=fresh, xl=xl, ink=botInk, attach=attach, open=open, push=push, tab="bots")
     else
-      NoticeBubble(row=r, live=fresh, xl=xl, ink=botInk, retry=retryAnswer, retryBusy=retryBusy)
+      NoticeBubble(row=r, live=fresh, xl=xl, ink=botInk, retry=retryAnswer, retryBusy=retryBusy, push=push, tab="bots")
 
 component ChatScreen
   props
@@ -196,6 +195,7 @@ component ChatScreen
     quickSendGo: number
     quickSendBot: string
     consumeQuickSend: action
+    push: action
   state step = 0
   state epoch = 0
   state consentEpoch = 0
@@ -898,7 +898,7 @@ component ChatScreen
           list id="transcript" appearance="none" virtualized=true scroll-start="end" scrollFollowEnd=true flex=1 min-height=0 keyboardDismissMode="interactive" press=dismissKeyboard reachstart=loadOlder scroll=moved padding-top=clearance padding-right=20 padding-bottom=transcriptPad scroll-padding-bottom=transcriptPad padding-left=20 testId="transcript"
             for r in rows key=r.id
               column margin-bottom=14 testId=`row-wrap-${r.id}`
-                ChatRowView(r=r, xl=wide, answered=answerCard, toolAnswer=answerTool, handover=finishHandover, handoverBusy=pending(handoverSent), evidenceAnswer=answerEvidence, edit=editCard, local=onCardEffect, save=shareArtifact, saving=pending(saved), changeState=changeStateOf(changes, r.undo), undoBusy=pending(undone), undo=undoChange, attach=attach, open=open, openCode=openCodeCard, openVault=openVault, vaultCancel=vaultCancel, vaultApprove=vaultApprove, vaultDeny=vaultDeny, vaultBusy=(pending(vaulted) or pending(vaultChecked)), retry=retrySend, retryAnswer=retryAnswer, retryBusy=(pending(retriedAnswer) or pending(retried)), aimReport=aimReport, live=(r.live and not played.includes(r.id) and not motion.prefersReducedMotion), userBubble=userBubble, userInk=userInk, botInk=botInk, chipInk=chipInk, openNotice=openUnreadNotice)
+                ChatRowView(r=r, xl=wide, answered=answerCard, toolAnswer=answerTool, handover=finishHandover, handoverBusy=pending(handoverSent), evidenceAnswer=answerEvidence, edit=editCard, local=onCardEffect, save=shareArtifact, saving=pending(saved), changeState=changeStateOf(changes, r.undo), undoBusy=pending(undone), undo=undoChange, attach=attach, open=open, openCode=openCodeCard, openVault=openVault, vaultCancel=vaultCancel, vaultApprove=vaultApprove, vaultDeny=vaultDeny, vaultBusy=(pending(vaulted) or pending(vaultChecked)), retry=retrySend, retryAnswer=retryAnswer, retryBusy=(pending(retriedAnswer) or pending(retried)), aimReport=aimReport, live=(r.live and not played.includes(r.id) and not motion.prefersReducedMotion), userBubble=userBubble, userInk=userInk, botInk=botInk, chipInk=chipInk, openNotice=openUnreadNotice, push=push)
             column id="transcript-end" height=0
           if unseen > 0
             row position="absolute" left=0 right=0 bottom=12 justify-content="center" pointer-events="none" z-index=4 animation=(motion.prefersReducedMotion ? "none" : "pillIn 200ms cubic-bezier(0.23, 1, 0.32, 1) both") -exact-exit-animation=(motion.prefersReducedMotion ? "none" : "pillOut 140ms cubic-bezier(0.23, 1, 0.32, 1) both")

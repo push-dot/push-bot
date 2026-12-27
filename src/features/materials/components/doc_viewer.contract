@@ -97,7 +97,6 @@ shape DocShareRevoke
   ok: bool
   error: string
   revoked: bool
-
 shape Media
   prefersReducedMotion: bool
 
@@ -107,7 +106,6 @@ keyframes toastIn
 keyframes toastOut
   from opacity=1 translate="0px 0px"
   to opacity=0 translate="0px -24px"
-
 component ProfileSection
   props
     title: string
@@ -136,6 +134,7 @@ component DocMarked
     value: string
     marks: DocMark[]
     testId: string
+    push: action
   derive found = marks.filter(m => m.value == value)
   view
     if found.length == 0
@@ -149,16 +148,16 @@ component DocMarked
               if b.kind == "paragraph"
                 // exact-accept lower-key-position
                 for l, i in b.lines key=i
-                  RichText(line=l, size="b2", weight=400, color="push.t2", linkColor="push.t2", xl=false, opacity=1)
+                  RichText(line=l, size="b2", weight=400, color="push.t2", linkColor="push.t2", xl=false, opacity=1, push=push, tab="materials")
               else if b.kind == "list" or b.kind == "bullets" or b.kind == "ordered"
                 // exact-accept lower-key-position
                 for l, i in b.lines key=i
                   row display="flex" align-items="flex-start" gap=8 testId=`${testId}-item`
                     text (b.kind == "ordered" ? `${(b.level > 0 ? b.level : 1) + i}.` : "•") class=b2 color="push.t2" flex-shrink=0
                     column flex=1 min-width=0
-                      RichText(line=l, size="b2", weight=400, color="push.t2", linkColor="push.t2", xl=false, opacity=1)
+                      RichText(line=l, size="b2", weight=400, color="push.t2", linkColor="push.t2", xl=false, opacity=1, push=push, tab="materials")
               else
-                BotBlockView(block=b, xl=false, color="push.t2", muted="push.t3", linkColor="push.t2", mutedOpacity=1)
+                BotBlockView(block=b, xl=false, color="push.t2", muted="push.t3", linkColor="push.t2", mutedOpacity=1, push=push, tab="materials")
 
 component DocViewer
   props
@@ -168,6 +167,7 @@ component DocViewer
     jobId: string
     back: action
     open: action
+    push: action
     share: action
     shareError: string
   resource doc = docView(kind, id, jobId) as shape DocView transient
@@ -399,7 +399,7 @@ component DocViewer
                     ProfileSection(title=t("materials.section.intro"), editPath=(doc.hasPosting ? "/my/profile/intro" : ""), open=open)
                       column gap=8 display="flex" flex-direction="column"
                         for l in s.lines key=l.id
-                          DocMarked(marks=marked.items, value=l.text, testId=(l.id == "0" ? "doc-intro" : `doc-intro-${l.id}`))
+                          DocMarked(marks=marked.items, value=l.text, testId=(l.id == "0" ? "doc-intro" : `doc-intro-${l.id}`), push=push)
                   if s.kind == "career" and doc.careers.length > 0
                     ProfileSection(title=t("materials.section.career"), editPath=(doc.hasPosting ? "/my/profile/career" : ""), open=open)
                       for c in doc.careers key=c.id
@@ -414,14 +414,14 @@ component DocViewer
                             if c.lines.length > 0
                               column gap=2 display="flex" flex-direction="column" testId="doc-career-lines"
                                 for l in c.lines key=l.id
-                                  DocMarked(marks=marked.items, value=l.text, testId=`doc-career-line-${c.id}-${l.id}`)
+                                  DocMarked(marks=marked.items, value=l.text, testId=`doc-career-line-${c.id}-${l.id}`, push=push)
                   if s.kind == "projects" and doc.projects.length > 0
                     ProfileSection(title=t("materials.section.projects"), editPath="", open=open)
                       for p in doc.projects key=p.id
                         column gap=4 padding-bottom=12 display="flex" flex-direction="column" testId="doc-project"
                           text p.name class=b1 font-weight=700
                           if p.description != ""
-                            DocMarked(marks=marked.items, value=p.description, testId="doc-project-description")
+                            DocMarked(marks=marked.items, value=p.description, testId="doc-project-description", push=push)
                   if s.kind == "skills" and doc.skills.length > 0
                     ProfileSection(title=t("materials.section.skills"), editPath=(doc.hasPosting ? "/my/profile/skills" : ""), open=open)
                       row flex-wrap="wrap" gap=8
@@ -432,7 +432,7 @@ component DocViewer
                       if s.heading != ""
                         text keepWords(s.heading) role="heading" aria-level=3 class=h3 testId=`doc-section-${s.id}`
                       for l in s.lines key=l.id
-                        DocMarked(marks=marked.items, value=l.text, testId=`doc-section-${s.id}-${l.id}`)
+                        DocMarked(marks=marked.items, value=l.text, testId=`doc-section-${s.id}-${l.id}`, push=push)
               column flex-shrink=0 height=(barHeight + 44 > 120 ? barHeight + 44 : 120) testId="doc-bar-room"
         if menu
           column position="absolute" left=0 right=0 bottom=0 padding="14px 16px 6px" gap=8 resize=fitBar testId="doc-bar"
