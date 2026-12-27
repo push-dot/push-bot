@@ -73,6 +73,14 @@ component MyHomeLive
     after(1, releaseLateTerms)
   resource settings = meSettings() when active as shape MySettings else empty() transient
   resource keys = codeKeys() when active as shape CodeKeys else empty() transient
+  state keysKnown = false
+  state keysShown = false
+  task noteKeys when current(keys) key=`${keys.shown}`
+    after(1, rememberKeys)
+  action rememberKeys
+    keysKnown = true
+    keysShown = keys.shown
+  derive keyRow = (current(keys) and keys.shown) or (((not current(keys)) or failed(keys)) and keysKnown and keysShown) or (failed(keys) and (not keysKnown))
   resource memories = meMemories() when active as shape MyMemories else empty() transient
   resource memoryTopics = meMemoryTopics() when active as shape MyMemoryTopics else empty() transient
   mutation saved as shape Reply refreshes home
@@ -218,9 +226,9 @@ component MyHomeLive
             if codeTab
               MyTitle(label=t("my.section.code"))
               MyGroup()
-                if failed(keys) or not current(keys) or keys.shown
+                if keyRow
                   MyRow(label=t("my.code.apiKey"), value="", href=path("codeKeys"), first=true, bold=false, testId="my-code-keys")
-                MyRowButton(label=t("my.code.plugins"), first=(current(keys) and not keys.shown), testId="my-code-plugins", press=openPlugins(path("codePlugins")))
+                MyRowButton(label=t("my.code.plugins"), first=(not keyRow), testId="my-code-plugins", press=openPlugins(path("codePlugins")))
             MyTitle(label=t("my.section.app"))
             MyGroup()
               MyRow(label=t("settings.notifications.title"), value="", href=path("notifications"), first=true, bold=false, testId="my-notifications")

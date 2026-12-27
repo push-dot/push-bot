@@ -3589,6 +3589,50 @@ test "My hides only the API key row while keys are off"
   expect tree missing "my-code-keys"
   expect tree has "my-code-plugins"
 
+test "a FREE account keeps the API key row hidden while keys are read again"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "planRequired": false, "items": []}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": false, "reason": "PLAN_REQUIRED", "keys": [], "companies": []}} after 5000
+  tap "tab-my"
+  clock +5100
+  clock data
+  expect tree missing "my-code-keys"
+  scroll "my-code-plugins"
+  expect layout "my-code-plugins" top == layout "my-connections" bottom + 162 within 1
+  tap "my-plan"
+  clock settle
+  back
+  clock data
+  expect tree missing "my-code-keys"
+  scroll "my-code-plugins"
+  expect layout "my-code-plugins" top == layout "my-connections" bottom + 162 within 1
+
+test "a first unread keys answer hides the API key row"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "planRequired": false, "items": []}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": false, "reason": "PLAN_REQUIRED", "keys": [], "companies": []}} after 5000
+  tap "tab-my"
+  clock data
+  expect tree missing "my-code-keys"
+  expect tree has "my-code-plugins"
+
+test "a paid account keeps the API key row while keys are read again"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "planRequired": false, "items": []}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "keys": [], "companies": [{"company": "ANTHROPIC", "models": [], "consentRequired": false, "consentVersion": "1.0"}]}} after 5000
+  tap "tab-my"
+  clock +5100
+  clock data
+  expect tree has "my-code-keys"
+  tap "my-plan"
+  clock settle
+  back
+  clock data
+  expect tree has "my-code-keys"
+
 test "My has no Code section while Code is off"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
