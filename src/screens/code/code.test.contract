@@ -185,6 +185,7 @@ test "a plugin list error names the failure and a retry"
   clock settle
   clock data
   expect text "code-plugins-error" == "플⁠러⁠그⁠인⁠을 불⁠러⁠오⁠지 못⁠했⁠어⁠요⁠.다시 시도"
+  expect tree missing "code-plugins-empty"
   tap "code-plugins-retry"
   answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "planRequired": false, "items": []}
   clock data
@@ -3383,6 +3384,7 @@ test "PLAN_REQUIRED shows its message on the Code plugins page without a retry"
   expect text "code-plugins-plan-title" == "Code는 Pro 전용이에요"
   expect text "code-plugins-plan-body" == "업그레이드하면 쓸 수 있어요"
   expect tree missing "code-plugins-retry"
+  expect tree missing "code-plugins-empty"
   tap "code-plugins-plan-action"
   clock settle
   expect state nav.tab == "code"
@@ -3402,6 +3404,7 @@ test "CODE_UNAVAILABLE shows its message on the Code plugins page without a retr
   clock data
   expect text "code-plugins-error-text" == "지⁠금⁠은 쓸 수 없⁠어⁠요"
   expect tree missing "code-plugins-retry"
+  expect tree missing "code-plugins-empty"
 
 test "another plugin failure keeps the retry on the Code plugins page"
   locale "ko-KR"
@@ -3413,6 +3416,7 @@ test "another plugin failure keeps the retry on the Code plugins page"
   clock settle
   clock data
   expect tree has "code-plugins-retry"
+  expect tree missing "code-plugins-empty"
 
 test "the sheet of a plugin to enable carries the action"
   locale "ko-KR"
