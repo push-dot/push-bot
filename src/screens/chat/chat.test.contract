@@ -1503,7 +1503,7 @@ test "a code session card from the transcript opens the code session for PRO"
   expect layout "code-session-card-cs-ready" height >= 44
   expect layout "code-session-card-cs-ready" centerX == layout "code-session-card-cs-ready-wrap" centerX within 1
   tap "code-session-card-cs-ready"
-  expect state nav.tab == "code"
+  expect state nav.tab == "bots"
   expect tree has "code-session-cs-ready"
 
 test "a code card shows the session's current status and a long title wraps by word at the left"
@@ -1532,7 +1532,7 @@ test "a FREE user who taps a code card is sent to the plan screen"
   at "/bots/b1"
   clock data
   tap "code-session-card-cs-free"
-  expect state nav.tab == "my"
+  expect state nav.tab == "bots"
   expect tree has "title-my-plan"
 
 test "failed and archived code session cards show their status on the card"
@@ -2245,7 +2245,7 @@ test "a code session card that opens a deleted session shows the deleted state"
   expect tree has "code-session-card-cs-gone"
   tap "code-session-card-cs-gone"
   clock data
-  expect state nav.tab == "code"
+  expect state nav.tab == "bots"
   expect tree has "code-session-deleted"
   expect text "code-session-deleted-text" == "지⁠운 세⁠션⁠이⁠에⁠요"
   expect tree missing "code-session-error"
