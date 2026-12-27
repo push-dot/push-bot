@@ -33,6 +33,7 @@ component MaterialsHome
     pickedFiles: Picked[]
     pickedSeq: number
     clearPicked: action
+    offline: bool
   state tab = "all"
   state q = ""
   state text = ""
@@ -101,6 +102,16 @@ component MaterialsHome
   action retry
     epoch = epoch + 1
   action reload
+    epoch = epoch + 1
+  state wasOffline = false
+  task noteOffline when offline
+    after(1, markOffline)
+  action markOffline
+    wasOffline = true
+  task recover when wasOffline and not offline and failed(lib) and not pending(lib)
+    after(1, readRecovered)
+  action readRecovered
+    wasOffline = false
     epoch = epoch + 1
   action openEvidence(id: string)
     open(path("evidenceEdit", id))

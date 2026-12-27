@@ -25,10 +25,11 @@ component MaterialsScreens
     pickFiles: action
     clearPicked: action
     push: action
+    offline: bool
   view
     column flex=1 min-height=0 display="flex" flex-direction="column"
       if route == "materials"
-        MaterialsHome(scope=scope, active=active, open=open, onSearch=onSearch, pickedFiles=pickedFiles, pickedSeq=pickedSeq, clearPicked=clearPicked)
+        MaterialsHome(scope=scope, active=active, open=open, onSearch=onSearch, pickedFiles=pickedFiles, pickedSeq=pickedSeq, clearPicked=clearPicked, offline=offline)
       else if route == "material"
         MaterialSheet(kind=kind, id=id, back=back, open=open, openInTab=openInTab)
       else if route == "docView"
