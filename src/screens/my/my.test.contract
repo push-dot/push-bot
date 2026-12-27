@@ -3641,9 +3641,12 @@ test "a paid account keeps the API key row while keys are read again"
   tap "tab-my"
   clock +5100
   clock data
-  expect tree has "my-code-keys"
+  expect tree missing "my-code-keys"
+  scroll "my-code-plugins"
+  expect layout "my-code-plugins" top == layout "my-connections" bottom + 162 within 1
   tap "my-plan"
   clock settle
+  clock +600
   back
   clock data
   expect tree has "my-code-keys"

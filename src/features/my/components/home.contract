@@ -75,12 +75,13 @@ component MyHomeLive
   resource keys = codeKeys() when active as shape CodeKeys else empty() transient
   state keysKnown = false
   state keysShown = false
+  state keysHeld = false
   task noteKeys when current(keys) key=`${keys.shown}`
     after(1, rememberKeys)
   action rememberKeys
     keysKnown = true
     keysShown = keys.shown
-  derive keyRow = (current(keys) and keys.shown) or (((not current(keys)) or failed(keys)) and keysKnown and keysShown) or (failed(keys) and (not keysKnown))
+  derive keyRow = not keysHeld and ((current(keys) and keys.shown) or (((not current(keys)) or failed(keys)) and keysKnown and keysShown) or (failed(keys) and (not keysKnown)))
   resource memories = meMemories() when active as shape MyMemories else empty() transient
   resource memoryTopics = meMemoryTopics() when active as shape MyMemoryTopics else empty() transient
   mutation saved as shape Reply refreshes home
@@ -100,11 +101,23 @@ component MyHomeLive
   derive accessShown = match accessRow { case some(o) => o.label, case none => "" }
   derive savedSettled = (memories.loaded or failed(memories)) and (memoryTopics.loaded or failed(memoryTopics))
   derive noneSaved = memories.loaded and memoryTopics.loaded and memories.items.length == 0 and memoryTopics.items.length == 0
-  derive hasData = settings.loaded and home.toneOptions.length > 0 and (settings.conversationMemory or savedSettled)
+  derive restReady = settings.loaded and home.toneOptions.length > 0 and (settings.conversationMemory or savedSettled)
+  derive hasData = restReady
+  task holdKeys when active and page.visibilityState != "hidden" and codeTab and restReady and pending(keys) and not current(keys) and not failed(keys) and not keysHeld
+    after(1, holdLateKeys)
+  task releaseKeys when not active and keysHeld
+    after(600, releaseLateKeys)
+  task releaseHiddenKeys when page.visibilityState == "hidden" and keysHeld
+    after(1, releaseLateKeys)
   action holdLateTerms
     termsHeld = true
   action releaseLateTerms
     termsHeld = false
+  action holdLateKeys
+    if pending(keys) and not current(keys) and not failed(keys)
+      keysHeld = true
+  action releaseLateKeys
+    keysHeld = false
   action refreshSaved
     refresh memories
     refresh memoryTopics
