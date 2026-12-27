@@ -360,7 +360,6 @@ fn answer(v: impl ContractValue) -> Result<Value, ApiFailure> {
 fn staged_key(a: &Staged) -> String {
     format!("{}-{}", a.kind, a.id)
 }
-
 pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -> Started {
     if let Some(started) = super::core::start(app, _store, source, args) {
         return Some(started);
@@ -408,6 +407,7 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
                 clear_title: h.clear_title,
                 delete_title: h.delete_title,
                 greeting: h.greeting,
+                unread: bot.bot.unread,
             })
         })),
         "chatCredits" => {

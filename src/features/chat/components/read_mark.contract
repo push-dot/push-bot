@@ -1,0 +1,36 @@
+use Reply from "../../bots/index.contract"
+
+component ReadMark
+  props
+    botId: string
+    loaded: bool
+    away: bool
+    lastId: string
+    unread: bool
+    visible: bool
+    shown: bool
+  state marked = ""
+  state tried = ""
+  state sent = ""
+  mutation read as shape Reply then noted
+  derive due = shown and loaded and not away and visible and unread and lastId != "" and lastId != marked and lastId != tried and not pending(read)
+  task mark when due key=`${lastId}:${marked}`
+    after(1, markNow)
+  action markNow
+    if shown and loaded and not away and visible and unread and lastId != "" and lastId != marked and lastId != tried and not pending(read)
+      sent = lastId
+      tried = lastId
+      send read = markBotRead(botId)
+  action noted
+    match read
+      case some(v)
+        if v.ok
+          marked = sent
+      case none
+        marked = marked
+  task rearm when tried != "" and not pending(read) and (away or not visible or not loaded or not shown) key=`${away}:${visible}:${loaded}:${shown}`
+    after(1, clearTried)
+  action clearTried
+    tried = ""
+  view
+    column display="none" width=0 height=0 testId="chat-read-mark"

@@ -180,6 +180,7 @@ shape ChatHeader
   clearTitle: string
   deleteTitle: string
   greeting: string
+  unread: bool
 
 shape ChatPlaceholder
   text: string

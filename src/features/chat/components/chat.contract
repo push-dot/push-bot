@@ -18,6 +18,7 @@ use ComposerAttach, AttachProgress, StagedChips from "./attach.contract"
 use VaultReply from "../../vault/index.contract"
 use ToolActionCard, HandoverCard from "./tool_action.contract"
 use EvidenceCard from "./evidence_card.contract"
+use ReadMark from "./read_mark.contract"
 use authenticate, LocalAuthentication from "@exact/local-auth"
 
 shape ChatMotion
@@ -46,9 +47,7 @@ keyframes pillFade
 keyframes pillFadeOut
   from opacity=1
   to opacity=0
-
 fn newer(a: ChatView, b: option<ChatView>): ChatView = match b { case some(v) => (v.version > a.version ? v : a), case none => a }
-
 fn noOptions(): string[] = []
 fn evidenceAnswerOf(rows: ChatRow[], id: string): string = match first(rows.filter(r => r.id == id)) { case some(r) => match r.evidence { case some(e) => e.answer, case none => "" }, case none => "" }
 
@@ -881,6 +880,7 @@ component ChatScreen
               button press=onFind(false) aria-label=t("chat.find.close") testId="find-close" width=(xl ? 52 : 44) height=(xl ? 52 : 44) display="flex" align-items="center" justify-content="center"
                 image "symbol:close" font-size=16 font-weight=600
       TextSizeProbe(fit=measure)
+      ReadMark(botId=botId, loaded=view.history, away=away, lastId=lastId, unread=head.unread, visible=(page.visibilityState == "visible"), shown=showUi)
       if loadFailed and rows.length == 0
         column flex=1 align-items="center" justify-content="center" gap=8 padding="0 40px" role="alert" testId="chat-error"
           text keepWords(t("chat.loadFailed")) overflow-wrap="anywhere" class=b1 color="push.t2" text-align="center"
