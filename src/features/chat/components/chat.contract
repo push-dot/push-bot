@@ -56,7 +56,7 @@ component StatusTail
   props
     base: number
   state ticks = 0
-  task tick mount
+  task tick key=base
     every(1000, bump)
   task resync key=base
     change(rebase)
