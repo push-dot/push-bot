@@ -3645,9 +3645,12 @@ test "a paid account keeps the API key row while keys are read again"
   scroll "my-code-plugins"
   expect layout "my-code-plugins" top == layout "my-connections" bottom + 162 within 1
   tap "my-plan"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "keys": [], "companies": [{"company": "ANTHROPIC", "models": [], "consentRequired": false, "consentVersion": "1.0"}]}} after 5000
   clock settle
   clock +600
   back
+  clock +100
+  expect tree has "my-code-keys"
   clock data
   expect tree has "my-code-keys"
 

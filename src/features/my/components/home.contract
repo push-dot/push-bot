@@ -103,7 +103,7 @@ component MyHomeLive
   derive noneSaved = memories.loaded and memoryTopics.loaded and memories.items.length == 0 and memoryTopics.items.length == 0
   derive restReady = settings.loaded and home.toneOptions.length > 0 and (settings.conversationMemory or savedSettled)
   derive hasData = restReady
-  task holdKeys when active and page.visibilityState != "hidden" and codeTab and restReady and pending(keys) and not current(keys) and not failed(keys) and not keysHeld
+  task holdKeys when active and page.visibilityState != "hidden" and codeTab and restReady and pending(keys) and not current(keys) and not failed(keys) and not keysKnown and not keysHeld
     after(1, holdLateKeys)
   task releaseKeys when not active and keysHeld
     after(600, releaseLateKeys)
@@ -114,7 +114,7 @@ component MyHomeLive
   action releaseLateTerms
     termsHeld = false
   action holdLateKeys
-    if pending(keys) and not current(keys) and not failed(keys)
+    if pending(keys) and not current(keys) and not failed(keys) and not keysKnown
       keysHeld = true
   action releaseLateKeys
     keysHeld = false

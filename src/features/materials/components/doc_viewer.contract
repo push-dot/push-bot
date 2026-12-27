@@ -345,7 +345,7 @@ component DocViewer
                 if pv.sizeLabel != ""
                   text pv.sizeLabel class=c1 color="push.t3"
                 button press=showOriginal min-height=48 padding="0 22px" background-color="push.fill" class=radiusPill testId="doc-original-open"
-                  text t("materials.viewOriginal") class=b1 font-weight=700
+                  text (pv.notice != "" ? t("materials.viewText") : t("materials.viewOriginal")) class=b1 font-weight=700
         else
           scroll background-color=(file ? "push.bg2" : "push.bg") flex=1 min-height=0 class=headerEdge
             column display="flex" flex-direction="column"

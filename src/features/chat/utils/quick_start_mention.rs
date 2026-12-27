@@ -85,7 +85,7 @@ fn doc_sub(language: &str, d: &MentionDoc, now: f64, zone: Zone) -> String {
     if d.origin.as_deref() == Some("AI") {
         format!("{} · {ago}", catalog_text(language, "chat.mention.doc.aiMade", &[]))
     } else {
-        format!("{ago} · {}KB", js_round(d.size / BYTES_PER_KB))
+        format!("{ago} · {}KB", js_round(d.size / BYTES_PER_KB).max(1.0))
     }
 }
 

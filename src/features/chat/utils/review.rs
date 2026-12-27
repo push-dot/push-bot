@@ -1,3 +1,4 @@
+use super::bot_text::without_bold_marks;
 use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::text::is_js_space;
 use std::collections::HashSet;
@@ -275,7 +276,7 @@ pub fn review_rows(lines: &[ReviewLine]) -> Vec<ReviewRow> {
     for line in lines {
         let sign = sign_of(&line.sign);
         for raw in line.text.split('\n') {
-            let text = raw.trim_matches(is_js_space).replace("**", "");
+            let text = without_bold_marks(raw.trim_matches(is_js_space));
             if text.is_empty() {
                 continue;
             }
@@ -403,6 +404,12 @@ mod tests {
             line("~", "Kafka 기반 결제 이벤트 파이프라인 구축"),
             line("+", "- 모아페이 · 백엔드 엔지니어 · 2022.03 – 현재"),
         ])
+    }
+
+    #[test]
+    fn a_masked_number_keeps_its_stars_while_bold_marks_go() {
+        let rows = review_rows(&[line("+", "**번호** 900101-1****** 와 11-**-******-**")]);
+        assert_eq!(text_of(&rows[0]), "번호 900101-1****** 와 11-**-******-**");
     }
 
     #[test]
