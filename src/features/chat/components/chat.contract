@@ -585,9 +585,9 @@ component ChatScreen
     if e.type == "send"
       send sent = chatSend(botId, e.text)
     else if e.type == "openPlan"
-      open(path("plan"))
+      openPlanScreen()
     else if e.type == "openDocument"
-      open(path("material", "document", e.documentId))
+      push(path("material", "document", e.documentId))
     else if e.type == "openReview"
       review(e.lines.map(l => ReviewLine(sign=l.sign, text=l.text)))
     else if e.type == "openFile"
@@ -605,7 +605,7 @@ component ChatScreen
     match converted
       case some(c)
         if c.ok
-          open(path("material", "document", c.documentId))
+          push(path("material", "document", c.documentId))
         else
           alert(t("chat.convert.failed"), t("chat.error.tryLater"))
       case none
@@ -924,9 +924,9 @@ component ChatScreen
         row role="status" aria-live="polite" margin="0 16px 7px" align-items="center" gap=10 padding="10px 10px 10px 14px" border-radius=18 background-color="push.bg2" testId="reconnect-banner"
           text keepWords(t("chat.reconnecting")) overflow-wrap="anywhere" class=c1 font-size="0.875rem" line-height="1.25rem" color="push.t1" flex=1 min-width=0
       if limitOut and credits.text != ""
-        CreditBannerView(banner=credits, go=open(path("plan")))
+        CreditBannerView(banner=credits, go=openPlanScreen())
       else if limitOut
-        CreditBannerView(banner=CreditBanner(spent=true, text=t("chat.credits.spent"), label="", cleared=false), go=open(path("plan")))
+        CreditBannerView(banner=CreditBanner(spent=true, text=t("chat.credits.spent"), label="", cleared=false), go=openPlanScreen())
       if actionError != ""
         text keepWords(actionError) overflow-wrap="anywhere" class=c1 color="push.red" padding="0 20px" role="alert" testId="chat-action-error"
       if not finding

@@ -1470,6 +1470,25 @@ test "spent credits keep the banner on limit even after a failed turn"
   expect text "chat-credit-text" == "크⁠레⁠딧⁠을 모⁠두 썼⁠어⁠요"
   expect tree has "read-off-err-j1:1"
 
+test "the credit banner opens the plan over the chat even when My already shows the plan"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "PRO", "monthlyMicroCredits": 600000, "spentMicroCredits": 700000, "paymentsEnabled": true}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "j1", "status": "FAILED", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "내 이력서 봐 줘", "attachments": []}, "answer": null, "events": [{"type": "error", "error": {"code": "FILES_READ_OFF", "message": "off"}, "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": null}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
+  at "/my/plan"
+  clock data
+  expect state nav.tab == "my"
+  type "root" "/notification/bot/b1"
+  clock data
+  clock settle
+  expect state nav.tab == "bots"
+  tap "chat-credit-action"
+  clock settle
+  expect state nav.tab == "bots"
+  expect tree has "plan-header"
+  back
+  clock settle
+  expect state nav.tab == "bots"
+  expect tree has "chat-credit-banner"
+
 test "the chat mascot holds its thinking face for 300ms when the status flickers to working"
   at "/bots/b1"
   clock data
