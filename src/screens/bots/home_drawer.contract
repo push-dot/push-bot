@@ -14,6 +14,10 @@ component HomeDrawer
     invite: action
     my: action
     add: action
+  state foot = 0
+  action footHeight(w: number, h: number)
+    if h != foot
+      foot = h
   view
     column hatch="home-drawer" data-drawer=(open ? "open" : "closed") data-home=(home ? "true" : "false") id="home-drawer" testId="home-drawer" position="absolute" left=0 top=0 bottom=0 width="80%" max-width=320 z-index=41 display=((shown or ios) ? "flex" : "none") flex-direction="column" transform=(open ? "translateX(0%)" : "translateX(-100%)") pointer-events=(shown ? "auto" : "none") aria-hidden=(shown ? false : true) aria-modal=(shown ? true : false) background-color="push.bg"
       column hatch="home-drawer" id="home-drawer-bg" flex=1 min-height=0 width="100%" flex-direction="column" overflow="hidden" background-color="push.bg"
@@ -21,7 +25,7 @@ component HomeDrawer
         column flex=1 min-height=0 width="100%" padding-top="calc(var(--exact-safe-area-inset-top) + 8px)"
           text t("drawer.title") role="heading" aria-level=2 class=h3 color="push.t1" font-weight=700 font-size="min(1.25rem, 22px)" line-height="min(1.75rem, 28px)" padding="8px 20px 4px" testId="home-drawer-title"
           scroll flex=1 min-height=0 width="100%" testId="home-drawer-scroll"
-            column width="100%" display="flex" flex-direction="column" gap=4 padding-bottom=8
+            column width="100%" display="flex" flex-direction="column" gap=4 padding-bottom=`calc(8px + var(--exact-safe-area-inset-bottom) + 8px + ${foot}px)`
               text t("drawer.section.tabs") class=c1 color="push.t3" font-size="min(0.75rem, 13px)" line-height="min(1rem, 18px)" padding="12px 20px 4px" testId="home-drawer-section-tabs"
               button press=close hatch="home-drawer" id="home-drawer-chat" aria-label=t("drawer.chat") aria-current="page" testId="home-drawer-chat" appearance="none" display="flex" align-items="center" width="100%" min-height=56 padding=0 background-color="transparent" color="push.acText" text-align="left"
                 row flex=1 display="flex" align-items="center" gap=12 min-height=56 box-sizing="border-box" margin="0 8px" padding="10px 12px" border-radius=22 background-color="push.fill"
@@ -51,7 +55,7 @@ component HomeDrawer
                   column width=24 height=24 flex-shrink=0 align-items="center" justify-content="center" testId="home-drawer-invite-icon-box"
                     image "symbol:share" font-size=24 color="push.t1" aria-hidden=true testId="home-drawer-invite-icon"
                   text t("invite.title") class=b1 color="push.t1" flex=1 min-width=0 font-size="min(1rem, 28px)" line-height="min(1.5rem, 42px)" testId="home-drawer-invite-label"
-      row width="100%" box-sizing="border-box" display="flex" align-items="center" justify-content="space-between" flex-wrap="nowrap" gap=8 padding="8px 20px calc(var(--exact-safe-area-inset-bottom) + 8px)" testId="home-drawer-footer"
+      row width="100%" box-sizing="border-box" display="flex" align-items="center" justify-content="space-between" flex-wrap="nowrap" gap=8 padding="8px 20px calc(var(--exact-safe-area-inset-bottom) + 8px)" flex-shrink=0 resize=footHeight testId="home-drawer-footer"
         button press=my buttonStyle="glass" aria-label=t("tab.my") testId="home-drawer-my" width=44 height=44
           image "symbol:person" font-size=22 testId="home-drawer-my-icon"
         button press=add buttonStyle="glass" aria-label=t("drawer.addBot") testId="home-drawer-new-bot" width=44 height=44

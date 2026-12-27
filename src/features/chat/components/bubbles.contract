@@ -24,8 +24,8 @@ fn unreadText(code: string): string = code == "CONSENT_REQUIRED" ? t("chat.unrea
 
 fn markFill(mark: number): string = mark == 2 ? "push.t1" : mark == 1 ? "push.fill2" : "transparent"
 
-fn richSize(size: string, xl: bool): string = size == "user" ? (xl ? "1.3125rem" : "1rem") : size == "b1" ? (xl ? "1.3125rem" : "1rem") : size == "b2" ? "0.9375rem" : size == "h3" ? "1.0625rem" : size == "cell" ? "0.875rem" : size == "c1" ? "0.8125rem" : "1rem"
-fn richLine(size: string, xl: bool): string = size == "user" ? (xl ? "1.875rem" : "1.4375rem") : size == "b1" ? (xl ? "1.9375rem" : "1.5rem") : size == "b2" ? "1.375rem" : size == "h3" ? "1.5rem" : size == "cell" ? "1.25rem" : size == "c1" ? "1.125rem" : "1.5rem"
+fn richSize(size: string, xl: bool): string = size == "notice" ? "min(1rem, 28px)" : size == "user" ? (xl ? "1.3125rem" : "1rem") : size == "b1" ? (xl ? "1.3125rem" : "1rem") : size == "b2" ? "0.9375rem" : size == "h3" ? "1.0625rem" : size == "cell" ? "0.875rem" : size == "c1" ? "0.8125rem" : "1rem"
+fn richLine(size: string, xl: bool): string = size == "notice" ? "min(1.5rem, 42px)" : size == "user" ? (xl ? "1.875rem" : "1.4375rem") : size == "b1" ? (xl ? "1.9375rem" : "1.5rem") : size == "b2" ? "1.375rem" : size == "h3" ? "1.5rem" : size == "cell" ? "1.25rem" : size == "c1" ? "1.125rem" : "1.5rem"
 fn richTrack(size: string, xl: bool): number = size == "h3" ? -0.34 : (xl and (size == "user" or size == "b1") ? -0.315 : -0.32)
 
 component RichText
@@ -292,13 +292,13 @@ component NoticeBubble
             if row.errorCode == "NEEDS_PERSON" and row.text == ""
               text keepWords(t("error.needsPerson")) overflow-wrap="anywhere" class=b1 color=ink testId=`notice-text-${row.id}`
             else if row.text != ""
-              RichText(line=row.marked, size="b1", weight=400, color=ink, linkColor=ink, xl=xl, opacity=1)
+              RichText(line=row.marked, size=(xl ? "notice" : "b1"), weight=400, color=ink, linkColor=ink, xl=xl, opacity=1)
           button press=retry(row.retryTurn) disabled=retryBusy min-height=(row.text == "" ? 44 : 32) padding="0 10px" border-radius=16 background-color="push.bg" margin-top=(row.text == "" ? 0 : 8) testId="answer-retry"
             text t("chat.bubble.resend") class=c1 font-weight=600 color="push.t1"
         else if row.errorCode == "NEEDS_PERSON" and row.text == ""
           text keepWords(t("error.needsPerson")) overflow-wrap="anywhere" class=b1 color=ink testId=`notice-text-${row.id}`
         else
-          RichText(line=row.marked, size="b1", weight=400, color=ink, linkColor=ink, xl=xl, opacity=1)
+          RichText(line=row.marked, size=(xl ? "notice" : "b1"), weight=400, color=ink, linkColor=ink, xl=xl, opacity=1)
 
 component ToolActivityBubble
   props

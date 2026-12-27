@@ -482,7 +482,7 @@ component NotionPagesScreen
         column flex=1 min-height=0 display="flex" flex-direction="column"
           if toast != ""
             Toast(message=toast, dismiss=hideToast, seq=0)
-          row align-items="center" gap=8 height=52 margin="8px 20px" padding="0 16px" border-radius=26 background-color="push.fill" box-sizing="border-box"
+          row align-items="center" gap=8 min-height=52 margin="8px 20px max(0px, calc(24px - 1rem))" padding="0 16px" border-radius=26 background-color="push.fill" box-sizing="border-box"
             image "symbol:search" font-size=17 color="push.t3" aria-hidden=true
             input id="notion-search" type="search" value=text input=editSearch placeholder=t("notion.searchPlaceholder") aria-label=t("notion.searchPlaceholder") maxlength=200 testId="notion-search" flex=1 min-width=0 border="none" background-color="transparent" class=b1 color="push.t1"
           if reconnect and reconnectMessage != ""

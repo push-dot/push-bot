@@ -58,3 +58,18 @@ test "the drawer sections and spoken labels are English at the largest text"
   expect layout "home-drawer-title" right <= 320
   expect layout "home-drawer-new-bot" right <= 320
   expect layout "home-drawer-footer" bottom <= 568
+
+test "at the largest text the English invite clears the footer"
+  locale "en-US"
+  prefer prefers-color-scheme dark
+  size 320x568
+  prefer root-font-size "53"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "Push Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "Push Bot"}, "companies": [], "pollMs": 0, "hasLimit": false, "limitTitle": "", "limitBody": "", "limitRows": [], "companyNames": [], "existing": [], "companyCount": "0"}
+  clock data
+  tap "home-drawer-open"
+  clock +1000
+  clock settle
+  tap "home-drawer-scroll" drag 0 -400
+  clock settle
+  expect layout "home-drawer-footer" top >= layout "home-drawer-invite" bottom + 20

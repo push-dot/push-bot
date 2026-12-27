@@ -625,3 +625,15 @@ test "the notion page of a service that is off shows one line"
   clock data
   clock settle
   expect text "off-line" == "지⁠금⁠은 쓸 수 없⁠어⁠요⁠."
+
+test "at the largest text the search field stays above the list"
+  locale "ko-KR"
+  size 320x568
+  prefer root-font-size "53"
+  answer source notionSearch with {"ok": true, "error": "", "reconnect": false, "toConnections": false, "seq": 1, "stale": false, "append": true, "pages": [{"key": "p1", "id": "p1", "title": "페이지", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}], "hasMore": false, "nextCursor": ""}
+  at "/my/connections/notion"
+  clock data
+  clock settle
+  clock +300
+  clock data
+  expect layout "notion-pages" top >= layout "notion-search" bottom
