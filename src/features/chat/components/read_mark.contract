@@ -1,34 +1,46 @@
-use Reply from "../../bots/index.contract"
-
 component ReadMark
   props
     botId: string
     loaded: bool
     away: bool
     lastId: string
+    lastKind: string
     unread: bool
     visible: bool
     shown: bool
+    running: bool
+  inject
+    requestRead: action
+    readEcho: number
+    readOk: bool
   state marked = ""
   state tried = ""
   state sent = ""
-  mutation read as shape Reply then noted
-  derive due = shown and loaded and not away and visible and unread and lastId != "" and lastId != marked and lastId != tried and not pending(read)
+  state born = ""
+  state saw = false
+  state heard = 0
+  derive tail = lastKind == "bot" or lastKind == "notice"
+  derive fresh = saw and lastId != born
+  derive due = shown and loaded and not away and visible and not running and tail and (unread or fresh) and lastId != "" and lastId != marked and lastId != tried
+  task capture when loaded and not saw
+    after(1, takeBorn)
+  action takeBorn
+    born = lastId
+    saw = true
   task mark when due key=`${lastId}:${marked}`
     after(1, markNow)
   action markNow
-    if shown and loaded and not away and visible and unread and lastId != "" and lastId != marked and lastId != tried and not pending(read)
+    if due
       sent = lastId
       tried = lastId
-      send read = markBotRead(botId)
-  action noted
-    match read
-      case some(v)
-        if v.ok
-          marked = sent
-      case none
-        marked = marked
-  task rearm when tried != "" and not pending(read) and (away or not visible or not loaded or not shown) key=`${away}:${visible}:${loaded}:${shown}`
+      requestRead(botId)
+  task hear when readEcho != heard
+    after(1, applyEcho)
+  action applyEcho
+    heard = readEcho
+    if readOk
+      marked = sent
+  task rearm when tried != "" and (away or not visible or not loaded or not shown) key=`${away}:${visible}:${loaded}:${shown}`
     after(1, clearTried)
   action clearTried
     tried = ""

@@ -29,26 +29,22 @@ use b1, b2, c1, h1, h3, tab, button from "./src/theme/tokens.contract"
 use subscribePush, pushPermissionState, PushSubscription, PushPermissionStatus from "@exact/push"
 use LegalLinks from "./src/features/terms/index.contract"
 use WithdrawResult from "./src/features/applications/index.contract"
-
 font "Noto Sans KR"
   400 = "assets/fonts/NotoSansKR-Regular.ttf"
   500 = "assets/fonts/NotoSansKR-Medium.ttf"
   600 = "assets/fonts/NotoSansKR-SemiBold.ttf"
   700 = "assets/fonts/NotoSansKR-Bold.ttf"
   800 = "assets/fonts/NotoSansKR-ExtraBold.ttf"
-
 enum AccessKind
   "signedOut"
   "waiting"
   "admitted"
 shape Opened
   path: string
-
 shape DeviceTime
   utcOffset: number
   timeZone: string
   resolvedLocale: string
-
 shape Access
   kind: AccessKind
   step: string
@@ -56,37 +52,29 @@ shape Access
   sessionEndReason: option<string>
   termsVersion: option<string>
   unconfirmed: option<bool>
-
 shape SiteActions
   enabled: bool
-
 shape LegalGate
   consentRequired: bool
   termsRequired: bool
   transferUpdateRequired: bool
   revision: number
-
 shape AppDelivery
   version: string
   buildNumber: string
-
 shape UpdateGate
   minVersion: string
   known: bool
   required: bool
-
 shape AppViewport
   keyboardHeight: number
   prefersColorScheme: string
-
 shape PageHost
   platform: string
   visibilityState: string
-
 shape CodeFlag
   known: bool
   enabled: bool
-
 shape CrashReport
   pending: bool
   canPrompt: bool
@@ -99,20 +87,16 @@ shape CrashReport
   stackPreview: string
   phase: string
   notice: string
-
 shape CodeModelChoice
   sessionId: string
   model: string
-
 shape CodePick
   sessionId: string
   seq: number
   files: Picked[]
-
 fn chosenModel(choices: CodeModelChoice[], sessionId: string): string = match first(choices.filter(c => c.sessionId == sessionId).map(c => c.model)) { case some(m) => m, case none => "" }
 fn chosenPick(picks: CodePick[], sessionId: string): CodePick = match first(picks.filter(c => c.sessionId == sessionId)) { case some(p) => p, case none => CodePick(sessionId="", seq=0, files=[]) }
 fn isCrashReport(route: string): bool = ["crashReportBots", "crashReportCode", "crashReportMaterials", "crashReportMy"].includes(route)
-
 routes nav
   tab bots "/"
     agenda "/agenda"
@@ -182,7 +166,6 @@ routes nav
   unavailable "/unavailable"
   notificationOpen "/notification/:kind/:id"
   notfound
-
 component PushBot
   state theme = "system" persist
   state birthDate = "" persist
@@ -738,6 +721,23 @@ component PushBot
     nav = push(nav, path("plan"))
   action openInTab(url: string)
     nav = open(back(nav), url)
+  state readAsk = 0
+  state readId = ""
+  state readEcho = 0
+  state readOk = false
+  action requestRead(id: string)
+    readId = id
+    readAsk = readAsk + 1
+  action reportRead(ok: bool)
+    readOk = ok
+    readEcho = readEcho + 1
+  provide
+    requestRead
+    readAsk
+    readId
+    reportRead
+    readEcho
+    readOk
   view
     main navigationKey=`${top(nav).id}` navigate=arrive navigationBack="close" testId="root" status-bar-style=(darkLook ? "light-content" : "dark-content") interactive-widget="resizes-content" width="100%" height="100%" font-family="Noto Sans KR" display="flex" flex-direction="column" background-color="push.bg"
       if updateRequired

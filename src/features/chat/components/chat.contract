@@ -880,7 +880,7 @@ component ChatScreen
               button press=onFind(false) aria-label=t("chat.find.close") testId="find-close" width=(xl ? 52 : 44) height=(xl ? 52 : 44) display="flex" align-items="center" justify-content="center"
                 image "symbol:close" font-size=16 font-weight=600
       TextSizeProbe(fit=measure)
-      ReadMark(botId=botId, loaded=view.history, away=away, lastId=lastId, unread=head.unread, visible=(page.visibilityState == "visible"), shown=showUi)
+      ReadMark(botId=botId, loaded=view.history, away=away, lastId=lastId, lastKind=(match rows.at(-1) { case some(r) => r.kind, case none => "" }), unread=head.unread, visible=(page.visibilityState == "visible"), shown=showUi, running=view.running)
       if loadFailed and rows.length == 0
         column flex=1 align-items="center" justify-content="center" gap=8 padding="0 40px" role="alert" testId="chat-error"
           text keepWords(t("chat.loadFailed")) overflow-wrap="anywhere" class=b1 color="push.t2" text-align="center"

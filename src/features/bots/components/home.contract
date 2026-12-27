@@ -132,6 +132,10 @@ component ChatHome
     onSearch: action
     overlay: action
     offline: bool
+  inject
+    readAsk: number
+    readId: string
+    reportRead: action
   state menuOpen = false
   state deleteOpen = false
   derive covered = menuOpen or deleteOpen
@@ -156,6 +160,20 @@ component ChatHome
   mutation changed as shape Reply queue refreshes data then afterChanged
   mutation removed as shape Reply queue refreshes data then afterRemoved
   mutation readOne as shape Reply queue refreshes data
+  mutation chatRead as shape Reply queue refreshes data then afterChatRead
+  state sentAsk = 0
+  task relay key=readAsk
+    change(relayNow)
+  action relayNow
+    if readAsk != sentAsk and readId != ""
+      sentAsk = readAsk
+      send chatRead = markBotRead(readId)
+  action afterChatRead
+    match chatRead
+      case some(v)
+        reportRead(v.ok)
+      case none
+        reportRead(false)
   mutation noticeClosed as shape Reply refreshes notice
   derive aimedRow = first(home.companies.concat([home.push]).filter(r => r.id == aimed))
   derive rowName = match aimedRow { case some(r) => r.name, case none => "" }
