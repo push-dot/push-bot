@@ -2333,3 +2333,13 @@ test "at the largest text an answer bubble takes the full row"
   clock +1000
   clock settle
   expect layout "bot-j1:1" width >= 270
+
+test "an @ with no letters and no materials says there is nothing to mention yet"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/bookmarks" with 200 {"data": [], "page": {"nextCursor": null, "hasMore": false}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/sources?kind=UPLOAD&limit=100" with 200 {"data": [], "page": {"nextCursor": null, "hasMore": false}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/links?limit=100" with 200 {"data": [], "page": {"nextCursor": null, "hasMore": false}}
+  at "/bots/b1"
+  clock data
+  tap "composer-mention"
+  clock data
+  expect text "mention-empty" == "아⁠직 언⁠급⁠할 항⁠목⁠이 없⁠어⁠요"

@@ -1099,6 +1099,7 @@
   "chat.header.deleteTitle": "Delete {name}?",
   "chat.mention.doc.aiMade": "Made by Bot",
   "chat.mention.empty": "No matches for “{query}”",
+  "chat.mention.none": "Nothing to mention yet.",
   "chat.mention.group.postings": "Bookmarked postings",
   "chat.mention.group.docs": "Library › Documents",
   "chat.mention.group.links": "My links",

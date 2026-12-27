@@ -364,6 +364,8 @@ fn the_first_row_is_lit_only_once_something_is_typed() {
     assert_eq!(first_mention(&filter_mentions(&groups, ""), ""), None);
     assert_eq!(first_mention(&filter_mentions(&groups, "디"), "디").unwrap().id, "p2");
     assert_eq!(mention_empty("ko", "토"), "“토”에 맞는 항목이 없어요");
+    assert_eq!(mention_empty("ko", ""), "아직 언급할 항목이 없어요");
+    assert_eq!(mention_empty("en", ""), "Nothing to mention yet.");
 }
 
 fn picker_now() -> Local {

@@ -180,5 +180,8 @@ pub fn first_mention(groups: &[MentionGroup], query: &str) -> Option<MentionItem
 }
 
 pub fn mention_empty(language: &str, query: &str) -> String {
+    if query.is_empty() {
+        return catalog_text(language, "chat.mention.none", &[]);
+    }
     catalog_text(language, "chat.mention.empty", &[("query", query)])
 }

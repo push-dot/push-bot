@@ -1100,6 +1100,7 @@
   "chat.header.deleteTitle": "{name}을 삭제할까요?",
   "chat.mention.doc.aiMade": "Bot으로 만듦",
   "chat.mention.empty": "“{query}”에 맞는 항목이 없어요",
+  "chat.mention.none": "아직 언급할 항목이 없어요",
   "chat.mention.group.postings": "북마크 공고",
   "chat.mention.group.docs": "보관함 › 서류",
   "chat.mention.group.links": "내 링크",
