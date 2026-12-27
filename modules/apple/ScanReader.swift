@@ -666,13 +666,8 @@ final class ScanReader {
                         guard self.jobs[key]?.id == id else { return }
                         self.jobs[key]?.pageCount = scanned.pageCount
                         self.jobs[key]?.candidates = scanned.pages.filter { $0.chars < minReadableChars || $0.picture }.count
-                        if scanned.scan {
-                            self.jobs[key]?.running = true
-                            self.jobs[key]?.done = false
-                        } else {
-                            self.jobs[key]?.running = false
-                            self.jobs[key]?.done = true
-                        }
+                        self.jobs[key]?.running = false
+                        self.jobs[key]?.done = true
                     }
                 } else {
                     answer = ["ok": false, "error": "tooLarge"]

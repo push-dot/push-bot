@@ -45,16 +45,18 @@ component AttachProgress
     done: action
   state alertTitle = ""
   state alertBody = ""
+  state cancelledId = ""
   resource scan = scanProgress() when attaching or reading as shape ScanProgress else empty() transient
   mutation attached as shape Uploaded then afterAttach
   mutation cancelled as shape Done
   action picked(files: Picked[])
     match files.at(0)
       case some(f)
+        cancelledId = ""
         started()
         send attached = chatAttach(botId, f.path, f.name, f.type, f.size)
       case none
-        alertBody = alertBody
+        cancelledId = scan.id
   action afterAttach
     ended()
     match attached
@@ -71,19 +73,22 @@ component AttachProgress
     after(1, giveUp)
   action giveUp
     ended()
+  action pickerClosed
+    cancelledId = scan.id
   action cancel
+    cancelledId = scan.id
     send cancelled = cancelScan(scan.id)
   view
     column
-      if scan.running
+      if (attaching or reading) and scan.running and scan.id != cancelledId
         row padding="8px 20px" align-items="center" gap=8 testId="attach-scan-progress"
           if scan.total > 0
             text keepWords(t("files.scan.progress", page=scan.page, total=scan.total)) overflow-wrap="break-word" class=c1 flex=1 testId="attach-scan-progress-text"
           else
-            text t("materials.uploading") class=c1 flex=1
+            text t("materials.uploading") class=c1 flex=1 testId="attach-scan-progress-text"
           button press=cancel testId="attach-scan-cancel"
             text t("common.cancel") class=c1
-      input type="file" id="chat-attach-input" change=picked display="none" aria-label=t("chat.pick.fileAria") testId="chat-attach-input"
+      input type="file" id="chat-attach-input" change=picked cancel=pickerClosed display="none" aria-label=t("chat.pick.fileAria") testId="chat-attach-input"
       dialog id=`chat-attach-alert-${botId}` role="alertdialog" aria-label=alertTitle testId=`chat-attach-alert-${botId}`
         text alertBody testId="chat-attach-alert-body"
         button commandfor=`chat-attach-alert-${botId}` command="close" testId="chat-attach-alert-ok"

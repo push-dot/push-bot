@@ -459,3 +459,97 @@ test "an attach that fails with no answer turns the + on again"
   clock data
   clock settle
   expect enabled "composer-attach"
+
+test "a finished read leaves no progress line"
+  locale "ko-KR"
+  answer source scanProgress with {"id": "u1", "running": true, "page": 1, "total": 1}
+  answer source chatThread with {"rows": [], "running": false, "status": "", "mascot": "", "link": "", "delayMs": 0, "refresh": false, "reconnectingBanner": false, "reconnectStartedAt": 0, "answerable": "", "newestResult": "", "version": 0, "sending": false, "reading": true, "flushable": false, "stopError": "", "elapsed": 0, "consent": false, "awaiting": false, "creditsOut": false, "creditsHeld": false, "failed": false, "unaccepted": false, "acceptInMs": 0, "retrying": false, "rereadMs": 0, "rereadKey": 0, "diagnosticsPending": false, "lastEventAt": 0, "lastByteAt": 0, "byteSeq": 0, "eventSeq": 0, "history": true, "notice": "", "noticeSeq": 0, "returned": "", "returnedSeq": 0, "stoppedUnsent": false}
+  at "/bots/b1"
+  clock data
+  clock settle
+  expect tree has "attach-scan-progress"
+  answer source chatThread with {"rows": [], "running": false, "status": "", "mascot": "", "link": "", "delayMs": 0, "refresh": false, "reconnectingBanner": false, "reconnectStartedAt": 0, "answerable": "", "newestResult": "", "version": 0, "sending": false, "reading": false, "flushable": false, "stopError": "", "elapsed": 0, "consent": false, "awaiting": false, "creditsOut": false, "creditsHeld": false, "failed": false, "unaccepted": false, "acceptInMs": 0, "retrying": false, "rereadMs": 0, "rereadKey": 0, "diagnosticsPending": false, "lastEventAt": 0, "lastByteAt": 0, "byteSeq": 0, "eventSeq": 0, "history": true, "notice": "", "noticeSeq": 0, "returned": "", "returnedSeq": 0, "stoppedUnsent": false}
+  clock data
+  clock settle
+  expect tree missing "attach-scan-progress"
+
+test "a read that found nothing leaves no progress line"
+  locale "ko-KR"
+  answer source scanProgress with {"id": "u1", "running": true, "page": 0, "total": 0}
+  answer source chatThread with {"rows": [], "running": false, "status": "", "mascot": "", "link": "", "delayMs": 0, "refresh": false, "reconnectingBanner": false, "reconnectStartedAt": 0, "answerable": "", "newestResult": "", "version": 0, "sending": false, "reading": true, "flushable": false, "stopError": "", "elapsed": 0, "consent": false, "awaiting": false, "creditsOut": false, "creditsHeld": false, "failed": false, "unaccepted": false, "acceptInMs": 0, "retrying": false, "rereadMs": 0, "rereadKey": 0, "diagnosticsPending": false, "lastEventAt": 0, "lastByteAt": 0, "byteSeq": 0, "eventSeq": 0, "history": true, "notice": "", "noticeSeq": 0, "returned": "", "returnedSeq": 0, "stoppedUnsent": false}
+  at "/bots/b1"
+  clock data
+  clock settle
+  expect text "attach-scan-progress-text" == "올리는 중"
+  answer source chatThread with {"rows": [], "running": false, "status": "", "mascot": "", "link": "", "delayMs": 0, "refresh": false, "reconnectingBanner": false, "reconnectStartedAt": 0, "answerable": "", "newestResult": "", "version": 0, "sending": false, "reading": false, "flushable": false, "stopError": "", "elapsed": 0, "consent": false, "awaiting": false, "creditsOut": false, "creditsHeld": false, "failed": false, "unaccepted": false, "acceptInMs": 0, "retrying": false, "rereadMs": 0, "rereadKey": 0, "diagnosticsPending": false, "lastEventAt": 0, "lastByteAt": 0, "byteSeq": 0, "eventSeq": 0, "history": true, "notice": "", "noticeSeq": 0, "returned": "", "returnedSeq": 0, "stoppedUnsent": false}
+  clock data
+  clock settle
+  expect tree missing "attach-scan-progress"
+
+test "a failed attach leaves no progress line"
+  locale "ko-KR"
+  answer source scanProgress with {"id": "", "running": false, "page": 0, "total": 0}
+  answer source chatAttach with {"ok": false, "id": "", "name": "resume.pdf", "errorTitle": "", "errorBody": "", "notice": ""}
+  fail source chatAttach
+  at "/bots/b1"
+  clock data
+  tap "composer-attach"
+  clock settle
+  answer source scanProgress with {"id": "u1", "running": true, "page": 1, "total": 1}
+  tap "chat-attach-notice-ok"
+  clock settle
+  pick "chat-attach-input" "fixtures/resume.pdf"
+  clock data
+  clock settle
+  expect tree missing "attach-scan-progress"
+
+test "a cancelled read leaves no progress line"
+  locale "ko-KR"
+  answer source scanProgress with {"id": "u1", "running": true, "page": 1, "total": 1}
+  answer source chatThread with {"rows": [], "running": false, "status": "", "mascot": "", "link": "", "delayMs": 0, "refresh": false, "reconnectingBanner": false, "reconnectStartedAt": 0, "answerable": "", "newestResult": "", "version": 0, "sending": false, "reading": true, "flushable": false, "stopError": "", "elapsed": 0, "consent": false, "awaiting": false, "creditsOut": false, "creditsHeld": false, "failed": false, "unaccepted": false, "acceptInMs": 0, "retrying": false, "rereadMs": 0, "rereadKey": 0, "diagnosticsPending": false, "lastEventAt": 0, "lastByteAt": 0, "byteSeq": 0, "eventSeq": 0, "history": true, "notice": "", "noticeSeq": 0, "returned": "", "returnedSeq": 0, "stoppedUnsent": false}
+  at "/bots/b1"
+  clock data
+  clock settle
+  expect tree has "attach-scan-progress"
+  tap "attach-scan-cancel"
+  clock data
+  clock settle
+  expect sent cancelScan.0 == "u1"
+  expect tree missing "attach-scan-progress"
+
+test "a refused file leaves no progress line"
+  locale "ko-KR"
+  answer source scanProgress with {"id": "", "running": false, "page": 0, "total": 0}
+  answer source chatAttach with {"ok": false, "id": "", "name": "6-hard-to-read.pdf", "errorTitle": "글자를 읽을 수 없는 파일이에요", "errorBody": "스캔한 쪽은 읽을 수 없어요.", "notice": ""}
+  at "/bots/b1"
+  clock data
+  tap "composer-attach"
+  clock settle
+  answer source scanProgress with {"id": "u1", "running": true, "page": 1, "total": 1}
+  tap "chat-attach-notice-ok"
+  clock settle
+  pick "chat-attach-input" "fixtures/resume.pdf"
+  clock data
+  clock settle
+  expect tree missing "attach-scan-progress"
+  expect open "chat-attach-alert-b1"
+  expect text "chat-attach-alert-body" == "스캔한 쪽은 읽을 수 없어요."
+
+test "a file window closed without a choice leaves no progress line"
+  locale "ko-KR"
+  answer source scanProgress with {"id": "", "running": false, "page": 0, "total": 0}
+  at "/bots/b1"
+  clock data
+  tap "composer-attach"
+  clock settle
+  tap "chat-attach-notice-ok"
+  clock settle
+  answer source scanProgress with {"id": "u1", "running": true, "page": 1, "total": 1}
+  answer source chatThread with {"rows": [], "running": false, "status": "", "mascot": "", "link": "", "delayMs": 0, "refresh": false, "reconnectingBanner": false, "reconnectStartedAt": 0, "answerable": "", "newestResult": "", "version": 0, "sending": false, "reading": true, "flushable": false, "stopError": "", "elapsed": 0, "consent": false, "awaiting": false, "creditsOut": false, "creditsHeld": false, "failed": false, "unaccepted": false, "acceptInMs": 0, "retrying": false, "rereadMs": 0, "rereadKey": 0, "diagnosticsPending": false, "lastEventAt": 0, "lastByteAt": 0, "byteSeq": 0, "eventSeq": 0, "history": true, "notice": "", "noticeSeq": 0, "returned": "", "returnedSeq": 0, "stoppedUnsent": false}
+  clock data
+  clock settle
+  expect tree has "attach-scan-progress"
+  pick "chat-attach-input" cancel
+  clock data
+  clock settle
+  expect tree missing "attach-scan-progress"
