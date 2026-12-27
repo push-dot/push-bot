@@ -437,9 +437,67 @@ fn a_scan_without_a_number_sends_the_pdf_and_the_text() {
     assert_eq!((up.ok, up.notice.as_str()), (true, ""));
     let calls = native_calls.borrow();
     let write = calls.iter().find(|call| call["op"] == "writeUpload").unwrap();
+    assert_eq!(write["text"], "회의록");
+    assert_eq!(write["textSource"], "DEVICE");
     assert_eq!(write["residentNumberFound"], "false");
     assert!(write.get("maskedKinds").is_none());
     assert_eq!(write["filePath"], "app:/tmp/picked/1.pdf");
+}
+
+#[test]
+fn an_empty_read_sends_the_file_without_text_fields_and_shows_the_servers_sentence() {
+    let (mut w, _) = world(|_| {
+        reply(
+            422,
+            json!({
+                "error": {
+                    "code": "UNREADABLE_SOURCE",
+                    "message": "스캔한 쪽은 읽을 수 없어요.",
+                    "details": { "reason": "SCANNED_PAGE" }
+                }
+            }),
+        )
+    });
+    let native_calls = Rc::new(RefCell::new(Vec::new()));
+    let seen_native = native_calls.clone();
+    w.native = Box::new(move |r| {
+        let call: Json = serde_json::from_slice(&r.body).unwrap_or_default();
+        seen_native.borrow_mut().push(call.clone());
+        match call["op"].as_str().unwrap_or_default() {
+            "pdfText" => Some(native_reply(json!({
+                "ok": true,
+                "pageCount": 1,
+                "pages": [{"index": 0, "chars": 0, "picture": true, "text": ""}],
+            }))),
+            "readScan" => Some(native_reply(json!({
+                "ok": true,
+                "scan": true,
+                "pageCount": 1,
+                "pages": [{"index": 0, "chars": 0, "picture": true, "scanned": true, "blank": true, "text": " \n"}],
+            }))),
+            "writeUpload" => Some(native_reply(json!({
+                "ok": true,
+                "path": "app:/tmp/picked/upload-empty.multipart",
+                "contentType": "multipart/form-data; boundary=B",
+            }))),
+            "scanState" => Some(native_reply(json!({"ok": true, "id": call["id"], "done": true, "running": false}))),
+            "deleteTemp" => Some(native_reply(json!({"ok": true}))),
+            other => panic!("unexpected native op {other}"),
+        }
+    });
+    let up = upload_unmocked(&mut w, "material", "6-hard-to-read.pdf", "application/pdf", 3.0);
+    let calls = native_calls.borrow();
+    let write = calls.iter().find(|call| call["op"] == "writeUpload").unwrap();
+    assert!(write.get("text").is_none());
+    assert!(write.get("textSource").is_none());
+    assert!(write.get("residentNumberFound").is_none());
+    assert!(write.get("pageCount").is_none());
+    assert!(write.get("maskedKinds").is_none());
+    assert_eq!(write["filePath"], "app:/tmp/picked/1.pdf");
+    assert_eq!(
+        (up.ok, up.error_title.as_str(), up.error_body.as_str()),
+        (false, "글자를 읽을 수 없는 파일이에요", "스캔한 쪽은 읽을 수 없어요.")
+    );
 }
 
 #[test]

@@ -776,14 +776,19 @@ final class ScanReader {
 
     private func writeUpload(_ request: [String: Any], _ reply: ExactReply) {
         guard let kind = request["kind"] as? String,
-              let fileName = request["fileName"] as? String,
-              let text = request["text"] as? String
+              let fileName = request["fileName"] as? String
         else {
             reply.fail("upload")
             return
         }
+        let text = request["text"] as? String
         let uploadId = request["id"] as? String ?? ""
         let filePath = request["filePath"] as? String
+        let read = text?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
+        if !read && filePath == nil {
+            reply.fail("upload")
+            return
+        }
         if !uploadId.isEmpty && state.sync(execute: { cancelledIds.contains(uploadId) }) {
             send(reply, ["ok": false, "error": "cancelled"])
             return

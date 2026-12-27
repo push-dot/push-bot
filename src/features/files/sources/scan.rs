@@ -7,6 +7,7 @@ use crate::features::files::constants::SOURCE_UPLOAD_KIND;
 use crate::features::files::types::{Picked, ScannedUpload};
 use crate::features::files::utils::{mime_of, upload_name};
 use crate::shared::utils::sensitive::mask;
+use crate::shared::utils::text::js_trim;
 
 pub const MIN_READABLE_CHARS: f64 = 20.0;
 pub const MAX_SCAN_PAGES: usize = 20;
@@ -195,6 +196,7 @@ impl ScanReader {
         if text.chars().count() > MAX_DEVICE_TEXT_CHARS {
             return if found { Read::TooLong } else { Read::Raw };
         }
+        let read = !js_trim(&text).is_empty();
         if !found && !pictures_read {
             return Read::Raw;
         }
@@ -205,13 +207,17 @@ impl ScanReader {
             "id": self.id,
             "kind": SOURCE_UPLOAD_KIND,
             "fileName": name,
-            "text": text,
-            "textSource": "DEVICE",
-            "residentNumberFound": if found { "true" } else { "false" },
-            "pageCount": scan_page_count(pages).max(1),
         });
-        if found {
-            body["maskedKinds"] = json!(masked.kinds.iter().map(|kind| kind.name()).collect::<Vec<_>>());
+        if read {
+            body["text"] = json!(text);
+            body["textSource"] = json!("DEVICE");
+            body["residentNumberFound"] = json!(if found { "true" } else { "false" });
+            body["pageCount"] = json!(scan_page_count(pages).max(1));
+            if found {
+                body["maskedKinds"] = json!(masked.kinds.iter().map(|kind| kind.name()).collect::<Vec<_>>());
+            } else {
+                body["filePath"] = json!(self.picked.path);
+            }
         } else {
             body["filePath"] = json!(self.picked.path);
         }
