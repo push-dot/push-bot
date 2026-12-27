@@ -399,7 +399,7 @@ test "the first upload notice keeps its title once in English"
   tap "composer-attach"
   clock settle
   expect name "chat-attach-notice-b1" == "Hide your resident registration number before you upload."
-  expect text "chat-attach-notice-body" == "Numbers we find are hidden. We don't find every number."
+  expect text "chat-attach-notice-body" == "We hide the numbers we find, but we may miss some."
 
 test "+ opens the file window at once, after the resident number notice the first time only"
   locale "ko-KR"
@@ -409,7 +409,7 @@ test "+ opens the file window at once, after the resident number notice the firs
   clock settle
   expect tree missing "pick-sheet"
   expect name "chat-attach-notice-b1" == "주민등록번호는 가리고 올려 주세요."
-  expect text "chat-attach-notice-body" == "찾은 번호는 가려요. 모든 번호를 찾지는 않아요."
+  expect text "chat-attach-notice-body" == "앱이 찾은 번호는 가려요. 못 찾는 번호도 있어요."
   expect open "chat-attach-notice-b1"
   tap "chat-attach-notice-ok"
   clock data
