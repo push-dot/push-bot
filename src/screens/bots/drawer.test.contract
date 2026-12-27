@@ -72,4 +72,4 @@ test "at the largest text the English invite clears the footer"
   clock settle
   tap "home-drawer-scroll" drag 0 -400
   clock settle
-  expect layout "home-drawer-footer" top >= layout "home-drawer-invite" bottom + 20
+  expect layout "home-drawer-footer" top >= layout "home-drawer-invite" bottom

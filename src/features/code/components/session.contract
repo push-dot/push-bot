@@ -297,7 +297,7 @@ component CodeSession
     after(1, hideReconnect)
   task followCreated when sessionId == "new" and view.id != "" and view.id != "new" and (not view.running or stopSettled) and canFollow key=view.id
     after(1, goCreated)
-  task followEnd when view.loaded and (not away or view.errorCode == "STREAM_LOST") key=`${view.version}|${view.errorCode}|${view.error}`
+  task followEnd when view.loaded and not away key=`${view.version}|${view.errorCode}|${view.error}`
     after(1, toEnd)
   task accepted when view.sent > 0 key=view.sent
     after(1, clearSent)
