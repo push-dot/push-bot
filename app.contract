@@ -733,7 +733,7 @@ component PushBot
   action openCode(url: string)
     nav = open(nav, url)
   action openCodeSession(sessionId: string)
-    nav = open(select(nav, "code"), path("session", sessionId))
+    nav = push(nav, path("session", sessionId))
   action openPlanScreen
     nav = open(select(nav, "my"), path("plan"))
   action openInTab(url: string)
