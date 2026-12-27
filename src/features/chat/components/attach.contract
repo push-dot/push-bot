@@ -31,7 +31,7 @@ component ComposerAttach
         column width=36 height=36 border-radius=18 align-items="center" justify-content="center" backgroundMaterial="glass"
           image "symbol:add" font-size=20 color="push.t1"
       dialog id=`chat-attach-notice-${botId}` role="alertdialog" close=noticeClosed aria-label=t("upload.residentNumberNotice") testId=`chat-attach-notice-${botId}`
-        text t("upload.residentNumberNotice") testId="chat-attach-notice-body"
+        text t("upload.residentNumberNoticeBody") testId="chat-attach-notice-body"
         button press=accept commandfor=`chat-attach-notice-${botId}` command="close" testId="chat-attach-notice-ok"
           text t("common.ok")
 
