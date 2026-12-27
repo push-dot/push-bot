@@ -3878,7 +3878,7 @@ test "the plug-in list leads to the API key modal and reads the key state again"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source codeKeys with {"shown": true, "available": true, "credits": "", "blocked": "", "rows": []}
-  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "planRequired": false, "items": []}
+  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "planRequired": false, "items": [{"id": "pstack", "name": "pstack", "description": "더 깊게", "kind": "skill", "installed": true, "enabled": true, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}, {"id": "superpowers", "name": "superpowers", "description": "테스트", "kind": "skill", "installed": true, "enabled": true, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}]}
   tap "tab-code"
   clock data
   tap "connect-code"
@@ -3887,6 +3887,8 @@ test "the plug-in list leads to the API key modal and reads the key state again"
   expect text "code-plugins-title" == "플러그인 연결"
   expect text "code-api-key-connect" == "연결"
   expect layout "code-api-key-row" top >= layout "code-github" top
+  expect layout "code-api-key-row" top == layout "code-github-row" bottom + 28 within 1
+  expect layout "plugin-superpowers-row" top == layout "plugin-pstack-row" bottom + 28 within 1
   tap "code-api-key-connect"
   clock settle
   clock data

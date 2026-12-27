@@ -22,7 +22,7 @@ component CodePlugins
   resource github = githubIntegration(termsAgreed) as shape GitHubStatus else empty() transient
   resource keys = codeKeys() as shape CodeKeys else empty() transient
   derive keySaved = keys.rows.filter(r => r.saved).length > 0
-  derive keyRow = ConnectionRow(key="apiKey", testId="code-api-key", tile="symbol:key", name=t("code.apiKey.row"), description=t("code.apiKey.about"), line="", lineId="", label=(keySaved ? t("common.connected") : t("connections.pill.connect")), tone=(keySaved ? "dim" : "plain"), pillId=(keySaved ? "open" : "connect"), busy=(not current(keys) and not failed(keys)))
+  derive keyRow = ConnectionRow(key="apiKey", testId="code-api-key", tile="symbol:sf/key.fill", name=t("code.apiKey.row"), description=t("code.apiKey.about"), line="", lineId="", label=(keySaved ? t("common.connected") : t("connections.pill.connect")), tone=(keySaved ? "dim" : "plain"), pillId=(keySaved ? "open" : "connect"), busy=(not current(keys) and not failed(keys)))
   state away = false
   task rereadKeys when active and away
     after(1, reloadKeys)
@@ -143,7 +143,8 @@ component CodePlugins
             if disconnectError != ""
               text disconnectError class=c1 color="push.red" testId="code-github-disconnect-error"
             if failed(keys) or not current(keys) or keys.shown
-              ConnectionRowView(row=keyRow, press=leaveForKeys, open=leaveForKeys)
+              column padding-top=20 display="flex" flex-direction="column"
+                ConnectionRowView(row=keyRow, press=leaveForKeys, open=leaveForKeys)
           column height=1 background-color="push.line"
           if plugins.planRequired
             column display="flex" flex-direction="column" align-items="center" gap=8 padding="24px 20px" testId="code-plugins-plan"
