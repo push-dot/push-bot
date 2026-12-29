@@ -54,6 +54,7 @@ test "a user who never agreed sees the notice without the updated line"
   at "/bots/b1"
   clock data
   clock +1
+  clock data
   expect tree has "consent-sheet"
   expect tree missing "consent-updated"
 
@@ -63,6 +64,7 @@ test "a user who never agreed sees the notice without the updated line in Englis
   at "/bots/b1"
   clock data
   clock +1
+  clock data
   expect tree has "consent-sheet"
   expect tree missing "consent-updated"
 
@@ -96,3 +98,79 @@ test "a failed save keeps the updated notice open with the error"
   clock +1
   expect text "consent-error" == "동⁠의⁠를 바⁠꾸⁠지 못⁠했⁠어⁠요⁠. 잠⁠시 뒤⁠에 다⁠시 해 주⁠세⁠요⁠."
   expect tree has "consent-sheet"
+
+test "a 2.1 offer shows the new lines and agreeing sends 2.1 without a decline"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method GET with 200 {"data": {"aiTransfer": {"version": "2.0", "aiTransferValid": true, "noticeVersion": "2.1", "updateOffered": true}}}
+  at "/bots/b1"
+  clock data
+  clock +1
+  clock +400
+  clock data
+  expect tree has "consent-offered"
+  expect tree has "consent-device-time"
+  expect tree missing "consent-decline-note"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method GET with 200 {"data": {"aiTransfer": {"version": "2.0", "aiTransferValid": true, "noticeVersion": "2.1"}}}
+  tap "consent-agree"
+  clock data
+  clock +1
+  clock data
+  clock settle
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method PUT times == 1
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method PUT body == {"aiTransfer": true, "aiTransferVersion": "2.1"}
+  expect tree missing "consent-sheet"
+
+test "closing a 2.1 offer declines that version once and the sheet stays closed"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method GET with 200 {"data": {"aiTransfer": {"version": "2.0", "aiTransferValid": true, "noticeVersion": "2.1", "updateOffered": true}}}
+  at "/bots/b1"
+  clock data
+  clock +1
+  clock +400
+  clock data
+  expect tree has "consent-offered"
+  tap "consent-decline"
+  clock data
+  clock +1
+  clock data
+  clock settle
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method PUT times == 1
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method PUT body == {"aiTransferDeclinedVersion": "2.1"}
+  expect tree missing "consent-sheet"
+  reload
+  clock data
+  clock +1
+  expect tree missing "consent-sheet"
+
+test "without a notice version the sheet is unchanged and agreeing sends 2.0"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method GET with 200 {"data": {"aiTransfer": {"aiTransferValid": false}}}
+  at "/bots/b1"
+  clock data
+  clock +1
+  clock +400
+  clock data
+  expect tree has "consent-sheet"
+  expect tree missing "consent-updated"
+  expect tree missing "consent-offered"
+  expect tree missing "consent-device-time"
+  expect tree has "consent-decline-note"
+  tap "consent-agree"
+  clock data
+  clock +1
+  clock data
+  clock settle
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method PUT times == 1
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method PUT body == {"aiTransfer": true, "aiTransferVersion": "2.0"}
+
+test "a new person on notice 2.1 sees the device line and can still decline"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method GET with 200 {"data": {"aiTransfer": {"aiTransferValid": false, "noticeVersion": "2.1"}}}
+  at "/bots/b1"
+  clock data
+  clock +1
+  clock +400
+  clock data
+  expect tree has "consent-device-time"
+  expect tree has "consent-decline-note"
+  expect tree missing "consent-offered"

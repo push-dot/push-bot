@@ -41,6 +41,7 @@ pub const RUST_SOURCES: &[&str] = form_draft_names![
     "startupPush",
     "legalGate",
     "agreeConsents",
+    "aiNotice",
     "dismissConsent",
     "takeRestored",
     "updateGate",

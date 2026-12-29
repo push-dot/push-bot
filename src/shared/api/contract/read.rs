@@ -209,6 +209,30 @@ pub enum TransferNotice {
     Updated,
 }
 
+pub fn notice_version(consents: &Json) -> &'static str {
+    match consents.get("aiTransfer").and_then(|t| t.get("noticeVersion")).and_then(Json::as_str) {
+        None | Some("") | Some(crate::shared::utils::constants::AI_NOTICE_FIRST) => crate::shared::utils::constants::AI_NOTICE_FIRST,
+        _ => crate::shared::utils::constants::AI_NOTICE_NEWEST,
+    }
+}
+
+pub fn known_notice(text: &str) -> &'static str {
+    if text == crate::shared::utils::constants::AI_NOTICE_NEWEST {
+        crate::shared::utils::constants::AI_NOTICE_NEWEST
+    } else {
+        crate::shared::utils::constants::AI_NOTICE_FIRST
+    }
+}
+
+pub fn update_offered(consents: &Json) -> bool {
+    let Some(transfer) = consents.get("aiTransfer") else {
+        return false;
+    };
+    transfer.get("updateOffered").and_then(Json::as_bool) == Some(true)
+        && transfer.get("aiTransferValid").and_then(Json::as_bool) == Some(true)
+        && notice_version(consents) == crate::shared::utils::constants::AI_NOTICE_NEWEST
+}
+
 pub fn transfer_notice(consents: &Json) -> TransferNotice {
     let transfer = consents.get("aiTransfer");
     if let Some(valid) = transfer.and_then(|t| t.get("aiTransferValid")).and_then(Json::as_bool) {
@@ -255,5 +279,28 @@ mod tests {
         for (consents, expected) in cases {
             assert_eq!(transfer_notice(&consents), expected, "{consents}");
         }
+    }
+
+    #[test]
+    fn the_notice_version_is_2_0_unless_the_server_names_another() {
+        assert_eq!(notice_version(&json!({})), "2.0");
+        assert_eq!(notice_version(&json!({ "aiTransfer": {} })), "2.0");
+        assert_eq!(notice_version(&json!({ "aiTransfer": { "noticeVersion": "" } })), "2.0");
+        assert_eq!(notice_version(&json!({ "aiTransfer": { "noticeVersion": "2.0" } })), "2.0");
+        assert_eq!(notice_version(&json!({ "aiTransfer": { "noticeVersion": "2.1" } })), "2.1");
+        assert_eq!(notice_version(&json!({ "aiTransfer": { "noticeVersion": "2.2" } })), "2.1");
+        assert_eq!(known_notice("2.1"), "2.1");
+        assert_eq!(known_notice("2.2"), "2.0");
+        assert_eq!(known_notice(""), "2.0");
+        assert!(update_offered(
+            &json!({ "aiTransfer": { "noticeVersion": "2.1", "updateOffered": true, "aiTransferValid": true } })
+        ));
+        assert!(!update_offered(
+            &json!({ "aiTransfer": { "noticeVersion": "2.1", "updateOffered": true, "aiTransferValid": false } })
+        ));
+        assert!(!update_offered(
+            &json!({ "aiTransfer": { "noticeVersion": "2.0", "updateOffered": true, "aiTransferValid": true } })
+        ));
+        assert!(!update_offered(&json!({})));
     }
 }

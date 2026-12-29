@@ -247,10 +247,10 @@ pub fn put_ai_transfer_off() -> Fetch {
         .timeout(crate::features::my::AI_TRANSFER_OFF_TIMEOUT_MS as u32)
 }
 
-pub fn put_ai_transfer_agree() -> Fetch {
+pub fn put_ai_transfer_agree(version: &str) -> Fetch {
     Fetch::new(Method::Put, "me/consents").body(json!({
         "aiTransfer": true,
-        "aiTransferVersion": crate::shared::utils::constants::AI_TRANSFER_VERSION,
+        "aiTransferVersion": version,
     }))
 }
 

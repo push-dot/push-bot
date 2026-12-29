@@ -2,18 +2,16 @@ use exact_runner::{Store, StoreError};
 
 use super::constants::{ADMITTED_SECRET, SESSION_SECRET, TERMS_SEEN_SECRET, TRANSFER_NOTICE_SECRET};
 use crate::shared::api::session::{parse_session, session_json, Session};
-use crate::shared::utils::constants::AI_TRANSFER_VERSION;
-
 pub fn kept(store: &Store, name: &str) -> Option<String> {
     store.read(name).ok().flatten().filter(|v| !v.is_empty()).map(str::to_string)
 }
 
-pub fn transfer_notice_dismissed(store: &Store) -> bool {
-    kept(store, TRANSFER_NOTICE_SECRET).is_some_and(|mark| mark == AI_TRANSFER_VERSION)
+pub fn transfer_notice_dismissed(store: &Store, version: &str) -> bool {
+    kept(store, TRANSFER_NOTICE_SECRET).is_some_and(|mark| mark == version)
 }
 
-pub fn dismiss_transfer_notice(store: &mut Store) {
-    let _ = store.set(TRANSFER_NOTICE_SECRET, AI_TRANSFER_VERSION);
+pub fn dismiss_transfer_notice(store: &mut Store, version: &str) {
+    let _ = store.set(TRANSFER_NOTICE_SECRET, version);
 }
 
 pub fn forget_account_marks(store: &mut Store) {
@@ -92,11 +90,12 @@ mod tests {
     #[test]
     fn a_dismissed_transfer_notice_is_kept_until_the_account_signs_out() {
         let mut s = store(&[("session", "a")]);
-        assert!(!transfer_notice_dismissed(&s));
-        dismiss_transfer_notice(&mut s);
-        assert!(transfer_notice_dismissed(&s));
+        assert!(!transfer_notice_dismissed(&s, "2.0"));
+        dismiss_transfer_notice(&mut s, "2.0");
+        assert!(transfer_notice_dismissed(&s, "2.0"));
+        assert!(!transfer_notice_dismissed(&s, "2.1"));
         Sessions::default().clear(&mut s).unwrap();
-        assert!(!transfer_notice_dismissed(&s));
+        assert!(!transfer_notice_dismissed(&s, "2.0"));
     }
 
     #[test]

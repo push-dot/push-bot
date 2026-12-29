@@ -71,7 +71,7 @@ test "declining the Code notice and agreeing on the next send sends once"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source legalGate with {"consentRequired": false, "termsRequired": false, "transferUpdateRequired": false, "revision": 0}
-  answer source codeConsents with {"off": true}
+  answer source codeConsents with {"off": true, "version": ""}
   answer source agreeConsents with {"ok": true}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST with 201 {"data": {"id": "s1", "title": "안녕", "status": "running"}}
   answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/active?after=0" method GET with 200
@@ -121,7 +121,7 @@ test "declining the app notice after a refused Code send leaves only the draft"
 test "declining the notice while a Code answer runs leaves the answer running"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-  answer source codeConsents with {"off": true}
+  answer source codeConsents with {"off": true, "version": ""}
   answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "running"}]}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "running", "messages": [{"id": "m1", "role": "user", "body": "안녕", "createdAt": "2026-12-13T00:00:00Z"}], "events": []}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/publish" method GET with 404 {"error": {"code": "NO_PUBLISH", "message": "none"}}

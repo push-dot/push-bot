@@ -184,6 +184,8 @@
   "bot.consent.retention": "보유 기간",
   "bot.consent.retentionBody": "요청을 처리하고 답을 만드는 데만 써요. AI 모델 학습에는 쓰지 않으며, 각 회사는 답을 만든 뒤 자기 정책에 따른 기간만 보관해요.",
   "bot.consent.updated": "정보를 받는 회사와 하는 일이 바뀌어서 다시 알려 드려요.",
+  "bot.consent.deviceTime": "날짜와 시각을 맞게 알 수 있게 기기의 시간대와 현지 시각도 함께 보내요.",
+  "bot.consent.offered": "동의하면 기기의 시간대와 현지 시각도 함께 보내요. 동의하지 않아도 Bot과 Code는 지금처럼 쓸 수 있고, Bot은 한국 시간을 기준으로 답해요.",
   "bot.consent.timing": "보내는 시점과 방법",
   "bot.consent.timingBody": "Bot에게 요청할 때마다 암호화된 통신으로 보내요.",
   "bot.consent.title": "Bot이 내 정보를 해외 AI 회사로 보내요",

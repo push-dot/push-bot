@@ -10,7 +10,7 @@ answer source meBilling with {"loaded": true, "plan": "PRO", "hasUsage": true, "
 answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method GET with 200 {"data": []}
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method GET with 200 {"data": []}
-answer source codeConsents with {"off": false}
+answer source codeConsents with {"off": false, "version": ""}
 answer source getDetails with []
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/publish" method GET with 404 {"error": {"code": "NO_PUBLISH", "message": "none"}}
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions" method GET with 200 {"data": []}

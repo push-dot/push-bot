@@ -185,6 +185,8 @@
   "bot.consent.timing": "When and how it's sent",
   "bot.consent.timingBody": "Sent over an encrypted connection each time you make a request to Bot.",
   "bot.consent.updated": "We've updated the list of companies that receive your information and what they do, so we're showing this again.",
+  "bot.consent.deviceTime": "Your device's time zone and local time are sent too, so your Bot gets dates and times right.",
+  "bot.consent.offered": "If you agree, your device's time zone and local time are sent too. If you don't agree, Bot and Code keep working as they do now, and your Bot goes by Korean time.",
   "bot.consent.title": "Bot sends my information to overseas AI companies",
   "bot.consent.transferNotice": "International transfer notice",
   "bot.delete": "Delete",

@@ -12,6 +12,7 @@ test "a 403 CONSENT_REQUIRED from any API opens the AI transfer sheet and agreei
   clock data
   clock +600
   clock settle
+  clock data
   expect tree has "gate-consent-sheet"
   expect tree has "gate-consent-ai-transfer"
   expect tree missing "consent-reference-toggle"
@@ -53,6 +54,7 @@ test "with the server's address the gate's AI sheet opens no page inside"
   clock data
   clock +600
   clock settle
+  clock data
   expect tree has "gate-consent-sheet"
   expect tree has "gate-consent-ai-transfer"
   clock settle

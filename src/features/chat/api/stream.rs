@@ -12,7 +12,7 @@ use crate::shared::infra::constants::{
     IDEMPOTENCY_KEY_HEADER, JSON_TYPE,
 };
 use crate::shared::infra::http::{url_of, Method, Options};
-use crate::shared::utils::constants::AI_TRANSFER_VERSION;
+
 use crate::shared::utils::text::encode_uri_component;
 
 pub fn bot_path(bot: &str, rest: &str) -> String {
@@ -109,12 +109,20 @@ pub fn delete_transcript(bot: &str) -> Next {
     need(Method::Delete, bot_path(bot, "transcript"), None)
 }
 
-pub fn put_consents(ai_transfer: bool) -> Next {
+pub fn read_consents() -> Next {
+    need(Method::Get, "me/consents".into(), None)
+}
+
+pub fn put_consents(ai_transfer: bool, version: &str) -> Next {
     let mut body = json!({ "aiTransfer": ai_transfer });
     if ai_transfer {
-        body["aiTransferVersion"] = json!(AI_TRANSFER_VERSION);
+        body["aiTransferVersion"] = json!(version);
     }
     need(Method::Put, "me/consents".into(), Some(body))
+}
+
+pub fn put_transfer_declined(version: &str) -> Next {
+    need(Method::Put, "me/consents".into(), Some(json!({ "aiTransferDeclinedVersion": version })))
 }
 
 pub fn allow_read_files() -> Next {

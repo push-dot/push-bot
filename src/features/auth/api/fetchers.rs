@@ -5,7 +5,6 @@ use crate::features::auth::constants::{AUTH_CALLBACK, PUSH_APP};
 use crate::features::auth::Provider;
 use crate::shared::api::errors::ApiFailure;
 use crate::shared::infra::http::{data, Method, Options};
-use crate::shared::utils::constants::AI_TRANSFER_VERSION;
 
 pub fn get_consents() -> Next {
     api(Method::Get, "me/consents", None)
@@ -48,10 +47,10 @@ pub fn get_legal() -> Next {
     api(Method::Get, "legal", None)
 }
 
-pub fn put_consents(ai_transfer: bool) -> Next {
+pub fn put_consents(ai_transfer: bool, version: &str) -> Next {
     let mut body = json!({ "aiTransfer": ai_transfer });
     if ai_transfer {
-        body["aiTransferVersion"] = json!(AI_TRANSFER_VERSION);
+        body["aiTransferVersion"] = json!(version);
     }
     api(Method::Put, "me/consents", Some(body))
 }

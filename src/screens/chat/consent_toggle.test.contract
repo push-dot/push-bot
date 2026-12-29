@@ -14,6 +14,7 @@ test "the AI transfer sheet agrees with version 2.0"
   at "/bots/b1"
   clock data
   clock +1
+  clock data
   expect tree has "consent-sheet"
   expect tree has "consent-ai-transfer"
   expect tree has "consent-country"
@@ -55,6 +56,7 @@ test "the chat AI transfer sheet keeps both buttons whole at phone size"
   clock data
   clock +1
   clock settle
+  clock data
   expect tree has "consent-sheet"
   expect layout "consent-agree" top >= layout "consent-sheet" top
   expect layout "consent-agree" bottom <= layout "consent-sheet" bottom
@@ -75,6 +77,7 @@ test "the chat AI transfer sheet keeps both buttons whole at phone size with the
   clock data
   clock +1
   clock settle
+  clock data
   expect tree has "consent-sheet"
   scroll "consent-decline"
   clock settle
@@ -99,6 +102,7 @@ test "the chat AI transfer sheet keeps both buttons whole at 320 with the larges
   clock data
   clock +1
   clock settle
+  clock data
   expect tree has "consent-sheet"
   scroll "consent-decline"
   clock settle
@@ -122,6 +126,7 @@ test "the chat AI transfer sheet keeps both buttons whole at 320"
   clock data
   clock +1
   clock settle
+  clock data
   expect tree has "consent-sheet"
   expect layout "consent-agree" top >= layout "consent-sheet" top
   expect layout "consent-agree" bottom <= layout "consent-sheet" bottom

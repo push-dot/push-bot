@@ -1958,7 +1958,7 @@ test "topic notes: they work with the memory switch off and in English"
 
 test "account: the AI transfer row shows the agreed date and a read-only notice"
   locale "ko-KR"
-  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   tap "tab-my"
   clock data
   tap "my-account"
@@ -1978,7 +1978,7 @@ test "account: the AI transfer row shows the agreed date and a read-only notice"
 
 test "account: the AI transfer row and read-only notice are in English"
   locale "en-US"
-  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "12/21/2026", "valid": true, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "12/21/2026", "valid": true, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   tap "tab-my"
   clock data
   tap "my-account"
@@ -1995,7 +1995,7 @@ test "account: the AI transfer row and read-only notice are in English"
 
 test "account: a transfer that was never agreed is off with no date"
   locale "ko-KR"
-  answer source meAiTransfer with {"loaded": true, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   tap "tab-my"
   clock data
   tap "my-account"
@@ -2006,7 +2006,7 @@ test "account: a transfer that was never agreed is off with no date"
 
 test "account: turning off the AI transfer asks first and cancel sends nothing"
   locale "ko-KR"
-  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   tap "tab-my"
   clock data
   tap "my-account"
@@ -2022,7 +2022,7 @@ test "account: turning off the AI transfer asks first and cancel sends nothing"
 
 test "account: back from the AI transfer confirmation sends nothing"
   locale "ko-KR"
-  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   tap "tab-my"
   clock data
   tap "my-account"
@@ -2036,7 +2036,7 @@ test "account: back from the AI transfer confirmation sends nothing"
 
 test "account: turning off waits for the server and then shows not agreed"
   locale "ko-KR"
-  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   answer source meSetAiTransfer with {"ok": true, "error": "", "pending": false}
   tap "tab-my"
   clock data
@@ -2046,7 +2046,7 @@ test "account: turning off waits for the server and then shows not agreed"
   type "account-ai-transfer" "false"
   clock settle
   tap "ai-transfer-off-confirm"
-  answer source meAiTransfer with {"loaded": true, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   clock data
   expect sent meSetAiTransfer.0 == false
   expect sent meSetAiTransfer times == 1
@@ -2055,7 +2055,7 @@ test "account: turning off waits for the server and then shows not agreed"
 
 test "account: a failed switch-off keeps the agreement and shows the error line"
   locale "ko-KR"
-  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   answer source meSetAiTransfer with {"ok": false, "error": "동의를 바꾸지 못했어요", "pending": false}
   tap "tab-my"
   clock data
@@ -2067,7 +2067,7 @@ test "account: a failed switch-off keeps the agreement and shows the error line"
   type "account-ai-transfer" "false"
   clock settle
   tap "ai-transfer-off-confirm"
-  answer source meAiTransfer with {"loaded": false, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false}
+  answer source meAiTransfer with {"loaded": false, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   clock data
   expect sent meSetAiTransfer times == 1
   expect text "account-ai-transfer-error" == "동⁠의⁠를 바⁠꾸⁠지 못⁠했⁠어⁠요"
@@ -2076,7 +2076,7 @@ test "account: a failed switch-off keeps the agreement and shows the error line"
 
 test "account: a failed switch-off keeps the switch on, and the next one clears the error"
   locale "ko-KR"
-  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   answer source meSetAiTransfer with {"ok": false, "error": "동의를 바꾸지 못했어요", "pending": false}
   at "/my/account"
   clock data
@@ -2085,7 +2085,7 @@ test "account: a failed switch-off keeps the switch on, and the next one clears 
   type "account-ai-transfer" "false"
   clock settle
   tap "ai-transfer-off-confirm"
-  answer source meAiTransfer with {"loaded": false, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false}
+  answer source meAiTransfer with {"loaded": false, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   clock data
   clock settle
   expect text "account-ai-transfer-error" == "동⁠의⁠를 바⁠꾸⁠지 못⁠했⁠어⁠요"
@@ -2095,7 +2095,7 @@ test "account: a failed switch-off keeps the switch on, and the next one clears 
   type "account-ai-transfer" "false"
   clock settle
   tap "ai-transfer-off-confirm"
-  answer source meAiTransfer with {"loaded": true, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   clock data
   clock settle
   expect text "account-ai-transfer" == "false"
@@ -2193,7 +2193,7 @@ test "account: leaving and coming back during switch-off sends no second request
   clock +1000
   back
   clock settle
-  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": true}
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": true, "noticeVersion": "", "shownVersion": "", "newer": false}
   tap "my-account"
   clock +1
   clock data
@@ -2204,7 +2204,7 @@ test "account: leaving and coming back during switch-off sends no second request
 
 test "account: switching on opens the notice and only agreeing turns it on"
   locale "ko-KR"
-  answer source meAiTransfer with {"loaded": true, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   answer source meAgreeAiTransfer with {"ok": true, "error": ""}
   tap "tab-my"
   clock data
@@ -2222,7 +2222,7 @@ test "account: switching on opens the notice and only agreeing turns it on"
   expect text "account-ai-transfer-sub" == "동의하지 않았어요"
   type "account-ai-transfer" "true"
   clock settle
-  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   tap "consent-agree"
   clock data
   expect sent meAgreeAiTransfer times == 1
@@ -2230,7 +2230,7 @@ test "account: switching on opens the notice and only agreeing turns it on"
 
 test "account: a 1.0 agreement link opens the 2.0 notice with the agree button"
   locale "ko-KR"
-  answer source meAiTransfer with {"loaded": true, "on": true, "version": "1.0", "at": "2026-10-21T00:00:00Z", "date": "2026년 10월 21일", "valid": false, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "1.0", "at": "2026-10-21T00:00:00Z", "date": "2026년 10월 21일", "valid": false, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   tap "tab-my"
   clock data
   tap "my-account"
@@ -2243,9 +2243,27 @@ test "account: a 1.0 agreement link opens the 2.0 notice with the agree button"
   expect tree has "consent-agree"
   expect text "consent-updated" == "정⁠보⁠를 받⁠는 회⁠사⁠와 하⁠는 일⁠이 바⁠뀌⁠어⁠서 다⁠시 알⁠려 드⁠려⁠요⁠."
 
+test "account: a 2.0 agreement with notice 2.1 opens the agree dialog"
+  locale "ko-KR"
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false, "noticeVersion": "2.1", "shownVersion": "2.0", "newer": true}
+  answer source meAgreeAiTransfer with {"ok": true, "error": ""}
+  tap "tab-my"
+  clock data
+  tap "my-account"
+  clock settle
+  clock data
+  tap "account-ai-transfer-learn"
+  clock settle
+  expect open "ai-transfer-agree-dialog"
+  expect tree has "consent-offered"
+  expect tree has "consent-device-time"
+  tap "consent-decline"
+  clock settle
+  expect sent meAgreeAiTransfer times == 0
+
 test "account: the AI transfer confirmation is in English and cancel sends nothing"
   locale "en-US"
-  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "12/21/2026", "valid": true, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "12/21/2026", "valid": true, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   at "/my/account"
   clock +1
   clock data
@@ -2260,7 +2278,7 @@ test "account: the AI transfer confirmation is in English and cancel sends nothi
 
 test "account: the English notice opens for a new agreement and sends nothing until agreed"
   locale "en-US"
-  answer source meAiTransfer with {"loaded": true, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   at "/my/account"
   clock +1
   clock data
@@ -2277,7 +2295,7 @@ test "account: the English notice opens for a new agreement and sends nothing un
 
 test "account: cancel and back keep the AI transfer switch on until the server says off"
   locale "ko-KR"
-  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   at "/my/account"
   clock +1
   clock data
@@ -2296,7 +2314,7 @@ test "account: cancel and back keep the AI transfer switch on until the server s
   type "account-ai-transfer" "true"
   clock settle
   expect closed "ai-transfer-agree-dialog"
-  answer source meAiTransfer with {"loaded": true, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   clock data
   expect text "account-ai-transfer-sub" == "동의하지 않았어요"
   type "account-ai-transfer" "true"
@@ -2305,7 +2323,7 @@ test "account: cancel and back keep the AI transfer switch on until the server s
 
 test "account: the AI transfer notice starts at the date's left edge"
   locale "ko-KR"
-  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   tap "tab-my"
   clock data
   tap "my-account"
@@ -2315,7 +2333,7 @@ test "account: the AI transfer notice starts at the date's left edge"
 
 test "account: the AI transfer notice starts at the date's left edge in English"
   locale "en-US"
-  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "12/21/2026", "valid": true, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "12/21/2026", "valid": true, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   tap "tab-my"
   clock data
   tap "my-account"
@@ -2431,7 +2449,7 @@ test "home: the rows stay behind the invite sheet and read again on close"
 
 test "account: the read-only AI transfer notice is a dialog sheet with its close last"
   locale "ko-KR"
-  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   tap "tab-my"
   clock data
   tap "my-account"
@@ -2452,7 +2470,7 @@ test "account: the read-only AI transfer notice is a dialog sheet with its close
 
 test "account: the AI transfer agreement is a dialog sheet"
   locale "ko-KR"
-  answer source meAiTransfer with {"loaded": true, "on": true, "version": "1.0", "at": "2026-10-21T00:00:00Z", "date": "2026년 10월 21일", "valid": false, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "1.0", "at": "2026-10-21T00:00:00Z", "date": "2026년 10월 21일", "valid": false, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   answer source meAgreeAiTransfer with {"ok": true, "error": ""}
   tap "tab-my"
   clock data
@@ -2473,7 +2491,7 @@ test "account: the AI transfer agreement is a dialog sheet"
 
 test "account: the notice returns after reading the privacy page"
   locale "ko-KR"
-  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   tap "tab-my"
   clock data
   tap "my-account"
@@ -2557,7 +2575,7 @@ test "the AI transfer notice keeps its close button in view at the largest text 
   size 320x568
   prefer root-font-size "53"
   locale "ko-KR"
-  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   tap "tab-my"
   clock data
   tap "my-account"
@@ -2576,7 +2594,7 @@ test "the AI transfer agreement keeps its buttons in view at the largest text si
   size 320x568
   prefer root-font-size "53"
   locale "ko-KR"
-  answer source meAiTransfer with {"loaded": true, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   tap "tab-my"
   clock data
   tap "my-account"
@@ -2700,7 +2718,7 @@ test "a failed notice document retries inside the sheet"
 test "the notice links line up with their rows (320 ko)"
   size 320x568
   locale "ko-KR"
-  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   at "/my/account"
   clock data
   clock +1
@@ -2713,7 +2731,7 @@ test "the notice links line up with their rows (320 ko)"
 test "the notice links line up with their rows (320 en)"
   size 320x568
   locale "en-US"
-  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   at "/my/account"
   clock data
   clock +1
@@ -2727,7 +2745,7 @@ test "the notice links line up with their rows (440 ko largest)"
   size 440x956
   prefer root-font-size "53"
   locale "ko-KR"
-  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   at "/my/account"
   clock data
   clock +1
@@ -2741,7 +2759,7 @@ test "the notice links line up with their rows (440 en largest)"
   size 440x956
   prefer root-font-size "53"
   locale "en-US"
-  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   at "/my/account"
   clock data
   clock +1
@@ -2754,7 +2772,7 @@ test "the notice links line up with their rows (440 en largest)"
 test "the notice links line up with their rows (320 ko normal)"
   size 320x568
   locale "ko-KR"
-  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   at "/my/account"
   clock data
   clock +1
@@ -2767,7 +2785,7 @@ test "the notice links line up with their rows (320 ko normal)"
 test "the notice links line up with their rows (320 en normal)"
   size 320x568
   locale "en-US"
-  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   at "/my/account"
   clock data
   clock +1
@@ -2781,7 +2799,7 @@ test "account: the AI transfer agreement keeps both buttons whole at phone size"
   size 440x956
   prefer safe-area "62 0 34 0"
   locale "ko-KR"
-  answer source meAiTransfer with {"loaded": true, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   tap "tab-my"
   clock data
   tap "my-account"
@@ -2804,7 +2822,7 @@ test "account: the AI transfer agreement keeps both buttons whole at phone size 
   prefer safe-area "62 0 34 0"
   prefer root-font-size "53"
   locale "ko-KR"
-  answer source meAiTransfer with {"loaded": true, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   tap "tab-my"
   clock data
   tap "my-account"
@@ -2828,7 +2846,7 @@ test "account: the AI transfer agreement keeps both buttons whole at 320 with th
   size 320x568
   prefer root-font-size "53"
   locale "ko-KR"
-  answer source meAiTransfer with {"loaded": true, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   tap "tab-my"
   clock data
   tap "my-account"
@@ -2851,7 +2869,7 @@ test "account: the AI transfer agreement keeps both buttons whole at 320 with th
 test "account: the AI transfer agreement keeps both buttons whole at 320"
   size 320x568
   locale "ko-KR"
-  answer source meAiTransfer with {"loaded": true, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   tap "tab-my"
   clock data
   tap "my-account"
@@ -2974,7 +2992,7 @@ test "my: the transfer notice wraps long addresses at 320 with the largest text"
   size 320x568
   prefer root-font-size "53"
   locale "ko-KR"
-  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   tap "tab-my"
   clock data
   tap "my-account"
@@ -3147,7 +3165,7 @@ test "with the server's address the home rows open no sheet inside"
 test "with the server's address the account's marketing and AI notices open no page inside"
   locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/legal" method GET with 200 {"data": {"version": "1.4", "effectiveOn": "2027-03-01", "documents": {"termsOfService": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/terms/1.4"}, "privacyPolicy": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/privacy/1.4"}, "privacyConsent": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/privacy-consent/1.4"}, "marketingConsent": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/marketing-consent/1.4"}, "paidTerms": {"version": "1.3", "effectiveOn": "2027-01-20", "url": "https://push.devcyjoon.tech/paid-terms/1.3"}}, "previous": null}}
-  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   tap "tab-my"
   clock data
   tap "my-account"

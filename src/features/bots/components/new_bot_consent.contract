@@ -1,5 +1,5 @@
 use Reply, CreateReply from "./shapes.contract"
-use ConsentView from "./consent_view.contract"
+use ConsentView, AiNotice from "./consent_view.contract"
 use LegalLinks, legalUrl from "../../terms/index.contract"
 
 component NewBotConsent
@@ -11,11 +11,14 @@ component NewBotConsent
     openBot: action
     open: action
   resource links = legalLinks(termsAgreed) as shape LegalLinks else empty() transient
+  resource notice = aiNotice() as shape AiNotice else empty() transient
+  derive noticeReady = current(notice) or failed(notice)
+  derive noticeVersion = failed(notice) or not current(notice) ? "2.0" : notice.version
   state failed = false
   mutation created as shape CreateReply then afterCreate
-  action agree()
+  action agree(version: string)
     failed = false
-    send created = createBotConsented(postingId, color)
+    send created = createBotConsented(postingId, color, version)
   action afterCreate
     match created
       case some(r)
@@ -33,4 +36,8 @@ component NewBotConsent
     else
       open(path("terms", "privacyConsent"))
   view
-    ConsentView(failed=failed, busy=pending(created), updated=false, agree=agree, decline=back, readMore=readMore, prefix="")
+    if not noticeReady
+      column display="flex" flex-direction="column" flex-grow=1 min-height=0 align-items="center" justify-content="center" background-color="push.sheet"
+        progress aria-label=t("common.loading") testId="consent-loading"
+    else
+      ConsentView(failed=failed, busy=pending(created), updated=false, version=noticeVersion, offered=false, agree=agree, decline=back, readMore=readMore, prefix="")

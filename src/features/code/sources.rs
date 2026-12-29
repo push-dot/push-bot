@@ -23,7 +23,7 @@ use crate::features::code::constants::{
 };
 use crate::features::code::utils::{block_shape, retry_ms, row_shape};
 use crate::shapes::{self, ContractValue};
-use crate::shared::api::contract::read::{transfer_notice, TransferNotice};
+use crate::shared::api::contract::read::{notice_version, transfer_notice, TransferNotice};
 use crate::shared::api::errors::{failure_text, ApiFailure};
 use crate::shared::utils::catalog::catalog_text;
 pub use session::Desk;
@@ -393,7 +393,11 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
         "codeConsents" => flow(Steps::new(vec![get_consents()], |_, _, _, mut got| {
             let consents = got.remove(0)?.unwrap_or_default();
             let off = transfer_notice(&consents) == TransferNotice::Required;
-            Ok(shapes::CodeConsent { off }.to_value())
+            Ok(shapes::CodeConsent {
+                off,
+                version: notice_version(&consents).into(),
+            }
+            .to_value())
         })),
         "codeModels" => Some(Ok(Start::Now(crate::features::code::utils::shapes().to_value()))),
         "codeLimits" => {

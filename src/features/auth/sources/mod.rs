@@ -34,7 +34,7 @@ use crate::shared::api::session::session_of;
 use crate::shared::infra::language::app_text;
 use crate::shared::infra::secret::Sessions;
 
-pub const SOURCES: [&str; 21] = [
+pub const SOURCES: [&str; 22] = [
     "access",
     "sendCode",
     "verifyCode",
@@ -54,6 +54,7 @@ pub const SOURCES: [&str; 21] = [
     "startupPush",
     "legalGate",
     "agreeConsents",
+    "aiNotice",
     "dismissConsent",
     "takeRestored",
 ];
@@ -160,7 +161,8 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
                 .to_value(),
             )))
         }
-        "agreeConsents" => flow(Box::new(AgreeGate::new())),
+        "agreeConsents" => flow(Box::new(AgreeGate::new(&text(args, 0)))),
+        "aiNotice" => flow(Box::new(AiNotice)),
         "recheck" => {
             recheck(&mut app.auth);
             Some(Ok(Start::Now(done())))

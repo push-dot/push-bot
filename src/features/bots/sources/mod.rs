@@ -769,7 +769,12 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
         })),
         "createBotConsented" => {
             let opened = app.bots.form_opens;
-            let fetches = vec![put_consents(true).or_stop(), allow_read_files().or_stop(), post_bot(&id, &text(args, 1))];
+            let version = crate::shared::api::contract::read::known_notice(&text(args, 2));
+            let fetches = vec![
+                put_consents(true, version).or_stop(),
+                allow_read_files().or_stop(),
+                post_bot(&id, &text(args, 1)),
+            ];
             flow(Steps::new(fetches, move |app, store, _, got| {
                 let _ = app.time_zone(store);
                 if got.len() < 3 {

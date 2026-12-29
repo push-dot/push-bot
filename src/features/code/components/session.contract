@@ -53,6 +53,7 @@ shape CodeUpload
 
 shape CodeConsent
   off: bool
+  version: string
 
 shape CodeDraft
   text: string
@@ -486,9 +487,9 @@ component CodeSession
     sentFiles = doneFiles
     sentIds = doneIds
     send sent = codeSend(sessionId, currentDraft.trim(), modelId(offered, model), doneIds, doneFiles.map(a => a.name), doneFiles.map(a => a.kind), doneFiles.map(a => a.size), keySourceArg(pickedCost))
-  action agreeConsent()
+  action agreeConsent(version: string)
     consentFailed = false
-    send granted = agreeConsents()
+    send granted = agreeConsents(version)
   action afterGrant
     match granted
       case some(v)
@@ -711,6 +712,6 @@ component CodeSession
         button commandfor=`publish-discard-${sessionId}` command="close" testId="publish-discard-cancel"
           text t("common.close")
       dialog id=`code-consent-${sessionId}-${scope}` testId="code-consent-dialog" width="100%" box-sizing="border-box" cancel=declineConsent max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"
-        ConsentView(failed=consentFailed, busy=pending(granted), updated=false, agree=agreeConsent, decline=declineConsent, readMore=readConsent, prefix="")
+        ConsentView(failed=consentFailed, busy=pending(granted), updated=false, version=aiConsent.version, offered=false, agree=agreeConsent, decline=declineConsent, readMore=readConsent, prefix="")
       if reportToast != ""
         Toast(message=reportToast, dismiss=hideReportToast, seq=reportToastSeq)

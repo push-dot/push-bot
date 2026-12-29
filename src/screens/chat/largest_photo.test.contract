@@ -9,7 +9,7 @@ answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/setting
 answer source meBilling with {"loaded": true, "plan": "PRO", "hasUsage": true, "percent": 0, "percentText": "0%", "amountText": "", "planLine": "PRO · 이번 달", "refill": "", "topupText": "", "open": true, "bots": [], "credits": {"priceText": "", "priceUnavailable": false, "buyable": false, "terms": []}}
 answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "사진", "status": "idle"}]}
 answer source codeFlag with {"known": true, "enabled": true}
-answer source codeConsents with {"off": false}
+answer source codeConsents with {"off": false, "version": ""}
 answer source codeLimits with {"limits": [], "blocked": null, "purchasedCredits": 0, "retryMs": 0, "otherSideFree": false, "ownLimits": []}
 
 test "chat refused photo at the largest text"

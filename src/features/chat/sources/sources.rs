@@ -25,11 +25,12 @@ use crate::features::chat::{credit_banner, header_of, refusal_cleared, review_vi
 use crate::features::files::Picked;
 use crate::features::materials::Staged;
 use crate::shapes::{self, ContractValue};
-use crate::shared::api::contract::read::{list, number, text as read_text, transfer_notice, TransferNotice};
+use crate::shared::api::contract::read::{list, number, text as read_text, transfer_notice, update_offered, TransferNotice};
 use crate::shared::api::contract::BotKind;
 use crate::shared::api::errors::{ApiFailure, ErrorKind};
 use crate::shared::infra::language::{app_language, app_text};
-use crate::shared::infra::secret::{dismiss_transfer_notice, transfer_notice_dismissed};
+use crate::shared::infra::secret::transfer_notice_dismissed;
+use crate::shared::utils::constants::{AI_NOTICE_FIRST, AI_NOTICE_NEWEST};
 use crate::shared::utils::links::posting_links;
 use crate::shared::utils::names::display_name;
 
@@ -435,18 +436,16 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
         "chatConsent" => flow(Steps::new(vec![get_consents()], |app, store, _, mut got| {
             let consents = got.remove(0)?.unwrap_or_default();
             let notice = transfer_notice(&consents);
-            let updated = notice == TransferNotice::Updated;
+            let offered = notice == TransferNotice::None && update_offered(&consents) && !transfer_notice_dismissed(store, AI_NOTICE_NEWEST);
+            let updated = notice == TransferNotice::Updated || offered;
             let off = match notice {
-                TransferNotice::None => false,
+                TransferNotice::None => offered,
                 TransferNotice::Required => true,
-                TransferNotice::Updated => !transfer_notice_dismissed(store),
+                TransferNotice::Updated => !transfer_notice_dismissed(store, AI_NOTICE_FIRST),
             };
             answer(shapes::ConsentState { off, updated })
         })),
-        "dismissTransferNotice" => {
-            dismiss_transfer_notice(_store);
-            now_value(shapes::DoneShapes { ok: true })
-        }
+        "dismissTransferNotice" => flow(super::thread::DismissNotice::new()),
         "chatMatches" => flow(Steps::new(vec![get_matches(&bot, &text(args, 1))], |_, _, _, mut got| {
             let m = got.remove(0)?.unwrap_or_default();
             answer(shapes::Matches {

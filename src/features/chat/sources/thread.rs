@@ -20,7 +20,7 @@ use leaving::upload_held;
 pub use leaving::{keep_upload, take_aborted_uploads, upload_landed, upload_leaving, Upload};
 pub use resend::{Resend, RetryAnswer};
 mod controls;
-pub use controls::{Clear, Grant, Handover, Stop};
+pub use controls::{Clear, DismissNotice, Grant, Handover, Stop};
 mod paging;
 pub use paging::{PageBack, Paged};
 

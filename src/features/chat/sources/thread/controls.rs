@@ -1,14 +1,17 @@
 use super::{answer, view_of};
 use crate::app::flow::{data_of, Got, Need, Next, Reply};
 use crate::app::App;
-use crate::features::chat::api::{allow_read_files, delete_transcript, post_cancel, post_operation_input, put_consents};
+use crate::features::chat::api::{allow_read_files, delete_transcript, post_cancel, post_operation_input, put_consents, put_transfer_declined, read_consents};
 use crate::features::chat::sources::owned::ChatFlow;
 use crate::features::chat::sources::session::stop_copy;
 use crate::features::chat::{ChatAction, Link};
 use crate::shapes::{self};
+use crate::shared::api::contract::read::update_offered;
 use crate::shared::api::errors::{failure_text, ErrorKind};
 use crate::shared::infra::language::app_language;
+use crate::shared::infra::secret::dismiss_transfer_notice;
 use crate::shared::utils::catalog::catalog_text;
+use crate::shared::utils::constants::{AI_NOTICE_FIRST, AI_NOTICE_NEWEST};
 use exact_runner::{Request, Store};
 use serde_json::{json, Value as Json};
 
@@ -212,14 +215,53 @@ impl ChatFlow for Clear {
     }
 }
 
+pub struct DismissNotice {
+    decline: bool,
+}
+
+impl DismissNotice {
+    pub fn new() -> DismissNotice {
+        DismissNotice { decline: false }
+    }
+}
+
+impl ChatFlow for DismissNotice {
+    fn stale(&mut self, _app: &mut App, _now: f64) -> Next {
+        Next::Done(answer(shapes::DoneShapes { ok: true }))
+    }
+
+    fn step(&mut self, _app: &mut App, store: &mut Store, _now: f64, got: Got) -> Next {
+        let ok = Next::Done(answer(shapes::DoneShapes { ok: true }));
+        if self.decline {
+            return ok;
+        }
+        if got == Got::Start {
+            return read_consents();
+        }
+        let consents = data_of(got).ok().flatten().unwrap_or(Json::Null);
+        if update_offered(&consents) {
+            self.decline = true;
+            dismiss_transfer_notice(store, AI_NOTICE_NEWEST);
+            return put_transfer_declined(AI_NOTICE_NEWEST);
+        }
+        dismiss_transfer_notice(store, AI_NOTICE_FIRST);
+        ok
+    }
+}
+
 pub struct Grant {
     bot: String,
     saved: bool,
+    version: String,
 }
 
 impl Grant {
-    pub fn new(bot: &str) -> Grant {
-        Grant { bot: bot.into(), saved: false }
+    pub fn new(bot: &str, version: &str) -> Grant {
+        Grant {
+            bot: bot.into(),
+            saved: false,
+            version: crate::shared::api::contract::read::known_notice(version).into(),
+        }
     }
 }
 
@@ -235,7 +277,7 @@ impl ChatFlow for Grant {
     fn step(&mut self, app: &mut App, _store: &mut Store, now: f64, got: Got) -> Next {
         let ok = |ok: bool| Next::Done(answer(shapes::DoneShapes { ok }));
         if got == Got::Start {
-            return put_consents(true);
+            return put_consents(true, &self.version);
         }
         if data_of(got).is_err() {
             return ok(false);

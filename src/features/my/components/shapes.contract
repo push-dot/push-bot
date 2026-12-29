@@ -42,6 +42,9 @@ shape AiTransferState
   date: string
   valid: bool
   pending: bool
+  noticeVersion: string
+  shownVersion: string
+  newer: bool
 
 shape AiTransferReply
   ok: bool

@@ -10,7 +10,7 @@ use crate::features::my::{
 };
 use crate::features::terms::operator;
 use crate::shapes::{self, ContractValue};
-use crate::shared::api::contract::read::text as json_text;
+use crate::shared::api::contract::read::{known_notice, notice_version, text as json_text};
 use crate::shared::api::errors::{malformed_failure, ApiFailure};
 use crate::shared::infra::language::app_text;
 use crate::shared::utils::catalog::catalog_text;
@@ -185,6 +185,9 @@ fn ai_transfer_state(app: &mut App, store: &Store, now: f64, mut got: Vec<Fetche
     let at = transfer.and_then(|t| t.get("at")).and_then(Json::as_str).unwrap_or_default().to_string();
     let valid = transfer.and_then(|t| t.get("aiTransferValid")).and_then(Json::as_bool).unwrap_or_default();
     let on = !version.is_empty();
+    let notice = notice_version(&consents);
+    let newer = on && valid && version == crate::shared::utils::constants::AI_NOTICE_FIRST && notice == crate::shared::utils::constants::AI_NOTICE_NEWEST;
+    let shown = if on { known_notice(&version) } else { notice };
     let zone = app.time_zone(store);
     let date = if on { ai_transfer_date(&app.language, zone, &at) } else { String::new() };
     Ok(shapes::AiTransferState {
@@ -195,6 +198,9 @@ fn ai_transfer_state(app: &mut App, store: &Store, now: f64, mut got: Vec<Fetche
         date,
         valid,
         pending,
+        notice_version: notice.into(),
+        shown_version: shown.into(),
+        newer,
     }
     .to_value())
 }
@@ -302,17 +308,20 @@ pub(super) fn start(app: &mut App, store: &mut Store, source: &str, args: &[Valu
                 .to_value())
             }))
         }
-        "meAgreeAiTransfer" => flow(Steps::new(vec![put_ai_transfer_agree()], |app, _, _, got| {
-            let ok = matches!(&got[0], Ok(_));
-            if ok {
-                app.gate.clear_consent();
-            }
-            Ok(shapes::ReplyShapes {
-                ok,
-                error: if ok { String::new() } else { app_text(app, "my.failed.aiTransfer", &[]) },
-            }
-            .to_value())
-        })),
+        "meAgreeAiTransfer" => {
+            let version = known_notice(&text(args, 0)).to_string();
+            flow(Steps::new(vec![put_ai_transfer_agree(&version)], |app, _, _, got| {
+                let ok = matches!(&got[0], Ok(_));
+                if ok {
+                    app.gate.clear_consent();
+                }
+                Ok(shapes::ReplyShapes {
+                    ok,
+                    error: if ok { String::new() } else { app_text(app, "my.failed.aiTransfer", &[]) },
+                }
+                .to_value())
+            }))
+        }
         "meSetMarketing" => {
             let on = flag(args, 0);
             flow(Steps::new(vec![put_terms_consent(json!({ "marketing": on }))], move |app, store, now, got| {
