@@ -549,6 +549,7 @@
   "auth.country.continue": "Continue",
   "auth.country.needsLogin": "Outside South Korea, sign in with Apple or Google.",
   "auth.country.back": "Choose another way to sign in",
+  "auth.country.needsPhone": "You need a Korean phone number to sign up right now.",
   "auth.phone.title": "Enter your phone number",
   "auth.phone.purpose": "We use it to verify you and prevent duplicate accounts.\nIt won't be shown to others.",
   "auth.phone.privacy": "About the data we collect",
