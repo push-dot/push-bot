@@ -93,16 +93,15 @@ fn face_id_purpose_names_the_saved_login_it_unlocks() {
 }
 
 #[test]
-fn the_english_table_has_every_korean_key_except_the_fallback_proof() {
+fn the_english_table_has_every_korean_key() {
     let ko: serde_json::Value = serde_json::from_str(include_str!("../../strings/ko.json")).unwrap();
     let en: serde_json::Value = serde_json::from_str(include_str!("../../strings/en.json")).unwrap();
-    let fallback_proof_keys = ["tab.code"];
     let missing: Vec<&str> = ko
         .as_object()
         .unwrap()
         .keys()
         .map(String::as_str)
-        .filter(|key| !fallback_proof_keys.contains(key) && en.get(*key).is_none())
+        .filter(|key| en.get(*key).is_none())
         .collect();
     assert!(missing.is_empty(), "English is missing: {missing:?}");
 }
@@ -141,14 +140,27 @@ fn api_requests_carry_the_app_language_after_it_is_set() {
 }
 
 #[test]
-fn api_requests_default_to_korean_before_a_language_is_set() {
+fn api_requests_default_to_english_before_a_language_is_set() {
     let app = App::new("https://api.test/api/v1", |_| "key".into(), Default::default());
-    assert_eq!(app.language, "ko");
+    assert_eq!(app.language, "en");
     let chat = crate::features::chat::stream_request(&app, "bots/b1/messages/stream", vec![], None, Some("t"));
-    assert_eq!(header(&chat, "Accept-Language"), Some("ko"));
+    assert_eq!(header(&chat, "Accept-Language"), Some("en"));
     let mut get = Exchange::new(Method::Get, "me", Options::default(), || "key".into());
     let request = get.send_with_context(&app.auth.base, Some("t"), &app.version, &app.language);
-    assert_eq!(header(&request, "Accept-Language"), Some("ko"));
+    assert_eq!(header(&request, "Accept-Language"), Some("en"));
+}
+
+#[test]
+fn only_a_korean_tag_selects_korean() {
+    let mut app = App::new("https://api.test/api/v1", |_| "key".into(), Default::default());
+    for tag in ["ko-KR", "KO"] {
+        app.set_language(tag);
+        assert_eq!(app.language, "ko", "{tag}");
+    }
+    for tag in ["en-US", "ja-JP", "es", ""] {
+        app.set_language(tag);
+        assert_eq!(app.language, "en", "{tag}");
+    }
 }
 
 #[test]

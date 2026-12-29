@@ -7,6 +7,7 @@ answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1" w
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [], "page": {"nextCursor": null, "hasMore": false}, "live": null}
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"limits": [], "blocked": null, "purchasedMicroCredits": 0}}
 
+locale "ko-KR"
 
 test "an admitted device registers its push token, and again when the token rotates"
   expect sent pushRegister times == 0

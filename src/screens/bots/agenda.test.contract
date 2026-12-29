@@ -2,6 +2,7 @@ fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
 answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
 answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [], "careerDrafts": []}
 answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "Push Bot", "muted": false, "revision": 1, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "Push Bot"}, "companies": [], "pollMs": 0, "hasLimit": false, "limitTitle": "", "limitBody": "", "limitRows": [], "companyNames": [], "existing": [], "companyCount": "0"}
+locale "ko-KR"
 
 test "the pinned row shows the needsMe count"
   answer source agenda with {"loaded": true, "failed": false, "counts": {"needsMe": 2, "inProgress": 1, "doneToday": 0}, "sections": []}

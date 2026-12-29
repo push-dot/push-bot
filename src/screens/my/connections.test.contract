@@ -7,6 +7,7 @@ answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "
 answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": [], "skillsText": "", "careers": [], "careerDrafts": []}
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"limits": [], "blocked": null, "purchasedMicroCredits": 0}}
 
+locale "ko-KR"
 
 test "Google NEEDS_REAUTH shows the reauth line"
   locale "ko-KR"

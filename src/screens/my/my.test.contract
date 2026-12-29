@@ -33,6 +33,7 @@ answer source meProfiles with {"items": [{"id": "base", "name": "김푸시", "in
 answer source meSetTalk with {"ok": true, "error": ""}
 answer source vaultList with {"loaded": true, "failed": false, "secrets": [], "sites": []}
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"limits": [], "blocked": null, "purchasedMicroCredits": 0}}
+locale "ko-KR"
 
 test "the 마이 tab shows the account card, usage and subscription"
   locale "ko-KR"

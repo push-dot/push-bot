@@ -1,4 +1,5 @@
 fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
+locale "ko-KR"
 
 test "three files each picked after the one before has uploaded all go up, and the third path is the third pick" on ios
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}

@@ -22,7 +22,7 @@ pub fn empty_chat() -> ChatState {
         reconnecting_banner: false,
         reconnect_failures: 0,
         reconnect_started_at: None,
-        language: "ko".into(),
+        language: "en".into(),
         liveness: Default::default(),
     }
 }

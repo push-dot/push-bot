@@ -129,18 +129,20 @@ impl World {
     pub fn new(secrets: &[(&str, String)], route: impl FnMut(&Request) -> Option<Outcome> + 'static) -> World {
         let kept: Vec<(&str, &str)> = secrets.iter().map(|(n, v)| (*n, v.as_str())).collect();
         let mut keys = 0;
+        let mut app = App::new(
+            BASE,
+            move |_| {
+                keys += 1;
+                format!("key-{keys}")
+            },
+            crate::shared::infra::expo::Expo {
+                project_id: "p1".into(),
+                development: true,
+            },
+        );
+        app.set_language("ko");
         World {
-            app: App::new(
-                BASE,
-                move |_| {
-                    keys += 1;
-                    format!("key-{keys}")
-                },
-                crate::shared::infra::expo::Expo {
-                    project_id: "p1".into(),
-                    development: true,
-                },
-            ),
+            app,
             store: store(&kept),
             files: BTreeMap::new(),
             folders: BTreeSet::new(),

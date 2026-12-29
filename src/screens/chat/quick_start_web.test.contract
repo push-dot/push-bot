@@ -15,6 +15,7 @@ answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/offers"
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/follows" with 200 {"data": []}
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/profile" with 200 {"data": {"careers": [], "skills": []}}
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/sources?kind=UPLOAD&limit=100" with 200 {"data": []}
+locale "ko-KR"
 
 test "composer send still paints the user bubble on the real web build"
   at "/bots/b1"

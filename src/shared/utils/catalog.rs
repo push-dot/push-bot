@@ -21,11 +21,11 @@ fn table(language: &str) -> &'static HashMap<String, String> {
             })
             .unwrap_or_default()
     }
-    let english = language.get(..2).is_some_and(|prefix| prefix.eq_ignore_ascii_case("en"));
-    if english {
-        EN.get_or_init(|| parse(EN_JSON))
-    } else {
+    let korean = language.get(..2).is_some_and(|prefix| prefix.eq_ignore_ascii_case("ko"));
+    if korean {
         KO.get_or_init(|| parse(KO_JSON))
+    } else {
+        EN.get_or_init(|| parse(EN_JSON))
     }
 }
 
@@ -54,7 +54,7 @@ fn render(primary: &HashMap<String, String>, fallback: &HashMap<String, String>,
 
 pub fn catalog_text(language: &str, key: &str, values: &[(&str, &str)]) -> String {
     let primary = table(language);
-    let fallback = table("ko");
+    let fallback = table("en");
     render(primary, fallback, key, values)
 }
 
@@ -81,12 +81,12 @@ mod tests {
     }
 
     #[test]
-    fn a_key_missing_from_english_falls_back_to_korean() {
-        let en = map(&[("only.english", "Hello")]);
-        let ko = map(&[("only.korean", "안녕"), ("only.english", "영어")]);
-        assert_eq!(render(&en, &ko, "only.korean", &[]), "안녕");
-        assert_eq!(render(&en, &ko, "only.english", &[]), "Hello");
-        assert_eq!(render(&en, &ko, "missing.key", &[]), "missing.key");
+    fn a_key_missing_from_korean_falls_back_to_english() {
+        let ko = map(&[("only.korean", "안녕")]);
+        let en = map(&[("only.english", "Hello"), ("only.korean", "Korean")]);
+        assert_eq!(render(&ko, &en, "only.english", &[]), "Hello");
+        assert_eq!(render(&ko, &en, "only.korean", &[]), "안녕");
+        assert_eq!(render(&ko, &en, "missing.key", &[]), "missing.key");
     }
 
     #[test]

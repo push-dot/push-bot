@@ -9,6 +9,7 @@ answer source access with {"kind": "admitted", "step": "", "inviteFailed": false
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1" with 200 {"data": {"id": "b1", "kind": "push", "displayName": "Push Bot", "companyName": "", "color": null, "postingId": null, "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": null, "unread": true, "activity": null, "outcome": null, "posting": null, "fit": null}}
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "질문", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "답변이 도착했어요.", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": {"messageId": "a1", "text": "답변이 도착했어요.", "sources": []}}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/read" method POST with 200 {"data": {"readAt": "2026-12-03T00:00:00Z"}}
+locale "ko-KR"
 
 test "a loaded chat standing at the end marks that bot read once"
   at "/bots/b1"

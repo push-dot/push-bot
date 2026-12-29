@@ -25,7 +25,7 @@
   "display": "standalone",
   "quiet_push_when_shown": true,
   "strings": {
-    "base": "ko"
+    "base": "en"
   },
   "forma": "src/theme/app.forma",
   "app": {

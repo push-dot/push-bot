@@ -68,7 +68,7 @@ impl Refresher {
     }
 
     fn language(&self) -> &str {
-        self.language.as_deref().unwrap_or("ko")
+        self.language.as_deref().unwrap_or("en")
     }
 }
 

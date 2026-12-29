@@ -210,7 +210,7 @@ impl Exchange {
             sent: None,
             refused: None,
             version: DEFAULT_APP_VERSION.into(),
-            language: "ko".into(),
+            language: "en".into(),
         }
     }
 

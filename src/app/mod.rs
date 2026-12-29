@@ -110,7 +110,7 @@ impl App {
             library: Library::default(),
             user_id: String::new(),
             version: DEFAULT_APP_VERSION.into(),
-            language: "ko".into(),
+            language: "en".into(),
             build: String::new(),
             startup: Startup::default(),
             crash: Crash::default(),
@@ -142,10 +142,10 @@ impl App {
 
     pub fn set_language(&mut self, language: &str) {
         let language = language.trim();
-        let normalized = if language.get(..2).is_some_and(|prefix| prefix.eq_ignore_ascii_case("en")) {
-            "en"
-        } else {
+        let normalized = if language.get(..2).is_some_and(|prefix| prefix.eq_ignore_ascii_case("ko")) {
             "ko"
+        } else {
+            "en"
         };
         self.language = normalized.into();
         self.code.set_language(normalized);
