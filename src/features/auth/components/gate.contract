@@ -322,12 +322,14 @@ component SignedOutScreen
         following = false
   action leaveTerms
     abroad = ""
+  task forgetAbroad when not contact and abroad != ""
+    after(1, leaveTerms)
 
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" testId="screen-signed-out"
       if step == "terms"
         TermsStep(language=language, agreedVersion=agreedVersion, early=false, gate=gate, leave=leave, done=sessionChanged, accessPending=accessPending, country="")
-      else if abroad != ""
+      else if contact and abroad != ""
         TermsStep(language=language, agreedVersion="", early=false, gate=false, leave=leaveTerms, done=sessionChanged, accessPending=accessPending, country=abroad)
       else if page == "start" and not contact
         column flex=1 min-height=0 padding-top="var(--exact-safe-area-inset-top)" testId="welcome-fixed"

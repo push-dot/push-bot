@@ -75,6 +75,24 @@ test "an English contact step on terms 1.5 picks a country, reads the terms, and
   expect sent agreeTerms.1 == "1.5"
   expect sent agreeTerms.3 == "US"
 
+test "the country terms go away when the contact step ends"
+  locale "en-US"
+  answer source access with {"kind": "signedOut", "step": "contact", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/legal" method GET with 200 {"data": {"version": "1.5", "effectiveOn": "2027-06-01", "documents": {"termsOfService": {"version": "1.5", "effectiveOn": "2027-06-01", "url": "https://push.devcyjoon.tech/terms/1.5"}, "privacyPolicy": {"version": "1.5", "effectiveOn": "2027-06-01", "url": "https://push.devcyjoon.tech/privacy/1.5"}, "privacyConsent": {"version": "1.5", "effectiveOn": "2027-06-01", "url": "https://push.devcyjoon.tech/privacy-consent/1.5"}, "marketingConsent": {"version": "1.5", "effectiveOn": "2027-06-01", "url": "https://push.devcyjoon.tech/marketing-consent/1.5"}, "paidTerms": {"version": "1.5", "effectiveOn": "2027-06-01", "url": "https://push.devcyjoon.tech/paid-terms/1.5"}}, "previous": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/contact/country" method PUT with 403 {"error": {"code": "TERMS_REQUIRED", "message": "terms"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/terms" method PUT with 200 {"data": {"terms": {"version": "1.5", "termsValid": true}, "botAccess": {"status": "NONE", "phoneVerified": true}}}
+  clock data
+  tap "country-continue"
+  clock data
+  clock settle
+  expect tree has "title-terms"
+  tap "terms-all"
+  tap "terms-start"
+  answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false}
+  clock data
+  expect tree has "title-signed-out"
+  expect tree missing "title-terms"
+
 test "a country without Apple or Google asks for another sign-in"
   locale "en-US"
   answer source access with {"kind": "signedOut", "step": "contact", "inviteFailed": false}
