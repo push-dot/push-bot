@@ -184,7 +184,7 @@ component QuickStartSheet
       else
         column gap=12 padding="0 0 16px"
           if (all or input) and media.accessibilityTextSize
-            text keepWords(q.title) overflow-wrap="break-word" role="heading" aria-level=2 font-size="1.25rem" line-height="1.75rem" font-weight=700 letter-spacing=-0.5 testId="qs-title"
+            text keepWords(q.title) overflow-wrap="break-word" role="heading" aria-level=2 font-size="min(1.25rem, 34px)" line-height="min(1.75rem, 42px)" font-weight=700 letter-spacing=-0.5 testId="qs-title"
           if (all or input) and about != ""
             text keepWords(about) overflow-wrap="anywhere" class=b2 color="push.t3"
           if q.layout == "link"
