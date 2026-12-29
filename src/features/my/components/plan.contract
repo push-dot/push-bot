@@ -6,7 +6,7 @@ use Toast from "../../../shared/components/toast.contract"
 use NoticeSheet from "./legal.contract"
 use MyCheckout, MyPlans, MyPlanCard from "./billing.contract"
 use priceCase from "./store_item.contract"
-use priceText, wonBelow, creditsTitle from "./price.contract"
+use priceText, wonBelow, creditsTitle, vatNote, priceKnown, chargedAbroad from "./price.contract"
 use LegalLinks, legalUrl from "../../terms/index.contract"
 use getDetails, purchasesStatus, PurchasesStatus, ItemDetails from "@exact/purchases"
 
@@ -21,6 +21,7 @@ component MyPlanCardView
     price: string
     below: string
     real: bool
+    vat: bool
     picked: bool
     pick: action
   view
@@ -38,7 +39,7 @@ component MyPlanCardView
           else
             text "0" visibility="hidden" font-size="1.75rem" line-height="2.25rem" font-weight=800 letter-spacing=-0.8 aria-hidden=true
           text keepWords(t("billing.perMonth")) class=b2 font-weight=600 color="push.t2" overflow-wrap="anywhere" visibility=(real ? "visible" : "hidden") testId=`plan-per-month-${p.key}`
-        text keepWords(below == "" ? t("billing.vat") : below) class=c1 color="push.t2" testId=`plan-price-note-${p.key}` overflow-wrap="anywhere" visibility=(real ? "visible" : "hidden")
+        text keepWords(below == "" ? t("billing.vat") : below) class=c1 color="push.t2" testId=`plan-price-note-${p.key}` overflow-wrap="anywhere" visibility=(real and (below != "" or vat) ? "visible" : "hidden")
         column gap=4 padding="4px 0 0" display="flex" flex-direction="column"
           for f, i in p.features.filter(f => codeOn or f != t("billing.features.code")) key=f
             row display="flex" align-items="center" gap=8
@@ -111,7 +112,7 @@ component MyPlan
   derive ultraCase = priceCase(items, "push.bot.ultra.monthly", currentItems, failedItems, hasAnswer, web)
   derive proCase = priceCase(items, "push.bot.pro.monthly", currentItems, failedItems, hasAnswer, web)
   derive topupCase = priceCase(items, "push.bot.credits.topup", currentItems, failedItems, hasAnswer, web)
-  derive pricesFailed = not web and failedItems
+  derive pricesFailed = not web and (failedItems or (ultraCase == "fallback" and cardAt(plans, 0).priceUnavailable) or (proCase == "fallback" and cardAt(plans, 1).priceUnavailable) or (topupCase == "fallback" and plans.credits.priceUnavailable))
   derive anyBuyable = cardAt(plans, 0).buyable or cardAt(plans, 1).buyable or cardAt(plans, 2).buyable
   derive noticeTitle = notice == "subscription" ? t("billing.info.subscription") : notice == "credits" ? t("billing.info.credits") : notice == "termsOfService" ? t("billing.terms") : notice == "paidTerms" ? t("my.paidTerms") : notice == "privacyPolicy" ? t("my.privacy") : ""
   derive noticeLines = notice == "subscription" ? plans.subscriptionTerms : notice == "credits" ? plans.credits.terms.concat([t("billing.refundNotice")]) : []
@@ -136,7 +137,7 @@ component MyPlan
   derive chosen = cardAt(plans, chosenPro ? 1 : 0)
   derive chosenCase = chosenPro ? proCase : ultraCase
   derive chosenPrice = priceText(chosen.priceText, items, chosen.itemId, chosenCase)
-  derive startLabel = chosen.current ? (chosen.key == "ULTRA" ? t("billing.ultraActive") : chosen.badge) : startText(chosenPrice, chosen.key, chosenCase == "store" or chosenCase == "fallback", chosenCase == "store" and wonBelow(chosen.priceText, items, chosen.itemId, chosenCase) != "")
+  derive startLabel = chosen.current ? (chosen.key == "ULTRA" ? t("billing.ultraActive") : chosen.badge) : startText(chosenPrice, chosen.key, priceKnown(chosen.priceText, chosenCase), chosenCase == "store" and chargedAbroad(items, chosen.itemId))
   derive ultraActive = plans.footer == "ultraActive" and not anyBuyable
   derive showUpgrade = plans.footer == "upgrade" or cardAt(plans, 0).buyable or cardAt(plans, 1).buyable
   view
@@ -157,8 +158,8 @@ component MyPlan
           else if plans.plan != ""
             text keepWords(plans.header) class=h2 font-size="min(1.25rem, 40px)" line-height="min(1.75rem, 56px)" align-self="center" text-align="center" white-space="pre-line" padding="10px 24px 16px 24px" testId="plan-header" overflow-wrap="anywhere"
             column padding="0 20px" gap=8 display="flex" flex-direction="column"
-              MyPlanCardView(codeOn=codeOn, p=cardAt(plans, 0), price=priceText(cardAt(plans, 0).priceText, items, cardAt(plans, 0).itemId, ultraCase), below=wonBelow(cardAt(plans, 0).priceText, items, cardAt(plans, 0).itemId, ultraCase), real=(ultraCase == "store" or ultraCase == "fallback"), picked=(not chosenPro), pick=pickUltra)
-              MyPlanCardView(codeOn=codeOn, p=cardAt(plans, 1), price=priceText(cardAt(plans, 1).priceText, items, cardAt(plans, 1).itemId, proCase), below=wonBelow(cardAt(plans, 1).priceText, items, cardAt(plans, 1).itemId, proCase), real=(proCase == "store" or proCase == "fallback"), picked=chosenPro, pick=pickPro)
+              MyPlanCardView(codeOn=codeOn, p=cardAt(plans, 0), price=priceText(cardAt(plans, 0).priceText, items, cardAt(plans, 0).itemId, ultraCase), below=wonBelow(cardAt(plans, 0).priceText, items, cardAt(plans, 0).itemId, ultraCase), real=priceKnown(cardAt(plans, 0).priceText, ultraCase), vat=(vatNote(cardAt(plans, 0).priceText, items, cardAt(plans, 0).itemId, ultraCase) != ""), picked=(not chosenPro), pick=pickUltra)
+              MyPlanCardView(codeOn=codeOn, p=cardAt(plans, 1), price=priceText(cardAt(plans, 1).priceText, items, cardAt(plans, 1).itemId, proCase), below=wonBelow(cardAt(plans, 1).priceText, items, cardAt(plans, 1).itemId, proCase), real=priceKnown(cardAt(plans, 1).priceText, proCase), vat=(vatNote(cardAt(plans, 1).priceText, items, cardAt(plans, 1).itemId, proCase) != ""), picked=chosenPro, pick=pickPro)
               row display="flex" flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-height=52 padding="8px 4px" box-sizing="border-box" testId=`plan-card-${cardAt(plans, 2).key}`
                 text keepWords(cardAt(plans, 2).priceText) role="heading" aria-level=2 class=b2 font-weight=700 color="push.t1" testId="plan-price-FREE" overflow-wrap="anywhere"
                 text keepWords(cardAt(plans, 2).current ? `${cardAt(plans, 2).badge} · ${cardAt(plans, 2).features.join(" · ")}` : cardAt(plans, 2).features.join(" · ")) class=c1 color="push.t2" min-width=0 testId="plan-free-line" overflow-wrap="anywhere"
@@ -175,7 +176,7 @@ component MyPlan
                   text keepWords(creditsTitle(items, "push.bot.credits.topup", topupCase)) flex=1 min-width=120 class=b2 font-weight=700 color="push.t1" testId="plan-credits-label" overflow-wrap="break-word"
                   column display="flex" flex-direction="column" align-items="flex-end" min-width=0
                     if topupCase != "failed"
-                      text keepWords(`${priceText(plans.credits.priceText, items, "push.bot.credits.topup", topupCase)} · ${t("billing.oneTime")}`) class=c1 color="push.t2" testId="plan-credits-price" overflow-wrap="break-word"
+                      text keepWords(priceText(plans.credits.priceText, items, "push.bot.credits.topup", topupCase) != "" ? `${priceText(plans.credits.priceText, items, "push.bot.credits.topup", topupCase)} · ${t("billing.oneTime")}` : t("billing.oneTime")) class=c1 color="push.t2" testId="plan-credits-price" overflow-wrap="break-word"
                     if wonBelow(plans.credits.priceText, items, "push.bot.credits.topup", topupCase) != ""
                       text keepWords(wonBelow(plans.credits.priceText, items, "push.bot.credits.topup", topupCase)) class=c2 color="push.t2" testId="plan-credits-won" overflow-wrap="break-word"
                   Chevron(size=18, color="push.t3")

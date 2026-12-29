@@ -7,7 +7,7 @@ use purchase, restorePurchases, purchasesStatus, getDetails, PurchaseDetails, Pu
 use Toast from "../../../shared/components/toast.contract"
 use SavedFile from "../../files/index.contract"
 use priceCase from "./store_item.contract"
-use priceText, wonBelow, creditsTitle from "./price.contract"
+use priceText, wonBelow, creditsTitle, vatNote from "./price.contract"
 use CodeLimitRow, CodeLimits from "../../../shared/components/code_limits.contract"
 use LegalLinks, legalUrl from "../../terms/index.contract"
 
@@ -298,7 +298,7 @@ component MyUsage
   derive currentItems = current(items)
   derive failedItems = failed(items)
   derive topupCase = priceCase(items, "push.bot.credits.topup", currentItems, failedItems, hasAnswer, web)
-  derive pricesFailed = not web and failedItems
+  derive pricesFailed = not web and (failedItems or (topupCase == "fallback" and billing.credits.priceUnavailable))
   derive noticeTitle = notice == "credits" ? t("billing.info.credits") : notice == "termsOfService" ? t("billing.terms") : notice == "paidTerms" ? t("my.paidTerms") : notice == "privacyPolicy" ? t("my.privacy") : ""
   derive noticeLines = notice == "credits" ? billing.credits.terms.concat([t("billing.refundNotice")]) : []
   derive noticeDoc = notice == "termsOfService" or notice == "paidTerms" or notice == "privacyPolicy" ? notice : ""
@@ -464,7 +464,7 @@ component MyUsage
             column min-height=52 padding="8px 16px" gap=2 align-items="center" justify-content="center" background-color="push.fill" class=radiusCard display="flex" flex-direction="column" box-sizing="border-box"
               text keepWords(t("billing.buyCredits")) class=button color="push.t1" overflow-wrap="anywhere"
               if topupCase != "failed"
-                text keepWords(`${creditsTitle(items, "push.bot.credits.topup", topupCase)} · ${priceText(billing.credits.priceText, items, "push.bot.credits.topup", topupCase)}${t("billing.vatIncluded")}`) class=c1 color="push.t2" testId="usage-credits-price" overflow-wrap="anywhere"
+                text keepWords(priceText(billing.credits.priceText, items, "push.bot.credits.topup", topupCase) != "" ? `${creditsTitle(items, "push.bot.credits.topup", topupCase)} · ${priceText(billing.credits.priceText, items, "push.bot.credits.topup", topupCase)}${vatNote(billing.credits.priceText, items, "push.bot.credits.topup", topupCase)}` : creditsTitle(items, "push.bot.credits.topup", topupCase)) class=c1 color="push.t2" testId="usage-credits-price" overflow-wrap="anywhere"
               if wonBelow(billing.credits.priceText, items, "push.bot.credits.topup", topupCase) != ""
                 text keepWords(wonBelow(billing.credits.priceText, items, "push.bot.credits.topup", topupCase)) class=c2 color="push.t2" testId="usage-credits-won" overflow-wrap="anywhere"
         if pricesFailed

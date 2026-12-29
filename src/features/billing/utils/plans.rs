@@ -89,10 +89,18 @@ fn won(language: &str, product: &FallbackProduct) -> String {
     catalog_text(language, "billing.price.won", &[("amount", product.display_price.trim_start_matches('₩'))])
 }
 
+fn built_in_price(language: &str, product: &FallbackProduct) -> (String, bool) {
+    if language.starts_with("ko") {
+        (won(language, product), false)
+    } else {
+        (String::new(), true)
+    }
+}
+
 fn plan_price_in(language: &str, key: PlanKey) -> (String, bool) {
     match key {
         PlanKey::Free => (catalog_text(language, "billing.free", &[]), false),
-        _ => (fallback(product_of(key)).map(|p| won(language, p)).unwrap_or_default(), false),
+        _ => fallback(product_of(key)).map(|p| built_in_price(language, p)).unwrap_or_default(),
     }
 }
 
@@ -121,9 +129,10 @@ pub fn credits_view() -> CreditsView {
 
 pub fn credits_view_in(language: &str) -> CreditsView {
     let fallback = fallback(PRODUCT_TOPUP).expect("a fallback for the credit pack");
+    let (price_text, price_unavailable) = built_in_price(language, fallback);
     CreditsView {
-        price_text: won(language, fallback),
-        price_unavailable: false,
+        price_text,
+        price_unavailable,
         buyable: true,
         terms: CREDIT_TERMS.iter().map(|key| catalog_text(language, key, &[])).collect(),
     }
@@ -363,6 +372,17 @@ mod tests {
         let buyable: Vec<bool> = v.cards.iter().map(|c| c.buyable).collect();
         assert_eq!(buyable, [true, true, false]);
         assert_eq!(v.subscription_terms.len(), SUBSCRIPTION_TERMS.len());
+    }
+
+    #[test]
+    fn an_english_plan_has_no_built_in_price() {
+        let v = plan_view_in("en", &billing(None, None, None));
+        assert_eq!((v.cards[0].price_text.as_str(), v.cards[0].price_unavailable), ("", true));
+        assert_eq!((v.cards[1].price_text.as_str(), v.cards[1].price_unavailable), ("", true));
+        assert_eq!((v.cards[2].price_text.as_str(), v.cards[2].price_unavailable), ("Free", false));
+        assert_eq!(v.cards[2].badge, "Current");
+        assert_eq!(v.cards[2].features, ["Basic credits".to_string()]);
+        assert_eq!((v.credits.price_text.as_str(), v.credits.price_unavailable), ("", true));
     }
 
     #[test]

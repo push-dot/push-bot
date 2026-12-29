@@ -7,6 +7,10 @@ fn chargedAbroad(items: ItemDetails[], id: string): bool = match itemOf(items, i
 
 fn priceText(builtIn: string, items: ItemDetails[], id: string, priceCase: string): string = priceCase == "store" ? wonOfStore(items, id) : priceCase == "loading" ? t("billing.pricePending") : priceCase == "failed" ? "" : builtIn
 
-fn wonBelow(builtIn: string, items: ItemDetails[], id: string, priceCase: string): string = priceCase == "store" and chargedAbroad(items, id) ? `${builtIn}${t("billing.vatIncluded")}` : ""
+fn wonBelow(builtIn: string, items: ItemDetails[], id: string, priceCase: string): string = builtIn != "" and priceCase == "store" and chargedAbroad(items, id) ? `${builtIn}${t("billing.vatIncluded")}` : ""
+
+fn vatNote(builtIn: string, items: ItemDetails[], id: string, priceCase: string): string = builtIn == "" and (priceCase != "store" or chargedAbroad(items, id)) ? "" : t("billing.vatIncluded")
+
+fn priceKnown(builtIn: string, priceCase: string): bool = priceCase == "store" or (priceCase == "fallback" and builtIn != "")
 
 fn creditsTitle(items: ItemDetails[], id: string, priceCase: string): string = priceCase == "store" and titleOf(items, id) != "" ? titleOf(items, id) : t("billing.fallback.creditsTitle")
