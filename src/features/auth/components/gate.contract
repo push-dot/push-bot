@@ -5,6 +5,7 @@ use TermsStep, legalUrl from "./terms_step.contract"
 use TermsDocument, LegalDocuments from "../../terms/index.contract"
 use keepWords from "../../../shared/components/text.contract"
 use CountryStep, CountryPicker, DialCode, homeCountry from "./country_step.contract"
+use CodeSentLine, PhoneNote from "./phone_texts.contract"
 
 shape PhoneReply
   ok: bool
@@ -82,6 +83,7 @@ component SignedOutScreen
   state sessionNoticeShown = false
   state ahead = false
   state codeSent = false
+  state closedSeq = 0
   state phoneFocused = false
   resource window = exactViewport() as shape Window else empty()
   derive compact = window.height > 0 and window.height < 700
@@ -108,11 +110,11 @@ component SignedOutScreen
   action markWarmLegal
     warmLegal = true
   resource legal = legalDocuments(language) when (warmLegal or page == "phone" or contact) as shape LegalDocuments else empty() transient
-  derive legalSettled = failed(legal) or current(legal)
-  derive countryOpen = contact and current(legal) and not failed(legal) and legal.countries
+  derive legalReady = current(legal) and not failed(legal)
+  derive countryOpen = contact and legalReady and legal.countries
   derive country = not countryOpen ? "KR" : pickedCountry != "" ? pickedCountry : home
   action openNotice
-    let url = legalUrl(legal, current(legal) and not failed(legal), "privacyConsent")
+    let url = legalUrl(legal, legalReady, "privacyConsent")
     if url == ""
       reading = true
     else
@@ -190,6 +192,10 @@ component SignedOutScreen
     phoneFocused = false
   action openCountry
     showModal("country-picker")
+  action retryLegal
+    refresh legal
+  action countryClosed
+    closedSeq = closedSeq + 1
   action pickCountry(code: string)
     pickedCountry = code
     digits = ""
@@ -345,8 +351,8 @@ component SignedOutScreen
             image "symbol:back" font-size="min(1.375rem, 28px)" testId="phone-back-icon"
         scroll flex=1 min-height=0 testId="phone-scroll"
           column min-height="100%" display="flex" flex-direction="column"
-            if contact and ((home != "KR" and not legalSettled) or (countryOpen and country != "KR"))
-              CountryStep(loading=(home != "KR" and not legalSettled), country=country, accessPending=accessPending, openNotice=openNotice, openCountry=openCountry, leave=leave, sessionChanged=sessionChanged, needPhone=needPhone, goAbroad=goAbroad)
+            if contact and ((home != "KR" and not legalReady) or (countryOpen and country != "KR"))
+              CountryStep(loading=(home != "KR" and not legalReady and not (failed(legal) and not pending(legal))), failed=(home != "KR" and failed(legal) and not pending(legal)), retry=retryLegal, closedSeq=closedSeq, country=country, accessPending=accessPending, openNotice=openNotice, openCountry=openCountry, leave=leave, sessionChanged=sessionChanged, needPhone=needPhone, goAbroad=goAbroad)
             else
               column flex-shrink=0 padding="12px 24px 0"
                 text keepWords(t("auth.phone.title")) overflow-wrap="anywhere" role="heading" aria-level=1 class=h1 font-size="1.5rem" letter-spacing=-0.72 line-height="2.0625rem" testId="title-phone"
@@ -357,10 +363,7 @@ component SignedOutScreen
                   DialCode(open=countryOpen, press=openCountry)
                   row flex-grow=1 flex-shrink=1 flex-basis="8rem" min-width=0 min-height=56 box-sizing="border-box" padding="0 14px" border-radius=20 background-color="push.bg2" border=(phoneFocused ? "2px solid push.ac" : "2px solid transparent") align-items="center"
                     input value=formatNational(digits) input=editPhone focus=focusPhone blur=blurPhone submit=sendCode inputmode="tel" autocomplete="tel-national" autofocus=true keyboardDoneButton=false maxlength=13 placeholder="010-1234-5678" aria-label=t("auth.phone.label") testId="phone-input" border="none" background-color="push.bg2" flex=1 min-width=0 font-size="min(1.1875rem, 30px)" font-weight=700 letter-spacing=0.4 color="push.t1" outline="none"
-                if not countryOpen and contact and home != "KR"
-                  text keepWords(t("auth.country.needsPhone")) overflow-wrap="anywhere" class=c1 color="push.t2" margin-top=12 testId="phone-korea-only"
-                else if not contact and home != "KR"
-                  text keepWords(t("auth.phone.koreaOnly")) overflow-wrap="anywhere" class=c1 color="push.t2" margin-top=12 testId="phone-korea-only"
+                PhoneNote(contact=contact, open=countryOpen, home=home)
                 if notice != ""
                   text keepWords(notice) overflow-wrap="anywhere" class=c1 color="push.red" role="alert" margin-top=12 testId="phone-error"
               row flex-shrink=0 margin-top="auto" role="toolbar" toolbarPlacement="keyboard" padding="14px 16px 6px" testId="phone-keyboard-toolbar"
@@ -369,8 +372,7 @@ component SignedOutScreen
                     if pending(sent)
                       progress width=20 height=20 color="push.onFill" aria-label=t("auth.otp.sending") testId="send-code-progress"
                     text keepWords((pending(sent) ? t("common.sending") : t("auth.otp.send"))) overflow-wrap="break-word" class=button color="push.onFill"
-        if contact
-          CountryPicker(pick=pickCountry)
+        CountryPicker(on=contact, country=country, pick=pickCountry, closed=countryClosed)
       else
         header display="flex" align-items="center" padding="0 16px" min-height=44
           button press=changeNumber appearance="none" aria-label=t("common.back") testId="otp-back" width=44 height=44 border-radius=22 display="flex" align-items="center" justify-content="center" backgroundMaterial="glass"
@@ -390,9 +392,7 @@ component SignedOutScreen
                   text keepWords(notice) overflow-wrap="anywhere" class=c1 color="push.red" role="alert" margin-top=16 testId="otp-error"
               else
                 text keepWords(t("auth.otp.title")) overflow-wrap="anywhere" role="heading" aria-level=1 class=h1 font-size="1.5rem" letter-spacing=-0.72 line-height="2rem" testId="title-otp"
-                text class=b2 color="push.t2" margin-top=8
-                  text `${formatNational(digits)}` font-weight=700 font-variant-numeric="tabular-nums" testId="otp-phone"
-                  text keepWords(codeSent ? t("auth.otp.sentSuffix") : t("auth.otp.sendingSuffix")) overflow-wrap="anywhere" testId="otp-sent-line"
+                CodeSentLine(phone=formatNational(digits), sent=codeSent)
                 column position="relative" margin-top=28
                   row gap=8 aria-hidden=true
                     for i in range(6) key=i
