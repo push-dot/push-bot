@@ -36,10 +36,12 @@ component MyPlanCardView
         row display="flex" flex-wrap="wrap" align-items="baseline" column-gap=4 min-height="2.25rem" testId=`plan-price-row-${p.key}`
           if price != ""
             text keepWords(price) font-size="1.75rem" line-height="2.25rem" font-weight=800 letter-spacing=-0.8 color="push.t1" font-variant-numeric="tabular-nums" min-width=0 overflow-wrap="anywhere" testId=`plan-price-${p.key}`
-          else
-            text "0" visibility="hidden" font-size="1.75rem" line-height="2.25rem" font-weight=800 letter-spacing=-0.8 aria-hidden=true
-          text keepWords(t("billing.perMonth")) class=b2 font-weight=600 color="push.t2" overflow-wrap="anywhere" visibility=(real ? "visible" : "hidden") testId=`plan-per-month-${p.key}`
-        text keepWords(below == "" ? t("billing.vat") : below) class=c1 color="push.t2" testId=`plan-price-note-${p.key}` overflow-wrap="anywhere" visibility=(real and (below != "" or vat) ? "visible" : "hidden")
+          if real
+            text keepWords(t("billing.perMonth")) class=b2 font-weight=600 color="push.t2" overflow-wrap="anywhere" testId=`plan-per-month-${p.key}`
+        if real and (below != "" or vat)
+          text keepWords(below == "" ? t("billing.vat") : below) class=c1 color="push.t2" testId=`plan-price-note-${p.key}` overflow-wrap="anywhere"
+        else if not real and p.priceText != ""
+          column height="1.125rem" aria-hidden=true testId=`plan-price-note-${p.key}`
         column gap=4 padding="4px 0 0" display="flex" flex-direction="column"
           for f, i in p.features.filter(f => codeOn or f != t("billing.features.code")) key=f
             row display="flex" align-items="center" gap=8

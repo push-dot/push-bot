@@ -179,7 +179,8 @@ component MyAccountScreen
       else
         MyGroup()
           MyFact(label=t("my.account.name"), value=profile.name, first=true, testId="account-name")
-          MyFact(label=t("my.account.phone"), value=contact.phone, first=false, testId="account-phone")
+          if contact.phone != ""
+            MyFact(label=t("my.account.phone"), value=contact.phone, first=false, testId="account-phone")
           if birthDate != ""
             MyFact(label=t("my.account.birthDate"), value=birthDate, first=false, testId="account-birth")
           if country != ""
