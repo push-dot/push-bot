@@ -25,6 +25,7 @@ impl GoogleLinkState {
         }
     }
 
+    #[cfg(test)]
     pub fn text(self) -> String {
         self.text_in("ko")
     }
@@ -73,6 +74,7 @@ pub fn google_connection_state(wire: &GoogleIntegrationWire) -> GoogleLinkState 
     GoogleLinkState::Disconnected
 }
 
+#[cfg(test)]
 pub fn google_synced_text(last_synced_at: Option<&str>, now: f64, zone: Zone) -> String {
     google_synced_text_in("ko", last_synced_at, now, zone)
 }

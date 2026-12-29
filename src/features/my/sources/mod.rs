@@ -35,7 +35,7 @@ use crate::features::my::{
     aggregate_models, count_text_in, credits_text_in, current_role, has_usage, reply_for_in, tenure_text_in, usage_bucket_label, usage_line_text_in,
     usage_percent, usage_range, usage_tokens_text, UsagePeriod, ACCESS_MODES, DEFAULT_ACCESS_MODE, TONES,
 };
-use crate::features::my::{business_lines, paid_lines};
+use crate::features::my::{business_lines, paid_lines_in};
 use crate::features::terms::operator;
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::contract::read::{opt_text, text as json_text};
@@ -247,7 +247,7 @@ impl Flow for UsageSummaryFlow {
                             .buckets
                             .iter()
                             .map(|b| shapes::MyUsageBucket {
-                                label: usage_bucket_label(&b.start, &self.period, app.time_zone(store)),
+                                label: usage_bucket_label(&app.language, &b.start, &self.period, app.time_zone(store)),
                                 total_text: credits_text_in(&app.language, b.total_micro_credits),
                             })
                             .collect(),
@@ -308,7 +308,7 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
         "meDesk" => now_value(
             shapes::MyDesk {
                 business: business_lines(&app.language, operator()),
-                paid: paid_lines(),
+                paid: paid_lines_in(&app.language),
             }
             .to_value(),
         ),

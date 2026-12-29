@@ -388,7 +388,7 @@ fn korean_strings_live_in_the_catalog_or_an_exempt_parser() {
         let name = format!("src/{}", relative.display());
         let text = std::fs::read_to_string(&path).unwrap();
         let text = if path.extension().is_some_and(|ext| ext == "rs") {
-            text.split("#[cfg(test)]").next().unwrap_or(&text)
+            text.split("#[cfg(test)]\nmod ").next().unwrap_or(&text)
         } else {
             &text
         };

@@ -11,7 +11,7 @@ use crate::features::my::api::{
 };
 use crate::features::my::{
     career_period_in, careers_changed, careers_from_drafts, careers_write, current_role, parse_tenure, skills_changed, skills_write, tenure_text_in,
-    to_career_draft, CareerDraft, Tenure,
+    to_career_draft_in, CareerDraft, Tenure,
 };
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::contract::read::{opt_text, text as json_text};
@@ -58,7 +58,7 @@ fn profile_value(app: &mut App, got: Fetched) -> Result<Value, ApiFailure> {
             .iter()
             .enumerate()
             .map(|(i, c)| {
-                let d = to_career_draft(c, i);
+                let d = to_career_draft_in(&app.language, c, i);
                 shapes::MyCareerDraft {
                     key: d.key,
                     company: d.company,

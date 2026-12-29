@@ -1,7 +1,7 @@
 use crate::features::code::api::{CodeLimitBlockWire, CodeLimitWire, LIMIT_FIVE_HOURS, LIMIT_WEEK};
 use crate::shapes;
 use crate::shared::utils::catalog::catalog_text;
-use crate::shared::utils::time::{Local, Zone};
+use crate::shared::utils::time::{clock_text_in, Zone};
 
 pub fn limit_label(language: &str, limit: &str, percent: f64) -> String {
     let key = match limit {
@@ -31,26 +31,12 @@ fn month_name(language: &str, month: u32) -> String {
     names.split(',').nth(month.saturating_sub(1) as usize).unwrap_or_default().to_string()
 }
 
-fn clock_text(language: &str, at: &Local) -> String {
-    let half = if at.hour < 12 {
-        catalog_text(language, "common.am", &[])
-    } else {
-        catalog_text(language, "common.pm", &[])
-    };
-    let hour = if at.hour % 12 == 0 { 12 } else { at.hour % 12 };
-    catalog_text(
-        language,
-        "code.limit.clock",
-        &[("half", &half), ("hour", &hour.to_string()), ("minute", &format!("{:02}", at.minute))],
-    )
-}
-
 pub fn when_text(language: &str, now: f64, opens_at: &str, zone: Zone) -> String {
     let Some(at) = zone.parse(opens_at) else {
         return String::new();
     };
     let today = zone.at(now);
-    let time = clock_text(language, &at);
+    let time = clock_text_in(language, &at);
     if at.year == today.year && at.month == today.month && at.day == today.day {
         return catalog_text(language, "code.limit.whenToday", &[("time", &time)]);
     }

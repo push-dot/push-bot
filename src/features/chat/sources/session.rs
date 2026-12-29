@@ -840,7 +840,10 @@ impl Session {
         self.older = vec![];
         self.older_pages = 0;
         self.cursor = next_cursor;
-        self.known = rows_of("ko", &self.state.items, &CardContext::default()).into_iter().map(|r| r.id).collect();
+        self.known = rows_of(&self.state.language, &self.state.items, &CardContext::default())
+            .into_iter()
+            .map(|r| r.id)
+            .collect();
         self.loaded = true;
         self.version += 1.0;
     }
@@ -999,7 +1002,7 @@ impl Session {
     }
 
     pub fn older_rows(&self) -> Vec<ChatRow> {
-        rows_of("ko", &restore_turns(&self.turns_shown(), None).items, &CardContext::default())
+        rows_of(&self.state.language, &restore_turns(&self.turns_shown(), None).items, &CardContext::default())
     }
 }
 

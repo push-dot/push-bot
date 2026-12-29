@@ -618,6 +618,7 @@ mod notifications {
 fn english_bot_labels_come_from_the_catalog() {
     assert_eq!(row_time("en", &KST.parse("2026-12-03T11:10:00").unwrap(), &now()), "50m ago");
     assert_eq!(row_time("en", &KST.parse("2026-12-02T01:00:00").unwrap(), &now()), "Yesterday");
+    assert_eq!(row_time("en", &KST.parse("2025-12-05T01:00:00").unwrap(), &now()), "12/5/2025");
     let push = bot(|b| {
         b.kind = BotKind::Push;
         b.color = None;

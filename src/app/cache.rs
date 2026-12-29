@@ -465,6 +465,6 @@ mod tests {
         let zone = Zone::new(540);
         let at = zone.parse("2026-12-21T15:20:00+09:00").unwrap().ms;
         assert_eq!(updated_line_in("ko", at, zone), "마지막 업데이트 오후 3:20");
-        assert_eq!(updated_line_in("en", at, zone), "Last updated PM 3:20");
+        assert_eq!(updated_line_in("en", at, zone), "Last updated 3:20 PM");
     }
 }

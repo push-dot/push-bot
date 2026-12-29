@@ -38,7 +38,7 @@ impl Flow for Versions {
         }
         match data_of(got) {
             Ok(v) => {
-                let list = version_list(&v.unwrap_or(Value::Null), app.time_zone(store));
+                let list = version_list(&app.language, &v.unwrap_or(Value::Null), app.time_zone(store));
                 answer(shapes::DocVersionList {
                     state: list.state,
                     rows: list

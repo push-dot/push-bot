@@ -8,7 +8,7 @@ use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::names::{display_name, has_batchim};
 use crate::shared::utils::number::{js_round, to_fixed};
 use crate::shared::utils::text::keep_hangul_words;
-use crate::shared::utils::time::{clock_text, month_day, Local};
+use crate::shared::utils::time::{clock_text_in, month_day_in, Local};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MaterialTab {
@@ -196,7 +196,7 @@ fn deadline_label(language: &str, deadline: Option<Local>, now: &Local) -> Strin
         return catalog_text(language, "bot.posting.always", &[]);
     };
     let left = now.zone.days_between(now, &deadline);
-    let date = month_day(&deadline);
+    let date = month_day_in(language, &deadline);
     if (0..=SOON_DAYS).contains(&left) {
         let left = left.to_string();
         catalog_text(language, "materials.deadline.soon", &[("date", &date), ("left", &left)])
@@ -230,12 +230,12 @@ pub fn material_title(m: &Material) -> String {
     }
 }
 
-fn month_day_of(iso: &str, now: &Local) -> Option<String> {
-    now.zone.parse(iso).map(|d| month_day(&d))
+fn month_day_of(language: &str, iso: &str, now: &Local) -> Option<String> {
+    now.zone.parse(iso).map(|d| month_day_in(language, &d))
 }
 
-fn day_text(iso: &str, now: &Local) -> String {
-    month_day_of(iso, now).unwrap_or_default()
+fn day_text(language: &str, iso: &str, now: &Local) -> String {
+    month_day_of(language, iso, now).unwrap_or_default()
 }
 
 fn document_name(language: &str, doc_kind: &str) -> String {
@@ -249,14 +249,18 @@ fn sub_of(language: &str, m: &Material, now: &Local) -> String {
             origin,
             created_by,
             ..
-        } => format!("{}{JOINER}{}", day_text(updated_at, now), made_by_label(language, *origin, created_by)),
+        } => format!(
+            "{}{JOINER}{}",
+            day_text(language, updated_at, now),
+            made_by_label(language, *origin, created_by)
+        ),
         Material::Document {
             doc_kind,
             updated_at,
             posting_title,
             ..
         } => {
-            let base = format!("{}{JOINER}{}", document_name(language, doc_kind), day_text(updated_at, now));
+            let base = format!("{}{JOINER}{}", document_name(language, doc_kind), day_text(language, updated_at, now));
             match posting_title.as_deref().filter(|t| !t.is_empty()) {
                 Some(posting) if is_copy(m) => catalog_text(language, "materials.postingFor", &[("posting", posting)]),
                 Some(posting) => format!("{base}{JOINER}{}", catalog_text(language, "materials.postingFor", &[("posting", posting)])),
@@ -265,7 +269,7 @@ fn sub_of(language: &str, m: &Material, now: &Local) -> String {
         }
         Material::Posting { deadline, bookmarked_at, .. } => {
             let deadline = deadline.as_deref().and_then(|d| now.zone.day_of(d));
-            let bookmarked = day_text(bookmarked_at, now);
+            let bookmarked = day_text(language, bookmarked_at, now);
             format!(
                 "{}{JOINER}{}{JOINER}{}",
                 catalog_text(language, "materials.kind.posting", &[]),
@@ -277,7 +281,7 @@ fn sub_of(language: &str, m: &Material, now: &Local) -> String {
             "{}{JOINER}{}{JOINER}{}",
             catalog_text(language, "materials.kind.link", &[]),
             link_text(language, link_label(host, *link_kind)),
-            catalog_text(language, "materials.sub.added", &[("date", &day_text(added_at, now))])
+            catalog_text(language, "materials.sub.added", &[("date", &day_text(language, added_at, now))])
         ),
     }
 }
@@ -493,8 +497,10 @@ fn facts_of(rows: Vec<(String, Option<String>)>) -> Vec<Fact> {
         .collect()
 }
 
-fn edited(iso: &str, now: &Local) -> Option<String> {
-    now.zone.parse(iso).map(|d| format!("{} {}", month_day(&d), clock_text(&d)))
+fn edited(language: &str, iso: &str, now: &Local) -> Option<String> {
+    now.zone
+        .parse(iso)
+        .map(|d| format!("{} {}", month_day_in(language, &d), clock_text_in(language, &d)))
 }
 
 fn deadline_fact(language: &str, deadline: &Option<String>, closed: bool, now: &Local) -> String {
@@ -502,7 +508,7 @@ fn deadline_fact(language: &str, deadline: &Option<String>, closed: bool, now: &
         return catalog_text(language, "bot.posting.always", &[]);
     };
     let left = now.zone.days_between(now, &deadline);
-    let date = month_day(&deadline);
+    let date = month_day_in(language, &deadline);
     if closed || left < 0 {
         catalog_text(language, "materials.deadline.closedFact", &[("date", &date)])
     } else {
@@ -564,7 +570,7 @@ pub fn detail_facts(language: &str, d: &MaterialDetail, now: &Local) -> Vec<Fact
                 catalog_text(language, "materials.fact.madeAt", &[]),
                 made_by_fact(language, *origin, created_by),
             ),
-            (catalog_text(language, "materials.fact.edited", &[]), edited(updated_at, now)),
+            (catalog_text(language, "materials.fact.edited", &[]), edited(language, updated_at, now)),
             (catalog_text(language, "materials.fact.usedIn", &[]), used()),
         ]),
         Material::Document {
@@ -583,7 +589,7 @@ pub fn detail_facts(language: &str, d: &MaterialDetail, now: &Local) -> Vec<Fact
                     catalog_text(language, "materials.fact.madeAt", &[]),
                     made_by_fact(language, *origin, created_by),
                 ),
-                (catalog_text(language, "materials.fact.edited", &[]), edited(updated_at, now)),
+                (catalog_text(language, "materials.fact.edited", &[]), edited(language, updated_at, now)),
                 (catalog_text(language, "materials.fact.usedIn", &[]), used()),
             ])
         }
@@ -608,7 +614,10 @@ pub fn detail_facts(language: &str, d: &MaterialDetail, now: &Local) -> Vec<Fact
                     Some(joined(&[career_of(language, *career_min, *career_max), employment])),
                 ),
                 (catalog_text(language, "materials.fact.location", &[]), location.clone()),
-                (catalog_text(language, "materials.fact.bookmark", &[]), month_day_of(bookmarked_at, now)),
+                (
+                    catalog_text(language, "materials.fact.bookmark", &[]),
+                    month_day_of(language, bookmarked_at, now),
+                ),
             ])
         }
         Material::Link {
@@ -623,7 +632,7 @@ pub fn detail_facts(language: &str, d: &MaterialDetail, now: &Local) -> Vec<Fact
                 catalog_text(language, "materials.fact.kind", &[]),
                 Some(link_text(language, link_label(host, *link_kind))),
             ),
-            (catalog_text(language, "materials.fact.added", &[]), month_day_of(added_at, now)),
+            (catalog_text(language, "materials.fact.added", &[]), month_day_of(language, added_at, now)),
         ]),
     }
 }

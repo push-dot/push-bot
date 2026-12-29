@@ -228,6 +228,31 @@ fn a_document_without_copies_keeps_one_row_and_a_copy_without_a_posting_title_ha
 }
 
 #[test]
+fn an_english_file_row_has_no_hangul() {
+    let material = Material::File {
+        id: "f-en".into(),
+        title: "Resume.pdf".into(),
+        mime_type: "application/pdf".into(),
+        size: 312_000.0,
+        page_count: Some(2.0),
+        origin: Origin::Ai,
+        created_by: Some(BotRef {
+            id: "b1".into(),
+            kind: BotKind::Company,
+            display_name: "Moapay".into(),
+            color: Some(BotColor::Teal),
+        }),
+        updated_at: iso(11, 2),
+        original_removed_reason: None,
+    };
+    let view = materials_view("en", &page(vec![vec![material]]), ALL, "", &now());
+    let row = &view.rows[1];
+    assert_eq!(row.sub, "11/2 · Made by Moapay Bot");
+    assert!(row.title.chars().all(|c| !('가'..='힣').contains(&c)));
+    assert!(row.sub.chars().all(|c| !('가'..='힣').contains(&c)));
+}
+
+#[test]
 fn a_row_carries_its_delete_question_and_confirmation() {
     let view = materials_view("ko", &page(vec![vec![file()]]), ALL, "", &now());
     assert_eq!(

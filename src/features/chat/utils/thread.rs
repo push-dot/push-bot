@@ -17,7 +17,7 @@ use crate::features::chat::types::{
     ToolActionRowView, ToolActionView, ToolAnswer, ToolItem, ToolRowView, ToolState, VaultCard,
 };
 use crate::features::files::storage_quota_text;
-use crate::features::vault::{is_refused_label, secret_use_title, site_line, FLOW_SECRET_USE, KIND_LOGIN, MODE_EPHEMERAL};
+use crate::features::vault::{is_refused_label, secret_use_title_in, site_line, FLOW_SECRET_USE, KIND_LOGIN, MODE_EPHEMERAL};
 use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::constants::SITE_ACTIONS_ENABLED;
 use crate::shared::utils::names::display_name;
@@ -230,7 +230,7 @@ fn vault_row(language: &str, card: &VaultCard) -> VaultRow {
     };
     match card.flow.as_str() {
         FLOW_SECRET_USE => VaultRow {
-            title: secret_use_title(&card.site_name, &card.site_domain),
+            title: secret_use_title_in(language, &card.site_name, &card.site_domain),
             note: card.label.clone(),
             ..base
         },

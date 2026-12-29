@@ -77,7 +77,7 @@ fn is_date_range(s: &str) -> bool {
     let rest = skip_ws(rest);
     let Some(rest) = rest.strip_prefix(['–', '-']) else { return false };
     let rest = skip_ws(rest);
-    rest == "현재" || year_month(rest) == Some("")
+    rest == "현재" || rest == "Present" || year_month(rest) == Some("")
 }
 
 fn date_range(body: &str) -> Option<(&str, &str)> {

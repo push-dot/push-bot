@@ -189,6 +189,7 @@ pub fn iso_string(ms: f64) -> String {
     )
 }
 
+#[cfg(test)]
 pub fn month_day(at: &Local) -> String {
     month_day_in("ko", at)
 }
@@ -197,6 +198,7 @@ pub fn month_day_in(language: &str, at: &Local) -> String {
     catalog_text(language, "common.monthDay", &[("month", &at.month.to_string()), ("day", &at.day.to_string())])
 }
 
+#[cfg(test)]
 pub fn clock_text(at: &Local) -> String {
     clock_text_in("ko", at)
 }
@@ -208,7 +210,9 @@ pub fn clock_text_in(language: &str, at: &Local) -> String {
         catalog_text(language, "common.pm", &[])
     };
     let hour = if at.hour % 12 == 0 { 12 } else { at.hour % 12 };
-    format!("{half} {hour}:{:02}", at.minute)
+    let hour = hour.to_string();
+    let minute = format!("{:02}", at.minute);
+    catalog_text(language, "code.limit.clock", &[("half", &half), ("hour", &hour), ("minute", &minute)])
 }
 
 #[cfg(test)]
@@ -337,5 +341,7 @@ mod tests {
         assert_eq!(clock_text(&KST.date(2026, 1, 2)), "오전 12:00");
         assert_eq!(clock_text(&KST.parse("2026-01-02T13:05").unwrap()), "오후 1:05");
         assert_eq!(month_day(&KST.date(2026, 1, 2)), "1월 2일");
+        assert_eq!(clock_text_in("en", &KST.date(2026, 1, 2)), "12:00 AM");
+        assert_eq!(clock_text_in("en", &KST.parse("2026-01-02T13:05").unwrap()), "1:05 PM");
     }
 }

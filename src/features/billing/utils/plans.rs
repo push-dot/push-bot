@@ -114,6 +114,7 @@ fn plan_features_in(language: &str, key: PlanKey) -> (Vec<String>, String, f64) 
     (keys.iter().map(|key| catalog_text(language, key, &[])).collect(), note, note_after)
 }
 
+#[cfg(test)]
 pub fn credits_view() -> CreditsView {
     credits_view_in("ko")
 }
@@ -169,6 +170,7 @@ fn product_of(key: PlanKey) -> &'static str {
     }
 }
 
+#[cfg(test)]
 pub fn plan_view(b: &BillingSource) -> PlanView {
     plan_view_in("ko", b)
 }

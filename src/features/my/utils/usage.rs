@@ -122,6 +122,7 @@ fn below_one_credit(micro: f64) -> bool {
     micro > 0.0 && micro < MICRO_CREDITS_PER_CREDIT
 }
 
+#[cfg(test)]
 pub fn credits_text(micro: f64) -> String {
     credits_text_in("ko", micro)
 }
@@ -138,6 +139,7 @@ pub fn credits_text_in(language: &str, micro: f64) -> String {
     catalog_text(language, "usage.credits", &[("credits", &amount)])
 }
 
+#[cfg(test)]
 pub fn topup_text(micro: f64) -> String {
     topup_text_in("ko", micro)
 }
@@ -153,6 +155,7 @@ pub fn topup_text_in(language: &str, micro: f64) -> String {
     catalog_text(language, "usage.topup", &[("credits", &amount)])
 }
 
+#[cfg(test)]
 pub fn usage_amount_text(spent_micro: f64, monthly_micro: f64) -> String {
     usage_amount_text_in("ko", spent_micro, monthly_micro)
 }
@@ -221,18 +224,35 @@ fn date_text(at: &Local) -> String {
     format!("{:04}-{:02}-{:02}", at.year, at.month, at.day)
 }
 
-pub fn usage_bucket_label(start: &str, period: &str, zone: Zone) -> String {
+pub fn usage_bucket_label(language: &str, start: &str, period: &str, zone: Zone) -> String {
     if UsagePeriod::of(period) == Some(UsagePeriod::Month) {
         let Some(at) = Zone::new(0).parse(start) else { return String::new() };
-        return format!("{:04}.{:02}", at.year, at.month);
+        let year = format!("{:04}", at.year);
+        let month = format!("{:02}", at.month);
+        return catalog_text(language, "usage.bucket.month", &[("year", &year), ("month", &month)]);
     }
     let Some(at) = zone.parse(start) else { return String::new() };
+    let year = format!("{:04}", at.year);
+    let month = format!("{:02}", at.month);
+    let day = format!("{:02}", at.day);
     match UsagePeriod::of(period) {
         Some(UsagePeriod::Week) => {
             let end = zone.at(at.ms + 6.0 * DAY_MS);
-            format!("{:04}.{:02}.{:02} – {:02}.{:02}", at.year, at.month, at.day, end.month, end.day)
+            let end_month = format!("{:02}", end.month);
+            let end_day = format!("{:02}", end.day);
+            catalog_text(
+                language,
+                "usage.bucket.week",
+                &[
+                    ("year", &year),
+                    ("month", &month),
+                    ("day", &day),
+                    ("endMonth", &end_month),
+                    ("endDay", &end_day),
+                ],
+            )
         }
-        _ => format!("{:04}.{:02}.{:02}", at.year, at.month, at.day),
+        _ => catalog_text(language, "usage.bucket.day", &[("year", &year), ("month", &month), ("day", &day)]),
     }
 }
 
@@ -270,6 +290,7 @@ pub fn percent_text(n: f64) -> String {
     format!("{n}%")
 }
 
+#[cfg(test)]
 pub fn usage_line_text(n: f64) -> String {
     usage_line_text_in("ko", n)
 }
@@ -278,6 +299,7 @@ pub fn usage_line_text_in(language: &str, n: f64) -> String {
     catalog_text(language, "usage.line", &[("percent", &percent_text(n))])
 }
 
+#[cfg(test)]
 pub fn usage_plan_text(plan: &str) -> String {
     usage_plan_text_in("ko", plan)
 }
@@ -290,6 +312,7 @@ pub fn usage_plan_text_in(language: &str, plan: &str) -> String {
     }
 }
 
+#[cfg(test)]
 pub fn tenure_text(years: Option<f64>) -> String {
     tenure_text_in("ko", years)
 }
@@ -301,6 +324,7 @@ pub fn tenure_text_in(language: &str, years: Option<f64>) -> String {
     )
 }
 
+#[cfg(test)]
 pub fn count_text(n: Option<f64>) -> String {
     count_text_in("ko", n)
 }
@@ -309,6 +333,7 @@ pub fn count_text_in(language: &str, n: Option<f64>) -> String {
     n.map_or_else(String::new, |n| catalog_text(language, "applications.count", &[("count", &n.to_string())]))
 }
 
+#[cfg(test)]
 pub fn month_day_text(iso: Option<&str>, zone: Zone) -> String {
     month_day_text_in("ko", iso, zone)
 }
@@ -320,6 +345,7 @@ pub fn month_day_text_in(language: &str, iso: Option<&str>, zone: Zone) -> Strin
         .unwrap_or_default()
 }
 
+#[cfg(test)]
 pub fn refill_text(day: &str) -> String {
     refill_text_in("ko", day)
 }
@@ -472,7 +498,11 @@ mod tests {
 
     #[test]
     fn a_month_label_reads_the_utc_billing_period() {
-        assert_eq!(usage_bucket_label("2026-12-01T00:00:00Z", "month", Zone::new(-300)), "2026.12");
+        assert_eq!(usage_bucket_label("ko", "2026-12-01T00:00:00Z", "month", Zone::new(-300)), "2026.12");
+        let utc = Zone::new(0);
+        assert_eq!(usage_bucket_label("en", "2026-12-01T00:00:00Z", "month", utc), "12/2026");
+        assert_eq!(usage_bucket_label("en", "2026-12-05T00:00:00Z", "day", utc), "12/05/2026");
+        assert_eq!(usage_bucket_label("en", "2026-12-05T00:00:00Z", "week", utc), "12/05/2026 – 12/11");
     }
 
     #[test]

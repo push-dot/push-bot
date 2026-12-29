@@ -367,6 +367,10 @@ fn parses_year_and_month() {
     assert_eq!(parse_ym("2024-2"), "2024-02");
     assert_eq!(parse_ym("2024.13"), "");
     assert_eq!(parse_ym("24.02"), "");
+    assert_eq!(parse_ym("03/2020"), "2020-03");
+    assert_eq!(parse_ym("3/2020"), "2020-03");
+    assert_eq!(parse_ym("3.2020"), "2020-03");
+    assert_eq!(parse_ym("13/2020"), "");
 }
 
 #[test]
@@ -423,7 +427,11 @@ fn round_trip_keeps_the_period_text() {
     let c = saved("A", Some("2020-03-01"), Some("2021-04-30"));
     assert_eq!(career_period(c.started_on.as_deref(), c.ended_on.as_deref()), "2020.03 – 2021.04");
     assert_eq!(to_career_draft(&c, 0).start, "2020.03");
-    assert_eq!(to_career(&to_career_draft(&c, 0)), Some(c));
+    assert_eq!(to_career(&to_career_draft(&c, 0)), Some(c.clone()));
+    assert_eq!(career_period_in("en", c.started_on.as_deref(), c.ended_on.as_deref()), "03/2020 – 04/2021");
+    assert_eq!(career_period_in("en", Some("2020-03-01"), None), "03/2020 – Present");
+    let kept = saved("A", Some("2023-03-15"), Some("2024-02-10"));
+    assert_eq!(to_career(&to_career_draft_in("en", &kept, 0)), Some(kept));
 }
 
 #[test]

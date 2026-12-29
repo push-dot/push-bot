@@ -1,6 +1,6 @@
 use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::constants::MINUTE_MS;
-use crate::shared::utils::time::Local;
+use crate::shared::utils::time::{clock_text_in, Local};
 
 const RELATIVE_HOURS_UNTIL_MIN: f64 = 180.0;
 
@@ -17,15 +17,7 @@ pub fn time_label(language: &str, iso: &str, now: &Local) -> String {
             let hours = (min / 60.0).floor().to_string();
             catalog_text(language, "bot.time.hoursAgo", &[("n", &hours)])
         }
-        0 => {
-            let half = if t.hour < 12 {
-                catalog_text(language, "bot.time.am", &[])
-            } else {
-                catalog_text(language, "bot.time.pm", &[])
-            };
-            let hour = if t.hour % 12 == 0 { 12 } else { t.hour % 12 };
-            format!("{half} {hour}:{:02}", t.minute)
-        }
+        0 => clock_text_in(language, &t),
         1 => catalog_text(language, "bot.time.yesterday", &[]),
         _ => {
             let month = t.month.to_string();
