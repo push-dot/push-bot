@@ -22,6 +22,7 @@ test "Google NEEDS_REAUTH shows the reauth line"
   expect text "connection-google-reconnect" == "다시 연결"
 
 test "Google CONNECTED shows 연결됨"
+  locale "en-US"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "scopes": [], "gmailStatus": "CONNECTED", "calendarStatus": "CONNECTED", "needsReauth": false, "lastSyncedAt": "2026-12-03T09:00:00+09:00"}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
   at "/my/connections"
@@ -219,6 +220,7 @@ test "a failed status read shows its row with the error and Try again"
   expect text "connection-google-retry" == "다시 시도"
 
 test "a successful Google reconnect clears the reauth line"
+  locale "en-US"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "scopes": [], "gmailStatus": "NEEDS_REAUTH", "calendarStatus": "CONNECTED", "needsReauth": true, "lastSyncedAt": null}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
   answer source meGoogleReconnect with {"ok": true, "error": "", "syncFailed": false, "syncReauth": false}
