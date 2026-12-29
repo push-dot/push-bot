@@ -2144,7 +2144,7 @@ test "the change sheet shows the upload notice in English"
   tap "a2ui-root-change-doc"
   clock data
   clock settle
-  expect text "change-file-notice" == "Hide your resident registration number before you upload."
+  expect text "change-file-notice" == "Hide any Social Security or resident registration number before you upload."
 
 test "a sent message shows sending and the working row until the server accepts it"
   locale "ko-KR"

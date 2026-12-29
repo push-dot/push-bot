@@ -278,7 +278,7 @@ test "the upload notice under 파일에서 고르기 is English on an English de
   at "/bots/b1/pick"
   clock data
   clock settle
-  expect text "attach-file-notice" == "Hide your resident registration number before you upload."
+  expect text "attach-file-notice" == "Hide any Social Security or resident registration number before you upload."
 
 test "a file whose original was removed shows the notice in the chat picker"
   locale "ko-KR"
@@ -398,7 +398,7 @@ test "the first upload notice keeps its title once in English"
   clock data
   tap "composer-attach"
   clock settle
-  expect name "chat-attach-notice-b1" == "Hide your resident registration number before you upload."
+  expect name "chat-attach-notice-b1" == "Hide any Social Security or resident registration number before you upload."
   expect text "chat-attach-notice-body" == "We hide the numbers we find, but we may miss some."
 
 test "+ opens the file window at once, after the resident number notice the first time only"

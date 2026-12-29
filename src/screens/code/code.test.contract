@@ -1975,7 +1975,7 @@ test "the attach sheet shows the upload notice in English"
   clock data
   tap "composer-attach"
   clock settle
-  expect text "code-attach-notice" == "Hide your resident registration number before you upload."
+  expect text "code-attach-notice" == "Hide any Social Security or resident registration number before you upload."
 
 test "an open Code session reads the consent again and shows the agreement"
   locale "ko-KR"

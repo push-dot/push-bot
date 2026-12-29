@@ -184,7 +184,7 @@ test "the import sheet shows the upload notice in English"
   clock settle
   tap "materials-empty-action"
   clock settle
-  expect text "import-notice" == "Hide your resident registration number before you upload."
+  expect text "import-notice" == "Hide any Social Security or resident registration number before you upload."
 
 test "scan progress shows the file name until the page count is known"
   locale "ko-KR"

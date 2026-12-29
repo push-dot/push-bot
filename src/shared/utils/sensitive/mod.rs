@@ -1,3 +1,4 @@
+mod american;
 mod fold;
 mod link;
 mod loose;
@@ -21,6 +22,7 @@ pub enum Kind {
     CardCode,
     Account,
     HealthInsurance,
+    Ssn,
 }
 
 impl Kind {
@@ -33,6 +35,7 @@ impl Kind {
             Kind::CardCode => "CARD_CODE",
             Kind::Account => "ACCOUNT",
             Kind::HealthInsurance => "HEALTH_INSURANCE",
+            Kind::Ssn => "SSN",
         }
     }
 }

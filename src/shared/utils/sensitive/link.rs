@@ -13,8 +13,15 @@ pub fn end_of(text: &str, at: usize) -> Option<usize> {
     Some(at + rest.find(ends).unwrap_or(rest.len()))
 }
 
+fn ssn_name(name: &str) -> bool {
+    name.split(['_', '-']).any(|part| part == "ssn") || name.contains("socialsecurity") || name.contains("social_security") || name.contains("social-security")
+}
+
 fn named(name: &str) -> Option<&'static str> {
     let name = name.to_ascii_lowercase();
+    if ssn_name(&name) {
+        return Some("ssn ");
+    }
     [
         ("rrn", "rrn "),
         ("resident", "resident "),

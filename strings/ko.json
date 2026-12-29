@@ -1098,6 +1098,7 @@
   "sensitive.cardCode": "카드 보안 정보",
   "sensitive.account": "계좌번호",
   "sensitive.healthInsurance": "건강보험 번호",
+  "sensitive.ssn": "미국 사회보장번호",
   "sensitive.several": "주민등록번호 같은 민감한 번호",
   "upload.holdsFiles.saved": "파일 안에 다른 파일이 들어 있어서 글자만 저장했어요.",
   "upload.holdsFiles.row": "파일 안에 다른 파일이 들어 있어서 원본은 저장하지 않았어요.",

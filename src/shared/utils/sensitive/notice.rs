@@ -37,6 +37,7 @@ pub fn kinds_text(language: &str, key: &str, kinds: &[&str]) -> String {
         ["CARD_CODE"] => "sensitive.cardCode",
         ["ACCOUNT"] => "sensitive.account",
         ["HEALTH_INSURANCE"] => "sensitive.healthInsurance",
+        ["SSN"] => "sensitive.ssn",
         _ => "sensitive.several",
     };
     catalog_text(language, key, &[("kind", &catalog_text(language, kind, &[]))])

@@ -34,9 +34,13 @@ fn is_identity_label(label: &str) -> bool {
     .any(|word| squeezed.contains(word))
 }
 
+fn holds_ssn(label: &str) -> bool {
+    squeeze(label).contains("socialsecurity") || label.split(|c: char| !c.is_alphanumeric()).any(|part| part.eq_ignore_ascii_case("ssn"))
+}
+
 pub fn is_refused_label(label: &str) -> bool {
     let squeezed = squeeze(label);
-    REFUSED.iter().any(|word| squeezed.contains(word)) || is_identity_label(label)
+    REFUSED.iter().any(|word| squeezed.contains(word)) || is_identity_label(label) || holds_ssn(label)
 }
 
 #[cfg(test)]
@@ -77,6 +81,20 @@ mod tests {
     #[test]
     fn allows_other_secrets() {
         for label in ["사람인 비밀번호", "인증 코드", "API 키"] {
+            assert!(!is_refused_label(label), "{label}");
+        }
+    }
+
+    #[test]
+    fn refuses_a_social_security_number() {
+        for label in ["SSN", "ssn", "social security", "Social Security", "socialsecurity"] {
+            assert!(is_refused_label(label), "{label}");
+        }
+    }
+
+    #[test]
+    fn allows_words_that_only_look_like_ssn() {
+        for label in ["Password", "className", "session"] {
             assert!(!is_refused_label(label), "{label}");
         }
     }

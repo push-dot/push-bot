@@ -10,13 +10,13 @@ const RUN_CHARS: usize = 130;
 const PASSPORT_DIGITS: usize = 9;
 const HEALTH_DIGITS: usize = 11;
 
-struct Run {
-    start: usize,
-    end: usize,
-    places: Vec<usize>,
+pub(super) struct Run {
+    pub(super) start: usize,
+    pub(super) end: usize,
+    pub(super) places: Vec<usize>,
 }
 
-fn loose(chars: &[Ch], least: usize) -> Vec<Run> {
+pub(super) fn loose(chars: &[Ch], least: usize) -> Vec<Run> {
     let digit = |at: usize| chars[at].c.is_ascii_digit();
     let sign = |c: char| matches!(c, ' ' | '\n' | '|' | '-' | '.' | '_' | '~' | '/');
     let mut runs = Vec::new();

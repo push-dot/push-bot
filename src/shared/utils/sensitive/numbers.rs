@@ -1,3 +1,4 @@
+use super::american;
 use super::fold::{self, Ch};
 use super::loose;
 use super::stays;
@@ -454,6 +455,7 @@ fn finds(chars: &[Ch], now_ms: f64, found: &mut Vec<Found>) {
     text.runs(|_, gap| table(gap), health, found);
     words::passports(chars, found);
     words::codes(chars, found);
+    american::numbers(chars, found);
     let mut hidden = vec![false; chars.len()];
     found.iter().flat_map(|find| &find.hide).for_each(|&place| hidden[place] = true);
     let after_account = |from: usize| words::nearest(&words::lead(chars, text.groups[from].start), &ACCOUNT) <= CONTEXT;
