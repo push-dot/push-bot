@@ -19,11 +19,18 @@ fn text(value: &Value, key: &str) -> Option<String> {
     value.get(key).and_then(Value::as_str).filter(|text| !text.is_empty()).map(str::to_string)
 }
 
-fn web_url(value: &Value, key: &str) -> Option<String> {
-    let url = text(value, key)?;
+fn accepted(authority: &str, draft: &str) -> bool {
+    authority == "push.devcyjoon.tech" || (!draft.is_empty() && authority == draft)
+}
+
+fn https_url(url: &str, draft: &str) -> Option<String> {
     let rest = url.strip_prefix("https://")?;
     let authority = rest.split(['/', '?', '#']).next()?;
-    (authority == "push.devcyjoon.tech").then_some(url)
+    accepted(authority, draft).then(|| url.to_string())
+}
+
+fn web_url(value: &Value, key: &str) -> Option<String> {
+    https_url(&text(value, key)?, env!("PUSH_BOT_LEGAL_DRAFT_HOST"))
 }
 
 fn document(value: &Value) -> Option<shapes::LegalDocument> {
@@ -218,6 +225,21 @@ mod tests {
         let mut value = legal();
         value["previous"]["privacyPolicyUrl"] = json!("https://push.devcyjoon.tech.evil.example/privacy/1.3");
         assert!(parse(&value, "ko").is_none());
+    }
+
+    #[test]
+    fn a_draft_host_matches_exactly_and_an_http_address_is_refused() {
+        let draft = "draft.example.com";
+        assert!(accepted(draft, draft));
+        assert!(accepted("push.devcyjoon.tech", ""));
+        assert!(!accepted("draft.example.com.evil.test", draft));
+        assert!(!accepted("xdraft.example.com", draft));
+        assert!(!accepted("draft.example.com:8443", draft));
+        assert!(https_url("http://draft.example.com/terms", draft).is_none());
+        assert_eq!(
+            https_url("https://draft.example.com/terms/1.3", draft).as_deref(),
+            Some("https://draft.example.com/terms/1.3")
+        );
     }
 
     #[test]

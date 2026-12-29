@@ -24,7 +24,7 @@ bun exact.mjs web
 bun run check
 ```
 
-`bun install` 대신 `bun run setup`을 쓰세요. Exact 체크아웃이 없으면 설치가 멈춰요. Exact를 받는 위치는 `EXACT_HOME`, 받아 올 저장소는 `EXACT_REPO`로 바꿀 수 있어요.
+`bun install` 대신 `bun run setup`을 쓰세요. Exact 체크아웃이 없으면 설치가 멈춰요. Exact를 받는 위치는 `EXACT_HOME`, 받아 올 저장소는 `EXACT_REPO`로 바꿀 수 있어요. `PUSH_BOT_API_ORIGIN`은 접속할 서버예요. `PUSH_BOT_LEGAL_DRAFT_HOST`는 개발 빌드에서 약관 초안 페이지의 호스트로만 쓰이고, 출시 빌드에서는 비워요.
 
 iOS 시뮬레이터에서 실행하려면:
 

@@ -1,4 +1,4 @@
-use super::constants::{ORIGIN_SETTING, PRODUCTION_TRUST, STAGING_ORIGIN, TRUST_SETTING};
+use super::constants::{ORIGIN_SETTING, PRODUCTION_TRUST, PUSH_BE_PRODUCTION, STAGING_ORIGIN, TRUST_SETTING};
 
 fn named_in(env_file: &str) -> Option<&str> {
     setting_in(env_file, ORIGIN_SETTING)
@@ -28,6 +28,24 @@ pub fn resolve_origin(set: Option<&str>, env_files: &[&str], trust: Option<&str>
         return Err(format!("{ORIGIN_SETTING}={origin} is not an origin: write it as https://host"));
     }
     Ok(origin.to_string())
+}
+
+pub fn draft_host(value: Option<&str>, trust: Option<&str>, origin: &str) -> String {
+    if trust == Some(PRODUCTION_TRUST) || origin == PUSH_BE_PRODUCTION {
+        return String::new();
+    }
+    let Some(value) = value.filter(|value| !value.is_empty()) else {
+        return String::new();
+    };
+    let bare = value.contains('.')
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || matches!(byte, b'-' | b'.'));
+    if bare {
+        value.to_string()
+    } else {
+        String::new()
+    }
 }
 
 #[cfg(test)]
@@ -66,6 +84,18 @@ mod tests {
     fn a_value_that_is_not_an_origin_fails() {
         assert!(resolve_origin(Some("push-be.youngjoon568.workers.dev"), &[], None).is_err());
         assert!(resolve_origin(Some("https://push-be.youngjoon568.workers.dev/api/v1"), &[], None).is_err());
+    }
+
+    #[test]
+    fn a_development_build_takes_a_bare_draft_host_and_production_drops_it() {
+        assert_eq!(draft_host(Some("draft.example.com"), Some("development"), STAGING_ORIGIN), "draft.example.com");
+        assert_eq!(draft_host(Some("draft.example.com"), None, STAGING_ORIGIN), "draft.example.com");
+        assert_eq!(draft_host(Some("draft.example.com"), Some(PRODUCTION_TRUST), STAGING_ORIGIN), "");
+        assert_eq!(draft_host(Some("draft.example.com"), Some("development"), PRODUCTION), "");
+        assert_eq!(draft_host(Some("https://draft.example.com"), None, STAGING_ORIGIN), "");
+        assert_eq!(draft_host(Some("*.example.com"), None, STAGING_ORIGIN), "");
+        assert_eq!(draft_host(Some(""), None, STAGING_ORIGIN), "");
+        assert_eq!(draft_host(None, None, STAGING_ORIGIN), "");
     }
 
     #[test]
