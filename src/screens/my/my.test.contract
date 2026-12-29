@@ -529,6 +529,25 @@ test "account: logout asks, then returns to the login gate"
   clock data
   expect tree has "title-signed-out"
 
+test "account: an empty phone is not shown"
+  locale "ko-KR"
+  answer source mePhone with {"phone": ""}
+  tap "tab-my"
+  clock data
+  tap "my-account"
+  clock settle
+  clock data
+  expect text "title-my-account" == "계정"
+  expect text "account-name" == "김푸시"
+  expect tree missing "account-phone"
+  tap "account-logout"
+  clock settle
+  tap "logout-confirm"
+  clock data
+  answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false}
+  clock data
+  expect tree has "title-signed-out"
+
 test "account: GitHub is not on the account page"
   locale "ko-KR"
   tap "tab-my"

@@ -470,6 +470,31 @@ test "at the largest text size the material filter stays one line below the titl
   expect layout "tab-all" height == layout "tab-bookmark" height within 0.5
   expect layout "title-materials" width <= 90
 
+test "English library tabs leave a gap at a normal width"
+  locale "en-US"
+  size 375x812
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  fail source bots
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
+  tap "tab-materials"
+  clock +10
+  clock data
+  clock settle
+  expect layout "tab-label-doc" right <= layout "tab-label-bookmark" left - 12
+
+test "English library tabs leave a gap at the largest text"
+  locale "en-US"
+  size 320x568
+  prefer root-font-size "53"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  fail source bots
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
+  tap "tab-materials"
+  clock +10
+  clock data
+  clock settle
+  expect layout "tab-label-doc" right <= layout "tab-label-bookmark" left - 12
+
 test "materials title, error and retry use the English catalog on an English device"
   locale "en-US"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}

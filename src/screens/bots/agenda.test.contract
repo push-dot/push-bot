@@ -44,6 +44,19 @@ test "더 보기 asks the next cursor and appends the page"
   expect tree has "agenda-item-t1"
   expect tree has "agenda-item-t2"
 
+test "더 보기 loads the first page when the count is ahead of the items"
+  answer source agenda with {"loaded": true, "failed": false, "counts": {"needsMe": 2, "inProgress": 0, "doneToday": 0}, "sections": [{"section": "needs_me", "items": [{"id": "t1", "targetId": "t1", "source": "task", "title": "첫 할 일", "section": "needs_me", "at": "2026-12-22T00:00:00Z", "botId": "b1", "conversationId": "c1", "requestId": "", "applicationId": "", "company": "", "status": "open", "revision": 2, "canOpen": true, "canFinish": true, "canStop": true, "canReopen": false, "suggestionId": "", "itemKey": "", "body": "", "sourceKind": "", "sourceId": "", "actions": []}], "nextCursor": "", "ok": true, "error": ""}, {"section": "in_progress", "items": [], "nextCursor": "", "ok": true, "error": ""}, {"section": "done_today", "items": [], "nextCursor": "", "ok": true, "error": ""}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/agenda?tab=needs_me&limit=20" method GET with 200 {"data": {"counts": {"needsMe": 2, "inProgress": 0, "doneToday": 0}, "sections": [{"section": "needs_me", "items": [{"source": "task", "id": "t1", "title": "첫 할 일", "section": "needs_me", "at": "2026-12-22T00:00:00Z", "task": {"id": "t1", "title": "첫 할 일", "status": "open", "revision": 2, "botId": "b1", "conversationId": "c1", "applicationId": null, "dueAt": null, "waitingSince": null, "createdAt": "2026-12-22T00:00:00Z", "updatedAt": "2026-12-22T00:00:00Z"}}, {"source": "task", "id": "t2", "title": "두 번째 할 일", "section": "needs_me", "at": "2026-12-22T00:00:00Z", "task": {"id": "t2", "title": "두 번째 할 일", "status": "open", "revision": 1, "botId": "b1", "conversationId": "c1", "applicationId": null, "dueAt": null, "waitingSince": null, "createdAt": "2026-12-22T00:00:00Z", "updatedAt": "2026-12-22T00:00:00Z"}}], "nextCursor": null}]}}
+  clock data
+  tap "agenda-row"
+  clock settle
+  tap "agenda-more-needs_me"
+  clock data
+  clock settle
+  expect tree has "agenda-item-t1"
+  expect tree has "agenda-item-t2"
+  expect tree missing "agenda-more-needs_me"
+
 test "a task item opens its Bot chat"
   answer source agenda with {"loaded": true, "failed": false, "counts": {"needsMe": 1, "inProgress": 0, "doneToday": 0}, "sections": [{"section": "needs_me", "items": [{"id": "t1", "targetId": "t1", "source": "task", "title": "서류 내기", "section": "needs_me", "at": "2026-12-22T00:00:00Z", "botId": "b1", "conversationId": "c1", "requestId": "", "applicationId": "", "company": "", "status": "open", "revision": 2, "canOpen": true, "canFinish": true, "canStop": true, "canReopen": false, "suggestionId": "", "itemKey": "", "body": "", "sourceKind": "", "sourceId": "", "actions": []}], "nextCursor": "", "ok": true, "error": ""}, {"section": "in_progress", "items": [], "nextCursor": "", "ok": true, "error": ""}, {"section": "done_today", "items": [], "nextCursor": "", "ok": true, "error": ""}]}
   clock data
