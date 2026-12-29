@@ -1,6 +1,7 @@
 mod admitted;
 mod entry;
 mod legal;
+mod link_country;
 mod link_phone;
 mod phone_code;
 mod push_devices;
@@ -10,6 +11,7 @@ mod startup;
 
 pub use entry::*;
 pub use legal::*;
+pub use link_country::*;
 pub use link_phone::*;
 pub use push_devices::*;
 pub use social::*;
@@ -32,11 +34,12 @@ use crate::shared::api::session::session_of;
 use crate::shared::infra::language::app_text;
 use crate::shared::infra::secret::Sessions;
 
-pub const SOURCES: [&str; 20] = [
+pub const SOURCES: [&str; 21] = [
     "access",
     "sendCode",
     "verifyCode",
     "linkPhone",
+    "linkCountry",
     "signInWith",
     "agreeTerms",
     "legalDocuments",
@@ -110,6 +113,7 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
             phone: text(args, 0),
             code: text(args, 1),
         })),
+        "linkCountry" => flow(Box::new(LinkCountry { country: text(args, 0) })),
         "signInWith" => match Provider::from_name(&text(args, 0)) {
             Some(Provider::Apple) => flow(Box::new(SignInLog::new(AppleSignIn::default()))),
             Some(provider) => flow(Box::new(OAuthSignIn::new(provider))),

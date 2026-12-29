@@ -34,15 +34,56 @@ test "the phone screen keeps the send-code CTA in a keyboard toolbar"
   expect enabled "send-code"
 
 test "the country code opens a picker and changes the number format"
-  tap "start-phone"
+  locale "ko-KR"
+  answer source access with {"kind": "signedOut", "step": "contact", "inviteFailed": false}
+  expect tree has "phone-input"
   tap "country-trigger"
   expect tree has "country-sheet"
   tap "country-US"
   clock settle
-  expect text "country-code" == "+1"
-  type "phone-input" "2015550123"
-  expect text "phone-input" == "201-555-0123"
-  expect enabled "send-code"
+  expect tree has "title-country"
+  expect tree missing "phone-input"
+  tap "country-trigger"
+  tap "country-KR"
+  clock settle
+  expect tree has "phone-input"
+
+test "an English contact step starts in the United States and continues without a phone"
+  locale "en-US"
+  answer source access with {"kind": "signedOut", "step": "contact", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/contact/country" method PUT with 200 {"data": {"country": "US", "terms": {"version": "1.4", "termsValid": false}, "botAccess": {"status": "NONE", "phoneVerified": true}}}
+  expect text "title-country" == "Where do you live?"
+  expect tree has "country-continue"
+  expect tree missing "phone-input"
+  tap "country-continue"
+  clock data
+  expect sent linkCountry.0 == "US"
+
+test "a country without Apple or Google asks for another sign-in"
+  locale "en-US"
+  answer source access with {"kind": "signedOut", "step": "contact", "inviteFailed": false}
+  answer source signOut with {"ok": true}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/contact/country" method PUT with 403 {"error": {"code": "PHONE_REQUIRED", "message": "phone"}}
+  tap "country-continue"
+  clock data
+  expect tree has "country-needs-login"
+  tap "country-back"
+  answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false}
+  clock data
+  expect tree has "title-signed-out"
+
+test "the start phone page only texts Korean numbers, and says so outside Korea"
+  locale "en-US"
+  tap "start-phone"
+  expect text "country-code" == "+82"
+  expect tree has "phone-korea-only"
+  expect tree missing "country-trigger"
+
+test "a Korean start phone page does not warn that only Korean numbers work"
+  locale "ko-KR"
+  tap "start-phone"
+  expect text "country-code" == "+82"
+  expect tree missing "phone-korea-only"
 
 test "a window under 700 high shrinks the start logo to 104 and centers the hero above the actions"
   size 375x667
@@ -775,6 +816,7 @@ test "a signed-in social account with no verified phone is asked for one and lin
   expect sent linkPhone.1 == "123456"
 
 test "a review demo number and code pass the phone step after Apple sign-in and enter the app" on web, ios
+  locale "ko-KR"
   answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false}
   answer source signInWith with {"ok": true, "message": ""}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}}
@@ -798,6 +840,7 @@ test "a review demo number and code pass the phone step after Apple sign-in and 
   expect tree missing "title-otp"
 
 test "a google sign-in asks for the phone first and the terms after it" on web, ios
+  locale "ko-KR"
   answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false}
   answer source signInWith with {"ok": true, "message": ""}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}}
@@ -828,6 +871,7 @@ test "a google sign-in with a verified phone asks only for the terms" on web, io
   expect tree missing "title-phone"
 
 test "a google sign-in with agreed terms asks only for the phone" on web, ios
+  locale "ko-KR"
   answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false}
   answer source signInWith with {"ok": true, "message": ""}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}}
@@ -846,6 +890,7 @@ test "a google sign-in with agreed terms asks only for the phone" on web, ios
   expect tree missing "title-terms"
 
 test "a apple sign-in asks for the phone first and the terms after it" on web, ios
+  locale "ko-KR"
   answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false}
   answer source signInWith with {"ok": true, "message": ""}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}}
@@ -876,6 +921,7 @@ test "a apple sign-in with a verified phone asks only for the terms" on web, ios
   expect tree missing "title-phone"
 
 test "a apple sign-in with agreed terms asks only for the phone" on web, ios
+  locale "ko-KR"
   answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false}
   answer source signInWith with {"ok": true, "message": ""}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}}
@@ -894,6 +940,7 @@ test "a apple sign-in with agreed terms asks only for the phone" on web, ios
   expect tree missing "title-terms"
 
 test "a github sign-in asks for the phone first and the terms after it" on web, ios
+  locale "ko-KR"
   answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false}
   answer source signInWith with {"ok": true, "message": ""}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}}
@@ -924,6 +971,7 @@ test "a github sign-in with a verified phone asks only for the terms" on web, io
   expect tree missing "title-phone"
 
 test "a github sign-in with agreed terms asks only for the phone" on web, ios
+  locale "ko-KR"
   answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false}
   answer source signInWith with {"ok": true, "message": ""}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}}
@@ -950,6 +998,7 @@ test "a new start with the phone verified goes on at the terms"
   expect tree has "title-terms"
 
 test "a new start before the phone is verified asks for it again"
+  locale "ko-KR"
   secret "session" "{\"accessToken\":\"a\",\"refreshToken\":\"r\",\"accessExpiresAt\":9000000000000}"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method GET with 200 {"data": {"updatedAt": null}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/bot-access" method GET with 200 {"data": {"status": "NONE", "source": null, "invitesLeft": 0, "phoneVerified": false, "joinedAt": null, "admittedAt": null}}
@@ -958,6 +1007,7 @@ test "a new start before the phone is verified asks for it again"
   expect tree has "title-phone"
 
 test "a phone link refused for the terms shows the line and reads the access again" on web, ios
+  locale "ko-KR"
   answer source access with {"kind": "signedOut", "step": "contact", "inviteFailed": false}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/contact/phone" method POST with 403 {"error": {"code": "TERMS_REQUIRED", "message": "x"}}
@@ -1029,6 +1079,8 @@ test "the sentence for a number of another account is shown whole in English on 
   answer source access with {"kind": "signedOut", "step": "contact", "inviteFailed": false}
   answer source linkPhone with {"ok": false, "kind": "taken", "message": "This number already has an account. Sign in the way you signed up before, or enter another number.", "retryAfterSec": 0}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}}
+  tap "country-trigger"
+  tap "country-KR"
   type "phone-input" "01012345678"
   tap "send-code"
   clock data
@@ -1040,6 +1092,7 @@ test "the sentence for a number of another account is shown whole in English on 
   expect layout "otp-error" right <= layout "root" right
 
 test "the phone step explains identity and duplicate-signup checks" on web, ios
+  locale "ko-KR"
   answer source access with {"kind": "signedOut", "step": "contact", "inviteFailed": false}
   expect tree has "phone-purpose"
 
@@ -1127,7 +1180,7 @@ test "at the normal size, the phone page scrolls under its back button and shows
   type "phone-input" "01012345678"
   clock settle
   expect layout "send-code" top >= layout "phone-purpose" bottom
-  expect layout "phone-input" left >= layout "country-trigger" right
+  expect layout "phone-input" left >= layout "country-code" right
 
 test "at the largest text, the phone link is no larger than the sign-in buttons"
   size 320x568

@@ -118,6 +118,10 @@ pub fn post_contact_phone(phone: &str, code: &str) -> Next {
     api(Method::Post, "me/contact/phone", Some(json!({ "phone": phone, "code": code })))
 }
 
+pub fn put_contact_country(country: &str) -> Next {
+    api(Method::Put, "me/contact/country", Some(json!({ "country": country })))
+}
+
 const LEAVE_TIMEOUT_MS: u32 = 8_000;
 
 fn leaving(path: &str, body: Value) -> Next {

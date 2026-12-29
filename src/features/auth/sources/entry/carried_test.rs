@@ -1,7 +1,7 @@
 use exact_runner::Response;
 
 use super::*;
-use crate::features::auth::{AppleSignIn, OAuthSignIn, Provider, APPLE_CONFIG_URL};
+use crate::features::auth::{AppleSignIn, LinkCountry, OAuthSignIn, Provider, APPLE_CONFIG_URL};
 
 fn verify_body(extra: Value) -> Outcome {
     let mut data = json!({ "accessToken": "A", "refreshToken": "R", "expiresIn": 900 });
@@ -261,6 +261,18 @@ fn apple_return(extra: Value) -> World {
     let posted = world.calls.iter().find(|call| call.path == "/auth/apple/native").unwrap();
     assert_eq!(posted.body["profilePublic"], json!(false));
     world
+}
+
+#[test]
+fn a_country_link_keeps_terms_and_bot_access_so_the_next_step_is_the_terms() {
+    let mut body = carried_fields("NONE", true, false);
+    body["country"] = json!("US");
+    let mut world = World::new(&signed_in(), router(vec![("PUT /me/contact/country", reply(200, json!({ "data": body })))]));
+    let linked = phone_of(world.run(LinkCountry { country: "US".into() }));
+    assert!(linked.ok, "{}", linked.message);
+    assert_eq!(world.calls[0].body, json!({ "country": "US" }));
+    assert_eq!(read_access(&mut world).unwrap().step, Step::Terms);
+    assert_eq!(world.paths(), ["PUT /me/contact/country"]);
 }
 
 fn link(body: Value, routes: Vec<(&'static str, Outcome)>) -> World {

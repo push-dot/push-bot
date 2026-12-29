@@ -45,6 +45,7 @@ shape DeviceTime
   utcOffset: number
   timeZone: string
   resolvedLocale: string
+  formatLocale: string
 shape Access
   kind: AccessKind
   step: string
@@ -882,7 +883,7 @@ component PushBot
         else if access.kind == "waiting"
           WaitingScreen(inviteFailed=access.inviteFailed, busy=pending(access), sessionChanged=sessionChanged)
         else
-          SignedOutScreen(step=access.step, sessionEndReason=access.sessionEndReason, sessionChanged=sessionChanged, gate=false, termsVersion=access.termsVersion, language=deviceTime.resolvedLocale, accessPending=pending(access))
+          SignedOutScreen(step=access.step, sessionEndReason=access.sessionEndReason, sessionChanged=sessionChanged, gate=false, termsVersion=access.termsVersion, language=deviceTime.resolvedLocale, formatLocale=deviceTime.formatLocale, accessPending=pending(access))
         row role="tablist" testId="tabs" display=(access.kind == "admitted" and nav.tab == top(nav).name and not searching ? "flex" : "none")
           button role="tab" aria-controls="panel-bots" aria-label=t("tab.chat") aria-selected=(nav.tab == "bots") press=pick("bots") testId="tab-bots" flex=1 min-width=0 display="flex" align-items="center" justify-content="center" -exact-press-scale=0.97 -exact-hit-slop="4px 0px" padding="8px 0" color=(nav.tab == "bots" ? "push.acText" : "push.t1")
             image "assets/icons/tabs/chat.png" selected-image="assets/icons/tabs/chat-fill.png" width=24 height=24 object-fit="contain" aria-hidden=true -exact-tint-color=(nav.tab == "bots" ? "push.acText" : "push.t1") testId="tab-bots-icon"
@@ -898,7 +899,7 @@ component PushBot
         HomeDrawer(shown=drawerShown, open=drawerOpen, home=homeActive, ios=(pageHost.platform == "ios"), codeOn=codeTab, close=closeDrawer, code=pickDrawerTab("code"), library=pickDrawerTab("materials"), connections=openDrawerConnections, invite=openDrawerInvite, my=pickDrawerTab("my"), add=openDrawerNewBot)
       if access.kind == "admitted" and gate.termsRequired and not updateRequired
         column position="absolute" inset=0 z-index=60 display="flex" flex-direction="column" background-color="push.bg"
-          SignedOutScreen(step="terms", sessionEndReason=none, sessionChanged=sessionChanged, gate=true, termsVersion=access.termsVersion, language=deviceTime.resolvedLocale, accessPending=pending(access))
+          SignedOutScreen(step="terms", sessionEndReason=none, sessionChanged=sessionChanged, gate=true, termsVersion=access.termsVersion, language=deviceTime.resolvedLocale, formatLocale=deviceTime.formatLocale, accessPending=pending(access))
       if showConsentGate and not updateRequired
         column position="absolute" inset=0 z-index=50 display="flex" flex-direction="column" background-color="push.bg" testId="consent-gate"
           ConsentView(failed=gateFailed, busy=pending(gateAgreed), updated=gate.transferUpdateRequired, agree=agreeGate, decline=declineGate, readMore=openGateTerms, prefix="gate-")

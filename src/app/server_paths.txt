@@ -255,6 +255,7 @@ PUT /api/v1/me/consents
 PUT /api/v1/me/consents/connections/{service}
 PUT /api/v1/me/consents/terms
 GET /api/v1/me/contact
+PUT /api/v1/me/contact/country
 POST /api/v1/me/contact/email
 DELETE /api/v1/me/contact/email
 POST /api/v1/me/contact/email/send

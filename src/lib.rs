@@ -26,6 +26,7 @@ pub const RUST_SOURCES: &[&str] = form_draft_names![
     "sendCode",
     "verifyCode",
     "linkPhone",
+    "linkCountry",
     "signInWith",
     "agreeTerms",
     "legalDocuments",
