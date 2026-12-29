@@ -20,17 +20,22 @@ component ChatNativeHeader
       button buttonStyle="glass" width=44 height=44 popovertarget="chat-menu" aria-label=t("agenda.more") testId="chat-more"
         image "symbol:ellipsis" font-size=22
 
+shape Media
+  accessibilityTextSize: bool
+
 component QuickHeader
   props
     botId: string
     qs: string
     back: action
   resource q = chatQuick(botId, qs) as shape QuickView else empty() transient
+  resource media = exactViewport() as shape Media else empty()
   view
     header display="flex" align-items="center" gap=8
       button id="close" buttonStyle="glass" press=back aria-label=t("chat.close") testId="sheet-close"
         image "symbol:close"
-      text q.title role="heading" aria-level=2 class=h3 flex=1 text-align="center" testId="qs-title"
+      if not media.accessibilityTextSize
+        text q.title role="heading" aria-level=2 class=h3 flex=1 text-align="center" testId="qs-title"
 
 component ChangeHeader
   props

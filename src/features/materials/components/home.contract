@@ -212,11 +212,11 @@ component MaterialsHome
         MaterialsList(view=shown, waiting=saved, loading=(not fresh and not failed(lib) and not saved), fault=fault, notice=notice, moreBusy=pending(more), moreFailed=moreFailed, open=open, remove=ask, act=emptyAction, retry=retry, more=loadMore, showAll=pickTab, chat=false)
       else
         // exact-accept lower-list-beside-fixed
-        row role="radiogroup" aria-label=t("materials.kindAria") margin="6px 16px 4px" padding=3 background-color="push.fill" class=radiusPill
+        row role="radiogroup" aria-label=t("materials.kindAria") margin="6px 16px 4px" padding=3 background-color="push.fill" class=radiusPill overflow-x="auto" scrollbar-width="none"
           for kind in ["all", "doc", "bookmark", "link", "career"] key=kind
-            button role="radio" aria-checked=(tab == kind) press=pickTab(kind) testId=`tab-${kind}` flex=1 padding="8px 0" min-height=44 box-sizing="border-box" class=radiusPill
+            button role="radio" aria-checked=(tab == kind) press=pickTab(kind) testId=`tab-${kind}` flex-grow=1 flex-shrink=0 flex-basis=0 padding="8px 8px" min-height=44 box-sizing="border-box" class=radiusPill
               background-color=(tab == kind ? "light-dark(#FFFFFF, #4C5056)" : "transparent")
-              text (kind == "all" ? t("materials.tab.all") : kind == "doc" ? t("materials.tab.doc") : kind == "bookmark" ? t("materials.tab.bookmark") : kind == "link" ? t("materials.tab.link") : t("materials.tab.career")) class=segLabel font-size="min(0.9375rem, 17px)" line-height="min(1.375rem, 22px)" color=(tab == kind ? "push.t1" : "push.t3") text-align="center"
+              text (kind == "all" ? t("materials.tab.all") : kind == "doc" ? t("materials.tab.doc") : kind == "bookmark" ? t("materials.tab.bookmark") : kind == "link" ? t("materials.tab.link") : t("materials.tab.career")) class=segLabel font-size="min(0.9375rem, 17px)" line-height="min(1.375rem, 22px)" color=(tab == kind ? "push.t1" : "push.t3") text-align="center" white-space="nowrap" testId=`tab-label-${kind}`
         if tab == "career"
           if failed(evidence)
             column flex=1 min-height=0 align-items="center" justify-content="center" gap=8 padding="40px 24px" testId="career-error"

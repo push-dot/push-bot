@@ -3,6 +3,9 @@ use b1, b2, c1, c2, radiusPill, radiusCard, radiusMd from "../../../theme/tokens
 use SheetBody from "../../../shared/components/sheet_body.contract"
 use Chip, Chips, QsItem, QsDoc, QuickView, Done, CopiedLink from "./shapes.contract"
 
+shape Media
+  accessibilityTextSize: bool
+
 fn countLabel(n: number): string = t("chat.quick.count", n=n)
 
 component QuickChips
@@ -88,6 +91,8 @@ component QuickStartSheet
   state failedStart = false
   state goSeq = 0
   resource q = chatQuickCached(botId, qs) as shape QuickView else empty() transient
+  resource media = exactViewport() as shape Media else empty()
+  derive about = q.key == "post" and q.items.length == 0 ? "" : q.description
   resource clip = chatCopiedLink(botId) when q.layout == "link" as shape CopiedLink else empty() transient
   resource started = chatQuickStart(botId, qs, ids.join(","), link, chips.join(","), option, docSel, taskName, custom.trim(), goSeq) when goSeq > 0 as shape Done else empty() transient
   task seeded when ready key=q.key
@@ -170,7 +175,7 @@ component QuickStartSheet
     else
       failedStart = true
   view
-    SheetBody(title=q.title, description=(all ? "" : q.description), titleId="qs-title", testId=(all ? "quick-all" : "quick-sheet"), gap=12, page=(all or input), scrollBody=true, scrollTitle=true, actionLabel=actionLabel, action=go, actionId="qs-go", actionDisabled=(not canGo), secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="mono")
+    SheetBody(title=q.title, description=(all ? "" : about), titleId="qs-title", testId=(all ? "quick-all" : "quick-sheet"), gap=12, page=(all or input), scrollBody=true, scrollTitle=true, actionLabel=actionLabel, action=go, actionId="qs-go", actionDisabled=(not canGo), secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="mono")
       if not ready
         text keepWords((failed(q) ? t("chat.quick.loadFailed") : t("chat.quick.loading"))) overflow-wrap="anywhere" class=b2 color="push.t3" text-align="center" padding="24px 0 8px" testId="qs-loading"
         if failed(q)
@@ -178,8 +183,10 @@ component QuickStartSheet
             text t("common.retry") class=b2 font-weight=700
       else
         column gap=12 padding="0 0 16px"
-          if (all or input) and q.description != ""
-            text keepWords(q.description) overflow-wrap="anywhere" class=b2 color="push.t3"
+          if (all or input) and media.accessibilityTextSize
+            text keepWords(q.title) overflow-wrap="break-word" role="heading" aria-level=2 font-size="1.25rem" line-height="1.75rem" font-weight=700 letter-spacing=-0.5 testId="qs-title"
+          if (all or input) and about != ""
+            text keepWords(about) overflow-wrap="anywhere" class=b2 color="push.t3"
           if q.layout == "link"
             input value=url input=editUrl placeholder="https://" aria-label=t("chat.quick.linkAria") inputmode="url" autocapitalize="none" autocorrect="off" spellcheck=false writingsuggestions=false autofocus=true testId="qs-url" padding="14px 16px" border-radius=26 backgroundMaterial="glass" box-shadow="push.shadow.glass"
             if clip.url != "" and url != clip.url

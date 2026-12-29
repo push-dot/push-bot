@@ -1,6 +1,6 @@
 use keepWords from "../../../shared/components/text.contract"
 use b1, b2, c1, h3 from "../../../theme/tokens.contract"
-use AgendaSection, AgendaItem, AgendaData, TaskStatusReply, SuggestionReply from "./shapes.contract"
+use AgendaSection, AgendaItem, AgendaData, AgendaCounts, TaskStatusReply, SuggestionReply from "./shapes.contract"
 
 fn sectionTitle(key: string): string = key == "needs_me" ? t("agenda.section.needsMe") : key == "in_progress" ? t("agenda.section.inProgress") : t("agenda.section.doneToday")
 
@@ -12,7 +12,11 @@ fn sectionOf(sections: AgendaSection[], key: string): AgendaSection = match firs
 
 fn mergedCursor(base: AgendaSection, extra: AgendaSection[]): string = match extra.filter(e => e.section == base.section).at(-1) { case some(e) => e.nextCursor, case none => base.nextCursor }
 
-fn mergeSection(base: AgendaSection, extra: AgendaSection[]): AgendaSection = AgendaSection(section=base.section, items=base.items.concat(extra.filter(e => e.section == base.section).map(e => e.items).flat()), nextCursor=mergedCursor(base, extra), ok=true, error="")
+fn countOf(counts: AgendaCounts, key: string): number = key == "needs_me" ? counts.needsMe : key == "in_progress" ? counts.inProgress : counts.doneToday
+
+fn hasMore(base: AgendaSection, extra: AgendaSection[], count: number): bool = extra.filter(e => e.section == base.section).length > 0 ? mergedCursor(base, extra) != "" : (base.nextCursor != "" or count > base.items.length)
+
+fn mergeSection(base: AgendaSection, extra: AgendaSection[]): AgendaSection = AgendaSection(section=base.section, items=base.items.concat(extra.filter(e => e.section == base.section).map(e => e.items).flat().filter(i => not base.items.map(b => b.id).includes(i.id))), nextCursor=mergedCursor(base, extra), ok=true, error="")
 
 fn patchItem(base: AgendaItem, patches: AgendaItem[]): AgendaItem = match first(patches.filter(p => p.id == base.id)) { case some(p) => AgendaItem(base, title=p.title, status=p.status, revision=p.revision, botId=p.botId, conversationId=p.conversationId, applicationId=p.applicationId, canOpen=p.canOpen, canFinish=p.canFinish, canStop=p.canStop, canReopen=p.canReopen), case none => base }
 
@@ -139,9 +143,9 @@ component AgendaScreen
           column display="flex" flex-direction="column" padding="8px 0 24px"
             if actionError != ""
               text keepWords(actionError) overflow-wrap="anywhere" class=c1 color="push.red" role="alert" padding="8px 20px" testId="agenda-action-error"
-            AgendaSectionBlock(section=sectionOf(sections, "needs_me"), items=needsMe, busyId=busyId, morePending=morePending, openItem=openItem, changeStatus=changeStatus, suggestionAct=runSuggestion, loadMore=loadMore)
-            AgendaSectionBlock(section=sectionOf(sections, "in_progress"), items=inProgress, busyId=busyId, morePending=morePending, openItem=openItem, changeStatus=changeStatus, suggestionAct=runSuggestion, loadMore=loadMore)
-            AgendaSectionBlock(section=sectionOf(sections, "done_today"), items=doneToday, busyId=busyId, morePending=morePending, openItem=openItem, changeStatus=changeStatus, suggestionAct=runSuggestion, loadMore=loadMore)
+            AgendaSectionBlock(section=sectionOf(sections, "needs_me"), items=needsMe, busyId=busyId, morePending=morePending, openItem=openItem, changeStatus=changeStatus, suggestionAct=runSuggestion, loadMore=loadMore, more=hasMore(sectionOf(data.sections, "needs_me"), extra, countOf(data.counts, "needs_me")))
+            AgendaSectionBlock(section=sectionOf(sections, "in_progress"), items=inProgress, busyId=busyId, morePending=morePending, openItem=openItem, changeStatus=changeStatus, suggestionAct=runSuggestion, loadMore=loadMore, more=hasMore(sectionOf(data.sections, "in_progress"), extra, countOf(data.counts, "in_progress")))
+            AgendaSectionBlock(section=sectionOf(sections, "done_today"), items=doneToday, busyId=busyId, morePending=morePending, openItem=openItem, changeStatus=changeStatus, suggestionAct=runSuggestion, loadMore=loadMore, more=hasMore(sectionOf(data.sections, "done_today"), extra, countOf(data.counts, "done_today")))
 
 component AgendaSectionBlock
   props
@@ -153,6 +157,7 @@ component AgendaSectionBlock
     changeStatus: action
     suggestionAct: action
     loadMore: action
+    more: bool
   view
     column display="flex" flex-direction="column" padding-bottom=12
       text sectionTitle(section.section) role="heading" aria-level=2 class=h3 padding="12px 20px 4px" testId=`agenda-section-${section.section}`
@@ -160,7 +165,7 @@ component AgendaSectionBlock
         text keepWords(t("agenda.empty")) overflow-wrap="anywhere" class=b2 color="push.t3" padding="8px 20px" testId=`agenda-empty-${section.section}`
       for item in items key=item.id
         AgendaRow(item=item, busy=(busyId != ""), openItem=openItem, changeStatus=changeStatus, suggestionAct=suggestionAct)
-      if section.nextCursor != ""
+      if more
         button press=loadMore(section.section, section.nextCursor) disabled=morePending min-height=44 padding="8px 20px" appearance="none" color="push.t1" display="flex" align-items="center" -exact-press-scale=0.97 testId=`agenda-more-${section.section}`
           text t("agenda.more") class=c1 font-weight=700
 

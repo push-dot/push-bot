@@ -359,9 +359,9 @@ component ChatHome
           column display="flex" flex-direction="column" padding-top="calc(var(--exact-safe-area-inset-top) + 4px)" padding-bottom=150
             if agendaVisible
               button press=openAgenda appearance="none" color="push.t1" width="100%" display="flex" flex-direction="row" align-items="center" justify-content="space-between" gap=8 padding="12px 20px" min-height=52 box-sizing="border-box" text-align="left" -exact-press-scale=0.97 testId="agenda-row"
-                text t("agenda.title") font-size=16 line-height="22px" font-weight=700
+                text t("agenda.title") font-size="1rem" line-height="1.375rem" font-weight=700
                 row align-items="center" gap=8
-                  text `${agendaNeeds}` font-size=14 line-height="20px" font-weight=700 color="push.acText" testId="agenda-row-count"
+                  text `${agendaNeeds}` font-size="0.875rem" line-height="1.25rem" font-weight=700 color="push.acText" testId="agenda-row-count"
                   image "symbol:sf/chevron.right" font-size=13 color="push.t3" aria-hidden=true
             if noticeVisible
               row align-items="center" gap=10 margin="8px 16px 0" padding="12px 14px" border-radius=16 background-color="push.bg2" testId="bot-notice"
