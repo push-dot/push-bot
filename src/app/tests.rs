@@ -113,7 +113,7 @@ fn the_english_table_holds_no_korean() {
         .as_object()
         .unwrap()
         .iter()
-        .filter(|(_, text)| text.as_str().unwrap_or_default().chars().any(|c| ('가'..='힣').contains(&c)))
+        .filter(|(_, text)| text.as_str().unwrap_or_default().chars().any(is_hangul))
         .map(|(key, _)| key.as_str())
         .collect();
     assert!(korean.is_empty(), "Korean in the English table: {korean:?}");
@@ -336,6 +336,7 @@ const KOREAN_EXEMPTIONS: &[(&str, &str)] = &[
     ("src/features/vault/utils/refusal.rs", "sensitive-info keyword parsing"),
     ("src/shared/utils/sensitive/american.rs", "it reads what people write"),
     ("src/shared/components/text.contract:isHangul", "Hangul range check"),
+    ("src/shared/components/text.contract:continues", "Hangul range check"),
     ("src/shared/infra/mock/account.rs", "mock data"),
     ("src/shared/infra/mock/bots.rs", "mock data"),
     ("src/shared/infra/mock/cards.rs", "mock data"),
@@ -354,6 +355,17 @@ const KOREAN_EXEMPTIONS: &[(&str, &str)] = &[
     ("src/shared/utils/text.rs", "text parsing"),
 ];
 
+fn is_hangul(c: char) -> bool {
+    ('가'..='힣').contains(&c) || ('\u{1100}'..='\u{11FF}').contains(&c) || ('\u{3130}'..='\u{318F}').contains(&c)
+}
+
+fn kept_source(name: &str) -> bool {
+    if name == "tests.rs" || name.ends_with("_tests.rs") || name.ends_with("_test.rs") || name.ends_with(".test.contract") {
+        return false;
+    }
+    name.ends_with(".rs") || name.ends_with(".contract") || name.ends_with(".swift")
+}
+
 fn source_files(dir: &Path, out: &mut Vec<PathBuf>) {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return;
@@ -366,10 +378,27 @@ fn source_files(dir: &Path, out: &mut Vec<PathBuf>) {
             if name != "tests" && name != "fixtures" {
                 source_files(&path, out);
             }
-        } else if (name.ends_with(".rs") || name.ends_with(".contract")) && !name.contains("test") {
+        } else if kept_source(&name) {
             out.push(path);
         }
     }
+}
+
+fn rust_before_tests(text: &str) -> &str {
+    let marker = "#[cfg(test)]\nmod ";
+    let mut rest = text;
+    let mut base = 0;
+    while let Some(at) = rest.find(marker) {
+        let after = &rest[at + marker.len()..];
+        let name_len = after.bytes().take_while(|byte| byte.is_ascii_alphanumeric() || *byte == b'_').count();
+        if name_len > 0 && after[name_len..].starts_with(" {") {
+            return &text[..base + at];
+        }
+        let next = at + marker.len();
+        base += next;
+        rest = &rest[next..];
+    }
+    text
 }
 
 fn string_literals(line: &str) -> Vec<String> {
@@ -395,7 +424,7 @@ fn string_literals(line: &str) -> Vec<String> {
         }
         if end <= bytes.len() {
             let literal = &line[start..end.min(line.len())];
-            if literal.chars().any(|c| ('가'..='힣').contains(&c)) {
+            if literal.chars().any(is_hangul) {
                 found.push(literal.to_string());
             }
         }
@@ -414,15 +443,25 @@ fn korean_is_exempt(path: &str, line: &str) -> bool {
 #[test]
 fn korean_strings_live_in_the_catalog_or_an_exempt_parser() {
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let root = manifest.parent().unwrap();
     let mut files = Vec::new();
     source_files(manifest, &mut files);
+    for name in ["app.contract", "app.json"] {
+        let path = root.join(name);
+        if path.is_file() {
+            files.push(path);
+        }
+    }
+    source_files(&root.join("modules"), &mut files);
     let mut violations = Vec::new();
     for path in files {
-        let relative = path.strip_prefix(manifest).unwrap();
-        let name = format!("src/{}", relative.display());
+        let name = path
+            .strip_prefix(manifest)
+            .map(|relative| format!("src/{}", relative.display()))
+            .unwrap_or_else(|_| path.strip_prefix(root).unwrap_or(&path).display().to_string());
         let text = std::fs::read_to_string(&path).unwrap();
         let text = if path.extension().is_some_and(|ext| ext == "rs") {
-            text.split("#[cfg(test)]\nmod ").next().unwrap_or(&text)
+            rust_before_tests(&text)
         } else {
             &text
         };
