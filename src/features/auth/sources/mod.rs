@@ -1,4 +1,5 @@
 mod admitted;
+mod agree_gate;
 mod entry;
 mod legal;
 mod link_country;
@@ -9,6 +10,7 @@ mod seat;
 mod social;
 mod startup;
 
+pub use agree_gate::*;
 pub use entry::*;
 pub use legal::*;
 pub use link_country::*;

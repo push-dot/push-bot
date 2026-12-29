@@ -1,4 +1,5 @@
 mod career_evidence;
+mod date_text;
 mod doc_body;
 mod doc_copy;
 mod doc_marks;

@@ -1,6 +1,7 @@
+use super::date_text::{deadline_fact, deadline_label, day_text, edited, month_day_of};
 use super::doc_view::kind_label;
 use super::links::{host_of, link_label, LinkLabel};
-use crate::features::materials::constants::{JOINER, SOON_DAYS};
+use crate::features::materials::constants::JOINER;
 use crate::shared::api::contract::{
     BotKind, BotRef, LinkKind, Material, MaterialDetail, MaterialKind, MaterialSection, MaterialsPage, MaterialsSectionPage, Origin,
 };
@@ -8,7 +9,7 @@ use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::names::{display_name, has_batchim};
 use crate::shared::utils::number::{js_round, to_fixed};
 use crate::shared::utils::text::keep_hangul_words;
-use crate::shared::utils::time::{clock_text_in, month_day_in, Local};
+use crate::shared::utils::time::Local;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MaterialTab {
@@ -191,24 +192,6 @@ fn file_type_label(language: &str, mime_type: &str) -> Option<String> {
     }
 }
 
-fn deadline_label(language: &str, deadline: Option<Local>, now: &Local) -> String {
-    let Some(deadline) = deadline else {
-        return catalog_text(language, "bot.posting.always", &[]);
-    };
-    let left = now.zone.days_between(now, &deadline);
-    let date = month_day_in(language, &deadline);
-    if (0..=SOON_DAYS).contains(&left) {
-        let left_text = left.to_string();
-        match left {
-            1 => catalog_text(language, "materials.deadline.soonOne", &[("date", &date), ("left", &left_text)]),
-            0 => catalog_text(language, "materials.deadline.soonToday", &[("date", &date)]),
-            _ => catalog_text(language, "materials.deadline.soon", &[("date", &date), ("left", &left_text)]),
-        }
-    } else {
-        catalog_text(language, "materials.deadline.date", &[("date", &date)])
-    }
-}
-
 fn bot_name(bot: &BotRef) -> String {
     match bot.kind {
         BotKind::Push => bot.display_name.clone(),
@@ -232,14 +215,6 @@ pub fn material_title(m: &Material) -> String {
         Material::File { title, .. } => display_name(title).to_string(),
         Material::Document { title, .. } => title.clone(),
     }
-}
-
-fn month_day_of(language: &str, iso: &str, now: &Local) -> Option<String> {
-    now.zone.parse(iso).map(|d| month_day_in(language, &d))
-}
-
-fn day_text(language: &str, iso: &str, now: &Local) -> String {
-    month_day_of(language, iso, now).unwrap_or_default()
 }
 
 fn document_name(language: &str, doc_kind: &str) -> String {
@@ -499,30 +474,6 @@ fn facts_of(rows: Vec<(String, Option<String>)>) -> Vec<Fact> {
     rows.into_iter()
         .filter_map(|(label, value)| value.filter(|v| !v.is_empty()).map(|value| Fact { label, value }))
         .collect()
-}
-
-fn edited(language: &str, iso: &str, now: &Local) -> Option<String> {
-    now.zone
-        .parse(iso)
-        .map(|d| format!("{} {}", month_day_in(language, &d), clock_text_in(language, &d)))
-}
-
-fn deadline_fact(language: &str, deadline: &Option<String>, closed: bool, now: &Local) -> String {
-    let Some(deadline) = deadline.as_deref().and_then(|d| now.zone.day_of(d)) else {
-        return catalog_text(language, "bot.posting.always", &[]);
-    };
-    let left = now.zone.days_between(now, &deadline);
-    let date = month_day_in(language, &deadline);
-    if closed || left < 0 {
-        catalog_text(language, "materials.deadline.closedFact", &[("date", &date)])
-    } else {
-        let left_text = left.to_string();
-        match left {
-            1 => catalog_text(language, "materials.deadline.factOne", &[("date", &date), ("left", &left_text)]),
-            0 => catalog_text(language, "materials.deadline.factToday", &[("date", &date)]),
-            _ => catalog_text(language, "materials.deadline.fact", &[("date", &date), ("left", &left_text)]),
-        }
-    }
 }
 
 fn used_by_text(used_by: &[BotRef]) -> String {
