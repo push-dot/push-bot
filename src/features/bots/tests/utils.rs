@@ -276,6 +276,9 @@ fn a_found_link_becomes_a_posting_row_with_its_host_anything_else_is_not_a_posti
         career_max: Some(3.0),
     };
     assert_eq!(posting_row("ko", &wire, KST).meta, "마감 12월 25일 · 경력 1–3년");
+    assert_eq!(career_line("ko", Some(1.0), Some(1.0)).as_deref(), Some("경력 1년"));
+    assert_eq!(career_line("en", Some(1.0), Some(1.0)).as_deref(), Some("1 year"));
+    assert_eq!(career_line("en", Some(3.0), Some(3.0)).as_deref(), Some("3 years"));
 }
 
 #[test]

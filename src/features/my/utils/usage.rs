@@ -136,7 +136,8 @@ pub fn credits_text_in(language: &str, micro: f64) -> String {
         return catalog_text(language, "usage.creditsBelowOne", &[]);
     }
     let amount = with_commas(credits.max(0.0) as i64);
-    catalog_text(language, "usage.credits", &[("credits", &amount)])
+    let key = if amount == "1" { "usage.creditsOne" } else { "usage.credits" };
+    catalog_text(language, key, &[("credits", &amount)])
 }
 
 #[cfg(test)]
@@ -166,7 +167,8 @@ fn limit_text_in(language: &str, micro: f64) -> String {
         return catalog_text(language, "usage.creditsZero", &[]);
     }
     let amount = with_commas(credits.max(0.0) as i64);
-    catalog_text(language, "usage.credits", &[("credits", &amount)])
+    let key = if amount == "1" { "usage.creditsOne" } else { "usage.credits" };
+    catalog_text(language, key, &[("credits", &amount)])
 }
 
 pub fn usage_amount_text_in(language: &str, spent_micro: f64, monthly_micro: f64) -> String {
@@ -320,7 +322,11 @@ pub fn tenure_text(years: Option<f64>) -> String {
 pub fn tenure_text_in(language: &str, years: Option<f64>) -> String {
     years.map_or_else(
         || catalog_text(language, "profile.years", &[]),
-        |y| catalog_text(language, "usage.tenure", &[("years", &js_text(y))]),
+        |y| {
+            let years = js_text(y);
+            let key = if years == "1" { "usage.tenureOne" } else { "usage.tenure" };
+            catalog_text(language, key, &[("years", &years)])
+        },
     )
 }
 

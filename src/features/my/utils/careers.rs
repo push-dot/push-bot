@@ -87,8 +87,9 @@ pub fn ym_text_in(language: &str, date: Option<&str>) -> String {
     if date.is_empty() {
         return String::new();
     }
-    let year = &date[..date.len().min(4)];
-    let month = date.get(5..7).unwrap_or("");
+    let (Some(year), Some(month)) = (date.get(..4), date.get(5..7)) else {
+        return ym_key(Some(date));
+    };
     catalog_text(language, "my.career.month", &[("year", year), ("month", month)])
 }
 

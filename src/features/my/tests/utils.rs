@@ -57,17 +57,17 @@ fn a_use_below_one_credit_says_so_instead_of_zero() {
     assert_eq!(credits_text_in("ko", 0.0), "0 크레딧");
     assert_eq!(credits_text_in("en", 0.0), "0 credits");
     assert_eq!(credits_text_in("ko", 6_000.0), "1 크레딧");
-    assert_eq!(credits_text_in("en", 6_000.0), "1 credits");
+    assert_eq!(credits_text_in("en", 6_000.0), "1 credit");
     assert_eq!(credits_text_in("ko", 6_001.0), "1 크레딧");
-    assert_eq!(credits_text_in("en", 6_001.0), "1 credits");
+    assert_eq!(credits_text_in("en", 6_001.0), "1 credit");
     assert_eq!(credits_text_in("ko", 11_999.0), "2 크레딧");
     assert_eq!(credits_text_in("en", 11_999.0), "2 credits");
     assert_eq!(credits_text_in("ko", f64::NAN), "0 크레딧");
     assert_eq!(credits_text_in("en", -1.0), "0 credits");
     assert_eq!(usage_amount_text(2_000.0, 6_000.0), "1크레딧 미만 / 1 크레딧");
-    assert_eq!(usage_amount_text_in("en", 2_000.0, 6_000.0), "Less than 1 credit / 1 credits");
+    assert_eq!(usage_amount_text_in("en", 2_000.0, 6_000.0), "Less than 1 credit / 1 credit");
     assert_eq!(usage_amount_text(2_000.0, 5_999.0), "1크레딧 미만 / 1 크레딧");
-    assert_eq!(usage_amount_text_in("en", 2_000.0, 5_999.0), "Less than 1 credit / 1 credits");
+    assert_eq!(usage_amount_text_in("en", 2_000.0, 5_999.0), "Less than 1 credit / 1 credit");
     assert_eq!(usage_amount_text(-1.0, 6_000.0), "0 / 1 크레딧");
     assert_eq!(usage_amount_text(f64::NAN, 6_000.0), "0 / 1 크레딧");
 }
@@ -90,7 +90,7 @@ fn three_uses_of_2000_micro_are_one_credit_after_one_rounding() {
     assert_eq!(models.len(), 1);
     assert_eq!(models[0].settled_micro_credits, 6_000.0);
     assert_eq!(credits_text_in("ko", models[0].settled_micro_credits), "1 크레딧");
-    assert_eq!(credits_text_in("en", models[0].settled_micro_credits), "1 credits");
+    assert_eq!(credits_text_in("en", models[0].settled_micro_credits), "1 credit");
 }
 
 #[test]
@@ -184,6 +184,9 @@ fn tenure_refill_and_day_text() {
     assert_eq!(tenure_text(None), "연차");
     assert_eq!(tenure_text(Some(-0.0)), "0년차");
     assert_eq!(tenure_text(Some(1.5)), "1.5년차");
+    assert_eq!(tenure_text_in("ko", Some(1.0)), "1년차");
+    assert_eq!(tenure_text_in("en", Some(1.0)), "1 yr");
+    assert_eq!(tenure_text_in("en", Some(3.0)), "3 yrs");
     assert_eq!(month_day_text(Some("2026-12-05T00:00:00"), KST), "12월 5일");
     assert_eq!(month_day_text(None, KST), "");
     assert_eq!(refill_text("12월 5일"), "12월 5일에 다시 채워져요.");
@@ -439,6 +442,11 @@ fn a_null_start_reads_as_empty_a_new_row_still_asks_for_it() {
     let c = saved("A", None, None);
     assert_eq!(career_period(None, None), "현재");
     assert_eq!(career_period(None, Some("2024-02-10")), "– 2024.02");
+    for language in ["ko", "en"] {
+        assert_eq!(ym_text_in(language, Some("2020")), "2020");
+        assert_eq!(ym_text_in(language, Some("202")), "202");
+        assert_eq!(ym_text_in(language, Some("이천이십")), "이천이십");
+    }
     assert_eq!(to_career_draft(&c, 0).start, "");
     assert_eq!(
         to_career(&CareerDraft {

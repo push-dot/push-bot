@@ -198,8 +198,12 @@ fn deadline_label(language: &str, deadline: Option<Local>, now: &Local) -> Strin
     let left = now.zone.days_between(now, &deadline);
     let date = month_day_in(language, &deadline);
     if (0..=SOON_DAYS).contains(&left) {
-        let left = left.to_string();
-        catalog_text(language, "materials.deadline.soon", &[("date", &date), ("left", &left)])
+        let left_text = left.to_string();
+        match left {
+            1 => catalog_text(language, "materials.deadline.soonOne", &[("date", &date), ("left", &left_text)]),
+            0 => catalog_text(language, "materials.deadline.soonToday", &[("date", &date)]),
+            _ => catalog_text(language, "materials.deadline.soon", &[("date", &date), ("left", &left_text)]),
+        }
     } else {
         catalog_text(language, "materials.deadline.date", &[("date", &date)])
     }
@@ -512,7 +516,12 @@ fn deadline_fact(language: &str, deadline: &Option<String>, closed: bool, now: &
     if closed || left < 0 {
         catalog_text(language, "materials.deadline.closedFact", &[("date", &date)])
     } else {
-        format!("{date} (D-{left})")
+        let left_text = left.to_string();
+        match left {
+            1 => catalog_text(language, "materials.deadline.factOne", &[("date", &date), ("left", &left_text)]),
+            0 => catalog_text(language, "materials.deadline.factToday", &[("date", &date)]),
+            _ => catalog_text(language, "materials.deadline.fact", &[("date", &date), ("left", &left_text)]),
+        }
     }
 }
 

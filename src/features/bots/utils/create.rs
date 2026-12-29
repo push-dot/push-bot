@@ -52,7 +52,12 @@ fn push_career(language: &str, out: &mut String, min: f64, max: Option<f64>) {
         Some(max) if max == 0.0 && min == 0.0 => out.push_str(localized::career_newcomer(language)),
         None => localized::push_template(out, localized::career_min_only(language), &[("min", Slot::Number(min))]),
         Some(max) if max == min => {
-            localized::push_template(out, localized::career_exact(language), &[("min", Slot::Number(min))]);
+            let template = if min == 1.0 {
+                localized::career_exact_one(language)
+            } else {
+                localized::career_exact(language)
+            };
+            localized::push_template(out, template, &[("min", Slot::Number(min))]);
         }
         Some(max) => localized::push_template(
             out,

@@ -270,6 +270,32 @@ fn a_posting_without_a_deadline_is_always_open_a_far_deadline_has_no_countdown()
 }
 
 #[test]
+fn an_english_deadline_counts_one_day_and_today() {
+    let sub_of = |day: &str| {
+        let view = materials_view("en", &page(vec![vec![], vec![posting(Some(day))]]), ALL, "", &now());
+        sub(&view, 1).to_string()
+    };
+    assert_eq!(sub_of("2026-11-12"), "Posting · Due 11/12 (3 days left) · Bookmarked 10/30");
+    assert_eq!(sub_of("2026-11-10"), "Posting · Due 11/10 (1 day left) · Bookmarked 10/30");
+    assert_eq!(sub_of("2026-11-09"), "Posting · Due 11/9 (today) · Bookmarked 10/30");
+    let fact_of = |language: &str, day: &str| {
+        let view = detail_view(language, Some(&detail(posting(Some(day)))), MaterialKind::Posting, "p1", &now(), "", "");
+        view.facts[0].value.clone()
+    };
+    assert_eq!(fact_of("en", "2026-11-12"), "11/12 (3 days left)");
+    assert_eq!(fact_of("en", "2026-11-10"), "11/10 (1 day left)");
+    assert_eq!(fact_of("en", "2026-11-09"), "11/9 (today)");
+}
+
+#[test]
+fn a_korean_deadline_today_still_reads_d_0() {
+    let view = materials_view("ko", &page(vec![vec![], vec![posting(Some("2026-11-09"))]]), ALL, "", &now());
+    assert_eq!(sub(&view, 1), "공고 · 마감 11월 9일(D-0) · 북마크 10월 30일");
+    let detail = detail_view("ko", Some(&detail(posting(Some("2026-11-09")))), MaterialKind::Posting, "p1", &now(), "", "");
+    assert_eq!(detail.facts[0].value, "11월 9일 (D-0)");
+}
+
+#[test]
 fn linkedin_hosts_get_their_own_label() {
     let p = page(vec![vec![], vec![], vec![link("https://linkedin.com/in/a", "linkedin.com", LinkKind::Job)]]);
     assert_eq!(sub(&materials_view("ko", &p, ALL, "", &now()), 1), "링크 · LinkedIn · 10월 3일 추가");
