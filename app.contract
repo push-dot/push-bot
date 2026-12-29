@@ -242,6 +242,7 @@ component PushBot
   resource delivery = exactDelivery() as shape AppDelivery
   derive appVersion = delivery.version == "" ? "1.0.0" : delivery.version
   resource deviceTime = exactTime() as shape DeviceTime
+  resource update = updateGate(minAppVersion, appVersion, deviceTime.resolvedLocale) as shape UpdateGate
   resource pageHost = exactPage() as shape PageHost else empty()
   resource viewport = exactViewport() as shape AppViewport else empty()
   resource access = access(appVersion, delivery.buildNumber, deviceTime.resolvedLocale, deviceTime.timeZone) as shape Access
@@ -252,7 +253,6 @@ component PushBot
     every(500, refreshGate)
   action refreshGate
     refresh gate
-  resource update = updateGate(minAppVersion, appVersion) as shape UpdateGate
   derive updateRequired = update.required
   derive darkLook = theme == "dark" or (theme != "light" and viewport.prefersColorScheme == "dark")
   resource crash = crashReport() as shape CrashReport else empty() transient

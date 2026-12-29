@@ -185,6 +185,32 @@ fn only_a_korean_tag_selects_korean() {
 }
 
 #[test]
+fn update_gate_applies_a_locale_and_leaves_the_language_when_it_is_absent() {
+    let mut bot = PushBot::default();
+    let mut store = crate::shared::testing::store(&[]);
+    bot.answer_for(
+        Target::Resource(0),
+        &mut store,
+        "updateGate",
+        &[Value::str("2.0.0"), Value::str("1.0.0"), Value::str("ko-KR")],
+    )
+    .unwrap();
+    assert_eq!(bot.0.app.language, "ko");
+    bot.answer_for(
+        Target::Resource(0),
+        &mut store,
+        "updateGate",
+        &[Value::str("2.0.0"), Value::str("1.0.0"), Value::str("ja-JP")],
+    )
+    .unwrap();
+    assert_eq!(bot.0.app.language, "en");
+    bot.0.app.set_language("ko");
+    bot.answer_for(Target::Resource(0), &mut store, "updateGate", &[Value::str("2.0.0"), Value::str("1.0.0")])
+        .unwrap();
+    assert_eq!(bot.0.app.language, "ko");
+}
+
+#[test]
 fn the_update_gate_uses_the_stored_minimum_until_the_server_answers() {
     let mut bot = PushBot::default();
     let mut store = crate::shared::testing::store(&[]);

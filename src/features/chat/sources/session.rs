@@ -1030,6 +1030,9 @@ impl Sessions {
 
     pub fn set_language(&mut self, language: &str) {
         self.language = language.into();
+        for session in self.by_bot.values_mut() {
+            session.state.language.clone_from(&self.language);
+        }
     }
 
     pub fn of(&mut self, bot: &str) -> &mut Session {
@@ -1197,4 +1200,18 @@ pub fn refs_of(staged: &[Staged]) -> Vec<(String, String)> {
         .filter(|a| MATERIAL_KINDS.contains(&a.kind.as_str()))
         .map(|a| (a.kind.clone(), a.id.clone()))
         .collect()
+}
+
+#[cfg(test)]
+mod language_tests {
+    use super::Sessions;
+
+    #[test]
+    fn set_language_rewrites_a_session_opened_earlier() {
+        let mut sessions = Sessions::default();
+        sessions.set_language("en");
+        assert_eq!(sessions.of("b1").state.language, "en");
+        sessions.set_language("ko");
+        assert_eq!(sessions.of("b1").state.language, "ko");
+    }
 }

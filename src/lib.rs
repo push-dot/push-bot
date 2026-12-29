@@ -388,6 +388,9 @@ impl DataSource for PushBot {
             return Ok(Answer::Now(shapes::ContractValue::to_value(&shapes::Done { ok })));
         }
         if source == "updateGate" {
+            if let Some(language) = args.get(2).and_then(Value::as_str).filter(|language| !language.is_empty()) {
+                self.0.app.set_language(language);
+            }
             let app = &mut self.0.app;
             app.set_client_version(args.get(1).and_then(Value::as_str).unwrap_or_default());
             store.observe_topic(UPDATE_TOPIC);
