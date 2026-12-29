@@ -72,6 +72,7 @@ component SignedOutScreen
     accessPending: bool
   state page = "start"
   state pickedCountry = ""
+  state abroad = ""
   state failTitle = ""
   state digits = ""
   state code = ""
@@ -96,8 +97,6 @@ component SignedOutScreen
   mutation signed as shape SignInReply then afterSignIn
   derive contact = step == "contact"
   derive home = homeCountry(formatLocale, language)
-  derive country = not contact ? "KR" : pickedCountry != "" ? pickedCountry : home
-  derive abroad = contact and country != "KR"
   state reading = false
   state stuck = false
   state warmLegal = false
@@ -114,6 +113,9 @@ component SignedOutScreen
   action markWarmLegal
     warmLegal = true
   resource legal = legalDocuments(language) when (warmLegal or page == "phone" or contact) as shape LegalDocuments else empty() transient
+  derive legalSettled = failed(legal) or current(legal)
+  derive countryOpen = contact and current(legal) and not failed(legal) and legal.countries
+  derive country = not countryOpen ? "KR" : pickedCountry != "" ? pickedCountry : home
   action openNotice
     let url = legalUrl(legal, current(legal) and not failed(legal), "privacyConsent")
     if url == ""
@@ -138,6 +140,7 @@ component SignedOutScreen
   action startOver
     page = "start"
     pickedCountry = ""
+    abroad = ""
     needsLogin = false
     digits = ""
     code = ""
@@ -304,16 +307,28 @@ component SignedOutScreen
         else if r.kind == "needs-login"
           following = false
           needsLogin = true
+        else if r.kind == "needs-phone"
+          following = false
+          needsLogin = false
+          pickedCountry = "KR"
+          notice = t("auth.country.needsPhone")
+        else if r.kind == "terms"
+          following = false
+          abroad = country
         else
           following = false
           notice = r.message
       case none
         following = false
+  action leaveTerms
+    abroad = ""
 
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" testId="screen-signed-out"
       if step == "terms"
-        TermsStep(language=language, agreedVersion=agreedVersion, early=false, gate=gate, leave=leave, done=sessionChanged, accessPending=accessPending)
+        TermsStep(language=language, agreedVersion=agreedVersion, early=false, gate=gate, leave=leave, done=sessionChanged, accessPending=accessPending, country="")
+      else if abroad != ""
+        TermsStep(language=language, agreedVersion="", early=false, gate=false, leave=leaveTerms, done=sessionChanged, accessPending=accessPending, country=abroad)
       else if page == "start" and not contact
         column flex=1 min-height=0 padding-top="var(--exact-safe-area-inset-top)" testId="welcome-fixed"
           scroll flex=1 min-height=0 testId="welcome-scroll"
@@ -358,7 +373,10 @@ component SignedOutScreen
             image "symbol:back" font-size="min(1.375rem, 28px)" testId="phone-back-icon"
         scroll flex=1 min-height=0 testId="phone-scroll"
           column min-height="100%" display="flex" flex-direction="column"
-            if abroad
+            if contact and home != "KR" and not legalSettled
+              column flex=1 align-items="center" justify-content="center" min-height=200
+                progress width=24 height=24 color="push.t2" aria-label=t("common.loading") testId="country-loading"
+            else if countryOpen and country != "KR"
               column flex-shrink=0 padding="12px 24px 0"
                 text keepWords(t("auth.country.title")) overflow-wrap="anywhere" role="heading" aria-level=1 class=h1 font-size="1.5rem" letter-spacing=-0.72 line-height="2.0625rem" testId="title-country"
                 text keepWords(t("auth.country.noPhone")) class=b2 color="push.t2" margin-top=8 testId="country-no-phone"
@@ -389,7 +407,7 @@ component SignedOutScreen
                 button press=openNotice appearance="none" align-self="flex-start" min-height=44 display="flex" align-items="center" text-align="left" testId="phone-privacy"
                   text keepWords(t("auth.phone.privacy")) overflow-wrap="anywhere" class=c1 font-weight=700 color="push.acText" text-decoration="underline"
                 row gap=8 flex-wrap="wrap" margin-top=28
-                  if contact
+                  if countryOpen
                     button press=openCountry appearance="none" min-height=56 padding="0 16px" border-radius=20 background-color="push.bg2" display="flex" flex-direction="row" align-items="center" gap=4 aria-label=`${t("auth.phone.countryCode")} +82` testId="country-trigger"
                       text "+82" class=b1 font-weight=700 testId="country-code"
                       svg viewBox="0 0 16 16" width=16 height=16 aria-hidden="true"
@@ -399,7 +417,9 @@ component SignedOutScreen
                       text "+82" class=b1 font-weight=700
                   row flex-grow=1 flex-shrink=1 flex-basis="8rem" min-width=0 min-height=56 box-sizing="border-box" padding="0 14px" border-radius=20 background-color="push.bg2" border=(phoneFocused ? "2px solid push.ac" : "2px solid transparent") align-items="center"
                     input value=formatNational(digits) input=editPhone focus=focusPhone blur=blurPhone submit=sendCode inputmode="tel" autocomplete="tel-national" autofocus=true keyboardDoneButton=false maxlength=13 placeholder="010-1234-5678" aria-label=t("auth.phone.label") testId="phone-input" border="none" background-color="push.bg2" flex=1 min-width=0 font-size="min(1.1875rem, 30px)" font-weight=700 letter-spacing=0.4 color="push.t1" outline="none"
-                if not contact and home != "KR"
+                if not countryOpen and contact and home != "KR"
+                  text keepWords(t("auth.country.needsPhone")) overflow-wrap="anywhere" class=c1 color="push.t2" margin-top=12 testId="phone-korea-only"
+                else if not contact and home != "KR"
                   text keepWords(t("auth.phone.koreaOnly")) overflow-wrap="anywhere" class=c1 color="push.t2" margin-top=12 testId="phone-korea-only"
                 if notice != ""
                   text keepWords(notice) overflow-wrap="anywhere" class=c1 color="push.red" role="alert" margin-top=12 testId="phone-error"

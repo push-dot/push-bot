@@ -26,6 +26,7 @@ component TermsStep
     leave: action
     done: action
     accessPending: bool
+    country: string
   state viewing = ""
   state age14 = false
   state service = false
@@ -99,7 +100,7 @@ component TermsStep
       if early
         send agreed = agreeTermsEarly(legal.version, termsRetried)
       else
-        send agreed = agreeTerms(marketing, legal.version, termsRetried)
+        send agreed = agreeTerms(marketing, legal.version, termsRetried, country)
   action afterAgree
     match agreed
       case some(r)

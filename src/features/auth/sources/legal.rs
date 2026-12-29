@@ -63,13 +63,14 @@ fn date_text(language: &str, date: &str) -> Option<String> {
 
 fn parse(value: &Value, language: &str) -> Option<shapes::LegalDocuments> {
     let documents = value.get("documents")?;
+    let version = text(value, "version")?;
     let effective_on = text(value, "effectiveOn")?;
     let previous = match value.get("previous") {
         None | Some(Value::Null) => None,
         Some(value) => Some(previous(value)?),
     };
     Some(shapes::LegalDocuments {
-        version: text(value, "version")?,
+        version: version.clone(),
         effective_on: effective_on.clone(),
         date_text: date_text(language, &effective_on)?,
         documents: shapes::LegalDocumentSet {
@@ -80,6 +81,7 @@ fn parse(value: &Value, language: &str) -> Option<shapes::LegalDocuments> {
             paid_terms: document(documents.get("paidTerms")?)?,
         },
         previous,
+        countries: !newer("1.5", &version),
     })
 }
 
@@ -377,6 +379,16 @@ mod tests {
         assert!(newer("1.10", "1.9"));
         assert!(!newer("1.9", "1.10"));
         assert!(!newer("1.4", "1.4"));
+    }
+
+    #[test]
+    fn countries_open_from_1_5_on() {
+        let mut value = legal();
+        assert!(!parse(&value, "ko").expect("1.4").countries);
+        value["version"] = json!("1.5");
+        assert!(parse(&value, "ko").expect("1.5").countries);
+        value["version"] = json!("1.10");
+        assert!(parse(&value, "ko").expect("1.10").countries);
     }
 }
 

@@ -110,7 +110,7 @@ component MyScreens
       else if route == "deleteAccount"
         MyDeleteScreen(scope=scope, back=back, sessionChanged=sessionChanged)
       else if route == "termsUpdate"
-        TermsStep(language=language, agreedVersion=(match agreedVersion { case some(v) => v, case none => "" }), early=true, gate=false, leave=back, done=agreedTerms, accessPending=false)
+        TermsStep(language=language, agreedVersion=(match agreedVersion { case some(v) => v, case none => "" }), early=true, gate=false, leave=back, done=agreedTerms, accessPending=false, country="")
       else if route == "terms" and isLegal(section)
         MyLegalScreen(section=section, termsAgreed=agreedVersion, back=back)
       else if route == "terms"

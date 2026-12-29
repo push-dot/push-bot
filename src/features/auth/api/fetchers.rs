@@ -25,10 +25,13 @@ pub fn entry_answers(got: Got) -> Vec<Result<Option<Value>, ApiFailure>> {
     }
 }
 
-pub fn put_terms(marketing: bool, version: &str, join: bool) -> Next {
+pub fn put_terms(marketing: bool, version: &str, join: bool, country: &str) -> Next {
     let mut body = json!({ "age14": true, "serviceTerms": true, "privacy": true, "marketing": marketing, "termsVersion": version });
     if join {
         body["joinBot"] = json!(true);
+    }
+    if !country.is_empty() {
+        body["country"] = json!(country);
     }
     api(Method::Put, "me/consents/terms", Some(body))
 }

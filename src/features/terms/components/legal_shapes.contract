@@ -22,6 +22,7 @@ shape LegalDocuments
   dateText: string
   documents: LegalDocumentSet
   previous: option<LegalPrevious>
+  countries: bool
 
 shape LegalLinks
   termsOfService: string

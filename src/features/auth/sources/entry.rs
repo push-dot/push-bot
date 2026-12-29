@@ -22,6 +22,7 @@ use crate::shared::api::errors::ApiFailure;
 use crate::shared::api::session::session_of;
 use crate::shared::infra::constants::INVITE_SECRET;
 use crate::shared::infra::secret::{kept, Sessions};
+use crate::shared::utils::catalog::catalog_text;
 pub use phone_code::SendCode;
 pub(super) use phone_code::{ok_reply, phone_reply};
 
@@ -331,6 +332,7 @@ pub struct AgreeTerms {
     pub marketing: bool,
     pub version: String,
     pub retried: bool,
+    pub country: String,
 }
 
 fn refused_version(failure: &ApiFailure) -> bool {
@@ -342,7 +344,7 @@ fn refused_version(failure: &ApiFailure) -> bool {
 impl Flow for AgreeTerms {
     fn step(&mut self, app: &mut App, store: &mut Store, _now: f64, got: Got) -> Next {
         match got {
-            Got::Start => put_terms(self.marketing, &self.version, kept(store, INVITE_SECRET).is_none()),
+            Got::Start => put_terms(self.marketing, &self.version, kept(store, INVITE_SECRET).is_none(), &self.country),
             got => match data_of(got) {
                 Ok(value) => {
                     seat::note_agreed(&mut app.auth, value.as_ref(), kept(store, INVITE_SECRET).is_some());
@@ -355,6 +357,11 @@ impl Flow for AgreeTerms {
                     })
                 }
                 Err(failure) if refused_version(&failure) && !self.retried => carry::retry_terms(app),
+                Err(failure) if failure.code == "PHONE_REQUIRED" && !self.country.is_empty() => Next::Done(Reply::Agreed {
+                    ok: false,
+                    message: catalog_text(&app.language, "auth.country.needsPhone", &[]),
+                    retry: false,
+                }),
                 Err(_) => Next::Done(Reply::Agreed {
                     ok: false,
                     message: phone_failure_line_in(&app.language, PhoneAuthFailure::Unknown),

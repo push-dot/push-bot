@@ -113,7 +113,7 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
             phone: text(args, 0),
             code: text(args, 1),
         })),
-        "linkCountry" => flow(Box::new(LinkCountry { country: text(args, 0) })),
+        "linkCountry" => flow(Box::new(LinkCountry::new(text(args, 0)))),
         "signInWith" => match Provider::from_name(&text(args, 0)) {
             Some(Provider::Apple) => flow(Box::new(SignInLog::new(AppleSignIn::default()))),
             Some(provider) => flow(Box::new(OAuthSignIn::new(provider))),
@@ -123,11 +123,13 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
             marketing: args.first().and_then(Value::as_bool).unwrap_or_default(),
             version: text(args, 1),
             retried: args.get(2).and_then(Value::as_bool).unwrap_or_default(),
+            country: text(args, 3),
         })),
         "agreeTermsEarly" => flow(Box::new(AgreeTermsEarly(AgreeTerms {
             marketing: false,
             version: text(args, 0),
             retried: args.get(1).and_then(Value::as_bool).unwrap_or_default(),
+            country: String::new(),
         }))),
         "termsUpdateSeen" => {
             let version = text(args, 0);

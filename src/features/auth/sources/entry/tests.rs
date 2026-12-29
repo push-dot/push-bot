@@ -712,7 +712,8 @@ fn agreeing_sends_the_three_required_terms_with_the_marketing_choice_and_the_leg
         world.run(AgreeTerms {
             marketing: true,
             version: "1.3".into(),
-            retried: false
+            retried: false,
+            country: String::new(),
         }),
         Reply::Agreed {
             ok: true,
@@ -729,7 +730,8 @@ fn agreeing_sends_the_three_required_terms_with_the_marketing_choice_and_the_leg
         failing.run(AgreeTerms {
             marketing: false,
             version: "1.3".into(),
-            retried: false
+            retried: false,
+            country: String::new(),
         }),
         Reply::Agreed {
             ok: false,
@@ -746,10 +748,45 @@ fn agreeing_sends_the_version_the_screen_showed() {
         marketing: false,
         version: "1.4".into(),
         retried: false,
+        country: String::new(),
     });
     assert_eq!(
         world.calls[0].body,
         json!({ "age14": true, "serviceTerms": true, "privacy": true, "marketing": false, "termsVersion": "1.4", "joinBot": true })
+    );
+}
+
+#[test]
+fn agreeing_sends_a_country_only_when_one_was_picked_and_a_refusal_asks_for_a_korean_number() {
+    let mut world = World::new(&signed_in(), router(vec![("PUT /me/consents/terms", consent(terms()))]));
+    world.run(AgreeTerms {
+        marketing: true,
+        version: "1.5".into(),
+        retried: false,
+        country: "US".into(),
+    });
+    assert_eq!(world.calls[0].body["country"], json!("US"));
+    let mut bare = World::new(&signed_in(), router(vec![("PUT /me/consents/terms", consent(terms()))]));
+    bare.run(AgreeTerms {
+        marketing: false,
+        version: "1.5".into(),
+        retried: false,
+        country: String::new(),
+    });
+    assert!(bare.calls[0].body.get("country").is_none());
+    let mut refused = World::new(&signed_in(), router(vec![("PUT /me/consents/terms", error(403, "PHONE_REQUIRED"))]));
+    assert_eq!(
+        refused.run(AgreeTerms {
+            marketing: true,
+            version: "1.5".into(),
+            retried: false,
+            country: "US".into(),
+        }),
+        Reply::Agreed {
+            ok: false,
+            retry: false,
+            message: "지금은 한국 휴대폰 번호가 있어야 시작할 수 있어요.".into(),
+        }
     );
 }
 
@@ -764,6 +801,7 @@ fn a_refused_terms_version_is_read_again_once_then_shows_the_normal_error() {
             marketing: true,
             version: "1.4".into(),
             retried: false,
+            country: String::new(),
         }),
         Reply::Agreed {
             ok: false,
@@ -779,6 +817,7 @@ fn a_refused_terms_version_is_read_again_once_then_shows_the_normal_error() {
             marketing: true,
             version: "1.4".into(),
             retried: true,
+            country: String::new(),
         }),
         Reply::Agreed {
             ok: false,
@@ -794,6 +833,7 @@ fn a_refused_terms_version_is_read_again_once_then_shows_the_normal_error() {
             marketing: false,
             version: "1.4".into(),
             retried: false,
+            country: String::new(),
         }),
         Reply::Agreed {
             ok: false,
@@ -959,6 +999,7 @@ fn agreeing_early_sends_no_marketing_choice_and_keeps_the_new_version() {
         marketing: false,
         version: "1.4".into(),
         retried: false,
+        country: String::new(),
     }));
     assert!(matches!(reply, Reply::Agreed { ok: true, .. }));
     assert_eq!(
@@ -976,6 +1017,7 @@ fn a_refused_early_agreement_keeps_the_old_version() {
         marketing: false,
         version: "1.4".into(),
         retried: false,
+        country: String::new(),
     }));
     assert!(matches!(reply, Reply::Agreed { ok: false, .. }));
     assert_eq!(world.app.auth.entry.agreed_version(), "1.3");
