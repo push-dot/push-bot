@@ -37,7 +37,7 @@ use crate::features::my::{
     usage_percent, usage_range, usage_tokens_text, UsagePeriod, ACCESS_MODES, DEFAULT_ACCESS_MODE, TONES,
 };
 use crate::features::my::{business_lines, paid_lines_in};
-use crate::features::terms::operator;
+use crate::features::terms::operator_in;
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::contract::read::{opt_text, text as json_text};
 use crate::shared::api::errors::{malformed_failure, ApiFailure, ErrorKind};
@@ -310,7 +310,7 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
         ),
         "meDesk" => now_value(
             shapes::MyDesk {
-                business: business_lines(&app.language, operator()),
+                business: business_lines(&app.language, &operator_in(&app.language)),
                 paid: paid_lines_in(&app.language),
             }
             .to_value(),

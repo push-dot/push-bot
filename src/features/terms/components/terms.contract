@@ -1,4 +1,5 @@
 use h1, h3, b1, b2, c1, button from "../../../theme/tokens.contract"
+use LegalLinks, legalUrl from "./legal_shapes.contract"
 
 shape TermsItem
   id: number
@@ -27,6 +28,7 @@ shape TermsText
   effective: string
   intro: TermsBlock[]
   articles: TermsArticle[]
+  missing: bool
 
 component TermsDocument
   props
@@ -58,19 +60,38 @@ component TermsBody
     showTitle: bool
     heading: bool
   resource doc = termsDocument(kind, termsAgreed) as shape TermsText transient
+  resource links = legalLinks(termsAgreed) as shape LegalLinks else empty() transient
+  state asked = false
+  action retryLoad
+    if legalUrl(links, kind) != ""
+      openURL(legalUrl(links, kind))
+    else
+      asked = true
+      refresh links
+  task openAsked when asked and legalUrl(links, kind) != ""
+    after(1, openAskedNow)
+  action openAskedNow
+    asked = false
+    openURL(legalUrl(links, kind))
   view
-    column padding=(showTitle ? `8px 24px ${bottom}px` : `8px 0 ${bottom}px`) gap=24 display="flex" flex-direction="column"
-      column gap=6
-        if heading
-          text doc.title role="heading" aria-level=1 class=h1 font-size="1.5rem" line-height="2rem" letter-spacing=-0.72 testId="terms-title"
-        text doc.effective class=c1 color="push.t3" testId="terms-effective"
-      for block in doc.intro key=block.id
-        TermsBlockView(block=block, markerInset=(showTitle ? -20 : 0))
-      for article in doc.articles key=article.id
-        column gap=8
-          text article.heading overflow-wrap="anywhere" role="heading" aria-level=2 class=h3 testId=`terms-article-${article.id}`
-          for block in article.blocks key=block.id
-            TermsBlockView(block=block, markerInset=(showTitle ? -20 : 0))
+    if doc.missing
+      column align-items="center" gap=12 padding="24px 0" display="flex" flex-direction="column" testId="terms-failed"
+        text t("terms.loadFailed") overflow-wrap="anywhere" color="push.t2" class=b1
+        button press=retryLoad testId="terms-failed-retry" min-height=44 padding="8px 16px" background-color="push.fill" border-radius=18 display="flex" align-items="center" justify-content="center"
+          text t("common.retry") class=c1 font-weight=700 text-align="center"
+    else
+      column padding=(showTitle ? `8px 24px ${bottom}px` : `8px 0 ${bottom}px`) gap=24 display="flex" flex-direction="column"
+        column gap=6
+          if heading
+            text doc.title role="heading" aria-level=1 class=h1 font-size="1.5rem" line-height="2rem" letter-spacing=-0.72 testId="terms-title"
+          text doc.effective class=c1 color="push.t3" testId="terms-effective"
+        for block in doc.intro key=block.id
+          TermsBlockView(block=block, markerInset=(showTitle ? -20 : 0))
+        for article in doc.articles key=article.id
+          column gap=8
+            text article.heading overflow-wrap="anywhere" role="heading" aria-level=2 class=h3 testId=`terms-article-${article.id}`
+            for block in article.blocks key=block.id
+              TermsBlockView(block=block, markerInset=(showTitle ? -20 : 0))
 
 component TermsBlockView
   props

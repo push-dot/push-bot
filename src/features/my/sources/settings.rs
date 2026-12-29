@@ -8,7 +8,7 @@ use crate::features::my::{
     business_lines, marketing_opt_in_notice_in, marketing_result_in, support_body_in, support_mail_in, SupportContext, AI_TRANSFER_OFF_TIMEOUT_MS, LANGS,
     READ_FILES_KEY, THEMES, TONES,
 };
-use crate::features::terms::operator;
+use crate::features::terms::operator_in;
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::contract::read::{known_notice, notice_version, text as json_text};
 use crate::shared::api::errors::{malformed_failure, ApiFailure};
@@ -130,7 +130,7 @@ fn settings_value(app: &mut App, got: Vec<Fetched>, diagnostics: &str) -> Result
                 os: &os,
                 diagnostics,
             };
-            support_mail_in(&app.language, operator(), &context)
+            support_mail_in(&app.language, &operator_in(&app.language), &context)
         },
         support_body: {
             let os = crate::shared::infra::platform::os_label();
@@ -143,7 +143,7 @@ fn settings_value(app: &mut App, got: Vec<Fetched>, diagnostics: &str) -> Result
             };
             support_body_in(&app.language, &context)
         },
-        business: business_lines(&app.language, operator()),
+        business: business_lines(&app.language, &operator_in(&app.language)),
     }
     .to_value())
 }

@@ -125,7 +125,7 @@ component TermsStep
   view
     column flex=1 min-height=0 display="flex" flex-direction="column"
       if viewing != ""
-        TermsDocument(kind=viewing, termsAgreed=some(agreedVersion), canAgree=(viewing != "privacyPolicy" and agreedVersion == ""), showBar=true, close=closeDoc, agree=agreeDoc)
+        TermsDocument(kind=viewing, termsAgreed=some(agreedVersion), canAgree=(viewing != "privacyPolicy" and agreedVersion == "" and not bundled.missing), showBar=true, close=closeDoc, agree=agreeDoc)
       else
         header display=(early ? "none" : "flex") align-items="center" padding="0 16px" min-height=44
           if not gate and not early
@@ -138,7 +138,7 @@ component TermsStep
               text keepWords(t("auth.terms.subtitle")) class=b2 color="push.t2" margin-top=8
             if legalOk
               text keepWords(t("auth.terms.effective", date=legal.dateText, version=legal.version)) class=c1 color="push.t3" margin-top=8 testId="terms-version"
-            else if legalFailed
+            else if legalFailed and not bundled.missing
               text bundled.effective class=c1 color="push.t3" margin-top=8 testId="terms-version"
             if legalFailed
               button press=retryLegal appearance="none" align-self="flex-start" min-height=44 display="flex" align-items="center" testId="terms-retry"

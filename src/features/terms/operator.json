@@ -10,5 +10,11 @@
     "phone": "010-5913-6475",
     "contactEmail": "support@push.devcyjoon.tech",
     "hostingProvider": "Cloudflare, Inc., HOSTINGER PTE LTD"
+  },
+  "operatorEn": {
+    "tradeName": "DevCYJoon",
+    "representative": "Youngjoon Chae",
+    "mailOrderNumber": "2026-Seoul Gangseo-3512",
+    "address": "No. 401, 9-8 Chorongmaeul-ro, Gangseo-gu, Seoul, Republic of Korea"
   }
 }

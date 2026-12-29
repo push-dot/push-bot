@@ -361,7 +361,7 @@ impl DataSource for PushBot {
                 };
                 let known = known.and_then(Value::as_str).unwrap_or_default();
                 let (version, effective_on) = features::auth::shown_version(&self.0.app, kind, known);
-                Ok(features::terms::terms_document(args, &version, effective_on.as_deref()))
+                Ok(features::terms::terms_document(&self.0.app.language, args, &version, effective_on.as_deref()))
             }
             "siteActions" => Ok(shapes::ContractValue::to_value(&shapes::SiteActions { enabled: SITE_ACTIONS_ENABLED })),
             _ => features::a2ui::answer(shared::infra::language::app_language(&self.0.app), source, args)

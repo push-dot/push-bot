@@ -52,6 +52,22 @@ pub fn newer_documents() -> &'static [Document] {
     DOCUMENTS.get_or_init(|| read_documents(NEWER_DOCUMENTS_JSON, "documents-1.4.json"))
 }
 
+pub fn operator_in(language: &str) -> LegalOperator {
+    if language.get(..2).is_some_and(|prefix| prefix.eq_ignore_ascii_case("ko")) {
+        return operator().clone();
+    }
+    let mut op = operator().clone();
+    let json = parse(OPERATOR_JSON, "operator.json");
+    let en = &json["operatorEn"];
+    if let LegalOperator::Business(business) = &mut op {
+        business.trade_name = text(en, "tradeName");
+        business.representative = text(en, "representative");
+        business.mail_order_number = text(en, "mailOrderNumber");
+        business.address = text(en, "address");
+    }
+    op
+}
+
 pub fn operator() -> &'static LegalOperator {
     static OPERATOR: OnceLock<LegalOperator> = OnceLock::new();
     OPERATOR.get_or_init(|| {
@@ -103,5 +119,19 @@ mod tests {
         assert!(all.contains("dtoa-short"));
         assert!(all.contains("jpeg-encoder"));
         assert!(all.contains("Independent JPEG Group"));
+    }
+
+    fn hangul(text: &str) -> bool {
+        text.chars()
+            .any(|c| ('가'..='힣').contains(&c) || ('\u{1100}'..='\u{11FF}').contains(&c) || ('\u{3130}'..='\u{318F}').contains(&c))
+    }
+
+    #[test]
+    fn english_business_lines_name_the_representative_and_hold_no_hangul() {
+        let korean = crate::features::my::business_lines("ko", &operator_in("ko"));
+        assert_eq!(korean, crate::features::my::business_lines("ko", operator()));
+        let english = crate::features::my::business_lines("en", &operator_in("en"));
+        assert_eq!(english[1], "Representative: Youngjoon Chae");
+        assert!(english.iter().all(|line| !hangul(line)), "{english:?}");
     }
 }

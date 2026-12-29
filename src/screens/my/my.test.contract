@@ -2707,7 +2707,7 @@ test "a failed notice document retries inside the sheet"
   tap "my-notice-retry"
   clock data
   expect tree has "my-notice-error"
-  answer source termsDocument with {"title": "개인정보 처리방침", "effective": "시행일 2027년 1월 20일 · 버전 1.3", "intro": [], "articles": []}
+  answer source termsDocument with {"title": "개인정보 처리방침", "effective": "시행일 2027년 1월 20일 · 버전 1.3", "intro": [], "articles": [], "missing": false}
   clock data
   clock settle
   expect tree missing "my-notice-error"
@@ -3742,3 +3742,32 @@ test "at the largest text on the smallest phone the last row of My is read above
   scroll "my-end"
   clock settle
   expect layout "tabs" top >= layout "my-licenses" bottom + 23
+
+test "an english terms document shows that it failed to load"
+  locale "en-US"
+  tap "tab-my"
+  clock data
+  tap "my-terms"
+  clock settle
+  expect tree has "terms-failed"
+  expect tree missing "terms-effective"
+
+test "a korean terms document still shows its text"
+  locale "ko-KR"
+  tap "tab-my"
+  clock data
+  tap "my-terms"
+  clock settle
+  expect tree has "terms-effective"
+  expect tree missing "terms-failed"
+
+test "the english terms step document page has no agree button"
+  locale "en-US"
+  at "/my/terms-update"
+  clock data
+  clock settle
+  tap "open-service"
+  clock settle
+  expect tree missing "terms-agree"
+  expect tree has "terms-failed"
+  expect tree missing "terms-effective"
