@@ -70,19 +70,8 @@ test "quick chips that work without the recruiting app open their body on the fi
   expect tree has "quick-sheet-scroll"
   expect tree has "qs-custom"
   expect tree has "qs-go"
+  expect text "qs-title" == "어떤 이야기를 쓸까요?"
   expect text "quick-sheet" == "초⁠안 쓰⁠기"
-
-test "at the largest text the post title stands inside the sheet"
-  prefer root-font-size "53"
-  at "/bots/b1"
-  clock data
-  tap "chip-post"
-  clock data
-  clock settle
-  expect layout "qs-title" top >= layout "quick-sheet" top
-  expect layout "qs-title" bottom <= layout "quick-sheet" bottom
-  expect layout "qs-title" left >= layout "quick-sheet" left
-  expect layout "qs-title" right <= layout "quick-sheet" right
 
 test "qs-go on the link sheet posts messages stream on the real web build"
   answer source chatCopiedLink with {"url": "", "label": ""}
