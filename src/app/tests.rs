@@ -361,6 +361,7 @@ const KOREAN_EXEMPTIONS: &[(&str, &str)] = &[
     ("src/features/vault/utils/copy.rs:을/를", "Korean object particle"),
     ("src/features/vault/utils/refusal.rs", "sensitive-info keyword parsing"),
     ("src/shared/utils/sensitive/american.rs", "it reads what people write"),
+    ("src/shared/utils/sensitive/american/shapes.rs", "it reads what people write"),
     ("src/shared/components/text.contract:isHangul", "Hangul range check"),
     ("src/shared/components/text.contract:continues", "Hangul range check"),
     ("src/shared/infra/mock/account.rs", "mock data"),
