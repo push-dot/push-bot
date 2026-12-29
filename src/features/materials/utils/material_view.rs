@@ -1,4 +1,4 @@
-use super::date_text::{deadline_fact, deadline_label, day_text, edited, month_day_of};
+use super::date_text::{day_text, deadline_fact, deadline_label, edited, month_day_of};
 use super::doc_view::kind_label;
 use super::links::{host_of, link_label, LinkLabel};
 use crate::features::materials::constants::JOINER;

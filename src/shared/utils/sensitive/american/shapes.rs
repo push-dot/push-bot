@@ -1,8 +1,8 @@
 use super::super::fold::Ch;
 
 use super::signs::{
-    apostrophe, bad_value, digit_span, is_phrase, letter_before, link_char, medicare_char, medicare_letter, skip_spaces,
-    starts_with_ci, starts_with_exact, tail_blocked, take_digits, take_if, two_number,
+    apostrophe, bad_value, digit_span, is_phrase, letter_before, link_char, medicare_char, medicare_letter, skip_spaces, starts_with_ci, starts_with_exact,
+    tail_blocked, take_digits, take_if, two_number,
 };
 
 const ROUTE_WEIGHTS: [u32; 3] = [3, 7, 1];

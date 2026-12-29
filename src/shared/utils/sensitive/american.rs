@@ -8,8 +8,7 @@ mod shapes;
 mod signs;
 
 use shapes::{
-    account_end, ein, expiry_at, is_ssn, licence_end, linked_value, medicare_at, member_end, parse_account, parse_licence, parse_member,
-    routing_ok, ssn_shape,
+    account_end, ein, expiry_at, is_ssn, licence_end, linked_value, medicare_at, member_end, parse_account, parse_licence, parse_member, routing_ok, ssn_shape,
 };
 use signs::{alnum_places, blocked_before, digit_places};
 
