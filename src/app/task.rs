@@ -190,7 +190,7 @@ impl Task {
                     return self.resume(app, store, now, Got::Api(result));
                 }
                 let mut exchange = app.library.intents.exchange(method, &path, options, || app.auth.key(store));
-                let request = exchange.send_with_context(&app.auth.base, access_token(store).as_deref(), &app.version, &app.language);
+                let request = exchange.send_with_context(&app.auth.base, access_token(store).as_deref(), &app.version, &app.language, &app.time_zone);
                 self.wait = Wait::Call(exchange);
                 Want::Send(request)
             }
@@ -219,7 +219,7 @@ impl Task {
                 let mut slots = vec![];
                 for (index, (method, path, options)) in calls.into_iter().enumerate() {
                     let mut exchange = Exchange::new(method, &path, options, || app.auth.key(store));
-                    let request = exchange.send_with_context(&app.auth.base, token.as_deref(), &app.version, &app.language);
+                    let request = exchange.send_with_context(&app.auth.base, token.as_deref(), &app.version, &app.language, &app.time_zone);
                     requests.push(Request {
                         fetch: Some(fetch_of(self.id, index)),
                         ..request

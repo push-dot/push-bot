@@ -4,7 +4,8 @@ use serde_json::Value;
 
 use super::constants::{
     ACCEPT_HEADER, ACCEPT_LANGUAGE_HEADER, API_PATH, AUTHORIZATION_HEADER, CLIENT_APP, CLIENT_APP_HEADER, CLIENT_VERSION_HEADER, CONTENT_TYPE_HEADER,
-    IDEMPOTENCY_KEY_HEADER, JSON_TYPE, NETWORK_ERROR_MESSAGE, READ_TIMEOUT_MS, SESSION_SECRET, SLOW_READ_TIMEOUT_MS, STREAM_SUFFIX, TRANSFER_REPLY_MAX_BYTES,
+    IDEMPOTENCY_KEY_HEADER, JSON_TYPE, NETWORK_ERROR_MESSAGE, READ_TIMEOUT_MS, SESSION_SECRET, SLOW_READ_TIMEOUT_MS, STREAM_SUFFIX, TIME_ZONE_HEADER,
+    TRANSFER_REPLY_MAX_BYTES,
 };
 use super::envelope::unwrap;
 use crate::shared::api::errors::{aborted_failure, failure_from, malformed_failure, network_failure, user_message_of, ApiFailure};
@@ -72,6 +73,7 @@ pub struct Exchange {
     refused: Option<Response>,
     version: String,
     language: String,
+    time_zone: String,
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -211,6 +213,7 @@ impl Exchange {
             refused: None,
             version: DEFAULT_APP_VERSION.into(),
             language: "en".into(),
+            time_zone: String::new(),
         }
     }
 
@@ -218,9 +221,10 @@ impl Exchange {
         self.send_inner(base, token)
     }
 
-    pub fn send_with_context(&mut self, base: &str, token: Option<&str>, version: &str, language: &str) -> Request {
+    pub fn send_with_context(&mut self, base: &str, token: Option<&str>, version: &str, language: &str, time_zone: &str) -> Request {
         self.version = version.into();
         self.language = language.into();
+        self.time_zone = time_zone.into();
         self.send_inner(base, token)
     }
 
@@ -234,6 +238,9 @@ impl Exchange {
             (CLIENT_VERSION_HEADER, self.version.clone()),
             (ACCEPT_LANGUAGE_HEADER, self.language.clone()),
         ];
+        if !self.time_zone.is_empty() {
+            defaults.push((TIME_ZONE_HEADER, self.time_zone.clone()));
+        }
         if o.body.is_some() {
             defaults.push((CONTENT_TYPE_HEADER, JSON_TYPE.into()));
         }

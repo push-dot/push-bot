@@ -102,6 +102,7 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
             app.set_client_version(&text(args, 0));
             app.set_build(&text(args, 1));
             app.set_language(&text(args, 2));
+            app.set_time_zone(&text(args, 3));
             flow(Box::new(Tracked::<_, AccessPark>::new(startup::AccessAndPhone::default(), StepKind::Access)))
         }
         "startupPush" => flow(Box::new(startup_push())),

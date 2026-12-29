@@ -244,7 +244,7 @@ component PushBot
   resource deviceTime = exactTime() as shape DeviceTime
   resource pageHost = exactPage() as shape PageHost else empty()
   resource viewport = exactViewport() as shape AppViewport else empty()
-  resource access = access(appVersion, delivery.buildNumber, deviceTime.resolvedLocale) as shape Access
+  resource access = access(appVersion, delivery.buildNumber, deviceTime.resolvedLocale, deviceTime.timeZone) as shape Access
   resource siteActions = siteActions() as shape SiteActions transient
   resource links = legalLinks(access.termsVersion) when access.kind == "admitted" as shape LegalLinks else empty() transient
   resource gate = legalGate() as shape LegalGate transient
@@ -603,10 +603,10 @@ component PushBot
   task confirmAccess when access.unconfirmed == some(true)
     after(1, sessionChanged)
   mutation offsetSet as shape Done
-  task syncOffset key=deviceTime.utcOffset
+  task syncOffset key=`${deviceTime.utcOffset}:${deviceTime.timeZone}`
     after(1, sendOffset)
   action sendOffset
-    send offsetSet = setTimeOffset(deviceTime.utcOffset)
+    send offsetSet = setTimeOffset(deviceTime.utcOffset, deviceTime.timeZone)
   resource pushPermission = pushPermissionState() as shape PushPermissionStatus transient
   state startupPushAsked = false
   mutation startupPushRead as shape PushPermissionStatus

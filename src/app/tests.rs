@@ -135,7 +135,7 @@ fn api_requests_carry_the_app_language_after_it_is_set() {
     let chat = crate::features::chat::stream_request(&app, "bots/b1/messages/stream", vec![], None, Some("t"));
     assert_eq!(header(&chat, "Accept-Language"), Some("en"));
     let mut get = Exchange::new(Method::Get, "me", Options::default(), || "key".into());
-    let request = get.send_with_context(&app.auth.base, Some("t"), &app.version, &app.language);
+    let request = get.send_with_context(&app.auth.base, Some("t"), &app.version, &app.language, &app.time_zone);
     assert_eq!(header(&request, "Accept-Language"), Some("en"));
 }
 
@@ -146,8 +146,29 @@ fn api_requests_default_to_english_before_a_language_is_set() {
     let chat = crate::features::chat::stream_request(&app, "bots/b1/messages/stream", vec![], None, Some("t"));
     assert_eq!(header(&chat, "Accept-Language"), Some("en"));
     let mut get = Exchange::new(Method::Get, "me", Options::default(), || "key".into());
-    let request = get.send_with_context(&app.auth.base, Some("t"), &app.version, &app.language);
+    let request = get.send_with_context(&app.auth.base, Some("t"), &app.version, &app.language, &app.time_zone);
     assert_eq!(header(&request, "Accept-Language"), Some("en"));
+}
+
+#[test]
+fn api_requests_carry_the_time_zone_only_after_it_is_set() {
+    let mut app = App::new("https://api.test/api/v1", |_| "key".into(), Default::default());
+    let mut get = Exchange::new(Method::Get, "me", Options::default(), || "key".into());
+    let before = get.send_with_context(&app.auth.base, Some("t"), &app.version, &app.language, &app.time_zone);
+    assert_eq!(header(&before, "X-Time-Zone"), None);
+    app.set_time_zone("America/New_York");
+    let after = get.send_with_context(&app.auth.base, Some("t"), &app.version, &app.language, &app.time_zone);
+    assert_eq!(header(&after, "X-Time-Zone"), Some("America/New_York"));
+}
+
+#[test]
+fn a_chat_stream_carries_the_time_zone_only_after_it_is_set() {
+    let mut app = App::new("https://api.test/api/v1", |_| "key".into(), Default::default());
+    let before = crate::features::chat::stream_request(&app, "bots/b1/messages/stream", vec![], None, Some("t"));
+    assert_eq!(header(&before, "X-Time-Zone"), None);
+    app.set_time_zone("America/New_York");
+    let after = crate::features::chat::stream_request(&app, "bots/b1/messages/stream", vec![], None, Some("t"));
+    assert_eq!(header(&after, "X-Time-Zone"), Some("America/New_York"));
 }
 
 #[test]

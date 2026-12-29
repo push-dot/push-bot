@@ -381,6 +381,9 @@ impl DataSource for PushBot {
         self.0.app.take_user(store);
         if source == "setTimeOffset" {
             let minutes = args.first().and_then(Value::as_number).unwrap_or(f64::NAN);
+            if let Some(name) = args.get(1).and_then(Value::as_str) {
+                self.0.app.set_time_zone(name);
+            }
             let ok = self.0.app.set_time_offset(minutes, &self.1);
             return Ok(Answer::Now(shapes::ContractValue::to_value(&shapes::Done { ok })));
         }

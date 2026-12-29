@@ -76,6 +76,7 @@ pub struct App {
     pub user_id: String,
     pub version: String,
     pub language: String,
+    pub time_zone: String,
     pub build: String,
     pub startup: Startup,
     pub crash: Crash,
@@ -111,6 +112,7 @@ impl App {
             user_id: String::new(),
             version: DEFAULT_APP_VERSION.into(),
             language: "en".into(),
+            time_zone: String::new(),
             build: String::new(),
             startup: Startup::default(),
             crash: Crash::default(),
@@ -150,6 +152,14 @@ impl App {
         self.language = normalized.into();
         self.code.set_language(normalized);
         self.auth.refresher.set_language(normalized);
+    }
+
+    pub fn set_time_zone(&mut self, name: &str) {
+        let name = name.trim();
+        let ok = (1..=64).contains(&name.len()) && name.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '/' | '_' | '+' | '-'));
+        let name = if ok { name } else { "" };
+        self.time_zone = name.into();
+        self.auth.refresher.set_time_zone(name);
     }
 
     pub fn set_build(&mut self, build: &str) {

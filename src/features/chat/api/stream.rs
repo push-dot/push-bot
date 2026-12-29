@@ -9,7 +9,7 @@ use crate::features::chat::constants::*;
 use crate::features::chat::ServerError;
 use crate::shared::infra::constants::{
     ACCEPT_HEADER, ACCEPT_LANGUAGE_HEADER, AUTHORIZATION_HEADER, CLIENT_APP, CLIENT_APP_HEADER, CLIENT_VERSION_HEADER, CONTENT_TYPE_HEADER,
-    IDEMPOTENCY_KEY_HEADER, JSON_TYPE,
+    IDEMPOTENCY_KEY_HEADER, JSON_TYPE, TIME_ZONE_HEADER,
 };
 use crate::shared::infra::http::{url_of, Method, Options};
 
@@ -48,6 +48,9 @@ pub fn stream_request(app: &App, path: &str, query: Vec<(String, String)>, send:
         (ACCEPT_LANGUAGE_HEADER.to_string(), app.language.clone()),
         (A2UI_VERSION_HEADER.to_string(), A2UI_VERSION.to_string()),
     ];
+    if !app.time_zone.is_empty() {
+        headers.push((TIME_ZONE_HEADER.to_string(), app.time_zone.clone()));
+    }
     if let Some((body, key)) = send {
         request.method = "POST".into();
         request.body = body.to_string().into_bytes();

@@ -9,6 +9,7 @@ use crate::features::code::api::{
 };
 use crate::shared::infra::constants::{
     ACCEPT_HEADER, ACCEPT_LANGUAGE_HEADER, AUTHORIZATION_HEADER, CLIENT_APP, CLIENT_APP_HEADER, CLIENT_VERSION_HEADER, CONTENT_TYPE_HEADER, JSON_TYPE,
+    TIME_ZONE_HEADER,
 };
 use crate::shared::infra::http::{url_of, Method, Options};
 
@@ -114,6 +115,9 @@ fn stream_request(app: &App, path: &str, query: Vec<(String, String)>, body: Opt
         (CLIENT_VERSION_HEADER.to_string(), app.version.clone()),
         (ACCEPT_LANGUAGE_HEADER.to_string(), app.language.clone()),
     ];
+    if !app.time_zone.is_empty() {
+        headers.push((TIME_ZONE_HEADER.to_string(), app.time_zone.clone()));
+    }
     if let Some(body) = body {
         request.method = "POST".into();
         request.body = body.to_string().into_bytes();
@@ -143,5 +147,15 @@ mod tests {
         assert_eq!(header(&request, "X-Client-Version"), Some("1.10.0"));
         assert_eq!(header(&request, "X-Client-App"), Some("push-bot"));
         assert_eq!(header(&request, "Accept-Language"), Some("en"));
+    }
+
+    #[test]
+    fn a_code_stream_carries_the_time_zone_only_after_it_is_set() {
+        let mut app = App::new("https://api.test/api/v1", |_| "key".into(), Default::default());
+        let before = message_stream(&app, "s1", &Json::Object(Default::default()), Some("t"));
+        assert_eq!(header(&before, "X-Time-Zone"), None);
+        app.set_time_zone("America/New_York");
+        let after = message_stream(&app, "s1", &Json::Object(Default::default()), Some("t"));
+        assert_eq!(header(&after, "X-Time-Zone"), Some("America/New_York"));
     }
 }
