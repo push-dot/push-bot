@@ -4,6 +4,7 @@ use serde_json::Value as Json;
 mod account;
 mod connections;
 mod consent;
+mod delete_with;
 mod drive;
 mod form_drafts;
 mod google;
@@ -44,7 +45,7 @@ use crate::shared::infra::language::app_text;
 use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::text::initial_of;
 
-pub const SOURCES: [&str; 56] = [
+pub const SOURCES: [&str; 58] = [
     "meHome",
     "meSetTalk",
     "meMemories",
@@ -76,6 +77,8 @@ pub const SOURCES: [&str; 56] = [
     "meLogout",
     "meSendCode",
     "meDeleteAccount",
+    "meDeleteWay",
+    "meDeleteAccountWith",
     "mePhone",
     "meDesk",
     "meGoogleIntegration",

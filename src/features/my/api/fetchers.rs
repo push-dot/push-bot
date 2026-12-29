@@ -294,6 +294,10 @@ pub fn get_me() -> Next {
     api(Method::Get, "auth/me", None)
 }
 
+pub fn get_auth_me() -> Fetch {
+    Fetch::new(Method::Get, "auth/me")
+}
+
 pub fn delete_me(apple_authorization_code: Option<&str>) -> Next {
     let body = apple_authorization_code
         .filter(|code| !code.is_empty())

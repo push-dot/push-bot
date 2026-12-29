@@ -25,6 +25,7 @@ answer source mePhone with {"phone": "010-1234-5678"}
 answer source githubIntegration with {"loaded": true, "enabled": true, "connected": false, "accountLogin": "", "userAuthorized": false, "userLogin": "", "error": ""}
 answer source meSendCode with {"ok": true, "error": ""}
 answer source meDeleteAccount with {"ok": true, "error": ""}
+answer source meDeleteWay with {"phone": true, "provider": "phone"}
 answer source meSaveCareers with {"ok": true, "error": ""}
 answer source meSaveProfile with {"ok": true, "error": ""}
 answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [{"role": "개발자", "company": "푸시", "period": "2020.03 – 현재"}], "careerDrafts": [{"key": "saved-0", "company": "푸시", "role": "개발자", "start": "2020.03", "end": "", "current": true, "description": ""}]}
@@ -595,6 +596,41 @@ test "delete: the connection notice is shown above the delete button in English"
   expect tree has "delete-submit"
   expect layout "delete-connections" bottom <= layout "delete-submit" top
   expect tree has "delete-reconnect"
+
+test "delete: an Apple account signs in again instead of a code"
+  locale "ko-KR"
+  answer source meDeleteWay with {"phone": false, "provider": "apple"}
+  answer source meDeleteAccountWith with {"ok": true, "error": ""}
+  tap "tab-my"
+  clock data
+  tap "my-account"
+  clock settle
+  clock data
+  tap "account-delete"
+  clock settle
+  clock data
+  expect tree has "delete-with-apple"
+  expect tree missing "delete-with-google"
+  expect tree missing "delete-send"
+  tap "delete-with-apple"
+  clock settle
+  tap "delete-confirm"
+  clock data
+  expect sent meDeleteAccountWith.0 == "apple"
+
+test "delete: a GitHub account can confirm with Apple or Google"
+  locale "ko-KR"
+  answer source meDeleteWay with {"phone": false, "provider": "github"}
+  tap "tab-my"
+  clock data
+  tap "my-account"
+  clock settle
+  clock data
+  tap "account-delete"
+  clock settle
+  clock data
+  expect tree has "delete-with-apple"
+  expect tree has "delete-with-google"
 
 test "delete: a refused delete keeps the page and says why"
   answer source meDeleteAccount with {"ok": false, "error": "탈퇴는 로그인한 지 10분 안에만 할 수 있어요. 인증번호를 다시 받아 주세요."}

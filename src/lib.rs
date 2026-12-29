@@ -95,6 +95,8 @@ pub const RUST_SOURCES: &[&str] = form_draft_names![
     "meLogout",
     "meSendCode",
     "meDeleteAccount",
+    "meDeleteWay",
+    "meDeleteAccountWith",
     "mePhone",
     "meDesk",
     "meGoogleIntegration",

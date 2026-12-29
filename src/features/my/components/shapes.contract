@@ -99,6 +99,10 @@ shape MarketingReply
 shape MyPhone
   phone: string
 
+shape MyDeleteWay
+  phone: bool
+  provider: string
+
 shape MyDesk
   business: string[]
   paid: string[]

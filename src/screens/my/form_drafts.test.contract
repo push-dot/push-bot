@@ -29,6 +29,7 @@ answer source mePhone with {"phone": "010-1234-5678"}
 answer source githubIntegration with {"loaded": true, "enabled": true, "connected": false, "accountLogin": "", "userAuthorized": false, "userLogin": "", "error": ""}
 answer source meSendCode with {"ok": true, "error": ""}
 answer source meDeleteAccount with {"ok": true, "error": ""}
+answer source meDeleteWay with {"phone": true, "provider": "phone"}
 answer source meSaveCareers with {"ok": true, "error": ""}
 answer source meSaveProfile with {"ok": true, "error": ""}
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/links" method POST with 201 {"data": {}}
