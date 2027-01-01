@@ -33,17 +33,14 @@ test "an admitted person moves between the four tabs"
   expect state nav.tab == "code"
   clock data
   expect tree has "code-empty"
-  expect layout "title-code" x <= 60
-  expect tree has "title-code-heading"
+  expect layout "title-code" x <= 84
   tap "tab-materials"
   expect state nav.tab == "materials"
   expect text "title-materials" == "보관함"
-  expect layout "title-materials" x <= 60
-  expect tree has "title-materials-heading"
+  expect layout "title-materials" x <= 84
   tap "tab-my"
   expect state nav.tab == "my"
-  expect layout "title-my" x <= 60
-  expect tree has "title-my-heading"
+  expect layout "title-my" x <= 84
   tap "tab-bots"
   expect state nav.tab == "bots"
 
@@ -186,7 +183,6 @@ test "opening the Code tab URL lands on Code while access is loading"
   tap "tab-code"
   clock settle
   expect state nav.tab == "code"
-  expect tree has "title-code-heading"
   expect tree has "new-code-session"
 
 test "an admitted person can open /code directly"
@@ -194,7 +190,6 @@ test "an admitted person can open /code directly"
   at "/code"
   clock settle
   expect state nav.tab == "code"
-  expect tree has "title-code-heading"
   expect tree has "new-code-session"
 
 test "a Code session URL is kept while access is loading"
@@ -706,7 +701,7 @@ test "a link to /my opens that tab while Code is on"
   clock data
   clock settle
   expect state nav.tab == "my"
-  expect tree has "title-my-heading"
+  expect tree has "title-my"
   expect tree has "tab-code"
 
 test "a link to /materials opens that tab while Code is off"
@@ -728,7 +723,7 @@ test "a link to /my opens that tab while Code is off"
   clock data
   clock settle
   expect state nav.tab == "my"
-  expect tree has "title-my-heading"
+  expect tree has "title-my"
   expect tree missing "tab-code"
 
 test "signing out drops the kept Code tab"

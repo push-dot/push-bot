@@ -1,7 +1,8 @@
 use keepWords from "../../../shared/components/text.contract"
-use h1, h3, b1, b2, c1, segLabel, radiusPill, radiusSm from "../../../theme/tokens.contract"
+use h1, h3, b1, b2, c1, radiusSm from "../../../theme/tokens.contract"
 use CareerEvidenceList from "./career_list.contract"
 use MaterialsList, MaterialsView from "./materials_list.contract"
+use MaterialsKinds from "./kinds.contract"
 use SearchDock from "../../../shared/components/search_dock.contract"
 use UpdatedLine from "../../../shared/components/updated_line.contract"
 use Uploaded, ScanProgress from "../../files/index.contract"
@@ -209,27 +210,25 @@ component MaterialsHome
   view
     column position="relative" flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" --materials-bottom="var(--exact-safe-area-inset-bottom)"
       if searchOpen
-        MaterialsList(view=shown, waiting=saved, loading=(not fresh and not failed(lib) and not saved), fault=fault, notice=notice, moreBusy=pending(more), moreFailed=moreFailed, open=open, remove=ask, act=emptyAction, retry=retry, more=loadMore, showAll=pickTab, chat=false)
+        MaterialsList(view=shown, waiting=saved, loading=(not fresh and not failed(lib) and not saved), fault=fault, notice=notice, moreBusy=pending(more), moreFailed=moreFailed, open=open, remove=ask, act=emptyAction, retry=retry, more=loadMore, showAll=pickTab, chat=false, kinds=false)
       else
-        // exact-accept lower-list-beside-fixed
-        row role="radiogroup" aria-label=t("materials.kindAria") margin="6px 16px 4px" padding=3 background-color="push.fill" class=radiusPill overflow-x="auto" scrollbar-width="none"
-          for kind in ["all", "doc", "bookmark", "link", "career"] key=kind
-            button role="radio" aria-checked=(tab == kind) press=pickTab(kind) testId=`tab-${kind}` flex-grow=1 flex-shrink=0 flex-basis=0 padding="8px 8px" min-height=44 box-sizing="border-box" class=radiusPill
-              background-color=(tab == kind ? "light-dark(#FFFFFF, #4C5056)" : "transparent")
-              text (kind == "all" ? t("materials.tab.all") : kind == "doc" ? t("materials.tab.doc") : kind == "bookmark" ? t("materials.tab.bookmark") : kind == "link" ? t("materials.tab.link") : t("materials.tab.career")) class=segLabel font-size="min(0.9375rem, 17px)" line-height="min(1.375rem, 22px)" color=(tab == kind ? "push.t1" : "push.t3") text-align="center" white-space="nowrap" testId=`tab-label-${kind}`
         if tab == "career"
           if failed(evidence)
+            MaterialsKinds(tab=tab, pick=pickTab)
             column flex=1 min-height=0 align-items="center" justify-content="center" gap=8 padding="40px 24px" testId="career-error"
               text keepWords(t("materials.evidence.loadFailed")) overflow-wrap="anywhere" class=b2 color="push.t3" text-align="center"
               button press=retry testId="career-retry"
                 text keepWords(t("materials.evidence.retry")) overflow-wrap="anywhere" class=c1 font-weight=700
           else if not current(evidence)
+            MaterialsKinds(tab=tab, pick=pickTab)
             column flex=1 min-height=0 align-items="center" justify-content="center" padding="40px 24px" testId="career-loading"
               progress aria-label=t("materials.evidence.loading")
           else
             CareerEvidenceList(view=evidence, open=openEvidence)
+              MaterialsKinds(tab=tab, pick=pickTab)
         else
-          MaterialsList(view=shown, waiting=saved, loading=(not fresh and not failed(lib) and not saved), fault=fault, notice=notice, moreBusy=pending(more), moreFailed=moreFailed, open=open, remove=ask, act=emptyAction, retry=retry, more=loadMore, showAll=pickTab, chat=false)
+          MaterialsList(view=shown, waiting=saved, loading=(not fresh and not failed(lib) and not saved), fault=fault, notice=notice, moreBusy=pending(more), moreFailed=moreFailed, open=open, remove=ask, act=emptyAction, retry=retry, more=loadMore, showAll=pickTab, chat=false, kinds=true)
+            MaterialsKinds(tab=tab, pick=pickTab)
       if line != ""
         UpdatedLine(line=line, testId="materials-updated", lift=68)
       if tab != "career"

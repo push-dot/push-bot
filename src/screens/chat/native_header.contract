@@ -1,4 +1,4 @@
-use h3 from "../../theme/tokens.contract"
+use AppHeader from "../../shared/components/app_header.contract"
 use QuickView, ChangeSheetView, ReviewPage, VaultRequest from "../../features/chat/index.contract"
 
 fn mascotMark(body: string, dark: bool): string = body == "push.botBody" ? (dark ? "assets/icons/mascot/push-dark.png" : "assets/icons/mascot/push.png") : body == "#2BB5A0" ? "assets/icons/mascot/teal.png" : body == "#5BC0EB" ? "assets/icons/mascot/sky.png" : body == "#3B82F6" ? "assets/icons/mascot/blue.png" : body == "#8B6FE8" ? "assets/icons/mascot/violet.png" : body == "#F06595" ? "assets/icons/mascot/pink.png" : body == "#E5484D" ? "assets/icons/mascot/red.png" : body == "#F2704E" ? "assets/icons/mascot/coral.png" : body == "#E0A040" ? "assets/icons/mascot/amber.png" : body == "#7FB069" ? "assets/icons/mascot/green.png" : body == "#8A6A4E" ? "assets/icons/mascot/brown.png" : "assets/icons/mascot/gray.png"
@@ -31,11 +31,7 @@ component QuickHeader
   resource q = chatQuick(botId, qs) as shape QuickView else empty() transient
   resource media = exactViewport() as shape Media else empty()
   view
-    header display="flex" align-items="center" gap=8
-      button id="close" buttonStyle="glass" press=back aria-label=t("chat.close") testId="sheet-close"
-        image "symbol:close"
-      if not media.accessibilityTextSize
-        text q.title role="heading" aria-level=2 class=h3 flex=1 text-align="center" testId="qs-title"
+    AppHeader(lead="close", leadId="sheet-close", press=back, title=(media.accessibilityTextSize ? "" : q.title), titleId="qs-title", large=false)
 
 component ChangeHeader
   props
@@ -44,10 +40,7 @@ component ChangeHeader
     back: action
   resource c = chatChange(botId, step) as shape ChangeSheetView else empty() transient
   view
-    header display="flex" align-items="center" gap=8
-      button id="close" buttonStyle="glass" press=back aria-label=t("chat.close") testId="change-close"
-        image "symbol:close"
-      text c.title role="heading" aria-level=2 class=h3 flex=1 text-align="center" testId="change-title"
+    AppHeader(lead="close", leadId="change-close", press=back, title=c.title, titleId="change-title", large=false)
 
 component ReviewHeader
   props
@@ -55,19 +48,7 @@ component ReviewHeader
     back: action
   resource page = chatReview(botId) as shape ReviewPage else empty() transient
   view
-    header display="flex" align-items="center" gap=8
-      button id="close" buttonStyle="glass" press=back aria-label=t("chat.close") testId="review-close"
-        image "symbol:close"
-      text page.title role="heading" aria-level=2 class=h3 flex=1 text-align="center" testId="review-title"
-
-component FileHeader
-  props
-    back: action
-  view
-    header display="flex" align-items="center" gap=8
-      button id="close" buttonStyle="glass" press=back aria-label=t("chat.close") testId="file-close"
-        image "symbol:close"
-      text t("chat.seeAll") role="heading" aria-level=2 class=h3 flex=1 text-align="center" testId="file-title"
+    AppHeader(lead="close", leadId="review-close", press=back, title=page.title, titleId="review-title", large=false)
 
 component ChatFindHeader
   props
@@ -83,7 +64,4 @@ component SecureInputHeader
     back: action
   resource req = chatVaultRequest(botId, requestId) as shape VaultRequest else empty() transient
   view
-    header display="flex" align-items="center" gap=8
-      button id="close" buttonStyle="glass" press=back aria-label=t("chat.close") testId="secure-close"
-        image "symbol:close"
-      text req.title role="heading" aria-level=2 class=h3 flex=1 text-align="center" testId="secure-title"
+    AppHeader(lead="close", leadId="secure-close", press=back, title=req.title, titleId="secure-title", large=false)

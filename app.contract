@@ -12,18 +12,15 @@ use NotFoundScreen from "./src/screens/shared/notfound.contract"
 use CodeUnavailableScreen from "./src/screens/shared/unavailable.contract"
 use A2uiTestHarness from "./src/features/a2ui/index.contract"
 use CompaniesHeader, NewBotHeader from "./src/screens/bots/header.contract"
-use HomeNativeHeader from "./src/screens/bots/home_native_header.contract"
+use AddBotButton from "./src/screens/bots/add_bot_button.contract"
 use HomeDrawer from "./src/screens/bots/home_drawer.contract"
-use ChatNativeHeader, ChatFindHeader, QuickHeader, ChangeHeader, ReviewHeader, FileHeader, SecureInputHeader from "./src/screens/chat/native_header.contract"
+use ChatNativeHeader, ChatFindHeader, QuickHeader, ChangeHeader, ReviewHeader, SecureInputHeader from "./src/screens/chat/native_header.contract"
 use ChatHeader, ChatPlaceholder, Matches from "./src/features/chat/index.contract"
-use MaterialsHeader from "./src/screens/materials/header.contract"
 use DocViewHeader from "./src/screens/materials/doc_header.contract"
 use SavedFile from "./src/features/files/index.contract"
 use CrashReportSheet from "./src/features/crash/index.contract"
 use Toast from "./src/shared/components/toast.contract"
-use TitleHeader, ModalTitleHeader from "./src/screens/shared/header.contract"
-use MyHeader, ConnectionsHeader from "./src/screens/my/header.contract"
-use CodeHeader, CodeSessionHeader from "./src/screens/code/header.contract"
+use AppHeader from "./src/shared/components/app_header.contract"
 use CodeDeleteResult from "./src/features/code/index.contract"
 use b1, b2, c1, h1, h3, tab, button from "./src/theme/tokens.contract"
 use subscribePush, pushPermissionState, PushSubscription, PushPermissionStatus from "@exact/push"
@@ -494,7 +491,7 @@ component PushBot
     drawerOpen = true
   action closeDrawer
     drawerOpen = false
-  derive homeActive = access.kind == "admitted" and nav.tab == "bots" and top(nav).name == "bots" and not searching
+  derive homeActive = access.kind == "admitted" and nav.tab == top(nav).name and not searching
   derive drawerShown = drawerOpen and homeActive
   task closeDrawerAway when drawerOpen and not homeActive
     after(1, closeDrawer)
@@ -758,113 +755,116 @@ component PushBot
                   for e in t.stack key=e.id
                     column navigationKey=`${e.id}` navigationPresentation=(isCrashReport(e.name) or isBotsSheet(e.name) or isChatSheet(e.name) or isMaterialsSheet(e.name) or (isMySheet(e.name, e.params.section) and not (e.name == "connections" and pageHost.platform == "web")) or isCodeSheet(e.name) ? "modal" : "push") navigationSizing="page" navigationBar=(((e.name == "bots" or e.name == "materials") and searching) ? "none" : (e.name == "bots" or e.name == "chat" or (e.name == "connections" and pageHost.platform == "ios") ? "transparent" : (e.name == "notfound" or e.name == "unavailable" or (e.name == "connectionConsent" and not isConnectionService(e.params.service)) or (e.name == "codeKey" and not isCodeCompany(e.params.service))) ? "none" : "auto")) navigationDetent=(isCrashReport(e.name) ? "fit-content" : ownsMaterials(e.name) ? materialsDetent(e.name) : ownsChat(e.name) ? chatDetent(e.name, e.params.qs) : ownsMy(e.name) ? myDetent(e.name) : ownsCode(e.name) ? codeDetent(e.name) : botsDetent(e.name)) navigationGrabber="visible" position="absolute" inset=0 display="flex" flex-direction="column"
                       if e.name == "materials" and not searching
-                        MaterialsHeader()
+                        AppHeader(lead="menu", leadId=(nav.tab == t.name ? "home-drawer-open" : `home-drawer-open-${t.name}`), press=openDrawer, title=t("tab.materials"), titleId="title-materials", large=true)
+                          button buttonStyle="glass" width=44 height=44 popovertarget="add-menu" aria-label=t("materials.addAria") testId="add-material"
+                            image "symbol:add"
                       else if e.name == "bots" and not searching
-                        HomeNativeHeader(onOpenMenu=openDrawer, onNew=follow(path("newBot")))
+                        AppHeader(lead="menu", leadId=(nav.tab == t.name ? "home-drawer-open" : `home-drawer-open-${t.name}`), press=openDrawer, title="", titleId="title-bots", large=false)
+                          AddBotButton(press=follow(path("newBot")), label=t("bot.home.newAria"), buttonId="home-new-bot")
                       else if e.name == "chat" and findChat
                         ChatFindHeader(back=back)
                       else if e.name == "chat"
                         ChatNativeHeader(title=(chatHead.name != "" ? chatHead.name : chatPlaceholder.listed != "" ? chatPlaceholder.listed : "Push Bot"), body=(chatHead.body != "" ? chatHead.body : "push.botBody"), back=back, profile=follow(path("botProfile", e.params.botId)), dark=darkLook)
                       else if e.name == "chatMaterials"
-                        TitleHeader(title=t("chat.materials.title"), testId="chat-materials-title")
+                        AppHeader(lead="", leadId="", press=back, title=t("chat.materials.title"), titleId="chat-materials-title", large=false)
                       else if e.name == "agenda"
-                        TitleHeader(title=t("agenda.title"), testId="title-agenda")
-                      else if e.name == "materials" or e.name == "bots"
-                        text "" display="none"
+                        AppHeader(lead="", leadId="", press=back, title=t("agenda.title"), titleId="title-agenda", large=false)
                       else if e.name == "docView"
                         DocViewHeader(kind=e.params.kind, id=e.params.id, title=(not docHead.found ? t("documents.viewTitle") : e.params.kind == "file" or docHead.hasPosting or docHead.isCopy ? docHead.title : docHead.kindLabel != "" ? docHead.kindLabel : t("documents.applicationProfile")), found=docHead.found, menu=(e.params.kind == "file" or docHead.found), shareDisabled=pending(docSaved), back=back, share=shareDoc)
-                      else if e.name == "docVersions"
-                        TitleHeader(title=t("materials.versions.title"), testId="versions-title")
-                      else if e.name == "docVersionDiff"
-                        TitleHeader(title=t("materials.versions.diffTitle"), testId="version-diff-title")
+                      else if e.name == "docVersions" or e.name == "docVersionDiff"
+                        AppHeader(lead="", leadId="", press=back, title=(e.name == "docVersions" ? t("materials.versions.title") : t("materials.versions.diffTitle")), titleId=(e.name == "docVersions" ? "versions-title" : "version-diff-title"), large=false)
                       else if e.name == "companies"
-                        CompaniesHeader()
+                        CompaniesHeader(back=back)
                       else if e.name == "newBot"
                         NewBotHeader(organizing=organizingNewBot, back=back, setOrganizing=setOrganizingNewBot)
                       else if e.name == "linkAdd"
-                        ModalTitleHeader(title=t("documents.addLink"), titleId="link-title", closeId="link-close", back=back)
+                        AppHeader(lead="close", leadId="link-close", press=back, title=t("documents.addLink"), titleId="link-title", large=false)
                       else if e.name == "docRename"
-                        ModalTitleHeader(title=t("documents.rename"), titleId="doc-rename-title", closeId="doc-rename-close", back=back)
+                        AppHeader(lead="close", leadId="doc-rename-close", press=back, title=t("documents.rename"), titleId="doc-rename-title", large=false)
                       else if e.name == "evidenceEdit"
-                        ModalTitleHeader(title=t("profile.careerEdit"), titleId="evidence-edit-title", closeId="evidence-edit-close", back=back)
+                        AppHeader(lead="close", leadId="evidence-edit-close", press=back, title=t("profile.careerEdit"), titleId="evidence-edit-title", large=false)
                       else if e.name == "chatPick"
-                        ModalTitleHeader(title=t("documents.pick"), titleId="pick-title", closeId="pick-close", back=back)
+                        AppHeader(lead="close", leadId="pick-close", press=back, title=t("documents.pick"), titleId="pick-title", large=false)
                       else if e.name == "quickAll" or (e.name == "quickStart" and isQuickInput(e.params.qs))
                         QuickHeader(botId=e.params.botId, qs=e.params.qs, back=back)
                       else if e.name == "chatReview"
                         ReviewHeader(botId=e.params.botId, back=back)
                       else if e.name == "chatFile"
-                        FileHeader(back=back)
+                        AppHeader(lead="close", leadId="file-close", press=back, title=t("chat.seeAll"), titleId="file-title", large=false)
                       else if e.name == "chatChange"
                         ChangeHeader(botId=e.params.botId, step=e.params.qs, back=back)
                       else if e.name == "secureInput"
                         SecureInputHeader(botId=e.params.botId, requestId=e.params.requestId, back=back)
                       else if e.name == "code"
-                        CodeHeader(open=openCode)
+                        AppHeader(lead="menu", leadId=(nav.tab == t.name ? "home-drawer-open" : `home-drawer-open-${t.name}`), press=openDrawer, title="Code", titleId="title-code", large=true)
+                          button buttonStyle="glass" press=openCode(path("codePlugins")) aria-label=t("code.connect") font-size="min(0.9375rem, 15px)" font-weight=700 testId="connect-code"
+                            text t("code.connect")
                       else if e.name == "codePlugins"
-                        ModalTitleHeader(title=t("code.plugins.title"), titleId="code-plugins-title", closeId="code-plugins-close", back=back)
+                        AppHeader(lead="close", leadId="code-plugins-close", press=back, title=t("code.plugins.title"), titleId="code-plugins-title", large=false)
                       else if e.name == "codeModel"
-                        ModalTitleHeader(title=t("code.model.title"), titleId="code-model-title", closeId="code-model-close", back=back)
+                        AppHeader(lead="close", leadId="code-model-close", press=back, title=t("code.model.title"), titleId="code-model-title", large=false)
                       else if e.name == "codePublish"
-                        ModalTitleHeader(title=t("code.publish.title"), titleId="code-publish-title", closeId="code-publish-close", back=back)
+                        AppHeader(lead="close", leadId="code-publish-close", press=back, title=t("code.publish.title"), titleId="code-publish-title", large=false)
                       else if e.name == "codeAttach"
-                        ModalTitleHeader(title=t("code.attach.title"), titleId="code-attach-title", closeId="code-attach-close", back=back)
+                        AppHeader(lead="close", leadId="code-attach-close", press=back, title=t("code.attach.title"), titleId="code-attach-title", large=false)
                       else if e.name == "session"
-                        CodeSessionHeader(title=(e.params.sessionId == "new" ? t("code.session.new") : "Code"), sessionId=e.params.sessionId, menuId=`code-session-menu-${e.id}`, back=back)
+                        AppHeader(lead="back", leadId="code-session-back", press=back, title=(e.params.sessionId == "new" ? t("code.session.new") : "Code"), titleId="title-code-session", large=false)
+                          if e.params.sessionId != "new"
+                            button buttonStyle="glass" width=44 height=44 popovertarget=`code-session-menu-${e.id}` aria-label=t("agenda.more") testId="code-session-more"
+                              image "symbol:ellipsis" font-size=22
                       else if e.name == "applications"
-                        TitleHeader(title=t("applications.title"), testId="title-applications")
+                        AppHeader(lead="", leadId="", press=back, title=t("applications.title"), titleId="title-applications", large=false)
                       else if e.name == "applicationDetail"
-                        TitleHeader(title=t("applications.detail.title"), testId="title-application")
+                        AppHeader(lead="", leadId="", press=back, title=t("applications.detail.title"), titleId="title-application", large=false)
                       else if e.name == "applicationSent"
-                        TitleHeader(title=t("applications.sent.title"), testId="title-application-sent")
+                        AppHeader(lead="", leadId="", press=back, title=t("applications.sent.title"), titleId="title-application-sent", large=false)
                       else if e.name == "my"
-                        MyHeader(open=follow)
+                        AppHeader(lead="menu", leadId=(nav.tab == t.name ? "home-drawer-open" : `home-drawer-open-${t.name}`), press=openDrawer, title=t("tab.my"), titleId="title-my", large=true)
+                          button buttonStyle="glass" press=follow(path("inviteLink")) aria-label=t("invite.title") font-size="min(0.9375rem, 15px)" font-weight=700 testId="my-invite-button"
+                            text t("invite.title")
                       else if e.name == "profileSection"
-                        TitleHeader(title=(e.params.section == "home" ? t("my.profile") : e.params.section == "view" ? t("profile.base") : e.params.section == "basic" ? t("profile.basic") : e.params.section == "intro" ? t("profile.intro") : e.params.section == "career" ? t("profile.career") : t("profile.skills")), testId=(e.params.section == "home" ? "title-my-profile-home" : e.params.section == "view" ? "title-my-profile" : "title-my-profile-edit"))
+                        AppHeader(lead="", leadId="", press=back, title=(e.params.section == "home" ? t("my.profile") : e.params.section == "view" ? t("profile.base") : e.params.section == "basic" ? t("profile.basic") : e.params.section == "intro" ? t("profile.intro") : e.params.section == "career" ? t("profile.career") : t("profile.skills")), titleId=(e.params.section == "home" ? "title-my-profile-home" : e.params.section == "view" ? "title-my-profile" : "title-my-profile-edit"), large=false)
                       else if e.name == "plan"
-                        TitleHeader(title=t("billing.plan"), testId="title-my-plan")
+                        AppHeader(lead="", leadId="", press=back, title=t("billing.plan"), titleId="title-my-plan", large=false)
                       else if e.name == "usage"
-                        TitleHeader(title=t("billing.usage"), testId="title-my-usage")
+                        AppHeader(lead="", leadId="", press=back, title=t("billing.usage"), titleId="title-my-usage", large=false)
                       else if e.name == "memory"
-                        TitleHeader(title=t("my.memories"), testId="title-my-memories")
+                        AppHeader(lead="", leadId="", press=back, title=t("my.memories"), titleId="title-my-memories", large=false)
                       else if e.name == "account"
-                        TitleHeader(title=t("my.account"), testId="title-my-account")
+                        AppHeader(lead="", leadId="", press=back, title=t("my.account"), titleId="title-my-account", large=false)
                       else if e.name == "notifications"
-                        TitleHeader(title=t("settings.notifications.title"), testId="title-my-notifications")
+                        AppHeader(lead="", leadId="", press=back, title=t("settings.notifications.title"), titleId="title-my-notifications", large=false)
                       else if e.name == "theme"
-                        TitleHeader(title=t("my.theme"), testId="title-my-theme")
+                        AppHeader(lead="", leadId="", press=back, title=t("my.theme"), titleId="title-my-theme", large=false)
                       else if e.name == "vault"
-                        TitleHeader(title=t("my.vault"), testId="title-my-vault")
+                        AppHeader(lead="", leadId="", press=back, title=t("my.vault"), titleId="title-my-vault", large=false)
                       else if e.name == "connections"
-                        ConnectionsHeader(count=connectionsCount, only=connectionsOnly, toggle=toggleConnectionsOnly, back=back)
+                        AppHeader(lead="close", leadId="connections-close", press=back, title=t("my.connections"), titleId="title-my-connections", large=false)
+                          if connectionsCount > 0
+                            button buttonStyle="glass" press=toggleConnectionsOnly aria-pressed=connectionsOnly aria-label=t("connections.count", count=connectionsCount) font-size="min(0.9375rem, 15px)" font-weight=700 testId="connections-count"
+                              text (connectionsOnly ? t("connections.countOn", count=connectionsCount) : t("connections.count", count=connectionsCount))
+                          else
+                            text t("connections.count", count=1) padding="0 12px" opacity=0 aria-hidden=true font-size="min(0.9375rem, 15px)" font-weight=700 testId="connections-count-place"
                       else if e.name == "codeKeys"
-                        ModalTitleHeader(title=t("codeKeys.title"), titleId="title-code-keys", closeId="code-keys-close", back=back)
+                        AppHeader(lead="close", leadId="code-keys-close", press=back, title=t("codeKeys.title"), titleId="title-code-keys", large=false)
                       else if e.name == "codeKey" and isCodeCompany(e.params.service)
-                        ModalTitleHeader(title=t("codeKeys.add.title", company=codeCompanyName(e.params.service)), titleId="code-key-title", closeId="code-key-close", back=back)
-                      else if e.name == "codeKey"
-                        text "" display="none"
+                        AppHeader(lead="close", leadId="code-key-close", press=back, title=t("codeKeys.add.title", company=codeCompanyName(e.params.service)), titleId="code-key-title", large=false)
                       else if e.name == "notionPages"
-                        TitleHeader(title=t("notion.title"), testId="title-notion-pages")
+                        AppHeader(lead="", leadId="", press=back, title=t("notion.title"), titleId="title-notion-pages", large=false)
                       else if e.name == "driveFiles"
-                        TitleHeader(title=t("drive.title"), testId="title-drive-files")
+                        AppHeader(lead="", leadId="", press=back, title=t("drive.title"), titleId="title-drive-files", large=false)
                       else if e.name == "connectionConsent" and isConnectionService(e.params.service)
-                        TitleHeader(title=consentServiceName(e.params.service), testId="title-connection-consent")
-                      else if e.name == "connectionConsent"
+                        AppHeader(lead="", leadId="", press=back, title=consentServiceName(e.params.service), titleId="title-connection-consent", large=false)
+                      else if ["codeKey", "connectionConsent", "materials", "bots"].includes(e.name)
                         text "" display="none"
                       else if e.name == "termsUpdate"
-                        TitleHeader(title=t("my.termsUpdate"), testId="title-terms-update")
+                        AppHeader(lead="", leadId="", press=back, title=t("my.termsUpdate"), titleId="title-terms-update", large=false)
                       else if e.name == "deleteAccount"
-                        TitleHeader(title=t("my.deleteAccount"), testId="title-my-delete")
-                      else if e.name == "terms" and e.params.section == "paidService"
-                        TitleHeader(title=t("my.paidTerms"), testId="title-my-legal")
-                      else if e.name == "terms" and e.params.section == "privacyPolicy"
-                        TitleHeader(title=t("my.privacy"), testId="title-my-legal")
-                      else if e.name == "terms" and e.params.section == "termsOfService"
-                        TitleHeader(title=t("my.terms"), testId="title-my-legal")
-                      else if e.name == "terms" and e.params.section == "marketingConsent"
-                        TitleHeader(title=t("my.marketingTerms"), testId="title-my-legal")
+                        AppHeader(lead="", leadId="", press=back, title=t("my.deleteAccount"), titleId="title-my-delete", large=false)
+                      else if e.name == "terms" and ["paidService", "privacyPolicy", "termsOfService", "marketingConsent"].includes(e.params.section)
+                        AppHeader(lead="", leadId="", press=back, title=(e.params.section == "paidService" ? t("my.paidTerms") : e.params.section == "privacyPolicy" ? t("my.privacy") : e.params.section == "termsOfService" ? t("my.terms") : t("my.marketingTerms")), titleId="title-my-legal", large=false)
                       else if e.name == "terms" and e.params.section == "openSourceLicenses"
-                        ModalTitleHeader(title=t("my.licenses"), titleId="title-my-legal", closeId="licenses-close", back=back)
+                        AppHeader(lead="close", leadId="licenses-close", press=back, title=t("my.licenses"), titleId="title-my-legal", large=false)
                       if isCrashReport(e.name)
                         CrashReportSheet(appVersion=crash.appVersion, build=crash.build, osVersion=crash.osVersion, message=crash.message, stackPreview=crash.stackPreview, canSend=crash.canSend, busy=pending(crashSent), notice=crash.notice, send=sendCrash, dismiss=dismissCrash)
                       else if e.name == "notfound"

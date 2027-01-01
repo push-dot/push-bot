@@ -17,12 +17,15 @@ component CareerEvidenceList
   props
     view: CareerEvidenceList
     open: action
+  slot
   view
     if view.items.length == 0
+      children
       column flex=1 min-height=0 align-items="center" justify-content="center" padding="40px 24px" testId="career-empty"
         text keepWords(t("materials.career.empty")) overflow-wrap="anywhere" class=b2 color="push.t3" text-align="center"
     else
       scroll flex=1 min-height=0 testId="career-list"
+        children
         column padding="8px 16px 150px" gap=8 display="flex" flex-direction="column"
           for item in view.items key=item.id
             button press=open(item.id) testId=`evidence-row-${item.id}` display="flex" flex-direction="column"

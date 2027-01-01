@@ -21,8 +21,7 @@ test "a PRO person sees a pure empty Code tab with its add button"
   expect state nav.tab == "code"
   expect tree has "tab-code-icon"
   expect text "title-code" == "Code"
-  expect layout "title-code" x <= 60
-  expect tree has "title-code-heading"
+  expect layout "title-code" x <= 84
   expect text "connect-code" == "연결"
   expect text "new-code-session" == "새 세⁠션"
   expect layout "new-code-session" x == layout "home-search-field" x
