@@ -5,6 +5,10 @@ use TermsDocument from "../../features/terms/index.contract"
 use TermsStep from "../../features/auth/index.contract"
 use MyVaultScreen from "../../features/vault/index.contract"
 use NotFoundScreen from "../shared/notfound.contract"
+use ConnectionSource from "../../shared/components/connection_gate.contract"
+use CodeKeys from "../../shared/components/code_keys.contract"
+use GitHubStatus, GitHubRepos from "../../features/github/index.contract"
+use GoogleConnection, NotionConnection, DriveConnection from "../../features/my/index.contract"
 
 fn ownsMy(route: string): bool = ["my", "applications", "applicationDetail", "applicationSent", "profileSection", "plan", "usage", "memory", "account", "connections", "codeKeys", "codeKey", "notionPages", "driveFiles", "connectionConsent", "notifications", "theme", "inviteLink", "vault", "deleteAccount", "terms", "termsUpdate"].includes(route)
 fn isMySheet(route: string, section: string): bool = ["inviteLink", "codeKeys", "codeKey", "connections"].includes(route) or (route == "terms" and section == "openSourceLicenses")
@@ -61,6 +65,19 @@ component MyScreens
     withdrawBusy: bool
     withdraw: action
     withdrawNote: string
+    google: GoogleConnection
+    github: GitHubStatus
+    notion: NotionConnection
+    drive: DriveConnection
+    keys: CodeKeys
+    repos: GitHubRepos
+    googleSource: ConnectionSource
+    githubSource: ConnectionSource
+    notionSource: ConnectionSource
+    driveSource: ConnectionSource
+    keysSource: ConnectionSource
+    reposSource: ConnectionSource
+    reread: action
   view
     column flex=1 min-height=0 display="flex" flex-direction="column"
       if route == "applications"
@@ -78,17 +95,17 @@ component MyScreens
       else if route == "account"
         MyAccountScreen(termsAgreed=agreedVersion, scope=scope, sessionChanged=sessionChanged, active=active, birthDate=birthDate, country=country, open=open)
       else if route == "connections"
-        MyConnectionsScreen(termsAgreed=agreedVersion, codeOn=codeOn, dark=dark, only=connectionsOnly, report=reportConnections, scope=scope, active=active, open=open, consentGrant=consentGrant, consumedGrant=consumedGrant, consumedGrantSeq=consumedGrantSeq, consumedGrantOrigin=consumedGrantOrigin, consumeConsent=consumeConsent, clearConsumed=clearConsumed)
+        MyConnectionsScreen(google=google, github=github, notion=notion, drive=drive, repos=repos, googleSource=googleSource, githubSource=githubSource, notionSource=notionSource, driveSource=driveSource, reposSource=reposSource, reread=reread, termsAgreed=agreedVersion, codeOn=codeOn, dark=dark, only=connectionsOnly, report=reportConnections, scope=scope, active=active, open=open, consentGrant=consentGrant, consumedGrant=consumedGrant, consumedGrantSeq=consumedGrantSeq, consumedGrantOrigin=consumedGrantOrigin, consumeConsent=consumeConsent, clearConsumed=clearConsumed)
       else if route == "codeKeys"
-        MyCodeKeysScreen(scope=scope, active=active, open=open)
+        MyCodeKeysScreen(keys=keys, source=keysSource, reread=reread, scope=scope, active=active, open=open)
       else if route == "codeKey" and isCodeCompany(service)
-        MyCodeKeyScreen(company=service, agreeOnly=(consentOrigin == "session"), termsAgreed=agreedVersion, open=open, back=back, swap=swap)
+        MyCodeKeyScreen(keys=keys, source=keysSource, reread=reread, active=active, company=service, agreeOnly=(consentOrigin == "session"), termsAgreed=agreedVersion, open=open, back=back, swap=swap)
       else if route == "codeKey"
         NotFoundScreen(home=goHome)
       else if route == "notionPages"
-        NotionPagesScreen(termsAgreed=agreedVersion, scope=scope, back=back, active=active, open=open, connectionsBelow=connectionsBelow, consentGrant=consentGrant, consumedGrant=consumedGrant, consumedGrantSeq=consumedGrantSeq, consumedGrantOrigin=consumedGrantOrigin, consumeConsent=consumeConsent, clearConsumed=clearConsumed)
+        NotionPagesScreen(integration=notion, source=notionSource, reread=reread, termsAgreed=agreedVersion, scope=scope, back=back, active=active, open=open, connectionsBelow=connectionsBelow, consentGrant=consentGrant, consumedGrant=consumedGrant, consumedGrantSeq=consumedGrantSeq, consumedGrantOrigin=consumedGrantOrigin, consumeConsent=consumeConsent, clearConsumed=clearConsumed)
       else if route == "driveFiles"
-        DriveFilesScreen(termsAgreed=agreedVersion, scope=scope, active=active, open=open, consentGrant=consentGrant, consumedGrant=consumedGrant, consumedGrantSeq=consumedGrantSeq, consumedGrantOrigin=consumedGrantOrigin, consumeConsent=consumeConsent, clearConsumed=clearConsumed)
+        DriveFilesScreen(integration=drive, source=driveSource, reread=reread, termsAgreed=agreedVersion, scope=scope, active=active, open=open, consentGrant=consentGrant, consumedGrant=consumedGrant, consumedGrantSeq=consumedGrantSeq, consumedGrantOrigin=consumedGrantOrigin, consumeConsent=consumeConsent, clearConsumed=clearConsumed)
       else if route == "connectionConsent" and isConnectionService(service)
         ConnectionConsentScreen(termsAgreed=agreedVersion, service=service, origin=consentOrigin, originPresent=consentOriginPresent, connectionsPresent=connectionsPresent, back=back, open=open, swap=swap, grantConsent=grantConsent)
       else if route == "connectionConsent"

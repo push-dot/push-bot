@@ -5,6 +5,7 @@ use keepWords from "../../../shared/components/text.contract"
 use NoticeSheet from "./legal.contract"
 use Toast from "../../../shared/components/toast.contract"
 use Reply, ConnectionGrant, ConnectionGrantUse, DriveConnection, DriveFile from "./shapes.contract"
+use ConnectionGate, ConnectionSource, sourceSettled from "../../../shared/components/connection_gate.contract"
 
 shape DrivePage
   visibilityState: string
@@ -44,7 +45,19 @@ component DriveFilesScreen
     consumedGrantOrigin: string
     consumeConsent: action
     clearConsumed: action
-  resource integration = driveIntegration(termsAgreed) as shape DriveConnection else empty() transient
+    integration: DriveConnection
+    source: ConnectionSource
+    reread: action
+  state openedKnown = source.known and not source.busy
+  state looked = false
+  state shown = false
+  task look when active and openedKnown and not looked
+    after(1, lookOnce)
+  action lookOnce
+    looked = true
+    reread("drive")
+  action noteShown
+    shown = true
   resource page = exactPage() as shape DrivePage else empty()
   mutation linked as shape Reply then afterLinked
   mutation imported as shape Reply then afterImported
@@ -55,8 +68,8 @@ component DriveFilesScreen
   state aboutSeq = 0
   state consentBlocked = false
   derive importing = integration.files.filter(f => f.status == "IMPORTING").length > 0
-  derive ready = current(integration)
-  derive settled = ready or failed(integration)
+  derive ready = source.known
+  derive settled = sourceSettled(source)
   action openAbout
     aboutSeq = aboutSeq + 1
     showModal(`drive-about-${scope}`)
@@ -75,13 +88,13 @@ component DriveFilesScreen
   task applyConsumed when consumedGrantOrigin == "driveFiles" key=consumedGrantSeq
     after(1, applyConsumedGrant)
   action reload
-    refresh integration
+    reread("drive")
   action consumeConnectionGrant
     consumeConsent(consentGrant.service, "driveFiles")
   action applyConsumedGrant
     if consumedGrant.ok
       consentBlocked = false
-      refresh integration
+      reread("drive")
     clearConsumed()
   action openConsent
     open(path("connectionConsent", "drive") + "?from=driveFiles")
@@ -108,9 +121,9 @@ component DriveFilesScreen
           consentBlocked = true
         else if r.ok
           consentBlocked = false
-          refresh integration
+          reread("drive")
         else if r.error != ""
-          refresh integration
+          reread("drive")
           toast = r.error
       case none
         toast = toast
@@ -125,13 +138,13 @@ component DriveFilesScreen
         else if not r.ok and r.error == t("connections.consentRequired")
           consentBlocked = true
         else
-          refresh integration
+          reread("drive")
           if not r.ok and r.error != ""
             toast = r.error
       case none
-        refresh integration
+        reread("drive")
   action importFailedNow
-    refresh integration
+    reread("drive")
     toast = t("my.drive.importFailed")
   action askRemove(id: string)
     removeId = id
@@ -142,15 +155,15 @@ component DriveFilesScreen
   action afterRemoved
     match removed
       case some(r)
-        refresh integration
+        reread("drive")
         if r.ok
           toast = t("drive.remove.done")
         else if r.error != ""
           toast = r.error
       case none
-        refresh integration
+        reread("drive")
   action removeFailedNow
-    refresh integration
+    reread("drive")
     toast = t("my.drive.removeFailed")
   action askDisconnect
     showModal(`drive-disconnect-${scope}`)
@@ -160,60 +173,58 @@ component DriveFilesScreen
   action afterDisconnected
     match disconnected
       case some(r)
-        refresh integration
+        reread("drive")
         if r.ok
           toast = t("drive.disconnect.done")
         else if r.error != ""
           toast = r.error
       case none
-        refresh integration
+        reread("drive")
   action disconnectFailedNow
-    refresh integration
+    reread("drive")
     toast = t("drive.disconnect.failed")
   action hideToast
     toast = ""
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" accent-color="push.ac"
-      if current(integration) and not failed(integration) and not integration.enabled
+      if source.known and not source.failed and not integration.enabled
         OffLine()
           TermsUpdateLink(termsAgreed=termsAgreed)
       else
         column flex=1 min-height=0 display="flex" flex-direction="column"
           if toast != ""
             Toast(message=toast, dismiss=hideToast, seq=0)
-          scroll flex=1 min-height=0
-            column padding="8px 20px 20px" gap=12 display="flex" flex-direction="column"
-              if integration.needsReauth
-                row display="flex" align-items="center" gap=8 flex-wrap="wrap" padding="10px 12px" background-color="push.fill" class=radiusCard
-                  text keepWords(t("connections.reauthNeeded")) overflow-wrap="anywhere" class=c1 color="push.t2" flex=1 min-width=0 testId="drive-reauth"
-                  button press=reconnect disabled=pending(linked) testId="drive-reconnect" padding="8px 12px" background-color="push.fill2" border-radius=16 flex-shrink=0
-                    text t("connections.reconnect") class=c1 font-weight=700 color="push.t1"
-              if consentBlocked
-                text keepWords(t("connections.consentRequired")) overflow-wrap="anywhere" class=c1 color="push.t3" testId="drive-consent-blocked"
-              text keepWords(t("drive.pickedOnly")) overflow-wrap="anywhere" class=b2 color="push.t2" line-height="1.5rem" testId="drive-picked-only"
-              button press=pickFiles disabled=(pending(linked) or not ready) testId="drive-pick" display="flex" align-items="center" justify-content="center" min-height=52 class=radiusCard background-color="push.ac" opacity=(pending(linked) or not ready ? 0.4 : 1)
-                text keepWords((integration.files.length == 0 ? t("drive.pick") : t("drive.pickMore"))) overflow-wrap="anywhere" class=b1 font-weight=700 color="push.onFill"
-              button press=openAbout appearance="none" min-height=44 padding=0 background-color="transparent" display="flex" align-items="center" align-self="flex-start" testId="drive-about"
-                text keepWords(t("drive.about")) class=c1 color="push.t2" text-decoration-line="underline"
-              if not settled
-                column flex=1 align-items="center" justify-content="center" padding="32px 0" testId="drive-loading"
-                  progress aria-label=t("common.loading")
-              else if failed(integration) and not ready
-                column align-items="center" justify-content="center" gap=12 padding="32px 0" testId="drive-load-error"
-                  text keepWords(t("common.loadFailed")) overflow-wrap="anywhere" class=b1 color="push.t2" text-align="center"
-                  button press=reload testId="drive-retry" padding="8px 16px" background-color="push.fill" border-radius=16
-                    text t("common.retry") class=c1 font-weight=700 color="push.t1"
-              else if integration.files.length == 0
-                column align-items="center" justify-content="center" gap=8 padding="32px 0" testId="drive-empty"
-                  text keepWords(t("drive.empty.title")) overflow-wrap="anywhere" class=b1 color="push.t2" text-align="center" testId="drive-empty-title"
-                  text keepWords(t("drive.empty.body")) overflow-wrap="anywhere" class=c1 color="push.t3" text-align="center" testId="drive-empty-body"
-              else
-                column display="flex" flex-direction="column"
-                  for f in integration.files key=f.id
-                    DriveFileRow(f=f, busy=pending(imported), removeBusy=pending(removed), importAgain=importAgain(f.id), askRemove=askRemove(f.id))
-              if integration.connected or integration.needsReauth
-                button press=askDisconnect testId="drive-disconnect" padding="12px 0" min-height=44 align-self="flex-start"
-                  text t("connections.disconnect") class=b2 color="push.red"
+          ConnectionGate(ready=settled, active=active, opened=noteShown, label=t("common.loading"), testId="drive-loading")
+            scroll flex=1 min-height=0
+              column padding="8px 20px 20px" gap=12 display="flex" flex-direction="column"
+                if integration.needsReauth
+                  row display="flex" align-items="center" gap=8 flex-wrap="wrap" padding="10px 12px" background-color="push.fill" class=radiusCard
+                    text keepWords(t("connections.reauthNeeded")) overflow-wrap="anywhere" class=c1 color="push.t2" flex=1 min-width=0 testId="drive-reauth"
+                    button press=reconnect disabled=pending(linked) testId="drive-reconnect" padding="8px 12px" background-color="push.fill2" border-radius=16 flex-shrink=0
+                      text t("connections.reconnect") class=c1 font-weight=700 color="push.t1"
+                if consentBlocked
+                  text keepWords(t("connections.consentRequired")) overflow-wrap="anywhere" class=c1 color="push.t3" testId="drive-consent-blocked"
+                text keepWords(t("drive.pickedOnly")) overflow-wrap="anywhere" class=b2 color="push.t2" line-height="1.5rem" testId="drive-picked-only"
+                button press=pickFiles disabled=(pending(linked) or not ready) testId="drive-pick" display="flex" align-items="center" justify-content="center" min-height=52 class=radiusCard background-color="push.ac" opacity=(pending(linked) or not ready ? 0.4 : 1)
+                  text keepWords((integration.files.length == 0 ? t("drive.pick") : t("drive.pickMore"))) overflow-wrap="anywhere" class=b1 font-weight=700 color="push.onFill"
+                button press=openAbout appearance="none" min-height=44 padding=0 background-color="transparent" display="flex" align-items="center" align-self="flex-start" testId="drive-about"
+                  text keepWords(t("drive.about")) class=c1 color="push.t2" text-decoration-line="underline"
+                if not ready
+                  column align-items="center" justify-content="center" gap=12 padding="32px 0" testId="drive-load-error"
+                    text keepWords(t("common.loadFailed")) overflow-wrap="anywhere" class=b1 color="push.t2" text-align="center"
+                    button press=reload testId="drive-retry" padding="8px 16px" background-color="push.fill" border-radius=16
+                      text t("common.retry") class=c1 font-weight=700 color="push.t1"
+                else if integration.files.length == 0
+                  column align-items="center" justify-content="center" gap=8 padding="32px 0" testId="drive-empty"
+                    text keepWords(t("drive.empty.title")) overflow-wrap="anywhere" class=b1 color="push.t2" text-align="center" testId="drive-empty-title"
+                    text keepWords(t("drive.empty.body")) overflow-wrap="anywhere" class=c1 color="push.t3" text-align="center" testId="drive-empty-body"
+                else
+                  column display="flex" flex-direction="column"
+                    for f in integration.files key=f.id
+                      DriveFileRow(f=f, busy=pending(imported), removeBusy=pending(removed), importAgain=importAgain(f.id), askRemove=askRemove(f.id))
+                if integration.connected or integration.needsReauth
+                  button press=askDisconnect testId="drive-disconnect" padding="12px 0" min-height=44 align-self="flex-start"
+                    text t("connections.disconnect") class=b2 color="push.red"
           dialog id=`drive-remove-${scope}` role="alertdialog" aria-label=t("drive.remove.title")
             text t("drive.remove.body") testId="drive-remove-body"
             button press=confirmRemove destructive=true commandfor=`drive-remove-${scope}` command="close" testId="drive-remove-confirm"

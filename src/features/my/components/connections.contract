@@ -1,33 +1,13 @@
 use TermsUpdateLink from "../../auth/index.contract"
 use b1, b2, c1, h3 from "../../../theme/tokens.contract"
-use ConnectionRow, ConnectionRowView, connectionKind, connectionLine, connectionLineId, connectionPill, connectionPillId, connectionShows, serviceOff, offKind, serviceTile, SheetHeading from "../../../shared/components/connection_row.contract"
-use SheetBody from "../../../shared/components/sheet_body.contract"
+use ConnectionRow, ConnectionRowView, connectionKind, connectionLine, connectionLineId, connectionPill, connectionPillId, connectionShows, serviceOff, offKind, serviceTile from "../../../shared/components/connection_row.contract"
 use SearchDock from "../../../shared/components/search_dock.contract"
 use Toast from "../../../shared/components/toast.contract"
 use keepWords from "../../../shared/components/text.contract"
 use GitHubStatus, GitHubReply, GitHubRepos, GitHubSheet from "../../github/index.contract"
-use GoogleLinkReply, GoogleSyncReply, Reply, ConnectionGrant, ConnectionGrantUse, DriveConnection from "./shapes.contract"
-
-shape GoogleConnection
-  enabled: bool
-  connected: bool
-  state: string
-  status: string
-  synced: string
-  gmailDisabled: bool
-  error: string
-  consentRequired: bool
-  consentVersion: string
-  consentCurrent: bool
-
-shape NotionConnection
-  enabled: bool
-  connected: bool
-  needsReauth: bool
-  pageIds: string[]
-  consentRequired: bool
-  consentVersion: string
-  consentCurrent: bool
+use GoogleLinkReply, GoogleSyncReply, Reply, ConnectionGrant, ConnectionGrantUse, GoogleConnection, NotionConnection, DriveConnection from "./shapes.contract"
+use ConnectionDialogs, ConnectionSheetBody from "./connection_dialogs.contract"
+use ConnectionGate, ConnectionSource, sourceSettled, sourceLost from "../../../shared/components/connection_gate.contract"
 
 shape ConnectionsPage
   visibilityState: string
@@ -48,11 +28,17 @@ component MyConnectionsScreen
     clearConsumed: action
     only: bool
     report: action
-  resource google = meGoogleIntegration(termsAgreed) as shape GoogleConnection else empty() transient
-  resource github = githubIntegration(termsAgreed) as shape GitHubStatus else empty() transient
-  resource notion = notionIntegration(termsAgreed) as shape NotionConnection else empty() transient
-  resource drive = driveIntegration(termsAgreed) as shape DriveConnection else empty() transient
-  resource repos = githubRepos() when sheetService == "github" and github.connected and github.userAuthorized as shape GitHubRepos else empty() transient
+    google: GoogleConnection
+    github: GitHubStatus
+    notion: NotionConnection
+    drive: DriveConnection
+    repos: GitHubRepos
+    googleSource: ConnectionSource
+    githubSource: ConnectionSource
+    notionSource: ConnectionSource
+    driveSource: ConnectionSource
+    reposSource: ConnectionSource
+    reread: action
   resource page = exactPage() as shape ConnectionsPage
   mutation googleLinked as shape GoogleLinkReply then afterGoogleLinked
   mutation googleSynced as shape GoogleSyncReply then afterGoogleSynced
@@ -97,10 +83,7 @@ component MyConnectionsScreen
       else if consumedGrant.service == "drive"
         send freshDrive = driveIntegration(termsAgreed)
       else
-        refresh google
-        refresh github
-        refresh notion
-        refresh drive
+        reread("apps")
     clearConsumed()
   derive googleState = syncReauth ? "reauth" : google.state
   derive googleConsentKnown = google.consentRequired and google.consentCurrent
@@ -109,10 +92,10 @@ component MyConnectionsScreen
   derive notionConsentOld = (notion.consentRequired and not notion.consentCurrent) or notionConsent
   derive driveConsentKnown = drive.consentRequired and drive.consentCurrent
   derive driveConsentOld = (drive.consentRequired and not drive.consentCurrent) or driveConsent
-  derive googleFailed = failed(google) or google.error != ""
-  derive githubFailed = failed(github) or github.error != ""
-  derive notionFailed = failed(notion)
-  derive driveFailed = failed(drive)
+  derive googleFailed = sourceLost(googleSource) or google.error != ""
+  derive githubFailed = sourceLost(githubSource) or github.error != ""
+  derive notionFailed = sourceLost(notionSource)
+  derive driveFailed = sourceLost(driveSource)
   derive googleOff = serviceOff(googleFailed, google.enabled, google.connected)
   derive githubOff = serviceOff(githubFailed, github.enabled, github.connected)
   derive notionOff = serviceOff(notionFailed, notion.enabled, notion.connected)
@@ -122,8 +105,9 @@ component MyConnectionsScreen
   derive notionShown = notion.enabled or notionFailed or notionOff
   derive driveShown = drive.enabled or driveFailed or driveOff
   derive anyShown = googleShown or githubShown or notionShown or driveShown
-  derive anyFailed = googleFailed or githubFailed or notionFailed or driveFailed
-  derive loading = not current(google) or not current(github) or not current(notion) or not current(drive)
+  derive ready = sourceSettled(googleSource) and sourceSettled(githubSource) and sourceSettled(notionSource) and sourceSettled(driveSource)
+  state opened = false
+  derive loading = not ready and not opened
   derive googleKind = offKind(googleOff, connectionKind(googleFailed, googleConsentOld, googleConsentKnown and google.connected, pending(googleLinked) or pending(googleSynced), googleState == "reauth", googleState == "calendarOnly" or googleState == "gmailOnly", syncFailed and not syncReauth, googleState == "unknown", googleState == "connected"))
   derive driveKind = offKind(driveOff, connectionKind(driveFailed, driveConsentOld, driveConsentKnown and drive.connected, pending(driveLinked), drive.needsReauth and not drive.connected, false, false, false, drive.connected))
   derive githubKind = offKind(githubOff, connectionKind(githubFailed, false, false, pending(githubLinked), false, false, false, false, github.connected))
@@ -133,10 +117,10 @@ component MyConnectionsScreen
   derive githubPill = connectionPill(githubKind, github.connected)
   derive notionPill = connectionPill(notionKind, notion.connected)
   derive googleLine = googleKind == "busy" ? t("connections.importing") : googleKind == "partial" or googleKind == "unknown" ? google.status : googleKind == "importFailed" ? t("connections.importFailed") : connectionLine(googleKind)
-  derive googleRow = ConnectionRow(key="google", testId="connection-google", tile=serviceTile("calendar", dark), name=t("connections.consent.calendar.service"), description=t("connections.about.calendar"), line=googleLine, lineId=connectionLineId(googleKind), label=googlePill.label, tone=googlePill.tone, pillId=connectionPillId(googleKind, google.connected and googleState != "disconnected"), busy=googleKind == "busy")
-  derive driveRow = ConnectionRow(key="drive", testId="connection-drive", tile=serviceTile("drive", dark), name=t("connections.drive"), description=t("connections.about.drive"), line=connectionLine(driveKind), lineId=connectionLineId(driveKind), label=drivePill.label, tone=drivePill.tone, pillId=connectionPillId(driveKind, drive.connected), busy=driveKind == "busy")
-  derive githubRow = ConnectionRow(key="github", testId="connection-github", tile=serviceTile("github", dark), name="GitHub", description=(codeOn ? t("connections.about.github") : t("connections.about.githubRead")), line=connectionLine(githubKind), lineId=connectionLineId(githubKind), label=githubPill.label, tone=githubPill.tone, pillId=connectionPillId(githubKind, github.connected), busy=githubKind == "busy")
-  derive notionRow = ConnectionRow(key="notion", testId="connection-notion", tile=serviceTile("notion", dark), name="Notion", description=t("connections.about.notion"), line=connectionLine(notionKind), lineId=connectionLineId(notionKind), label=notionPill.label, tone=notionPill.tone, pillId=connectionPillId(notionKind, notion.connected), busy=notionKind == "busy")
+  derive googleRow = ConnectionRow(key="google", testId="connection-google", tile=serviceTile("calendar", dark), name=t("connections.consent.calendar.service"), description=t("connections.about.calendar"), line=googleLine, lineId=connectionLineId(googleKind), label=googlePill.label, tone=googlePill.tone, pillId=connectionPillId(googleKind, google.connected and googleState != "disconnected"), busy=googleKind == "busy" or (acting == "google" and googleSource.busy))
+  derive driveRow = ConnectionRow(key="drive", testId="connection-drive", tile=serviceTile("drive", dark), name=t("connections.drive"), description=t("connections.about.drive"), line=connectionLine(driveKind), lineId=connectionLineId(driveKind), label=drivePill.label, tone=drivePill.tone, pillId=connectionPillId(driveKind, drive.connected), busy=driveKind == "busy" or (acting == "drive" and driveSource.busy))
+  derive githubRow = ConnectionRow(key="github", testId="connection-github", tile=serviceTile("github", dark), name="GitHub", description=(codeOn ? t("connections.about.github") : t("connections.about.githubRead")), line=connectionLine(githubKind), lineId=connectionLineId(githubKind), label=githubPill.label, tone=githubPill.tone, pillId=connectionPillId(githubKind, github.connected), busy=githubKind == "busy" or (acting == "github" and githubSource.busy))
+  derive notionRow = ConnectionRow(key="notion", testId="connection-notion", tile=serviceTile("notion", dark), name="Notion", description=t("connections.about.notion"), line=connectionLine(notionKind), lineId=connectionLineId(notionKind), label=notionPill.label, tone=notionPill.tone, pillId=connectionPillId(notionKind, notion.connected), busy=notionKind == "busy" or (acting == "notion" and notionSource.busy))
   state chip = "all"
   state query = ""
   state searchOpen = false
@@ -168,22 +152,30 @@ component MyConnectionsScreen
     query = ""
   derive sheetRow = sheetService == "drive" ? driveRow : sheetService == "github" ? githubRow : sheetService == "notion" ? notionRow : googleRow
   derive canDisconnect = sheetService == "google" ? (not googleFailed and (google.connected or (not googleConsentOld and googleState != "disconnected"))) : sheetService == "drive" ? (drive.connected and not driveFailed) : sheetService == "notion" ? (notion.connected and not notionFailed) : sheetService == "github" ? (github.connected and not githubFailed) : false
-  derive sheetBusy = sheetService == "drive" ? (pending(driveLinked) or pending(driveDisconnected) or not current(drive)) : sheetService == "github" ? (pending(githubLinked) or pending(githubDisconnected) or not current(github)) : sheetService == "notion" ? (pending(notionLinked) or pending(notionDisconnected) or not current(notion)) : (pending(googleLinked) or pending(googleSynced) or pending(googleDisconnected) or not current(google))
+  derive sheetBusy = sheetService == "drive" ? (pending(driveLinked) or pending(driveDisconnected) or not driveSource.known) : sheetService == "github" ? (pending(githubLinked) or pending(githubDisconnected) or not githubSource.known) : sheetService == "notion" ? (pending(notionLinked) or pending(notionDisconnected) or not notionSource.known) : (pending(googleLinked) or pending(googleSynced) or pending(googleDisconnected) or not googleSource.known)
   derive sheetMain = sheetRow.pillId == "connect" or sheetRow.pillId == "reconnect" or sheetRow.pillId == "consent-review"
   derive googleImportFailed = syncFailed and not syncReauth and not googleFailed and not googleConsentOld and not googleConsentKnown and not pending(googleLinked) and not pending(googleSynced)
+  state acting = ""
+  task idle when acting != "" and not (acting == "google" ? (googleSource.busy or pending(googleLinked)) : acting == "github" ? (githubSource.busy or pending(githubLinked)) : acting == "notion" ? (notionSource.busy or pending(notionLinked)) : (driveSource.busy or pending(driveLinked)))
+    after(1, clearActing)
+  action clearActing
+    acting = ""
+  action markOpened
+    opened = true
   action reload
-    refresh google
-    refresh github
-    refresh notion
-    refresh drive
+    reread("apps")
   action retryGoogle
-    refresh google
+    acting = "google"
+    reread("google")
   action retryGithub
-    refresh github
+    acting = "github"
+    reread("github")
   action retryNotion
-    refresh notion
+    acting = "notion"
+    reread("notion")
   action retryDrive
-    refresh drive
+    acting = "drive"
+    reread("drive")
   action openGoogleConsent
     open(path("connectionConsent", "calendar") + "?from=connections")
   action openNotionConsent
@@ -197,6 +189,7 @@ component MyConnectionsScreen
       googleConsent = false
       send googleLinked = meGoogleReconnect()
   action connectGoogle
+    acting = "google"
     if google.consentRequired
       if google.consentCurrent
         openGoogleConsent()
@@ -207,7 +200,7 @@ component MyConnectionsScreen
   action afterFreshGoogle
     match freshGoogle
       case some(g)
-        refresh google
+        reread("google")
         if g.error != "" or not g.enabled
           syncFailed = false
           syncReauth = false
@@ -220,11 +213,11 @@ component MyConnectionsScreen
         else
           startGoogleOAuth()
       case none
-        refresh google
+        reread("google")
   action afterFreshNotion
     match freshNotion
       case some(n)
-        refresh notion
+        reread("notion")
         if n.consentRequired
           notionConsent = false
         else if not n.enabled
@@ -232,11 +225,11 @@ component MyConnectionsScreen
         else if not n.connected
           startNotionOAuth()
       case none
-        refresh notion
+        reread("notion")
   action afterFreshDrive
     match freshDrive
       case some(d)
-        refresh drive
+        reread("drive")
         if d.consentRequired
           driveConsent = false
         else if not d.enabled
@@ -244,7 +237,7 @@ component MyConnectionsScreen
         else if not d.connected
           startDriveOAuth()
       case none
-        refresh drive
+        reread("drive")
   action afterGoogleLinked
     match googleLinked
       case some(r)
@@ -252,20 +245,20 @@ component MyConnectionsScreen
           googleConsent = false
           syncFailed = false
           syncReauth = false
-          refresh google
+          reread("google")
           openGoogleConsent()
         else if r.error == t("connections.consentRequired")
           googleConsent = true
           syncFailed = false
           syncReauth = false
-          refresh google
+          reread("google")
         else if r.ok
           googleConsent = false
           syncFailed = r.syncFailed
           syncReauth = r.syncReauth
-          refresh google
+          reread("google")
         else
-          refresh google
+          reread("google")
           toast = r.error
       case none
         toast = toast
@@ -281,7 +274,7 @@ component MyConnectionsScreen
             if syncFromRetry
               openGoogleConsent()
             else
-              refresh google
+              reread("google")
           else
             googleConsent = true
             syncFailed = false
@@ -291,7 +284,7 @@ component MyConnectionsScreen
           syncFailed = not r.ok
           syncReauth = r.reauth
         syncFromRetry = false
-        refresh google
+        reread("google")
       case none
         syncFromRetry = false
         toast = toast
@@ -307,26 +300,27 @@ component MyConnectionsScreen
           syncFailed = false
           syncReauth = false
           googleConsent = false
-          refresh google
+          reread("google")
           toast = t("connections.googleDisconnected")
         else if r.error != ""
           toast = r.error
       case none
         toast = toast
   action connectGithub
+    acting = "github"
     if not pending(githubLinked)
       send githubLinked = githubInstall()
   action afterGithubLinked
     match githubLinked
       case some(r)
         if r.ok
-          refresh github
+          reread("github")
         else if r.error != ""
           toast = r.error
       case none
         toast = toast
   action reloadRepos
-    refresh repos
+    reread("repos")
   action authorizeGithub
     closeSheet()
     if not pending(githubAuthorized)
@@ -336,8 +330,8 @@ component MyConnectionsScreen
       case some(r)
         if r.ok
           githubInstallStep = false
-          refresh github
-          refresh repos
+          reread("github")
+          reread("repos")
         else if r.needsInstall
           githubInstallStep = true
         else
@@ -359,7 +353,7 @@ component MyConnectionsScreen
     match githubDisconnected
       case some(r)
         if r.ok
-          refresh github
+          reread("github")
         else
           toast = r.error
       case none
@@ -370,6 +364,7 @@ component MyConnectionsScreen
       notionConsent = false
       send notionLinked = notionConnect()
   action connectNotion
+    acting = "notion"
     if notion.consentRequired
       if notion.consentCurrent
         openNotionConsent()
@@ -382,19 +377,19 @@ component MyConnectionsScreen
       case some(r)
         if r.error == t("connections.consentNeeded")
           notionConsent = false
-          refresh notion
+          reread("notion")
           openNotionConsent()
         else if r.error == t("connections.consentRequired")
           notionConsent = true
-          refresh notion
+          reread("notion")
         else if r.ok
           notionConsent = false
-          refresh notion
+          reread("notion")
           if openPickerAfterConnect
             openPickerAfterConnect = false
             open(path("notionPages"))
         else if r.error != ""
-          refresh notion
+          reread("notion")
           toast = r.error
       case none
         toast = toast
@@ -408,7 +403,7 @@ component MyConnectionsScreen
       case some(r)
         if r.ok
           notionConsent = false
-          refresh notion
+          reread("notion")
           toast = t("connections.notionDisconnected")
         else if r.error != ""
           toast = r.error
@@ -419,6 +414,7 @@ component MyConnectionsScreen
       driveConsent = false
       send driveLinked = driveConnect()
   action connectDrive
+    acting = "drive"
     if drive.consentRequired
       if drive.consentCurrent
         openDriveConsent()
@@ -431,17 +427,17 @@ component MyConnectionsScreen
       case some(r)
         if r.error == t("connections.consentNeeded")
           driveConsent = false
-          refresh drive
+          reread("drive")
           openDriveConsent()
         else if r.error == t("connections.consentRequired")
           driveConsent = true
-          refresh drive
+          reread("drive")
         else if r.ok
           driveConsent = false
-          refresh drive
+          reread("drive")
           open(path("driveFiles"))
         else if r.error != ""
-          refresh drive
+          reread("drive")
           toast = r.error
       case none
         toast = toast
@@ -455,19 +451,21 @@ component MyConnectionsScreen
       case some(r)
         if r.ok
           driveConsent = false
-          refresh drive
+          reread("drive")
           toast = t("drive.disconnect.done")
         else if r.error != ""
           toast = r.error
       case none
         toast = toast
   action driveDisconnectFailed
-    refresh drive
+    reread("drive")
     toast = t("drive.disconnect.failed")
   action hideToast
     toast = ""
   action openSheet(service: string)
     sheetService = service
+    if service == "github" and reposSource.known and not reposSource.busy
+      reread("repos")
     showModal(`connection-sheet-${scope}`)
   action closeSheet
     close(`connection-sheet-${scope}`)
@@ -548,90 +546,41 @@ component MyConnectionsScreen
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" accent-color="push.ac"
       if toast != ""
         Toast(message=toast, dismiss=hideToast, seq=0)
-      scroll background-color="push.bg" flex=1 min-height=0 -exact-scroll-edge-effect-style="top right bottom left soft" testId="connections-scroll"
-        column padding="calc(var(--exact-safe-area-inset-top) + 4px) 0 24px 0" display="flex" flex-direction="column"
-          if loading and not anyFailed
-            column align-items="center" padding="40px 24px" display="flex" flex-direction="column" testId="connections-loading"
-              progress aria-label=t("connections.loading")
-          else if not anyShown
-            column display="flex" flex-direction="column"
-              text keepWords(t("connections.none")) color="push.t3" class=b1 padding="16px 20px" testId="connections-none" overflow-wrap="anywhere"
-              TermsUpdateLink(termsAgreed=termsAgreed)
-          else
-            row role="group" aria-label=t("connections.chipsAria") gap=8 padding="12px 20px 4px" overflow-x="auto"
-              for value in ["all", "productivity", "files", "dev"] key=value
-                if value == "all" or (value == "productivity" and productivityShown) or (value == "files" and driveShown) or (value == "dev" and githubShown)
-                  button press=pickChip(value) aria-pressed=(group == value) appearance="none" flex-shrink=0 min-height=44 display="flex" align-items="center" padding=0 background-color="transparent" testId=`connections-chip-${value}`
-                    text (value == "all" ? t("connections.chip.all") : value == "productivity" ? t("connections.chip.productivity") : value == "files" ? t("connections.chip.files") : t("connections.chip.dev")) class=c1 font-weight=700 white-space="nowrap" padding="8px 14px" border-radius=18 background-color=(group == value ? "push.t1" : "push.fill") color=(group == value ? "push.bg" : "push.t1")
-            column display="flex" flex-direction="column" gap=28 padding="12px 20px 0"
-              if googleVisible or driveVisible or githubVisible or notionVisible
-                text keepWords(t("connections.apps")) role="heading" aria-level=2 class=h3 color="push.t1" testId="connections-apps" margin-bottom=-8 overflow-wrap="anywhere"
-              if googleVisible
-                ConnectionRowView(row=googleRow, press=pressGoogle, open=openGoogleSheet)
-              if driveVisible
-                ConnectionRowView(row=driveRow, press=pressDrive, open=openDriveSheet)
-              if githubVisible
-                ConnectionRowView(row=githubRow, press=pressGithub, open=openGithubSheet)
-              if notionVisible
-                ConnectionRowView(row=notionRow, press=pressNotion, open=openNotionSheet)
-              if not loading and not (googleVisible or driveVisible or githubVisible or notionVisible)
-                text keepWords((query.trim() == "" ? t("connections.noConnected") : t("connections.noResults"))) color="push.t3" class=b1 testId="connections-no-results" overflow-wrap="anywhere"
-            if googleOff or driveOff or githubOff or notionOff
-              column padding="12px 24px 0" display="flex" flex-direction="column" testId="connections-off-terms"
+      ConnectionGate(ready=ready, active=active, opened=markOpened, label=t("connections.loading"), testId="connections-loading")
+        scroll background-color="push.bg" flex=1 min-height=0 -exact-scroll-edge-effect-style="top right bottom left soft" testId="connections-scroll"
+          column padding="calc(var(--exact-safe-area-inset-top) + 4px) 0 24px 0" display="flex" flex-direction="column"
+            if not anyShown
+              column display="flex" flex-direction="column"
+                text keepWords(t("connections.none")) color="push.t3" class=b1 padding="16px 20px" testId="connections-none" overflow-wrap="anywhere"
                 TermsUpdateLink(termsAgreed=termsAgreed)
-            column height="calc(var(--exact-safe-area-inset-bottom) + 72px)" flex-shrink=0 testId="connections-end"
+            else
+              row role="group" aria-label=t("connections.chipsAria") gap=8 padding="12px 20px 4px" overflow-x="auto"
+                for value in ["all", "productivity", "files", "dev"] key=value
+                  if value == "all" or (value == "productivity" and productivityShown) or (value == "files" and driveShown) or (value == "dev" and githubShown)
+                    button press=pickChip(value) aria-pressed=(group == value) appearance="none" flex-shrink=0 min-height=44 display="flex" align-items="center" padding=0 background-color="transparent" testId=`connections-chip-${value}`
+                      text (value == "all" ? t("connections.chip.all") : value == "productivity" ? t("connections.chip.productivity") : value == "files" ? t("connections.chip.files") : t("connections.chip.dev")) class=c1 font-weight=700 white-space="nowrap" padding="8px 14px" border-radius=18 background-color=(group == value ? "push.t1" : "push.fill") color=(group == value ? "push.bg" : "push.t1")
+              column display="flex" flex-direction="column" gap=28 padding="12px 20px 0"
+                if googleVisible or driveVisible or githubVisible or notionVisible
+                  text keepWords(t("connections.apps")) role="heading" aria-level=2 class=h3 color="push.t1" testId="connections-apps" margin-bottom=-8 overflow-wrap="anywhere"
+                if googleVisible
+                  ConnectionRowView(row=googleRow, press=pressGoogle, open=openGoogleSheet)
+                if driveVisible
+                  ConnectionRowView(row=driveRow, press=pressDrive, open=openDriveSheet)
+                if githubVisible
+                  ConnectionRowView(row=githubRow, press=pressGithub, open=openGithubSheet)
+                if notionVisible
+                  ConnectionRowView(row=notionRow, press=pressNotion, open=openNotionSheet)
+                if not loading and not (googleVisible or driveVisible or githubVisible or notionVisible)
+                  text keepWords((query.trim() == "" ? t("connections.noConnected") : t("connections.noResults"))) color="push.t3" class=b1 testId="connections-no-results" overflow-wrap="anywhere"
+              if googleOff or driveOff or githubOff or notionOff
+                column padding="12px 24px 0" display="flex" flex-direction="column" testId="connections-off-terms"
+                  TermsUpdateLink(termsAgreed=termsAgreed)
+              column height="calc(var(--exact-safe-area-inset-bottom) + 72px)" flex-shrink=0 testId="connections-end"
       dialog id=`connection-sheet-${scope}` testId="connection-sheet" width="100%" box-sizing="border-box" cancel=closeSheet max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"
         if sheetService == "github"
-          GitHubSheet(off=githubOff, about=githubRow.description, testId="connection-github", bodyId="connection-sheet-body", titleId="connection-sheet-title", closeId="connection-sheet-close", tile=githubRow.tile, github=github, repos=repos, reposCurrent=current(repos), installStep=githubInstallStep, busy=(sheetBusy or pending(githubAuthorized)), failed=githubFailed, retry=retryGithub, close=closeSheet, connect=connectGithubFromSheet, authorize=authorizeGithub, disconnect=askGithubDisconnectFromSheet, reloadRepos=reloadRepos)
+          GitHubSheet(off=githubOff, about=githubRow.description, testId="connection-github", bodyId="connection-sheet-body", titleId="connection-sheet-title", closeId="connection-sheet-close", tile=githubRow.tile, github=github, repos=repos, reposCurrent=reposSource.known, reposLost=reposSource.failed, active=active, installStep=githubInstallStep, busy=(sheetBusy or pending(githubAuthorized)), failed=githubFailed, retry=retryGithub, close=closeSheet, connect=connectGithubFromSheet, authorize=authorizeGithub, disconnect=askGithubDisconnectFromSheet, reloadRepos=reloadRepos)
         else
-          SheetBody(title="", description="", titleId="", testId="connection-sheet-body", gap=12, page=false, scrollBody=true, scrollTitle=true, actionLabel="", action=closeSheet, actionId="", actionDisabled=false, secondaryLabel=t("common.close"), secondary=closeSheet, secondaryId="connection-sheet-close", secondaryDisabled=false, slimAction=false, actionTone="brand")
-            column display="flex" flex-direction="column" gap=12
-              SheetHeading(tile=sheetRow.tile, title=sheetRow.name, titleId="connection-sheet-title", testId="connection-sheet")
-              text keepWords(sheetRow.description) class=b2 color="push.t2" overflow-wrap="anywhere"
-              if sheetRow.line != ""
-                text keepWords(sheetRow.line) class=c1 color="push.t2" testId="connection-sheet-line" overflow-wrap="anywhere"
-              if sheetService == "google" and not googleOff and google.connected and google.synced != ""
-                text keepWords(google.synced) class=c1 color="push.t3" testId="connection-google-synced" overflow-wrap="anywhere"
-              if sheetService == "notion" and notionKind == "connected"
-                text keepWords(t("connections.notionPicked", count=notion.pageIds.length)) class=c1 color="push.t3" testId="connection-notion-picked" overflow-wrap="anywhere"
-                button press=openNotionPages disabled=sheetBusy appearance="none" min-height=44 border-radius=22 background-color="push.fill" testId="connection-notion-pages"
-                  text keepWords(t("connections.notionPickPages")) class=c1 font-weight=700 color="push.t1" overflow-wrap="anywhere"
-              if sheetService == "drive" and driveKind == "connected"
-                button press=openDriveFiles disabled=sheetBusy appearance="none" min-height=44 border-radius=22 background-color="push.fill" testId="connection-drive-files"
-                  text keepWords(t("connections.driveOpen")) class=c1 font-weight=700 color="push.t1" overflow-wrap="anywhere"
-              if sheetService == "google" and not googleOff and googleImportFailed
-                if googleKind != "importFailed"
-                  text keepWords(t("connections.importFailed")) class=c1 color="push.t3" testId="connection-google-sheet-import-failed" overflow-wrap="anywhere"
-                button press=importAgain disabled=sheetBusy appearance="none" min-height=44 border-radius=22 background-color="push.fill" testId="connection-google-sync-again"
-                  text keepWords(t("connections.importAgain")) class=c1 font-weight=700 color="push.t1" overflow-wrap="anywhere"
-              if sheetMain and sheetRow.label != ""
-                button press=pressSheetMain disabled=sheetBusy appearance="none" min-height=56 border-radius=28 background-color="push.ac" testId=`connection-${sheetService == "" ? "google" : sheetService}-sheet-${sheetRow.pillId}`
-                  text keepWords(sheetRow.label) class=b1 font-weight=700 color="push.onFill" overflow-wrap="anywhere"
-              if canDisconnect
-                button press=askDisconnect disabled=sheetBusy appearance="none" min-height=44 border-radius=22 background-color="push.fill" testId=`connection-${sheetService}-disconnect`
-                  text keepWords(t("connections.disconnect")) class=c1 font-weight=700 color="push.red" overflow-wrap="anywhere"
-      dialog id=`google-disconnect-${scope}` role="alertdialog" aria-label=t("connections.googleDisconnectTitle")
-        text t("connections.googleDisconnectBody") testId="google-disconnect-body"
-        button press=disconnectGoogle destructive=true commandfor=`google-disconnect-${scope}` command="close" testId="google-disconnect-confirm"
-          text t("common.disconnectConfirm")
-        button commandfor=`google-disconnect-${scope}` command="close" testId="google-disconnect-cancel"
-          text t("common.cancel")
-      dialog id=`github-disconnect-${scope}` role="alertdialog" aria-label=t("github.disconnectTitle")
-        button press=disconnectGithub destructive=true commandfor=`github-disconnect-${scope}` command="close" testId="github-disconnect-confirm"
-          text t("common.disconnect")
-        button commandfor=`github-disconnect-${scope}` command="close" testId="github-disconnect-cancel"
-          text t("common.cancel")
-      dialog id=`notion-disconnect-${scope}` role="alertdialog" aria-label=t("connections.notionDisconnectTitle")
-        text t("connections.notionDisconnectBody") testId="notion-disconnect-body"
-        button press=disconnectNotion destructive=true commandfor=`notion-disconnect-${scope}` command="close" testId="notion-disconnect-confirm"
-          text t("common.disconnectConfirm")
-        button commandfor=`notion-disconnect-${scope}` command="close" testId="notion-disconnect-cancel"
-          text t("common.cancel")
-      dialog id=`drive-disconnect-${scope}` role="alertdialog" aria-label=t("drive.disconnect.title")
-        text t("drive.disconnect.body") testId="drive-disconnect-body"
-        button press=disconnectDrive destructive=true commandfor=`drive-disconnect-${scope}` command="close" testId="drive-disconnect-confirm"
-          text t("drive.disconnect.confirm")
-        button commandfor=`drive-disconnect-${scope}` command="close" testId="drive-disconnect-cancel"
-          text t("common.cancel")
-    if anyShown
+          ConnectionSheetBody(row=sheetRow, service=sheetService, googleOff=googleOff, connected=google.connected, synced=google.synced, googleKind=googleKind, notionKind=notionKind, driveKind=driveKind, picked=notion.pageIds.length, importFailed=googleImportFailed, busy=sheetBusy, main=sheetMain, canDisconnect=canDisconnect, openNotionPages=openNotionPages, openDriveFiles=openDriveFiles, importAgain=importAgain, pressMain=pressSheetMain, disconnect=askDisconnect, close=closeSheet)
+      ConnectionDialogs(scope=scope, disconnectGoogle=disconnectGoogle, disconnectGithub=disconnectGithub, disconnectNotion=disconnectNotion, disconnectDrive=disconnectDrive)
+    if (opened or ready) and anyShown
       SearchDock(value=query, input=search, focus=openSearch, lostFocus=closeSearch, open=searchOpen, placeholder=t("connections.search.placeholder"), label=t("connections.search.label"), testId="connections-search", clear=clearSearch, cancel=closeSearch)

@@ -255,7 +255,7 @@ test "Drive first answer shows loading, no empty text, and a disabled button"
   clock data
   expect tree has "drive-loading"
   expect tree missing "drive-empty"
-  expect disabled "drive-pick"
+  expect tree missing "drive-pick"
   clock +200
   clock data
   expect tree missing "drive-loading"

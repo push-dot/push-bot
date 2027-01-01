@@ -128,3 +128,24 @@ shape CareerFormDraft
   found: bool
   stale: bool
   items: MyCareerDraft[]
+
+shape GoogleConnection
+  enabled: bool
+  connected: bool
+  state: string
+  status: string
+  synced: string
+  gmailDisabled: bool
+  error: string
+  consentRequired: bool
+  consentVersion: string
+  consentCurrent: bool
+
+shape NotionConnection
+  enabled: bool
+  connected: bool
+  needsReauth: bool
+  pageIds: string[]
+  consentRequired: bool
+  consentVersion: string
+  consentCurrent: bool

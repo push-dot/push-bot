@@ -557,7 +557,7 @@ test "opening and returning to connections reads Google, GitHub and Notion again
   clock data
   clock settle
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET times == 2
-  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET times == 2
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET times == 3
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion" method GET times == 2
   back
   clock settle
@@ -566,9 +566,9 @@ test "opening and returning to connections reads Google, GitHub and Notion again
   clock +1
   clock data
   clock settle
-  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET times == 4
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET times == 3
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET times == 4
-  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion" method GET times == 4
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion" method GET times == 3
 
 test "a refresh keeps the old answers until the new ones arrive"
   locale "ko-KR"

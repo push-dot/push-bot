@@ -1,0 +1,86 @@
+use b1, b2, c1 from "../../../theme/tokens.contract"
+use ConnectionRow, SheetHeading from "../../../shared/components/connection_row.contract"
+use SheetBody from "../../../shared/components/sheet_body.contract"
+use keepWords from "../../../shared/components/text.contract"
+
+component ConnectionDialogs
+  props
+    scope: string
+    disconnectGoogle: action
+    disconnectGithub: action
+    disconnectNotion: action
+    disconnectDrive: action
+  view
+    column display="flex" flex-direction="column"
+      dialog id=`google-disconnect-${scope}` role="alertdialog" aria-label=t("connections.googleDisconnectTitle")
+        text t("connections.googleDisconnectBody") testId="google-disconnect-body"
+        button press=disconnectGoogle destructive=true commandfor=`google-disconnect-${scope}` command="close" testId="google-disconnect-confirm"
+          text t("common.disconnectConfirm")
+        button commandfor=`google-disconnect-${scope}` command="close" testId="google-disconnect-cancel"
+          text t("common.cancel")
+      dialog id=`github-disconnect-${scope}` role="alertdialog" aria-label=t("github.disconnectTitle")
+        button press=disconnectGithub destructive=true commandfor=`github-disconnect-${scope}` command="close" testId="github-disconnect-confirm"
+          text t("common.disconnect")
+        button commandfor=`github-disconnect-${scope}` command="close" testId="github-disconnect-cancel"
+          text t("common.cancel")
+      dialog id=`notion-disconnect-${scope}` role="alertdialog" aria-label=t("connections.notionDisconnectTitle")
+        text t("connections.notionDisconnectBody") testId="notion-disconnect-body"
+        button press=disconnectNotion destructive=true commandfor=`notion-disconnect-${scope}` command="close" testId="notion-disconnect-confirm"
+          text t("common.disconnectConfirm")
+        button commandfor=`notion-disconnect-${scope}` command="close" testId="notion-disconnect-cancel"
+          text t("common.cancel")
+      dialog id=`drive-disconnect-${scope}` role="alertdialog" aria-label=t("drive.disconnect.title")
+        text t("drive.disconnect.body") testId="drive-disconnect-body"
+        button press=disconnectDrive destructive=true commandfor=`drive-disconnect-${scope}` command="close" testId="drive-disconnect-confirm"
+          text t("drive.disconnect.confirm")
+        button commandfor=`drive-disconnect-${scope}` command="close" testId="drive-disconnect-cancel"
+          text t("common.cancel")
+
+component ConnectionSheetBody
+  props
+    row: ConnectionRow
+    service: string
+    googleOff: bool
+    connected: bool
+    synced: string
+    googleKind: string
+    notionKind: string
+    driveKind: string
+    picked: number
+    importFailed: bool
+    busy: bool
+    main: bool
+    canDisconnect: bool
+    openNotionPages: action
+    openDriveFiles: action
+    importAgain: action
+    pressMain: action
+    disconnect: action
+    close: action
+  view
+    SheetBody(title="", description="", titleId="", testId="connection-sheet-body", gap=12, page=false, scrollBody=true, scrollTitle=true, actionLabel="", action=close, actionId="", actionDisabled=false, secondaryLabel=t("common.close"), secondary=close, secondaryId="connection-sheet-close", secondaryDisabled=false, slimAction=false, actionTone="brand")
+      column display="flex" flex-direction="column" gap=12
+        SheetHeading(tile=row.tile, title=row.name, titleId="connection-sheet-title", testId="connection-sheet")
+        text keepWords(row.description) class=b2 color="push.t2" overflow-wrap="anywhere"
+        if row.line != ""
+          text keepWords(row.line) class=c1 color="push.t2" testId="connection-sheet-line" overflow-wrap="anywhere"
+        if service == "google" and not googleOff and connected and synced != ""
+          text keepWords(synced) class=c1 color="push.t3" testId="connection-google-synced" overflow-wrap="anywhere"
+        if service == "notion" and notionKind == "connected"
+          text keepWords(t("connections.notionPicked", count=picked)) class=c1 color="push.t3" testId="connection-notion-picked" overflow-wrap="anywhere"
+          button press=openNotionPages disabled=busy appearance="none" min-height=44 border-radius=22 background-color="push.fill" testId="connection-notion-pages"
+            text keepWords(t("connections.notionPickPages")) class=c1 font-weight=700 color="push.t1" overflow-wrap="anywhere"
+        if service == "drive" and driveKind == "connected"
+          button press=openDriveFiles disabled=busy appearance="none" min-height=44 border-radius=22 background-color="push.fill" testId="connection-drive-files"
+            text keepWords(t("connections.driveOpen")) class=c1 font-weight=700 color="push.t1" overflow-wrap="anywhere"
+        if service == "google" and not googleOff and importFailed
+          if googleKind != "importFailed"
+            text keepWords(t("connections.importFailed")) class=c1 color="push.t3" testId="connection-google-sheet-import-failed" overflow-wrap="anywhere"
+          button press=importAgain disabled=busy appearance="none" min-height=44 border-radius=22 background-color="push.fill" testId="connection-google-sync-again"
+            text keepWords(t("connections.importAgain")) class=c1 font-weight=700 color="push.t1" overflow-wrap="anywhere"
+        if main and row.label != ""
+          button press=pressMain disabled=busy appearance="none" min-height=56 border-radius=28 background-color="push.ac" testId=`connection-${service == "" ? "google" : service}-sheet-${row.pillId}`
+            text keepWords(row.label) class=b1 font-weight=700 color="push.onFill" overflow-wrap="anywhere"
+        if canDisconnect
+          button press=disconnect disabled=busy appearance="none" min-height=44 border-radius=22 background-color="push.fill" testId=`connection-${service}-disconnect`
+            text keepWords(t("connections.disconnect")) class=c1 font-weight=700 color="push.red" overflow-wrap="anywhere"

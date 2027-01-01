@@ -1,4 +1,8 @@
 use CodeHome, CodeSession, CodePlugins, CodeModelPicker, CodePublishDiff, CodeAttachPicker from "../../features/code/index.contract"
+use ConnectionSource from "../../shared/components/connection_gate.contract"
+use CodeKeys from "../../shared/components/code_keys.contract"
+use CodePlugins from "../../shared/components/plugin_list.contract"
+use GitHubStatus, GitHubRepos from "../../features/github/index.contract"
 
 fn ownsCode(route: string): bool = ["code", "codePlugins", "session", "codeModel", "codePublish", "codeAttach"].includes(route)
 fn isCodeSheet(route: string): bool = ["codePlugins", "codeModel", "codePublish", "codeAttach"].includes(route)
@@ -47,6 +51,15 @@ component CodeScreens
     runningHint: bool
     runningKnown: bool
     offline: bool
+    github: GitHubStatus
+    keys: CodeKeys
+    plugins: CodePlugins
+    repos: GitHubRepos
+    githubSource: ConnectionSource
+    keysSource: ConnectionSource
+    pluginsSource: ConnectionSource
+    reposSource: ConnectionSource
+    reread: action
   action openKeys
     follow(path("codeKeys"))
   action openModel
@@ -69,7 +82,7 @@ component CodeScreens
       if route == "session"
         CodeSession(termsAgreed=termsAgreed, scope=scope, sessionId=sessionId, active=active, askPush=askPush, swap=swap, backToList=backToList, open=follow, openPlan=openPlanScreen, openModel=openModel, openPublish=openPublish, openAttach=openAttach, plan=plan, pickedModel=model, sessionModel=sessionModel, pickModel=pickModel, pickedCost=cost, pickCost=pickCost, rememberCost=rememberCost, rememberModel=rememberModel, pickedFiles=pickedFiles, pickedSeq=pickedSeq, clearPicked=clearPicked, deleteId=deleteId, deleting=deleting, deleteError=deleteError, deleteRound=deleteRound, remove=remove, clearDeleteError=clearDeleteError, reloadCodeSessions=reloadCodeSessions, runningHint=runningHint, runningKnown=runningKnown, dark=dark, push=open)
       else if route == "codePlugins"
-        CodePlugins(termsAgreed=termsAgreed, scope=scope, dark=dark, openPlan=openPlanScreen, active=active, openKeys=openKeys)
+        CodePlugins(github=github, keys=keys, plugins=plugins, repos=repos, githubSource=githubSource, keysSource=keysSource, pluginsSource=pluginsSource, reposSource=reposSource, reread=reread, scope=scope, dark=dark, openPlan=openPlanScreen, active=active, openKeys=openKeys)
       else if route == "codeModel"
         CodeModelPicker(plan=plan, picked=model, sessionModel=sessionModel, pick=chooseModel, back=back, pickedCost=cost, sessionCost=sessionCost, pickCost=chooseCost)
       else if route == "codePublish"

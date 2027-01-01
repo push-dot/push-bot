@@ -5,6 +5,7 @@ use ConsentBody, ConsentSection from "../../../shared/components/consent_body.co
 use LegalLinks, legalUrl from "../../terms/index.contract"
 use keepWords from "../../../shared/components/text.contract"
 use CodeKeys, CodeKeyRow, CodeKeySaved from "../../../shared/components/code_keys.contract"
+use ConnectionGate, ConnectionSource, sourceSettled from "../../../shared/components/connection_gate.contract"
 
 shape CodeKeyPage
   visibilityState: string
@@ -45,7 +46,20 @@ component MyCodeKeyScreen
     open: action
     back: action
     swap: action
-  resource keys = codeKeys() as shape CodeKeys else empty() transient
+    keys: CodeKeys
+    source: ConnectionSource
+    reread: action
+    active: bool
+  state openedKnown = source.known and not source.busy
+  state looked = false
+  state shown = false
+  task look when active and openedKnown and not looked
+    after(1, lookOnce)
+  action lookOnce
+    looked = true
+    reread("keys")
+  action noteShown
+    shown = true
   resource page = exactPage() as shape CodeKeyPage
   mutation sent as shape CodeKeySaved then afterSave
   state key = ""
@@ -54,7 +68,7 @@ component MyCodeKeyScreen
   state consented = false
   resource links = legalLinks(termsAgreed) as shape LegalLinks else empty() transient
   derive row = keyRow(keys, company)
-  derive ready = current(keys) and not failed(keys)
+  derive ready = source.known and not source.failed
   derive canSave = ready and keys.available and key.trim() != "" and not pending(sent)
   derive step = agreeing or agreeOnly
   derive offered = ready and keys.available and row.consentCurrent
@@ -94,7 +108,7 @@ component MyCodeKeyScreen
     else
       save()
   action retryKeys
-    refresh keys
+    reread("keys")
   action openPrivacy
     if legalUrl(links, "privacyPolicy") != ""
       openURL(legalUrl(links, "privacyPolicy"))
@@ -112,15 +126,16 @@ component MyCodeKeyScreen
         agreeing = false
         consented = (consented or r.consented) and not r.consent
         if r.ok
+          reread("keys")
           back()
         else if r.terms
           swap(path("termsUpdate"))
         else if r.consent
           error = t("codeKeys.save.failed")
-          refresh keys
+          reread("keys")
         else
           error = r.error
-          refresh keys
+          reread("keys")
       case none
         error = agreeOnly ? t("connections.consent.failed") : t("codeKeys.save.failed")
   view
@@ -128,23 +143,22 @@ component MyCodeKeyScreen
       if step
         scroll flex=1 min-height=0 testId="code-key-consent"
           column padding="8px 8px 24px" display="flex" flex-direction="column"
-            if offered
-              column gap=20 display="flex" flex-direction="column"
-                ConsentBody(title=codeConsentTitle(company, agreeOnly), sections=codeConsentSections(company), note="")
-                button press=openPrivacy testId="code-key-privacy" min-height=44 padding="8px 0" align-self="flex-start"
-                  text keepWords(t("connections.consent.privacy")) class=b2 color="push.acText" overflow-wrap="anywhere"
-            else if failed(keys)
-              column align-items="center" gap=12 padding="24px" display="flex" flex-direction="column" testId="code-key-failed"
-                text keepWords(t("common.loadFailed")) class=b1 color="push.t2" text-align="center" overflow-wrap="anywhere"
-                button press=retryKeys appearance="none" min-height=44 padding="0 16px" border-radius=22 background-color="push.fill" testId="code-key-retry-load"
-                  text keepWords(t("common.retry")) class=c1 font-weight=700 color="push.t1" overflow-wrap="anywhere"
-            else if not current(keys)
-              column align-items="center" padding="24px" display="flex" flex-direction="column" testId="code-key-loading"
-                progress aria-label=t("common.loading")
-            else if not keys.available
-              text keepWords(t("codeKeys.unusable")) class=b2 color="push.t2" overflow-wrap="anywhere" testId="code-key-off"
-            else if not row.consentCurrent
-              text keepWords(t("connections.consentRequired")) class=b2 color="push.t2" overflow-wrap="anywhere" testId="code-key-version"
+            ConnectionGate(ready=sourceSettled(source), active=active, opened=noteShown, label=t("common.loading"), testId="code-key-loading")
+              column display="flex" flex-direction="column"
+                if offered
+                  column gap=20 display="flex" flex-direction="column"
+                    ConsentBody(title=codeConsentTitle(company, agreeOnly), sections=codeConsentSections(company), note="")
+                    button press=openPrivacy testId="code-key-privacy" min-height=44 padding="8px 0" align-self="flex-start"
+                      text keepWords(t("connections.consent.privacy")) class=b2 color="push.acText" overflow-wrap="anywhere"
+                else if source.failed
+                  column align-items="center" gap=12 padding="24px" display="flex" flex-direction="column" testId="code-key-failed"
+                    text keepWords(t("common.loadFailed")) class=b1 color="push.t2" text-align="center" overflow-wrap="anywhere"
+                    button press=retryKeys appearance="none" min-height=44 padding="0 16px" border-radius=22 background-color="push.fill" testId="code-key-retry-load"
+                      text keepWords(t("common.retry")) class=c1 font-weight=700 color="push.t1" overflow-wrap="anywhere"
+                else if not keys.available
+                  text keepWords(t("codeKeys.unusable")) class=b2 color="push.t2" overflow-wrap="anywhere" testId="code-key-off"
+                else if not row.consentCurrent
+                  text keepWords(t("connections.consentRequired")) class=b2 color="push.t2" overflow-wrap="anywhere" testId="code-key-version"
             if error != ""
               text keepWords(error) class=c1 color="push.red" role="alert" overflow-wrap="anywhere" testId="code-key-error"
       else

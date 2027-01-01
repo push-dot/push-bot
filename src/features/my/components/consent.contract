@@ -3,8 +3,7 @@ use ConsentBody, ConsentSection from "../../../shared/components/consent_body.co
 use OffLine from "../../../shared/components/off_line.contract"
 use TermsUpdateLink from "../../auth/index.contract"
 use b1, b2, c1, radiusCard from "../../../theme/tokens.contract"
-use ConnectionConsentReply, DriveConnection from "./shapes.contract"
-use GoogleConnection, NotionConnection from "./connections.contract"
+use ConnectionConsentReply, DriveConnection, GoogleConnection, NotionConnection from "./shapes.contract"
 use LegalLinks, legalUrl from "../../terms/index.contract"
 
 shape ConsentCopy

@@ -2,6 +2,7 @@ use b1, b2, c1, h3 from "../../theme/tokens.contract"
 use ConnectionRow, ConnectionRowView, SheetHeading, serviceTile from "./connection_row.contract"
 use SheetBody from "./sheet_body.contract"
 use keepWords from "./text.contract"
+use ConnectionSource, sourceLost from "./connection_gate.contract"
 
 shape CodePlugin
   id: string
@@ -35,34 +36,37 @@ fn pluginPillLabel(p: CodePlugin): string = p.reapprovalRequired ? t("connection
 fn pluginPillTone(p: CodePlugin): string = p.reapprovalRequired ? "accent" : pluginOn(p) ? "dim" : "plain"
 fn pluginAbout(id: string): string = id == "pstack" ? t("code.plugins.about.pstack") : id == "superpowers" ? t("code.plugins.about.superpowers") : ""
 fn pluginDescription(p: CodePlugin): string = pluginAbout(p.id) != "" ? pluginAbout(p.id) : p.description
-fn pluginRow(p: CodePlugin, busyId: string): ConnectionRow = ConnectionRow(key=p.id, testId=`plugin-${p.id}`, tile=serviceTile("plugin", false), name=pluginName(p), description=pluginDescription(p), line="", lineId="status", label=pluginPillLabel(p), tone=pluginPillTone(p), pillId=pluginPillId(p), busy=busyId == p.id)
+fn pluginRow(p: CodePlugin, busy: bool): ConnectionRow = ConnectionRow(key=p.id, testId=`plugin-${p.id}`, tile=serviceTile("plugin", false), name=pluginName(p), description=pluginDescription(p), line="", lineId="status", label=pluginPillLabel(p), tone=pluginPillTone(p), pillId=pluginPillId(p), busy=busy)
 
 component PluginList
   props
-    termsAgreed: option<string>
+    plugins: CodePlugins
+    source: ConnectionSource
+    reread: action
     scope: string
     emptyText: string
-    changedList: action
   state writeError = ""
   state busyId = ""
   state sheetId = ""
   state reapproveId = ""
   state reapprovePerms = []
   state reapproveError = ""
-  resource plugins = codePlugins(termsAgreed) as shape CodePlugins else empty() transient
-  mutation changed as shape CodePluginReply refreshes plugins then afterChanged
-  mutation reapproved as shape CodePluginReply refreshes plugins then afterReapproved
+  mutation changed as shape CodePluginReply then afterChanged
+  mutation reapproved as shape CodePluginReply then afterReapproved
   derive items = plugins.items
   derive sheetItems = plugins.items.filter(p => p.id == sheetId)
   action keepFocus
     preventDefault()
   action reload
     writeError = ""
-    refresh plugins
-    changedList()
-  action afterChanged
+    busyId = "retry"
+    reread("plugins")
+  task idle when busyId != "" and not pending(changed) and not source.busy
+    after(1, clearBusy)
+  action clearBusy
     busyId = ""
-    changedList()
+  action afterChanged
+    reread("plugins")
     match changed
       case some(r)
         writeError = r.ok ? "" : r.error
@@ -82,7 +86,7 @@ component PluginList
     if not pending(reapproved) and reapproveId != ""
       send reapproved = codePluginEnable(reapproveId)
   action afterReapproved
-    changedList()
+    reread("plugins")
     match reapproved
       case some(r)
         if r.ok
@@ -133,9 +137,13 @@ component PluginList
     openReapprove(id, perms)
   view
     column display="flex" flex-direction="column" flex-shrink=0
-      if not current(plugins)
-        column align-items="center" padding="24px" display="flex" flex-direction="column" testId="code-plugins-loading"
-          progress aria-label=t("code.plugins.loading")
+      if sourceLost(source)
+        column display="flex" flex-direction="column" align-items="center" gap=8 padding="20px 36px" role="alert" testId="code-plugins-error"
+          text keepWords(t("common.loadFailed")) overflow-wrap="anywhere" class=b2 text-align="center" testId="code-plugins-error-text"
+          button press=reload disabled=(busyId == "retry") pointerdown=keepFocus position="relative" testId="code-plugins-retry" padding="8px 16px" background-color="push.fill" border-radius=18
+            text t("common.retry") class=c1 font-weight=700 opacity=(busyId == "retry" ? 0 : 1)
+            if busyId == "retry"
+              progress aria-label=t("connections.loading") width=16 height=16 position="absolute" left="50%" top="50%" transform="translate(-50%, -50%)"
       else if plugins.error != "" and not plugins.planRequired
         column display="flex" flex-direction="column" align-items="center" gap=8 padding="20px 36px" role="alert" testId="code-plugins-error"
           text keepWords(plugins.error) overflow-wrap="anywhere" class=b2 text-align="center" testId="code-plugins-error-text"
@@ -149,7 +157,7 @@ component PluginList
       else if items.length > 0
         column display="flex" flex-direction="column" gap=28 padding="28px 20px 0" testId="code-plugins-list"
           for p in items key=p.id
-            ConnectionRowView(row=pluginRow(p, busyId), press=press(p.id, pluginPillId(p), p.addedPermissions), open=openSheet(p.id))
+            ConnectionRowView(row=pluginRow(p, busyId == p.id and (pending(changed) or source.busy)), press=press(p.id, pluginPillId(p), p.addedPermissions), open=openSheet(p.id))
           if writeError != ""
             text keepWords(writeError) overflow-wrap="anywhere" class=c1 color="push.red" testId="code-plugins-write-error"
       dialog id=`plugin-sheet-${scope}` testId="plugin-sheet" width="100%" box-sizing="border-box" cancel=closeSheet max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"
