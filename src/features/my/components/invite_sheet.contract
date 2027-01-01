@@ -33,7 +33,7 @@ component MyInviteSheet
   action forget
     send forgotten = forgetKeys("me/bot-access/invites")
   view
-    SheetBody(title=t("invite.title"), description="", titleId="invite-sheet-title", testId="invite-sheet", gap=12, page=false, scrollBody=large, scrollTitle=true, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
+    SheetBody(title=t("invite.title"), description="", titleId="invite-sheet-title", testId="invite-sheet", gap=12, page=false, solid=false, scrollBody=large, scrollTitle=true, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
       TextSizeProbe(fit=measure)
       column testId="invite-sheet-body" display="flex" flex-direction="column" gap=14
         if failed(invites)

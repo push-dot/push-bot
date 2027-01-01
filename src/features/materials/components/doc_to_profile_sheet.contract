@@ -23,7 +23,7 @@ component DocToProfileSheet
   action forget
     send forgotten = forgetKeys("documents")
   view
-    SheetBody(title=t("materials.toProfile.title"), description="", titleId="to-profile-title", testId="doc-to-profile-sheet", gap=14, page=false, scrollBody=true, scrollTitle=true, actionLabel=t("materials.toProfile.make"), action=make, actionId="to-profile-make", actionDisabled=pending(made), secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
+    SheetBody(title=t("materials.toProfile.title"), description="", titleId="to-profile-title", testId="doc-to-profile-sheet", gap=14, page=false, solid=false, scrollBody=true, scrollTitle=true, actionLabel=t("materials.toProfile.make"), action=make, actionId="to-profile-make", actionDisabled=pending(made), secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
       text keepWords(t("materials.toProfile.body")) overflow-wrap="anywhere" class=b2 color="push.t2" text-align="center" testId="to-profile-body"
       if error != ""
         text keepWords(error) overflow-wrap="anywhere" class=c1 color="push.red" role="alert" text-align="center" testId="to-profile-error"

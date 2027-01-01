@@ -213,7 +213,7 @@ component NewBot
           column padding="28px 16px 12px"
             row align-items="center" gap=8 min-height=44 padding="0 16px" border-radius=22 backgroundMaterial="glass" box-shadow="push.shadow.glass" testId="posting-field"
               image "symbol:search" width=20 height=20 color="push.t3"
-              text `${company} · ${title}` flex=1 min-width=0 class=b1 white-space="nowrap" text-overflow="ellipsis"
+              text `${company} · ${title}` testId="posting-name" flex=1 min-width=0 class=b1 white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
               if not creating
                 button press=clearPosting aria-label=t("bot.new.clear") testId="posting-clear" width=44 height=44 margin-right=-14 display="flex" align-items="center" justify-content="center"
                   column width=20 height=20 border-radius=10 background-color="push.fill2" display="flex" align-items="center" justify-content="center"

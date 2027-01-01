@@ -126,13 +126,13 @@ component MyCodeKeyScreen
       case none
         error = agreeOnly ? t("connections.consent.failed") : t("codeKeys.save.failed")
   view
-    SheetBody(title=(agreeOnly ? codeConsentTitle(company, true) : t("codeKeys.connect.title", company=codeCompanyName(company))), description="", titleId="code-key-title", testId="code-key-add", gap=12, page=false, scrollBody=large, scrollTitle=true, actionLabel="", action=save, actionId="", actionDisabled=false, secondaryLabel="", secondary=notNow, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
+    SheetBody(title=(agreeOnly ? codeConsentTitle(company, true) : t("codeKeys.connect.title", company=codeCompanyName(company))), description="", titleId="code-key-title", testId="code-key-add", gap=12, page=false, solid=true, scrollBody=large, scrollTitle=true, actionLabel="", action=save, actionId="", actionDisabled=false, secondaryLabel="", secondary=notNow, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
       TextSizeProbe(fit=measure)
       ConnectionGate(ready=sourceSettled(source), active=active, opened=noteShown, label=t("common.loading"), testId="code-key-loading")
         column gap=8 display="flex" flex-direction="column"
           if offered
             if asks
-              ConnectLines(lines=[t("codeKeys.connect.stored"), t("codeKeys.connect.use", company=codeCompanyName(company)), t("codeKeys.connect.sends", company=codeCompanyName(company))], testId="code-key-line")
+              ConnectLines(lines=[t("codeKeys.connect.stored"), t("codeKeys.connect.use", company=codeCompanyName(company)), (company == "OPENAI" ? t("codeKeys.connect.sends.openai") : t("codeKeys.connect.sends.anthropic"))], testId="code-key-line")
           else if source.failed
             column align-items="center" gap=12 padding="24px" display="flex" flex-direction="column" testId="code-key-failed"
               text keepWords(t("common.loadFailed")) class=b1 color="push.t2" text-align="center" overflow-wrap="anywhere"

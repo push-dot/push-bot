@@ -58,7 +58,7 @@ component ConnectionSheetBody
     disconnect: action
     close: action
   view
-    SheetBody(title="", description="", titleId="", testId="connection-sheet-body", gap=12, page=false, scrollBody=true, scrollTitle=true, actionLabel="", action=close, actionId="", actionDisabled=false, secondaryLabel=t("common.close"), secondary=close, secondaryId="connection-sheet-close", secondaryDisabled=false, slimAction=false, actionTone="brand")
+    SheetBody(title="", description="", titleId="", testId="connection-sheet-body", gap=12, page=false, solid=false, scrollBody=true, scrollTitle=true, actionLabel="", action=close, actionId="", actionDisabled=false, secondaryLabel=t("common.close"), secondary=close, secondaryId="connection-sheet-close", secondaryDisabled=false, slimAction=false, actionTone="brand")
       column display="flex" flex-direction="column" gap=12
         SheetHeading(tile=row.tile, title=row.name, titleId="connection-sheet-title", testId="connection-sheet")
         text keepWords(row.description) class=b2 color="push.t2" overflow-wrap="anywhere"

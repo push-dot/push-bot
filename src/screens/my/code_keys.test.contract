@@ -267,7 +267,7 @@ test "a first key shows the agreement and saves only after the tap"
   clock settle
   clock data
   type "code-key-input" "sk-test-aaaaaaaaaaaaaaaaaaaaaaaa"
-  expect tree has "code-key-line-0"
+  expect text "code-key-line-2" == "Code⁠에 쓴 요⁠청⁠과 코⁠드⁠를 미⁠국⁠의 Anthropic⁠로 보⁠내⁠요⁠."
   tap "code-key-details"
   clock settle
   clock data

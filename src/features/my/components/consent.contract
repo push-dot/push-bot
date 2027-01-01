@@ -108,7 +108,7 @@ component ConnectionConsentScreen
   action openText
     open(path("consentText", service))
   view
-    SheetBody(title=copy.title, description="", titleId="consent-title", testId="consent-sheet", gap=12, page=false, scrollBody=large, scrollTitle=true, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
+    SheetBody(title=copy.title, description="", titleId="consent-title", testId="consent-sheet", gap=12, page=false, solid=true, scrollBody=large, scrollTitle=true, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
       TextSizeProbe(fit=measure)
       if off
         OffLine()

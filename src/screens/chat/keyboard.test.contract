@@ -75,3 +75,15 @@ test "sending while scrolled up shows the sent message and the streamed card abo
   expect layout "user-local-1" bottom <= layout "composer" top within 1
   expect layout "tool-action-option-card-kb-approve" bottom <= layout "composer" top within 1
   expect layout "tool-action-option-card-kb-approve" bottom <= layout "transcript" bottom within 1
+
+test "the find bar ends where the chat ends while the keyboard is up"
+  at "/bots/b1"
+  clock data
+  tap "chat-more"
+  clock settle
+  tap "menu-find"
+  clock settle
+  keyboard height 300
+  clock settle
+  expect layout "find-bar" bottom >= layout "chat" bottom - 1
+  expect layout "find-capsule" bottom >= layout "chat" bottom - 1
