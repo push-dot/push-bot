@@ -72,12 +72,23 @@ component NewBot
   action choose(id: string, c: string, t: string)
     match first(data.existing.filter(e => e.postingId == id))
       case some(e)
-        openBot(e.botId)
+        if finding
+          openingBot = e.botId
+          setSearch(Search(noSearch(), route="newBot", phase="leaving"))
+        else
+          openBot(e.botId)
       case none
         postingId = id
         company = c
         title = t
         q = ""
+  state openingBot = ""
+  task openLeft when openingBot != "" and search.route == "newBot" and search.hidden
+    after(1, openLeftBot)
+  action openLeftBot
+    let botId = openingBot
+    openingBot = ""
+    openBot(botId)
   action clearPosting
     postingId = ""
     company = ""

@@ -22,7 +22,30 @@ func bottomSearchStep(word: String, known: Bool, activated: Bool, newOS: Bool) -
     }
 }
 
+/// A downward pull closes the keyboard, also where the content is too short to scroll.
+func searchDragCloses(x: Double, y: Double) -> Bool { y > 20 && y > abs(x) }
+
 #if os(iOS)
+final class DragCloses: NSObject, UIGestureRecognizerDelegate {
+    weak var search: UISearchController?
+    let pan = UIPanGestureRecognizer()
+
+    override init() {
+        super.init()
+        pan.cancelsTouchesInView = false
+        pan.delegate = self
+        pan.addTarget(self, action: #selector(dragged))
+    }
+
+    @objc private func dragged() {
+        guard pan.state == .changed, let search, search.isActive else { return }
+        let move = pan.translation(in: pan.view)
+        if searchDragCloses(x: move.x, y: move.y) { search.searchBar.endEditing(true) }
+    }
+
+    func gestureRecognizer(_: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith _: UIGestureRecognizer) -> Bool { true }
+}
+
 /// Exact's search bar delegate without its answer to the X.
 final class SingleClose: NSObject, UISearchBarDelegate {
     private weak var inner: UISearchBarDelegate?
@@ -49,6 +72,7 @@ final class BottomSearch {
 
     private var records: [String: Record] = [:]
     private let singles = NSMapTable<UISearchBar, SingleClose>.weakToStrongObjects()
+    private let drags = NSMapTable<UIView, DragCloses>.weakToStrongObjects()
     private var presented: ExactElement?
     private var dismissed: ExactElement?
 
@@ -72,6 +96,7 @@ final class BottomSearch {
 
     func route(_ route: ExactRoute) {
         closeOnce(route)
+        closeByDrag(route)
         let word = route.data[.search] ?? ""
         // The search ends before its field goes: a field taken away during the end dismisses the sheet as well.
         if word == "leave", let search = route.controller.navigationItem.searchController, search.isActive {
@@ -118,6 +143,18 @@ final class BottomSearch {
         let single = SingleClose(delegate)
         singles.setObject(single, forKey: bar)
         bar.delegate = single
+    }
+
+    private func closeByDrag(_ route: ExactRoute) {
+        guard let search = route.controller.navigationItem.searchController, let view = route.controller.view else { return }
+        if let drag = drags.object(forKey: view) {
+            drag.search = search
+            return
+        }
+        let drag = DragCloses()
+        drag.search = search
+        view.addGestureRecognizer(drag.pan)
+        drags.setObject(drag, forKey: view)
     }
 
     private func make(_ route: ExactRoute) -> Record {

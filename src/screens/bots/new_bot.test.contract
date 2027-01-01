@@ -76,6 +76,8 @@ test "a posting that already has a Bot opens that Bot"
   clock +300
   clock data
   tap "posting-p-old"
+  expect tree missing "chat"
+  clock +450
   clock settle
   expect tree has "chat"
 
@@ -407,7 +409,5 @@ test "a choice takes the search field away"
   clock +300
   clock data
   tap "posting-p1"
-  clock +1
-  expect tree missing "posting-input"
-  clock settle
+  clock +451
   expect tree missing "posting-input"
