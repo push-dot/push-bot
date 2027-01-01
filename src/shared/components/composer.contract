@@ -30,8 +30,12 @@ component ComposerInput
     canSend: bool
     submit: action
     sendLabel: string
+    splitOnFocus: bool
+    focusChanged: action
   slot
-  derive hintRow = oneRowHint and draft == ""
+  state focused = false
+  derive hintRow = oneRowHint and draft == "" and not (splitOnFocus and focused)
+  derive wrapped = splitOnFocus ? (focused or draft != "") : box
   state box = false
   state wrapLength = 0
   task emptied when draft == "" and box
@@ -39,6 +43,12 @@ component ComposerInput
   action unbox
     box = false
     wrapLength = 0
+  action entered
+    focused = true
+    focusChanged(true)
+  action left
+    focused = false
+    focusChanged(false)
   action type(v: string)
     edit(v)
     if v == "" or (box and v.length < wrapLength)
@@ -57,13 +67,13 @@ component ComposerInput
       box = false
       wrapLength = 0
   view
-    row flex-wrap=(box ? "wrap" : "nowrap") align-items=(box ? "stretch" : "flex-end") min-height=52 padding=4 box-sizing="border-box" border-radius=26 backgroundMaterial="glass" -exact-glass-tint="push.composer" box-shadow="push.shadow.glass" testId="composer-pill"
-      textarea id="composer" order=(box ? 0 : 1) value=draft input=type resize=grow disabled=disabled maxlength=limit rows=1 field-sizing=(hintRow ? "fixed" : "content") white-space=(hintRow ? "nowrap" : "pre-wrap") max-height=120 placeholder=placeholder aria-label=label border="none" outline="none" background-color="transparent" flex-grow=(box ? 0 : 1) flex-basis=(box ? "100%" : "auto") min-width=0 padding=(box ? "12px 12px 4px" : "9px 8px") font-size="min(1.0625rem, 20px)" line-height="min(1.5rem, 28px)" letter-spacing=0 color="push.t1" testId="composer"
-      ComposerGroup(order=(box ? 1 : 0))
+    row flex-wrap=(wrapped ? "wrap" : "nowrap") align-items=(wrapped ? "stretch" : "flex-end") min-height=52 padding=4 box-sizing="border-box" border-radius=26 backgroundMaterial="glass" -exact-glass-tint="push.composer" box-shadow="push.shadow.glass" testId="composer-pill"
+      textarea id="composer" order=(wrapped ? 0 : 1) value=draft input=type focus=entered blur=left resize=grow disabled=disabled maxlength=limit rows=1 field-sizing=(hintRow ? "fixed" : "content") white-space=(hintRow ? "nowrap" : "pre-wrap") max-height=120 placeholder=placeholder aria-label=label border="none" outline="none" background-color="transparent" flex-grow=(wrapped ? 0 : 1) flex-basis=(wrapped ? "100%" : "auto") min-width=0 padding=(wrapped ? "12px 12px 4px" : "9px 8px") font-size="min(1.0625rem, 20px)" line-height="min(1.5rem, 28px)" letter-spacing=0 color="push.t1" testId="composer"
+      ComposerGroup(order=(wrapped ? 1 : 0))
         children
-      if box
+      if wrapped
         column flex=1 order=2
-      ComposerGroup(order=(box ? 3 : 2))
+      ComposerGroup(order=(wrapped ? 3 : 2))
         if mention
           button press=startMention aria-label=mentionLabel retainFocus=true testId="composer-mention" width=44 height=44 display="flex" align-items="center" justify-content="center"
             ComposerRound()

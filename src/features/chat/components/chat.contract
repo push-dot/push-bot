@@ -78,7 +78,6 @@ component CreditBannerView
       if banner.label != ""
         button press=go height=36 padding="0 14px" border-radius=18 background-color="push.t1" testId="chat-credit-action"
           text banner.label class=c1 font-size="0.875rem" font-weight=700 color="push.bg"
-
 fn changeStateOf(changes: ChangeView[], id: string): string = match changes.filter(c => c.id == id).at(0) { case some(c) => c.state, case none => "" }
 
 component ChatRowView
@@ -360,7 +359,8 @@ component ChatScreen
   action menuToggled(e: ToggleEvent)
     menuOpen = e.newState == "open"
   derive askNow = not menuOpen and ((view.consent and view.version != shownFor) or (head.kind == "push" and consents.off and not asked))
-
+  action ignoreFocus(on: bool)
+    menuOpen = menuOpen
   task showConsent when active and askNow key=view.version
     after(1, askConsent)
   task resetConsentAsk when active and current(consents) and not consents.off key=`${active}:${consents.off}`
@@ -901,7 +901,7 @@ component ChatScreen
             QuickChips(botKind=head.kind, pick=quick)
           if mentionAt.open and mention.open and current(mention) and not limitOut
             MentionList(mention=mention, pick=pickMention, still=motion.prefersReducedMotion)
-          ComposerInput(draft=draft, edit=edit, disabled=limitOut, limit=-1, placeholder=placeholderText, oneRowHint=false, label=t("chat.composer.message"), mention=true, startMention=startMention, mentionLabel=t("chat.composer.mention"), stopping=(working and draft.trim() == ""), stop=stop, stopLabel=t("chat.composer.stop"), canSend=canSend, submit=submit, sendLabel=t("chat.composer.send"))
+          ComposerInput(draft=draft, edit=edit, disabled=limitOut, limit=-1, placeholder=placeholderText, oneRowHint=false, label=t("chat.composer.message"), mention=true, startMention=startMention, mentionLabel=t("chat.composer.mention"), stopping=(working and draft.trim() == ""), stop=stop, stopLabel=t("chat.composer.stop"), canSend=canSend, submit=submit, sendLabel=t("chat.composer.send"), splitOnFocus=false, focusChanged=ignoreFocus)
             ComposerAttach(botId=botId, attaching=attaching)
       else
         row padding-left=12 padding-right=12 padding-bottom=(motion.keyboardHeight > 0 ? "0px" : "calc(var(--exact-safe-area-inset-bottom) + 8px)") testId="find-bar"

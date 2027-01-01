@@ -39,6 +39,19 @@ component CodeComposer
     readingPath: string
     readingPage: number
     readingTotal: number
+    active: bool
+  state focused = false
+  state refocus = false
+  action focusChanged(on: bool)
+    focused = on
+  action pressModel
+    refocus = true
+    openModel()
+  task backFromModel when active and refocus
+    after(450, focusAgain)
+  action focusAgain
+    refocus = false
+    focus("composer")
   view
     column gap=8
       if mentionOpen and (mentionEmpty != "" or mentionGroups.filter(g => g.items.length > 0).length > 0)
@@ -72,10 +85,11 @@ component CodeComposer
                     text keepWords(`${f.name}: ${errorMessage(f, errorText)}`) class=c1 color="push.red" role="alert" testId=`code-staged-error-${f.name}` overflow-wrap="anywhere"
       if ownKey
         text keepWords(t("codeKeys.composer")) class=c1 color="push.t2" padding="0 14px" testId="composer-own-key" overflow-wrap="anywhere"
-      ComposerInput(draft=draft, edit=edit, disabled=running, limit=20000, placeholder=t("code.composer.placeholder"), oneRowHint=true, label=t("code.composer.message"), mention=false, startMention=attach, mentionLabel="", stopping=running, stop=stop, stopLabel=t("code.composer.stop"), canSend=canSend, submit=send, sendLabel=t("code.composer.send"))
-        button press=attach aria-label=t("code.attach.title") testId="composer-attach" display="flex" width=44 height=44 align-items="center" justify-content="center"
+      ComposerInput(draft=draft, edit=edit, disabled=running, limit=20000, placeholder=t("code.composer.placeholder"), oneRowHint=true, label=t("code.composer.message"), mention=false, startMention=attach, mentionLabel="", stopping=running, stop=stop, stopLabel=t("code.composer.stop"), canSend=canSend, submit=send, sendLabel=t("code.composer.send"), splitOnFocus=true, focusChanged=focusChanged)
+        button press=attach retainFocus=true aria-label=t("code.attach.title") testId="composer-attach" display="flex" width=44 height=44 align-items="center" justify-content="center"
           ComposerRound()
             image "symbol:add" font-size=20 color="push.t1"
-        button press=openModel aria-label=`${t("code.model.title")}, ${model}` testId="composer-model" height=44 display="flex" align-items="center" justify-content="center"
-          column height=36 padding="0 12px" border-radius=18 align-items="center" justify-content="center" background-color="push.bubbleFill"
-            text model class=c1 font-size="min(0.8125rem, 20px)" line-height="min(1.125rem, 28px)" font-weight=700 color="push.t1" white-space="nowrap"
+        if focused
+          button press=pressModel retainFocus=true aria-label=`${t("code.model.title")}, ${model}` testId="composer-model" height=44 display="flex" align-items="center" justify-content="center"
+            column height=36 padding="0 12px" border-radius=18 align-items="center" justify-content="center" background-color="push.bubbleFill"
+              text model class=c1 font-size="min(0.8125rem, 20px)" line-height="min(1.125rem, 28px)" font-weight=700 color="push.t1" white-space="nowrap"

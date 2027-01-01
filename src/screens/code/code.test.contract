@@ -779,46 +779,6 @@ test "a long unbroken token stays inside its code bubble"
   expect text "code-line-m1" == "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
   expect text "code-line-m2" == "제⁠품⁠을⁠웹⁠플⁠랫⁠폼⁠으⁠로⁠출⁠시⁠할⁠때⁠aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 
-test "the Code composer shows the model without focus and has no @ button"
-  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-  tap "tab-code"
-  clock data
-  tap "new-code-session"
-  clock settle
-  expect text "composer-model" == "Sonnet"
-  expect tree missing "composer-mention"
-  expect layout "composer-model" left == layout "composer-attach" right + 4 within 0.5
-  expect layout "composer" left >= layout "composer-model" right
-  expect layout "composer" right <= layout "composer-send" left
-  tap "composer"
-  clock settle
-  expect focused "composer"
-  expect layout "composer" left >= layout "composer-model" right
-
-test "the Code composer grows with a long draft and is one row again when it is emptied or sent"
-  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
-  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 200
-    event {"type": "done", "seq": 1, "at": "2026-12-13T00:00:01Z"}
-  at "/code/s1"
-  clock data
-  type "composer" "이것은 버튼 존보다 훨씬 긴 지시예요. 입력창이 자기 줄로 올라가는지 확인하려고 일부러 아주 길게 쓰고 있어요. 이 정도면 충분히 길겠죠?"
-  clock data
-  expect layout "composer" bottom <= layout "composer-attach" top
-  expect layout "composer-model" bottom == layout "composer-attach" bottom within 0.5
-  type "composer" ""
-  clock data
-  expect layout "composer" left >= layout "composer-model" right
-  type "composer" "이것은 버튼 존보다 훨씬 긴 지시예요. 입력창이 자기 줄로 올라가는지 확인하려고 일부러 아주 길게 쓰고 있어요. 이 정도면 충분히 길겠죠?"
-  clock data
-  expect layout "composer" bottom <= layout "composer-attach" top
-  tap "composer-send"
-  clock data
-  clock settle
-  expect text "composer" == ""
-  expect layout "composer" left >= layout "composer-model" right
-
 test "the Code composer gates models for PRO"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   at "/code/new"
@@ -934,6 +894,8 @@ test "a model the plan cannot use shows a short error and returns to the plan de
   tap "composer-send"
   clock data
   expect text "code-session-error" == "지⁠금 플⁠랜⁠에⁠서⁠는 쓸 수 없⁠는 모⁠델⁠이⁠에⁠요⁠."
+  tap "composer"
+  clock settle
   expect text "composer-model" == "Sonnet"
 
 test "a session with a model the app no longer offers uses the plan default"
@@ -1569,6 +1531,8 @@ test "the model name stays beside the other composer buttons at the largest text
   at "/code/new"
   clock data
   expect layout "composer-pill" height <= 54 within 0.5
+  tap "composer"
+  clock settle
   expect layout "composer-model" height <= 44
   expect layout "composer-model" right <= layout "composer-send" left
   expect layout "composer-send" right <= 320

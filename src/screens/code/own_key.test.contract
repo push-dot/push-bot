@@ -545,7 +545,10 @@ test "at the largest text, the refused key sentence and its buttons can be scrol
   expect layout "code-session-error" bottom <= layout "code-key-change-here" top
   scroll "code-key-refusal"
   clock settle
+  tap "code-transcript" drag 0 -400
+  clock settle
   expect layout "code-key-credits" bottom <= layout "code-transcript" bottom + 16
+  expect layout "code-key-credits" top >= layout "code-transcript" top
 
 test "at the normal size, the refused key sentence and its buttons can be scrolled into view"
   locale "ko-KR"
