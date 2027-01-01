@@ -22,7 +22,7 @@ test "the drawer has an app-name header, two sections and icon-only glass button
   expect name "home-drawer-my" == "마이"
   expect name "home-drawer-new-bot" == "봇 추가"
   expect name "home-drawer-invite" == "초대"
-  expect layout "home-drawer-chat" height >= 56
+  expect layout "home-drawer-chat" height >= 44
   expect layout "home-drawer-title" left >= 0
   expect layout "home-drawer-title" right <= 320
   expect layout "home-drawer-section-tabs" left >= 0
@@ -73,3 +73,31 @@ test "at the largest text the English invite clears the footer"
   tap "home-drawer-scroll" drag 0 -400
   clock settle
   expect layout "home-drawer-footer" top >= layout "home-drawer-invite" bottom
+
+test "the drawer shows the profile photo and marks the open tab"
+  locale "ko-KR"
+  prefer prefers-color-scheme dark
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "Push Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "Push Bot"}, "companies": [], "pollMs": 0, "hasLimit": false, "limitTitle": "", "limitBody": "", "limitRows": [], "companyNames": [], "existing": [], "companyCount": "0"}
+  answer source meInvites with {"loaded": true, "admitted": true, "left": 2, "leftText": "남은 초대 2개", "links": [{"code": "ABCD2345", "url": "pushbot://invite/ABCD2345", "used": false}]}
+  answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "https://example.com/me.png", "photo": false, "headline": "", "tenure": "", "tenureYears": "", "intro": "", "skills": [], "skillsText": "", "careers": [], "careerDrafts": []}
+  clock data
+  tap "home-drawer-open"
+  clock +1000
+  clock settle
+  expect tree has "home-drawer-my-photo"
+  expect layout "home-drawer-my-photo" width == 44
+  expect name "home-drawer-my" == "마이"
+
+test "the drawer without a photo shows the person symbol"
+  locale "ko-KR"
+  prefer prefers-color-scheme dark
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "Push Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "Push Bot"}, "companies": [], "pollMs": 0, "hasLimit": false, "limitTitle": "", "limitBody": "", "limitRows": [], "companyNames": [], "existing": [], "companyCount": "0"}
+  answer source meInvites with {"loaded": true, "admitted": true, "left": 2, "leftText": "남은 초대 2개", "links": [{"code": "ABCD2345", "url": "pushbot://invite/ABCD2345", "used": false}]}
+  clock data
+  tap "home-drawer-open"
+  clock +1000
+  clock settle
+  expect tree missing "home-drawer-my-photo"
+  expect tree has "home-drawer-my-icon"

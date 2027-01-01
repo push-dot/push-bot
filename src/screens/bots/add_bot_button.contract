@@ -1,0 +1,8 @@
+component AddBotButton
+  props
+    press: action
+    label: string
+    buttonId: string
+  view
+    button buttonStyle="glass" press=press aria-label=label testId=buttonId width=44 height=44
+      image "symbol:add" font-size=22 testId=`${buttonId}-icon`

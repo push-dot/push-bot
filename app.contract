@@ -899,7 +899,7 @@ component PushBot
             image "assets/icons/tabs/my.png" selected-image="assets/icons/tabs/my-fill.png" width=24 height=24 object-fit="contain" aria-hidden=true -exact-tint-color=(nav.tab == "my" ? "push.acText" : "push.t1") testId="tab-my-icon"
       if access.kind == "admitted"
         button press=closeDrawer aria-label=t("common.close") testId="home-drawer-dim" display=((drawerShown and pageHost.platform != "ios") ? "flex" : "none") position="absolute" inset=0 z-index=40 background-color="push.scrim"
-        HomeDrawer(shown=drawerShown, open=drawerOpen, home=homeActive, ios=(pageHost.platform == "ios"), codeOn=codeTab, close=closeDrawer, code=pickDrawerTab("code"), library=pickDrawerTab("materials"), connections=openDrawerConnections, invite=openDrawerInvite, my=pickDrawerTab("my"), add=openDrawerNewBot)
+        HomeDrawer(shown=drawerShown, open=drawerOpen, home=homeActive, ios=(pageHost.platform == "ios"), codeOn=codeTab, tab=nav.tab, avatar=me.avatar, chat=pickDrawerTab("bots"), close=closeDrawer, code=pickDrawerTab("code"), library=pickDrawerTab("materials"), connections=openDrawerConnections, invite=openDrawerInvite, my=pickDrawerTab("my"), add=openDrawerNewBot)
       if access.kind == "admitted" and gate.termsRequired and not updateRequired
         column position="absolute" inset=0 z-index=60 display="flex" flex-direction="column" background-color="push.bg"
           SignedOutScreen(step="terms", sessionEndReason=none, sessionChanged=sessionChanged, gate=true, termsVersion=access.termsVersion, language=deviceTime.resolvedLocale, formatLocale=deviceTime.formatLocale, accessPending=pending(access))
