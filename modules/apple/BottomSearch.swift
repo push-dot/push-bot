@@ -40,7 +40,7 @@ final class DragCloses: NSObject, UIGestureRecognizerDelegate {
     @objc private func dragged() {
         guard pan.state == .changed, let search, search.isActive else { return }
         let move = pan.translation(in: pan.view)
-        if searchDragCloses(x: move.x, y: move.y) { search.searchBar.endEditing(true) }
+        if searchDragCloses(x: move.x, y: move.y) { search.searchBar.searchTextField.resignFirstResponder() }
     }
 
     func gestureRecognizer(_: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith _: UIGestureRecognizer) -> Bool { true }
