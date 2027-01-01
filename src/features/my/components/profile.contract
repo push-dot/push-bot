@@ -108,6 +108,7 @@ fn fieldAt(fields: string[], i: number): string = match fields.at(i) { case some
 
 component MyProfileForm
   props
+    reread: action
     section: string
     name: string
     headline: string
@@ -129,8 +130,7 @@ component MyProfileForm
   state sentYears = tenureYears
   state sentIntro = intro
   state sentSkills = skillsText
-  resource profile = meProfile() as shape MyProfile else empty() transient
-  mutation saved as shape Reply refreshes profile then afterSave
+  mutation saved as shape Reply then afterSave
   derive yearsOk = yearsDraft.trim() == "" or match parseNumber(yearsDraft) { case some(n) => n >= 0 and n <= 20, case none => false }
   derive canSave = (section == "basic" ? nameDraft.trim() != "" and (nameDraft.trim().length <= 20 or nameDraft == name) and (headlineDraft.length <= 40 or headlineDraft == headline) and yearsOk : section == "intro" ? (introDraft.length <= 500 or introDraft == intro) : true) and not pending(saved)
   derive reason = match saved { case some(r) => r.error, case none => "" }
@@ -159,6 +159,7 @@ component MyProfileForm
       sentSkills = skillsDraft
       send saved = meSaveProfile(section, nameDraft.trim(), headlineDraft.trim(), yearsDraft.trim(), introDraft, skillsDraft, baseName, baseHeadline, baseYears, baseIntro, baseSkills)
   action afterSave
+    reread()
     match saved
       case some(r)
         if r.ok
@@ -201,13 +202,13 @@ fn freeCareerKey(items: MyCareerDraft[], n: number): number = match first([0, 1,
 
 component MyCareerForm
   props
+    reread: action
     initial: MyCareerDraft[]
   state items = initial
   state base = initial
   state sent = initial
   state added = 0
-  resource profile = meProfile() as shape MyProfile else empty() transient
-  mutation saved as shape Reply refreshes profile then afterSave
+  mutation saved as shape Reply then afterSave
   derive complete = items.filter(it => it.company.trim() == "" or it.role.trim() == "" or (it.start.trim() == "" and not it.key.startsWith("nostart-")) or (not it.current and it.end.trim() == "")).length == 0
   derive reason = match saved { case some(r) => r.error, case none => "" }
   action restore(kept: MyCareerDraft[])
@@ -243,6 +244,7 @@ component MyCareerForm
       sent = items
       send saved = meSaveCareers(items, base)
   action afterSave
+    reread()
     match saved
       case some(r)
         if r.ok
@@ -300,6 +302,6 @@ component MyProfileEdit
         column align-items="center" padding="40px 24px" display="flex" flex-direction="column" testId="profile-edit-loading"
           progress aria-label=t("profile.loading")
       else if profile.loaded and section == "career"
-        MyCareerForm(initial=profile.careerDrafts)
+        MyCareerForm(reread=reload, initial=profile.careerDrafts)
       else if profile.loaded
-        MyProfileForm(section=section, name=profile.name, headline=profile.headline, tenureYears=profile.tenureYears, intro=profile.intro, skillsText=profile.skillsText)
+        MyProfileForm(reread=reload, section=section, name=profile.name, headline=profile.headline, tenureYears=profile.tenureYears, intro=profile.intro, skillsText=profile.skillsText)

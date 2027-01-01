@@ -230,7 +230,7 @@ component ChatScreen
   resource marked = chatMarked(botId, findQuery.trim(), want, findOrdinal, view.version, pages) when finding and findQuery.trim() != "" and findCount > 0 as shape MarkedView else empty() transient
   resource staged = chatStaged(botId, step) as shape Staged else empty() transient
   resource consents = chatConsent(botId, consentEpoch, active) when head.kind == "push" and active as shape ConsentState else empty() transient
-  resource credits = chatCredits(botId, view.creditsOut, active) as shape CreditBanner else empty() transient
+  resource credits = chatCredits(botId, view.creditsOut, active) when active as shape CreditBanner else empty() transient
   mutation sent as shape ChatView then afterSend
   mutation retried as shape ChatView then afterSend
   mutation retriedAnswer as shape ChatView

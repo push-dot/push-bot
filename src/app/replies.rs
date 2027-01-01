@@ -170,9 +170,10 @@ pub(super) fn replies(app: &mut App) -> &mut Replies {
 }
 
 pub(super) fn phone_read(request: &Request) -> bool {
-    [push::push_permission_state(), purchases::purchases_status()]
-        .iter()
-        .any(|read| read.body == request.body)
+    request.body.starts_with(br#"{"op":"scanState""#)
+        || [push::push_permission_state(), purchases::purchases_status()]
+            .iter()
+            .any(|read| read.body == request.body)
 }
 
 pub(super) fn finished(app: &mut App, exchange: &Exchange, result: &Fetched, now: f64) {
