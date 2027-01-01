@@ -273,7 +273,7 @@ pub fn aggregate_models(buckets: &[UsageBucket]) -> Vec<UsageModel> {
         let name = if model.managed {
             "Push".to_string()
         } else {
-            crate::features::code::display_name(&model.model)
+            crate::features::code::full_name(&model.model)
         };
         match models.iter_mut().find(|m| m.managed == model.managed && m.model == name) {
             Some(existing) => {
@@ -540,11 +540,11 @@ mod tests {
             bucket("gpt-5", 5.0, 7.0, 25.0),
         ]);
         assert_eq!(models.len(), 2);
-        assert_eq!(models[0].model, "gpt-5");
+        assert_eq!(models[0].model, "GPT-5");
         assert_eq!(models[0].input_tokens, 15.0);
         assert_eq!(models[0].output_tokens, 27.0);
         assert_eq!(models[0].settled_micro_credits, 125.0);
-        assert_eq!(models[1].model, "Opus");
+        assert_eq!(models[1].model, "Claude Opus 5.5");
     }
 
     #[test]
@@ -555,11 +555,11 @@ mod tests {
             bucket("openai/gpt-5", 5.0, 6.0, 5.0),
         ]);
         assert_eq!(models.len(), 2);
-        assert_eq!(models[0].model, "DeepSeek");
+        assert_eq!(models[0].model, "DeepSeek V4.1 Flash");
         assert_eq!(models[0].input_tokens, 4.0);
         assert_eq!(models[0].output_tokens, 6.0);
         assert_eq!(models[0].settled_micro_credits, 30.0);
-        assert_eq!(models[1].model, "gpt-5");
+        assert_eq!(models[1].model, "GPT-5");
     }
 
     #[test]
@@ -569,7 +569,7 @@ mod tests {
             bucket("deepseek/deepseek-v4.1-flash-1017", 0.0, 0.0, 60.0),
             bucket("deepseek/deepseek-v4.1-flash-1214", 0.0, 0.0, 60.0),
         ]);
-        assert_eq!(models.iter().map(|m| m.model.as_str()).collect::<Vec<_>>(), ["DeepSeek", "Opus"]);
+        assert!(models.iter().map(|m| &*m.model).eq(["DeepSeek V4.1 Flash", "Claude Opus 5.5"]));
         assert_eq!(models[0].settled_micro_credits, 120.0);
     }
 

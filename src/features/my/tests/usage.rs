@@ -155,7 +155,7 @@ fn own_key_and_push_usage_of_one_model_stay_apart() {
         period(json!([entry("openai/gpt-5", 6_000.0, false)]), 6_000.0),
     ]);
     assert_eq!((summary.own_models.len(), summary.managed_models.len()), (1, 1));
-    assert_eq!(summary.own_models[0].model, "gpt-5");
+    assert_eq!(summary.own_models[0].model, "GPT-5");
     assert_eq!(summary.own_models[0].input_tokens, "10");
     assert!(summary.own_models[0].show_credits);
     let push = &summary.managed_models[0];
@@ -180,4 +180,17 @@ fn own_key_usage_without_credits_still_shows_its_tokens() {
     assert!(summary.has_usage);
     assert_eq!(summary.own_models[0].output_tokens, "20");
     assert!(!summary.own_models[0].show_credits);
+}
+
+#[test]
+fn two_versions_of_sonnet_are_two_rows() {
+    let (summary, _) = summary_of(vec![period(
+        json!([
+            entry("anthropic/claude-sonnet-5", 6_000.0, false),
+            entry("anthropic/claude-sonnet-5-5", 12_000.0, false)
+        ]),
+        18_000.0,
+    )]);
+    let names: Vec<&str> = summary.own_models.iter().map(|m| m.model.as_str()).collect();
+    assert_eq!(names, ["Claude Sonnet 5.5", "Claude Sonnet 5"]);
 }
