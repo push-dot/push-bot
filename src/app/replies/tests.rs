@@ -42,7 +42,6 @@ fn path(request: &Request) -> String {
     request.url.replace(BASE, "")
 }
 
-/// Answers every path with its own name, and holds the first `held` requests until they are let go.
 fn world(held: usize) -> (World, std::rc::Rc<std::cell::Cell<usize>>) {
     let mut world = World::new(&signed_in(), |r| Some(reply(200, json!(path(r)))));
     let gate = std::rc::Rc::new(std::cell::Cell::new(held));

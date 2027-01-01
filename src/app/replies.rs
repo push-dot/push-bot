@@ -86,7 +86,6 @@ fn free_lane(key: &str) -> bool {
 }
 
 impl Replies {
-    /// `join` is false on the web, where a Rust source cannot hold a call.
     pub fn ask(&mut self, key: &str, now: f64, join: bool) -> Ask {
         let known = self
             .done
@@ -116,7 +115,6 @@ impl Replies {
         self.out.remove(&ticket);
     }
 
-    /// The read still goes to its own task and to those who joined it, but nobody new joins.
     pub fn retire(&mut self, ticket: u64) {
         if let Some((_, age)) = self.out.get_mut(&ticket) {
             *age = u64::MAX;
@@ -143,7 +141,6 @@ impl Replies {
         self.age += 1;
     }
 
-    /// Drops every read of another sign-in. Not part of `Library::sync`, which would also drop the kept lists early.
     pub fn sync(&mut self, sign_in: u64) {
         if self.sign_in != sign_in {
             self.sign_in = sign_in;
@@ -265,7 +262,6 @@ impl Task {
         }
     }
 
-    /// The lost reads of a batch go out again together, not one after the other.
     fn resend(&mut self, app: &mut App, store: &mut Store, now: f64, rest: Rest, current: (Exchange, String)) -> Want {
         let mut slots: Vec<Option<Slot>> = rest.results.into_iter().map(|result| result.map(Slot::Done)).collect();
         let mut lost = vec![(rest.current, current.0, current.1)];
@@ -350,7 +346,6 @@ impl Task {
             }
             rest.results.push(result);
         }
-        // Own retries go first, so two batches that joined each other cannot both wait.
         rest.retries.extend(joined);
         self.rest = Some(rest);
         self.retry(app, store, now)
@@ -375,7 +370,6 @@ impl Task {
         waiting.into_iter().chain(queued)
     }
 
-    /// A newer call of this target is about to start, and it may replace this one.
     pub(super) fn unlist(&self, app: &mut App) {
         for ticket in self.exchanges().filter_map(|e| e.lead) {
             replies(app).retire(ticket);

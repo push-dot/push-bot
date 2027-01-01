@@ -147,7 +147,9 @@ fn mine(parts: &[&str]) -> Option<Json> {
         ["billing"] => {
             json!({"plan":"PRO","monthlyMicroCredits":9000000,"spentMicroCredits":1000000,"creditsRefillAt":"2027-12-05T00:00:00Z","paymentsEnabled":true,"usageByBot":[{"id":"b1","name":"Made-up","usedMicroCredits":1000000}],"source":"APP_STORE","sourceBundleId":"app.push.bot"})
         }
-        ["ai", "usage", "summary"] => json!({"from": AT,"to": AT,"totalMicroCredits":1,"models":[],"buckets":[]}),
+        ["ai", "usage", "summary"] => {
+            json!({"from": AT,"to": AT,"totalMicroCredits":1,"models":[],"buckets":[{"start":AT,"models":[],"settledMicroCredits":1,"writeOffMicroCredits":0,"totalMicroCredits":1}]})
+        }
         ["integrations", "google"] => {
             json!({"enabled":true,"connected":true,"gmailStatus":"CONNECTED","calendarStatus":"CONNECTED","needsReauth":false,"lastSyncedAt": AT,"consentRequired":false,"consentVersion":"1.0"})
         }

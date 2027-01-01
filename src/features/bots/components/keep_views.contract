@@ -1,0 +1,13 @@
+use Done from "../../auth/index.contract"
+use ViewsChanged from "./shapes.contract"
+
+component KeepViews
+  state round = 0
+  resource saved = keepViews(round) as shape Done else empty() transient
+  resource views = viewsChanged() as shape ViewsChanged else empty() transient
+  task noteViews when views.revision > 0 key=`${views.revision}`
+    after(1, save)
+  action save
+    round = round + 1
+  view
+    text "" display="none"
