@@ -68,7 +68,7 @@ component MyCodeKeyScreen
   state consented = false
   resource links = legalLinks(termsAgreed) as shape LegalLinks else empty() transient
   derive row = keyRow(keys, company)
-  derive ready = source.known and not source.failed
+  derive ready = source.known
   derive canSave = ready and keys.available and key.trim() != "" and not pending(sent)
   derive step = agreeing or agreeOnly
   derive offered = ready and keys.available and row.consentCurrent

@@ -199,3 +199,14 @@ test "a plugin button keeps its width while it installs"
   clock settle
   expect layout "plugin-pstack-install" width == 51.28
   expect layout "plugin-pstack-row" bottom == 289
+
+test "a failed silent refresh leaves the key sheet ready to save"
+  at "/my/connections/code-keys"
+  clock data
+  clock settle
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 500 {"error": {"code": "INTERNAL", "message": ""}}
+  tap "code-key-add-ANTHROPIC"
+  clock data
+  clock settle
+  type "code-key-input" "sample"
+  expect enabled "code-key-save"
