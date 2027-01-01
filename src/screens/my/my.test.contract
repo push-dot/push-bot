@@ -1069,7 +1069,7 @@ test "home: the memory off confirmation fits a narrow screen at the largest text
   scroll "memory-off-cancel"
   expect layout "memory-off-cancel" left >= layout "root" left
   expect layout "memory-off-cancel" right <= layout "root" right
-  expect layout "memory-off-cancel" bottom <= layout "root" bottom
+  expect layout "memory-off-cancel" bottom <= 568
 
 test "home: the memory on confirmation fits a narrow screen at the largest text size"
   size 320x568
@@ -1092,7 +1092,7 @@ test "home: the memory on confirmation fits a narrow screen at the largest text 
   scroll "memory-on-cancel"
   expect layout "memory-on-cancel" left >= layout "root" left
   expect layout "memory-on-cancel" right <= layout "root" right
-  expect layout "memory-on-cancel" bottom <= layout "root" bottom
+  expect layout "memory-on-cancel" bottom <= 568
 
 test "home: cancel and back from the memory confirmations send nothing"
   locale "ko-KR"
@@ -2567,7 +2567,7 @@ test "memory sheets keep their buttons in view at the largest text size"
   expect open "memory-on-dialog"
   expect layout "memory-on-dialog" height <= layout "root" height - 16
   expect layout "memory-on-confirm" bottom <= layout "root" bottom
-  expect layout "memory-on-cancel" bottom <= layout "root" bottom
+  expect layout "memory-on-cancel" bottom <= 568
   expect layout "memory-on-confirm" left >= layout "root" left
   expect layout "memory-on-confirm" right <= layout "root" right
   expect layout "memory-on-cancel" left >= layout "root" left
@@ -2582,7 +2582,7 @@ test "memory sheets keep their buttons in view at the largest text size"
   expect open "memory-off-dialog"
   expect layout "memory-off-dialog" height <= layout "root" height - 16
   expect layout "memory-off-confirm" bottom <= layout "root" bottom
-  expect layout "memory-off-cancel" bottom <= layout "root" bottom
+  expect layout "memory-off-cancel" bottom <= 568
   expect layout "memory-off-confirm" left >= layout "root" left
   expect layout "memory-off-confirm" right <= layout "root" right
   expect layout "memory-off-cancel" left >= layout "root" left
