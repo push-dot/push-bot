@@ -88,6 +88,10 @@ test "the drawer shows the profile photo and marks the open tab"
   expect tree has "home-drawer-my-photo"
   expect layout "home-drawer-my-photo" width == 44
   expect layout "home-drawer-my-icon" width == 24
+  expect layout "home-drawer-my" width == 44
+  expect layout "home-drawer-my" height == 44
+  expect layout "home-drawer-my-photo" left == layout "home-drawer-my" left within 0.5
+  expect layout "home-drawer-my-photo" top == layout "home-drawer-my" top within 0.5
   expect name "home-drawer-my" == "마이"
 
 test "the drawer without a photo shows the tab icon"
@@ -103,6 +107,8 @@ test "the drawer without a photo shows the tab icon"
   expect tree missing "home-drawer-my-photo"
   expect tree has "home-drawer-my-icon"
   expect layout "home-drawer-my-icon" width == 24
+  expect layout "home-drawer-my" width == 44
+  expect layout "home-drawer-my" height == 44
 
 test "the drawer's background, rows and footer are one box"
   locale "ko-KR"
