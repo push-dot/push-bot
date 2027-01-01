@@ -1,0 +1,43 @@
+use HeaderParts from "./app_header.contract"
+
+shape Search
+  route: string
+  text: string
+  focus: bool
+  open: bool
+  hidden: bool
+
+fn noSearch(): Search = Search(route="", text="", focus=false, open=false, hidden=false)
+fn typedSearch(s: Search, route: string, v: string): Search = s.route == route ? Search(s, text=v) : Search(route=route, text=v, focus=false, open=false, hidden=false)
+fn focusedSearch(s: Search, route: string, on: bool): Search = s.route == route ? Search(s, focus=on) : on ? Search(route=route, text="", focus=true, open=false, hidden=false) : s
+
+component SearchHeader
+  props
+    lead: string
+    leadId: string
+    press: action
+    title: string
+    titleId: string
+    large: bool
+    route: string
+    search: Search
+    setSearch: action
+    shown: bool
+    placeholder: string
+    label: string
+    testId: string
+  slot
+  action typed(v: string)
+    setSearch(typedSearch(search, route, v))
+  action entered
+    setSearch(focusedSearch(search, route, true))
+  action left
+    setSearch(focusedSearch(search, route, false))
+  action ended
+    setSearch(noSearch())
+  view
+    header display="flex" flex-wrap="wrap" align-items="center" gap=8
+      HeaderParts(lead=lead, leadId=leadId, press=press, title=title, titleId=titleId, large=large)
+        children
+      if shown
+        input id=testId type="search" value=(search.route == route ? search.text : "") input=typed focus=entered blur=left cancel=ended placeholder=placeholder aria-label=label maxlength=(route == "notionPages" ? 200 : 524288) width="100%" font-size="min(1rem, 20px)" testId=testId

@@ -4,6 +4,7 @@ use ApplicationsHome, ApplicationDetailScreen, ApplicationSentScreen from "../..
 use TermsDocument from "../../features/terms/index.contract"
 use TermsStep from "../../features/auth/index.contract"
 use MyVaultScreen from "../../features/vault/index.contract"
+use Search from "../../shared/components/search_header.contract"
 use NotFoundScreen from "../shared/notfound.contract"
 use ConnectionSource from "../../shared/components/connection_gate.contract"
 use CodeKeys from "../../shared/components/code_keys.contract"
@@ -17,6 +18,7 @@ fn isLegal(section: string): bool = ["termsOfService", "privacyPolicy", "paidSer
 
 component MyScreens
   props
+    search: Search
     route: string
     scope: string
     dark: bool
@@ -95,7 +97,7 @@ component MyScreens
       else if route == "account"
         MyAccountScreen(termsAgreed=agreedVersion, scope=scope, sessionChanged=sessionChanged, active=active, birthDate=birthDate, country=country, open=open)
       else if route == "connections"
-        MyConnectionsScreen(google=google, github=github, notion=notion, drive=drive, repos=repos, googleSource=googleSource, githubSource=githubSource, notionSource=notionSource, driveSource=driveSource, reposSource=reposSource, reread=reread, termsAgreed=agreedVersion, codeOn=codeOn, dark=dark, only=connectionsOnly, report=reportConnections, scope=scope, active=active, open=open, consentGrant=consentGrant, consumedGrant=consumedGrant, consumedGrantSeq=consumedGrantSeq, consumedGrantOrigin=consumedGrantOrigin, consumeConsent=consumeConsent, clearConsumed=clearConsumed)
+        MyConnectionsScreen(query=(search.route == "connections" ? search.text : ""), google=google, github=github, notion=notion, drive=drive, repos=repos, googleSource=googleSource, githubSource=githubSource, notionSource=notionSource, driveSource=driveSource, reposSource=reposSource, reread=reread, termsAgreed=agreedVersion, codeOn=codeOn, dark=dark, only=connectionsOnly, report=reportConnections, scope=scope, active=active, open=open, consentGrant=consentGrant, consumedGrant=consumedGrant, consumedGrantSeq=consumedGrantSeq, consumedGrantOrigin=consumedGrantOrigin, consumeConsent=consumeConsent, clearConsumed=clearConsumed)
       else if route == "codeKeys"
         MyCodeKeysScreen(keys=keys, source=keysSource, reread=reread, scope=scope, active=active, open=open)
       else if route == "codeKey" and isCodeCompany(service)
@@ -103,7 +105,7 @@ component MyScreens
       else if route == "codeKey"
         NotFoundScreen(home=goHome)
       else if route == "notionPages"
-        NotionPagesScreen(integration=notion, source=notionSource, reread=reread, termsAgreed=agreedVersion, scope=scope, back=back, active=active, open=open, connectionsBelow=connectionsBelow, consentGrant=consentGrant, consumedGrant=consumedGrant, consumedGrantSeq=consumedGrantSeq, consumedGrantOrigin=consumedGrantOrigin, consumeConsent=consumeConsent, clearConsumed=clearConsumed)
+        NotionPagesScreen(text=(search.route == "notionPages" ? search.text : ""), integration=notion, source=notionSource, reread=reread, termsAgreed=agreedVersion, scope=scope, back=back, active=active, open=open, connectionsBelow=connectionsBelow, consentGrant=consentGrant, consumedGrant=consumedGrant, consumedGrantSeq=consumedGrantSeq, consumedGrantOrigin=consumedGrantOrigin, consumeConsent=consumeConsent, clearConsumed=clearConsumed)
       else if route == "driveFiles"
         DriveFilesScreen(integration=drive, source=driveSource, reread=reread, termsAgreed=agreedVersion, scope=scope, active=active, open=open, consentGrant=consentGrant, consumedGrant=consumedGrant, consumedGrantSeq=consumedGrantSeq, consumedGrantOrigin=consumedGrantOrigin, consumeConsent=consumeConsent, clearConsumed=clearConsumed)
       else if route == "connectionConsent" and isConnectionService(service)

@@ -26,6 +26,7 @@ use SavedFile from "./src/features/files/index.contract"
 use CrashReportSheet from "./src/features/crash/index.contract"
 use Toast from "./src/shared/components/toast.contract"
 use AppHeader from "./src/shared/components/app_header.contract"
+use SearchHeader, Search, noSearch from "./src/shared/components/search_header.contract"
 use CodeDeleteResult from "./src/features/code/index.contract"
 use b1, b2, c1, h1, h3, tab, button from "./src/theme/tokens.contract"
 use subscribePush, pushPermissionState, PushSubscription, PushPermissionStatus from "@exact/push"
@@ -529,9 +530,18 @@ component PushBot
   derive drawerShown = drawerOpen and homeActive
   task closeDrawerAway when drawerOpen and not homeActive
     after(1, closeDrawer)
-  state findChat = false
-  state findQuery = ""
+  state search = noSearch()
+  derive findChat = search.route == "chat" and search.open
+  derive findQuery = findChat ? search.text : ""
   state findHit = 0
+  action setSearch(next: Search)
+    if next.text != search.text
+      findHit = 0
+    search = next
+  task forgetSearch when search.route == "chat" and top(nav).name != "chat" or ["newBot", "connections", "notionPages"].includes(search.route) and not stack(nav).map(x => x.name).includes(search.route)
+    after(1, dropSearch)
+  action dropSearch
+    search = noSearch()
   state quickSendSeq = 0
   state quickSendGo = 0
   state quickSendBot = ""
@@ -550,25 +560,10 @@ component PushBot
   derive findOrdinal = findHitIds.filter(id => id == findHitId).length - 1 - findHitIds.slice(0, findHit).filter(id => id == findHitId).length
   derive findWant = match findMatches.items.at(findHit) { case some(m) => m.messageId, case none => "" }
   derive findLabel = findHitIds.length == 0 ? "0/0" : `${findHit + 1}/${findHitIds.length}`
-  action setFinding(v: bool)
-    findChat = v
-    findQuery = ""
-    findHit = 0
-    if v
-      focus("find")
-  action editFinding(v: string)
-    findQuery = v
-    findHit = 0
   action olderFinding
     findHit = findHitIds.length == 0 ? 0 : (findHit + 1) % findHitIds.length
   action newerFinding
     findHit = findHitIds.length == 0 ? 0 : (findHit - 1 + findHitIds.length) % findHitIds.length
-  task clearFinding when findChat and top(nav).name != "chat"
-    after(1, dropFinding)
-  action dropFinding
-    findChat = false
-    findQuery = ""
-    findHit = 0
   state codeKept = "" persist
   state codeEpoch = 0
   state codeDue = true
@@ -873,7 +868,7 @@ component PushBot
                       else if e.name == "vault"
                         AppHeader(lead="", leadId="", press=back, title=t("my.vault"), titleId="title-my-vault", large=false)
                       else if e.name == "connections"
-                        AppHeader(lead="close", leadId="connections-close", press=back, title=t("my.connections"), titleId="title-my-connections", large=false)
+                        SearchHeader(lead="close", leadId="connections-close", press=back, title=t("my.connections"), titleId="title-my-connections", large=false, route="connections", search=search, setSearch=setSearch, shown=true, placeholder=t("connections.search.placeholder"), label=t("connections.search.label"), testId="connections-search")
                           if connectionsCount > 0
                             button buttonStyle="glass" press=toggleConnectionsOnly aria-pressed=connectionsOnly aria-label=t("connections.count", count=connectionsCount) font-size="min(0.9375rem, 15px)" font-weight=700 testId="connections-count"
                               text (connectionsOnly ? t("connections.countOn", count=connectionsCount) : t("connections.count", count=connectionsCount))
@@ -882,7 +877,7 @@ component PushBot
                       else if e.name == "codeKeys"
                         AppHeader(lead="close", leadId="code-keys-close", press=back, title=t("codeKeys.title"), titleId="title-code-keys", large=false)
                       else if e.name == "notionPages"
-                        AppHeader(lead="", leadId="", press=back, title=t("notion.title"), titleId="title-notion-pages", large=false)
+                        SearchHeader(lead="", leadId="", press=back, title=t("notion.title"), titleId="title-notion-pages", large=false, route="notionPages", search=search, setSearch=setSearch, shown=true, placeholder=t("notion.searchPlaceholder"), label=t("notion.searchPlaceholder"), testId="notion-search")
                       else if e.name == "driveFiles"
                         AppHeader(lead="", leadId="", press=back, title=t("drive.title"), titleId="title-drive-files", large=false)
                       else if e.name == "consentText"
@@ -904,7 +899,7 @@ component PushBot
                       else if e.name == "unavailable"
                         CodeUnavailableScreen(termsAgreed=access.termsVersion, home=goHome)
                       else if ownsChat(e.name)
-                        ChatScreens(termsAgreed=access.termsVersion, route=e.name, botId=e.params.botId, updated=(searchParam(e, "updated") == "1"), qs=e.params.qs, requestId=e.params.requestId, at=searchParam(e, "at"), back=back, open=follow, openCodeSession=openCodeSession, openPlanScreen=openPlanScreen, plan=chatPlan.plan, swap=swap, active=(top(nav).name == e.name), askPush=askPush, pushState=pushPermission.state, pushPrompted=pushPrompted, markPushPrompted=markPushPrompted, onFind=setFinding, finding=findChat, findQuery=findQuery, editFind=editFinding, findWant=findWant, findOrdinal=findOrdinal, findCount=findHitIds.length, findLabel=findLabel, olderFind=olderFinding, newerFind=newerFinding, quickSendSeq=quickSendSeq, quickSendGo=quickSendGo, quickSendBot=quickSendBot, quickSendQs=quickSendQs, noteQuickSend=noteQuickSend, consumeQuickSend=consumeQuickSend, push=openCode)
+                        ChatScreens(termsAgreed=access.termsVersion, route=e.name, botId=e.params.botId, updated=(searchParam(e, "updated") == "1"), qs=e.params.qs, requestId=e.params.requestId, at=searchParam(e, "at"), back=back, open=follow, openCodeSession=openCodeSession, openPlanScreen=openPlanScreen, plan=chatPlan.plan, swap=swap, active=(top(nav).name == e.name), askPush=askPush, pushState=pushPermission.state, pushPrompted=pushPrompted, markPushPrompted=markPushPrompted, search=search, setSearch=setSearch, finding=findChat, findQuery=findQuery, findWant=findWant, findOrdinal=findOrdinal, findCount=findHitIds.length, findLabel=findLabel, olderFind=olderFinding, newerFind=newerFinding, quickSendSeq=quickSendSeq, quickSendGo=quickSendGo, quickSendBot=quickSendBot, quickSendQs=quickSendQs, noteQuickSend=noteQuickSend, consumeQuickSend=consumeQuickSend, push=openCode)
                       else if ownsBots(e.name)
                         BotsScreens(termsAgreed=access.termsVersion, route=e.name, scope=`${e.id}`, botId=e.params.botId, postingId=e.params.postingId, color=e.params.color, active=(top(nav).name == e.name), back=back, open=follow, openApplications=openApplications, recordOutcome=recordOutcome, noteStarted=noteStarted, openBot=openBot, openBotClosingSheet=openBotClosingSheet, toPlan=toPlan, organizing=organizingNewBot, setOrganizing=setOrganizingNewBot, onSearch=setSearching, overlay=coverHome, offline=(access.unconfirmed == some(true)))
                       else if ownsCode(e.name)
@@ -912,7 +907,7 @@ component PushBot
                       else if ownsMaterials(e.name)
                         MaterialsScreens(route=e.name, scope=`${e.id}`, kind=e.params.kind, id=e.params.id, versionId=e.params.versionId, jobId=searchParam(e, "jobId"), active=(top(nav).name == e.name), back=back, open=follow, openInTab=openInTab, onSearch=setSearching, share=shareDoc, shareError=docShareError, pickedFiles=materialPicked, pickedSeq=materialPickSeq, pickFiles=setMaterialPicked, clearPicked=clearMaterialPicked, push=openCode, offline=(access.unconfirmed == some(true)))
                       else if ownsMy(e.name)
-                        MyScreens(google=linkGoogle, github=linkGithub, notion=linkNotion, drive=linkDrive, keys=linkKeys, repos=linkRepos, googleSource=ConnectionSource(known=current(linkGoogle), failed=failed(linkGoogle), busy=pending(linkGoogle)), githubSource=ConnectionSource(known=current(linkGithub), failed=failed(linkGithub), busy=pending(linkGithub)), notionSource=ConnectionSource(known=current(linkNotion), failed=failed(linkNotion), busy=pending(linkNotion)), driveSource=ConnectionSource(known=current(linkDrive), failed=failed(linkDrive), busy=pending(linkDrive)), keysSource=ConnectionSource(known=current(linkKeys), failed=failed(linkKeys), busy=pending(linkKeys)), reposSource=ConnectionSource(known=current(linkRepos), failed=failed(linkRepos), busy=pending(linkRepos)), reread=reread, route=e.name, codeOn=codeOn, codeTab=codeTab, language=deviceTime.resolvedLocale, agreedVersion=access.termsVersion, agreedTerms=agreedTerms, scope=`${e.id}`, dark=darkLook, section=e.params.section, sessionChanged=sessionChanged, back=back, open=follow, openPlugins=openCode, theme=theme, pickTheme=pickTheme, active=(top(nav).name == e.name), connectionsBelow=(depth(nav) > 1 ? (match stack(nav).at(depth(nav) - 2) { case some(x) => x.name == "connections", case none => false }) : false), askPush=askPush, pushState=pushPermission.state, pushAskedOK=pushAskedOK, pushAskedFailed=pushAskedFailed, pushAskedPending=pushAskedPending, pushAskedMessage=pushAskedMessage, pushError=pushError, birthDate=birthDate, country=country, siteActions=siteActions.enabled, service=e.params.service, consentOrigin=searchParam(e, "from"), consentOriginPresent=(searchParam(e, "from") == "notionPages" ? stack(nav).map(x => x.name).includes("notionPages") : searchParam(e, "from") == "driveFiles" ? stack(nav).map(x => x.name).includes("driveFiles") : searchParam(e, "from") == "connections" ? stack(nav).map(x => x.name).includes("connections") : false), connectionsPresent=connectionsOpen, connectionsOnly=connectionsOnly, reportConnections=reportConnections, consentGrant=consentGrant, consumedGrant=consumedGrant, consumedGrantSeq=consumedGrantSeq, consumedGrantOrigin=consumedGrantOrigin, consumeConsent=consumeConsent, clearConsumed=clearConsumedGrant, grantConsent=grantConsent, goHome=goHome, swap=swap, applicationId=e.params.applicationId, withdrawnId=withdrawnId, withdrawSeq=withdrawSeq, withdrawBusy=pending(withdrawal), withdraw=withdrawApplicationNow, withdrawNote=(e.params.applicationId == withdrawingId ? (match withdrawal { case some(r) => r.message, case none => "" }) : ""))
+                        MyScreens(search=search, google=linkGoogle, github=linkGithub, notion=linkNotion, drive=linkDrive, keys=linkKeys, repos=linkRepos, googleSource=ConnectionSource(known=current(linkGoogle), failed=failed(linkGoogle), busy=pending(linkGoogle)), githubSource=ConnectionSource(known=current(linkGithub), failed=failed(linkGithub), busy=pending(linkGithub)), notionSource=ConnectionSource(known=current(linkNotion), failed=failed(linkNotion), busy=pending(linkNotion)), driveSource=ConnectionSource(known=current(linkDrive), failed=failed(linkDrive), busy=pending(linkDrive)), keysSource=ConnectionSource(known=current(linkKeys), failed=failed(linkKeys), busy=pending(linkKeys)), reposSource=ConnectionSource(known=current(linkRepos), failed=failed(linkRepos), busy=pending(linkRepos)), reread=reread, route=e.name, codeOn=codeOn, codeTab=codeTab, language=deviceTime.resolvedLocale, agreedVersion=access.termsVersion, agreedTerms=agreedTerms, scope=`${e.id}`, dark=darkLook, section=e.params.section, sessionChanged=sessionChanged, back=back, open=follow, openPlugins=openCode, theme=theme, pickTheme=pickTheme, active=(top(nav).name == e.name), connectionsBelow=(depth(nav) > 1 ? (match stack(nav).at(depth(nav) - 2) { case some(x) => x.name == "connections", case none => false }) : false), askPush=askPush, pushState=pushPermission.state, pushAskedOK=pushAskedOK, pushAskedFailed=pushAskedFailed, pushAskedPending=pushAskedPending, pushAskedMessage=pushAskedMessage, pushError=pushError, birthDate=birthDate, country=country, siteActions=siteActions.enabled, service=e.params.service, consentOrigin=searchParam(e, "from"), consentOriginPresent=(searchParam(e, "from") == "notionPages" ? stack(nav).map(x => x.name).includes("notionPages") : searchParam(e, "from") == "driveFiles" ? stack(nav).map(x => x.name).includes("driveFiles") : searchParam(e, "from") == "connections" ? stack(nav).map(x => x.name).includes("connections") : false), connectionsPresent=connectionsOpen, connectionsOnly=connectionsOnly, reportConnections=reportConnections, consentGrant=consentGrant, consumedGrant=consumedGrant, consumedGrantSeq=consumedGrantSeq, consumedGrantOrigin=consumedGrantOrigin, consumeConsent=consumeConsent, clearConsumed=clearConsumedGrant, grantConsent=grantConsent, goHome=goHome, swap=swap, applicationId=e.params.applicationId, withdrawnId=withdrawnId, withdrawSeq=withdrawSeq, withdrawBusy=pending(withdrawal), withdraw=withdrawApplicationNow, withdrawNote=(e.params.applicationId == withdrawingId ? (match withdrawal { case some(r) => r.message, case none => "" }) : ""))
         else if failed(access) and access.kind != "admitted"
           AccessErrorScreen(retry=sessionChanged)
         else if access.kind == "waiting"

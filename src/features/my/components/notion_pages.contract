@@ -108,6 +108,7 @@ component NotionPageRowView
 
 component NotionPagesScreen
   props
+    text: string
     termsAgreed: option<string>
     scope: string
     back: action
@@ -123,7 +124,6 @@ component NotionPagesScreen
     integration: NotionConnection
     source: ConnectionSource
     reread: action
-  state text = ""
   state q = ""
   state rows: NotionPageRow[] = []
   state kept: NotionPageRow[] = []
@@ -207,8 +207,6 @@ component NotionPagesScreen
     open(path("connectionConsent", "notion") + "?from=notionPages")
   action adoptIds
     serverIds = integration.pageIds
-  action editSearch(v: string)
-    text = v
   action commit
     q = text.trim()
     cursor = ""
@@ -496,9 +494,6 @@ component NotionPagesScreen
           if toast != ""
             Toast(message=toast, dismiss=hideToast, seq=0)
           ConnectionGate(ready=(sourceSettled(source) and (loaded or failed or searchFailure)), active=active, opened=giveUpSearch, label=t("common.loading"), testId="notion-loading")
-            row align-items="center" gap=8 min-height=52 margin="8px 20px max(0px, calc(24px - 1rem))" padding="0 16px" border-radius=26 background-color="push.fill" box-sizing="border-box"
-              image "symbol:search" font-size=17 color="push.t3" aria-hidden=true
-              input id="notion-search" type="search" value=text input=editSearch placeholder=t("notion.searchPlaceholder") aria-label=t("notion.searchPlaceholder") maxlength=200 testId="notion-search" flex=1 min-width=0 border="none" background-color="transparent" class=b1 color="push.t1"
             if reconnect and reconnectMessage != ""
               row display="flex" align-items="center" gap=8 margin="0 20px 8px" padding="10px 12px" background-color="push.fill" class=radiusCard
                 text keepWords(reconnectMessage) overflow-wrap="anywhere" class=c1 color="push.t2" flex=1 min-width=0 testId="notion-reconnect-message"
@@ -530,7 +525,7 @@ component NotionPagesScreen
                 column flex=1 align-items="center" justify-content="center" gap=12 padding="40px 24px" testId="notion-empty-results"
                   text keepWords(t("notion.noResults")) overflow-wrap="anywhere" class=b1 color="push.t2" text-align="center"
             else
-              list background-color="push.bg" id="notion-pages" virtualized=true appearance="none" flex=1 min-height=0 estimated-item-height=76 class=headerEdge testId="notion-pages" reachend=loadMore
+              list background-color="push.bg" id="notion-pages" keyboardDismissMode="on-drag" virtualized=true appearance="none" flex=1 min-height=0 estimated-item-height=76 class=headerEdge testId="notion-pages" reachend=loadMore
                 for r in rows key=r.id
                   NotionPageRowView(r=r, scope=scope, checked=checked.includes(r.id), disabled=(limitReached and not checked.includes(r.id)), imported=(r.sourceId != ""), importing=(importing == r.id), failed=(importing != r.id and resultFor(results, r.id).pageId != "" and not resultFor(results, r.id).ok), failedText=(resultFor(results, r.id).error == t("connections.consentRequired") ? t("connections.consentRequired") : resultFor(results, r.id).error == t("connections.consentNeeded") ? t("connections.consentNeeded") : ""), toggle=toggle(r.id, r.key), retry=retryImport(r.id), reimport=reimport(r.id), askDelete=askDelete(r.id))
                 if pending(found) and loaded
