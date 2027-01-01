@@ -1,4 +1,5 @@
 use AppHeader from "../../shared/components/app_header.contract"
+use SearchInput, Search, searchField from "../../shared/components/search_header.contract"
 use QuickView, ChangeSheetView, ReviewPage, VaultRequest from "../../features/chat/index.contract"
 
 fn mascotMark(body: string, dark: bool): string = body == "push.botBody" ? (dark ? "assets/icons/mascot/push-dark.png" : "assets/icons/mascot/push.png") : body == "#2BB5A0" ? "assets/icons/mascot/teal.png" : body == "#5BC0EB" ? "assets/icons/mascot/sky.png" : body == "#3B82F6" ? "assets/icons/mascot/blue.png" : body == "#8B6FE8" ? "assets/icons/mascot/violet.png" : body == "#F06595" ? "assets/icons/mascot/pink.png" : body == "#E5484D" ? "assets/icons/mascot/red.png" : body == "#F2704E" ? "assets/icons/mascot/coral.png" : body == "#E0A040" ? "assets/icons/mascot/amber.png" : body == "#7FB069" ? "assets/icons/mascot/green.png" : body == "#8A6A4E" ? "assets/icons/mascot/brown.png" : "assets/icons/mascot/gray.png"
@@ -10,15 +11,21 @@ component ChatNativeHeader
     back: action
     profile: action
     dark: bool
+    search: Search
+    setSearch: action
+    finding: bool
   view
-    header display="flex" align-items="center" gap=8
+    header display="flex" flex-wrap=(finding ? "wrap" : "nowrap") align-items="center" gap=8
       button id="close" testId="close" press=back aria-label=t("chat.back") display="none" width=1 height=1
       row press=profile role="button" gap=8 align-items="center" flex=1 min-width=0 backgroundMaterial="glass" height=44 border-radius=22 padding="0 14px 0 6px" testId="chat-title-profile"
         column width=32 height=32 background-color="transparent"
           image mascotMark(body, dark) width=32 height=32 object-fit="contain" aria-hidden=true testId="chat-title-mark"
         text title role="heading" aria-level=2 flex=1 testId="chat-title"
-      button buttonStyle="glass" width=44 height=44 popovertarget="chat-menu" aria-label=t("agenda.more") testId="chat-more"
-        image "symbol:ellipsis" font-size=22
+      if not finding
+        button buttonStyle="glass" width=44 height=44 popovertarget="chat-menu" aria-label=t("agenda.more") testId="chat-more"
+          image "symbol:ellipsis" font-size=22
+      if searchField(search, "chat")
+        SearchInput(route="chat", search=search, setSearch=setSearch, placeholder=t("chat.find.placeholder"), label=t("chat.find.placeholder"), testId="find-input")
 
 shape Media
   accessibilityTextSize: bool
@@ -49,13 +56,6 @@ component ReviewHeader
   resource page = chatReview(botId) as shape ReviewPage else empty() transient
   view
     AppHeader(lead="close", leadId="review-close", press=back, title=page.title, titleId="review-title", large=false)
-
-component ChatFindHeader
-  props
-    back: action
-  view
-    header display="flex" align-items="center"
-      button id="close" press=back aria-label=t("chat.back") aria-hidden=true appearance="none" position="absolute" width=1 height=1
 
 component SecureInputHeader
   props

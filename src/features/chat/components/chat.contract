@@ -181,7 +181,6 @@ component ChatScreen
     onFind: action
     finding: bool
     findQuery: string
-    editFind: action
     findWant: string
     findOrdinal: number
     findCount: number
@@ -215,7 +214,7 @@ component ChatScreen
   derive wide = xl or large
   action measure(w: number, h: number)
     large = h >= 28
-  derive clearance = finding ? "calc(var(--chat-window-top) + 68px)" : "calc(var(--chat-top) + 8px)"
+  derive clearance = "calc(var(--chat-top) + 8px)"
   derive transcriptPad = motion.keyboardHeight > 0 ? 8 : 16
   resource head = chatBot(botId) as shape ChatHeader else empty() transient
   resource placeholder = chatPlaceholder(botId) as shape ChatPlaceholder else empty() transient
@@ -714,7 +713,7 @@ component ChatScreen
   action toFocus
     scrollIntoView("transcript", older.focusId, block="center")
   action openFind
-    onFind(true)
+    onFind()
   action askClear
     showModal(`chat-clear-${botId}`)
   action confirmClear
@@ -862,23 +861,7 @@ component ChatScreen
   action afterFileOpen
     open(path("chatFile", botId))
   view
-    column flex=1 min-height=0 display=(showUi ? "flex" : "none") flex-direction="column" background-color="push.bg" color="push.t1" testId=(showUi ? "chat" : "chat-driver") aria-hidden=(not showUi) --chat-top="var(--exact-safe-area-inset-top)" --chat-window-top="var(--exact-window-safe-area-inset-top, var(--exact-safe-area-inset-top))"
-      column id="find-group" position="absolute" top=0 left=0 right=0 z-index=6 display="flex" flex-direction="column" -exact-safe-area-ignore="container top" padding-top="var(--exact-window-safe-area-inset-top, var(--exact-safe-area-inset-top))" padding-left=16 padding-right=16 pointer-events=(finding ? "auto" : "none") background-color=(finding ? "push.headerGlass" : "transparent") testId="find-group"
-        if finding
-          row align-items="center" gap=12 height=(xl ? 52 : 44) margin="0 0 8px" testId="find-bar"
-            row flex=1 min-width=0 align-items="center" gap=8 height=(xl ? 52 : 44) padding="0 14px" border-radius=(xl ? 26 : 22) backgroundMaterial="glass" testId="find-field"
-              image "symbol:search" font-size=17 font-weight=600 color="push.t1" aria-hidden=true
-              input id="find" type="search" value=findQuery input=editFind cancel=onFind(false) placeholder=t("chat.find.placeholder") aria-label=t("chat.find.placeholder") class=b1 flex=1 min-width=0 height=(xl ? 52 : 44) padding=0 border="none" outline="none" background-color="transparent" color="push.t1" testId="find-input"
-              if findLabel != ""
-                text findLabel class=c1 font-weight=700 color="push.t3" testId="find-label"
-            row align-items="center" height=(xl ? 52 : 44) padding=0 border-radius=(xl ? 26 : 22) backgroundMaterial="glass" testId="find-steps"
-              button press=olderFind disabled=(findCount == 0) appearance="none" aria-label=t("chat.find.previous") testId="find-older" width=44 height=(xl ? 52 : 44) display="flex" align-items="center" justify-content="center" opacity=(findCount == 0 ? 0.35 : 1)
-                image "symbol:sf/chevron.up" font-size=17 font-weight=600 color="push.t1" aria-hidden=true
-              button press=newerFind disabled=(findCount == 0) appearance="none" aria-label=t("chat.find.next") testId="find-newer" width=44 height=(xl ? 52 : 44) display="flex" align-items="center" justify-content="center" opacity=(findCount == 0 ? 0.35 : 1)
-                image "symbol:sf/chevron.down" font-size=17 font-weight=600 color="push.t1" aria-hidden=true
-            column width=(xl ? 52 : 44) height=(xl ? 52 : 44) border-radius=(xl ? 26 : 22) backgroundMaterial="glass" display="flex" align-items="center" justify-content="center" testId="find-close-wrap"
-              button press=onFind(false) aria-label=t("chat.find.close") testId="find-close" width=(xl ? 52 : 44) height=(xl ? 52 : 44) display="flex" align-items="center" justify-content="center"
-                image "symbol:close" font-size=16 font-weight=600
+    column flex=1 min-height=0 display=(showUi ? "flex" : "none") flex-direction="column" background-color="push.bg" color="push.t1" testId=(showUi ? "chat" : "chat-driver") aria-hidden=(not showUi) --chat-top="var(--exact-safe-area-inset-top)"
       TextSizeProbe(fit=measure)
       ReadMark(botId=botId, loaded=view.history, away=away, lastId=lastId, lastKind=(match rows.at(-1) { case some(r) => r.kind, case none => "" }), unread=head.unread, visible=(page.visibilityState == "visible"), shown=showUi, running=view.running)
       if loadFailed and rows.length == 0
@@ -956,6 +939,14 @@ component ChatScreen
                   column width=36 height=36 border-radius=18 align-items="center" justify-content="center" background-color=(canSend ? "push.t1" : "push.fill2")
                     svg width=18 height=18 viewBox="0 0 24 24" aria-hidden="true"
                       path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" fill="none" stroke=(canSend ? "push.bg" : "push.t4") stroke-width=2.4 stroke-linecap="round" stroke-linejoin="round"
+      else
+        row padding-left=12 padding-right=12 padding-bottom=(motion.keyboardHeight > 0 ? "64px" : "calc(var(--exact-safe-area-inset-bottom) + 8px)") testId="find-bar"
+          row flex=1 min-width=0 align-items="center" height=(xl ? 52 : 44) padding="0 0 0 16px" border-radius=(xl ? 26 : 22) backgroundMaterial="glass" testId="find-capsule"
+            text (findQuery.trim() == "" ? "" : findLabel) class=c1 font-weight=700 color="push.t2" font-variant-numeric="tabular-nums" role="status" flex=1 min-width=0 testId="find-label"
+            button press=olderFind disabled=(findCount == 0) retainFocus=true appearance="none" aria-label=t("chat.find.previous") testId="find-older" width=44 height=(xl ? 52 : 44) display="flex" align-items="center" justify-content="center" opacity=(findCount == 0 ? 0.35 : 1)
+              image "symbol:sf/chevron.up" font-size=17 font-weight=600 color="push.t1" aria-hidden=true
+            button press=newerFind disabled=(findCount == 0) retainFocus=true appearance="none" aria-label=t("chat.find.next") testId="find-newer" width=44 height=(xl ? 52 : 44) display="flex" align-items="center" justify-content="center" opacity=(findCount == 0 ? 0.35 : 1)
+              image "symbol:sf/chevron.down" font-size=17 font-weight=600 color="push.t1" aria-hidden=true
       column id="chat-menu" popover="auto" role="menu" toggle=menuToggled background-color="push.sheet" border-radius=16 padding=8 testId="chat-menu"
         button press=open(path("botProfile", botId)) popovertarget="chat-menu" popovertargetaction="hide" testId="menu-profile" padding="12px 16px"
           text t("chat.menu.profile") class=b1

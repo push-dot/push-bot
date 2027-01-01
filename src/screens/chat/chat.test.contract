@@ -486,14 +486,9 @@ test "find in chat counts the matches it got and steps through them"
   expect tree has "find-bar"
   expect tree missing "chat-more"
   expect tree missing "composer"
-  expect layout "find-bar" height == 44 within 0.5
-  expect layout "find-field" height == 44 within 0.5
-  expect layout "find-steps" width == 88 within 0.5
-  expect layout "find-steps" height == 44 within 0.5
-  expect layout "find-close" width == 44 within 0.5
-  expect layout "find-close" height == 44 within 0.5
-  expect layout "find-steps" left >= layout "find-field" right + 12 within 0.5
-  expect layout "find-close" left >= layout "find-steps" right + 12 within 0.5
+  expect layout "find-capsule" height == 44 within 0.5
+  expect layout "find-bar" bottom <= layout "chat" bottom
+  expect text "find-label" == ""
   type "find-input" "마감"
   clock data
   clock settle
@@ -502,19 +497,23 @@ test "find in chat counts the matches it got and steps through them"
   clock data
   clock settle
   expect text "find-label" == "2/2"
-  tap "find-close"
+  tap "find-older"
+  clock data
+  clock settle
+  expect text "find-label" == "1/2"
+  tap "transcript" at 5 200
+  clock settle
+  expect text "find-label" == "1/2"
+  tap "find-older"
+  clock data
+  clock settle
+  expect text "find-label" == "2/2"
+  type "find-input" key "Escape"
+  clock +450
   clock settle
   expect tree missing "find-bar"
   expect tree has "chat-more"
   expect tree has "composer"
-  tap "chat-more"
-  clock settle
-  tap "menu-find"
-  clock settle
-  tap "find-close"
-  clock settle
-  expect tree missing "find-bar"
-  expect tree has "chat-more"
 
 test "find with no matches disables stepping and shows 0/0"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-02T00:00:00Z", "user": {"messageId": "m1", "text": "마감 알려 줘", "attachments": []}, "answer": null, "events": [], "assistant": null}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
@@ -532,7 +531,7 @@ test "find with no matches disables stepping and shows 0/0"
   expect disabled "find-older"
   expect disabled "find-newer"
 
-test "the chat header still swaps for find with reduced motion"
+test "the chat header still takes the search field with reduced motion"
   prefer prefers-reduced-motion reduce
   at "/bots/b1"
   clock data
@@ -542,8 +541,9 @@ test "the chat header still swaps for find with reduced motion"
   clock settle
   expect tree has "find-bar"
   expect tree missing "chat-more"
-  expect layout "find-bar" height == 44 within 0.5
-  tap "find-close"
+  expect layout "find-capsule" height == 44 within 0.5
+  type "find-input" key "Escape"
+  clock +450
   clock settle
   expect tree missing "find-bar"
   expect layout "chat-more" height == 44 within 0.5

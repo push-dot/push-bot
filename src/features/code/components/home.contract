@@ -3,10 +3,20 @@ use b1, b2, c1 from "../../../theme/tokens.contract"
 use ScreenError from "../../../shared/components/screen_error.contract"
 use ProGate from "../../billing/index.contract"
 use UpdatedLine from "../../../shared/components/updated_line.contract"
-use searchDock, searchDockBottom from "../../../shared/components/search_dock.contract"
-use searchFieldBox from "../../../shared/components/search_field.contract"
 use EmptyState from "../../../shared/components/empty_state.contract"
 use CodeDeleteSheet from "./delete_sheet.contract"
+
+style newSessionDock
+  position="absolute"
+  left=16
+  right=16
+  z-index=5
+  align-items="center"
+
+style newSessionBox
+  box-sizing="border-box"
+  min-height=44
+  border-radius=22
 
 shape CodeSessionRow
   id: string
@@ -156,9 +166,9 @@ component CodeHome
       CodeDeleteSheet(dialogId=`code-session-delete-${scope}`, titleId="code-session-delete-title", testId="code-session-delete", running=deleteRunning, busy=deleting, confirm=confirmDelete, cancel=cancelDelete, dismiss=cancelDelete)
       if stale and shownItems.length > 0 and kept.updatedAt != "" and shownDeleteError == ""
         UpdatedLine(line=kept.updatedAt, testId="code-sessions-updated", lift=68)
-      column class=searchDock bottom=searchDockBottom(0) align-items="stretch" gap=8
+      column class=newSessionDock bottom="calc(var(--exact-safe-area-inset-bottom) + 8px)" align-items="stretch" gap=8
         if shownDeleteError != ""
           text keepWords(shownDeleteError) class=c1 color="push.red" role="alert" text-align="center" background-color="push.bg" padding="8px 12px" border-radius=12 box-sizing="border-box" width="100%" testId="code-sessions-action-error" overflow-wrap="anywhere"
         row width="100%"
-          button class=searchFieldBox width="100%" press=open(newSessionPath(plan)) appearance="none" display="flex" align-items="center" justify-content="center" background-color="push.ac" testId="new-code-session" aria-label=t("code.session.new")
+          button class=newSessionBox width="100%" press=open(newSessionPath(plan)) appearance="none" display="flex" align-items="center" justify-content="center" background-color="push.ac" testId="new-code-session" aria-label=t("code.session.new")
             text keepWords(t("code.session.new")) color="push.onFill" font-size="1.0625rem" line-height="1.5rem" font-weight=700 overflow-wrap="anywhere"

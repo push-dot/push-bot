@@ -1,5 +1,5 @@
 use ChatScreen, ConsentSheet, NotifySheet, QuickStartSheet, ReviewSheet, FileSheet, MaterialPickSheet, ChangeSheet, SecureInputSheet, VaultRequest from "../../features/chat/index.contract"
-use Search, noSearch, typedSearch, openedSearch from "../../shared/components/search_header.contract"
+use Search, openedSearch from "../../shared/components/search_header.contract"
 use ChatMaterials from "../../features/materials/index.contract"
 
 fn isChatSheet(route: string): bool = ["chatConsent", "chatNotify", "quickStart", "quickAll", "chatReview", "chatFile", "chatPick", "chatChange", "secureInput"].includes(route)
@@ -7,6 +7,9 @@ fn ownsChat(route: string): bool = ["chat", "chatConsent", "chatNotify", "quickS
 fn fitsContent(route: string): bool = ["chatConsent", "chatNotify", "quickStart"].includes(route)
 fn isQuickInput(qs: string): bool = ["link", "exp", "post"].includes(qs)
 fn chatDetent(route: string, qs: string): string = route == "quickStart" and isQuickInput(qs) ? "" : (fitsContent(route) ? "fit-content" : "")
+
+shape ChatPage
+  platform: string
 
 component ChatScreens
   props
@@ -55,12 +58,11 @@ component ChatScreens
   action fetchRequest
     asked = true
     send fetched = chatVaultFetchRequest(botId, requestId)
-  action onFind(v: bool)
-    setSearch(v ? openedSearch("chat", "shown") : noSearch())
-    if v
-      focus("find")
-  action editFind(v: string)
-    setSearch(typedSearch(search, "chat", v))
+  resource page = exactPage() as shape ChatPage else empty()
+  action onFind
+    setSearch(openedSearch("chat", page.platform == "ios" ? "opening" : "shown"))
+    if page.platform != "ios"
+      focus("find-input")
   action onQuickSheetSent(seq: number)
     noteQuickSend(botId, qs, seq)
   view
@@ -76,7 +78,7 @@ component ChatScreens
         if route == "chatMaterials"
           ChatMaterials(botId=botId, active=active, open=open)
         else
-          ChatScreen(botId=botId, at=at, back=back, open=open, openCodeSession=openCodeSession, openPlanScreen=openPlanScreen, plan=plan, active=active, pushState=pushState, pushPrompted=pushPrompted, markPushPrompted=markPushPrompted, onFind=onFind, finding=finding, findQuery=findQuery, editFind=editFind, findWant=findWant, findOrdinal=findOrdinal, findCount=findCount, findLabel=findLabel, olderFind=olderFind, newerFind=newerFind, showUi=(route == "chat"), threadKick=threadKick, quickSendQs=quickSendQs, quickSendSeq=quickSendSeq, quickSendGo=quickSendGo, quickSendBot=quickSendBot, consumeQuickSend=consumeQuickSend, push=push)
+          ChatScreen(botId=botId, at=at, back=back, open=open, openCodeSession=openCodeSession, openPlanScreen=openPlanScreen, plan=plan, active=active, pushState=pushState, pushPrompted=pushPrompted, markPushPrompted=markPushPrompted, onFind=onFind, finding=finding, findQuery=findQuery, findWant=findWant, findOrdinal=findOrdinal, findCount=findCount, findLabel=findLabel, olderFind=olderFind, newerFind=newerFind, showUi=(route == "chat"), threadKick=threadKick, quickSendQs=quickSendQs, quickSendSeq=quickSendSeq, quickSendGo=quickSendGo, quickSendBot=quickSendBot, consumeQuickSend=consumeQuickSend, push=push)
           if route == "chatConsent"
             column position="absolute" inset=0 display="flex" flex-direction="column" z-index=1 background-color="push.bg"
               ConsentSheet(termsAgreed=termsAgreed, botId=botId, updated=updated, back=back, open=open)

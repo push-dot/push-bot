@@ -19,7 +19,7 @@ use A2uiTestHarness from "./src/features/a2ui/index.contract"
 use CompaniesHeader, NewBotHeader from "./src/screens/bots/header.contract"
 use AddBotButton from "./src/screens/bots/add_bot_button.contract"
 use HomeDrawer from "./src/screens/bots/home_drawer.contract"
-use ChatNativeHeader, ChatFindHeader, QuickHeader, ChangeHeader, ReviewHeader, SecureInputHeader from "./src/screens/chat/native_header.contract"
+use ChatNativeHeader, QuickHeader, ChangeHeader, ReviewHeader, SecureInputHeader from "./src/screens/chat/native_header.contract"
 use ChatHeader, ChatPlaceholder, Matches from "./src/features/chat/index.contract"
 use DocViewHeader from "./src/screens/materials/doc_header.contract"
 use SavedFile from "./src/features/files/index.contract"
@@ -795,10 +795,8 @@ component PushBot
                       else if e.name == "bots"
                         SearchHeader(lead="menu", leadId=(nav.tab == t.name ? "home-drawer-open" : `home-drawer-open-${t.name}`), press=openDrawer, title="", titleId="title-bots", large=false, route="bots", search=search, setSearch=setSearch, shown=searchField(search, "bots"), placeholder=t("bot.home.searchPlaceholder"), label=t("bot.home.searchLabel"), testId="home-search")
                           AddBotButton(press=follow(path("newBot")), label=t("bot.home.newAria"), buttonId="home-new-bot", inBar=true)
-                      else if e.name == "chat" and findChat
-                        ChatFindHeader(back=back)
                       else if e.name == "chat"
-                        ChatNativeHeader(title=(chatHead.name != "" ? chatHead.name : chatPlaceholder.listed != "" ? chatPlaceholder.listed : "Push Bot"), body=(chatHead.body != "" ? chatHead.body : "push.botBody"), back=back, profile=follow(path("botProfile", e.params.botId)), dark=darkLook)
+                        ChatNativeHeader(title=(chatHead.name != "" ? chatHead.name : chatPlaceholder.listed != "" ? chatPlaceholder.listed : "Push Bot"), body=(chatHead.body != "" ? chatHead.body : "push.botBody"), back=back, profile=follow(path("botProfile", e.params.botId)), dark=darkLook, search=search, setSearch=setSearch, finding=findChat)
                       else if e.name == "chatMaterials"
                         AppHeader(lead="", leadId="", press=back, title=t("chat.materials.title"), titleId="chat-materials-title", large=false)
                       else if e.name == "agenda"

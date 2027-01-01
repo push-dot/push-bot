@@ -168,41 +168,6 @@ pub fn glass_controls(source: &str, file: &str) -> Vec<String> {
     found
 }
 
-pub fn search_morph(dock: &str, field: &str) -> Vec<String> {
-    let mut found = Vec::new();
-    let close = dock
-        .split('\n')
-        .find(|line| line.contains("testId=`${testId}-close`"));
-    match close {
-        Some(line) => {
-            for keep in ["width=44", "backgroundMaterial=\"glass\"", "aria-label="] {
-                if !line.contains(keep) {
-                    found.push(format!("search_dock close button must keep {keep}"));
-                }
-            }
-            if line.contains("overflow=") || line.contains("color=") {
-                found.push("search_dock close button must not clip or tint its glass".to_string());
-            }
-            if line.contains("-exact-layout-transition=")
-                || line.contains("transition=")
-                || line.contains("opacity=")
-            {
-                found.push("search_dock close button must not animate out".to_string());
-            }
-        }
-        None => found.push("search_dock has no `${testId}-close` button".to_string()),
-    }
-    match field
-        .split('\n')
-        .find(|line| line.contains("testId=`${testId}-field`"))
-    {
-        Some(line) if !line.contains("-exact-layout-transition=") => {}
-        Some(_) => found.push("search field row must not animate its width".to_string()),
-        None => found.push("search_field has no `${testId}-field` row".to_string()),
-    }
-    found
-}
-
 pub fn run(root: &Path) -> ExitCode {
     let skip = |path: &Path| {
         let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
@@ -212,7 +177,7 @@ pub fn run(root: &Path) -> ExitCode {
             || path == root.join("target")
     };
     let keep = |name: &str| name.ends_with(".contract") && !name.ends_with(".test.contract");
-    let mut found: Vec<String> = files_under(root, &skip, &keep)
+    let found: Vec<String> = files_under(root, &skip, &keep)
         .iter()
         .flat_map(|path| {
             let rel = path
@@ -226,12 +191,6 @@ pub fn run(root: &Path) -> ExitCode {
             issues
         })
         .collect();
-    found.extend(search_morph(
-        &fs::read_to_string(root.join("src/shared/components/search_dock.contract"))
-            .unwrap_or_default(),
-        &fs::read_to_string(root.join("src/shared/components/search_field.contract"))
-            .unwrap_or_default(),
-    ));
     for line in &found {
         eprintln!("{line}");
     }
@@ -244,7 +203,7 @@ pub fn run(root: &Path) -> ExitCode {
 
 #[cfg(test)]
 mod tests {
-    use super::{glass_controls, painted_glass, search_morph};
+    use super::{glass_controls, painted_glass};
 
     fn names(line: &str) -> usize {
         painted_glass(line, "f").len()
@@ -388,21 +347,6 @@ mod tests {
             controls("button buttonStyle=\"glass\"\n  column width=32 height=32 background-color=\"#fff\""),
             0
         );
-    }
-
-    #[test]
-    fn the_search_morph_drops_the_x_without_a_slide() {
-        let dock = "button backgroundMaterial=\"glass\" width=44 aria-label=\"검색 닫기\" testId=`${testId}-close`";
-        let field = "row backgroundMaterial=\"glass\" testId=`${testId}-field`";
-        assert!(search_morph(dock, field).is_empty());
-        let animated_width = dock.replace("width=44", "width=(open ? 44 : 0)");
-        assert_eq!(search_morph(&animated_width, field).len(), 1);
-        let animated_out = format!("{dock} -exact-layout-transition=\"x\"");
-        assert_eq!(search_morph(&animated_out, field).len(), 1);
-        let clipped = dock.replace("backgroundMaterial=\"glass\"", "overflow=\"hidden\"");
-        assert!(!search_morph(&clipped, field).is_empty());
-        let field_transition = format!("{field} -exact-layout-transition=\"x\"");
-        assert_eq!(search_morph(dock, &field_transition).len(), 1);
     }
 
     #[test]
