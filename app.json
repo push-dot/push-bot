@@ -77,8 +77,9 @@
       ]
     }
   },
-  "data": ["drawer", "home"],
+  "data": ["drawer", "home", "search"],
   "hatches": {
-    "home-drawer": ["ios"]
+    "home-drawer": ["ios"],
+    "bottom-search": ["ios"]
   }
 }

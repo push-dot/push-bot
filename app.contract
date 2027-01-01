@@ -26,7 +26,8 @@ use SavedFile from "./src/features/files/index.contract"
 use CrashReportSheet from "./src/features/crash/index.contract"
 use Toast from "./src/shared/components/toast.contract"
 use AppHeader from "./src/shared/components/app_header.contract"
-use SearchHeader, Search, noSearch from "./src/shared/components/search_header.contract"
+use SearchHeader, Search, noSearch, searchOn, searchField, searchText, searchWord, readySearch from "./src/shared/components/search_header.contract"
+use SearchCapsule from "./src/shared/components/search_capsule.contract"
 use CodeDeleteResult from "./src/features/code/index.contract"
 use b1, b2, c1, h1, h3, tab, button from "./src/theme/tokens.contract"
 use subscribePush, pushPermissionState, PushSubscription, PushPermissionStatus from "@exact/push"
@@ -503,10 +504,6 @@ component PushBot
   state organizingNewBot = false
   action setOrganizingNewBot(v: bool)
     organizingNewBot = v
-  state searchTab = ""
-  derive searching = searchTab != "" and searchTab == nav.tab
-  action setSearching(v: bool)
-    searchTab = v ? nav.tab : ""
   state connectionsCount = 0
   state connectionsOnly = false
   action reportConnections(count: number, loaded: bool)
@@ -531,8 +528,9 @@ component PushBot
   task closeDrawerAway when drawerOpen and not homeActive
     after(1, closeDrawer)
   state search = noSearch()
-  derive findChat = search.route == "chat" and search.open
+  derive findChat = search.route == "chat" and searchOn(search)
   derive findQuery = findChat ? search.text : ""
+  derive searching = searchOn(search) and search.route == top(nav).name
   state findHit = 0
   action setSearch(next: Search)
     if next.text != search.text
@@ -542,6 +540,13 @@ component PushBot
     after(1, dropSearch)
   action dropSearch
     search = noSearch()
+  task advanceSearch when search.phase == "opening" or search.phase == "closing" key=search.phase
+    after((search.phase == "opening" ? 1 : 450), nextSearch)
+  action nextSearch
+    search = search.phase == "opening" ? readySearch(search) : noSearch()
+  state ownCapsule = false
+  action useOwnCapsule
+    ownCapsule = true
   state quickSendSeq = 0
   state quickSendGo = 0
   state quickSendBot = ""
@@ -782,13 +787,13 @@ component PushBot
               if t.name != "code" or codeTab or nav.tab == "code"
                 column role="tabpanel" id=`panel-${t.name}` position="absolute" inset=0
                   for e in t.stack key=e.id
-                    column navigationKey=`${e.id}` navigationPresentation=(isCrashReport(e.name) or isBotsSheet(e.name) or isChatSheet(e.name) or isMaterialsSheet(e.name) or (isMySheet(e.name, e.params.section) and not (e.name == "connections" and pageHost.platform == "web")) or isCodeSheet(e.name) ? "modal" : "push") navigationSizing="page" navigationBar=(((e.name == "bots" or e.name == "materials") and searching) ? "none" : (e.name == "bots" or e.name == "chat" or (e.name == "connections" and pageHost.platform == "ios") ? "transparent" : (e.name == "notfound" or e.name == "unavailable" or (e.name == "connectionConsent" and not isConnectionService(e.params.service)) or (e.name == "codeKey" and not isCodeCompany(e.params.service))) ? "none" : "auto")) navigationDetent=(isCrashReport(e.name) ? "fit-content" : ownsMaterials(e.name) ? materialsDetent(e.name) : ownsChat(e.name) ? chatDetent(e.name, e.params.qs) : ownsMy(e.name) ? myDetent(e.name) : ownsCode(e.name) ? codeDetent(e.name) : botsDetent(e.name)) navigationGrabber="visible" position="absolute" inset=0 display="flex" flex-direction="column"
-                      if e.name == "materials" and not searching
-                        AppHeader(lead="menu", leadId=(nav.tab == t.name ? "home-drawer-open" : `home-drawer-open-${t.name}`), press=openDrawer, title=t("tab.materials"), titleId="title-materials", large=true)
+                    column navigationKey=`${e.id}` navigationPresentation=(isCrashReport(e.name) or isBotsSheet(e.name) or isChatSheet(e.name) or isMaterialsSheet(e.name) or (isMySheet(e.name, e.params.section) and not (e.name == "connections" and pageHost.platform == "web")) or isCodeSheet(e.name) ? "modal" : "push") navigationSizing="page" navigationBar=(((e.name == "bots" or e.name == "materials") and searching) ? "none" : (e.name == "bots" or e.name == "chat" or (e.name == "connections" and pageHost.platform == "ios") ? "transparent" : (e.name == "notfound" or e.name == "unavailable" or (e.name == "connectionConsent" and not isConnectionService(e.params.service)) or (e.name == "codeKey" and not isCodeCompany(e.params.service))) ? "none" : "auto")) data-search=searchWord(search, e.name, top(nav).name) navigationDetent=(isCrashReport(e.name) ? "fit-content" : ownsMaterials(e.name) ? materialsDetent(e.name) : ownsChat(e.name) ? chatDetent(e.name, e.params.qs) : ownsMy(e.name) ? myDetent(e.name) : ownsCode(e.name) ? codeDetent(e.name) : botsDetent(e.name)) navigationGrabber="visible" position="absolute" inset=0 display="flex" flex-direction="column"
+                      if e.name == "materials"
+                        SearchHeader(lead="menu", leadId=(nav.tab == t.name ? "home-drawer-open" : `home-drawer-open-${t.name}`), press=openDrawer, title=t("tab.materials"), titleId="title-materials", large=true, route="materials", search=search, setSearch=setSearch, shown=searchField(search, "materials"), placeholder=t("materials.search.placeholder"), label=t("materials.search.label"), testId="materials-search")
                           button buttonStyle="glass" width=44 height=44 popovertarget="add-menu" aria-label=t("materials.addAria") testId="add-material"
                             image "symbol:add"
-                      else if e.name == "bots" and not searching
-                        AppHeader(lead="menu", leadId=(nav.tab == t.name ? "home-drawer-open" : `home-drawer-open-${t.name}`), press=openDrawer, title="", titleId="title-bots", large=false)
+                      else if e.name == "bots"
+                        SearchHeader(lead="menu", leadId=(nav.tab == t.name ? "home-drawer-open" : `home-drawer-open-${t.name}`), press=openDrawer, title="", titleId="title-bots", large=false, route="bots", search=search, setSearch=setSearch, shown=searchField(search, "bots"), placeholder=t("bot.home.searchPlaceholder"), label=t("bot.home.searchLabel"), testId="home-search")
                           AddBotButton(press=follow(path("newBot")), label=t("bot.home.newAria"), buttonId="home-new-bot", inBar=true)
                       else if e.name == "chat" and findChat
                         ChatFindHeader(back=back)
@@ -901,11 +906,11 @@ component PushBot
                       else if ownsChat(e.name)
                         ChatScreens(termsAgreed=access.termsVersion, route=e.name, botId=e.params.botId, updated=(searchParam(e, "updated") == "1"), qs=e.params.qs, requestId=e.params.requestId, at=searchParam(e, "at"), back=back, open=follow, openCodeSession=openCodeSession, openPlanScreen=openPlanScreen, plan=chatPlan.plan, swap=swap, active=(top(nav).name == e.name), askPush=askPush, pushState=pushPermission.state, pushPrompted=pushPrompted, markPushPrompted=markPushPrompted, search=search, setSearch=setSearch, finding=findChat, findQuery=findQuery, findWant=findWant, findOrdinal=findOrdinal, findCount=findHitIds.length, findLabel=findLabel, olderFind=olderFinding, newerFind=newerFinding, quickSendSeq=quickSendSeq, quickSendGo=quickSendGo, quickSendBot=quickSendBot, quickSendQs=quickSendQs, noteQuickSend=noteQuickSend, consumeQuickSend=consumeQuickSend, push=openCode)
                       else if ownsBots(e.name)
-                        BotsScreens(search=search, setSearch=setSearch, termsAgreed=access.termsVersion, route=e.name, scope=`${e.id}`, botId=e.params.botId, postingId=e.params.postingId, color=e.params.color, active=(top(nav).name == e.name), back=back, open=follow, openApplications=openApplications, recordOutcome=recordOutcome, noteStarted=noteStarted, openBot=openBot, openBotClosingSheet=openBotClosingSheet, toPlan=toPlan, organizing=organizingNewBot, setOrganizing=setOrganizingNewBot, onSearch=setSearching, overlay=coverHome, offline=(access.unconfirmed == some(true)))
+                        BotsScreens(search=search, setSearch=setSearch, termsAgreed=access.termsVersion, route=e.name, scope=`${e.id}`, botId=e.params.botId, postingId=e.params.postingId, color=e.params.color, active=(top(nav).name == e.name), back=back, open=follow, openApplications=openApplications, recordOutcome=recordOutcome, noteStarted=noteStarted, openBot=openBot, openBotClosingSheet=openBotClosingSheet, toPlan=toPlan, organizing=organizingNewBot, setOrganizing=setOrganizingNewBot, overlay=coverHome, offline=(access.unconfirmed == some(true)))
                       else if ownsCode(e.name)
                         CodeScreens(github=linkGithub, keys=linkKeys, plugins=linkPlugins, repos=linkRepos, githubSource=ConnectionSource(known=current(linkGithub), failed=failed(linkGithub), busy=pending(linkGithub)), keysSource=ConnectionSource(known=current(linkKeys), failed=failed(linkKeys), busy=pending(linkKeys)), pluginsSource=ConnectionSource(known=current(linkPlugins), failed=failed(linkPlugins), busy=pending(linkPlugins)), reposSource=ConnectionSource(known=current(linkRepos), failed=failed(linkRepos), busy=pending(linkRepos)), reread=reread, termsAgreed=access.termsVersion, route=e.name, scope=`${e.id}`, dark=darkLook, active=(top(nav).name == e.name), canGoBack=(depth(nav) > 1), sessionId=e.params.sessionId, askPush=askPush, plan=codePlan.plan, planWaiting=(not current(codePlan) and not failed(codePlan)), model=chosenModel(codePicks, e.params.sessionId), sessionModel=chosenModel(codeSessionModels, e.params.sessionId), pickedFiles=chosenPick(codePicked, e.params.sessionId).files, pickedSeq=chosenPick(codePicked, e.params.sessionId).seq, pickFiles=setCodePicked, clearPicked=clearCodePicked, pickModel=setCodeModel, cost=chosenModel(codeCosts, e.params.sessionId), sessionCost=chosenModel(codeSessionCosts, e.params.sessionId), pickCost=setCodeCost, rememberCost=setCodeSessionCost, rememberModel=setCodeSessionModel, open=openCode, follow=follow, openPlanScreen=openPlanScreen, swap=swap, back=back, deleteId=codeDeleteId, deleting=pending(codeDeleted), deleteError=codeDeleteError, deleteRound=codeDeleteRound, remove=deleteCodeSession, clearDeleteError=clearCodeDeleteError, codeListReload=codeListReload, deletedIds=codeDeletedIds, seenList=codeListSeen, markSeen=markCodeListSeen, reloadCodeSessions=reloadCodeSessions, runningHint=searchParam(e, "running") == "1", runningKnown=searchParam(e, "running") != "", offline=(access.unconfirmed == some(true)))
                       else if ownsMaterials(e.name)
-                        MaterialsScreens(route=e.name, scope=`${e.id}`, kind=e.params.kind, id=e.params.id, versionId=e.params.versionId, jobId=searchParam(e, "jobId"), active=(top(nav).name == e.name), back=back, open=follow, openInTab=openInTab, onSearch=setSearching, share=shareDoc, shareError=docShareError, pickedFiles=materialPicked, pickedSeq=materialPickSeq, pickFiles=setMaterialPicked, clearPicked=clearMaterialPicked, push=openCode, offline=(access.unconfirmed == some(true)))
+                        MaterialsScreens(search=search, route=e.name, scope=`${e.id}`, kind=e.params.kind, id=e.params.id, versionId=e.params.versionId, jobId=searchParam(e, "jobId"), active=(top(nav).name == e.name), back=back, open=follow, openInTab=openInTab, share=shareDoc, shareError=docShareError, pickedFiles=materialPicked, pickedSeq=materialPickSeq, pickFiles=setMaterialPicked, clearPicked=clearMaterialPicked, push=openCode, offline=(access.unconfirmed == some(true)))
                       else if ownsMy(e.name)
                         MyScreens(search=search, google=linkGoogle, github=linkGithub, notion=linkNotion, drive=linkDrive, keys=linkKeys, repos=linkRepos, googleSource=ConnectionSource(known=current(linkGoogle), failed=failed(linkGoogle), busy=pending(linkGoogle)), githubSource=ConnectionSource(known=current(linkGithub), failed=failed(linkGithub), busy=pending(linkGithub)), notionSource=ConnectionSource(known=current(linkNotion), failed=failed(linkNotion), busy=pending(linkNotion)), driveSource=ConnectionSource(known=current(linkDrive), failed=failed(linkDrive), busy=pending(linkDrive)), keysSource=ConnectionSource(known=current(linkKeys), failed=failed(linkKeys), busy=pending(linkKeys)), reposSource=ConnectionSource(known=current(linkRepos), failed=failed(linkRepos), busy=pending(linkRepos)), reread=reread, route=e.name, codeOn=codeOn, codeTab=codeTab, language=deviceTime.resolvedLocale, agreedVersion=access.termsVersion, agreedTerms=agreedTerms, scope=`${e.id}`, dark=darkLook, section=e.params.section, sessionChanged=sessionChanged, back=back, open=follow, openPlugins=openCode, theme=theme, pickTheme=pickTheme, active=(top(nav).name == e.name), connectionsBelow=(depth(nav) > 1 ? (match stack(nav).at(depth(nav) - 2) { case some(x) => x.name == "connections", case none => false }) : false), askPush=askPush, pushState=pushPermission.state, pushAskedOK=pushAskedOK, pushAskedFailed=pushAskedFailed, pushAskedPending=pushAskedPending, pushAskedMessage=pushAskedMessage, pushError=pushError, birthDate=birthDate, country=country, siteActions=siteActions.enabled, service=e.params.service, consentOrigin=searchParam(e, "from"), consentOriginPresent=(searchParam(e, "from") == "notionPages" ? stack(nav).map(x => x.name).includes("notionPages") : searchParam(e, "from") == "driveFiles" ? stack(nav).map(x => x.name).includes("driveFiles") : searchParam(e, "from") == "connections" ? stack(nav).map(x => x.name).includes("connections") : false), connectionsPresent=connectionsOpen, connectionsOnly=connectionsOnly, reportConnections=reportConnections, consentGrant=consentGrant, consumedGrant=consumedGrant, consumedGrantSeq=consumedGrantSeq, consumedGrantOrigin=consumedGrantOrigin, consumeConsent=consumeConsent, clearConsumed=clearConsumedGrant, grantConsent=grantConsent, goHome=goHome, swap=swap, applicationId=e.params.applicationId, withdrawnId=withdrawnId, withdrawSeq=withdrawSeq, withdrawBusy=pending(withdrawal), withdraw=withdrawApplicationNow, withdrawNote=(e.params.applicationId == withdrawingId ? (match withdrawal { case some(r) => r.message, case none => "" }) : ""))
         else if failed(access) and access.kind != "admitted"
@@ -914,7 +919,8 @@ component PushBot
           WaitingScreen(inviteFailed=access.inviteFailed, busy=pending(access), sessionChanged=sessionChanged)
         else
           SignedOutScreen(step=access.step, sessionEndReason=access.sessionEndReason, sessionChanged=sessionChanged, gate=false, termsVersion=access.termsVersion, language=deviceTime.resolvedLocale, formatLocale=deviceTime.formatLocale, accessPending=pending(access))
-        row role="tablist" testId="tabs" display=(access.kind == "admitted" and nav.tab == top(nav).name and not searching ? "flex" : "none")
+        SearchCapsule(shown=(access.kind == "admitted" and nav.tab == top(nav).name and (nav.tab == "bots" or nav.tab == "materials") and not drawerOpen and search.phase != "shown"), tab=nav.tab, own=(ownCapsule or pageHost.platform != "ios"), search=search, setSearch=setSearch, useOwn=useOwnCapsule)
+        row role="tablist" testId="tabs" navigationTabAccessory=(access.kind == "admitted" and nav.tab == top(nav).name and (nav.tab == "bots" or nav.tab == "materials") and not drawerOpen and search.phase != "shown" and not ownCapsule and pageHost.platform == "ios" ? "tab-search" : "") display=(access.kind == "admitted" and nav.tab == top(nav).name and search.phase != "shown" ? "flex" : "none")
           button role="tab" aria-controls="panel-bots" aria-label=t("tab.chat") aria-selected=(nav.tab == "bots") press=pick("bots") testId="tab-bots" flex=1 min-width=0 display="flex" align-items="center" justify-content="center" -exact-press-scale=0.97 -exact-hit-slop="4px 0px" padding="8px 0" color=(nav.tab == "bots" ? "push.acText" : "push.t1")
             image "assets/icons/tabs/chat.png" selected-image="assets/icons/tabs/chat-fill.png" width=24 height=24 object-fit="contain" aria-hidden=true -exact-tint-color=(nav.tab == "bots" ? "push.acText" : "push.t1") testId="tab-bots-icon"
           if codeTab

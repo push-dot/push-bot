@@ -3,7 +3,6 @@ use h1, h3, b1, b2, c1, radiusSm from "../../../theme/tokens.contract"
 use CareerEvidenceList from "./career_list.contract"
 use MaterialsList, MaterialsView from "./materials_list.contract"
 use MaterialsKinds from "./kinds.contract"
-use SearchDock from "../../../shared/components/search_dock.contract"
 use UpdatedLine from "../../../shared/components/updated_line.contract"
 use Uploaded, ScanProgress from "../../files/index.contract"
 use Done from "../../chat/index.contract"
@@ -30,15 +29,14 @@ component MaterialsHome
     scope: string
     active: bool
     open: action
-    onSearch: action
+    text: string
+    finding: bool
     pickedFiles: Picked[]
     pickedSeq: number
     clearPicked: action
     offline: bool
   state tab = "all"
   state q = ""
-  state text = ""
-  state searchOpen = false
   state epoch = 1
   state webUrl = ""
   state moreKey = ""
@@ -80,22 +78,9 @@ component MaterialsHome
   action pickTab(next: string)
     tab = next
   task debounce key=text
-    after(300, commitSearch)
+    after(text == "" ? 1 : 300, commitSearch)
   action commitSearch
     q = text
-  action search(v: string)
-    text = v
-  action openSearch
-    searchOpen = true
-    onSearch(true)
-  action closeSearch
-    searchOpen = false
-    text = ""
-    q = ""
-    onSearch(false)
-  action clearSearch
-    text = ""
-    q = ""
   action loadMore
     if fresh and lib.hasMore and not pending(more)
       moreKey = `${tab}|${q}|${epoch}`
@@ -209,7 +194,7 @@ component MaterialsHome
 
   view
     column position="relative" flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" --materials-bottom="var(--exact-safe-area-inset-bottom)"
-      if searchOpen
+      if finding
         MaterialsList(view=shown, waiting=saved, loading=(not fresh and not failed(lib) and not saved), fault=fault, notice=notice, moreBusy=pending(more), moreFailed=moreFailed, open=open, remove=ask, act=emptyAction, retry=retry, more=loadMore, showAll=pickTab, chat=false, kinds=false)
       else
         if tab == "career"
@@ -231,8 +216,6 @@ component MaterialsHome
             MaterialsKinds(tab=tab, pick=pickTab)
       if line != ""
         UpdatedLine(line=line, testId="materials-updated", lift=68)
-      if tab != "career"
-        SearchDock(value=text, input=search, focus=openSearch, lostFocus=closeSearch, open=searchOpen, placeholder=t("materials.search.placeholder"), label=t("materials.search.label"), testId="materials-search", clear=clearSearch, cancel=closeSearch)
       if toast != ""
         row position="absolute" left=16 right=16 bottom="calc(var(--materials-bottom) + 60px)" padding="12px 16px" align-items="center" gap=12 background-color="push.toastBg" color="push.toastText" class=radiusSm animation=(media.prefersReducedMotion ? "none" : "toastIn 250ms cubic-bezier(0.23, 1, 0.32, 1)") -exact-exit-animation=(media.prefersReducedMotion ? "none" : "toastOut 200ms cubic-bezier(0.23, 1, 0.32, 1) both") swipe=hideToast swipe-flick="up" aria-live="polite" testId="toast"
           text keepWords(toast) role="alert" aria-live="polite" overflow-wrap="anywhere" class=c1 flex=1 min-width=0

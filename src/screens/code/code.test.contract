@@ -24,10 +24,7 @@ test "a PRO person sees a pure empty Code tab with its add button"
   expect layout "title-code" x <= 84
   expect text "connect-code" == "연결"
   expect text "new-code-session" == "새 세⁠션"
-  expect layout "new-code-session" x == layout "home-search-field" x
-  expect layout "new-code-session" width == layout "home-search-field" width
-  expect layout "new-code-session" height == layout "home-search-field" height
-  expect layout "new-code-session" bottom == layout "home-search-field" bottom
+  expect layout "new-code-session" height >= 44
   expect tree has "code-empty"
   expect tree missing "code-pro-gate"
   expect tree missing "code-list-cover"

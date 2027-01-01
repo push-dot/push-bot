@@ -1,5 +1,5 @@
 use ChatScreen, ConsentSheet, NotifySheet, QuickStartSheet, ReviewSheet, FileSheet, MaterialPickSheet, ChangeSheet, SecureInputSheet, VaultRequest from "../../features/chat/index.contract"
-use Search, noSearch, typedSearch from "../../shared/components/search_header.contract"
+use Search, noSearch, typedSearch, openedSearch from "../../shared/components/search_header.contract"
 use ChatMaterials from "../../features/materials/index.contract"
 
 fn isChatSheet(route: string): bool = ["chatConsent", "chatNotify", "quickStart", "quickAll", "chatReview", "chatFile", "chatPick", "chatChange", "secureInput"].includes(route)
@@ -56,7 +56,7 @@ component ChatScreens
     asked = true
     send fetched = chatVaultFetchRequest(botId, requestId)
   action onFind(v: bool)
-    setSearch(v ? Search(route="chat", text="", focus=true, open=true, hidden=false) : noSearch())
+    setSearch(v ? openedSearch("chat", "shown") : noSearch())
     if v
       focus("find")
   action editFind(v: string)

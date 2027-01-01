@@ -6,7 +6,6 @@ use Button from "../../../shared/components/button.contract"
 use EmptyArea from "../../../shared/components/empty_area.contract"
 use Toast from "../../../shared/components/toast.contract"
 use Highlight from "../../../shared/components/highlight.contract"
-use SearchDock from "../../../shared/components/search_dock.contract"
 use UpdatedLine from "../../../shared/components/updated_line.contract"
 use AgendaData, BotRowView, BotsData, BotsHomeKept, NoticeData, Reply from "./shapes.contract"
 
@@ -129,7 +128,8 @@ component ChatHome
     active: bool
     scope: string
     open: action
-    onSearch: action
+    text: string
+    finding: bool
     overlay: action
     offline: bool
   inject
@@ -139,9 +139,7 @@ component ChatHome
   state menuOpen = false
   state deleteOpen = false
   derive covered = menuOpen or deleteOpen
-  state text = ""
   state q = ""
-  state searchOpen = false
   state scrolled = false
   state aimed = ""
   state toast = ""
@@ -224,7 +222,7 @@ component ChatHome
   task poll when active and data.pollMs > 0
     every(3000, reload)
   task debounce key=text
-    after(300, commit)
+    after(text == "" ? 1 : 300, commit)
   action reload
     refresh data
   action retry
@@ -282,19 +280,6 @@ component ChatHome
     toastSeq = toastSeq + 1
   action commit
     q = text.trim()
-  action type(v: string)
-    text = v
-  action openSearch
-    searchOpen = true
-    onSearch(true)
-  action closeSearch
-    searchOpen = false
-    text = ""
-    q = ""
-    onSearch(false)
-  action clearSearch
-    text = ""
-    q = ""
   action retrySearch
     refresh found
   action aim(id: string)
@@ -320,7 +305,7 @@ component ChatHome
     send removed = deleteBot(aimed)
   view
     column position="relative" flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" testId="bots-list"
-      if searchOpen
+      if finding
         column flex=1 min-height=0 display="flex" flex-direction="column" padding-top="calc(var(--exact-safe-area-inset-top) + 12px)"
           if centred
             EmptyArea(areaId="bot-search-area", testId="bot-search")
@@ -337,7 +322,7 @@ component ChatHome
                 else
                   text keepWords(t("bot.home.noResults")) overflow-wrap="anywhere" color="push.t3" font-size=15 line-height="22px" text-align="center" testId="bot-search-message"
           else
-            scroll flex=1 min-height=0 padding-bottom=150 -exact-scroll-edge-effect-style="top right bottom left soft" testId="bot-search-scroll"
+            scroll flex=1 min-height=0 padding-bottom=150 keyboardDismissMode="on-drag" -exact-scroll-edge-effect-style="top right bottom left soft" testId="bot-search-scroll"
               column display="flex" flex-direction="column"
                 if found.botTitle != ""
                   text found.botTitle font-size=13 line-height="18px" font-weight=700 color="push.t3" padding="6px 20px 4px" testId="search-bot-title"
@@ -380,11 +365,10 @@ component ChatHome
             for r, i in home.companies key=r.id
               column width="100%" box-sizing="border-box" padding="0 20px"
                 HomeRow(row=r, line=r.line, query="", menu=true, xl=xl, aim=aim, open=openChat, testId=`bot-row-${r.id}`)
-      if saved and data.failed and not searchOpen and kept.savedLine != ""
+      if saved and data.failed and not finding and kept.savedLine != ""
         UpdatedLine(line=kept.savedLine, testId="bots-updated", lift=68)
       if toast != ""
         Toast(message=toast, dismiss=hideToast, seq=toastSeq)
-      SearchDock(value=text, input=type, focus=openSearch, lostFocus=closeSearch, open=searchOpen, placeholder=t("bot.home.searchPlaceholder"), label=t("bot.home.searchLabel"), testId="home-search", clear=clearSearch, cancel=closeSearch)
       column id="bot-menu" popover="auto" toggle=menuToggled role="menu" width=300 gap=4 padding=8 background-color="push.bg" border-radius=28 testId="bot-menu"
         button contextPreview=true press=openChat(aimed) popovertarget="bot-menu" popovertargetaction="hide" aria-label=rowName display="flex" flex-direction="column" align-items="stretch" text-align="left" width="100%" box-sizing="border-box" padding=20 gap=16 background-color="push.bg" border-radius=28 testId="bot-preview"
           row align-items="center" gap=12 width="100%"

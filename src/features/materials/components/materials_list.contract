@@ -91,7 +91,7 @@ component MaterialsList
           children
           EmptyState(areaId="materials-empty-area", testId="materials-empty", title=(chat ? t("chat.materials.emptyTitle") : view.title), body=(chat ? t("chat.materials.emptyBody") : view.body), actionLabel=(chat ? "" : view.actionLabel), actionTestId="materials-empty-action", act=act)
       else
-        list id="materials-list" appearance="auto" listStyle="plain" background-color="push.bg" flex=1 min-height=0 -exact-scroll-edge-effect-style="top right bottom left soft"
+        list id="materials-list" appearance="auto" listStyle="plain" keyboardDismissMode="on-drag" background-color="push.bg" flex=1 min-height=0 -exact-scroll-edge-effect-style="top right bottom left soft"
           if kinds
             section background-color="transparent"
               header padding=0

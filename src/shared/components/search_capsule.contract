@@ -1,0 +1,28 @@
+use Search, openedSearch, shownSearch from "./search_header.contract"
+use b1 from "../../theme/tokens.contract"
+
+shape CapsulePage
+  platform: string
+
+component SearchCapsule
+  props
+    shown: bool
+    tab: string
+    own: bool
+    search: Search
+    setSearch: action
+    useOwn: action
+  resource page = exactPage() as shape CapsulePage else empty()
+  action open
+    setSearch(openedSearch(tab, page.platform == "ios" ? "opening" : "shown"))
+    if page.platform != "ios"
+      focus(tab == "bots" ? "home-search" : "materials-search")
+  action presented
+    setSearch(shownSearch(search))
+  view
+    button id="search-presented" hatch="bottom-search" press=presented appearance="none" position="absolute" left=0 bottom="50%" z-index=50 width=1 height=1 opacity=0 aria-hidden=true testId="search-presented"
+    button id="search-old-ios" hatch="bottom-search" press=useOwn appearance="none" position="absolute" left=0 bottom="40%" z-index=50 width=1 height=1 opacity=0 aria-hidden=true testId="search-old-ios"
+    if shown
+      button id="tab-search" press=open appearance="none" aria-label=(tab == "bots" ? t("bot.home.searchLabel") : t("materials.search.label")) testId=(tab == "bots" ? "home-search-open" : "materials-search-open") display="flex" flex-direction="row" align-items="center" gap=8 height=48 padding="0 16px" box-sizing="border-box" backgroundMaterial=(own ? "glass" : "none") border-radius=(own ? 24 : 0) margin=(own ? "0 16px 8px" : "0")
+        image "symbol:search" font-size=17 color="push.t3" aria-hidden=true
+        text (tab == "bots" ? t("bot.home.searchPlaceholder") : t("materials.search.placeholder")) class=b1 color="push.t3"

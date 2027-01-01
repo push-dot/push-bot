@@ -1,4 +1,4 @@
-use Search from "../../shared/components/search_header.contract"
+use Search, searchText, searchFinding from "../../shared/components/search_header.contract"
 use AgendaScreen, ChatHome, BotProfile, BotCompanies, BotColorSheet, BotAllowedSheet, NewBot, NewBotConsent from "../../features/bots/index.contract"
 
 fn ownsBots(route: string): bool = ["bots", "agenda", "newBot", "newBotConsent", "botProfile", "botColor", "botAllowed", "companies"].includes(route)
@@ -27,13 +27,12 @@ component BotsScreens
     toPlan: action
     organizing: bool
     setOrganizing: action
-    onSearch: action
     overlay: action
     offline: bool
   view
     column flex=1 min-height=0 display="flex" flex-direction="column"
       if route == "bots"
-        ChatHome(active=active, scope=scope, open=open, onSearch=onSearch, overlay=overlay, offline=offline)
+        ChatHome(active=active, scope=scope, open=open, text=searchText(search, route), finding=searchFinding(search, route), overlay=overlay, offline=offline)
       else if route == "agenda"
         AgendaScreen(open=open, openApplications=openApplications, recordOutcome=recordOutcome, noteStarted=noteStarted)
       else if route == "botProfile"
