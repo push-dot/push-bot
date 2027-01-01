@@ -74,6 +74,12 @@ fn without_header(text: &str, header: &str) -> String {
     text.split('\n').skip(lines).collect::<Vec<_>>().join("\n")
 }
 
+pub fn with_icons(root: &Path, body: String) -> String {
+    let current = fs::read_to_string(root.join("src/theme/app.forma")).unwrap_or_default();
+    let icons = current.find("\nicons\n").map_or("", |at| &current[at..]);
+    body + icons
+}
+
 pub fn write_or_check(outputs: &[Output], write: bool, reference: &str) -> ExitCode {
     let mut drift = 0;
     for Output {
