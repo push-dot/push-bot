@@ -702,3 +702,23 @@ test "a refused reading takes the kept rows of materials away"
   clock settle
   expect tree has "materials-error"
   expect tree missing "open-file-f1"
+
+test "opening the materials tab reads the list once and coming back reads it again"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  fail source bots
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" method GET with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 0}, "sections": []}}
+  tap "tab-materials"
+  clock +10
+  clock data
+  clock settle
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" method GET times == 1
+  tap "tab-bots"
+  clock +5
+  clock settle
+  tap "tab-materials"
+  clock +5
+  clock settle
+  clock +5
+  clock settle
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" method GET times == 2

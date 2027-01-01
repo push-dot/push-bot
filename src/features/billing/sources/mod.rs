@@ -174,7 +174,7 @@ impl Flow for FakeBuy {
     fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
         if !self.asked {
             self.asked = true;
-            return Next::Need(Need::Native(purchases::purchases_status()));
+            return Next::Need(Need::Native(purchases::purchases_status().independent_http(1 << 20)));
         }
         let none = matches!(got, Got::Native(ref o) if purchases::purchases_status_reply(o).is_ok_and(|s| s.store == "none"));
         if !none {

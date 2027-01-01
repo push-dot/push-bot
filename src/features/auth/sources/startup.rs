@@ -25,7 +25,7 @@ fn status(available: bool, state: &str) -> Reply {
 impl Flow for StartupPush {
     fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
         match got {
-            Got::Start => Next::Need(Need::Native(push::push_permission_state())),
+            Got::Start => Next::Need(Need::Native(push::push_permission_state().independent_http(1 << 20))),
             Got::Native(outcome) => match push::push_permission_state_reply(&outcome) {
                 Ok(permission) => Next::Done(status(permission.available, &permission.state)),
                 Err(error) if error.code == "NotSupportedError" => Next::Done(status(false, "unknown")),

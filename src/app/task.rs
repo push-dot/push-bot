@@ -4,6 +4,7 @@ use exact_data::storage;
 use exact_runner::{Outcome, Request, Response, Store};
 
 use super::flow::{Flow, Got, Need, Next, Reply};
+use super::replies::{finished, phone_read, replies};
 use crate::app::{kept_views, App};
 use crate::features::auth::{access_token, Ask, Landed};
 use crate::features::auth::{SETTLE_TIMEOUT_MS, STORE_RETRY_MS, TURN_TIMEOUT_MS};
@@ -29,22 +30,24 @@ fn mock_reply(method: Method, path: &str, options: &Options, now: f64) -> Fetche
     checked(mock::response(method.as_str(), path, &options.query, options.body.as_ref(), now))
 }
 
-enum Slot {
+pub(super) enum Slot {
     Out(Exchange),
     Done(Fetched),
     Retry(Exchange, String),
     Wait(Exchange, f64),
+    Shared(Exchange, String, u64),
 }
 
-enum Again {
+pub(super) enum Again {
     Refresh(Exchange, String),
     At(Exchange, f64),
+    Shared(Exchange, String, u64),
 }
 
-struct Rest {
-    results: Vec<Option<Fetched>>,
-    retries: VecDeque<(usize, Again)>,
-    current: usize,
+pub(super) struct Rest {
+    pub(super) results: Vec<Option<Fetched>>,
+    pub(super) retries: VecDeque<(usize, Again)>,
+    pub(super) current: usize,
 }
 
 const BATCH: u64 = 1 << 63;
@@ -63,7 +66,7 @@ fn batch_of(fetch: u64) -> Option<(u64, usize)> {
     (fetch & BATCH != 0).then(|| ((fetch & !BATCH) >> 8, (fetch & 0xff) as usize))
 }
 
-enum Wait {
+pub(super) enum Wait {
     Idle,
     Call(Exchange),
     Flight(u64, Exchange),
@@ -71,7 +74,8 @@ enum Wait {
     Joined(Exchange, bool, Option<ApiFailure>),
     Storage,
     Expo,
-    Native,
+    Native(bool),
+    Shared(Exchange, String, u64),
     Stream,
     Token(u64),
     TokenJoin,
@@ -88,10 +92,10 @@ struct Serial {
 }
 
 pub struct Task {
-    id: u64,
+    pub(super) id: u64,
     flow: Box<dyn Flow>,
-    wait: Wait,
-    rest: Option<Rest>,
+    pub(super) wait: Wait,
+    pub(super) rest: Option<Rest>,
     streams: usize,
     stream_deadline: Option<f64>,
     stream_timeout: Option<f64>,
@@ -156,6 +160,7 @@ impl Task {
                 self.stream_deadline = Some(now + ms);
             }
         } else if matches!(got, Got::Ended(_)) {
+            replies(app).changed();
             self.stream_deadline = None;
             self.stream_timeout = None;
         }
@@ -189,14 +194,7 @@ impl Task {
                     }
                     return self.resume(app, store, now, Got::Api(result));
                 }
-                let mut exchange = app
-                    .library
-                    .intents
-                    .exchange(method, &path, options, || app.auth.key(store))
-                    .at(app.auth.sessions.sign_in());
-                let request = exchange.send_with_context(&app.auth.base, access_token(store).as_deref(), &app.version, &app.language, &app.time_zone);
-                self.wait = Wait::Call(exchange);
-                Want::Send(request)
+                self.api(app, store, now, method, &path, options)
             }
             Need::All(calls) if self.one_at_a_time => {
                 self.serial = Some(Serial {
@@ -217,73 +215,21 @@ impl Task {
                 }
                 self.resume(app, store, now, Got::All(results))
             }
-            Need::All(calls) => {
-                let token = access_token(store);
-                let mut requests = vec![];
-                let mut slots = vec![];
-                for (index, (method, path, options)) in calls.into_iter().enumerate() {
-                    let mut exchange = Exchange::new(method, &path, options, || app.auth.key(store)).at(app.auth.sessions.sign_in());
-                    let request = exchange.send_with_context(&app.auth.base, token.as_deref(), &app.version, &app.language, &app.time_zone);
-                    requests.push(Request {
-                        fetch: Some(fetch_of(self.id, index)),
-                        ..request
-                    });
-                    slots.push(Slot::Out(exchange));
-                }
-                if slots.is_empty() {
-                    return self.resume(app, store, now, Got::All(vec![]));
-                }
-                self.wait = Wait::All(slots);
-                Want::Many(requests)
-            }
+            Need::All(calls) => self.all(app, store, now, calls),
             Need::Storage(op, args) => {
                 self.wait = Wait::Storage;
                 Want::Send(storage::request(op, args))
             }
             Need::Native(request) => {
-                self.wait = Wait::Native;
+                let changes = !phone_read(&request);
+                if changes {
+                    replies(app).changed();
+                }
+                self.wait = Wait::Native(changes);
                 Want::Send(request)
             }
-            Need::Stream(request) => {
-                self.streams += 1;
-                self.stream_deadline = None;
-                self.stream_timeout = None;
-                if mock::enabled() {
-                    for message in mock::frames(&request, now) {
-                        self.resume(app, store, now, Got::Message(message));
-                    }
-                    let end = mock::stream_end();
-                    if let Outcome::Response(response) = &end {
-                        app.gate.observe(response);
-                    }
-                    return self.resume(app, store, now, Got::Ended(end));
-                }
-                self.wait = Wait::Stream;
-                Want::Stream(Request {
-                    fetch: Some(self.stream_fetch()),
-                    ..request
-                })
-            }
-            Need::StreamTimed(request, ms) => {
-                self.streams += 1;
-                self.stream_deadline = Some(now + ms);
-                self.stream_timeout = Some(ms);
-                if mock::enabled() {
-                    for message in mock::frames(&request, now) {
-                        self.resume(app, store, now, Got::Message(message));
-                    }
-                    let end = mock::stream_end();
-                    if let Outcome::Response(response) = &end {
-                        app.gate.observe(response);
-                    }
-                    return self.resume(app, store, now, Got::Ended(end));
-                }
-                self.wait = Wait::Stream;
-                Want::Stream(Request {
-                    fetch: Some(self.stream_fetch()),
-                    ..request
-                })
-            }
+            Need::Stream(request) => self.open_stream(app, store, now, request, None),
+            Need::StreamTimed(request, ms) => self.open_stream(app, store, now, request, Some(ms)),
             Need::Token(_) if mock::enabled() => self.resume(app, store, now, Got::Access(access_token(store))),
             Need::Token(renew) => match app.auth.refresher.fresh(store, &app.auth.sessions, &app.auth.base, now, renew, self.id) {
                 Ask::Now(_) => self.resume(app, store, now, Got::Access(access_token(store))),
@@ -322,13 +268,38 @@ impl Task {
         }
     }
 
-    fn exchanged(&mut self, app: &mut App, store: &mut Store, now: f64, mut exchange: Exchange, step: Step) -> Want {
+    fn open_stream(&mut self, app: &mut App, store: &mut Store, now: f64, request: Request, ms: Option<f64>) -> Want {
+        replies(app).changed();
+        self.streams += 1;
+        self.stream_deadline = ms.map(|ms| now + ms);
+        self.stream_timeout = ms;
+        if mock::enabled() {
+            for message in mock::frames(&request, now) {
+                self.resume(app, store, now, Got::Message(message));
+            }
+            let end = mock::stream_end();
+            if let Outcome::Response(response) = &end {
+                app.gate.observe(response);
+            }
+            return self.resume(app, store, now, Got::Ended(end));
+        }
+        self.wait = Wait::Stream;
+        Want::Stream(Request {
+            fetch: Some(self.stream_fetch()),
+            ..request
+        })
+    }
+
+    pub(super) fn exchanged(&mut self, app: &mut App, store: &mut Store, now: f64, mut exchange: Exchange, step: Step) -> Want {
         match app.library.intents.answered(&mut exchange, step) {
             Step::Send(request) => {
                 self.wait = Wait::Call(exchange);
                 Want::Send(request)
             }
-            Step::Done(result) => kept_views::done(self, app, store, now, &exchange, result),
+            Step::Done(result) => {
+                finished(app, &exchange, &result, now);
+                kept_views::done(self, app, store, now, &exchange, result)
+            }
             Step::Wait(ms) => {
                 self.wait = Wait::Retry(exchange, now + ms as f64);
                 Want::Hold
@@ -382,7 +353,10 @@ impl Task {
                     slots[index] = match exchange.landed(outcome) {
                         Step::Refresh(sent) => Slot::Retry(exchange, sent),
                         Step::Wait(ms) => Slot::Wait(exchange, now + ms as f64),
-                        Step::Done(result) => Slot::Done(kept_views::answered(app, &exchange, result, now)),
+                        Step::Done(result) => {
+                            finished(app, &exchange, &result, now);
+                            Slot::Done(kept_views::answered(app, &exchange, result, now))
+                        }
                         Step::Send(_) => Slot::Out(exchange),
                     };
                 }
@@ -392,33 +366,13 @@ impl Task {
                 let Wait::All(slots) = std::mem::replace(&mut self.wait, Wait::Idle) else {
                     unreachable!()
                 };
-                let mut rest = Rest {
-                    results: vec![],
-                    retries: VecDeque::new(),
-                    current: 0,
-                };
-                for (at, slot) in slots.into_iter().enumerate() {
-                    match slot {
-                        Slot::Done(result) => rest.results.push(Some(result)),
-                        Slot::Retry(exchange, sent) => {
-                            rest.results.push(None);
-                            rest.retries.push_back((at, Again::Refresh(exchange, sent)));
-                        }
-                        Slot::Wait(exchange, until) => {
-                            rest.results.push(None);
-                            rest.retries.push_back((at, Again::At(exchange, until)));
-                        }
-                        Slot::Out(_) => rest.results.push(None),
-                    }
-                }
-                self.rest = Some(rest);
-                (self.retry(app, store, now), Landed::default())
+                (self.gathered(app, store, now, slots), Landed::default())
             }
             _ => self.landed(app, store, now, outcome),
         }
     }
 
-    fn retry(&mut self, app: &mut App, store: &mut Store, now: f64) -> Want {
+    pub(super) fn retry(&mut self, app: &mut App, store: &mut Store, now: f64) -> Want {
         let Some(rest) = self.rest.as_mut() else { return Want::Pending };
         match rest.retries.pop_front() {
             Some((at, Again::Refresh(exchange, sent))) => {
@@ -434,6 +388,10 @@ impl Task {
                 }
                 let request = exchange.send(&app.auth.base, access_token(store).as_deref());
                 self.exchanged(app, store, now, exchange, Step::Send(request))
+            }
+            Some((at, Again::Shared(exchange, key, ticket))) => {
+                rest.current = at;
+                self.shared(app, store, now, exchange, key, ticket)
             }
             None => {
                 let results = self.rest.take().map(|r| r.results).unwrap_or_default();
@@ -464,7 +422,12 @@ impl Task {
             }
             Wait::Storage => (self.resume(app, store, now, Got::Storage(storage::response(outcome))), Landed::default()),
             Wait::Expo => (self.resume(app, store, now, Got::Token(expo::token_of(outcome))), Landed::default()),
-            Wait::Native => (self.resume(app, store, now, Got::Native(outcome)), Landed::default()),
+            Wait::Native(changes) => {
+                if changes {
+                    replies(app).changed();
+                }
+                (self.resume(app, store, now, Got::Native(outcome)), Landed::default())
+            }
             Wait::Stream => match outcome {
                 Outcome::Message(message) => (self.resume(app, store, now, Got::Message(message)), Landed::default()),
                 end => (self.resume(app, store, now, Got::Ended(end)), Landed::default()),
@@ -497,6 +460,7 @@ impl Task {
     pub fn ready(&self, app: &App, now: f64) -> bool {
         match &self.wait {
             Wait::Joined(..) | Wait::TokenJoined => true,
+            Wait::Shared(_, _, ticket) => app.library.replies.settled(*ticket).is_some(),
             Wait::Hold(Need::Turn(id), until) => app.auth.push.turn(*id) || now >= *until,
             Wait::Hold(Need::Await(run), _) => app.billing.purchases.finished(*run),
             Wait::Hold(Need::Read(read), until) => app.chat.read_settled(*read) || now >= *until,
@@ -517,6 +481,7 @@ impl Task {
                 let step = exchange.refreshed_with(&app.auth.base, renewed, access_token(store).as_deref(), failure);
                 self.exchanged(app, store, now, exchange, step)
             }
+            Wait::Shared(exchange, key, ticket) => self.shared(app, store, now, exchange, key, ticket),
             Wait::TokenJoined => self.resume(app, store, now, Got::Access(access_token(store))),
             Wait::Retry(mut exchange, _) => {
                 let request = exchange.send(&app.auth.base, access_token(store).as_deref());
@@ -539,12 +504,13 @@ impl Task {
     pub fn holding(&self) -> bool {
         matches!(
             self.wait,
-            Wait::Hold(..) | Wait::Retry(..) | Wait::RetryAll(_) | Wait::Join(_) | Wait::Joined(..) | Wait::TokenJoin | Wait::TokenJoined
+            Wait::Hold(..) | Wait::Retry(..) | Wait::RetryAll(_) | Wait::Join(_) | Wait::Joined(..) | Wait::TokenJoin | Wait::TokenJoined | Wait::Shared(..)
         )
     }
 
     pub fn cancel(&mut self, app: &mut App) -> Vec<u64> {
         self.flow.cancel(app);
+        self.drop_calls(app);
         match std::mem::replace(&mut self.wait, Wait::Idle) {
             Wait::Flight(flight, _) | Wait::Token(flight) => app.auth.refresher.abandon(flight, self.id),
             Wait::Join(_) | Wait::TokenJoin | Wait::Hold(Need::Freeze, _) => {

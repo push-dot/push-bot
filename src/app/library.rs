@@ -12,6 +12,7 @@ pub struct Library {
     pub refusals: Refusals,
     pub kept_home: std::collections::BTreeMap<&'static str, (u64, u64, f64, serde_json::Value)>,
     pub intents: crate::app::intents::Intents,
+    pub replies: crate::app::replies::Replies,
     pub materials: Feed,
     pub stage: Stage,
     pub applications: crate::features::applications::Feed,

@@ -40,8 +40,16 @@ component BotProfile
   mutation patched as shape Reply queue refreshes p then afterPatch
   mutation removed as shape Reply then afterRemove
   mutation cancelledRoutine as shape Reply then afterCancelRoutine
-  task showRefresh when active key=active
-    after(1, reload)
+  state wasAway = false
+  task noteAway when not active key=active
+    after(1, markAway)
+  task showRefresh when active and wasAway key=active
+    after(1, readOnReturn)
+  action markAway
+    wasAway = true
+  action readOnReturn
+    wasAway = false
+    refresh p
   action reload
     refresh p
   action openPosting

@@ -20,6 +20,7 @@ pub mod outgoing;
 mod outgoing_tests;
 #[cfg(test)]
 pub mod parity;
+pub mod replies;
 pub mod runtime;
 pub mod sent;
 pub mod seq;

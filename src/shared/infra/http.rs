@@ -64,6 +64,7 @@ pub enum Step {
 #[derive(Debug, Clone)]
 pub struct Exchange {
     pub intent: Option<String>,
+    pub lead: Option<u64>,
     method: Method,
     path: String,
     options: Options,
@@ -205,6 +206,7 @@ impl Exchange {
         }
         Exchange {
             intent: None,
+            lead: None,
             method,
             path: path.into(),
             options,
@@ -238,6 +240,14 @@ impl Exchange {
 
     pub fn options(&self) -> &Options {
         &self.options
+    }
+
+    pub fn writes(&self) -> bool {
+        self.method != Method::Get
+    }
+
+    pub fn free(&mut self, max_bytes: u32) {
+        self.options.independent.get_or_insert(max_bytes);
     }
 
     pub fn send(&mut self, base: &str, token: Option<&str>) -> Request {

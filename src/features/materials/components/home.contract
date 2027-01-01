@@ -72,8 +72,16 @@ component MaterialsHome
   derive moreFailed = moreKey == `${tab}|${q}|${epoch}` and match more { case some(r) => not r.ok, case none => false }
   derive removeError = match removed { case some(r) => r.error, case none => "" }
 
-  task reload when active key=active
-    after(1, reload)
+  state wasAway = false
+  task noteAway when not active key=active
+    after(1, markAway)
+  task reload when active and wasAway key=active
+    after(1, readOnReturn)
+  action markAway
+    wasAway = true
+  action readOnReturn
+    wasAway = false
+    epoch = epoch + 1
 
   action pickTab(next: string)
     tab = next

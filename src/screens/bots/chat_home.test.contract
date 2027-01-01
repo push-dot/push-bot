@@ -1053,3 +1053,21 @@ test "a held row shows when the app comes back to the front"
   prefer visibility-state visible
   clock settle
   expect tree has "agenda-row"
+
+test "opening the home reads the Bots once and coming back to the tab reads them again"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" method GET with 200 {"data": []}
+  at "/"
+  clock data
+  clock settle
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" method GET times == 1
+  tap "tab-my"
+  clock +5
+  clock settle
+  expect tree has "title-my"
+  tap "tab-bots"
+  clock +5
+  clock settle
+  clock +5
+  clock settle
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" method GET times == 2

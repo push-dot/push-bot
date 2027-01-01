@@ -29,8 +29,17 @@ component MyProfileHub
   derive profilesShown = current(profiles) and not failed(profiles) or keptProfiles.items.length == 0 ? profiles : keptProfiles
   mutation changed as shape Reply queue refreshes settings then afterChanged
   derive hasData = settingsShown.loaded
-  task showRefresh when active key=active
-    after(1, reload)
+  state wasAway = false
+  task noteAway when not active key=active
+    after(1, markAway)
+  task showRefresh when active and wasAway key=active
+    after(1, readOnReturn)
+  action markAway
+    wasAway = true
+  action readOnReturn
+    wasAway = false
+    refresh settings
+    refresh profiles
   action reload
     refresh settings
     refresh profiles

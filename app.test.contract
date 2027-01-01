@@ -274,7 +274,7 @@ test "a first Bot list that failed is read again when the app comes to the front
   clock settle
   clock data
   clock +600
-  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" method GET times == 2
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" method GET times == 1
   expect tree has "bots-home-scroll"
 
 test "a first Bot list that failed is read again when the person comes back to the tab"

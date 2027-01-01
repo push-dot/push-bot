@@ -78,14 +78,24 @@ fn page(route: &str, opens_at: &str) -> Runner<PushBot> {
     .expect("boots");
     runner.set_module_target("ios");
     runner.listen(Arc::new(|| {}));
+    let mut waiting = std::collections::BTreeMap::new();
     for round in 1..=12 {
         for sent in runner.take_requests() {
             let told = match sent.request.storage.as_deref() {
                 Some(op) => storage(op),
-                None if sent.request.continuation.is_some() || sent.request.is_native() => continue,
+                None if sent.request.continuation.is_some() => {
+                    waiting.extend(sent.request.continuation.map(|token| (token, sent.ticket)));
+                    continue;
+                }
+                None if sent.request.is_native() => continue,
                 None => answer(&sent.request.url, opens_at),
             };
             let _ = runner.fulfill(sent.ticket, told);
+        }
+        for (token, _) in runner.release_work() {
+            if let Some(ticket) = waiting.remove(&token) {
+                let _ = runner.fulfill(ticket, exact_runner::Dispatch::again_outcome());
+            }
         }
         let _ = runner.apply_announced();
         let _ = runner.advance(f64::from(round) * 100.3);

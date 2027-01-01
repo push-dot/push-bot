@@ -601,6 +601,7 @@ mod iphone_storage_tests {
         let (refreshing, waiting) = (Target::Resource(1), Target::Resource(2));
         let mut ask = |phone: &mut Phone, target| phone.bot.answer_for(target, &mut phone.store, "meProfile", &[]).unwrap();
         ask(&mut phone, refreshing);
+        phone.bot.0.app.library.replies.changed();
         ask(&mut phone, waiting);
         let mut land = |phone: &mut Phone, target, fetch, outcome| phone.bot.parse_fetch_for(target, fetch, &mut phone.store, "meProfile", &[], outcome);
         let expired = || reply(401, json!({ "error": { "code": "UNAUTHORIZED" } }));

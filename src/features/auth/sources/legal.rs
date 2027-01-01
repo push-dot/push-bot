@@ -252,6 +252,7 @@ mod tests {
         assert_eq!(world.calls.len(), 1);
         assert!(matches!(world.run(Legal { language: "ko".into() }), Reply::Answer(Ok(_))));
         assert_eq!(world.calls.len(), 1);
+        world.now += 1500.0;
         world.app.auth.legal.as_mut().unwrap().1 = Some(world.now - FRESH_MS - 1.0);
         assert!(matches!(world.run(Legal { language: "ko".into() }), Reply::Answer(Ok(_))));
         assert_eq!(world.calls.len(), 2);

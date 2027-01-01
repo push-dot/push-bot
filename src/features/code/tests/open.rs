@@ -22,13 +22,13 @@ fn stored() -> Json {
 }
 
 fn open(world: &mut World) -> u64 {
-    let started = super::sources::start(&mut world.app, &mut world.store, "codeThread", &[Value::str("s1")]);
+    let started = crate::features::code::sources::start(&mut world.app, &mut world.store, "codeThread", &[Value::str("s1")]);
     let Some(Ok(Start::Flow(flow))) = started else { panic!("not a flow") };
     world.spawn_boxed(flow)
 }
 
 fn view(world: &mut World, id: u64) -> shapes::CodeSessionView {
-    let value = super::shape(world.done.remove(&id).expect("a code answer")).unwrap();
+    let value = crate::features::code::shape(world.done.remove(&id).expect("a code answer")).unwrap();
     shapes::CodeSessionView::from_value(&value).unwrap()
 }
 

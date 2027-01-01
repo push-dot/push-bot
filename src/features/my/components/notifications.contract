@@ -29,8 +29,16 @@ component MyNotificationsScreen
   derive botRow = first(settingsShown.notifications.filter(n => n.key == "notifyAiDone"))
   derive botOn = match botRow { case some(n) => n.on, case none => false }
   derive productOn = settingsShown.marketing
-  task showRefresh when active key=active
-    after(1, reload)
+  state wasAway = false
+  task noteAway when not active key=active
+    after(1, markAway)
+  task showRefresh when active and wasAway key=active
+    after(1, readOnReturn)
+  action markAway
+    wasAway = true
+  action readOnReturn
+    wasAway = false
+    refresh settings
   action reload
     refresh settings
   action hideWriteError

@@ -29,7 +29,6 @@ shape CodeAttachment
   format: string
   size: string
   notice: string
-
 shape CodeLine
   id: string
   role: string
@@ -39,7 +38,6 @@ shape CodeLine
   attachments: CodeAttachment[]
   plan: bool
   planTitle: string
-
 shape CodeUpload
   ok: bool
   path: string
@@ -50,17 +48,13 @@ shape CodeUpload
   errorTitle: string
   errorBody: string
   notice: string
-
 shape CodeConsent
   off: bool
   version: string
-
 shape CodeDraft
   text: string
-
 shape CodeClock
   epochAtZero: number
-
 shape CodeSessionView
   loaded: bool
   id: string
@@ -98,13 +92,11 @@ shape CodeSessionView
   userInk: string
   botInk: string
   chipInk: string
-
 fn newer(a: CodeSessionView, b: option<CodeSessionView>): CodeSessionView = match b { case some(v) => (v.version > a.version ? v : a), case none => a }
 fn attachmentSymbol(kind: string): string = kind == "image" ? "symbol:photo" : kind == "pdf" ? "symbol:document" : "symbol:doc.text"
 fn codeParts(line: CodeLine): Block[][] = line.paragraphs.length > 0 ? line.paragraphs : [line.blocks]
 fn liveParts(view: CodeSessionView): Block[][] = view.liveParagraphs.length > 0 ? view.liveParagraphs : [view.liveBlocks]
 fn codeErrorText(code: string, message: string): string = code == "NEEDS_PERSON" and message == "" ? t("error.needsPerson") : message
-
 component CodeSession
   props
     termsAgreed: option<string>
@@ -198,8 +190,16 @@ component CodeSession
     after(1, refreshKeys)
   action refreshKeys
     refresh keys
-  task activeLimits when active key=active
-    after(1, reloadLimits)
+  state wasAway = false
+  task noteAway when not active key=active
+    after(1, markAway)
+  task activeLimits when active and wasAway key=active
+    after(1, readOnReturn)
+  action markAway
+    wasAway = true
+  action readOnReturn
+    wasAway = false
+    refresh limits
   task runLimits when view.loaded key=view.running
     after(1, runChanged)
   task refusedLimits when view.errorCode == "CODE_LIMIT_REACHED" key=view.version

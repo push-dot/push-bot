@@ -957,6 +957,7 @@ fn a_read_that_owned_a_refresh_and_was_let_go_frees_it_so_later_reads_do_not_wai
     let (mut world, open) = hung_refresh(Lane::Ordered);
     let owner = world.spawn(AccessFlow::default());
     world.settle();
+    world.app.library.replies.changed();
     let joined = world.spawn(AccessFlow::default());
     world.settle();
     world.abandon(owner);

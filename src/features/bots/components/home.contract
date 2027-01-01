@@ -223,8 +223,11 @@ component ChatHome
   derive searchFailed = querying and (failed(found) or found.failed) and not found.loaded
   derive searchPending = querying and not failed(found) and not found.failed and (pending(found) or not found.loaded)
   derive centred = hint or noResults or searchFailed or searchPending
-  task showRefresh when active and data.loaded key=active
-    after(1, reload)
+  state wasAway = false
+  task noteAway when not active key=active
+    after(1, markAway)
+  task showRefresh when active and wasAway and data.loaded key=active
+    after(1, readOnReturn)
   task askAgain when front key=page.visibilityState
     after(1, comeBack)
   task poll when active and data.pollMs > 0
@@ -232,6 +235,11 @@ component ChatHome
   task debounce key=text
     after(text == "" ? 1 : 300, commit)
   action reload
+    refresh data
+  action markAway
+    wasAway = true
+  action readOnReturn
+    wasAway = false
     refresh data
   action retry
     refresh data

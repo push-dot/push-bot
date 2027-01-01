@@ -20,7 +20,7 @@ test "the home reads its list when a failed start then succeeds and then stops"
   clock +5
   clock data
   clock settle
-  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" method GET times == 4
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" method GET times == 3
   expect tree missing "bots-updated"
   clock +8000
-  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" method GET times == 4
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" method GET times == 3

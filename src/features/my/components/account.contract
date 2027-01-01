@@ -75,8 +75,18 @@ component MyAccountScreen
     aiShownOn = aiTransfer.on
     aiShownDate = aiTransfer.date
   derive aiError = aiCheck and current(aiTransfer) and not pending(aiTransfer) and (not aiTransfer.loaded or aiTransfer.on) ? t("my.failed.aiTransfer") : ""
-  task showRefresh when active key=active
-    after(1, reload)
+  state wasAway = false
+  task noteAway when not active key=active
+    after(1, markAway)
+  task showRefresh when active and wasAway key=active
+    after(1, readOnReturn)
+  action markAway
+    wasAway = true
+  action readOnReturn
+    wasAway = false
+    refresh settings
+    refresh profile
+    refresh contact
   task reopenSheetWhenActive when active key=active
     after(1, reopenSheetAction)
   action reopenSheetAction

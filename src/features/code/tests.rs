@@ -11,6 +11,8 @@ use crate::app::world::{signed_in, World, BASE};
 use crate::shapes::{self, ContractValue};
 use crate::shared::testing::reply;
 
+mod open;
+
 #[test]
 fn a_bot_plan_session_has_a_conversation_and_no_approval() {
     let direct = super::api::session(&json!({"id": "s1", "title": "직접", "status": "idle", "conversationId": null, "approvalId": null})).unwrap();
@@ -1236,7 +1238,7 @@ fn a_session_says_it_used_a_key_from_the_server_field_or_else_from_its_key_sourc
         if let Some(value) = field {
             session["usedOwnKey"] = json!(value);
         }
-        let mut world = World::new(&signed_in(), super::open_tests::only_session(session));
+        let mut world = World::new(&signed_in(), open::only_session(session));
         spawn_code(&mut world, "codeThread", &[Value::str("s1")]);
         world.settle();
         assert_eq!(world.app.code().used_own_key("s1"), expected, "{field:?} {source}");
