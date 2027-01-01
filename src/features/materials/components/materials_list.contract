@@ -88,8 +88,9 @@ component MaterialsList
         list id="materials-list" appearance="auto" listStyle="plain" background-color="push.bg" flex=1 min-height=0 -exact-scroll-edge-effect-style="top right bottom left soft"
           if kinds
             section background-color="transparent"
-              row padding=0 border-bottom="none"
+              header padding=0
                 children
+              column height=1 min-height=0 padding=0 border-bottom="none" aria-hidden=true testId="materials-kinds-end"
           if notice
             section background-color="transparent"
               row role="alert" gap=12 testId="materials-notice"
