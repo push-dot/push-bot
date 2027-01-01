@@ -3,7 +3,7 @@ answer source access with {"kind": "admitted", "step": "", "inviteFailed": false
 answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "PRO", "usage": "크레딧 42% 사용", "toneKey": "friendly", "accessKey": "AUTO", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": "2개"}
 answer source meBilling with {"loaded": true, "plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "topupText": "", "open": true, "bots": [{"name": "이력서 Bot", "used": "200 크레딧", "percent": "30%"}], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
 answer source codeLimits with {"limits": [], "blocked": null, "purchasedCredits": 0, "retryMs": 0, "otherSideFree": false, "ownLimits": []}
-answer source meUsage with {"hasUsage": true, "buckets": [{"label": "2026.07", "totalText": "1,000 크레딧"}, {"label": "2026.08", "totalText": "500 크레딧"}], "models": [{"model": "gpt-5", "creditsText": "900 크레딧", "inputTokens": "1,000", "outputTokens": "2,000"}, {"model": "claude-opus-5-5", "creditsText": "600 크레딧", "inputTokens": "300", "outputTokens": "400"}]}
+answer source meUsage with {"hasUsage": true, "buckets": [{"label": "2026.07", "totalText": "1,000 크레딧"}, {"label": "2026.08", "totalText": "500 크레딧"}], "ownModels": [{"model": "gpt-5", "creditsText": "900 크레딧", "inputTokens": "1,000", "outputTokens": "2,000", "showCredits": true}, {"model": "claude-opus-5-5", "creditsText": "600 크레딧", "inputTokens": "300", "outputTokens": "400", "showCredits": true}], "managedModels": [{"model": "Push", "creditsText": "300 크레딧", "inputTokens": "", "outputTokens": "", "showCredits": true}]}
 answer source meUsageCsv with {"ok": true, "path": "app:/cache/share/usage.csv", "name": "usage.csv", "errorTitle": "", "errorBody": ""}
 answer source mePlans with {"loaded": true, "header": "Push 업그레이드하기", "plan": "PRO", "open": true, "footer": "upgrade", "noticeTitle": "", "noticeBody": "", "manageUrl": "", "subscriptionTerms": ["PRO와 ULTRA는 1개월 구독이에요."], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}, "cards": [{"key": "ULTRA", "priceText": "149,000원", "priceUnavailable": false, "badge": "추천", "current": false, "buyable": true, "itemId": "push.bot.ultra.monthly", "features": ["PRO의 모든 혜택", "PRO의 4배 월간 크레딧"], "modelNote": "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요", "modelNoteAfter": 1}, {"key": "PRO", "priceText": "44,000원", "priceUnavailable": false, "badge": "지금 쓰는 중", "current": true, "buyable": false, "itemId": "push.bot.pro.monthly", "features": ["무료 플랜의 모든 혜택", "무료 플랜의 15배 월간 크레딧", "Push Code 사용"], "modelNote": "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요", "modelNoteAfter": 2}, {"key": "FREE", "priceText": "무료", "priceUnavailable": false, "badge": "", "current": false, "buyable": false, "itemId": "", "features": ["기본 크레딧"], "modelNote": "", "modelNoteAfter": -1}]}
 answer source meMemories with {"loaded": true, "items": [{"id": "m1", "text": "서울 근무를 원해요", "ago": "방금", "updatedAt": "2026-12-03T00:00:00Z", "source": ""}, {"id": "m2", "text": "스타트업 선호", "ago": "어제", "updatedAt": "2026-12-02T00:00:00Z", "source": ""}]}
@@ -184,11 +184,12 @@ test "usage: period buckets and per-model totals come from the summary"
   clock data
   expect text "usage-bucket-0" == "2026.071,000 크레딧"
   expect text "usage-bucket-1" == "2026.08500 크레딧"
-  expect text "usage-model-0" == "gpt-5입⁠력 1,000 · 출⁠력 2,000900 크레딧"
-  expect text "usage-model-1" == "claude-opus-5-5입⁠력 300 · 출⁠력 400600 크레딧"
+  expect text "usage-own-0" == "gpt-5입⁠력 1,000 · 출⁠력 2,000900 크레딧"
+  expect text "usage-own-1" == "claude-opus-5-5입⁠력 300 · 출⁠력 400600 크레딧"
+  expect text "usage-push-credits" == "300 크레딧"
 
 test "usage: an empty period says so"
-  answer source meUsage with {"hasUsage": false, "buckets": [], "models": []}
+  answer source meUsage with {"hasUsage": false, "buckets": [], "ownModels": [], "managedModels": []}
   tap "tab-my"
   clock data
   tap "my-usage"
@@ -208,9 +209,9 @@ test "usage: a failed summary says so and retries"
   tap "usage-period-retry"
   clock data
   expect tree has "usage-period-failed"
-  answer source meUsage with {"hasUsage": true, "buckets": [{"label": "2026.07", "totalText": "1,000 크레딧"}], "models": [{"model": "gpt-5", "creditsText": "900 크레딧", "inputTokens": "1,000", "outputTokens": "2,000"}]}
+  answer source meUsage with {"hasUsage": true, "buckets": [{"label": "2026.07", "totalText": "1,000 크레딧"}], "ownModels": [{"model": "gpt-5", "creditsText": "900 크레딧", "inputTokens": "1,000", "outputTokens": "2,000", "showCredits": true}], "managedModels": []}
   clock data
-  expect tree has "usage-model-0"
+  expect tree has "usage-own-0"
   expect tree missing "usage-period-failed"
 
 test "usage: changing the period asks the summary again"
@@ -2928,7 +2929,7 @@ test "usage: period and model rows keep their text inside at 320 with the larges
   size 320x568
   prefer root-font-size "53"
   locale "ko-KR"
-  answer source meUsage with {"hasUsage": true, "buckets": [{"label": "2026.12", "totalText": "2 크레딧"}], "models": [{"model": "DeepSeek", "creditsText": "1 크레딧", "inputTokens": "1,000", "outputTokens": "2,000"}]}
+  answer source meUsage with {"hasUsage": true, "buckets": [{"label": "2026.12", "totalText": "2 크레딧"}], "ownModels": [{"model": "DeepSeek", "creditsText": "1 크레딧", "inputTokens": "1,000", "outputTokens": "2,000", "showCredits": true}], "managedModels": []}
   tap "tab-my"
   clock data
   tap "my-usage"
@@ -2937,16 +2938,16 @@ test "usage: period and model rows keep their text inside at 320 with the larges
   expect layout "usage-bucket-0" height >= 56
   expect layout "usage-bucket-0-label" left >= layout "usage-bucket-0" left
   expect layout "usage-bucket-0-total" right <= layout "usage-bucket-0" right
-  expect layout "usage-model-0" height >= 56
-  expect layout "usage-model-0-name" left >= layout "usage-model-0" left
-  expect layout "usage-model-0-credits" right <= layout "usage-model-0" right
-  expect layout "usage-model-0-credits" width <= layout "usage-model-0" width
+  expect layout "usage-own-0" height >= 56
+  expect layout "usage-own-0-name" left >= layout "usage-own-0" left
+  expect layout "usage-own-0-credits" right <= layout "usage-own-0" right
+  expect layout "usage-own-0-credits" width <= layout "usage-own-0" width
 
 test "usage: period and model rows keep their text inside at 440 with the largest text"
   size 440x956
   prefer root-font-size "53"
   locale "ko-KR"
-  answer source meUsage with {"hasUsage": true, "buckets": [{"label": "2026.12", "totalText": "2 크레딧"}], "models": [{"model": "DeepSeek", "creditsText": "1 크레딧", "inputTokens": "1,000", "outputTokens": "2,000"}]}
+  answer source meUsage with {"hasUsage": true, "buckets": [{"label": "2026.12", "totalText": "2 크레딧"}], "ownModels": [{"model": "DeepSeek", "creditsText": "1 크레딧", "inputTokens": "1,000", "outputTokens": "2,000", "showCredits": true}], "managedModels": []}
   tap "tab-my"
   clock data
   tap "my-usage"
@@ -2955,38 +2956,38 @@ test "usage: period and model rows keep their text inside at 440 with the larges
   expect layout "usage-bucket-0" height >= 56
   expect layout "usage-bucket-0-label" left >= layout "usage-bucket-0" left
   expect layout "usage-bucket-0-total" right <= layout "usage-bucket-0" right
-  expect layout "usage-model-0" height >= 56
-  expect layout "usage-model-0-name" left >= layout "usage-model-0" left
-  expect layout "usage-model-0-credits" right <= layout "usage-model-0" right
-  expect layout "usage-model-0-credits" width <= layout "usage-model-0" width
+  expect layout "usage-own-0" height >= 56
+  expect layout "usage-own-0-name" left >= layout "usage-own-0" left
+  expect layout "usage-own-0-credits" right <= layout "usage-own-0" right
+  expect layout "usage-own-0-credits" width <= layout "usage-own-0" width
 
 test "usage: period rows stay 56 and model rows keep their spacing at 320"
   size 320x568
   locale "ko-KR"
-  answer source meUsage with {"hasUsage": true, "buckets": [{"label": "2026.12", "totalText": "2 크레딧"}], "models": [{"model": "DeepSeek", "creditsText": "1 크레딧", "inputTokens": "1,000", "outputTokens": "2,000"}]}
+  answer source meUsage with {"hasUsage": true, "buckets": [{"label": "2026.12", "totalText": "2 크레딧"}], "ownModels": [{"model": "DeepSeek", "creditsText": "1 크레딧", "inputTokens": "1,000", "outputTokens": "2,000", "showCredits": true}], "managedModels": []}
   tap "tab-my"
   clock data
   tap "my-usage"
   clock settle
   clock data
   expect layout "usage-bucket-0" height == 56 within 0.5
-  expect layout "usage-model-0" height >= 56
-  expect layout "usage-model-0-name" top == layout "usage-model-0" top + 16
-  expect layout "usage-model-0-tokens" bottom == layout "usage-model-0" bottom - 16
+  expect layout "usage-own-0" height >= 56
+  expect layout "usage-own-0-name" top == layout "usage-own-0" top + 16
+  expect layout "usage-own-0-tokens" bottom == layout "usage-own-0" bottom - 16
 
 test "usage: period rows stay 56 and model rows keep their spacing at 440"
   size 440x956
   locale "ko-KR"
-  answer source meUsage with {"hasUsage": true, "buckets": [{"label": "2026.12", "totalText": "2 크레딧"}], "models": [{"model": "DeepSeek", "creditsText": "1 크레딧", "inputTokens": "1,000", "outputTokens": "2,000"}]}
+  answer source meUsage with {"hasUsage": true, "buckets": [{"label": "2026.12", "totalText": "2 크레딧"}], "ownModels": [{"model": "DeepSeek", "creditsText": "1 크레딧", "inputTokens": "1,000", "outputTokens": "2,000", "showCredits": true}], "managedModels": []}
   tap "tab-my"
   clock data
   tap "my-usage"
   clock settle
   clock data
   expect layout "usage-bucket-0" height == 56 within 0.5
-  expect layout "usage-model-0" height >= 56
-  expect layout "usage-model-0-name" top == layout "usage-model-0" top + 16
-  expect layout "usage-model-0-tokens" bottom == layout "usage-model-0" bottom - 16
+  expect layout "usage-own-0" height >= 56
+  expect layout "usage-own-0-name" top == layout "usage-own-0" top + 16
+  expect layout "usage-own-0-tokens" bottom == layout "usage-own-0" bottom - 16
 
 test "my: the profile picture is a circle with even space at 320 with the largest text"
   size 320x568
@@ -3024,21 +3025,22 @@ test "my: the transfer notice wraps long addresses at 320 with the largest text"
   expect layout "consent-contact" right <= layout "ai-transfer-notice" right
   expect layout "consent-contact" height >= 24
 
-test "usage: family names show as given"
+test "usage: only own keys show no Push group"
   locale "ko-KR"
-  answer source meUsage with {"hasUsage": true, "buckets": [{"label": "2026.12", "totalText": "1 크레딧"}], "models": [{"model": "DeepSeek", "creditsText": "1 크레딧", "inputTokens": "4", "outputTokens": "6"}, {"model": "gpt-5", "creditsText": "1크레딧 미만", "inputTokens": "5", "outputTokens": "6"}]}
+  answer source meUsage with {"hasUsage": true, "buckets": [{"label": "2026.12", "totalText": "1 크레딧"}], "ownModels": [{"model": "DeepSeek", "creditsText": "1 크레딧", "inputTokens": "4", "outputTokens": "6", "showCredits": true}, {"model": "gpt-5", "creditsText": "1크레딧 미만", "inputTokens": "5", "outputTokens": "6", "showCredits": true}], "managedModels": []}
   tap "tab-my"
   clock data
   tap "my-usage"
   clock settle
   clock data
-  expect text "usage-model-0" == "DeepSeek입⁠력 4 · 출⁠력 61 크레딧"
-  expect text "usage-model-1" == "gpt-5입⁠력 5 · 출⁠력 61크레딧 미만"
+  expect text "usage-own-0" == "DeepSeek입⁠력 4 · 출⁠력 61 크레딧"
+  expect text "usage-own-1" == "gpt-5입⁠력 5 · 출⁠력 61크레딧 미만"
+  expect tree missing "usage-push"
 
 test "usage does not show a new header over old lists"
   locale "ko-KR"
   answer source meBilling with {"loaded": true, "plan": "PRO", "hasUsage": true, "percent": 20, "percentText": "20%", "amountText": "287 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "", "topupText": "", "open": true, "bots": [], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
-  answer source meUsage with {"hasUsage": true, "buckets": [{"label": "2026.12", "totalText": "287 크레딧"}], "models": []}
+  answer source meUsage with {"hasUsage": true, "buckets": [{"label": "2026.12", "totalText": "287 크레딧"}], "ownModels": [], "managedModels": []}
   tap "tab-my"
   clock data
   tap "my-usage"
@@ -3051,7 +3053,7 @@ test "usage does not show a new header over old lists"
   clock data
   expect text "usage-amount" == "287 / 1,500 크⁠레⁠딧"
   expect text "usage-bucket-0-total" == "287 크레딧"
-  answer source meUsage with {"hasUsage": true, "buckets": [{"label": "2026.12", "totalText": "325 크레딧"}], "models": []}
+  answer source meUsage with {"hasUsage": true, "buckets": [{"label": "2026.12", "totalText": "325 크레딧"}], "ownModels": [], "managedModels": []}
   back
   clock settle
   tap "my-usage"
@@ -3147,20 +3149,17 @@ test "usage: a period chosen while the three are out does not move the header al
   expect text "usage-amount" == "325 / 1,500 크⁠레⁠딧"
   expect text "usage-bucket-0-total" == "325 크레딧"
 
-test "usage names the browser row and gives it no token line (ko)"
+test "usage shows an old server answer as Push only (ko)"
   locale "ko-KR"
-  pass source meBilling
   pass source meUsage
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "PRO", "monthlyMicroCredits": 9000000, "spentMicroCredits": 1800000, "paymentsEnabled": true, "source": null, "sourceBundleId": null}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/ai/usage/summary" with 200 {"data": {"buckets": [{"start": "2026-12-01T00:00:00Z", "models": [{"model": "openai/gpt-5", "inputTokens": 10, "outputTokens": 20, "settledMicroCredits": 1200000}, {"model": "browser", "inputTokens": 0, "outputTokens": 0, "settledMicroCredits": 600000}], "settledMicroCredits": 1800000, "writeOffMicroCredits": 0, "totalMicroCredits": 1800000}]}}
   tap "tab-my"
   clock data
   tap "my-usage"
   clock settle
   clock data
-  expect text "usage-model-1-name" == "브⁠라⁠우⁠저"
-  expect text "usage-model-1-credits" == "100 크레딧"
-  expect tree missing "usage-model-1-tokens"
+  expect text "usage-push-credits" == "300 크레딧"
+  expect tree missing "usage-own-title"
 
 test "with the server's address the home rows open no sheet inside"
   locale "ko-KR"

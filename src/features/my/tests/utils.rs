@@ -81,14 +81,14 @@ fn three_uses_of_2000_micro_are_one_credit_after_one_rounding() {
             input_tokens: 0.0,
             output_tokens: 0.0,
             settled_micro_credits: settled,
+            managed: false,
         }],
         settled_micro_credits: settled,
         write_off_micro_credits: 0.0,
         total_micro_credits: settled,
     };
     let models = aggregate_models(&[bucket(2_000.0), bucket(2_000.0), bucket(2_000.0)]);
-    assert_eq!(models.len(), 1);
-    assert_eq!(models[0].settled_micro_credits, 6_000.0);
+    assert_eq!((models.len(), models[0].settled_micro_credits), (1, 6_000.0));
     assert_eq!(credits_text_in("ko", models[0].settled_micro_credits), "1 크레딧");
     assert_eq!(credits_text_in("en", models[0].settled_micro_credits), "1 credit");
 }

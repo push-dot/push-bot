@@ -105,7 +105,7 @@ fn a_period_amount_below_one_credit_still_has_usage() {
             200,
             bucket(
                 2_400.0,
-                json!([{"model": "gpt-5", "inputTokens": 1, "outputTokens": 2, "settledMicroCredits": 2_400}]),
+                json!([{"model": "gpt-5", "inputTokens": 1, "outputTokens": 2, "settledMicroCredits": 2_400, "managed": false}]),
             ),
         ))
     });
@@ -114,7 +114,7 @@ fn a_period_amount_below_one_credit_still_has_usage() {
     let summary = crate::shapes::MyUsageSummary::from_value(&value).expect("a usage summary");
     assert!(summary.has_usage);
     assert_eq!(summary.buckets[0].total_text, "1크레딧 미만");
-    assert_eq!(summary.models[0].credits_text, "1크레딧 미만");
+    assert_eq!(summary.own_models[0].credits_text, "1크레딧 미만");
 
     let mut world = World::new(&[], move |_request| Some(reply(200, bucket(0.0, json!([])))));
     world.now = NOW;
@@ -131,19 +131,53 @@ fn a_period_amount_below_one_credit_still_has_usage() {
     assert!(summary.buckets.is_empty());
 }
 
+fn summary_of(buckets: Vec<serde_json::Value>) -> (crate::shapes::MyUsageSummary, String) {
+    let body = json!({"data": {"buckets": buckets}});
+    let mut world = World::new(&[], move |_request| Some(reply(200, body.clone())));
+    world.now = NOW;
+    let value = answer(run(&mut world, "meUsage", &[Value::str("month"), Value::str("Asia/Seoul")]));
+    let text = format!("{value:?}");
+    (crate::shapes::MyUsageSummary::from_value(&value).expect("a usage summary"), text)
+}
+
+fn period(models: serde_json::Value, total: f64) -> serde_json::Value {
+    json!({"start": "2026-12-01T00:00:00Z", "models": models, "settledMicroCredits": total, "writeOffMicroCredits": 0, "totalMicroCredits": total})
+}
+
+fn entry(model: &str, credits: f64, managed: bool) -> serde_json::Value {
+    json!({"model": model, "inputTokens": 10, "outputTokens": 20, "settledMicroCredits": credits, "managed": managed})
+}
+
 #[test]
-fn the_browser_row_has_its_own_name_and_no_token_counts() {
-    for (language, name) in [("ko", "브라우저"), ("en", "Browser")] {
-        let mut world = World::new(&[], |_request| {
-            let model = json!({"model": "browser", "inputTokens": 0, "outputTokens": 0, "settledMicroCredits": 6_000});
-            let bucket = json!({"start": "2026-12-01T00:00:00Z", "models": [model], "settledMicroCredits": 6_000, "writeOffMicroCredits": 0, "totalMicroCredits": 6_000});
-            Some(reply(200, json!({ "data": { "buckets": [bucket] } })))
-        });
-        world.now = NOW;
-        world.app.language = language.into();
-        let value = answer(run(&mut world, "meUsage", &[Value::str("month"), Value::str("Asia/Seoul")]));
-        let summary = crate::shapes::MyUsageSummary::from_value(&value).expect("a usage summary");
-        assert_eq!(summary.models[0].model, name);
-        assert!(summary.models[0].input_tokens.is_empty() && summary.models[0].output_tokens.is_empty());
-    }
+fn own_key_and_push_usage_of_one_model_stay_apart() {
+    let (summary, _) = summary_of(vec![
+        period(json!([entry("Push", 60_000.0, true)]), 60_000.0),
+        period(json!([entry("openai/gpt-5", 6_000.0, false)]), 6_000.0),
+    ]);
+    assert_eq!((summary.own_models.len(), summary.managed_models.len()), (1, 1));
+    assert_eq!(summary.own_models[0].model, "gpt-5");
+    assert_eq!(summary.own_models[0].input_tokens, "10");
+    assert!(summary.own_models[0].show_credits);
+    let push = &summary.managed_models[0];
+    assert_eq!((push.model.as_str(), push.credits_text.as_str()), ("Push", "10 크레딧"));
+    assert!(push.input_tokens.is_empty() && push.output_tokens.is_empty() && push.show_credits);
+}
+
+#[test]
+fn an_old_server_answer_is_one_push_row_without_model_names() {
+    let old = |model: &str, credits: f64| json!({"model": model, "inputTokens": 10, "outputTokens": 20, "settledMicroCredits": credits});
+    let (summary, text) = summary_of(vec![period(json!([old("openai/gpt-5", 12_000.0), old("browser", 6_000.0)]), 18_000.0)]);
+    assert!(summary.own_models.is_empty());
+    assert_eq!(summary.managed_models.len(), 1);
+    assert_eq!(summary.managed_models[0].model, "Push");
+    assert_eq!(summary.managed_models[0].credits_text, "3 크레딧");
+    assert!(!text.contains("gpt-5") && !text.contains("browser"), "{text}");
+}
+
+#[test]
+fn own_key_usage_without_credits_still_shows_its_tokens() {
+    let (summary, _) = summary_of(vec![period(json!([entry("openai/gpt-5", 0.0, false)]), 0.0)]);
+    assert!(summary.has_usage);
+    assert_eq!(summary.own_models[0].output_tokens, "20");
+    assert!(!summary.own_models[0].show_credits);
 }

@@ -10,6 +10,7 @@ fn usage_model(v: &Json) -> Option<UsageModel> {
         input_tokens: object.get("inputTokens")?.as_f64()?,
         output_tokens: object.get("outputTokens")?.as_f64()?,
         settled_micro_credits: object.get("settledMicroCredits")?.as_f64()?,
+        managed: object.get("managed").and_then(Json::as_bool).unwrap_or(true),
     })
 }
 

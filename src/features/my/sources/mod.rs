@@ -34,7 +34,7 @@ use crate::features::auth::failed as data_failed;
 use crate::features::billing::{billing as billing_of, get_billing};
 use crate::features::my::{
     aggregate_models, count_text_in, credits_text_in, current_role, has_usage, reply_for_in, tenure_text_in, usage_bucket_label, usage_line_text_in,
-    usage_percent, usage_range, usage_tokens_text, UsagePeriod, ACCESS_MODES, DEFAULT_ACCESS_MODE, TONES,
+    usage_percent, usage_range, usage_tokens_text, UsageModel, UsagePeriod, ACCESS_MODES, DEFAULT_ACCESS_MODE, TONES,
 };
 use crate::features::my::{business_lines, paid_lines_in};
 use crate::features::terms::operator_in;
@@ -42,7 +42,6 @@ use crate::shapes::{self, ContractValue};
 use crate::shared::api::contract::read::{opt_text, text as json_text};
 use crate::shared::api::errors::{malformed_failure, ApiFailure, ErrorKind};
 use crate::shared::infra::language::app_text;
-use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::text::initial_of;
 
 pub const SOURCES: [&str; 58] = [
@@ -243,7 +242,14 @@ impl Flow for UsageSummaryFlow {
                     if summary.dropped > 0 {
                         note_dropped(app, "my", summary.dropped);
                     }
-                    let models = aggregate_models(&summary.buckets);
+                    let (own, managed): (Vec<_>, Vec<_>) = aggregate_models(&summary.buckets).into_iter().partition(|m| !m.managed);
+                    let row = |m: &UsageModel| shapes::MyUsageModel {
+                        model: m.model.clone(),
+                        credits_text: credits_text_in(&app.language, m.settled_micro_credits),
+                        input_tokens: if m.managed { String::new() } else { usage_tokens_text(m.input_tokens) },
+                        output_tokens: if m.managed { String::new() } else { usage_tokens_text(m.output_tokens) },
+                        show_credits: m.managed || m.settled_micro_credits > 0.0,
+                    };
                     Ok(shapes::MyUsageSummary {
                         has_usage: has_usage(&summary.buckets),
                         buckets: summary
@@ -254,22 +260,8 @@ impl Flow for UsageSummaryFlow {
                                 total_text: credits_text_in(&app.language, b.total_micro_credits),
                             })
                             .collect(),
-                        models: models
-                            .iter()
-                            .map(|m| {
-                                let browser = m.model == "browser";
-                                shapes::MyUsageModel {
-                                    model: if browser {
-                                        catalog_text(&app.language, "usage.browser", &[])
-                                    } else {
-                                        m.model.clone()
-                                    },
-                                    credits_text: credits_text_in(&app.language, m.settled_micro_credits),
-                                    input_tokens: if browser { String::new() } else { usage_tokens_text(m.input_tokens) },
-                                    output_tokens: if browser { String::new() } else { usage_tokens_text(m.output_tokens) },
-                                }
-                            })
-                            .collect(),
+                        own_models: own.iter().map(row).collect(),
+                        managed_models: managed.iter().map(row).collect(),
                     }
                     .to_value())
                 }

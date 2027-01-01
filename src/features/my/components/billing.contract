@@ -1,6 +1,6 @@
 use h1, h2, h3, b1, b2, c1, c2, headerEdge, radiusCard, button from "../../../theme/tokens.contract"
 use keepWords from "../../../shared/components/text.contract"
-use MyPage, MyGroup, MyTitle, MyNote from "./parts.contract"
+use MyPage, MyGroup, MyTitle, MyNote, MyUsageRow from "./parts.contract"
 use NoticeSheet from "./legal.contract"
 use Reply from "./shapes.contract"
 use purchase, restorePurchases, purchasesStatus, getDetails, PurchaseDetails, PurchasesStatus, ItemDetails from "@exact/purchases"
@@ -45,11 +45,13 @@ shape MyUsageModel
   creditsText: string
   inputTokens: string
   outputTokens: string
+  showCredits: bool
 
 shape MyUsageSummary
   hasUsage: bool
   buckets: MyUsageBucket[]
-  models: MyUsageModel[]
+  ownModels: MyUsageModel[]
+  managedModels: MyUsageModel[]
 
 shape UsagePage
   visibilityState: string
@@ -434,19 +436,18 @@ component MyUsage
                   row display="flex" align-items="center" gap=12 min-height=56 padding="8px 0" box-sizing="border-box" flex-wrap="wrap" testId=`usage-bucket-${i}`
                     text keepWords(b.label) flex-grow=1 flex-shrink=1 flex-basis="8rem" min-width=0 class=b1 testId=`usage-bucket-${i}-label` overflow-wrap="break-word"
                     text b.totalText color="push.t2" class=b2 font-variant-numeric="tabular-nums" white-space="nowrap" testId=`usage-bucket-${i}-total`
-            if lists.models.length > 0
-              MyTitle(label=t("usage.byModel"))
+            if lists.ownModels.length > 0
+              column display="flex" flex-direction="column" testId="usage-own-title"
+                MyTitle(label=t("usage.ownKeys"))
               MyGroup()
-                for m, i in lists.models key=m.model
-                  column display="flex" flex-direction="column"
-                    if i > 0
-                      column height=1 background-color="push.line"
-                    row display="flex" align-items="center" gap=12 min-height=56 padding="16px 0" box-sizing="border-box" flex-wrap="wrap" testId=`usage-model-${i}`
-                      column flex-grow=1 flex-shrink=1 flex-basis="8rem" min-width=0 gap=2 display="flex" flex-direction="column"
-                        text keepWords(m.model) class=b1 testId=`usage-model-${i}-name` overflow-wrap="anywhere"
-                        if m.inputTokens != ""
-                          text keepWords(t("usage.tokens", input=m.inputTokens, output=m.outputTokens)) color="push.t3" class=c1 testId=`usage-model-${i}-tokens` overflow-wrap="anywhere"
-                      text m.creditsText color="push.t2" class=b2 font-variant-numeric="tabular-nums" white-space="nowrap" testId=`usage-model-${i}-credits`
+                for m, i in lists.ownModels key=m.model
+                  MyUsageRow(name=m.model, tokens=t("usage.tokens", input=m.inputTokens, output=m.outputTokens), credits=(m.showCredits ? m.creditsText : ""), line=(i > 0), testId=`usage-own-${i}`)
+            if lists.managedModels.length > 0
+              column display="flex" flex-direction="column" testId="usage-push-title"
+                MyTitle(label=t("usage.push"))
+              MyGroup()
+                for m in lists.managedModels key=m.model
+                  MyUsageRow(name=t("usage.pushCredits"), tokens="", credits=m.creditsText, line=false, testId="usage-push")
         else if not failed(usage)
           column align-items="center" padding="24px" display="flex" flex-direction="column" testId="usage-period-loading"
             progress aria-label=t("billing.usage.loading")

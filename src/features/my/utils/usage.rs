@@ -84,6 +84,7 @@ pub struct UsageModel {
     pub input_tokens: f64,
     pub output_tokens: f64,
     pub settled_micro_credits: f64,
+    pub managed: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -269,22 +270,26 @@ pub fn has_usage(buckets: &[UsageBucket]) -> bool {
 pub fn aggregate_models(buckets: &[UsageBucket]) -> Vec<UsageModel> {
     let mut models: Vec<UsageModel> = vec![];
     for model in buckets.iter().flat_map(|b| b.models.iter()) {
-        let name = crate::features::code::display_name(&model.model);
-        match models.iter_mut().find(|m| m.model == name) {
+        let name = if model.managed {
+            "Push".to_string()
+        } else {
+            crate::features::code::display_name(&model.model)
+        };
+        match models.iter_mut().find(|m| m.managed == model.managed && m.model == name) {
             Some(existing) => {
                 existing.input_tokens += model.input_tokens;
                 existing.output_tokens += model.output_tokens;
                 existing.settled_micro_credits += model.settled_micro_credits;
             }
-            None => models.push(UsageModel {
-                model: name,
-                input_tokens: model.input_tokens,
-                output_tokens: model.output_tokens,
-                settled_micro_credits: model.settled_micro_credits,
-            }),
+            None => models.push(UsageModel { model: name, ..model.clone() }),
         }
     }
-    models.sort_by(|a, b| b.settled_micro_credits.total_cmp(&a.settled_micro_credits).then_with(|| a.model.cmp(&b.model)));
+    models.sort_by(|a, b| {
+        a.managed
+            .cmp(&b.managed)
+            .then_with(|| b.settled_micro_credits.total_cmp(&a.settled_micro_credits))
+            .then_with(|| a.model.cmp(&b.model))
+    });
     models
 }
 
@@ -511,20 +516,24 @@ mod tests {
         assert_eq!(usage_bucket_label("en", "2026-12-05T00:00:00Z", "week", utc), "12/05/2026 – 12/11");
     }
 
-    #[test]
-    fn the_same_family_is_summed_across_buckets() {
-        let bucket = |model: &str, input: f64, output: f64, settled: f64| UsageBucket {
+    fn bucket(model: &str, input: f64, output: f64, settled: f64) -> UsageBucket {
+        UsageBucket {
             start: "2026-12-01T00:00:00Z".into(),
             models: vec![UsageModel {
                 model: model.into(),
                 input_tokens: input,
                 output_tokens: output,
                 settled_micro_credits: settled,
+                managed: false,
             }],
             settled_micro_credits: settled,
             write_off_micro_credits: 0.0,
             total_micro_credits: settled,
-        };
+        }
+    }
+
+    #[test]
+    fn the_same_family_is_summed_across_buckets() {
         let models = aggregate_models(&[
             bucket("gpt-5", 10.0, 20.0, 100.0),
             bucket("claude-opus-5-5", 1.0, 2.0, 50.0),
@@ -540,18 +549,6 @@ mod tests {
 
     #[test]
     fn model_families_group_versions_and_unknown_ids() {
-        let bucket = |model: &str, input: f64, output: f64, settled: f64| UsageBucket {
-            start: "2026-12-01T00:00:00Z".into(),
-            models: vec![UsageModel {
-                model: model.into(),
-                input_tokens: input,
-                output_tokens: output,
-                settled_micro_credits: settled,
-            }],
-            settled_micro_credits: settled,
-            write_off_micro_credits: 0.0,
-            total_micro_credits: settled,
-        };
         let models = aggregate_models(&[
             bucket("deepseek/deepseek-v4.1-flash-1017", 1.0, 2.0, 10.0),
             bucket("deepseek/deepseek-v4.1-flash-1214", 3.0, 4.0, 20.0),
@@ -567,22 +564,10 @@ mod tests {
 
     #[test]
     fn family_rows_sort_by_summed_credits() {
-        let bucket = |model: &str, settled: f64| UsageBucket {
-            start: "2026-12-01T00:00:00Z".into(),
-            models: vec![UsageModel {
-                model: model.into(),
-                input_tokens: 0.0,
-                output_tokens: 0.0,
-                settled_micro_credits: settled,
-            }],
-            settled_micro_credits: settled,
-            write_off_micro_credits: 0.0,
-            total_micro_credits: settled,
-        };
         let models = aggregate_models(&[
-            bucket("anthropic/claude-opus-5-5", 100.0),
-            bucket("deepseek/deepseek-v4.1-flash-1017", 60.0),
-            bucket("deepseek/deepseek-v4.1-flash-1214", 60.0),
+            bucket("anthropic/claude-opus-5-5", 0.0, 0.0, 100.0),
+            bucket("deepseek/deepseek-v4.1-flash-1017", 0.0, 0.0, 60.0),
+            bucket("deepseek/deepseek-v4.1-flash-1214", 0.0, 0.0, 60.0),
         ]);
         assert_eq!(models.iter().map(|m| m.model.as_str()).collect::<Vec<_>>(), ["DeepSeek", "Opus"]);
         assert_eq!(models[0].settled_micro_credits, 120.0);
@@ -590,21 +575,9 @@ mod tests {
 
     #[test]
     fn under_one_credit_sums_before_rounding() {
-        let bucket = |model: &str, settled: f64| UsageBucket {
-            start: "2026-12-01T00:00:00Z".into(),
-            models: vec![UsageModel {
-                model: model.into(),
-                input_tokens: 0.0,
-                output_tokens: 0.0,
-                settled_micro_credits: settled,
-            }],
-            settled_micro_credits: settled,
-            write_off_micro_credits: 0.0,
-            total_micro_credits: settled,
-        };
         let models = aggregate_models(&[
-            bucket("deepseek/deepseek-v4.1-flash-1017", 3_000.0),
-            bucket("deepseek/deepseek-v4.1-flash-1214", 3_000.0),
+            bucket("deepseek/deepseek-v4.1-flash-1017", 0.0, 0.0, 3_000.0),
+            bucket("deepseek/deepseek-v4.1-flash-1214", 0.0, 0.0, 3_000.0),
         ]);
         assert_eq!(models.len(), 1);
         assert_eq!(credits_text(models[0].settled_micro_credits), "1 크레딧");
