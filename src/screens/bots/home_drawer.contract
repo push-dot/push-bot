@@ -18,6 +18,17 @@ component DrawerRow
             image icon width=20 height=20 object-fit="contain" -exact-tint-color=(on ? "push.acText" : "push.t1") aria-hidden=true testId=`${rowId}-icon`
         text label class=b1 color=(on ? "push.acText" : "push.t1") flex=1 min-width=0 font-size="min(0.9375rem, 28px)" line-height="min(1.375rem, 42px)" testId=`${rowId}-label`
 
+component MyButton
+  props
+    press: action
+    avatar: string
+  view
+    column position="relative" width=44 height=44
+      button buttonStyle="glass" press=press aria-label=t("tab.my") testId="home-drawer-my" width=44 height=44
+        image "symbol:icon.my" font-size=24 testId="home-drawer-my-icon"
+      if avatar != ""
+        image avatar position="absolute" left=0 top=0 width=44 height=44 border-radius=22 object-fit="cover" pointer-events="none" aria-hidden=true testId="home-drawer-my-photo"
+
 component HomeDrawer
   props
     shown: bool
@@ -53,12 +64,6 @@ component HomeDrawer
               DrawerRow(press=connections, label=t("my.connections"), icon="symbol:link", on=false, rowId="home-drawer-connections")
               DrawerRow(press=invite, label=t("invite.title"), icon="symbol:share", on=false, rowId="home-drawer-invite")
         row width="100%" box-sizing="border-box" display="flex" align-items="center" justify-content="space-between" flex-wrap="nowrap" gap=8 padding="8px 20px calc(var(--exact-safe-area-inset-bottom) + 8px)" testId="home-drawer-footer"
-          if avatar != ""
-            button press=my appearance="none" aria-label=t("tab.my") testId="home-drawer-my" width=44 height=44 border-radius=22 overflow="hidden" position="relative" display="flex" align-items="center" justify-content="center" backgroundMaterial="glass" padding=0 -exact-press-scale=0.97
-              image "assets/icons/tabs/my.png" width=24 height=24 object-fit="contain" -exact-tint-color="push.t1" aria-hidden=true testId="home-drawer-my-icon"
-              image avatar position="absolute" left=0 top=0 width=44 height=44 border-radius=22 object-fit="cover" aria-hidden=true testId="home-drawer-my-photo"
-          else
-            button press=my appearance="none" aria-label=t("tab.my") testId="home-drawer-my" width=44 height=44 border-radius=22 display="flex" align-items="center" justify-content="center" backgroundMaterial="glass" padding=0 -exact-press-scale=0.97
-              image "assets/icons/tabs/my.png" width=24 height=24 object-fit="contain" -exact-tint-color="push.t1" aria-hidden=true testId="home-drawer-my-icon"
+          MyButton(press=my, avatar=avatar)
           AddBotButton(press=add, label=t("drawer.addBot"), buttonId="home-drawer-new-bot", inBar=false)
       button press=close hatch="home-drawer" id="home-drawer-close" aria-label=t("common.close") testId="home-drawer-close" appearance="none" width=1 height=1 min-width=1 min-height=1 padding=0 margin=0 border-width=0 background-color="transparent" pointer-events="none" -exact-press-scale=1

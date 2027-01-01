@@ -113,3 +113,4 @@ theme
 
 icons
   icon.menu = icon(sf "equal", svg "icons/menu.svg")
+  icon.my = icon(svg "icons/my.svg")

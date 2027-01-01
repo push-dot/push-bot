@@ -32,7 +32,11 @@ impl Phone {
             let dispatch = out.request.continuation.map(|token| self.r.dispatch_work(token));
             self.jobs.push(Job {
                 out,
-                state: if matches!(dispatch, Some(Dispatch::Held)) { State::Held } else { State::Waiting },
+                state: if matches!(dispatch, Some(Dispatch::Held)) {
+                    State::Held
+                } else {
+                    State::Waiting
+                },
                 behind_phone_since: None,
             });
         }

@@ -223,7 +223,8 @@ fn trimmed(keep: Keep, value: Json, now: f64) -> Json {
 
 pub fn answered(app: &mut App, exchange: &Exchange, result: Result<Response, ApiFailure>, now: f64) -> Result<Response, ApiFailure> {
     let query = &exchange.options().query;
-    let keep = listed(exchange.path(), query).filter(|_| exchange.method() == Method::Get && exchange.options().body_to.is_none() && exchange.sign_in() == app.auth.sessions.sign_in());
+    let keep = listed(exchange.path(), query)
+        .filter(|_| exchange.method() == Method::Get && exchange.options().body_to.is_none() && exchange.sign_in() == app.auth.sessions.sign_in());
     let Some(keep) = keep else { return result };
     let key = key_of(&app.language, exchange.path(), query);
     let views = app.views();

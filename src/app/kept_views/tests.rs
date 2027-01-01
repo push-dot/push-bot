@@ -184,3 +184,15 @@ fn the_profiles_are_listed_from_the_profile_alone() {
     let list = shapes::MyProfileList::from_value(&value).expect("the shape of the list");
     assert_eq!(list.items.len(), 1);
 }
+
+#[test]
+fn the_usage_kept_at_one_moment_is_found_at_the_next() {
+    let asked = |to: &'static str| [("bucket", "month"), ("from", "2026-08-01"), ("to", to), ("tz", "UTC")];
+    let text = |query: &[(&str, &str)]| query.iter().map(|(n, v)| (n.to_string(), v.to_string())).collect::<Vec<_>>();
+    let mut w = world("u1");
+    land(&mut w, USAGE, &asked("2026-12-03T03:00:00.000Z"), 200, json!({ "buckets": [] }));
+    let later = text(&asked("2026-12-04T09:30:00.000Z"));
+    assert!(kept_response(&w.app, Method::Get, USAGE, &later).is_some());
+    let other = text(&[("bucket", "day"), ("tz", "UTC")]);
+    assert!(kept_response(&w.app, Method::Get, USAGE, &other).is_none());
+}
