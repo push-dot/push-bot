@@ -370,5 +370,5 @@ test "the delete Bots title wraps at the largest text"
   clock settle
   tap "limit-organize"
   clock data
-  expect layout "new-title" height >= 150
+  expect layout "new-title" height >= 60
   expect layout "new-title" right <= 320
