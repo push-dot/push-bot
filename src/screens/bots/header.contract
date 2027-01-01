@@ -1,4 +1,5 @@
 use AppHeader from "../../shared/components/app_header.contract"
+use SearchHeader, Search from "../../shared/components/search_header.contract"
 use BotsData from "../../features/bots/index.contract"
 
 component NewBotHeader
@@ -6,11 +7,13 @@ component NewBotHeader
     organizing: bool
     back: action
     setOrganizing: action
+    search: Search
+    setSearch: action
   view
     if organizing
       AppHeader(lead="step", leadId="new-back", press=setOrganizing(false), title=t("bot.new.deleteTitle"), titleId="new-title", large=false)
     else
-      AppHeader(lead="close", leadId="new-close", press=back, title=t("bot.new.title"), titleId="new-title", large=false)
+      SearchHeader(lead="close", leadId="new-close", press=back, title=t("bot.new.title"), titleId="new-title", large=false, route="newBot", search=search, setSearch=setSearch, shown=(not (search.route == "newBot" and search.hidden)), placeholder=t("bot.new.searchPlaceholder"), label=t("bot.new.searchPlaceholder"), testId="posting-input")
 
 component CompaniesHeader
   props

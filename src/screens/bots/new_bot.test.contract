@@ -19,7 +19,6 @@ test "a posting search picks a posting and creates a Bot that opens its chat"
   type "posting-input" "토스"
   clock +300
   clock data
-  expect layout "posting-input-close" width == 44 within 0.5
   tap "posting-p1"
   expect layout "posting-clear" width == 44 within 0.5
   expect layout "posting-clear" height == 44 within 0.5
@@ -301,24 +300,44 @@ test "any other create failure is an alert with 닫기 and 다시 시도, which 
   clock data
   expect sent createBot times == 2
 
-test "the posting search opens with a glass X and closing it shrinks the field back"
+test "emptying the posting search and leaving it brings the preview back"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "토스 Bot"}, "companies": [{"id": "b1", "name": "토스", "push": false, "mascot": "idle", "unreadDot": false, "line": "서류 마감이 내일이에요", "time": "30분 전", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "idle", "readA11y": "토스 Bot"}], "pollMs": 0, "hasLimit": true, "limitTitle": "Bot을 3개까지 만들 수 있어요", "limitBody": "지금 플랜의 Bot 3개를 모두 쓰고 있어요.", "limitRows": [{"plan": "FREE", "value": "3개", "current": true}, {"plan": "PRO", "value": "10개", "current": false}], "companyNames": ["토스"], "existing": [], "companyCount": "1"}
   answer source newSearch with {"loaded": true, "failed": false, "isLink": false, "linkStatus": "idle", "link": {"postingId": "", "company": "", "title": "", "meta": "", "line": "", "host": ""}, "rows": [{"postingId": "p1", "company": "토스", "title": "서버 개발자", "meta": "", "line": "토스 · 서버 개발자", "host": ""}], "empty": false}
   at "/new-bot"
   clock data
   clock settle
-  expect tree missing "posting-input-close"
   tap "posting-input"
   clock +300
-  expect layout "posting-input-close" width == 44 within 0.5
   type "posting-input" "토스"
   clock +300
-  expect layout "posting-input-close" width == 44 within 0.5
-  tap "posting-input-close"
+  type "posting-input" ""
+  clock +300
+  tap "posting-search-results" at 20 200
   clock settle
-  expect tree missing "posting-input-close"
+  expect tree missing "posting-search-results"
+  expect tree has "preview-name"
   expect tree has "new-create"
+
+test "a closed new Bot keeps nothing of its search"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "토스 Bot"}, "companies": [{"id": "b1", "name": "토스", "push": false, "mascot": "idle", "unreadDot": false, "line": "서류 마감이 내일이에요", "time": "30분 전", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "idle", "readA11y": "토스 Bot"}], "pollMs": 0, "hasLimit": true, "limitTitle": "Bot을 3개까지 만들 수 있어요", "limitBody": "지금 플랜의 Bot 3개를 모두 쓰고 있어요.", "limitRows": [{"plan": "FREE", "value": "3개", "current": true}, {"plan": "PRO", "value": "10개", "current": false}], "companyNames": ["토스"], "existing": [], "companyCount": "1"}
+  answer source newSearch with {"loaded": true, "failed": false, "isLink": false, "linkStatus": "idle", "link": {"postingId": "", "company": "", "title": "", "meta": "", "line": "", "host": ""}, "rows": [{"postingId": "p1", "company": "토스", "title": "서버 개발자", "meta": "", "line": "토스 · 서버 개발자", "host": ""}], "empty": false}
+  at "/"
+  clock data
+  tap "home-new-bot"
+  clock data
+  clock settle
+  type "posting-input" "토스"
+  clock +300
+  clock data
+  tap "new-close"
+  clock settle
+  tap "home-new-bot"
+  clock data
+  clock settle
+  expect text "posting-input" == ""
+  expect tree missing "posting-search-results"
 
 test "with the server's address the new Bot consent's link opens no page inside"
   locale "ko-KR"
