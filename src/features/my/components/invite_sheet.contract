@@ -3,12 +3,16 @@ use b1, b2, c1 from "../../../theme/tokens.contract"
 use SheetBody from "../../../shared/components/sheet_body.contract"
 use MyInvites, MyInviteReply from "./invite.contract"
 use Done from "../../auth/index.contract"
+use TextSizeProbe from "../../../shared/components/text_size_probe.contract"
 
 component MyInviteSheet
   props
     back: action
   resource invites = meInvites() as shape MyInvites else empty() transient
   state copied = false
+  state large = false
+  action measure(w: number, h: number)
+    large = h >= 28
   mutation forgotten as shape Done
   mutation made as shape MyInviteReply refreshes invites
   derive reason = match made { case some(r) => r.error, case none => "" }
@@ -29,7 +33,8 @@ component MyInviteSheet
   action forget
     send forgotten = forgetKeys("me/bot-access/invites")
   view
-    SheetBody(title=t("invite.title"), description="", titleId="invite-sheet-title", testId="invite-sheet", gap=12, page=false, scrollBody=true, scrollTitle=true, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
+    SheetBody(title=t("invite.title"), description="", titleId="invite-sheet-title", testId="invite-sheet", gap=12, page=false, scrollBody=large, scrollTitle=true, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
+      TextSizeProbe(fit=measure)
       column testId="invite-sheet-body" display="flex" flex-direction="column" gap=14
         if failed(invites)
           column align-items="center" gap=12 padding="16px 0 0" display="flex" flex-direction="column"

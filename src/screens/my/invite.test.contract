@@ -1,0 +1,43 @@
+fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
+answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "PRO", "usage": "크레딧 42% 사용", "toneKey": "friendly", "accessKey": "AUTO", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": "2개"}
+answer source meBilling with {"loaded": true, "plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "topupText": "", "open": true, "bots": [{"name": "이력서 Bot", "used": "200 크레딧", "percent": "30%"}], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
+answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [{"role": "개발자", "company": "푸시", "period": "2020.03 – 현재"}], "careerDrafts": [{"key": "saved-0", "company": "푸시", "role": "개발자", "start": "2020.03", "end": "", "current": true, "description": ""}]}
+
+test "the invite sheet is as tall as its content in Korean"
+  locale "ko-KR"
+  size 320x568
+  answer source meInvites with {"loaded": true, "admitted": true, "left": 2, "leftText": "남은 초대 2개", "links": [{"code": "ABCD2345", "url": "pushbot://invite/ABCD2345", "used": false}]}
+  tap "tab-my"
+  clock data
+  tap "my-invite-button"
+  clock settle
+  clock data
+  expect tree missing "invite-sheet-scroll"
+  expect layout "invite-sheet-share" bottom <= layout "invite-sheet" bottom
+  expect layout "invite-sheet" bottom <= layout "root" bottom
+
+test "the invite sheet is as tall as its content in English"
+  locale "en-US"
+  size 320x568
+  answer source meInvites with {"loaded": true, "admitted": true, "left": 2, "leftText": "남은 초대 2개", "links": [{"code": "ABCD2345", "url": "pushbot://invite/ABCD2345", "used": false}]}
+  tap "tab-my"
+  clock data
+  tap "my-invite-button"
+  clock settle
+  clock data
+  expect tree missing "invite-sheet-scroll"
+  expect layout "invite-sheet-share" bottom <= layout "invite-sheet" bottom
+  expect layout "invite-sheet" bottom <= layout "root" bottom
+
+test "the invite sheet scrolls at the largest text"
+  locale "ko-KR"
+  size 320x568
+  prefer root-font-size "53"
+  answer source meInvites with {"loaded": true, "admitted": true, "left": 2, "leftText": "남은 초대 2개", "links": [{"code": "ABCD2345", "url": "pushbot://invite/ABCD2345", "used": false}]}
+  tap "tab-my"
+  clock data
+  tap "my-invite-button"
+  clock settle
+  clock data
+  expect tree has "invite-sheet-scroll"
