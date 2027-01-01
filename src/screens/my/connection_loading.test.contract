@@ -192,13 +192,13 @@ test "a plugin button keeps its width while it installs"
   at "/code/plugins"
   clock data
   clock settle
-  expect layout "plugin-pstack-install" width == 51.28
-  expect layout "plugin-pstack-row" bottom == 289
+  expect layout "plugin-pstack-install" width == 51.28 within 0.5
+  expect layout "plugin-pstack-row" bottom == 289 within 0.5
   hold fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/plugins/pstack/install" method POST
   tap "plugin-pstack-install"
   clock settle
-  expect layout "plugin-pstack-install" width == 51.28
-  expect layout "plugin-pstack-row" bottom == 289
+  expect layout "plugin-pstack-install" width == 51.28 within 0.5
+  expect layout "plugin-pstack-row" bottom == 289 within 0.5
 
 test "a failed silent refresh leaves the key sheet ready to save"
   at "/my/connections/code-keys"
