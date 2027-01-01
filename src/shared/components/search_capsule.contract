@@ -26,4 +26,4 @@ component SearchCapsule
     if shown
       button id="tab-search" press=open appearance="none" aria-label=(tab == "bots" ? t("bot.home.searchLabel") : t("materials.search.label")) testId=(tab == "bots" ? "home-search-open" : "materials-search-open") display="flex" flex-direction="row" align-items="center" gap=8 height=48 padding="0 16px" box-sizing="border-box" backgroundMaterial=(own ? "glass" : "none") border-radius=(own ? 24 : 0) margin=(own ? "0 16px 8px" : "0")
         image "symbol:search" font-size=17 color="push.t3" aria-hidden=true
-        text (tab == "bots" ? t("bot.home.searchPlaceholder") : t("materials.search.placeholder")) class=b1 color="push.t3"
+        text (tab == "bots" ? t("bot.home.searchPlaceholder") : t("materials.search.placeholder")) class=b1 font-size="min(1rem, 22px)" line-height="min(1.5rem, 30px)" flex=1 min-width=0 white-space="nowrap" overflow="hidden" text-overflow="ellipsis" text-align="left" color="push.t3"
