@@ -1,0 +1,37 @@
+use keepWords from "./text.contract"
+use b2, c1 from "../../theme/tokens.contract"
+
+component ConnectActions
+  props
+    close: action
+    connect: action
+    disabled: bool
+    closeId: string
+    connectId: string
+  view
+    row width="100%" gap=8 align-items="stretch" display="flex" flex-direction="row"
+      button press=close appearance="none" testId=closeId flex-grow=1 flex-shrink=1 flex-basis=0 min-width=0 min-height=56 padding="10px 12px" border-radius=28 background-color="push.iosSheetButtonFill" display="flex" align-items="center" justify-content="center" -exact-press-scale=0.97
+        text keepWords(t("common.close")) overflow-wrap="anywhere" color="push.t1" font-size="1.0625rem" line-height="1.5rem" font-weight=700 letter-spacing=-0.34 text-align="center"
+      button press=connect disabled=disabled appearance="none" testId=connectId flex-grow=1 flex-shrink=1 flex-basis=0 min-width=0 min-height=56 padding="10px 12px" border-radius=28 background-color="push.ac" opacity=(disabled ? 0.4 : 1) display="flex" align-items="center" justify-content="center" -exact-press-scale=0.97
+        text keepWords(t("connections.connect.action")) overflow-wrap="anywhere" color="push.onFill" font-size="1.0625rem" line-height="1.5rem" font-weight=700 letter-spacing=-0.34 text-align="center"
+
+component ConnectLines
+  props
+    lines: string[]
+    testId: string
+  view
+    column gap=6 display="flex" flex-direction="column"
+      for line, i in lines key=i
+        text keepWords(line) class=b2 color="push.t2" overflow-wrap="anywhere" testId=`${testId}-${i}`
+
+component ConsentSentence
+  props
+    press: action
+    testId: string
+  derive after = t("connections.connect.sentence.after")
+  view
+    button press=press appearance="none" testId=testId min-height=44 padding="4px 0" background-color="transparent" text-align="left" align-self="flex-start"
+      text class=c1 color="push.t3" overflow-wrap="anywhere"
+        text keepWords(`${t("connections.connect.sentence.before")} `)
+        text keepWords(t("connections.connect.sentence.link")) text-decoration-line="underline" color="push.acText"
+        text keepWords(after)

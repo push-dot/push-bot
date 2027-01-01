@@ -12,7 +12,7 @@ use CodeKeys from "./src/shared/components/code_keys.contract"
 use CodePlugins from "./src/shared/components/plugin_list.contract"
 use GitHubStatus, GitHubRepos from "./src/features/github/index.contract"
 use GoogleConnection, NotionConnection, DriveConnection from "./src/features/my/index.contract"
-use PurchaseRecovery, MyBilling, MyProfile, ConnectionGrant, ConnectionGrantUse, codeCompanyName, isCodeCompany, consentServiceName, isConnectionService from "./src/features/my/index.contract"
+use PurchaseRecovery, MyBilling, MyProfile, ConnectionGrant, ConnectionGrantUse, isCodeCompany, isConnectionService from "./src/features/my/index.contract"
 use NotFoundScreen from "./src/screens/shared/notfound.contract"
 use CodeUnavailableScreen from "./src/screens/shared/unavailable.contract"
 use A2uiTestHarness from "./src/features/a2ui/index.contract"
@@ -161,6 +161,7 @@ routes nav
     notionPages "/my/connections/notion"
     driveFiles "/my/connections/drive"
     connectionConsent "/my/connections/consent/:service"
+    consentText "/my/connections/consent-text/:service"
     deleteAccount "/my/delete"
     terms "/my/terms/:section"
     termsUpdate "/my/terms-update"
@@ -880,14 +881,12 @@ component PushBot
                             text t("connections.count", count=1) padding="0 12px" opacity=0 aria-hidden=true font-size="min(0.9375rem, 15px)" font-weight=700 testId="connections-count-place"
                       else if e.name == "codeKeys"
                         AppHeader(lead="close", leadId="code-keys-close", press=back, title=t("codeKeys.title"), titleId="title-code-keys", large=false)
-                      else if e.name == "codeKey" and isCodeCompany(e.params.service)
-                        AppHeader(lead="close", leadId="code-key-close", press=back, title=t("codeKeys.add.title", company=codeCompanyName(e.params.service)), titleId="code-key-title", large=false)
                       else if e.name == "notionPages"
                         AppHeader(lead="", leadId="", press=back, title=t("notion.title"), titleId="title-notion-pages", large=false)
                       else if e.name == "driveFiles"
                         AppHeader(lead="", leadId="", press=back, title=t("drive.title"), titleId="title-drive-files", large=false)
-                      else if e.name == "connectionConsent" and isConnectionService(e.params.service)
-                        AppHeader(lead="", leadId="", press=back, title=consentServiceName(e.params.service), titleId="title-connection-consent", large=false)
+                      else if e.name == "consentText"
+                        AppHeader(lead="close", leadId="consent-text-close", press=back, title=t("connections.connect.textTitle"), titleId="title-consent-text", large=false)
                       else if ["codeKey", "connectionConsent", "materials", "bots"].includes(e.name)
                         text "" display="none"
                       else if e.name == "termsUpdate"

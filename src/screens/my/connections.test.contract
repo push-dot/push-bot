@@ -711,7 +711,7 @@ test "Drive connect consent opens the agreement before sign-in"
   clock data
   clock settle
   tap "connection-drive-connect"
-  clock data
+  clock settle
   expect text "consent-title" == "Google Drive⁠를 연⁠결⁠할⁠까⁠요⁠?"
   expect sent connectionConsent times == 0
   expect sent driveConnect times == 0
@@ -733,7 +733,7 @@ test "a connected Drive agreement refreshes without a new sign-in"
   expect text "connection-drive-consent-needed" == "계⁠속 쓰⁠려⁠면 동⁠의⁠가 필⁠요⁠해⁠요"
   expect text "connection-drive-consent-review" == "확인하기"
   tap "connection-drive-consent-review"
-  clock data
+  clock settle
   answer source driveIntegration with {"enabled": true, "connected": true, "needsReauth": false, "files": [], "consentRequired": false, "consentVersion": "1.0", "consentCurrent": false}
   tap "consent-agree"
   clock data
