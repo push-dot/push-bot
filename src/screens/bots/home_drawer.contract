@@ -55,10 +55,10 @@ component HomeDrawer
         row width="100%" box-sizing="border-box" display="flex" align-items="center" justify-content="space-between" flex-wrap="nowrap" gap=8 padding="8px 20px calc(var(--exact-safe-area-inset-bottom) + 8px)" testId="home-drawer-footer"
           if avatar != ""
             button press=my appearance="none" aria-label=t("tab.my") testId="home-drawer-my" width=44 height=44 border-radius=22 overflow="hidden" position="relative" display="flex" align-items="center" justify-content="center" background-color="push.fill2" padding=0
-              image "symbol:person" font-size=22 testId="home-drawer-my-icon"
+              image "assets/icons/tabs/my.png" width=24 height=24 object-fit="contain" -exact-tint-color="push.t1" aria-hidden=true testId="home-drawer-my-icon"
               image avatar position="absolute" left=0 top=0 width=44 height=44 border-radius=22 object-fit="cover" aria-hidden=true testId="home-drawer-my-photo"
           else
-            button press=my buttonStyle="glass" aria-label=t("tab.my") testId="home-drawer-my" width=44 height=44
-              image "symbol:person" font-size=22 testId="home-drawer-my-icon"
+            button press=my appearance="none" aria-label=t("tab.my") testId="home-drawer-my" width=44 height=44 border-radius=22 display="flex" align-items="center" justify-content="center" background-color="push.fill2" padding=0 -exact-press-scale=0.97
+              image "assets/icons/tabs/my.png" width=24 height=24 object-fit="contain" -exact-tint-color="push.t1" aria-hidden=true testId="home-drawer-my-icon"
           AddBotButton(press=add, label=t("drawer.addBot"), buttonId="home-drawer-new-bot", inBar=false)
       button press=close hatch="home-drawer" id="home-drawer-close" aria-label=t("common.close") testId="home-drawer-close" appearance="none" width=1 height=1 min-width=1 min-height=1 padding=0 margin=0 border-width=0 background-color="transparent" pointer-events="none" -exact-press-scale=1

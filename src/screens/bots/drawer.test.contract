@@ -87,9 +87,10 @@ test "the drawer shows the profile photo and marks the open tab"
   clock settle
   expect tree has "home-drawer-my-photo"
   expect layout "home-drawer-my-photo" width == 44
+  expect layout "home-drawer-my-icon" width == 24
   expect name "home-drawer-my" == "마이"
 
-test "the drawer without a photo shows the person symbol"
+test "the drawer without a photo shows the tab icon"
   locale "ko-KR"
   prefer prefers-color-scheme dark
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -101,6 +102,7 @@ test "the drawer without a photo shows the person symbol"
   clock settle
   expect tree missing "home-drawer-my-photo"
   expect tree has "home-drawer-my-icon"
+  expect layout "home-drawer-my-icon" width == 24
 
 test "the drawer's background, rows and footer are one box"
   locale "ko-KR"
