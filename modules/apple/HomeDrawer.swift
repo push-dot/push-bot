@@ -285,7 +285,6 @@ final class DrawerDriver: NSObject, UIGestureRecognizerDelegate {
         let controller = tabs.controller
         guard let view = controller.view else { return }
         context.diagnostics.log("drawer: tabs hook \(type(of: view))")
-        stopAnimation()
         if tabsView !== view {
             removeDim()
             tabsView?.layer.sublayerTransform = CATransform3DIdentity
@@ -293,6 +292,7 @@ final class DrawerDriver: NSObject, UIGestureRecognizerDelegate {
         setup(controller)
         apply(progress)
         layoutCorner()
+        finishOwedMove()
     }
 
     func window(_ window: ExactWindow) {
@@ -302,6 +302,7 @@ final class DrawerDriver: NSObject, UIGestureRecognizerDelegate {
         lastWindowSize = size
         layoutCorner()
         if !hasLiveController { scheduleSearch() }
+        finishOwedMove()
         guard !window.isNew, resized else { return }
         guard target > 0 || frameTicket != nil || dragging else { return }
         closeFromHost(logWindow: true)
@@ -431,7 +432,7 @@ final class DrawerDriver: NSObject, UIGestureRecognizerDelegate {
             panel?.isHidden = hidden
         }
         CATransaction.commit()
-        if p == 0 { removeDim() }
+        if p == 0 && !dragging { removeDim() }
         updateCorner(p)
     }
 
@@ -544,6 +545,12 @@ final class DrawerDriver: NSObject, UIGestureRecognizerDelegate {
         frameTicket = nil
     }
 
+    private func finishOwedMove() {
+        if drawerOwesMove(progress: Double(progress), target: Double(target), dragging: dragging, moving: frameTicket != nil) {
+            animate(to: target)
+        }
+    }
+
     private func settle(open: Bool, velocity: CGFloat) {
         animate(to: open ? 1 : 0, velocity: velocity / max(drawerWidth, 1))
         if open {
@@ -583,7 +590,7 @@ final class DrawerDriver: NSObject, UIGestureRecognizerDelegate {
         case .changed:
             let value = dragStart + gesture.translation(in: tabsView).x / max(drawerWidth, 1)
             apply(value)
-        case .ended, .cancelled:
+        case .ended, .cancelled, .failed:
             dragging = false
             let velocity = gesture.velocity(in: tabsView).x
             settle(open: decidedOpen(velocity), velocity: velocity)

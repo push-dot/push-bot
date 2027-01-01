@@ -29,3 +29,8 @@ func drawerHomeLoss(
 func drawerPanelHidden(authoredOpen: Bool, progress: Double) -> Bool {
     !authoredOpen && progress <= 0
 }
+
+/// A drawer that no finger or frame ticket is moving still has to travel to its target.
+func drawerOwesMove(progress: Double, target: Double, dragging: Bool, moving: Bool) -> Bool {
+    !dragging && !moving && progress != target
+}
