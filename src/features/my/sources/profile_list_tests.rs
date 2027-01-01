@@ -127,3 +127,40 @@ fn the_list_reads_each_document_and_any_application_missing_from_the_first_page(
     assert!(paths.iter().any(|path| path.contains("/applications/app-carrot")));
     assert!(!paths.iter().any(|path| path.contains("/applications/app-toss")));
 }
+
+fn batched(head_application: &'static str) -> Vec<usize> {
+    let mut w = world(move |_, path, _| {
+        let body = match path.split('?').next().unwrap_or(path) {
+            "/me/profile" => profile(),
+            "/materials" => json!({ "sections": [{ "items": [{"kind": "document", "id": "d1", "title": "문서", "applicationId": "a1"}] }] }),
+            "/applications" => json!([]),
+            "/documents/d1" => json!({ "id": "d1", "applicationId": head_application }),
+            "/applications/a1" => json!({ "id": "a1", "company": "토스", "title": "서버 개발자" }),
+            "/applications/a2" => json!({ "id": "a2", "company": "당근", "title": "백엔드 엔지니어" }),
+            _ => json!(null),
+        };
+        reply(200, json!({ "data": body }))
+    });
+    let mut sizes: Vec<usize> = vec![];
+    let mut open = 0;
+    w.hold = Box::new(move |call| call >= open);
+    let id = w.spawn(ProfileList::new());
+    w.settle();
+    while !w.done.contains_key(&id) {
+        sizes.push(w.calls.len() - open);
+        open = w.calls.len();
+        w.hold = Box::new(move |call| call >= open);
+        w.settle();
+    }
+    sizes
+}
+
+#[test]
+fn an_application_the_list_names_is_read_with_the_documents() {
+    assert_eq!(batched("a1"), [3, 2]);
+}
+
+#[test]
+fn only_an_application_a_document_names_first_takes_a_third_batch() {
+    assert_eq!(batched("a2"), [3, 2, 1]);
+}

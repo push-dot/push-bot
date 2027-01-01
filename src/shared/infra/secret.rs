@@ -53,6 +53,14 @@ impl Sessions {
         Ok(())
     }
 
+    pub fn name_user(store: &mut Store, user_id: &str) -> bool {
+        let Some(mut session) = Sessions::load(store).filter(|session| session.user_id.is_empty() && !user_id.is_empty()) else {
+            return false;
+        };
+        session.user_id = user_id.into();
+        store.set(SESSION_SECRET, &session_json(&session)).is_ok()
+    }
+
     pub fn renew(&mut self, store: &mut Store, mut session: Session) -> Result<(), StoreError> {
         if session.user_id.is_empty() {
             session.user_id = Sessions::load(store).map(|present| present.user_id).unwrap_or_default();
@@ -113,6 +121,20 @@ mod tests {
         }
         assert_eq!(heard, [1, 1, 2, 2]);
         assert_eq!(Sessions::load(&s), None);
+    }
+
+    #[test]
+    fn a_session_without_a_user_id_gets_one_once_and_it_is_not_a_new_sign_in() {
+        let mut s = store(&[]);
+        let mut sessions = Sessions::default();
+        assert!(!Sessions::name_user(&mut s, "u1"));
+        sessions.save(&mut s, &session("a")).unwrap();
+        sessions.take_notify();
+        assert!(!Sessions::name_user(&mut s, ""));
+        assert!(Sessions::name_user(&mut s, "u1"));
+        assert!(!Sessions::name_user(&mut s, "u2"));
+        assert_eq!(Sessions::load(&s).map(|s| s.user_id), Some("u1".into()));
+        assert_eq!((sessions.sign_in(), sessions.take_notify()), (1, None));
     }
 
     #[test]

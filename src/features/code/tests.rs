@@ -148,7 +148,7 @@ fn publish_pending_fetches_the_full_publish_after_the_stream() {
                 json!({ "data": { "id": "p1", "status": "PENDING", "title": "from get", "files": [], "totals": { "files": 0, "added": 0, "removed": 0 } } }),
             ));
         }
-        None
+        (path == "/code/sessions/s1/actions").then(|| reply(200, json!({ "data": [] })))
     });
     let thread = start_flow(&mut world, "codeThread", &[Value::str("s1")]);
     world.spawn_boxed(thread);
@@ -1236,9 +1236,7 @@ fn a_session_says_it_used_a_key_from_the_server_field_or_else_from_its_key_sourc
         if let Some(value) = field {
             session["usedOwnKey"] = json!(value);
         }
-        let mut world = World::new(&signed_in(), move |request: &exact_runner::Request| {
-            (request.url.replace(BASE, "") == "/code/sessions/s1").then(|| reply(200, json!({"data": session.clone()})))
-        });
+        let mut world = World::new(&signed_in(), super::open_tests::only_session(session));
         spawn_code(&mut world, "codeThread", &[Value::str("s1")]);
         world.settle();
         assert_eq!(world.app.code().used_own_key("s1"), expected, "{field:?} {source}");

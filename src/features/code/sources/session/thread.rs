@@ -3,7 +3,7 @@ use crate::app::flow::{Got, Need, Next};
 use crate::app::sent::Kept;
 use crate::app::App;
 use crate::features::chat::NEEDS_PERSON;
-use crate::features::code::api::{active_stream, get_one, message_stream, outcome_failure, post_cancel, post_create, SessionWire};
+use crate::features::code::api::{active_stream, message_stream, open_need, outcome_failure, post_cancel, post_create, SessionWire};
 use crate::features::code::constants::{SEND_FAILED, STREAM_LOST, STREAM_LOST_CODE};
 use crate::features::code::sources::keys;
 use crate::features::code::sources::session::frames::fold_live;
@@ -21,23 +21,13 @@ pub(super) enum Then {
     Follow,
 }
 
-pub(super) enum AfterPublish {
-    Open,
-    Stream,
-}
-
-pub(super) enum AfterActions {
-    Open,
-    Stream,
-}
-
 pub(super) enum Step {
     Start,
     Token(Then),
     Creating,
     Loading,
-    Publish(AfterPublish),
-    Actions(AfterActions),
+    Publish,
+    Actions,
     Cancelling,
     Streaming,
     Keep(Keep, After),
@@ -313,7 +303,7 @@ impl Thread {
 
     fn load(&mut self, id: &str) -> Next {
         self.at = Step::Loading;
-        get_one(id)
+        open_need(id)
     }
 }
 

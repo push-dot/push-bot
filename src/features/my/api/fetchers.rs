@@ -342,18 +342,15 @@ pub fn profile_list_gather() -> Next {
     ]))
 }
 
-pub fn profile_documents(ids: &[String]) -> Next {
-    Next::Need(Need::All(
-        ids.iter()
-            .map(|id| (Method::Get, format!("documents/{}", encode_uri_component(id)), Options::default()))
-            .collect(),
-    ))
+fn each(folder: &str, ids: &[String]) -> impl Iterator<Item = (Method, String, Options)> {
+    let paths: Vec<String> = ids.iter().map(|id| format!("{folder}/{}", encode_uri_component(id))).collect();
+    paths.into_iter().map(|path| (Method::Get, path, Options::default()))
+}
+
+pub fn profile_documents(ids: &[String], applications: &[String]) -> Next {
+    Next::Need(Need::All(each("documents", ids).chain(each("applications", applications)).collect()))
 }
 
 pub fn profile_applications(ids: &[String]) -> Next {
-    Next::Need(Need::All(
-        ids.iter()
-            .map(|id| (Method::Get, format!("applications/{}", encode_uri_component(id)), Options::default()))
-            .collect(),
-    ))
+    Next::Need(Need::All(each("applications", ids).collect()))
 }

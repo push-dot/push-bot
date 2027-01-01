@@ -1,4 +1,5 @@
 mod admitted;
+pub(crate) use admitted::remember_now;
 mod agree_gate;
 mod entry;
 mod legal;

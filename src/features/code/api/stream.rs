@@ -27,8 +27,12 @@ pub fn post_create(body: Json, key: &str) -> Next {
     ))
 }
 
-pub fn get_one(id: &str) -> Next {
-    Next::Need(Need::Api(Method::Get, session_path(id), Options::default()))
+pub fn open_need(id: &str) -> Next {
+    Next::Need(Need::All(vec![
+        (Method::Get, session_path(id), Options::default()),
+        (Method::Get, publish_path(id), Options::default()),
+        (Method::Get, actions_path(id), Options::default()),
+    ]))
 }
 
 pub fn post_cancel(id: &str) -> Next {

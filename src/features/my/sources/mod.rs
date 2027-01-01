@@ -12,6 +12,8 @@ mod memory;
 mod notion;
 mod overlay;
 mod profile;
+#[cfg(test)]
+mod profile_name_tests;
 mod profile_write;
 mod settings;
 mod usage_csv;

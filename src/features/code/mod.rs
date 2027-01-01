@@ -1,5 +1,7 @@
 mod api;
 mod constants;
+#[cfg(test)]
+mod open_tests;
 mod sources;
 #[cfg(test)]
 mod tests;

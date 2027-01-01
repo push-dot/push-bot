@@ -27,11 +27,11 @@ pub(super) use phone_code::{ok_reply, phone_reply};
 
 #[derive(Debug, Default)]
 pub struct Entry {
-    sign_in: u64,
-    admitted: bool,
+    pub(super) sign_in: u64,
+    pub(super) admitted: bool,
     waiting_at: Option<f64>,
-    terms_valid: Option<bool>,
-    terms_version: String,
+    pub(super) terms_valid: Option<bool>,
+    pub(super) terms_version: String,
     asked_behind_kept: bool,
 }
 

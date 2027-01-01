@@ -1114,7 +1114,7 @@
       }
     ],
     "secretsAfter": {
-      "session": "{\"accessToken\":\"t\",\"refreshToken\":\"r\",\"accessExpiresAt\":1796267400000}"
+      "session": "{\"accessToken\":\"t\",\"refreshToken\":\"r\",\"accessExpiresAt\":1796267400000,\"userId\":\"U1\"}"
     }
   },
   {
