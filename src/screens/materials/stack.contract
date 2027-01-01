@@ -1,9 +1,6 @@
 use Search, searchText, searchFinding from "../../shared/components/search_header.contract"
 use MaterialsHome, MaterialSheet, LinkAddSheet, DocViewer, DocRenameSheet, DocToProfileSheet, SendBotSheet, CreateBotSheet, ImportSheet, EvidenceEditSheet, DocVersions, DocVersionCompare, DocRestoreSheet from "../../features/materials/index.contract"
 
-fn isMaterialsSheet(route: string): bool = ["material", "linkAdd", "importMenu", "botPick", "botCreate", "docRename", "docToProfile", "evidenceEdit", "docRestore"].includes(route)
-fn fitsMaterials(route: string): bool = ["material", "importMenu", "docToProfile", "botPick", "botCreate", "docRestore"].includes(route)
-fn materialsDetent(route: string): string = fitsMaterials(route) ? "fit-content" : ""
 fn ownsMaterials(route: string): bool = ["materials", "material", "linkAdd", "importMenu", "botPick", "botCreate", "docView", "docRename", "docToProfile", "evidenceEdit", "docVersions", "docVersionDiff", "docRestore"].includes(route)
 
 component MaterialsScreens
@@ -18,6 +15,7 @@ component MaterialsScreens
     back: action
     open: action
     openInTab: action
+    named: action
     search: Search
     share: action
     shareError: string
@@ -32,7 +30,7 @@ component MaterialsScreens
       if route == "materials"
         MaterialsHome(scope=scope, active=active, open=open, text=searchText(search, route), finding=searchFinding(search, route), pickedFiles=pickedFiles, pickedSeq=pickedSeq, clearPicked=clearPicked, offline=offline)
       else if route == "material"
-        MaterialSheet(kind=kind, id=id, back=back, open=open, openInTab=openInTab)
+        MaterialSheet(kind=kind, id=id, back=back, open=open, openInTab=openInTab, named=named)
       else if route == "docView"
         DocViewer(kind=kind, id=id, jobId=jobId, active=active, back=back, open=open, share=share, shareError=shareError, push=push)
       else if route == "docRename"
@@ -50,7 +48,7 @@ component MaterialsScreens
       else if route == "linkAdd"
         LinkAddSheet(back=back)
       else if route == "importMenu"
-        ImportSheet(back=back, open=openInTab, pick=pickFiles)
+        ImportSheet(back=back, open=open, pick=pickFiles)
       else if route == "botPick"
         SendBotSheet(kind=kind, id=id, back=back, open=openInTab)
       else

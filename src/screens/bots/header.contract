@@ -1,19 +1,27 @@
 use AppHeader from "../../shared/components/app_header.contract"
+use PageHeader from "../../shared/components/page_header.contract"
 use SearchHeader, Search from "../../shared/components/search_header.contract"
 use BotsData from "../../features/bots/index.contract"
 
 component NewBotHeader
   props
     organizing: bool
+    nested: bool
     back: action
+    closeAll: action
     setOrganizing: action
     search: Search
     setSearch: action
+  action leave
+    if nested
+      closeAll()
+    else
+      back()
   view
     if organizing
       AppHeader(lead="step", leadId="new-back", press=setOrganizing(false), title=t("bot.new.deleteTitle"), titleId="new-title", large=false)
     else
-      SearchHeader(lead="close", leadId="new-close", press=back, title=t("bot.new.title"), titleId="new-title", large=false, route="newBot", search=search, setSearch=setSearch, shown=(not (search.route == "newBot" and search.hidden)), placeholder=t("bot.new.searchPlaceholder"), label=t("bot.new.searchPlaceholder"), testId="posting-input")
+      SearchHeader(lead=(nested ? "nested" : "close"), leadId="new-close", press=leave, title=t("bot.new.title"), titleId="new-title", large=false, route="newBot", search=search, setSearch=setSearch, shown=(not (search.route == "newBot" and search.hidden)), placeholder=t("bot.new.searchPlaceholder"), label=t("bot.new.searchPlaceholder"), testId="posting-input")
 
 component CompaniesHeader
   props

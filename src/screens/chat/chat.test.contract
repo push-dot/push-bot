@@ -1130,6 +1130,8 @@ test "a card's 변경 asks 어떤 자료로 바꿀까요?; a listed file, a past
   expect text "change-message" == "북마크한 공고가 아직 없어요"
   back
   clock settle
+  back
+  clock settle
   tap "a2ui-root-change-doc"
   clock data
   clock settle

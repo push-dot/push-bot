@@ -9,7 +9,8 @@ component ChangeSheet
     botId: string
     step: string
     back: action
-    swap: action
+    open: action
+    done: action
   state text = ""
   state alertTitle = ""
   state alertBody = ""
@@ -25,18 +26,18 @@ component ChangeSheet
     if step == "menu" and id == "file"
       showPicker("change-input")
     else if step == "menu"
-      swap(path("chatChange", botId, id))
+      open(path("chatChange", botId, id))
     else if not pending(added)
       send added = chatDraftAdd(botId, label)
   action seeAll
-    swap(path("chatPick", botId))
+    open(path("chatPick", botId))
   action edit(v: string)
     text = v
   action insert
     if canInsert
       send added = chatDraftAdd(botId, text.trim())
   action afterAdd
-    back()
+    done()
   action picked(files: Picked[])
     match files.at(0)
       case some(f)
@@ -50,7 +51,7 @@ component ChangeSheet
     match attached
       case some(u)
         if u.ok
-          back()
+          done()
         else if u.errorTitle != "" or u.errorBody != ""
           alertTitle = u.errorTitle
           alertBody = u.errorBody

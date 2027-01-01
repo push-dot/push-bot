@@ -27,8 +27,11 @@ component HeaderParts
     if large
       text title role="heading" aria-level=1 flex=1 min-width=0 font-size="min(1.625rem, 34px)" font-weight=700 testId=titleId
     else
-      text title role="heading" aria-level=2 class=h3 color="push.t1" flex=1 min-width=0 text-align=((lead == "close" or lead == "step") ? "center" : "start") font-size="min(1.0625rem, 24px)" line-height="min(1.5rem, 30px)" white-space=(lead == "step" ? "normal" : "nowrap") overflow-wrap=(lead == "step" ? "anywhere" : "normal") overflow=(lead == "step" ? "visible" : "hidden") text-overflow="ellipsis" testId=titleId
+      text title role="heading" aria-level=2 class=h3 color="push.t1" flex=1 min-width=0 text-align=((lead == "close" or lead == "step" or lead == "nested") ? "center" : "start") font-size="min(1.0625rem, 24px)" line-height="min(1.5rem, 30px)" white-space=(lead == "step" ? "normal" : "nowrap") overflow-wrap=(lead == "step" ? "anywhere" : "normal") overflow=(lead == "step" ? "visible" : "hidden") text-overflow="ellipsis" testId=titleId
     children
+    if lead == "nested"
+      button buttonStyle="glass" press=press aria-label=t("common.close") testId=leadId
+        image "symbol:close"
 
 component AppHeader
   props

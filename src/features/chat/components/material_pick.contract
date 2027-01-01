@@ -46,6 +46,7 @@ component MaterialPickSheet
   props
     botId: string
     back: action
+    done: action
   state picks: string[] = []
   state pasting = false
   state text = ""
@@ -72,7 +73,7 @@ component MaterialPickSheet
     if canGo
       send added = chatDraftAdd(botId, pasting ? text.trim() : titles)
   action afterAdd
-    back()
+    done()
   action pickFile
     showPicker("attach-input")
   action picked(files: Picked[])
@@ -88,7 +89,7 @@ component MaterialPickSheet
     match attached
       case some(u)
         if u.ok
-          back()
+          done()
         else if u.errorTitle != "" or u.errorBody != ""
           alertTitle = u.errorTitle
           alertBody = u.errorBody

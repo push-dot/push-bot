@@ -12,8 +12,6 @@ use GitHubStatus, GitHubRepos from "../../features/github/index.contract"
 use GoogleConnection, NotionConnection, DriveConnection from "../../features/my/index.contract"
 
 fn ownsMy(route: string): bool = ["my", "applications", "applicationDetail", "applicationSent", "profileSection", "plan", "usage", "memory", "account", "connections", "codeKeys", "codeKey", "notionPages", "driveFiles", "connectionConsent", "consentText", "notifications", "theme", "inviteLink", "vault", "deleteAccount", "terms", "termsUpdate"].includes(route)
-fn isMySheet(route: string, section: string): bool = ["inviteLink", "codeKeys", "codeKey", "connections", "connectionConsent", "consentText"].includes(route) or (route == "terms" and section == "openSourceLicenses")
-fn myDetent(route: string): string = ["inviteLink", "connectionConsent", "codeKey"].includes(route) ? "fit-content" : ""
 fn isLegal(section: string): bool = ["termsOfService", "privacyPolicy", "paidService", "marketingConsent", "openSourceLicenses"].includes(section)
 
 component MyScreens

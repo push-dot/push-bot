@@ -73,7 +73,8 @@ component QuickStartSheet
     all: bool
     input: bool
     back: action
-    swap: action
+    open: action
+    done: action
     onSent: action
   derive tasks = [t("chat.quick.task.week"), t("chat.quick.task.deadline"), t("chat.quick.task.interviews"), t("chat.quick.task.reminders")]
   state seg = 0
@@ -164,14 +165,14 @@ component QuickStartSheet
   action retry
     refresh q
   action seeAll
-    swap(path("quickAll", botId, qs))
+    open(path("quickAll", botId, qs))
   action go
     if canGo
       kickStart()
   action afterStart
     if started.ok
       onSent(goSeq)
-      back()
+      done()
     else
       failedStart = true
   view

@@ -1,4 +1,4 @@
-use AppHeader from "../../shared/components/app_header.contract"
+use PageHeader from "../../shared/components/page_header.contract"
 use SearchInput, Search, searchField from "../../shared/components/search_header.contract"
 use QuickView, ChangeSheetView, ReviewPage, VaultRequest from "../../features/chat/index.contract"
 
@@ -34,34 +34,42 @@ component QuickHeader
   props
     botId: string
     qs: string
+    nested: bool
     back: action
+    closeAll: action
   resource q = chatQuick(botId, qs) as shape QuickView else empty() transient
   resource media = exactViewport() as shape Media else empty()
   view
-    AppHeader(lead="close", leadId="sheet-close", press=back, title=(media.accessibilityTextSize ? "" : q.title), titleId="qs-title", large=false)
+    PageHeader(nested=nested, plain=false, leadId="sheet-close", back=back, closeAll=closeAll, title=(media.accessibilityTextSize ? "" : q.title), titleId="qs-title")
 
 component ChangeHeader
   props
     botId: string
     step: string
+    nested: bool
     back: action
+    closeAll: action
   resource c = chatChange(botId, step) as shape ChangeSheetView else empty() transient
   view
-    AppHeader(lead="close", leadId="change-close", press=back, title=c.title, titleId="change-title", large=false)
+    PageHeader(nested=nested, plain=false, leadId="change-close", back=back, closeAll=closeAll, title=c.title, titleId="change-title")
 
 component ReviewHeader
   props
     botId: string
+    nested: bool
     back: action
+    closeAll: action
   resource page = chatReview(botId) as shape ReviewPage else empty() transient
   view
-    AppHeader(lead="close", leadId="review-close", press=back, title=page.title, titleId="review-title", large=false)
+    PageHeader(nested=nested, plain=false, leadId="review-close", back=back, closeAll=closeAll, title=page.title, titleId="review-title")
 
 component SecureInputHeader
   props
     botId: string
     requestId: string
+    nested: bool
     back: action
+    closeAll: action
   resource req = chatVaultRequest(botId, requestId) as shape VaultRequest else empty() transient
   view
-    AppHeader(lead="close", leadId="secure-close", press=back, title=req.title, titleId="secure-title", large=false)
+    PageHeader(nested=nested, plain=false, leadId="secure-close", back=back, closeAll=closeAll, title=req.title, titleId="secure-title")

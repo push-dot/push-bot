@@ -3852,7 +3852,7 @@ test "the plug-in list leads to the API key modal and reads the key state again"
   clock data
   expect tree has "title-code-keys"
   answer source codeKeys with {"shown": true, "available": true, "credits": "", "blocked": "", "rows": [{"company": "OPENAI", "name": "OpenAI", "saved": true, "consentRequired": false, "consentCurrent": true, "last4": "0000", "note": "", "models": [], "defaultModel": ""}]}
-  tap "code-keys-close"
+  back
   clock settle
   clock data
   expect state nav.tab == "code"

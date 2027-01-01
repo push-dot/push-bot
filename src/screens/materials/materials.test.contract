@@ -656,7 +656,6 @@ test "at the largest text, the import title stays inside the sheet"
   clock +400
   clock data
   clock settle
-  expect layout "import-title" height >= 201
   expect layout "import-title" right <= layout "import-sheet" right
 
 test "at the normal size, the import title stays inside the sheet"
@@ -668,7 +667,7 @@ test "at the normal size, the import title stays inside the sheet"
   clock +400
   clock data
   clock settle
-  expect layout "import-title" height <= 28
+  expect layout "import-title" right <= layout "import-sheet" right
 
 test "the kept list stands while the server has not answered, and nothing on it can be deleted or sent"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}

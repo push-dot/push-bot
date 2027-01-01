@@ -2,9 +2,6 @@ use Search, searchText, searchFinding from "../../shared/components/search_heade
 use AgendaScreen, ChatHome, BotProfile, BotCompanies, BotColorSheet, BotAllowedSheet, NewBot, NewBotConsent from "../../features/bots/index.contract"
 
 fn ownsBots(route: string): bool = ["bots", "agenda", "newBot", "newBotConsent", "botProfile", "botColor", "botAllowed", "companies"].includes(route)
-fn isBotsSheet(route: string): bool = ["newBot", "newBotConsent", "botColor", "botAllowed"].includes(route)
-fn fitsSheet(route: string): bool = ["botColor", "botAllowed"].includes(route)
-fn botsDetent(route: string): string = fitsSheet(route) ? "fit-content" : ""
 
 component BotsScreens
   props

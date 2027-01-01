@@ -26,8 +26,13 @@ component MaterialSheet
     back: action
     open: action
     openInTab: action
+    named: action
   resource detail = materialDetail(kind, id) as shape MaterialDetailView transient
   state webUrl = ""
+  task titled when detail.found key=detail.title
+    after(1, tell)
+  action tell
+    named(id, detail.title)
   action retry
     refresh detail
   action openIt
@@ -40,10 +45,8 @@ component MaterialSheet
     if result == "failed"
       openURL(webUrl)
   view
-    SheetBody(title=(detail.found ? detail.title : ""), description="", titleId="material-title", testId="material-sheet", gap=14, page=false, solid=false, scrollBody=true, scrollTitle=true, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
+    SheetBody(title="", description="", titleId="", testId="material-sheet", gap=14, page=true, solid=false, scrollBody=true, scrollTitle=true, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
       column id="opener" change=opened display="none"
-      button id="close" press=back aria-label=t("materials.close") display="none"
-        text t("materials.close")
       if detail.found
         column display="grid" grid-template-columns="max-content minmax(0, 1fr)" row-gap=8 column-gap=12 padding="14px 16px" background-color="push.bg2" class=radiusCard testId="material-facts"
           for f in detail.facts key=f.label
