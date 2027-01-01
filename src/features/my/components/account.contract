@@ -93,7 +93,7 @@ component MyAccountScreen
     refresh aiTransfer
   state early = ""
   state earlyOn = false
-  task carryEarly when early != "" and (early == "marketing" ? current(settings) and settings.loaded : current(aiTransfer) and aiTransfer.loaded) key=early
+  task carryEarly when early != "" and (early == "marketing" ? current(settings) : current(aiTransfer)) key=early
     after(1, carry)
   action carry
     let what = early
@@ -103,7 +103,7 @@ component MyAccountScreen
     else
       toggleAiTransfer(earlyOn)
   action toggleMarketing(on: bool)
-    if current(settings) and settings.loaded
+    if current(settings)
       send marketed = meSetMarketing(on)
     else
       early = "marketing"
@@ -127,7 +127,7 @@ component MyAccountScreen
     close(`account-notice-${scope}`)
   derive noticeTitle = t("my.marketingTerms")
   action toggleAiTransfer(on: bool)
-    if not (current(aiTransfer) and aiTransfer.loaded)
+    if not current(aiTransfer)
       early = "ai"
       earlyOn = on
     else if not aiBusy

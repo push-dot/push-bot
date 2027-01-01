@@ -141,13 +141,13 @@ component MyHomeLive
       send saved = meSetTalk("aiAccessMode", v)
   state early = false
   state earlyOn = false
-  task carryEarly when early and current(settings) and settings.loaded
+  task carryEarly when early and current(settings)
     after(1, carry)
   action carry
     early = false
     toggleMemory(earlyOn)
   action toggleMemory(on: bool)
-    if not (current(settings) and settings.loaded)
+    if not current(settings)
       early = true
       earlyOn = on
     else if not memorySending and not pending(remembered)

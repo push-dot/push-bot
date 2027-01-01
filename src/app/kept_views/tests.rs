@@ -70,7 +70,6 @@ fn written() -> World {
     w
 }
 
-/// The same phone after the app starts again.
 fn restarted(before: &World, user: &str, change: impl FnOnce(&mut World)) -> shapes::MyProfile {
     let mut w = world(user);
     w.stored = before.stored.clone();

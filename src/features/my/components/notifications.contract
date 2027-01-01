@@ -90,13 +90,13 @@ component MyNotificationsScreen
     askError = ""
   state early = false
   state earlyOn = false
-  task carryEarly when early and current(settings) and settings.loaded
+  task carryEarly when early and current(settings)
     after(1, carry)
   action carry
     early = false
     toggleProduct(earlyOn)
   action toggleProduct(on: bool)
-    if current(settings) and settings.loaded
+    if current(settings)
       send productChanged = meSetProductUpdates(on)
     else
       early = true

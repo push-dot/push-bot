@@ -1,5 +1,3 @@
-//! The last answer of every page that was opened, shown while the server is asked again.
-
 use std::collections::{BTreeMap, BTreeSet};
 
 use exact_runner::{DataError, Response, Store, Value};
@@ -27,7 +25,6 @@ enum Keep {
     Only(&'static [&'static str]),
 }
 
-/// A `*` is one path segment; a pattern with a query matches only that query.
 const LISTED: &[(&str, Keep)] = &[
     ("me/profile", Keep::Without),
     ("me/settings", Keep::Without),
@@ -76,7 +73,6 @@ const DROPPED: &[&str] = &[
 
 type Kept = (&'static str, &'static str, fn() -> Value);
 
-/// (the source the page asks, the source it replays, the answer when nothing is kept)
 const KEPT_SOURCES: &[Kept] = &[
     ("meHomeKept", "meHome", || shapes::MyHomeData::default().to_value()),
     ("meSettingsKept", "meSettings", || shapes::MySettings::default().to_value()),
@@ -96,7 +92,6 @@ const KEPT_SOURCES: &[Kept] = &[
 const KEEP: &str = "keepViews";
 const CHANGED: &str = "viewsChanged";
 
-/// In the order lib.rs lists them.
 pub const SOURCES: [&str; 15] = [
     KEEP,
     CHANGED,
@@ -130,7 +125,6 @@ pub struct Views {
 }
 
 impl Views {
-    /// Another sign-in starts with nothing.
     pub fn sync(&mut self, sign_in: u64) {
         if self.sign_in != sign_in {
             self.clear();
@@ -146,7 +140,6 @@ impl Views {
         };
     }
 
-    /// Takes what the user's file holds, once per sign-in; an answer already here is newer.
     pub fn load(&mut self, entries: BTreeMap<String, Entry>) {
         if std::mem::replace(&mut self.read, true) {
             return;
@@ -222,7 +215,6 @@ fn trimmed(keep: Keep, value: Json, now: f64) -> Json {
     cache::masked(without(value), now)
 }
 
-/// Every finished request goes through here and comes out unchanged.
 pub fn answered(app: &mut App, exchange: &Exchange, result: Result<Response, ApiFailure>, now: f64) -> Result<Response, ApiFailure> {
     let query = &exchange.options().query;
     let keep = listed(exchange.path(), query).filter(|_| exchange.method() == Method::Get && exchange.sign_in() == app.auth.sessions.sign_in());
@@ -303,7 +295,6 @@ fn steps(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> Opti
     None
 }
 
-/// Runs a source's own flow on the kept answers, without the phone and without what it writes to the app.
 pub fn replayed(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> Option<Value> {
     let (user, paid) = (app.user_id.clone(), app.billing.paid_plan_in);
     let value = steps(app, store, source, args);
@@ -333,6 +324,9 @@ impl Flow for Writer {
         match self.stage {
             Stage::Wait => {
                 self.stage = Stage::Read;
+                if app.web {
+                    return self.step(app, store, now, got);
+                }
                 Next::Need(Need::After(GATHER_MS))
             }
             Stage::Read => {

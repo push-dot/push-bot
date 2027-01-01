@@ -261,7 +261,6 @@ impl CacheRead {
         true
     }
 
-    /// A file that has kept views gets the newest ones from every writer, so a removed one cannot come back.
     fn file(&mut self, app: &App) -> Value {
         if self.lists.0.contains_key(VIEWS) {
             self.take_in_views(app);

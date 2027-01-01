@@ -32,9 +32,7 @@ test "a failed billing read leaves the plan row out instead of showing FREE to a
 
 test "memories: 모두 지우기 is not there while the list is still loading"
   answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [], "careerDrafts": []}
-  tap "tab-my"
-  clock settle
-  type "root" "/my/memory"
+  at "/my/memory"
   clock +50
   expect tree has "memories-loading"
   expect tree missing "memories-clear"
@@ -42,10 +40,7 @@ test "memories: 모두 지우기 is not there while the list is still loading"
   expect tree has "memories-clear"
 
 test "the profile page says it is loading, and an editor whose read failed retries it"
-  tap "tab-my"
-  clock settle
-  tap "my-profile-home"
-  tap "my-profile"
+  at "/my/profile/view"
   clock +50
   expect tree has "profile-loading"
   clock +300
