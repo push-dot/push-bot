@@ -791,19 +791,17 @@ test "the Code composer is one row until the input is focused"
   clock settle
   expect tree has "composer"
   expect tree missing "composer-model"
+  expect tree missing "composer-mention"
   expect layout "composer" left >= layout "composer-attach" right
-  expect layout "composer" right <= layout "composer-mention" left
-  expect layout "composer-mention" right <= layout "composer-send" left
+  expect layout "composer" right <= layout "composer-send" left
   tap "composer"
   clock settle
   expect focused "composer"
   expect tree has "composer-model"
   expect text "composer-model" == "Sonnet"
-  expect layout "composer" bottom <= layout "composer-mention" top
-  expect layout "composer-model" right <= layout "composer-mention" left
-  expect layout "composer-mention" right <= layout "composer-send" left
+  expect layout "composer" bottom <= layout "composer-send" top
+  expect layout "composer-model" right <= layout "composer-send" left
   expect layout "composer-model" left == layout "composer-attach" right + 4 within 0.5
-  expect layout "composer-send" left == layout "composer-mention" right + 4 within 0.5
 
 test "the Code composer keeps a blurred draft in the one-row preview"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -820,7 +818,7 @@ test "the Code composer keeps a blurred draft in the one-row preview"
   expect tree has "composer-preview"
   expect text "composer-preview" == "길게 쓴 메시지"
   expect layout "composer-preview" left >= layout "composer-attach" right
-  expect layout "composer-preview" right <= layout "composer-mention" left
+  expect layout "composer-preview" right <= layout "composer-send" left
   expect layout "composer-preview" height == 24 within 1
   expect layout "composer-preview" centerY == layout "composer-attach" centerY within 1
 
@@ -980,7 +978,7 @@ test "the Code @ menu lists only workspace files"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/new/files" with 200 {"data": [{"path": "src/main.rs", "kind": "file"}, {"path": "src", "kind": "dir"}, {"path": "README.md", "kind": "file"}]}
   at "/code/new"
   clock data
-  tap "composer-mention"
+  type "composer" "@"
   clock data
   expect text "composer" == "@"
   expect tree has "code-mention-list"
@@ -997,7 +995,7 @@ test "the Code @ menu explains a missing GitHub connection"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/new/files" with 409 {"error": {"code": "GITHUB_NOT_CONNECTED", "message": "no"}}
   at "/code/new"
   clock data
-  tap "composer-mention"
+  type "composer" "@"
   clock data
   expect tree has "code-mention-list"
   expect text "code-mention-empty" == "GitHub⁠를 연⁠결⁠하⁠면 파⁠일⁠을 고⁠를 수 있⁠어⁠요⁠."
@@ -1009,7 +1007,7 @@ test "the Code @ menu says when the session has no files"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/new/files" with 200 {"data": []}
   at "/code/new"
   clock data
-  tap "composer-mention"
+  type "composer" "@"
   clock data
   expect tree has "code-mention-list"
   expect text "code-mention-empty" == "이 세⁠션⁠에 연⁠결⁠된 파⁠일⁠이 없⁠어⁠요⁠."
@@ -1503,8 +1501,7 @@ test "the Code composer shows the attach button left of the model"
   clock settle
   expect tree has "composer-attach"
   expect layout "composer-attach" right <= layout "composer-model" left
-  expect layout "composer-model" right <= layout "composer-mention" left
-  expect layout "composer-mention" right <= layout "composer-send" left
+  expect layout "composer-model" right <= layout "composer-send" left
 
 test "a picked file uploads once and shows a chip"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -1581,7 +1578,7 @@ test "the model name stays beside the other composer buttons at the largest text
   tap "composer"
   clock settle
   expect layout "composer-model" height <= 44
-  expect layout "composer-model" right <= layout "composer-mention" left
+  expect layout "composer-model" right <= layout "composer-send" left
   expect layout "composer-send" right <= 320
   expect name "composer-model" == "모델, Sonnet"
 
@@ -3796,7 +3793,7 @@ test "the Code @ menu draws nothing when the file list cannot be read"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/new/files" with 500 {"error": {"code": "INTERNAL", "message": "x"}}
   at "/code/new"
   clock data
-  tap "composer-mention"
+  type "composer" "@"
   clock data
   expect text "composer" == "@"
   expect tree missing "code-mention-list"

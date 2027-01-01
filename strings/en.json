@@ -627,7 +627,6 @@
   "code.composer.removeAttachment": "Remove {name} attachment",
   "code.composer.placeholder": "Type a message",
   "code.composer.message": "Message",
-  "code.composer.mention": "Mention",
   "code.composer.stop": "Stop",
   "code.composer.send": "Send",
   "code.session.status.completed": "Done",

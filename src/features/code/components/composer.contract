@@ -32,7 +32,6 @@ component CodeComposer
     edit: action
     send: action
     stop: action
-    startMention: action
     openModel: action
     pickFile: action
     attach: action
@@ -100,9 +99,6 @@ component CodeComposer
         if focused
           column flex=1 order=2
         ComposerGroup(order=(focused ? 3 : 2))
-          button press=startMention aria-label=t("code.composer.mention") retainFocus=true testId="composer-mention" width=44 height=44 display="flex" align-items="center" justify-content="center"
-            column width=36 height=36 border-radius=18 align-items="center" justify-content="center" backgroundMaterial="glass"
-              image "symbol:at" font-size=20 color="push.t1"
           if running
             button press=stop aria-label=t("code.composer.stop") retainFocus=true testId="composer-stop" width=44 height=44 display="flex" align-items="center" justify-content="center" -exact-press-scale=0.92
               column width=36 height=36 border-radius=18 align-items="center" justify-content="center" background-color="push.t1"

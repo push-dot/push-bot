@@ -353,11 +353,6 @@ component CodeSession
     draft = value
     draftSession = sessionId
     draftTouched = true
-  action startMention
-    draft = (currentDraft == "" or currentDraft.endsWith(" ") or currentDraft.endsWith("\n")) ? `${currentDraft}@` : `${currentDraft} @`
-    draftSession = sessionId
-    draftTouched = true
-    focus("composer")
   action focusComposer
     focus("composer")
   action pickFile(path: string)
@@ -699,7 +694,7 @@ component CodeSession
                 button press=toOwnKey appearance="none" align-self="stretch" min-height=44 margin-top=10 padding="6px 14px" border-radius=22 background-color="push.bg" testId="code-limit-own"
                   text keepWords(t("codeKeys.session.toOwn")) class=c1 font-weight=600 color="push.t1" overflow-wrap="anywhere"
           else
-            CodeComposer(ownKey=(cost != "CREDITS"), draft=currentDraft, running=view.running, canSend=canSend, model=shownModel, mentionOpen=mentionAt.open, mentionEmpty=files.empty, mentionGroups=files.groups, attached=attached, errorAttachment=view.errorAttachment, errorText=view.error, edit=edit, send=send, stop=stop, startMention=startMention, openModel=openModel, pickFile=pickFile, attach=attach, unstage=unstage, readingPath=readingPath, readingPage=readingPage, readingTotal=readingTotal)
+            CodeComposer(ownKey=(cost != "CREDITS"), draft=currentDraft, running=view.running, canSend=canSend, model=shownModel, mentionOpen=mentionAt.open, mentionEmpty=files.empty, mentionGroups=files.groups, attached=attached, errorAttachment=view.errorAttachment, errorText=view.error, edit=edit, send=send, stop=stop, openModel=openModel, pickFile=pickFile, attach=attach, unstage=unstage, readingPath=readingPath, readingPage=readingPage, readingTotal=readingTotal)
       if sessionId != "new"
         column id=`code-session-menu-${scope}` popover="auto" role="menu" background-color="push.sheet" border-radius=16 padding=8 testId="code-session-menu"
           button press=askDelete popovertarget=`code-session-menu-${scope}` popovertargetaction="hide" destructive=true testId="code-session-menu-delete" padding="12px 16px"

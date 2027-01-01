@@ -627,7 +627,6 @@
   "code.composer.removeAttachment": "{name} 첨부 빼기",
   "code.composer.placeholder": "메시지를 입력해 주세요",
   "code.composer.message": "메시지",
-  "code.composer.mention": "언급",
   "code.composer.stop": "중지",
   "code.composer.send": "보내기",
   "code.session.status.completed": "완료",
