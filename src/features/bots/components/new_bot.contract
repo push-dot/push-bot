@@ -85,7 +85,7 @@ component NewBot
   task reportField key=`${picked or limited}`
     after(1, tellField)
   action tellField
-    setSearch(Search(noSearch(), route="newBot", hidden=(picked or limited)))
+    setSearch(Search(noSearch(), route="newBot", phase=(picked or limited ? "leaving" : "")))
   action create
     if picked and not creating
         send created = createBot(postingId, color)

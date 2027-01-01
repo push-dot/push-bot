@@ -7,10 +7,10 @@ final class AppHatches: ExactModule {
     private lazy var drawer = DrawerDriver(context: context)
     private let bottomSearch = BottomSearch()
     override func element(_ element: ExactElement) {
-        if element.hatch == "bottom-search" { bottomSearch.element(element) } else { drawer.element(element) }
+        if element.hatch == .bottomSearch { bottomSearch.element(element) } else { drawer.element(element) }
     }
     override func elementEnded(_ element: ExactElement) {
-        if element.hatch == "bottom-search" { bottomSearch.elementEnded(element) } else { drawer.elementEnded(element) }
+        if element.hatch == .bottomSearch { bottomSearch.elementEnded(element) } else { drawer.elementEnded(element) }
     }
     override func route(_ route: ExactRoute) { bottomSearch.route(route) }
     override func routeEnded(_ route: ExactRoute) { bottomSearch.ended(route) }

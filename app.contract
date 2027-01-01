@@ -540,10 +540,10 @@ component PushBot
     after(1, dropSearch)
   action dropSearch
     search = noSearch()
-  task advanceSearch when search.phase == "opening" or search.phase == "closing" key=search.phase
+  task advanceSearch when search.phase == "opening" or search.phase == "closing" or search.phase == "leaving" key=search.phase
     after((search.phase == "opening" ? 1 : 450), nextSearch)
   action nextSearch
-    search = search.phase == "opening" ? readySearch(search) : noSearch()
+    search = search.phase == "opening" ? readySearch(search) : search.phase == "leaving" ? Search(noSearch(), route=search.route, hidden=true) : noSearch()
   state ownCapsule = false
   action useOwnCapsule
     ownCapsule = true

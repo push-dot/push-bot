@@ -23,22 +23,41 @@ func bottomSearchStep(word: String, known: Bool, activated: Bool, newOS: Bool) -
 }
 
 #if os(iOS)
+/// Exact's search bar delegate without its answer to the X.
+final class SingleClose: NSObject, UISearchBarDelegate {
+    private weak var inner: UISearchBarDelegate?
+    private static let x = #selector(UISearchBarDelegate.searchBarCancelButtonClicked(_:))
+
+    init(_ inner: UISearchBarDelegate) { self.inner = inner }
+    override func responds(to selector: Selector!) -> Bool {
+        selector != Self.x && (super.responds(to: selector) || inner?.responds(to: selector) == true)
+    }
+    override func forwardingTarget(for selector: Selector!) -> Any? { inner }
+}
+
 final class BottomSearch {
     private final class Record {
         weak var controller: UIViewController?
         weak var navigation: UINavigationController?
         var placement: NSKeyValueObservation?
+        var bar: NSKeyValueObservation?
+        var away = false
+        var atTop = false
         var open = true
         var activated = false
     }
 
     private var records: [String: Record] = [:]
+    private let singles = NSMapTable<UISearchBar, SingleClose>.weakToStrongObjects()
     private var presented: ExactElement?
+    private var dismissed: ExactElement?
 
     func element(_ element: ExactElement) {
         switch element.id {
         case "search-presented":
             presented = element
+        case "search-dismissed":
+            dismissed = element
         case "search-old-ios":
             if #available(iOS 26.0, *) {} else if element.isNew { element.click() }
         default:
@@ -48,10 +67,16 @@ final class BottomSearch {
 
     func elementEnded(_ element: ExactElement) {
         if element.id == "search-presented" { presented = nil }
+        if element.id == "search-dismissed" { dismissed = nil }
     }
 
     func route(_ route: ExactRoute) {
+        closeOnce(route)
         let word = route.data[.search] ?? ""
+        // The search ends before its field goes: a field taken away during the end dismisses the sheet as well.
+        if word == "leave", let search = route.controller.navigationItem.searchController, search.isActive {
+            DispatchQueue.main.async { if search.isActive { search.isActive = false } }
+        }
         let known = records[route.key]
         known?.open = word == "opening" || word == "open"
         var newOS = false
@@ -78,10 +103,21 @@ final class BottomSearch {
     func ended(_ route: ExactRoute) {
         guard let record = records.removeValue(forKey: route.key) else { return }
         record.placement = nil
+        record.bar = nil
         guard #available(iOS 26.0, *) else { return }
         record.controller?.toolbarItems = nil
         hideToolbar(record)
         record.controller?.navigationItem.preferredSearchBarPlacement = .automatic
+    }
+
+    /// The X of the bar closes the search by itself. Exact's delegate closes it a second time, and that second
+    /// dismissal takes the sheet under the search with it.
+    private func closeOnce(_ route: ExactRoute) {
+        guard let bar = route.controller.navigationItem.searchController?.searchBar,
+              let delegate = bar.delegate, !(delegate is SingleClose) else { return }
+        let single = SingleClose(delegate)
+        singles.setObject(single, forKey: bar)
+        bar.delegate = single
     }
 
     private func make(_ route: ExactRoute) -> Record {
@@ -96,6 +132,10 @@ final class BottomSearch {
     private func prepare(_ route: ExactRoute) -> Record {
         let record = make(route)
         guard #available(iOS 26.0, *) else { return record }
+        if let scroll = route.controller.contentScrollView(for: .top) {
+            record.atTop = scroll.contentOffset.y <= 0.5 - scroll.adjustedContentInset.top
+        }
+        if let bar = record.navigation?.navigationBar { slideOut(bar) }
         place(record)
         record.placement = route.controller.navigationItem.observe(\.preferredSearchBarPlacement) { item, _ in
             if item.preferredSearchBarPlacement != .integrated { item.preferredSearchBarPlacement = .integrated }
@@ -123,15 +163,65 @@ final class BottomSearch {
             record.navigation?.view.layoutIfNeeded()
             self?.next(record, key) {
                 guard let search = record.controller?.navigationItem.searchController else { return }
+                record.bar = record.navigation?.navigationBar.layer.observe(\.bounds) { [weak self] layer, _ in
+                    let away = layer.bounds.height < 1
+                    guard record.away != away else { return }
+                    record.away = away
+                    if !away, let bar = record.navigation?.navigationBar { self?.slideIn(bar) }
+                    DispatchQueue.main.async {
+                        guard let self, self.records[key] === record else { return }
+                        if away { search.searchBar.searchTextField.becomeFirstResponder() }
+                        else if !search.isActive { self.dismissed?.click(); self.openTitle(record) }
+                    }
+                }
                 search.isActive = true
                 let coordinator = search.transitionCoordinator
                 coordinator?.animate(alongsideTransition: nil) { _ in self?.report(record, key, search) }
                 self?.next(record, key) {
-                    search.searchBar.searchTextField.becomeFirstResponder()
                     if coordinator == nil { self?.awaitPresented(record, key, search) }
                 }
             }
         }
+    }
+
+    /// iOS 26 only fades the round header buttons, and a batch during the opening cuts even that. A picture of the
+    /// bar slides up instead while the bar itself is unseen; on the way back the bar slides down.
+    private func slideOut(_ bar: UINavigationBar) {
+        guard #available(iOS 26.0, *), !UIAccessibility.isReduceMotionEnabled, let host = bar.superview,
+              let picture = bar.snapshotView(afterScreenUpdates: false) else { return }
+        picture.frame = bar.frame
+        picture.isUserInteractionEnabled = false
+        host.addSubview(picture)
+        let unseen = CABasicAnimation(keyPath: "opacity")
+        unseen.fromValue = 0
+        unseen.toValue = 0
+        unseen.duration = 0.6
+        bar.layer.add(unseen, forKey: "search-unseen")
+        UIView.animate(withDuration: 0.3, delay: 0, options: .curveEaseInOut) {
+            picture.transform = CGAffineTransform(translationX: 0, y: -bar.frame.maxY)
+            picture.alpha = 0
+        } completion: { _ in picture.removeFromSuperview() }
+    }
+
+    /// The large title comes back where it stood open before the search.
+    private func openTitle(_ record: Record) {
+        guard record.atTop, let controller = record.controller, let nav = record.navigation,
+              controller.navigationItem.largeTitleDisplayMode == .always || nav.navigationBar.prefersLargeTitles,
+              let scroll = controller.contentScrollView(for: .top) else { return }
+        nav.navigationBar.sizeToFit()
+        nav.view.layoutIfNeeded()
+        scroll.setContentOffset(CGPoint(x: 0, y: -scroll.adjustedContentInset.top), animated: false)
+    }
+
+    private func slideIn(_ bar: UINavigationBar) {
+        guard #available(iOS 26.0, *), !UIAccessibility.isReduceMotionEnabled else { return }
+        bar.layer.removeAnimation(forKey: "search-unseen")
+        let down = CABasicAnimation(keyPath: "transform.translation.y")
+        down.fromValue = -(bar.frame.minY + 60)
+        down.toValue = 0
+        down.duration = 0.35
+        down.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        bar.layer.add(down, forKey: "search-down")
     }
 
     private func awaitPresented(_ record: Record, _ key: String, _ search: UISearchController) {
