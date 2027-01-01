@@ -6,7 +6,7 @@ use exact_runner::{Answer, Changed, DataError, DataSource, Runner, Store, Target
 
 use crate::app::{App, ZONE_TOPIC};
 use crate::shared::infra::constants::{ENV_FILES, ORIGIN_SETTING, TRUST_SETTING};
-use crate::shared::infra::http::{Exchange, Method, Options, API_ORIGIN};
+use crate::shared::infra::http::{Exchange, Method, Options, API_ORIGIN, SHORT_ORIGIN};
 use crate::shared::infra::origin::resolve_origin;
 use crate::shared::testing::{header, reply};
 use crate::{shapes, PushBot};
@@ -24,10 +24,16 @@ fn the_build_names_one_origin_and_the_grants_fetch_only_from_it() {
     let grants = PushBot::default().grants().to_string();
     assert_eq!(grants.lines().next(), Some(format!("net.fetch {API_ORIGIN}").as_str()));
     let net = format!("net.fetch {API_ORIGIN}");
+    let short = if SHORT_ORIGIN.is_empty() {
+        net.clone()
+    } else {
+        format!("net.fetch {SHORT_ORIGIN}")
+    };
     assert_eq!(
         grants.lines().collect::<Vec<_>>(),
         [
             net.as_str(),
+            short.as_str(),
             "net.fetch https://exp.host",
             "net.fetch https://itunes.apple.com",
             "auth.session https://accounts.google.com",
@@ -123,7 +129,7 @@ fn the_english_table_holds_no_korean() {
 fn every_api_request_carries_the_client_version() {
     let mut app = App::new("https://api.test/api/v1", |_| "key".into(), Default::default());
     app.set_client_version("1.10.0");
-    let chat = crate::features::chat::stream_request(&app, "bots/b1/messages/stream", vec![], None, Some("t"));
+    let chat = crate::features::chat::stream_request(&app, "bots/b1/messages/stream", vec![], None, Some("t"), 0.0);
     assert_eq!(header(&chat, "X-Client-Version"), Some("1.10.0"));
     assert_eq!(header(&chat, "X-Client-App"), Some("push-bot"));
 }
@@ -132,7 +138,7 @@ fn every_api_request_carries_the_client_version() {
 fn api_requests_carry_the_app_language_after_it_is_set() {
     let mut app = App::new("https://api.test/api/v1", |_| "key".into(), Default::default());
     app.set_language("en");
-    let chat = crate::features::chat::stream_request(&app, "bots/b1/messages/stream", vec![], None, Some("t"));
+    let chat = crate::features::chat::stream_request(&app, "bots/b1/messages/stream", vec![], None, Some("t"), 0.0);
     assert_eq!(header(&chat, "Accept-Language"), Some("en"));
     let mut get = Exchange::new(Method::Get, "me", Options::default(), || "key".into());
     let request = get.send_with_context(&app.auth.base, Some("t"), &app.version, &app.language, &app.time_zone);
@@ -143,7 +149,7 @@ fn api_requests_carry_the_app_language_after_it_is_set() {
 fn api_requests_default_to_english_before_a_language_is_set() {
     let app = App::new("https://api.test/api/v1", |_| "key".into(), Default::default());
     assert_eq!(app.language, "en");
-    let chat = crate::features::chat::stream_request(&app, "bots/b1/messages/stream", vec![], None, Some("t"));
+    let chat = crate::features::chat::stream_request(&app, "bots/b1/messages/stream", vec![], None, Some("t"), 0.0);
     assert_eq!(header(&chat, "Accept-Language"), Some("en"));
     let mut get = Exchange::new(Method::Get, "me", Options::default(), || "key".into());
     let request = get.send_with_context(&app.auth.base, Some("t"), &app.version, &app.language, &app.time_zone);
@@ -164,10 +170,10 @@ fn api_requests_carry_the_time_zone_only_after_it_is_set() {
 #[test]
 fn a_chat_stream_carries_the_time_zone_only_after_it_is_set() {
     let mut app = App::new("https://api.test/api/v1", |_| "key".into(), Default::default());
-    let before = crate::features::chat::stream_request(&app, "bots/b1/messages/stream", vec![], None, Some("t"));
+    let before = crate::features::chat::stream_request(&app, "bots/b1/messages/stream", vec![], None, Some("t"), 0.0);
     assert_eq!(header(&before, "X-Time-Zone"), None);
     app.set_time_zone("America/New_York");
-    let after = crate::features::chat::stream_request(&app, "bots/b1/messages/stream", vec![], None, Some("t"));
+    let after = crate::features::chat::stream_request(&app, "bots/b1/messages/stream", vec![], None, Some("t"), 0.0);
     assert_eq!(header(&after, "X-Time-Zone"), Some("America/New_York"));
 }
 

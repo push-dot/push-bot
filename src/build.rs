@@ -47,10 +47,15 @@ fn main() {
             .ok()
             .filter(|v| !v.is_empty())
             .or_else(|| files.iter().find_map(|f| origin::setting_in(f, name)).map(str::to_string));
-        let value = if name == constants::LEGAL_DRAFT_HOST_SETTING {
-            origin::draft_host(value.as_deref(), trust.as_deref(), &origin)
-        } else {
-            value.unwrap_or_default()
+        let value = match name {
+            constants::LEGAL_DRAFT_HOST_SETTING => origin::draft_host(value.as_deref(), trust.as_deref(), &origin),
+            constants::SHORT_ORIGIN_SETTING => {
+                let short = origin::short_origin(value.as_deref(), trust.as_deref()).unwrap_or_else(|error| panic!("{error}"));
+                let granted = if short.is_empty() { &origin } else { &short };
+                println!("cargo:rustc-env=PUSH_BOT_SHORT_GRANT=net.fetch {granted}");
+                short
+            }
+            _ => value.unwrap_or_default(),
         };
         println!("cargo:rustc-env={name}={value}");
     }

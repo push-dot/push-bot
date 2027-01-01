@@ -12,8 +12,8 @@ use crate::app::kept_views::{self, VIEWS_TOPIC};
 use crate::app::runtime::{survives, untargeted, Runtime};
 use crate::app::shape::shape;
 use crate::app::{App, GATE_TOPIC, UPDATE_TOPIC};
-use crate::shared::infra::http::{base_url, API_ORIGIN};
-use crate::shared::infra::{constants::EAS_PROJECT_ID, expo::Expo};
+use crate::shared::infra::expo::{eas_project_id, Expo};
+use crate::shared::infra::http::{base_url, API_ORIGIN, SHORT_ORIGIN};
 use crate::shared::utils::constants::SITE_ACTIONS_ENABLED;
 use exact_runner::{Answer, Changed, DataError, DataSource, Dispatch, InFlight, Outcome, Overlaid, Store, Target, Value, Write};
 
@@ -295,14 +295,6 @@ pub const RUST_SOURCES: &[&str] = form_draft_names![
 
 pub struct PushBot(Runtime, Changed);
 
-fn eas_project_id(from_env: &str) -> String {
-    if from_env.is_empty() {
-        EAS_PROJECT_ID.into()
-    } else {
-        from_env.into()
-    }
-}
-
 impl Default for PushBot {
     fn default() -> PushBot {
         let expo = Expo {
@@ -311,7 +303,10 @@ impl Default for PushBot {
         };
         let keys = shared::infra::http::request_keys();
         app::crash::install();
-        PushBot(Runtime::new(App::new(base_url(API_ORIGIN), keys, expo)), Changed::default())
+        PushBot(
+            Runtime::new(App::new(base_url(API_ORIGIN), keys, expo).routed(SHORT_ORIGIN)),
+            Changed::default(),
+        )
     }
 }
 
@@ -336,6 +331,8 @@ impl DataSource for PushBot {
         concat!(
             "net.fetch ",
             env!("PUSH_BOT_API_ORIGIN"),
+            "\n",
+            env!("PUSH_BOT_SHORT_GRANT"),
             "\nnet.fetch https://exp.host\nnet.fetch https://itunes.apple.com\nauth.session https://accounts.google.com\nauth.session https://github.com\nauth.session https://api.notion.com\nauth.callback push://auth/callback\nauth.callback push://integrations/github/callback\nauth.callback push://integrations/google/callback\nauth.callback push://integrations/notion/callback\nauth.callback push://integrations/drive/callback\nauth.apple app.push.bot\ndevice.notifications purpose.notifications\ndevice.push\ndevice.local-auth purpose.vault\nsecret.keep session\nsecret.keep admitted\nsecret.keep invite\nsecret.keep push-token\nsecret.keep notice\nsecret.keep transfer-notice\nsecret.keep legal\nsecret.keep terms-seen\nfs.read app:/data/list-cache\nfs.write app:/data/list-cache\nfs.read app:/data/diagnostics\nfs.write app:/data/diagnostics\nfs.read app:/data/crash\nfs.write app:/data/crash\nfs.read app:/data/drafts\nfs.write app:/data/drafts\nfs.read app:/tmp/picked\nfs.write app:/tmp/picked\nfs.read app:/cache/share\nfs.write app:/cache/share\nfs.read app:/cache/preview\nfs.write app:/cache/preview\nclipboard.read"
         )
     }
@@ -501,6 +498,7 @@ impl DataSource for PushBot {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::shared::infra::constants::EAS_PROJECT_ID;
 
     #[test]
     fn the_eas_project_id_uses_the_build_setting_unless_it_is_empty() {

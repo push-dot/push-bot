@@ -21,6 +21,8 @@ mod outgoing_tests;
 #[cfg(test)]
 pub mod parity;
 pub mod replies;
+#[cfg(test)]
+mod route_tests;
 pub mod runtime;
 pub mod sent;
 pub mod seq;
@@ -50,6 +52,7 @@ use crate::features::chat::Chat;
 use crate::features::code::Desk;
 use crate::shared::infra::expo::Expo;
 use crate::shared::infra::gate::RequiredGate;
+use crate::shared::infra::route::Route;
 use crate::shared::infra::update::UpdateGate;
 use crate::shared::utils::time::{Zone, KOREA, MAX_OFFSET_MIN};
 use crate::shared::utils::version::DEFAULT_APP_VERSION;
@@ -93,6 +96,7 @@ pub struct App {
     pub ai_transfer_off_at: f64,
     pub logs: Vec<String>,
     pub web: bool,
+    pub route: Route,
 }
 
 impl App {
@@ -129,7 +133,13 @@ impl App {
             ai_transfer_off_at: 0.0,
             logs: Vec::new(),
             web: cfg!(target_arch = "wasm32"),
+            route: Route::default(),
         }
+    }
+
+    pub fn routed(mut self, short_origin: &str) -> App {
+        self.route = Route::new(short_origin);
+        self
     }
 
     pub fn log(&mut self, line: impl Into<String>) {

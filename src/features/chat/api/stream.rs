@@ -39,8 +39,10 @@ pub fn code_sessions_need() -> Need {
     Need::Api(Method::Get, "code/sessions".into(), Options::default())
 }
 
-pub fn stream_request(app: &App, path: &str, query: Vec<(String, String)>, send: Option<(&Json, &str)>, token: Option<&str>) -> Request {
-    let mut request = Request::get(&url_of(&app.auth.base, path, &query));
+pub fn stream_request(app: &App, path: &str, query: Vec<(String, String)>, send: Option<(&Json, &str)>, token: Option<&str>, now: f64) -> Request {
+    let method = if send.is_some() { Method::Post } else { Method::Get };
+    let base = app.route.base(app.route.way(method, path, true, now), &app.auth.base);
+    let mut request = Request::get(&url_of(&base, path, &query));
     let mut headers = vec![
         (ACCEPT_HEADER.to_string(), EVENT_STREAM.to_string()),
         (CLIENT_APP_HEADER.to_string(), CLIENT_APP.to_string()),

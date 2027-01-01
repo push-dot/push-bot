@@ -1,19 +1,40 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 
-use exact_runner::{Request, Response, Store};
+use exact_runner::{Outcome, Request, Response, Store};
 
-use super::task::{fetch_of, Again, Rest, Slot, Task, Wait, Want};
+use super::task::{fetch_of, Task, Wait, Want};
 use crate::app::App;
 use crate::features::auth::access_token;
 use crate::shared::api::errors::{aborted_failure, ApiFailure};
 use crate::shared::infra::http::{url_of, Exchange, Method, Options, Step};
 use crate::shared::infra::native::{purchases, push};
+use crate::shared::infra::route::{failed, Way};
 
 const RECENT_MS: f64 = 1500.0;
 const KEPT_MS: f64 = 10_000.0;
 const FREE_BYTES: u32 = 4 << 20;
 
 type Fetched = Result<Response, ApiFailure>;
+
+pub(super) enum Slot {
+    Out(Exchange),
+    Done(Fetched),
+    Retry(Exchange, String),
+    Wait(Exchange, f64),
+    Shared(Exchange, String, u64),
+}
+
+pub(super) enum Again {
+    Refresh(Exchange, String),
+    At(Exchange, f64),
+    Shared(Exchange, String, u64),
+}
+
+pub(super) struct Rest {
+    pub(super) results: Vec<Option<Fetched>>,
+    pub(super) retries: VecDeque<(usize, Again)>,
+    pub(super) current: usize,
+}
 
 #[derive(Debug)]
 struct Done {
@@ -195,14 +216,55 @@ fn dropped(app: &mut App, exchange: &Exchange) {
     }
 }
 
-fn sent(app: &mut App, store: &mut Store, exchange: &mut Exchange, key: Option<&str>) -> Request {
+fn base(app: &App, exchange: &mut Exchange, now: f64) -> String {
+    exchange.way = app.route.way(exchange.method(), exchange.path(), exchange.slow(), now);
+    app.route.base(exchange.way, &app.auth.base)
+}
+
+pub(super) fn resent(app: &App, store: &Store, exchange: &mut Exchange, now: f64) -> Request {
+    let base = base(app, exchange, now);
+    exchange.send(&base, access_token(store).as_deref())
+}
+
+pub(super) fn refreshed(app: &App, store: &Store, exchange: &mut Exchange, now: f64, renewed: bool, failure: Option<ApiFailure>) -> Step {
+    let base = base(app, exchange, now);
+    exchange.refreshed_with(&base, renewed, access_token(store).as_deref(), failure)
+}
+
+pub(super) fn second_try(app: &mut App, store: &Store, exchange: &mut Exchange, outcome: &Outcome, now: f64) -> Option<Request> {
+    if exchange.way != Way::Short {
+        return None;
+    }
+    if !failed(outcome) {
+        if matches!(outcome, Outcome::Response(response) if response.status < 500) {
+            app.route.good(now);
+        }
+        return None;
+    }
+    app.route.bad(now);
+    if !exchange.may_repeat(outcome) {
+        return None;
+    }
+    exchange.way = Way::Present;
+    Some(exchange.send(&app.auth.base, access_token(store).as_deref()))
+}
+
+pub(super) fn stream_ended(app: &mut App, short: bool, end: &Outcome, now: f64) {
+    replies(app).changed();
+    if short && failed(end) {
+        app.route.bad(now);
+    }
+}
+
+fn sent(app: &mut App, store: &mut Store, now: f64, exchange: &mut Exchange, key: Option<&str>) -> Request {
     let replies = replies(app);
     if exchange.writes() {
         replies.write_started();
     } else if replies.writes == 0 && key.is_some_and(free_lane) {
         exchange.free(FREE_BYTES);
     }
-    exchange.send_with_context(&app.auth.base, access_token(store).as_deref(), &app.version, &app.language, &app.time_zone)
+    let base = base(app, exchange, now);
+    exchange.send_with_context(&base, access_token(store).as_deref(), &app.version, &app.language, &app.time_zone)
 }
 
 impl Task {
@@ -216,7 +278,7 @@ impl Task {
         match key {
             Some(key) => self.read(app, store, now, exchange, key),
             None => {
-                let request = sent(app, store, &mut exchange, None);
+                let request = sent(app, store, now, &mut exchange, None);
                 self.wait = Wait::Call(exchange);
                 Want::Send(request)
             }
@@ -229,7 +291,7 @@ impl Task {
             Ask::Known(response) => self.resume(app, store, now, super::flow::Got::Api(Ok(response))),
             Ask::Lead(ticket) => {
                 exchange.lead = Some(ticket);
-                let request = sent(app, store, &mut exchange, Some(&key));
+                let request = sent(app, store, now, &mut exchange, Some(&key));
                 self.wait = Wait::Call(exchange);
                 Want::Send(request)
             }
@@ -301,7 +363,7 @@ impl Task {
             Some(Ask::Lead(ticket)) => exchange.lead = Some(ticket),
             None => {}
         }
-        let request = sent(app, store, &mut exchange, key.as_deref());
+        let request = sent(app, store, now, &mut exchange, key.as_deref());
         requests.push(Request {
             fetch: Some(fetch_of(self.id, index)),
             ..request

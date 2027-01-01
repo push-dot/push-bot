@@ -8,6 +8,7 @@ use super::constants::{
     TRANSFER_REPLY_MAX_BYTES,
 };
 use super::envelope::unwrap;
+use super::route::{Way, CONNECT_MS};
 use crate::shared::api::errors::{aborted_failure, failure_from, malformed_failure, network_failure, user_message_of, ApiFailure};
 use crate::shared::utils::constants::{BODY_FROM_OPTION, BODY_REFUSED, HTTP_NO_CONTENT, HTTP_UNAUTHORIZED, REQUEST_FAILED};
 use crate::shared::utils::version::DEFAULT_APP_VERSION;
@@ -15,6 +16,7 @@ use crate::shared::utils::version::DEFAULT_APP_VERSION;
 pub mod body;
 
 pub const API_ORIGIN: &str = env!("PUSH_BOT_API_ORIGIN");
+pub const SHORT_ORIGIN: &str = env!("PUSH_BOT_API_SHORT_ORIGIN");
 
 const MAX_READ_RETRIES: u8 = 2;
 const RETRY_AFTER_MAX_SEC: u64 = 10;
@@ -65,6 +67,7 @@ pub enum Step {
 pub struct Exchange {
     pub intent: Option<String>,
     pub lead: Option<u64>,
+    pub way: Way,
     method: Method,
     path: String,
     options: Options,
@@ -207,6 +210,7 @@ impl Exchange {
         Exchange {
             intent: None,
             lead: None,
+            way: Way::Present,
             method,
             path: path.into(),
             options,
@@ -244,6 +248,22 @@ impl Exchange {
 
     pub fn writes(&self) -> bool {
         self.method != Method::Get
+    }
+
+    pub fn slow(&self) -> bool {
+        is_slow(&self.path) || self.options.body_to.is_some()
+    }
+
+    pub fn may_repeat(&self, outcome: &Outcome) -> bool {
+        self.method == Method::Get
+            || self.options.headers.iter().any(|(name, _)| name == IDEMPOTENCY_KEY_HEADER)
+            || matches!(
+                outcome,
+                Outcome::Failed {
+                    kind: FailureKind::Network,
+                    ..
+                }
+            )
     }
 
     pub fn free(&mut self, max_bytes: u32) {
@@ -285,14 +305,15 @@ impl Exchange {
             (None, Some(json)) => json.to_string().into_bytes(),
             (None, None) => Vec::new(),
         };
+        let connect = (self.way == Way::Short && self.method == Method::Get && !self.slow()).then_some(CONNECT_MS);
         let request = Request {
             method: self.method.as_str().into(),
             headers: merged(defaults, &o.headers),
             body,
             body_from: o.body_from.clone(),
             body_to: o.body_to.clone(),
-            timeout_ms: o
-                .timeout_ms
+            timeout_ms: connect
+                .or(o.timeout_ms)
                 .or((self.method == Method::Get && o.body_to.is_none()).then(|| read_limit(&self.path))),
             ..Request::get(&url_of(base, &self.path, &o.query))
         };
@@ -358,6 +379,10 @@ impl Exchange {
             _ => Step::Send(self.send(base, bearer)),
         }
     }
+}
+
+pub fn is_slow(path: &str) -> bool {
+    read_limit(path) == SLOW_READ_TIMEOUT_MS
 }
 
 fn read_limit(path: &str) -> u32 {

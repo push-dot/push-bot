@@ -96,23 +96,23 @@ impl Thread {
         slot.kept = Some(next);
     }
 
-    fn keep(&mut self, app: &mut App, after: After) -> Next {
+    fn keep(&mut self, app: &mut App, now: f64, after: After) -> Next {
         if app.user_id.is_empty() {
-            return self.kept_then(app, after);
+            return self.kept_then(app, now, after);
         }
         let (claim, need) = Claim::new(&app.user_id);
         self.at = Step::Keep(Keep::Claim(claim), after);
         Next::Need(need)
     }
 
-    fn kept_then(&mut self, app: &mut App, after: After) -> Next {
+    fn kept_then(&mut self, app: &mut App, now: f64, after: After) -> Next {
         match after {
             After::Create(_, body) => {
                 let key = app.code().slot(&self.route).kept.as_ref().map(|kept| kept.key.clone()).unwrap_or_default();
                 self.at = Step::Creating;
                 post_create(body, &key)
             }
-            After::Message(id, body, token) => self.open_stream(message_stream(app, &id, &body, token.as_deref())),
+            After::Message(id, body, token) => self.open_stream(message_stream(app, &id, &body, token.as_deref(), now)),
             After::Created(cancel, session_id) => {
                 self.adopt_session_route(app);
                 if cancel {
@@ -130,7 +130,7 @@ impl Thread {
         Next::Need(Need::Stream(request))
     }
 
-    fn follow(&mut self, app: &mut App, token: Option<&str>) -> Next {
+    fn follow(&mut self, app: &mut App, token: Option<&str>, now: f64) -> Next {
         self.following = true;
         let slot = app.code().slot(&self.route);
         let id = slot.view.id.clone();
@@ -145,7 +145,7 @@ impl Thread {
             return self.done(app);
         }
         let seq_n = slot.view.seq;
-        self.open_stream(active_stream(app, &id, seq_n, token))
+        self.open_stream(active_stream(app, &id, seq_n, token, now))
     }
 
     fn begin_send(&mut self, app: &mut App, store: &Store, now: f64, token: Option<&str>, text: String) -> Next {
@@ -181,7 +181,7 @@ impl Thread {
             if app.user_id.is_empty() {
                 self.key_create(app, store, now, &text, &body, None);
             }
-            return self.keep(app, After::Create(text, body));
+            return self.keep(app, now, After::Create(text, body));
         }
         let id = slot.view.id.clone();
         let body = with_key_source(with_attachments(with_model(json!({ "text": text }), &model), &attachments), &key_source);
@@ -194,7 +194,7 @@ impl Thread {
             .collect();
         slot.kept = Some(Kept::message(now, &text, known));
         let _ = store;
-        self.keep(app, After::Message(id, body, token.map(str::to_string)))
+        self.keep(app, now, After::Message(id, body, token.map(str::to_string)))
     }
 
     fn retry(&mut self, app: &mut App, now: f64, reload: bool) -> Next {
@@ -311,7 +311,7 @@ impl crate::app::flow::Flow for Thread {
     fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Next {
         let next = self.advance(app, store, now, got);
         if matches!(next, Next::Done(_)) && app.code().slot(&self.route).forget {
-            return self.keep(app, After::Done);
+            return self.keep(app, now, After::Done);
         }
         next
     }

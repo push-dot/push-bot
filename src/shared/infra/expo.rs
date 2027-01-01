@@ -2,7 +2,7 @@ use exact_data::crypto::{digest, Sha};
 use exact_runner::{Outcome, Request};
 use serde_json::{json, Value};
 
-use super::constants::EXPO_TOKEN_URL;
+use super::constants::{EAS_PROJECT_ID, EXPO_TOKEN_URL};
 use super::http::json_of;
 use crate::shared::api::errors::{kind_of_status, network_failure, redact, ApiFailure, ErrorKind};
 use crate::shared::utils::constants::{HTTP_ERROR, INVALID_RESPONSE};
@@ -100,6 +100,14 @@ pub fn token_of(outcome: Outcome) -> Result<String, ApiFailure> {
         }),
         Outcome::Failed { message, .. } => Err(network_failure(&redact(&message))),
         _ => Err(network_failure("Expo push token exchange failed")),
+    }
+}
+
+pub fn eas_project_id(from_env: &str) -> String {
+    if from_env.is_empty() {
+        EAS_PROJECT_ID.into()
+    } else {
+        from_env.into()
     }
 }
 

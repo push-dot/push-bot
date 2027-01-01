@@ -73,7 +73,7 @@ impl Thread {
                 self.at = Step::Keep(Keep::Write, after);
                 Next::Need(sent::write(&file, &app.user_id, &route, kept.as_ref()))
             }
-            (Step::Keep(Keep::Write, after), _) => self.kept_then(app, after),
+            (Step::Keep(Keep::Write, after), _) => self.kept_then(app, now, after),
             (Step::Recall(loaded), got) => {
                 let kept = sent::found(&got, &app.user_id, &route);
                 let slot = app.code().slot(&route);
@@ -84,7 +84,7 @@ impl Thread {
             }
             (Step::Token(then), Got::Access(token)) => match then {
                 Then::Send(text) => self.begin_send(app, store, now, token.as_deref(), text),
-                Then::Follow => self.follow(app, token.as_deref()),
+                Then::Follow => self.follow(app, token.as_deref(), now),
             },
             (Step::Creating, Got::Api(result)) => match data_of(Got::Api(result)) {
                 Ok(Some(body)) => match read_session(&body) {
@@ -105,7 +105,7 @@ impl Thread {
                             slot.forget = slot.kept.is_some();
                             (slot.cancel, session.id.clone())
                         };
-                        self.keep(app, After::Created(cancel, session_id))
+                        self.keep(app, now, After::Created(cancel, session_id))
                     }
                     None => self.fail_send(app, "", app_text(app, SEND_FAILED, &[]), None),
                 },
