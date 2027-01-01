@@ -28,7 +28,16 @@ test "a posting search picks a posting and creates a Bot that opens its chat"
   tap "new-create"
   clock data
   clock settle
+  clock +500
+  clock settle
   expect tree has "chat"
+  expect state nav.tabs.0.stack.length == 2
+  expect state nav.tabs.0.stack.1.params.botId == "new1"
+  expect tree missing "new-title"
+  back
+  clock settle
+  expect tree has "bots-list"
+  expect state nav.tabs.0.stack.length == 1
 
 test "a pasted link shows its posting, and a link that is no posting says so"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -77,9 +86,59 @@ test "a posting that already has a Bot opens that Bot"
   clock data
   tap "posting-p-old"
   expect tree missing "chat"
-  clock +450
+  clock +460
+  clock settle
+  clock +500
   clock settle
   expect tree has "chat"
+  expect state nav.tabs.0.stack.length == 2
+  expect state nav.tabs.0.stack.1.params.botId == "b9"
+  expect tree missing "new-title"
+  back
+  clock settle
+  expect tree has "bots-list"
+  expect state nav.tabs.0.stack.length == 1
+
+test "a posting that already has a Bot stays closed when the person goes elsewhere first"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "토스 Bot"}, "companies": [{"id": "b1", "name": "토스", "push": false, "mascot": "idle", "unreadDot": false, "line": "서류 마감이 내일이에요", "time": "30분 전", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "idle", "readA11y": "토스 Bot"}, {"id": "b2", "name": "당근", "push": false, "mascot": "work", "unreadDot": false, "line": "공고 읽는 중", "time": "30분 전", "a11y": "토스 Bot", "muted": true, "revision": 1, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "work", "readA11y": "토스 Bot"}], "pollMs": 0, "hasLimit": true, "limitTitle": "Bot을 3개까지 만들 수 있어요", "limitBody": "지금 플랜의 Bot 3개를 모두 쓰고 있어요.", "limitRows": [{"plan": "FREE", "value": "3개", "current": true}, {"plan": "PRO", "value": "10개", "current": false}], "companyNames": ["토스", "당근"], "existing": [{"postingId": "p-old", "botId": "b9"}], "companyCount": "2"}
+  answer source newSearch with {"loaded": true, "failed": false, "isLink": false, "linkStatus": "idle", "link": {"postingId": "", "company": "", "title": "", "meta": "", "line": "", "host": ""}, "rows": [{"postingId": "p-old", "company": "당근", "title": "백엔드", "meta": "상시 채용", "line": "당근 · 백엔드", "host": ""}], "empty": false}
+  at "/new-bot"
+  clock data
+  clock settle
+  tap "posting-input"
+  type "posting-input" "당근"
+  clock +300
+  clock data
+  tap "posting-p-old"
+  clock +460
+  expect tree missing "new-title"
+  tap "tab-materials"
+  clock +500
+  clock settle
+  expect state nav.tab == "materials"
+  expect state nav.tabs.0.stack.length == 1
+  expect tree missing "chat"
+
+test "a posting that already has a Bot stays closed when the person signs out first"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "토스 Bot"}, "companies": [{"id": "b1", "name": "토스", "push": false, "mascot": "idle", "unreadDot": false, "line": "서류 마감이 내일이에요", "time": "30분 전", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "idle", "readA11y": "토스 Bot"}, {"id": "b2", "name": "당근", "push": false, "mascot": "work", "unreadDot": false, "line": "공고 읽는 중", "time": "30분 전", "a11y": "토스 Bot", "muted": true, "revision": 1, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "work", "readA11y": "토스 Bot"}], "pollMs": 0, "hasLimit": true, "limitTitle": "Bot을 3개까지 만들 수 있어요", "limitBody": "지금 플랜의 Bot 3개를 모두 쓰고 있어요.", "limitRows": [{"plan": "FREE", "value": "3개", "current": true}, {"plan": "PRO", "value": "10개", "current": false}], "companyNames": ["토스", "당근"], "existing": [{"postingId": "p-old", "botId": "b9"}], "companyCount": "2"}
+  answer source newSearch with {"loaded": true, "failed": false, "isLink": false, "linkStatus": "idle", "link": {"postingId": "", "company": "", "title": "", "meta": "", "line": "", "host": ""}, "rows": [{"postingId": "p-old", "company": "당근", "title": "백엔드", "meta": "상시 채용", "line": "당근 · 백엔드", "host": ""}], "empty": false}
+  at "/new-bot"
+  clock data
+  clock settle
+  tap "posting-input"
+  type "posting-input" "당근"
+  clock +300
+  clock data
+  tap "posting-p-old"
+  clock +460
+  expect tree missing "new-title"
+  answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false}
+  clock +500
+  clock settle
+  expect state nav.tabs.0.stack.length == 1
+  expect tree missing "chat"
 
 test "hitting the Bot limit shows the plans, then deleting a Bot makes room"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -190,13 +249,17 @@ test "a Bot refused for missing consent opens the consent sheet, and agreeing cr
   tap "consent-agree"
   clock data
   clock settle
+  clock +500
+  clock settle
   expect tree has "chat"
+  expect state nav.tabs.0.stack.length == 2
+  expect state nav.tabs.0.stack.1.params.botId == "new1"
   expect tree missing "consent-sheet"
   expect tree missing "new-create"
   back
   clock settle
-  expect tree missing "new-create"
   expect tree has "bots-list"
+  expect state nav.tabs.0.stack.length == 1
 
 test "a create that fails after agreeing closes the sheet and shows the retry alert"
   locale "ko-KR"

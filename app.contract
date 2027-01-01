@@ -727,33 +727,33 @@ component PushBot
   action pickDrawerTab(name: string)
     drawerOpen = false
     pick(name)
-  action openDrawerConnections
+  action openFromDrawer(url: string)
     drawerOpen = false
-    follow(path("connections"))
-  action openDrawerInvite
-    drawerOpen = false
-    follow(path("inviteLink"))
-  action openDrawerNewBot
-    drawerOpen = false
-    follow(path("newBot"))
+    follow(url)
   action back
     nav = back(nav)
   action swap(url: string)
     nav = replace(nav, url)
-  action openApplications
-    nav = push(nav, path("applications"))
+  state botAfterSheet = ""
+  state underSheet = ""
   action openBot(id: string)
-    nav = replace(nav, path("chat", id))
+    nav = back(nav)
+    botAfterSheet = id
+    underSheet = `${top(back(nav)).id}`
   action openBotClosingSheet(id: string)
-    nav = replace(back(nav), path("chat", id))
-  action toPlan
-    nav = select(nav, "my")
+    nav = back(back(nav))
+    botAfterSheet = id
+    underSheet = `${top(back(back(nav))).id}`
+  task openAfterSheet when botAfterSheet != "" key=botAfterSheet
+    after(450, enterBot)
+  action enterBot
+    if access.kind == "admitted" and underSheet == `${top(nav).id}`
+      nav = push(nav, path("chat", botAfterSheet))
+    botAfterSheet = ""
   action openCode(url: string)
     nav = push(nav, url)
   action openCodeSession(sessionId: string)
     nav = push(nav, path("session", sessionId))
-  action openPlanScreen
-    nav = push(nav, path("plan"))
   action openInTab(url: string)
     nav = open(back(nav), url)
   state readAsk = 0
@@ -902,11 +902,11 @@ component PushBot
                       else if e.name == "unavailable"
                         CodeUnavailableScreen(termsAgreed=access.termsVersion, home=goHome)
                       else if ownsChat(e.name)
-                        ChatScreens(termsAgreed=access.termsVersion, route=e.name, botId=e.params.botId, updated=(searchParam(e, "updated") == "1"), qs=e.params.qs, requestId=e.params.requestId, at=searchParam(e, "at"), back=back, open=follow, openCodeSession=openCodeSession, openPlanScreen=openPlanScreen, plan=chatPlan.plan, swap=swap, active=(top(nav).name == e.name), askPush=askPush, pushState=pushPermission.state, pushPrompted=pushPrompted, markPushPrompted=markPushPrompted, search=search, setSearch=setSearch, finding=findChat, findQuery=findQuery, findWant=findWant, findOrdinal=findOrdinal, findCount=findHitIds.length, findLabel=findLabel, olderFind=olderFinding, newerFind=newerFinding, quickSendSeq=quickSendSeq, quickSendGo=quickSendGo, quickSendBot=quickSendBot, quickSendQs=quickSendQs, noteQuickSend=noteQuickSend, consumeQuickSend=consumeQuickSend, push=openCode)
+                        ChatScreens(termsAgreed=access.termsVersion, route=e.name, botId=e.params.botId, updated=(searchParam(e, "updated") == "1"), qs=e.params.qs, requestId=e.params.requestId, at=searchParam(e, "at"), back=back, open=follow, openCodeSession=openCodeSession, openPlanScreen=openCode(path("plan")), plan=chatPlan.plan, swap=swap, active=(top(nav).name == e.name), askPush=askPush, pushState=pushPermission.state, pushPrompted=pushPrompted, markPushPrompted=markPushPrompted, search=search, setSearch=setSearch, finding=findChat, findQuery=findQuery, findWant=findWant, findOrdinal=findOrdinal, findCount=findHitIds.length, findLabel=findLabel, olderFind=olderFinding, newerFind=newerFinding, quickSendSeq=quickSendSeq, quickSendGo=quickSendGo, quickSendBot=quickSendBot, quickSendQs=quickSendQs, noteQuickSend=noteQuickSend, consumeQuickSend=consumeQuickSend, push=openCode)
                       else if ownsBots(e.name)
-                        BotsScreens(search=search, setSearch=setSearch, termsAgreed=access.termsVersion, route=e.name, scope=`${e.id}`, botId=e.params.botId, postingId=e.params.postingId, color=e.params.color, active=(top(nav).name == e.name), back=back, open=follow, openApplications=openApplications, recordOutcome=recordOutcome, noteStarted=noteStarted, openBot=openBot, openBotClosingSheet=openBotClosingSheet, toPlan=toPlan, organizing=organizingNewBot, setOrganizing=setOrganizingNewBot, overlay=coverHome, offline=(access.unconfirmed == some(true)))
+                        BotsScreens(search=search, setSearch=setSearch, termsAgreed=access.termsVersion, route=e.name, scope=`${e.id}`, botId=e.params.botId, postingId=e.params.postingId, color=e.params.color, active=(top(nav).name == e.name), back=back, open=follow, openApplications=openCode(path("applications")), recordOutcome=recordOutcome, noteStarted=noteStarted, openBot=openBot, openBotClosingSheet=openBotClosingSheet, toPlan=pick("my"), organizing=organizingNewBot, setOrganizing=setOrganizingNewBot, overlay=coverHome, offline=(access.unconfirmed == some(true)))
                       else if ownsCode(e.name)
-                        CodeScreens(github=linkGithub, keys=linkKeys, plugins=linkPlugins, repos=linkRepos, githubSource=ConnectionSource(known=current(linkGithub), failed=failed(linkGithub), busy=pending(linkGithub)), keysSource=ConnectionSource(known=current(linkKeys), failed=failed(linkKeys), busy=pending(linkKeys)), pluginsSource=ConnectionSource(known=current(linkPlugins), failed=failed(linkPlugins), busy=pending(linkPlugins)), reposSource=ConnectionSource(known=current(linkRepos), failed=failed(linkRepos), busy=pending(linkRepos)), reread=reread, termsAgreed=access.termsVersion, route=e.name, scope=`${e.id}`, dark=darkLook, active=(top(nav).name == e.name), canGoBack=(depth(nav) > 1), sessionId=e.params.sessionId, askPush=askPush, plan=codePlan.plan, planWaiting=(not current(codePlan) and not failed(codePlan)), model=chosenModel(codePicks, e.params.sessionId), sessionModel=chosenModel(codeSessionModels, e.params.sessionId), pickedFiles=chosenPick(codePicked, e.params.sessionId).files, pickedSeq=chosenPick(codePicked, e.params.sessionId).seq, pickFiles=setCodePicked, clearPicked=clearCodePicked, pickModel=setCodeModel, cost=chosenModel(codeCosts, e.params.sessionId), sessionCost=chosenModel(codeSessionCosts, e.params.sessionId), pickCost=setCodeCost, rememberCost=setCodeSessionCost, rememberModel=setCodeSessionModel, open=openCode, follow=follow, openPlanScreen=openPlanScreen, swap=swap, back=back, deleteId=codeDeleteId, deleting=pending(codeDeleted), deleteError=codeDeleteError, deleteRound=codeDeleteRound, remove=deleteCodeSession, clearDeleteError=clearCodeDeleteError, codeListReload=codeListReload, deletedIds=codeDeletedIds, seenList=codeListSeen, markSeen=markCodeListSeen, reloadCodeSessions=reloadCodeSessions, runningHint=searchParam(e, "running") == "1", runningKnown=searchParam(e, "running") != "", offline=(access.unconfirmed == some(true)))
+                        CodeScreens(github=linkGithub, keys=linkKeys, plugins=linkPlugins, repos=linkRepos, githubSource=ConnectionSource(known=current(linkGithub), failed=failed(linkGithub), busy=pending(linkGithub)), keysSource=ConnectionSource(known=current(linkKeys), failed=failed(linkKeys), busy=pending(linkKeys)), pluginsSource=ConnectionSource(known=current(linkPlugins), failed=failed(linkPlugins), busy=pending(linkPlugins)), reposSource=ConnectionSource(known=current(linkRepos), failed=failed(linkRepos), busy=pending(linkRepos)), reread=reread, termsAgreed=access.termsVersion, route=e.name, scope=`${e.id}`, dark=darkLook, active=(top(nav).name == e.name), canGoBack=(depth(nav) > 1), sessionId=e.params.sessionId, askPush=askPush, plan=codePlan.plan, planWaiting=(not current(codePlan) and not failed(codePlan)), model=chosenModel(codePicks, e.params.sessionId), sessionModel=chosenModel(codeSessionModels, e.params.sessionId), pickedFiles=chosenPick(codePicked, e.params.sessionId).files, pickedSeq=chosenPick(codePicked, e.params.sessionId).seq, pickFiles=setCodePicked, clearPicked=clearCodePicked, pickModel=setCodeModel, cost=chosenModel(codeCosts, e.params.sessionId), sessionCost=chosenModel(codeSessionCosts, e.params.sessionId), pickCost=setCodeCost, rememberCost=setCodeSessionCost, rememberModel=setCodeSessionModel, open=openCode, follow=follow, openPlanScreen=openCode(path("plan")), swap=swap, back=back, deleteId=codeDeleteId, deleting=pending(codeDeleted), deleteError=codeDeleteError, deleteRound=codeDeleteRound, remove=deleteCodeSession, clearDeleteError=clearCodeDeleteError, codeListReload=codeListReload, deletedIds=codeDeletedIds, seenList=codeListSeen, markSeen=markCodeListSeen, reloadCodeSessions=reloadCodeSessions, runningHint=searchParam(e, "running") == "1", runningKnown=searchParam(e, "running") != "", offline=(access.unconfirmed == some(true)))
                       else if ownsMaterials(e.name)
                         MaterialsScreens(search=search, route=e.name, scope=`${e.id}`, kind=e.params.kind, id=e.params.id, versionId=e.params.versionId, jobId=searchParam(e, "jobId"), active=(top(nav).name == e.name), back=back, open=follow, openInTab=openInTab, share=shareDoc, shareError=docShareError, pickedFiles=materialPicked, pickedSeq=materialPickSeq, pickFiles=setMaterialPicked, clearPicked=clearMaterialPicked, push=openCode, offline=(access.unconfirmed == some(true)))
                       else if ownsMy(e.name)
@@ -930,7 +930,7 @@ component PushBot
             image "assets/icons/tabs/my.png" selected-image="assets/icons/tabs/my-fill.png" width=24 height=24 object-fit="contain" aria-hidden=true -exact-tint-color=(nav.tab == "my" ? "push.acText" : "push.t1") testId="tab-my-icon"
       if access.kind == "admitted"
         button press=closeDrawer aria-label=t("common.close") testId="home-drawer-dim" display=((drawerShown and pageHost.platform != "ios") ? "flex" : "none") position="absolute" inset=0 z-index=40 background-color="push.scrim"
-        HomeDrawer(shown=drawerShown, open=drawerOpen, home=homeActive, ios=(pageHost.platform == "ios"), codeOn=codeTab, tab=nav.tab, avatar=me.avatar, chat=pickDrawerTab("bots"), close=closeDrawer, code=pickDrawerTab("code"), library=pickDrawerTab("materials"), connections=openDrawerConnections, invite=openDrawerInvite, my=pickDrawerTab("my"), add=openDrawerNewBot)
+        HomeDrawer(shown=drawerShown, open=drawerOpen, home=homeActive, ios=(pageHost.platform == "ios"), codeOn=codeTab, tab=nav.tab, avatar=me.avatar, chat=pickDrawerTab("bots"), close=closeDrawer, code=pickDrawerTab("code"), library=pickDrawerTab("materials"), connections=openFromDrawer(path("connections")), invite=openFromDrawer(path("inviteLink")), my=pickDrawerTab("my"), add=openFromDrawer(path("newBot")))
       if access.kind == "admitted" and gate.termsRequired and not updateRequired
         column position="absolute" inset=0 z-index=60 display="flex" flex-direction="column" background-color="push.bg"
           SignedOutScreen(step="terms", sessionEndReason=none, sessionChanged=sessionChanged, gate=true, termsVersion=access.termsVersion, language=deviceTime.resolvedLocale, formatLocale=deviceTime.formatLocale, accessPending=pending(access))
