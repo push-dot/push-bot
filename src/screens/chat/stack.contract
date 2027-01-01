@@ -60,7 +60,8 @@ component ChatScreens
     send fetched = chatVaultFetchRequest(botId, requestId)
   resource page = exactPage() as shape ChatPage else empty()
   action onFind
-    setSearch(openedSearch("chat", page.platform == "ios" ? "opening" : "shown"))
+    if page.platform != "ios" or search.phase != "closing"
+      setSearch(openedSearch("chat", page.platform == "ios" ? "opening" : "shown"))
     if page.platform != "ios"
       focus("find-input")
   action onQuickSheetSent(seq: number)

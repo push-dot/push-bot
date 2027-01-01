@@ -14,7 +14,8 @@ component SearchCapsule
     useOwn: action
   resource page = exactPage() as shape CapsulePage else empty()
   action open
-    setSearch(openedSearch(tab, page.platform == "ios" ? "opening" : "shown"))
+    if page.platform != "ios" or search.phase != "closing"
+      setSearch(openedSearch(tab, page.platform == "ios" ? "opening" : "shown"))
     if page.platform != "ios"
       focus(tab == "bots" ? "home-search" : "materials-search")
   action presented

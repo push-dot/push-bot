@@ -13,7 +13,7 @@ fn searchOn(s: Search): bool = s.phase == "opening" or s.phase == "open" or s.ph
 fn openedSearch(route: string, phase: string): Search = Search(route=route, text="", focus=true, phase=phase, hidden=false)
 fn readySearch(s: Search): Search = s.phase == "opening" ? Search(s, phase="open") : s
 fn shownSearch(s: Search): Search = s.phase == "open" ? Search(s, phase="shown") : s
-fn cancelledSearch(s: Search, route: string): Search = not tabSearch(route) ? noSearch() : s.route == route and searchOn(s) ? Search(s, text="", focus=false, phase="closing") : s
+fn cancelledSearch(s: Search, route: string): Search = s.route != route ? s : not tabSearch(route) ? Search(s, text="", focus=false, phase="") : searchOn(s) ? Search(s, text="", focus=false, phase="closing") : s
 fn typedSearch(s: Search, route: string, v: string): Search = s.route == route ? (tabSearch(route) and not searchOn(s) ? s : Search(s, text=v)) : tabSearch(route) ? s : Search(route=route, text=v, focus=false, phase="", hidden=false)
 fn focusedSearch(s: Search, route: string, on: bool): Search = s.route == route ? (tabSearch(route) and not searchOn(s) ? s : Search(s, focus=on)) : on and not tabSearch(route) ? Search(route=route, text="", focus=true, phase="", hidden=false) : s
 fn searchText(s: Search, route: string): string = s.route == route ? s.text : ""
