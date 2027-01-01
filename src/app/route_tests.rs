@@ -8,7 +8,7 @@ use super::flow::{Flow, Got, Need, Next, Reply};
 use super::world::{signed_in, World, BASE};
 use crate::app::App;
 use crate::features::chat::stream_request;
-use crate::shared::infra::http::{Method, Options};
+use crate::shared::infra::http::{Exchange, Method, Options};
 use crate::shared::infra::route::{Route, Way, DOWN_MS, PROVED_MS};
 use crate::shared::testing::{header, offline, reply};
 
@@ -114,6 +114,16 @@ fn a_slow_read_waits_for_a_good_answer_and_keeps_its_limit() {
     assert_eq!(route.way(Method::Get, "documents/d1", true, 0.0), Way::Present);
     route.good(0.0);
     assert_eq!(route.way(Method::Get, "documents/d1", true, 1.0), Way::Short);
+}
+
+#[test]
+fn a_download_to_a_file_gets_no_two_second_limit() {
+    let options = Options {
+        body_to: Some("app:/cache/share/usage.csv".into()),
+        ..Options::default()
+    };
+    let exchange = Exchange::new(Method::Get, "ai/usage/summary", options, || "k".into());
+    assert!(exchange.slow());
 }
 
 #[test]
