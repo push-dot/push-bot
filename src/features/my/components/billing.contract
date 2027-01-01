@@ -280,9 +280,9 @@ component MyUsage
   resource keptBilling = meBillingKept() as shape MyBilling else empty() transient
   derive billingView = billing.loaded or not keptBilling.loaded ? billing : keptBilling
   resource store = purchasesStatus() as shape PurchasesStatus else empty() transient
-  resource usage = meUsage(period, time.timeZone) as shape MyUsageSummary else empty() transient
+  resource usage = meUsage(period, time.timeZone) when current(time) as shape MyUsageSummary else empty() transient
   resource limits = codeLimits(time.epochAtZero, termsAgreed, false) as shape CodeLimits else empty() transient
-  resource keptUsage = meUsageKept(period, time.timeZone) as shape MyUsageSummary else empty() transient
+  resource keptUsage = meUsageKept(period, time.timeZone) when current(time) as shape MyUsageSummary else empty() transient
   resource keptLimits = codeLimitsKept(time.epochAtZero, termsAgreed, false) as shape CodeLimits else empty() transient
   derive limitsKept = keptLimits.limits.length > 0 or keptLimits.ownLimits.length > 0
   resource page = exactPage() as shape UsagePage else empty()

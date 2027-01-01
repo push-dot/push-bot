@@ -96,11 +96,13 @@ pub const PAGES: &[Page] = &[
         &["sent-loading", "sent-file-loading"],
         "open: queue line 24",
     ),
-    page(
-        "profileSection",
+    page("profileSection", "/my/profile/home", 2, &["profile-hub-loading", "profile-list-loading"]),
+    not_kept(
+        "profileForm",
         "/my/profile/basic",
-        2,
-        &["profile-edit-loading", "profile-hub-loading", "profile-list-loading"],
+        1,
+        &["profile-edit-loading"],
+        "a form starts from the fresh answer",
     ),
     page("plan", "/my/plan", 2, &["plan-loading"]),
     page("usage", "/my/usage", 2, &["usage-loading", "usage-period-loading"]),

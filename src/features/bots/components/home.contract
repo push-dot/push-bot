@@ -7,8 +7,7 @@ use EmptyArea from "../../../shared/components/empty_area.contract"
 use Toast from "../../../shared/components/toast.contract"
 use Highlight from "../../../shared/components/highlight.contract"
 use UpdatedLine from "../../../shared/components/updated_line.contract"
-use Done from "../../auth/index.contract"
-use AgendaData, BotRowView, BotsData, BotsHomeKept, NoticeData, Reply, ViewsChanged from "./shapes.contract"
+use AgendaData, BotRowView, BotsData, BotsHomeKept, NoticeData, Reply from "./shapes.contract"
 
 shape SearchBotView
   row: BotRowView
@@ -152,13 +151,6 @@ component ChatHome
   resource notice = currentNotice() as shape NoticeData else empty() transient
   resource page = exactPage() as shape HomePage else empty()
   resource kept = botsHomeKept(data.failed or failed(data) or agendaData.failed or failed(agendaData)) as shape BotsHomeKept else empty() transient
-  state viewsRound = 0
-  resource viewsSaved = keepViews(viewsRound) as shape Done else empty() transient
-  resource views = viewsChanged() as shape ViewsChanged else empty() transient
-  task noteViews when views.revision > 0 key=`${views.revision}`
-    after(1, saveViews)
-  action saveViews
-    viewsRound = viewsRound + 1
   derive saved = not data.loaded and not failed(data) and kept.data.loaded
   derive home = saved ? kept.data : data
   derive agendaShown = agendaData.loaded or failed(agendaData) ? agendaData : kept.agendaData

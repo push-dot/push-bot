@@ -5,6 +5,7 @@ impl Phone {
         let snapshot = store.clone().into_iter().collect();
         let mut r = Runner::boot_stored(plan(), PushBot::default(), Kernel::with_monospace(), snapshot, Default::default(), "/").expect("the app boots");
         r.set_module_target("ios");
+        r.listen(std::sync::Arc::new(|| {}));
         r.data_ready().expect("the data module is ready");
         Phone {
             r,
@@ -20,6 +21,7 @@ impl Phone {
     }
 
     pub fn take(&mut self) {
+        assert!(self.r.apply_announced().1.is_none(), "what the app announces is heard");
         for write in self.r.take_store_writes() {
             match write.value {
                 Some(value) => self.store.insert(write.name, value),
@@ -27,20 +29,21 @@ impl Phone {
             };
         }
         for out in self.r.take_requests() {
+            let dispatch = out.request.continuation.map(|token| self.r.dispatch_work(token));
             self.jobs.push(Job {
                 out,
-                state: State::Waiting,
-                again: false,
+                state: if matches!(dispatch, Some(Dispatch::Held)) { State::Held } else { State::Waiting },
                 behind_phone_since: None,
             });
         }
-        for (token, dispatch) in self.r.release_work() {
+        let r = &self.r;
+        self.jobs.retain(|j| j.state != State::Held || r.holds(j.out.ticket));
+        for (token, _) in self.r.release_work() {
             if let Some(job) = self
                 .jobs
                 .iter_mut()
                 .find(|j| j.state == State::Held && j.out.request.continuation == Some(token))
             {
-                job.again = matches!(dispatch, Dispatch::Again);
                 job.state = State::Waiting;
             }
         }
@@ -75,16 +78,6 @@ impl Phone {
                 }
             }
             let Some(at) = next else { return };
-            if let (Some(token), false) = (self.jobs[at].out.request.continuation, self.jobs[at].again) {
-                match self.r.dispatch_work(token) {
-                    Dispatch::Held => {
-                        self.jobs[at].state = State::Held;
-                        continue;
-                    }
-                    Dispatch::Again => self.jobs[at].again = true,
-                    _ => {}
-                }
-            }
             let job = &self.jobs[at];
             let request = &job.out.request;
             let http = is_http(job);

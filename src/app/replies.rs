@@ -72,7 +72,7 @@ fn free_lane(key: &str) -> bool {
             | "me/contact"
             | "me/bot-access"
             | "billing"
-            | "usage/summary"
+            | "ai/usage/summary"
             | "legal"
             | "applications"
             | "materials"

@@ -23,6 +23,7 @@ const FILE_MS: f64 = 3.0;
 const PHONE_MS: f64 = 30.0;
 const TOGETHER: usize = 6;
 const QUIET_MS: f64 = 300.0;
+const SAVE_MS: f64 = 1000.0;
 const LIMIT_MS: f64 = 6000.0;
 const HELD_MS: f64 = 100.0;
 const THREADS: usize = 6;
@@ -40,7 +41,6 @@ enum State {
 struct Job {
     out: RequestOut,
     state: State,
-    again: bool,
     behind_phone_since: Option<f64>,
 }
 
@@ -263,6 +263,7 @@ fn a_page_opened_before_shows_its_kept_view() {
         let mut first = home(signed_in(), Saved::new());
         first.open(page.path);
         first.settle();
+        first.run(SAVE_MS);
         let mut p = home(first.store, first.files);
         p.silent = true;
         p.open(page.path);

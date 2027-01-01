@@ -19,6 +19,8 @@ const STALE_MS: f64 = 60_000.0;
 const GATHER_MS: f64 = 400.0;
 const MAX_STEPS: usize = 10;
 
+const USAGE: &str = "ai/usage/summary";
+
 #[derive(Clone, Copy)]
 enum Keep {
     Without,
@@ -32,7 +34,7 @@ const LISTED: &[(&str, Keep)] = &[
     ("me/memories", Keep::Without),
     ("me/memory-topics", Keep::Without),
     ("billing", Keep::Without),
-    ("usage/summary", Keep::Without),
+    (USAGE, Keep::Without),
     ("me/code-limits", Keep::Without),
     ("bots", Keep::Without),
     ("bots/*", Keep::Without),
@@ -189,7 +191,11 @@ fn listed(path: &str, query: &[(String, String)]) -> Option<Keep> {
 }
 
 fn key_of(language: &str, path: &str, query: &[(String, String)]) -> String {
-    format!("{language} {}", url_of("", path, query))
+    if path != USAGE {
+        return format!("{language} {}", url_of("", path, query));
+    }
+    let lasting: Vec<_> = query.iter().filter(|(name, _)| name != "from" && name != "to").cloned().collect();
+    format!("{language} {}", url_of("", path, &lasting))
 }
 
 fn without(value: Json) -> Json {
@@ -217,7 +223,7 @@ fn trimmed(keep: Keep, value: Json, now: f64) -> Json {
 
 pub fn answered(app: &mut App, exchange: &Exchange, result: Result<Response, ApiFailure>, now: f64) -> Result<Response, ApiFailure> {
     let query = &exchange.options().query;
-    let keep = listed(exchange.path(), query).filter(|_| exchange.method() == Method::Get && exchange.sign_in() == app.auth.sessions.sign_in());
+    let keep = listed(exchange.path(), query).filter(|_| exchange.method() == Method::Get && exchange.options().body_to.is_none() && exchange.sign_in() == app.auth.sessions.sign_in());
     let Some(keep) = keep else { return result };
     let key = key_of(&app.language, exchange.path(), query);
     let views = app.views();

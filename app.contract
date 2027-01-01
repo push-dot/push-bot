@@ -1,7 +1,7 @@
 use keepWords from "./src/shared/components/text.contract"
 use SignedOutScreen, WaitingScreen, AccessErrorScreen, TermsUpdateAlert, Done, PushDevice, RestoredToast from "./src/features/auth/index.contract"
 use BotsScreens, ownsBots from "./src/screens/bots/stack.contract"
-use ConsentView, SuggestionReply, AiNotice from "./src/features/bots/index.contract"
+use ConsentView, SuggestionReply, AiNotice, ViewsChanged from "./src/features/bots/index.contract"
 use ChatScreens, ownsChat, isQuickInput from "./src/screens/chat/stack.contract"
 use MaterialsScreens, ownsMaterials from "./src/screens/materials/stack.contract"
 use DocView from "./src/features/materials/index.contract"
@@ -335,6 +335,13 @@ component PushBot
   action refreshUpdate
     refresh update
   resource me = meProfile() when access.kind == "admitted" as shape MyProfile else empty() transient
+  state viewsRound = 0
+  resource viewsSaved = keepViews(viewsRound) as shape Done else empty() transient
+  resource views = viewsChanged() when access.kind == "admitted" as shape ViewsChanged else empty() transient
+  task noteViews when views.revision > 0 key=`${views.revision}`
+    after(1, saveViews)
+  action saveViews
+    viewsRound = viewsRound + 1
   state linksOn = false
   task openLinks when access.kind == "admitted" and not linksOn and (drawerOpen or nav.tab == "code" or nav.tab == "my" or ownsCode(top(nav).name) or ["connections", "codeKeys", "codeKey", "notionPages", "driveFiles"].includes(top(nav).name))
     after(1, turnLinksOn)
