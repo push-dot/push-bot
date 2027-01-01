@@ -7,7 +7,7 @@ import UIKit
 #endif
 
 enum BottomSearchStep: Equatable {
-    case none, prepare, activate, restore, cover, release
+    case none, prepare, activate, restore, close, cover, release
 }
 
 /// What a route's `data-search` word asks for. Before iOS 26 there is no
@@ -16,6 +16,7 @@ func bottomSearchStep(word: String, known: Bool, activated: Bool, newOS: Bool) -
     switch word {
     case "opening": return newOS && !known ? .prepare : .none
     case "open": return !activated ? .activate : newOS ? .restore : .none
+    case "closing": return newOS && activated ? .close : .none
     case "covered": return newOS && known ? .cover : .none
     case "": return known ? .release : .none
     default: return .none
@@ -46,16 +47,20 @@ final class DragCloses: NSObject, UIGestureRecognizerDelegate {
     func gestureRecognizer(_: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith _: UIGestureRecognizer) -> Bool { true }
 }
 
-/// Exact's search bar delegate without its answer to the X.
+/// Exact's search bar delegate with the app's own answer to the X in place of Exact's.
 final class SingleClose: NSObject, UISearchBarDelegate {
     private weak var inner: UISearchBarDelegate?
-    private static let x = #selector(UISearchBarDelegate.searchBarCancelButtonClicked(_:))
+    private let close: () -> Void
 
-    init(_ inner: UISearchBarDelegate) { self.inner = inner }
+    init(_ inner: UISearchBarDelegate, close: @escaping () -> Void) {
+        self.inner = inner
+        self.close = close
+    }
     override func responds(to selector: Selector!) -> Bool {
-        selector != Self.x && (super.responds(to: selector) || inner?.responds(to: selector) == true)
+        super.responds(to: selector) || inner?.responds(to: selector) == true
     }
     override func forwardingTarget(for selector: Selector!) -> Any? { inner }
+    func searchBarCancelButtonClicked(_: UISearchBar) { close() }
 }
 
 final class BottomSearch {
@@ -70,6 +75,8 @@ final class BottomSearch {
         var activated = false
     }
 
+    /// The height of the bar's button row; the large title stands below it.
+    private static let buttonRow: CGFloat = 54
     private var records: [String: Record] = [:]
     private let singles = NSMapTable<UISearchBar, SingleClose>.weakToStrongObjects()
     private let drags = NSMapTable<UIView, DragCloses>.weakToStrongObjects()
@@ -117,6 +124,8 @@ final class BottomSearch {
             activate(record, key: route.key)
         case .restore:
             if let known { place(known) }
+        case .close:
+            if let known, let search = route.controller.navigationItem.searchController { closeNow(known, search) }
         case .cover:
             hideToolbar(known)
         case .release:
@@ -150,9 +159,25 @@ final class BottomSearch {
     private func closeOnce(_ route: ExactRoute) {
         guard let bar = route.controller.navigationItem.searchController?.searchBar,
               let delegate = bar.delegate, !(delegate is SingleClose) else { return }
-        let single = SingleClose(delegate)
+        let key = route.key
+        let single = SingleClose(delegate) { [weak self, weak bar] in
+            guard #available(iOS 26.0, *), let record = self?.records[key], record.activated,
+                  let search = record.controller?.navigationItem.searchController, search.searchBar === bar else { return }
+            self?.closeNow(record, search)
+        }
         singles.setObject(single, forKey: bar)
         bar.delegate = single
+    }
+
+    /// Field, keyboard bar and results go at once. A search already on its way out is not dismissed again:
+    /// the second dismissal would take a sheet with it.
+    private func closeNow(_ record: Record, _ search: UISearchController) {
+        UIView.performWithoutAnimation {
+            search.searchBar.searchTextField.resignFirstResponder()
+            hideToolbar(record)
+            if search.isActive && !search.isBeingDismissed { search.isActive = false }
+            record.navigation?.view.layoutIfNeeded()
+        }
     }
 
     private func closeByDrag(_ route: ExactRoute) {
@@ -232,11 +257,12 @@ final class BottomSearch {
     }
 
     /// iOS 26 only fades the round header buttons, and a batch during the opening cuts even that. A picture of the
-    /// bar slides up instead while the bar itself is unseen; on the way back the bar slides down.
+    /// button row slides up instead while the bar itself is unseen, so the large title goes with the page.
     private func slideOut(_ bar: UINavigationBar) {
-        guard #available(iOS 26.0, *), !UIAccessibility.isReduceMotionEnabled, let host = bar.superview,
-              let picture = bar.snapshotView(afterScreenUpdates: false) else { return }
-        picture.frame = bar.frame
+        let row = CGRect(x: 0, y: 0, width: bar.bounds.width, height: min(Self.buttonRow, bar.bounds.height))
+        guard #available(iOS 26.0, *), let host = bar.superview,
+              let picture = bar.resizableSnapshotView(from: row, afterScreenUpdates: false, withCapInsets: .zero) else { return }
+        picture.frame = CGRect(origin: bar.frame.origin, size: row.size)
         picture.isUserInteractionEnabled = false
         host.addSubview(picture)
         let unseen = CABasicAnimation(keyPath: "opacity")
@@ -244,8 +270,9 @@ final class BottomSearch {
         unseen.toValue = 0
         unseen.duration = 0.6
         bar.layer.add(unseen, forKey: "search-unseen")
+        let still = UIAccessibility.isReduceMotionEnabled
         UIView.animate(withDuration: 0.3, delay: 0, options: .curveEaseInOut) {
-            picture.transform = CGAffineTransform(translationX: 0, y: -bar.frame.maxY)
+            if !still { picture.transform = CGAffineTransform(translationX: 0, y: -(bar.frame.minY + row.height)) }
             picture.alpha = 0
         } completion: { _ in picture.removeFromSuperview() }
     }
@@ -260,15 +287,23 @@ final class BottomSearch {
         scroll.setContentOffset(CGPoint(x: 0, y: -scroll.adjustedContentInset.top), animated: false)
     }
 
+    /// The title and the page are back at once; only the buttons fade in on their way down.
     private func slideIn(_ bar: UINavigationBar) {
-        guard #available(iOS 26.0, *), !UIAccessibility.isReduceMotionEnabled else { return }
+        guard #available(iOS 26.0, *) else { return }
         bar.layer.removeAnimation(forKey: "search-unseen")
+        bar.layoutIfNeeded()
+        let row = bar.subviews.filter { !$0.isHidden && $0.frame.height > 0 && $0.frame.maxY <= Self.buttonRow }
+        let fade = CABasicAnimation(keyPath: "opacity")
+        fade.fromValue = 0
+        fade.toValue = 1
         let down = CABasicAnimation(keyPath: "transform.translation.y")
         down.fromValue = -(bar.frame.minY + 60)
         down.toValue = 0
-        down.duration = 0.35
-        down.timingFunction = CAMediaTimingFunction(name: .easeOut)
-        bar.layer.add(down, forKey: "search-down")
+        let group = CAAnimationGroup()
+        group.animations = UIAccessibility.isReduceMotionEnabled ? [fade] : [fade, down]
+        group.duration = 0.35
+        group.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        for view in row.isEmpty ? [bar] : row { view.layer.add(group, forKey: "search-down") }
     }
 
     private func awaitPresented(_ record: Record, _ key: String, _ search: UISearchController) {
