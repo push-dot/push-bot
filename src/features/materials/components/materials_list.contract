@@ -1,6 +1,6 @@
 use keepWords from "../../../shared/components/text.contract"
 use h3, b1, b2, c1, c2, radiusPill, radiusXs, radiusSm from "../../../theme/tokens.contract"
-use EmptyState from "../../../shared/components/empty_state.contract"
+use EmptyState, EmptyNote from "../../../shared/components/empty_state.contract"
 
 shape MaterialRow
   key: string
@@ -82,8 +82,14 @@ component MaterialsList
                 text "" width=(w - 30) height=12 background-color="push.fill2" class=radiusXs animation=(media.prefersReducedMotion ? "none" : "breathe 1.6s ease-in-out infinite") opacity=(media.prefersReducedMotion ? 0.6 : 1)
               text "" width=96 height=34 background-color="push.fill2" class=radiusPill animation=(media.prefersReducedMotion ? "none" : "breathe 1.6s ease-in-out infinite") opacity=(media.prefersReducedMotion ? 0.6 : 1)
       else if view.state == "empty"
-        children
-        EmptyState(areaId="materials-empty-area", testId="materials-empty", title=(chat ? t("chat.materials.emptyTitle") : view.title), body=(chat ? t("chat.materials.emptyBody") : view.body), actionLabel=(chat ? "" : view.actionLabel), actionTestId="materials-empty-action", act=act)
+        if kinds
+          scroll flex=1 min-height=0 testId="materials-empty-scroll"
+            children
+            column padding="72px 0 120px" testId="materials-empty"
+              EmptyNote(testId="materials-empty", title=(chat ? t("chat.materials.emptyTitle") : view.title), body=(chat ? t("chat.materials.emptyBody") : view.body), actionLabel=(chat ? "" : view.actionLabel), actionTestId="materials-empty-action", act=act)
+        else
+          children
+          EmptyState(areaId="materials-empty-area", testId="materials-empty", title=(chat ? t("chat.materials.emptyTitle") : view.title), body=(chat ? t("chat.materials.emptyBody") : view.body), actionLabel=(chat ? "" : view.actionLabel), actionTestId="materials-empty-action", act=act)
       else
         list id="materials-list" appearance="auto" listStyle="plain" background-color="push.bg" flex=1 min-height=0 -exact-scroll-edge-effect-style="top right bottom left soft"
           if kinds
