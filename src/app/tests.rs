@@ -513,7 +513,10 @@ fn korean_strings_live_in_the_catalog_or_an_exempt_parser() {
 fn every_file_the_scan_reader_answers_with_lies_below_a_granted_read_path() {
     let grants = PushBot::default().grants().to_string();
     let readable: Vec<&str> = grants.lines().filter_map(|line| line.strip_prefix("fs.read ")).collect();
-    let swift = include_str!("../../modules/apple/ScanReader.swift");
+    let swift = concat!(
+        include_str!("../../modules/apple/ScanReader.swift"),
+        include_str!("../../modules/apple/ScanReaderCore.swift")
+    );
     let answered: Vec<&str> = swift
         .split("Path = \"")
         .chain(swift.split("path = \""))
