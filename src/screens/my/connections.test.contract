@@ -1282,6 +1282,15 @@ test "the connections button keeps its place before the count"
   expect tree has "connections-count"
   expect tree missing "connections-count-place"
 
+test "the iOS connections title has no hidden text beside it, which the bar would take as a subtitle"
+  answer source exactPage with {"platform": "ios", "visibilityState": "visible"}
+  at "/my/connections"
+  clock data
+  clock settle
+  expect tree has "title-my-connections"
+  expect tree missing "connections-count"
+  expect tree missing "connections-count-place"
+
 test "connections lists and counts apps only, with no plugin and no API key row"
   locale "ko-KR"
   answer source githubIntegration with {"loaded": true, "enabled": true, "connected": true, "accountLogin": "acme", "userAuthorized": true, "userLogin": "mona", "error": ""}

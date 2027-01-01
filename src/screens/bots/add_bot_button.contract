@@ -3,6 +3,11 @@ component AddBotButton
     press: action
     label: string
     buttonId: string
+    inBar: bool
   view
     button buttonStyle="glass" press=press aria-label=label testId=buttonId width=44 height=44
-      image "symbol:add" font-size=22 testId=`${buttonId}-icon`
+      if inBar
+        image "symbol:add" font-size=22 testId=`${buttonId}-icon`
+      else
+        // The iOS bar redraws its symbol at 17 points, medium; this one matches it.
+        image "symbol:add" font-size=17 font-weight=500 testId=`${buttonId}-icon`

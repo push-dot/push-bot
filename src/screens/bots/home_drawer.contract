@@ -60,5 +60,5 @@ component HomeDrawer
         else
           button press=my buttonStyle="glass" aria-label=t("tab.my") testId="home-drawer-my" width=44 height=44
             image "symbol:person" font-size=22 testId="home-drawer-my-icon"
-        AddBotButton(press=add, label=t("drawer.addBot"), buttonId="home-drawer-new-bot")
+        AddBotButton(press=add, label=t("drawer.addBot"), buttonId="home-drawer-new-bot", inBar=false)
       button press=close hatch="home-drawer" id="home-drawer-close" aria-label=t("common.close") testId="home-drawer-close" appearance="none" width=1 height=1 min-width=1 min-height=1 padding=0 margin=0 border-width=0 background-color="transparent" pointer-events="none" -exact-press-scale=1

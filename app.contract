@@ -793,7 +793,7 @@ component PushBot
                             image "symbol:add"
                       else if e.name == "bots" and not searching
                         AppHeader(lead="menu", leadId=(nav.tab == t.name ? "home-drawer-open" : `home-drawer-open-${t.name}`), press=openDrawer, title="", titleId="title-bots", large=false)
-                          AddBotButton(press=follow(path("newBot")), label=t("bot.home.newAria"), buttonId="home-new-bot")
+                          AddBotButton(press=follow(path("newBot")), label=t("bot.home.newAria"), buttonId="home-new-bot", inBar=true)
                       else if e.name == "chat" and findChat
                         ChatFindHeader(back=back)
                       else if e.name == "chat"
@@ -876,7 +876,7 @@ component PushBot
                           if connectionsCount > 0
                             button buttonStyle="glass" press=toggleConnectionsOnly aria-pressed=connectionsOnly aria-label=t("connections.count", count=connectionsCount) font-size="min(0.9375rem, 15px)" font-weight=700 testId="connections-count"
                               text (connectionsOnly ? t("connections.countOn", count=connectionsCount) : t("connections.count", count=connectionsCount))
-                          else
+                          else if pageHost.platform == "web"
                             text t("connections.count", count=1) padding="0 12px" opacity=0 aria-hidden=true font-size="min(0.9375rem, 15px)" font-weight=700 testId="connections-count-place"
                       else if e.name == "codeKeys"
                         AppHeader(lead="close", leadId="code-keys-close", press=back, title=t("codeKeys.title"), titleId="title-code-keys", large=false)
