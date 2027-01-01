@@ -97,7 +97,8 @@ fn finish(
 
 #[test]
 fn the_rust_list_names_the_terms_and_every_source() {
-    let mut expected = vec!["termsDocument", "siteActions"];
+    let mut expected = crate::app::kept_views::SOURCES.to_vec();
+    expected.extend(["termsDocument", "siteActions"]);
     expected.extend(crate::app::crash::SOURCES);
     expected.extend(super::SOURCES);
     expected.push("updateGate");

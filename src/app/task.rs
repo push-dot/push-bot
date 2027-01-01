@@ -4,7 +4,7 @@ use exact_data::storage;
 use exact_runner::{Outcome, Request, Response, Store};
 
 use super::flow::{Flow, Got, Need, Next, Reply};
-use crate::app::App;
+use crate::app::{kept_views, App};
 use crate::features::auth::{access_token, Ask, Landed};
 use crate::features::auth::{SETTLE_TIMEOUT_MS, STORE_RETRY_MS, TURN_TIMEOUT_MS};
 use crate::shared::api::errors::{network_failure, ApiFailure};
@@ -139,7 +139,7 @@ impl Task {
         self.resume(app, store, now, Got::Start)
     }
 
-    fn resume(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Want {
+    pub(crate) fn resume(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Want {
         self.wait = Wait::Idle;
         if let (Some(serial), Got::Api(result)) = (self.serial.as_mut(), &got) {
             serial.results.push(result.clone());
@@ -189,7 +189,11 @@ impl Task {
                     }
                     return self.resume(app, store, now, Got::Api(result));
                 }
-                let mut exchange = app.library.intents.exchange(method, &path, options, || app.auth.key(store));
+                let mut exchange = app
+                    .library
+                    .intents
+                    .exchange(method, &path, options, || app.auth.key(store))
+                    .at(app.auth.sessions.sign_in());
                 let request = exchange.send_with_context(&app.auth.base, access_token(store).as_deref(), &app.version, &app.language, &app.time_zone);
                 self.wait = Wait::Call(exchange);
                 Want::Send(request)
@@ -218,7 +222,7 @@ impl Task {
                 let mut requests = vec![];
                 let mut slots = vec![];
                 for (index, (method, path, options)) in calls.into_iter().enumerate() {
-                    let mut exchange = Exchange::new(method, &path, options, || app.auth.key(store));
+                    let mut exchange = Exchange::new(method, &path, options, || app.auth.key(store)).at(app.auth.sessions.sign_in());
                     let request = exchange.send_with_context(&app.auth.base, token.as_deref(), &app.version, &app.language, &app.time_zone);
                     requests.push(Request {
                         fetch: Some(fetch_of(self.id, index)),
@@ -324,7 +328,7 @@ impl Task {
                 self.wait = Wait::Call(exchange);
                 Want::Send(request)
             }
-            Step::Done(result) => self.resume(app, store, now, Got::Api(result)),
+            Step::Done(result) => kept_views::done(self, app, store, now, &exchange, result),
             Step::Wait(ms) => {
                 self.wait = Wait::Retry(exchange, now + ms as f64);
                 Want::Hold
@@ -378,7 +382,7 @@ impl Task {
                     slots[index] = match exchange.landed(outcome) {
                         Step::Refresh(sent) => Slot::Retry(exchange, sent),
                         Step::Wait(ms) => Slot::Wait(exchange, now + ms as f64),
-                        Step::Done(result) => Slot::Done(result),
+                        Step::Done(result) => Slot::Done(kept_views::answered(app, &exchange, result, now)),
                         Step::Send(_) => Slot::Out(exchange),
                     };
                 }

@@ -33,6 +33,10 @@ component BotProfile
   state webUrl = ""
   resource p = botProfile(id) as shape ProfileData else empty() transient
   resource routines = botRoutines(id) as shape BotRoutines else empty() transient
+  resource keptP = botProfileKept(id) as shape ProfileData else empty() transient
+  derive pShown = p.loaded or not keptP.loaded ? p : keptP
+  resource keptRoutines = botRoutinesKept(id) as shape BotRoutines else empty() transient
+  derive routinesShown = routines.loaded or not keptRoutines.loaded ? routines : keptRoutines
   mutation patched as shape Reply queue refreshes p then afterPatch
   mutation removed as shape Reply then afterRemove
   mutation cancelledRoutine as shape Reply then afterCancelRoutine
@@ -41,13 +45,31 @@ component BotProfile
   action reload
     refresh p
   action openPosting
-    webUrl = p.webUrl
-    openURL(p.appUrl, "opener")
+    webUrl = pShown.webUrl
+    openURL(pShown.appUrl, "opener")
   action opened(result: string)
     if result == "failed"
       openURL(webUrl)
+  state early = ""
+  state earlyOn = false
+  state earlyId = ""
+  task carryEarly when early != "" and (early == "routine" ? current(routines) and routines.loaded : current(p) and p.loaded) key=early
+    after(1, carry)
+  action carry
+    let what = early
+    early = ""
+    if what == "notify"
+      setNotify(earlyOn)
+    else if what == "delete"
+      confirmDelete()
+    else
+      cancelRoutine(earlyId)
   action setNotify(on: bool)
-    send patched = patchBot(p.id, p.revision, on ? "false" : "true", "")
+    if current(p) and p.loaded
+      send patched = patchBot(p.id, p.revision, on ? "false" : "true", "")
+    else
+      early = "notify"
+      earlyOn = on
   action afterPatch
     match patched
       case some(r)
@@ -57,7 +79,10 @@ component BotProfile
       case none
         toast = toast
   action cancelRoutine(routineId: string)
-    if not pending(cancelledRoutine)
+    if not (current(routines) and routines.loaded)
+      early = "routine"
+      earlyId = routineId
+    else if not pending(cancelledRoutine)
       send cancelledRoutine = deleteRoutine(routineId)
   action afterCancelRoutine
     match cancelledRoutine
@@ -75,7 +100,9 @@ component BotProfile
   action askDelete
     showModal(`profile-delete-${id}`)
   action confirmDelete
-    if not pending(removed)
+    if not (current(p) and p.loaded)
+      early = "delete"
+    else if not pending(removed)
       send removed = deleteBot(p.id)
   action afterRemove
     match removed
@@ -91,13 +118,13 @@ component BotProfile
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1"
       column id="opener" change=opened display="none"
       scroll flex=1 min-height=0 testId="profile-scroll"
-        if p.failed
+        if pShown.failed
           column align-items="center" gap=8 padding="24px 36px" role="alert" testId="profile-error-state"
             text keepWords(t("bot.infoLoadFailed")) overflow-wrap="anywhere" class=h3 text-align="center"
             text keepWords(t("bot.networkError")) color="push.t3" class=b2 text-align="center"
             button press=reload testId="profile-retry" margin-top=12 min-height=40 padding="0 14px" border-radius=20 background-color="push.fill" display="flex" align-items="center" justify-content="center"
               text t("common.retry") font-size="0.875rem" line-height="1.375rem" font-weight=600 color="push.t1"
-        else if not p.loaded
+        else if not pShown.loaded
           column role="progressbar" aria-label=t("bot.profile.loading") testId="profile-loading"
             column align-items="center" gap=4 padding="4px 28px 20px"
               column margin-bottom=10
@@ -112,34 +139,34 @@ component BotProfile
         else
           column align-items="center" gap=4 padding="4px 28px 20px"
             column margin-bottom=6
-              Mascot(size=104, state="idle", body=p.body, foldDark=p.foldDark, foldLight=p.foldLight, unread=false, move=false, delay=0, eyes="auto")
-            text p.name font-size="1.375rem" line-height="1.875rem" font-weight=800 letter-spacing=-0.44 text-align="center" max-width="20.625rem" line-clamp=2 testId="profile-name"
-            if p.sub != ""
-              text p.sub color="push.t3" font-size="0.8125rem" line-height="1.125rem" letter-spacing=-0.32 text-align="center" white-space="nowrap" text-overflow="ellipsis" max-width="100%" testId="profile-sub"
-          for g, i in p.groups key=g.key
+              Mascot(size=104, state="idle", body=pShown.body, foldDark=pShown.foldDark, foldLight=pShown.foldLight, unread=false, move=false, delay=0, eyes="auto")
+            text pShown.name font-size="1.375rem" line-height="1.875rem" font-weight=800 letter-spacing=-0.44 text-align="center" max-width="20.625rem" line-clamp=2 testId="profile-name"
+            if pShown.sub != ""
+              text pShown.sub color="push.t3" font-size="0.8125rem" line-height="1.125rem" letter-spacing=-0.32 text-align="center" white-space="nowrap" text-overflow="ellipsis" max-width="100%" testId="profile-sub"
+          for g, i in pShown.groups key=g.key
             column margin=(i > 0 ? "12px 20px 0" : "0 20px") background-color="push.bg2" border-radius=20 padding="0 16px"
               for r, j in g.rows key=r.id
                 if r.id == "notify"
                   row flex-wrap="wrap" min-height=56 box-sizing="border-box" align-items="center" gap=12 padding="8px 0" border-top-width=(j > 0 ? 1 : 0) border-top-style="solid" border-top-color="push.line"
                     text keepWords(r.label) overflow-wrap="anywhere" class=b1 line-height="1.375rem" flex-grow=1 flex-shrink=1 flex-basis="auto" min-width=0 testId=`row-${r.id}-label`
-                    input type="checkbox" switch checked=(not p.muted) change=setNotify aria-label=r.label accent-color="push.ac" testId="notify-switch"
+                    input type="checkbox" switch checked=(not pShown.muted) change=setNotify aria-label=r.label accent-color="push.ac" testId="notify-switch"
                 else if r.id == "color"
-                  button appearance="none" color="push.t1" text-align="left" display="flex" flex-direction="row" flex-wrap="wrap" min-height=56 box-sizing="border-box" align-items="center" gap=12 padding="8px 0" border-top-width=(j > 0 ? 1 : 0) border-top-style="solid" border-top-color="push.line" press=open(path("botColor", p.id)) testId="row-color" aria-label=t("bot.profile.colorAria")
+                  button appearance="none" color="push.t1" text-align="left" display="flex" flex-direction="row" flex-wrap="wrap" min-height=56 box-sizing="border-box" align-items="center" gap=12 padding="8px 0" border-top-width=(j > 0 ? 1 : 0) border-top-style="solid" border-top-color="push.line" press=open(path("botColor", pShown.id)) testId="row-color" aria-label=t("bot.profile.colorAria")
                     text keepWords(r.label) overflow-wrap="anywhere" class=b1 line-height="1.375rem" flex-grow=1 flex-shrink=1 flex-basis="auto" min-width=0 testId=`row-${r.id}-label`
                     row align-items="center" gap=2
-                      column width=22 height=22 border-radius=11 margin-right=4 background-color=p.body
+                      column width=22 height=22 border-radius=11 margin-right=4 background-color=pShown.body
                       Chevron(size=16, color="push.t3")
                 else if r.id == "delete"
                   button appearance="none" color="push.t1" text-align="left" display="flex" flex-direction="row" min-height=56 box-sizing="border-box" align-items="center" gap=12 padding="8px 0" border-top-width=(j > 0 ? 1 : 0) border-top-style="solid" border-top-color="push.line" press=askDelete testId="row-delete"
                     text keepWords(r.label) overflow-wrap="anywhere" class=b1 line-height="1.375rem" color="push.red" flex=1
                 else if r.id == "allowed"
-                  button appearance="none" color="push.t1" text-align="left" display="flex" flex-direction="row" flex-wrap="wrap" min-height=56 box-sizing="border-box" align-items="center" gap=12 padding="8px 0" border-top-width=(j > 0 ? 1 : 0) border-top-style="solid" border-top-color="push.line" press=open(path("botAllowed", p.id)) testId="row-allowed"
+                  button appearance="none" color="push.t1" text-align="left" display="flex" flex-direction="row" flex-wrap="wrap" min-height=56 box-sizing="border-box" align-items="center" gap=12 padding="8px 0" border-top-width=(j > 0 ? 1 : 0) border-top-style="solid" border-top-color="push.line" press=open(path("botAllowed", pShown.id)) testId="row-allowed"
                     text keepWords(r.label) overflow-wrap="anywhere" class=b1 line-height="1.375rem" flex-grow=1 flex-shrink=1 flex-basis="auto" min-width=0 testId=`row-${r.id}-label`
                     row align-items="center" gap=2
                       text r.value font-size="1.125rem" line-height="1.5rem" color="push.t3" testId=`row-${r.id}-value`
                       Chevron(size=16, color="push.t3")
                 else if r.id == "materials"
-                  button appearance="none" color="push.t1" text-align="left" display="flex" flex-direction="row" flex-wrap="wrap" min-height=56 box-sizing="border-box" align-items="center" gap=12 padding="8px 0" border-top-width=(j > 0 ? 1 : 0) border-top-style="solid" border-top-color="push.line" press=open(path("chatMaterials", p.id)) testId="row-materials"
+                  button appearance="none" color="push.t1" text-align="left" display="flex" flex-direction="row" flex-wrap="wrap" min-height=56 box-sizing="border-box" align-items="center" gap=12 padding="8px 0" border-top-width=(j > 0 ? 1 : 0) border-top-style="solid" border-top-color="push.line" press=open(path("chatMaterials", pShown.id)) testId="row-materials"
                     text keepWords(r.label) overflow-wrap="anywhere" class=b1 line-height="1.375rem" flex-grow=1 flex-shrink=1 flex-basis="auto" min-width=0 testId=`row-${r.id}-label`
                     row align-items="center" gap=2
                       text r.value font-size="1.125rem" line-height="1.5rem" color="push.t3" testId=`row-${r.id}-value`
@@ -150,7 +177,7 @@ component BotProfile
                     row align-items="center" gap=2
                       text r.value font-size="1.125rem" line-height="1.5rem" color="push.t3" testId=`row-${r.id}-value`
                       Chevron(size=16, color="push.t3")
-                else if (r.id == "posting" or r.id == "fit") and p.hasPosting
+                else if (r.id == "posting" or r.id == "fit") and pShown.hasPosting
                   button appearance="none" color="push.t1" text-align="left" display="flex" flex-direction="row" flex-wrap="wrap" min-height=56 box-sizing="border-box" align-items="center" gap=12 padding="8px 0" border-top-width=(j > 0 ? 1 : 0) border-top-style="solid" border-top-color="push.line" press=openPosting testId=`row-${r.id}`
                     text keepWords(r.label) overflow-wrap="anywhere" class=b1 line-height="1.375rem" flex-grow=1 flex-shrink=1 flex-basis="auto" min-width=0 testId=`row-${r.id}-label`
                     row align-items="center" gap=2
@@ -162,10 +189,10 @@ component BotProfile
                     row align-items="center" gap=2
                       text r.value font-size="1.125rem" line-height="1.5rem" color="push.t3" testId=`row-${r.id}-value`
                       Chevron(size=16, color="push.t3")
-          if routines.items.length > 0
+          if routinesShown.items.length > 0
             column margin="12px 20px 0" background-color="push.bg2" border-radius=20 padding="0 16px"
               text t("bot.profile.routine.scheduled") class=c1 color="push.t3" padding="14px 0 6px"
-              for r, i in routines.items key=r.id
+              for r, i in routinesShown.items key=r.id
                 row min-height=56 box-sizing="border-box" align-items="center" gap=12 padding="8px 0" border-top-width=(i > 0 ? 1 : 0) border-top-style="solid" border-top-color="push.line"
                   text routineLabel(r.kind, r.intervalMinutes) class=b1 line-height="1.375rem" flex=1 testId=`routine-label-${r.id}`
                   if r.enabled
@@ -174,7 +201,7 @@ component BotProfile
                   else
                     text t("bot.profile.off") color="push.t2" class=b2 text-align="right" testId=`routine-off-${r.id}`
           column height=24
-      dialog id=`profile-delete-${id}` role="alertdialog" aria-label=t("bot.profile.deleteTitle", name=p.name)
+      dialog id=`profile-delete-${id}` role="alertdialog" aria-label=t("bot.profile.deleteTitle", name=pShown.name)
         text t("bot.profile.deleteBody")
         button press=confirmDelete destructive=true commandfor=`profile-delete-${id}` command="close" testId="profile-delete-confirm"
           text t("bot.delete")

@@ -5,6 +5,7 @@ pub mod drafts;
 pub mod flow;
 pub mod intents;
 pub mod keeping;
+pub mod kept_views;
 #[cfg(test)]
 pub mod kit;
 pub mod library;
@@ -24,6 +25,7 @@ pub mod sent;
 pub mod seq;
 #[cfg(test)]
 mod server_paths;
+pub mod shape;
 pub mod steps;
 #[cfg(test)]
 mod stream_tests;
@@ -183,6 +185,11 @@ impl App {
     pub fn library(&mut self) -> &mut Library {
         self.library.sync(self.auth.sessions.sign_in());
         &mut self.library
+    }
+
+    pub fn views(&mut self) -> &mut kept_views::Views {
+        self.library.views.sync(self.auth.sessions.sign_in());
+        &mut self.library.views
     }
 
     pub fn time_zone(&self, store: &Store) -> Zone {

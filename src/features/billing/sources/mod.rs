@@ -203,6 +203,8 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
                 }),
             ))
         }
+        "meBillingRead" => flow(Steps::new(vec![get_billing()], |app, _, _, mut got| billing_value(app, got.remove(0)))),
+        "mePlansRead" => flow(Steps::new(vec![get_billing()], |app, _, _, mut got| plans_value(&app.language, got.remove(0)))),
         "meFakeBuy" => flow(FakeBuy {
             item: text(args, 0),
             asked: false,

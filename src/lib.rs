@@ -8,7 +8,9 @@ mod shapes {
     include!(concat!(env!("OUT_DIR"), "/shapes.rs"));
 }
 
+use crate::app::kept_views::{self, VIEWS_TOPIC};
 use crate::app::runtime::{survives, untargeted, Runtime};
+use crate::app::shape::shape;
 use crate::app::{App, GATE_TOPIC, UPDATE_TOPIC};
 use crate::shared::infra::http::{base_url, API_ORIGIN};
 use crate::shared::infra::{constants::EAS_PROJECT_ID, expo::Expo};
@@ -16,6 +18,8 @@ use crate::shared::utils::constants::SITE_ACTIONS_ENABLED;
 use exact_runner::{Answer, Changed, DataError, DataSource, Dispatch, InFlight, Outcome, Overlaid, Store, Target, Value, Write};
 
 pub const RUST_SOURCES: &[&str] = form_draft_names![
+    "keepViews", "viewsChanged", "meHomeKept", "meSettingsKept", "meProfileKept", "meProfilesKept", "meMemoriesKept", "meMemoryTopicsKept",
+    "meAiTransferKept", "meBillingKept", "mePlansKept", "meUsageKept", "codeLimitsKept", "botProfileKept", "botRoutinesKept",
     "termsDocument",
     "siteActions",
     "crashReport",
@@ -311,25 +315,19 @@ impl Default for PushBot {
     }
 }
 
-fn shape(language: &str, source: &str, reply: app::flow::Reply) -> Result<Value, DataError> {
-    if features::github::SOURCES.contains(&source) {
-        features::github::shape(reply)
-    } else if features::bots::SOURCES.contains(&source) {
-        features::bots::shape(reply)
-    } else if features::my::SOURCES.contains(&source) {
-        features::my::shape(reply)
-    } else if features::billing::SOURCES.contains(&source) {
-        features::billing::shape(reply)
-    } else if features::code::SOURCES.contains(&source) {
-        features::code::shape(reply)
-    } else if features::vault::SOURCES.contains(&source) {
-        features::vault::shape(language, reply)
-    } else if features::chat::SOURCES.contains(&source) {
-        features::chat::shape(reply)
-    } else if app::library::owns(source) {
-        app::library::shape(reply)
-    } else {
-        features::auth::shape(reply)
+impl PushBot {
+    fn revisions(&self) -> [u64; 3] {
+        let app = &self.0.app;
+        [app.update.revision, app.gate.revision, app.library.views.revision]
+    }
+
+    fn announce(&self, before: [u64; 3]) {
+        let topics = [UPDATE_TOPIC, GATE_TOPIC, VIEWS_TOPIC];
+        for ((was, is), topic) in before.into_iter().zip(self.revisions()).zip(topics) {
+            if was != is {
+                self.1.topic(topic);
+            }
+        }
     }
 }
 
@@ -422,6 +420,7 @@ impl DataSource for PushBot {
             .or_else(|| features::code::start(app, store, source, args))
             .or_else(|| features::vault::start(app, store, source, args))
             .or_else(|| app::library::flow(source, args))
+            .or_else(|| kept_views::start(app, store, source, args))
             .or_else(|| features::chat::start(app, store, source, args))
         {
             Some(start) => {
@@ -437,16 +436,10 @@ impl DataSource for PushBot {
     }
 
     fn parse_for(&mut self, target: Target, store: &mut Store, _source: &str, _args: &[Value], outcome: Outcome) -> Result<Answer, DataError> {
-        let revision = self.0.app.update.revision;
-        let gate = self.0.app.gate.revision;
+        let before = self.revisions();
         let language = crate::shared::infra::language::app_language(&self.0.app).to_string();
         let answer = self.0.parse(target, None, store, outcome, |source, reply| shape(&language, source, reply));
-        if self.0.app.update.revision != revision {
-            self.1.topic(UPDATE_TOPIC);
-        }
-        if self.0.app.gate.revision != gate {
-            self.1.topic(GATE_TOPIC);
-        }
+        self.announce(before);
         answer?.ok_or_else(|| DataError::Unavailable("a reply with nothing to answer".into()))
     }
 
@@ -459,16 +452,10 @@ impl DataSource for PushBot {
         _args: &[Value],
         outcome: Outcome,
     ) -> Result<Option<Answer>, DataError> {
-        let revision = self.0.app.update.revision;
-        let gate = self.0.app.gate.revision;
+        let before = self.revisions();
         let language = crate::shared::infra::language::app_language(&self.0.app).to_string();
         let answer = self.0.parse(target, fetch, store, outcome, |source, reply| shape(&language, source, reply));
-        if self.0.app.update.revision != revision {
-            self.1.topic(UPDATE_TOPIC);
-        }
-        if self.0.app.gate.revision != gate {
-            self.1.topic(GATE_TOPIC);
-        }
+        self.announce(before);
         answer
     }
 

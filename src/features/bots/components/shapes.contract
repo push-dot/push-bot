@@ -199,3 +199,6 @@ shape BotsHomeKept
   agendaData: AgendaData
   notice: NoticeData
   savedLine: string
+
+shape ViewsChanged
+  revision: number

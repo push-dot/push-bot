@@ -401,6 +401,7 @@ pub(super) fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Val
             },
             StepKind::Me,
         ))),
+        "meProfileRead" => flow(Steps::new(vec![get_profile()], |app, _, _, mut got| profile_value(app, got.remove(0)))),
         "meProfiles" => flow(ProfileList::new()),
         "meSaveProfile" => match text(args, 0).as_str() {
             "basic" => {

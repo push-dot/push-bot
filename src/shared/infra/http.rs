@@ -74,6 +74,7 @@ pub struct Exchange {
     version: String,
     language: String,
     time_zone: String,
+    sign_in: u64,
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -214,7 +215,29 @@ impl Exchange {
             version: DEFAULT_APP_VERSION.into(),
             language: "en".into(),
             time_zone: String::new(),
+            sign_in: 0,
         }
+    }
+
+    pub fn at(mut self, sign_in: u64) -> Exchange {
+        self.sign_in = sign_in;
+        self
+    }
+
+    pub fn sign_in(&self) -> u64 {
+        self.sign_in
+    }
+
+    pub fn method(&self) -> Method {
+        self.method
+    }
+
+    pub fn path(&self) -> &str {
+        &self.path
+    }
+
+    pub fn options(&self) -> &Options {
+        &self.options
     }
 
     pub fn send(&mut self, base: &str, token: Option<&str>) -> Request {

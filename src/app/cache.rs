@@ -17,9 +17,10 @@ pub const MATERIALS: &str = "materials";
 pub const APPLICATIONS: &str = "applications";
 pub const CODE_SESSIONS: &str = "codeSessions";
 pub const HOME: &str = "home";
+pub const VIEWS: &str = "views";
 
 const MAX_AGE_MS: f64 = 7.0 * DAY_MS;
-const NAMES: [&str; 4] = [MATERIALS, APPLICATIONS, CODE_SESSIONS, HOME];
+const NAMES: [&str; 5] = [MATERIALS, APPLICATIONS, CODE_SESSIONS, HOME, VIEWS];
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Entry {
@@ -148,7 +149,7 @@ impl CacheRead {
         read_last_user()
     }
 
-    pub fn advance(&mut self, app: &App, now: f64, got: &Got) -> Option<Need> {
+    pub fn advance(&mut self, app: &mut App, now: f64, got: &Got) -> Option<Need> {
         match self.stage {
             Stage::LastUser => {
                 self.last_user = storage_json(got)
@@ -173,6 +174,7 @@ impl CacheRead {
                 self.lists = Lists::default();
                 self.last_user.clear();
                 self.stage = Stage::Ready;
+                self.give_views(app);
                 None
             }
             Stage::Cache => {
@@ -180,9 +182,17 @@ impl CacheRead {
                     .and_then(|value| Lists::from_json(&value, &self.user, &app.version, now))
                     .unwrap_or_default();
                 self.stage = Stage::Ready;
+                self.give_views(app);
                 None
             }
             Stage::Ready => None,
+        }
+    }
+
+    fn give_views(&self, app: &mut App) {
+        if app.auth.sessions.sign_in() == self.sign_in && !self.refused_since(app, VIEWS) {
+            let entries = self.lists.0.get(VIEWS).cloned().unwrap_or_default();
+            app.views().load(entries);
         }
     }
 
@@ -206,12 +216,34 @@ impl CacheRead {
     }
 
     pub fn save(&mut self, key: &str, sub: &str, view: Value, now: f64, app: &App) -> Option<Need> {
-        let user = if app.user_id.is_empty() { self.user.clone() } else { app.user_id.clone() };
-        if user.is_empty() || self.user.is_empty() || app.auth.sessions.sign_in() != self.sign_in || mask(sub, now).found() {
+        if mask(sub, now).found() || !self.open(key, app) {
             return None;
         }
-        if self.refused_since(app, key) {
+        let view = masked(view, now);
+        if !self.lists.put(key, sub, Entry { saved_at: now, view }) {
             return None;
+        }
+        self.write(app)
+    }
+
+    pub fn save_views(&mut self, app: &App) -> Option<Need> {
+        if !self.open(VIEWS, app) {
+            return None;
+        }
+        self.take_in_views(app);
+        self.write(app)
+    }
+
+    fn take_in_views(&mut self, app: &App) {
+        if let Some(views) = app.library.views.for_file(app.auth.sessions.sign_in()) {
+            self.lists.0.insert(VIEWS.into(), views.clone());
+        }
+    }
+
+    fn open(&mut self, key: &str, app: &App) -> bool {
+        let user = if app.user_id.is_empty() { self.user.clone() } else { app.user_id.clone() };
+        if user.is_empty() || self.user.is_empty() || app.auth.sessions.sign_in() != self.sign_in || self.refused_since(app, key) {
+            return false;
         }
         let refusals = &app.library.refusals;
         for (name, at) in &refusals.lists {
@@ -226,17 +258,19 @@ impl CacheRead {
             self.writes.push_back(clear());
         }
         self.user = user;
-        if !self.lists.put(
-            key,
-            sub,
-            Entry {
-                saved_at: now,
-                view: masked(view, now),
-            },
-        ) {
-            return None;
+        true
+    }
+
+    /// A file that has kept views gets the newest ones from every writer, so a removed one cannot come back.
+    fn file(&mut self, app: &App) -> Value {
+        if self.lists.0.contains_key(VIEWS) {
+            self.take_in_views(app);
         }
-        let value = self.lists.to_json(&self.user, &app.version);
+        self.lists.to_json(&self.user, &app.version)
+    }
+
+    fn write(&mut self, app: &App) -> Option<Need> {
+        let value = self.file(app);
         self.writes.push_back(make_dir());
         self.writes.push_back(write_user(&self.user, &value));
         if self.last_user != self.user {
@@ -267,7 +301,8 @@ impl CacheRead {
             }
             ErrorKind::Forbidden => {
                 self.lists.0.remove(key)?;
-                Some(write_user(&self.user, &self.lists.to_json(&self.user, &app.version)))
+                let value = self.file(app);
+                Some(write_user(&self.user, &value))
             }
             _ => None,
         }
@@ -317,7 +352,7 @@ fn write_last_user(user: &str) -> Need {
     )
 }
 
-fn masked(value: Value, now: f64) -> Value {
+pub(crate) fn masked(value: Value, now: f64) -> Value {
     match value {
         Value::String(text) => Value::String(mask(&text, now).text),
         Value::Array(items) => items.into_iter().map(|item| masked(item, now)).collect(),

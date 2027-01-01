@@ -111,6 +111,7 @@ component MyCheckout
     itemId: string
     plan: string
     open: bool
+    fresh: bool
     disabled: bool
     priceCase: string
     label: string
@@ -123,6 +124,7 @@ component MyCheckout
   state alertTitle = ""
   state alertClose = t("common.close")
   state tries = 0
+  state early = false
   state waiting = false
   state waitSeq = 0
   resource store = purchasesStatus() as shape PurchasesStatus else empty() transient
@@ -175,8 +177,15 @@ component MyCheckout
       waiting = false
       if priceCase == "fallback"
         preparing()
+  task carryEarly when early and fresh
+    after(1, carry)
+  action carry
+    early = false
+    press()
   action press
-    if not busy and not disabled and not priceBlocked
+    if not fresh
+      early = true
+    else if not busy and not disabled and not priceBlocked
       if itemId == "" or web or priceCase == "store"
         proceed()
       else if priceCase == "fallback"
@@ -268,9 +277,14 @@ component MyUsage
   resource time = exactTime() as shape UsageTime
   resource items = getDetails(itemIds=["push.bot.credits.topup"]) as shape ItemDetails[] else empty() transient
   resource billing = meBilling() as shape MyBilling else empty() transient
+  resource keptBilling = meBillingKept() as shape MyBilling else empty() transient
+  derive billingView = billing.loaded or not keptBilling.loaded ? billing : keptBilling
   resource store = purchasesStatus() as shape PurchasesStatus else empty() transient
   resource usage = meUsage(period, time.timeZone) as shape MyUsageSummary else empty() transient
   resource limits = codeLimits(time.epochAtZero, termsAgreed, false) as shape CodeLimits else empty() transient
+  resource keptUsage = meUsageKept(period, time.timeZone) as shape MyUsageSummary else empty() transient
+  resource keptLimits = codeLimitsKept(time.epochAtZero, termsAgreed, false) as shape CodeLimits else empty() transient
+  derive limitsKept = keptLimits.limits.length > 0 or keptLimits.ownLimits.length > 0
   resource page = exactPage() as shape UsagePage else empty()
   state heldBilling: option<MyBilling> = none
   state heldUsage: option<MyUsageSummary> = none
@@ -280,11 +294,12 @@ component MyUsage
   state left = false
   derive front = active and page.visibilityState != "hidden"
   derive held = match heldBilling { case some(v) => v.loaded, case none => false }
-  derive shown = match heldBilling { case some(v) => v, case none => billing }
-  derive shownLimits = match heldLimits { case some(v) => v, case none => limits }
+  derive shown = match heldBilling { case some(v) => v, case none => billingView }
+  derive shownLimits = match heldLimits { case some(v) => v, case none => (current(limits) and not failed(limits) or not limitsKept ? limits : keptLimits) }
   derive listsHeld = held and period == heldPeriod
-  derive lists = match heldUsage { case some(v) => (listsHeld ? v : usage), case none => usage }
-  derive listsReady = listsHeld or (current(usage) and not failed(usage))
+  derive freshUsage = current(usage) and not failed(usage) or keptUsage.buckets.length == 0 ? usage : keptUsage
+  derive lists = match heldUsage { case some(v) => (listsHeld ? v : freshUsage), case none => freshUsage }
+  derive listsReady = listsHeld or (current(usage) and not failed(usage)) or keptUsage.buckets.length > 0
   derive anyFailed = failed(billing) or failed(usage) or failed(limits)
   derive settled = current(billing) and current(usage) and current(limits) and not pending(billing) and not pending(usage) and not pending(limits) and not anyFailed
   task leaving when not front and not left
@@ -300,9 +315,9 @@ component MyUsage
   derive currentItems = current(items)
   derive failedItems = failed(items)
   derive topupCase = priceCase(items, "push.bot.credits.topup", currentItems, failedItems, hasAnswer, web)
-  derive pricesFailed = not web and (failedItems or (topupCase == "fallback" and billing.credits.priceUnavailable))
+  derive pricesFailed = not web and (failedItems or (topupCase == "fallback" and billingView.credits.priceUnavailable))
   derive noticeTitle = notice == "credits" ? t("billing.info.credits") : notice == "termsOfService" ? t("billing.terms") : notice == "paidTerms" ? t("my.paidTerms") : notice == "privacyPolicy" ? t("my.privacy") : ""
-  derive noticeLines = notice == "credits" ? billing.credits.terms.concat([t("billing.refundNotice")]) : []
+  derive noticeLines = notice == "credits" ? billingView.credits.terms.concat([t("billing.refundNotice")]) : []
   derive noticeDoc = notice == "termsOfService" or notice == "paidTerms" or notice == "privacyPolicy" ? notice : ""
   task answered when currentItems key=currentItems
     change(markPriceAnswer)
@@ -395,14 +410,14 @@ component MyUsage
           column align-items="center" gap=8 padding="60px 24px" display="flex" flex-direction="column" testId="usage-empty"
             text keepWords(t("billing.usage.empty")) class=b1 color="push.t2" text-align="center" overflow-wrap="anywhere"
             text keepWords(t("billing.usage.emptyBody")) class=b2 color="push.t3" text-align="center" overflow-wrap="anywhere"
-        if codeOn and (held or not failed(limits)) and shownLimits.limits.length > 0
+        if codeOn and (held or not failed(limits) or limitsKept) and shownLimits.limits.length > 0
           column margin="16px 20px 0 20px" padding="18px 16px" gap=12 background-color="push.bg2" class=radiusCard display="flex" flex-direction="column" testId="usage-limits"
             for row, i in shownLimits.limits key=row.limit
               column gap=6 display="flex" flex-direction="column"
                 text keepWords(limitLine(row)) class=c1 color="push.t2" testId=`usage-limit-${i}` overflow-wrap="anywhere"
                 column height=6 border-radius=3 background-color="push.fill2" overflow="hidden" role="progressbar" aria-valuenow=row.percent aria-valuemin=0 aria-valuemax=100 aria-label=row.label testId=`usage-limit-track-${i}`
                   column height=6 border-radius=3 background-color="push.ac" width=`${row.percent}%`
-        if codeOn and (held or not failed(limits)) and shownLimits.ownLimits.length > 0
+        if codeOn and (held or not failed(limits) or limitsKept) and shownLimits.ownLimits.length > 0
           column margin="16px 20px 0 20px" padding="18px 16px" gap=12 background-color="push.bg2" class=radiusCard display="flex" flex-direction="column" testId="usage-own-key"
             text keepWords(t("codeKeys.usage.title")) role="heading" aria-level=2 class=b1 font-weight=700 color="push.t1" overflow-wrap="anywhere" testId="usage-own-key-title"
             for row, i in shownLimits.ownLimits key=row.limit
@@ -458,16 +473,16 @@ component MyUsage
           MyNote(text=shown.refill, testId="usage-refill")
         if shown.topupText != ""
           MyNote(text=shown.topupText, testId="usage-topup")
-        if billing.credits.buyable
+        if billingView.credits.buyable
           text keepWords(t("billing.renewLine.credits")) class=c1 color="push.t2" font-size="min(0.8125rem, 22px)" line-height="min(1.125rem, 30px)" text-align="center" padding="12px 20px 0 20px" testId="usage-credits-line" overflow-wrap="anywhere"
         column padding="16px 20px 0 20px" display="flex" flex-direction="column"
-          MyCheckout(scope=scope, itemId="push.bot.credits.topup", plan=billing.plan, open=billing.open, disabled=(not billing.credits.buyable), priceCase=topupCase, label=t("billing.buyCredits"), testId="usage-credits", done=reloadAll, notify=notify, retryProducts=retryMissing)
+          MyCheckout(scope=scope, itemId="push.bot.credits.topup", plan=billingView.plan, open=billingView.open, fresh=current(billing) and billing.loaded, disabled=(not billingView.credits.buyable), priceCase=topupCase, label=t("billing.buyCredits"), testId="usage-credits", done=reloadAll, notify=notify, retryProducts=retryMissing)
             column min-height=52 padding="8px 16px" gap=2 align-items="center" justify-content="center" background-color="push.fill" class=radiusCard display="flex" flex-direction="column" box-sizing="border-box"
               text keepWords(t("billing.buyCredits")) class=button color="push.t1" overflow-wrap="anywhere"
               if topupCase != "failed"
-                text keepWords(priceText(billing.credits.priceText, items, "push.bot.credits.topup", topupCase) != "" ? `${creditsTitle(items, "push.bot.credits.topup", topupCase)} · ${priceText(billing.credits.priceText, items, "push.bot.credits.topup", topupCase)}${vatNote(billing.credits.priceText, items, "push.bot.credits.topup", topupCase)}` : creditsTitle(items, "push.bot.credits.topup", topupCase)) class=c1 color="push.t2" testId="usage-credits-price" overflow-wrap="anywhere"
-              if wonBelow(billing.credits.priceText, items, "push.bot.credits.topup", topupCase) != ""
-                text keepWords(wonBelow(billing.credits.priceText, items, "push.bot.credits.topup", topupCase)) class=c2 color="push.t2" testId="usage-credits-won" overflow-wrap="anywhere"
+                text keepWords(priceText(billingView.credits.priceText, items, "push.bot.credits.topup", topupCase) != "" ? `${creditsTitle(items, "push.bot.credits.topup", topupCase)} · ${priceText(billingView.credits.priceText, items, "push.bot.credits.topup", topupCase)}${vatNote(billingView.credits.priceText, items, "push.bot.credits.topup", topupCase)}` : creditsTitle(items, "push.bot.credits.topup", topupCase)) class=c1 color="push.t2" testId="usage-credits-price" overflow-wrap="anywhere"
+              if wonBelow(billingView.credits.priceText, items, "push.bot.credits.topup", topupCase) != ""
+                text keepWords(wonBelow(billingView.credits.priceText, items, "push.bot.credits.topup", topupCase)) class=c2 color="push.t2" testId="usage-credits-won" overflow-wrap="anywhere"
         if pricesFailed
           column align-items="center" gap=8 padding="12px 20px 0 20px" display="flex" flex-direction="column"
             text keepWords(t("billing.priceFailed")) color="push.t2" class=c1 testId="usage-credits-failed" overflow-wrap="anywhere"

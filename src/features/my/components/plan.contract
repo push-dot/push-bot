@@ -60,6 +60,7 @@ component PlanBuyFooter
     itemId: string
     plan: string
     open: bool
+    fresh: bool
     priceCase: string
     reload: action
     notify: action
@@ -74,7 +75,7 @@ component PlanBuyFooter
       else if showUpgrade
         column padding=(large ? "14px 0px 6px 0px" : "14px 16px 6px 16px") display="flex" flex-direction="column"
           text keepWords(t("billing.renewLine.subscription")) class=c1 color="push.t2" font-size="min(0.8125rem, 22px)" line-height="min(1.125rem, 30px)" text-align="center" padding="0 0 8px 0" testId="plan-renew-line" overflow-wrap="anywhere"
-          MyCheckout(scope=scope, itemId=itemId, plan=plan, open=open, disabled=(not chosenBuyable), priceCase=priceCase, label=startLabel, testId="plan-upgrade", done=reload, notify=notify, retryProducts=retryMissing)
+          MyCheckout(scope=scope, itemId=itemId, plan=plan, open=open, fresh=fresh, disabled=(not chosenBuyable), priceCase=priceCase, label=startLabel, testId="plan-upgrade", done=reload, notify=notify, retryProducts=retryMissing)
             row min-height=52 padding=(large ? "8px 8px" : "8px 16px") box-sizing="border-box" align-items="center" justify-content="center" background-color="push.ac" class=radiusCard display="flex" opacity=(chosenBuyable ? 1 : 0.4)
               text keepWords(startLabel) class=button color="push.onFill" flex=1 min-width=0 text-align="center" testId="plan-upgrade-label" overflow-wrap="break-word"
 
@@ -106,6 +107,8 @@ component MyPlan
     close(`plan-notice-${scope}`)
   resource items = getDetails(itemIds=["push.bot.ultra.monthly", "push.bot.pro.monthly", "push.bot.credits.topup"]) as shape ItemDetails[] else empty() transient
   resource plans = mePlans() as shape MyPlans else empty() transient
+  resource keptPlans = mePlansKept() as shape MyPlans else empty() transient
+  derive plansShown = plans.loaded or not keptPlans.loaded ? plans : keptPlans
   resource store = purchasesStatus() as shape PurchasesStatus else empty() transient
   state hasAnswer = false
   derive web = store.store == "none"
@@ -114,10 +117,10 @@ component MyPlan
   derive ultraCase = priceCase(items, "push.bot.ultra.monthly", currentItems, failedItems, hasAnswer, web)
   derive proCase = priceCase(items, "push.bot.pro.monthly", currentItems, failedItems, hasAnswer, web)
   derive topupCase = priceCase(items, "push.bot.credits.topup", currentItems, failedItems, hasAnswer, web)
-  derive pricesFailed = not web and (failedItems or (ultraCase == "fallback" and cardAt(plans, 0).priceUnavailable) or (proCase == "fallback" and cardAt(plans, 1).priceUnavailable) or (topupCase == "fallback" and plans.credits.priceUnavailable))
-  derive anyBuyable = cardAt(plans, 0).buyable or cardAt(plans, 1).buyable or cardAt(plans, 2).buyable
+  derive pricesFailed = not web and (failedItems or (ultraCase == "fallback" and cardAt(plansShown, 0).priceUnavailable) or (proCase == "fallback" and cardAt(plansShown, 1).priceUnavailable) or (topupCase == "fallback" and plansShown.credits.priceUnavailable))
+  derive anyBuyable = cardAt(plansShown, 0).buyable or cardAt(plansShown, 1).buyable or cardAt(plansShown, 2).buyable
   derive noticeTitle = notice == "subscription" ? t("billing.info.subscription") : notice == "credits" ? t("billing.info.credits") : notice == "termsOfService" ? t("billing.terms") : notice == "paidTerms" ? t("my.paidTerms") : notice == "privacyPolicy" ? t("my.privacy") : ""
-  derive noticeLines = notice == "subscription" ? plans.subscriptionTerms : notice == "credits" ? plans.credits.terms.concat([t("billing.refundNotice")]) : []
+  derive noticeLines = notice == "subscription" ? plansShown.subscriptionTerms : notice == "credits" ? plansShown.credits.terms.concat([t("billing.refundNotice")]) : []
   derive noticeDoc = notice == "termsOfService" or notice == "paidTerms" or notice == "privacyPolicy" ? notice : ""
   task answered when currentItems key=currentItems
     change(markPriceAnswer)
@@ -135,13 +138,13 @@ component MyPlan
   action retryMissing
     hasAnswer = true
     refresh items
-  derive chosenPro = picked == "PRO" or (picked == "" and not cardAt(plans, 0).buyable and not cardAt(plans, 0).current and cardAt(plans, 1).buyable)
-  derive chosen = cardAt(plans, chosenPro ? 1 : 0)
+  derive chosenPro = picked == "PRO" or (picked == "" and not cardAt(plansShown, 0).buyable and not cardAt(plansShown, 0).current and cardAt(plansShown, 1).buyable)
+  derive chosen = cardAt(plansShown, chosenPro ? 1 : 0)
   derive chosenCase = chosenPro ? proCase : ultraCase
   derive chosenPrice = priceText(chosen.priceText, items, chosen.itemId, chosenCase)
   derive startLabel = chosen.current ? (chosen.key == "ULTRA" ? t("billing.ultraActive") : chosen.badge) : startText(chosenPrice, chosen.key, priceKnown(chosen.priceText, chosenCase), chosenCase == "store" and chargedAbroad(items, chosen.itemId))
-  derive ultraActive = plans.footer == "ultraActive" and not anyBuyable
-  derive showUpgrade = plans.footer == "upgrade" or cardAt(plans, 0).buyable or cardAt(plans, 1).buyable
+  derive ultraActive = plansShown.footer == "ultraActive" and not anyBuyable
+  derive showUpgrade = plansShown.footer == "upgrade" or cardAt(plansShown, 0).buyable or cardAt(plansShown, 1).buyable
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1"
       TextSizeProbe(fit=measure)
@@ -149,45 +152,45 @@ component MyPlan
         Toast(message=toast, dismiss=hideToast, seq=0)
       scroll background-color="push.bg" flex=1 min-height=0 class=headerEdge
         column padding="0 0 24px 0" display="flex" flex-direction="column" testId="plan-page"
-          if not plans.loaded and failed(plans)
+          if not plansShown.loaded and failed(plans)
             column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
               text keepWords(t("common.loadFailed")) color="push.t2" class=b1 testId="plan-failed" overflow-wrap="anywhere"
               button press=reload testId="plan-retry"
                 text keepWords(t("common.retry")) overflow-wrap="anywhere"
-          else if not plans.loaded and not current(plans)
+          else if not plansShown.loaded and not current(plans)
             column align-items="center" padding="40px 24px" display="flex" flex-direction="column" testId="plan-loading"
               progress aria-label=t("billing.plan.loading")
-          else if plans.plan != ""
-            text keepWords(plans.header) class=h2 font-size="min(1.25rem, 40px)" line-height="min(1.75rem, 56px)" align-self="center" text-align="center" white-space="pre-line" padding="10px 24px 16px 24px" testId="plan-header" overflow-wrap="anywhere"
+          else if plansShown.plan != ""
+            text keepWords(plansShown.header) class=h2 font-size="min(1.25rem, 40px)" line-height="min(1.75rem, 56px)" align-self="center" text-align="center" white-space="pre-line" padding="10px 24px 16px 24px" testId="plan-header" overflow-wrap="anywhere"
             column padding="0 20px" gap=8 display="flex" flex-direction="column"
-              MyPlanCardView(codeOn=codeOn, p=cardAt(plans, 0), price=priceText(cardAt(plans, 0).priceText, items, cardAt(plans, 0).itemId, ultraCase), below=wonBelow(cardAt(plans, 0).priceText, items, cardAt(plans, 0).itemId, ultraCase), real=priceKnown(cardAt(plans, 0).priceText, ultraCase), vat=(vatNote(cardAt(plans, 0).priceText, items, cardAt(plans, 0).itemId, ultraCase) != ""), picked=(not chosenPro), pick=pickUltra)
-              MyPlanCardView(codeOn=codeOn, p=cardAt(plans, 1), price=priceText(cardAt(plans, 1).priceText, items, cardAt(plans, 1).itemId, proCase), below=wonBelow(cardAt(plans, 1).priceText, items, cardAt(plans, 1).itemId, proCase), real=priceKnown(cardAt(plans, 1).priceText, proCase), vat=(vatNote(cardAt(plans, 1).priceText, items, cardAt(plans, 1).itemId, proCase) != ""), picked=chosenPro, pick=pickPro)
-              row display="flex" flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-height=52 padding="8px 4px" box-sizing="border-box" testId=`plan-card-${cardAt(plans, 2).key}`
-                text keepWords(cardAt(plans, 2).priceText) role="heading" aria-level=2 class=b2 font-weight=700 color="push.t1" testId="plan-price-FREE" overflow-wrap="anywhere"
-                text keepWords(cardAt(plans, 2).current ? `${cardAt(plans, 2).badge} · ${cardAt(plans, 2).features.join(" · ")}` : cardAt(plans, 2).features.join(" · ")) class=c1 color="push.t2" min-width=0 testId="plan-free-line" overflow-wrap="anywhere"
+              MyPlanCardView(codeOn=codeOn, p=cardAt(plansShown, 0), price=priceText(cardAt(plansShown, 0).priceText, items, cardAt(plansShown, 0).itemId, ultraCase), below=wonBelow(cardAt(plansShown, 0).priceText, items, cardAt(plansShown, 0).itemId, ultraCase), real=priceKnown(cardAt(plansShown, 0).priceText, ultraCase), vat=(vatNote(cardAt(plansShown, 0).priceText, items, cardAt(plansShown, 0).itemId, ultraCase) != ""), picked=(not chosenPro), pick=pickUltra)
+              MyPlanCardView(codeOn=codeOn, p=cardAt(plansShown, 1), price=priceText(cardAt(plansShown, 1).priceText, items, cardAt(plansShown, 1).itemId, proCase), below=wonBelow(cardAt(plansShown, 1).priceText, items, cardAt(plansShown, 1).itemId, proCase), real=priceKnown(cardAt(plansShown, 1).priceText, proCase), vat=(vatNote(cardAt(plansShown, 1).priceText, items, cardAt(plansShown, 1).itemId, proCase) != ""), picked=chosenPro, pick=pickPro)
+              row display="flex" flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-height=52 padding="8px 4px" box-sizing="border-box" testId=`plan-card-${cardAt(plansShown, 2).key}`
+                text keepWords(cardAt(plansShown, 2).priceText) role="heading" aria-level=2 class=b2 font-weight=700 color="push.t1" testId="plan-price-FREE" overflow-wrap="anywhere"
+                text keepWords(cardAt(plansShown, 2).current ? `${cardAt(plansShown, 2).badge} · ${cardAt(plansShown, 2).features.join(" · ")}` : cardAt(plansShown, 2).features.join(" · ")) class=c1 color="push.t2" min-width=0 testId="plan-free-line" overflow-wrap="anywhere"
             if pricesFailed
               column align-items="center" gap=8 padding="12px 20px 0 20px" display="flex" flex-direction="column"
                 text keepWords(t("billing.priceFailed")) color="push.t2" class=c1 testId="plan-price-failed" overflow-wrap="anywhere"
                 button press=retryPrices min-height=44 padding="8px 20px" border-radius=22 background-color="push.fill" display="flex" align-items="center" justify-content="center" testId="plan-price-retry"
                   text keepWords(t("common.retry")) class=c1 font-size="0.875rem" line-height="1.5rem" font-weight=700 color="push.t1" overflow-wrap="anywhere"
-            if plans.credits.buyable
+            if plansShown.credits.buyable
               text keepWords(t("billing.renewLine.credits")) class=c1 color="push.t2" font-size="min(0.8125rem, 22px)" line-height="min(1.125rem, 30px)" text-align="center" padding="12px 20px 0 20px" testId="plan-credits-line" overflow-wrap="anywhere"
             column margin="12px 20px 0 20px" display="flex" flex-direction="column"
-              MyCheckout(scope=scope, itemId="push.bot.credits.topup", plan=plans.plan, open=plans.open, disabled=(not plans.credits.buyable), priceCase=topupCase, label=t("billing.buyCredits"), testId="plan-credits", done=reload, notify=notify, retryProducts=retryMissing)
+              MyCheckout(scope=scope, itemId="push.bot.credits.topup", plan=plansShown.plan, open=plansShown.open, fresh=current(plans) and plans.loaded, disabled=(not plansShown.credits.buyable), priceCase=topupCase, label=t("billing.buyCredits"), testId="plan-credits", done=reload, notify=notify, retryProducts=retryMissing)
                 row min-height=56 flex-wrap="wrap" row-gap=4 padding="8px 4px" box-sizing="border-box" gap=12 align-items="center" display="flex"
                   text keepWords(creditsTitle(items, "push.bot.credits.topup", topupCase)) flex=1 min-width=120 class=b2 font-weight=700 color="push.t1" testId="plan-credits-label" overflow-wrap="break-word"
                   column display="flex" flex-direction="column" align-items="flex-end" min-width=0
                     if topupCase != "failed"
-                      text keepWords(priceText(plans.credits.priceText, items, "push.bot.credits.topup", topupCase) != "" ? `${priceText(plans.credits.priceText, items, "push.bot.credits.topup", topupCase)} · ${t("billing.oneTime")}` : t("billing.oneTime")) class=c1 color="push.t2" testId="plan-credits-price" overflow-wrap="break-word"
-                    if wonBelow(plans.credits.priceText, items, "push.bot.credits.topup", topupCase) != ""
-                      text keepWords(wonBelow(plans.credits.priceText, items, "push.bot.credits.topup", topupCase)) class=c2 color="push.t2" testId="plan-credits-won" overflow-wrap="break-word"
+                      text keepWords(priceText(plansShown.credits.priceText, items, "push.bot.credits.topup", topupCase) != "" ? `${priceText(plansShown.credits.priceText, items, "push.bot.credits.topup", topupCase)} · ${t("billing.oneTime")}` : t("billing.oneTime")) class=c1 color="push.t2" testId="plan-credits-price" overflow-wrap="break-word"
+                    if wonBelow(plansShown.credits.priceText, items, "push.bot.credits.topup", topupCase) != ""
+                      text keepWords(wonBelow(plansShown.credits.priceText, items, "push.bot.credits.topup", topupCase)) class=c2 color="push.t2" testId="plan-credits-won" overflow-wrap="break-word"
                   Chevron(size=18, color="push.t3")
-            if plans.noticeTitle != ""
+            if plansShown.noticeTitle != ""
               column margin="24px 20px 0 20px" gap=4 display="flex" flex-direction="column" testId="plan-notice"
-                text keepWords(plans.noticeTitle) class=b1 font-weight=700 testId="plan-notice-title" overflow-wrap="anywhere"
-                text keepWords(plans.noticeBody) color="push.t2" class=b2 testId="plan-notice-body" overflow-wrap="anywhere"
-                if plans.manageUrl != ""
-                  link href=plans.manageUrl testId="plan-manage"
+                text keepWords(plansShown.noticeTitle) class=b1 font-weight=700 testId="plan-notice-title" overflow-wrap="anywhere"
+                text keepWords(plansShown.noticeBody) color="push.t2" class=b2 testId="plan-notice-body" overflow-wrap="anywhere"
+                if plansShown.manageUrl != ""
+                  link href=plansShown.manageUrl testId="plan-manage"
                     text keepWords(t("billing.manageSubscription")) color="push.acText" class=b2 font-weight=700 overflow-wrap="anywhere"
             row flex-wrap="wrap" column-gap=16 row-gap=0 padding="12px 24px 0 24px" display="flex"
               button press=openNotice("subscription") appearance="none" min-height=44 padding=0 background-color="transparent" display="flex" align-items="center" testId="plan-info-subscription"
@@ -201,11 +204,11 @@ component MyPlan
               button press=openNotice("privacyPolicy") appearance="none" min-height=44 padding=0 background-color="transparent" display="flex" align-items="center" testId="plan-info-privacy"
                 text keepWords(t("my.privacy")) class=c1 color="push.t2" text-decoration-line="underline" overflow-wrap="anywhere"
             column margin="12px 20px 0 20px" display="flex" flex-direction="column"
-              MyCheckout(scope=scope, itemId="", plan=plans.plan, open=true, disabled=false, priceCase="store", label=t("billing.restore"), testId="plan-restore", done=reload, notify=notify, retryProducts=retryMissing)
+              MyCheckout(scope=scope, itemId="", plan=plansShown.plan, open=true, fresh=current(plans) and plans.loaded, disabled=false, priceCase="store", label=t("billing.restore"), testId="plan-restore", done=reload, notify=notify, retryProducts=retryMissing)
                 row min-height=44 padding="0 16px" align-items="center" justify-content="center" display="flex"
                   text keepWords(t("billing.restore")) class=b2 color="push.t2" overflow-wrap="break-word"
             if large and (ultraActive or showUpgrade)
-              PlanBuyFooter(ultraActive=ultraActive, showUpgrade=showUpgrade, chosenBuyable=chosen.buyable, startLabel=startLabel, scope=scope, itemId=chosen.itemId, plan=plans.plan, open=plans.open, priceCase=chosenCase, reload=reload, notify=notify, retryMissing=retryMissing, large=true)
+              PlanBuyFooter(ultraActive=ultraActive, showUpgrade=showUpgrade, chosenBuyable=chosen.buyable, startLabel=startLabel, scope=scope, itemId=chosen.itemId, plan=plansShown.plan, open=plansShown.open, fresh=current(plans) and plans.loaded, priceCase=chosenCase, reload=reload, notify=notify, retryMissing=retryMissing, large=true)
       if not large and (ultraActive or showUpgrade)
-        PlanBuyFooter(ultraActive=ultraActive, showUpgrade=showUpgrade, chosenBuyable=chosen.buyable, startLabel=startLabel, scope=scope, itemId=chosen.itemId, plan=plans.plan, open=plans.open, priceCase=chosenCase, reload=reload, notify=notify, retryMissing=retryMissing, large=false)
+        PlanBuyFooter(ultraActive=ultraActive, showUpgrade=showUpgrade, chosenBuyable=chosen.buyable, startLabel=startLabel, scope=scope, itemId=chosen.itemId, plan=plansShown.plan, open=plansShown.open, fresh=current(plans) and plans.loaded, priceCase=chosenCase, reload=reload, notify=notify, retryMissing=retryMissing, large=false)
       NoticeSheet(termsAgreed=termsAgreed, dialogId=`plan-notice-${scope}`, testId="plan-info", title=noticeTitle, lines=noticeLines, docKind=noticeDoc, openSeq=noticeSeq, close=closeNotice)

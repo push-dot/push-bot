@@ -16,10 +16,12 @@ pub struct Library {
     pub stage: Stage,
     pub applications: crate::features::applications::Feed,
     pub files: crate::features::files::Shared,
+    pub views: crate::app::kept_views::Views,
 }
 
 impl Library {
     pub fn sync(&mut self, sign_in: u64) {
+        self.views.sync(sign_in);
         if self.sign_in != sign_in {
             self.sign_in = sign_in;
             self.cache_clear_pending = true;
@@ -53,6 +55,7 @@ pub fn owns(source: &str) -> bool {
     ]
     .iter()
     .any(|sources| sources.contains(&source))
+        || crate::app::kept_views::owns(source)
 }
 
 pub fn shape(reply: Reply) -> Result<Value, DataError> {
