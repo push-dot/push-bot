@@ -125,6 +125,7 @@ component HomeLoading
 
 component ChatHome
   props
+    filled: action
     active: bool
     scope: string
     open: action
@@ -197,6 +198,12 @@ component ChatHome
   derive waiting = not shown and not oneFailed and not bothAnswered
   task showHome when data.loaded and not waiting and not shown
     after(1, reveal)
+  state told = false
+  task tellFilled when active and not told and data.loaded and (current(agendaData) or failed(agendaData)) and (current(notice) or failed(notice))
+    after(1500, tell)
+  action tell
+    told = true
+    filled()
   task stopWaiting when data.loaded and waiting
     after(500, reveal)
   derive front = active and page.visibilityState != "hidden"

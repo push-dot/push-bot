@@ -8,7 +8,7 @@ use crate::app::flow::{Flow, Got, Need, Next, Reply};
 use crate::app::runtime::Start;
 use crate::app::task::{Task, Want};
 use crate::app::App;
-use crate::features::{billing, bots, code, my};
+use crate::features::{billing, bots, code, materials, my};
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::ApiFailure;
 use crate::shared::infra::http::{checked, data, url_of, Exchange, Method};
@@ -40,6 +40,7 @@ const LISTED: &[(&str, Keep)] = &[
     ("bots/*", Keep::Without),
     ("bots/*/routines", Keep::Without),
     ("materials?tab=doc", Keep::Without),
+    ("career-evidence", Keep::Without),
     ("applications?limit=50", Keep::Without),
     ("documents/*", Keep::Only(&["id", "title", "applicationId", "applicationIds"])),
     ("applications/*", Keep::Only(&["id", "company", "title"])),
@@ -71,6 +72,7 @@ const DROPPED: &[&str] = &[
     "preview",
     "body",
     "content",
+    "sourceText",
 ];
 
 type Kept = (&'static str, &'static str, fn() -> Value);
@@ -89,12 +91,14 @@ const KEPT_SOURCES: &[Kept] = &[
     ("codeLimitsKept", "codeLimits", || shapes::CodeLimits::default().to_value()),
     ("botProfileKept", "botProfile", || shapes::ProfileData::default().to_value()),
     ("botRoutinesKept", "botRoutines", || shapes::BotRoutines::default().to_value()),
+    ("careerEvidenceKept", "careerEvidence", || shapes::CareerEvidenceList::default().to_value()),
+    ("botChoicesKept", "botChoices", || Value::list(vec![])),
 ];
 
 const KEEP: &str = "keepViews";
 const CHANGED: &str = "viewsChanged";
 
-pub const SOURCES: [&str; 15] = [
+pub const SOURCES: [&str; 17] = [
     KEEP,
     CHANGED,
     "meHomeKept",
@@ -110,6 +114,8 @@ pub const SOURCES: [&str; 15] = [
     "codeLimitsKept",
     "botProfileKept",
     "botRoutinesKept",
+    "careerEvidenceKept",
+    "botChoicesKept",
 ];
 
 pub fn owns(source: &str) -> bool {
@@ -272,7 +278,8 @@ fn steps(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> Opti
     let start = my::start(app, store, source, args)
         .or_else(|| billing::start(app, store, source, args))
         .or_else(|| code::start(app, store, source, args))
-        .or_else(|| bots::start(app, store, source, args))?
+        .or_else(|| bots::start(app, store, source, args))
+        .or_else(|| materials::flow(source, args).map(|flow| Ok(Start::Flow(flow))))?
         .ok()?;
     let mut flow = match start {
         Start::Now(value) => return Some(value),

@@ -29,3 +29,62 @@ test "Bot profile: without a kept view the skeleton stays until the answer"
   at "/bots/b1/profile"
   clock data
   expect tree has "profile-loading"
+
+test "Bot colour: a kept view shows at once, and apply waits for the fresh Bot"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source botProfileKept with {"loaded": true, "failed": false, "id": "b1", "name": "저장한 Bot", "sub": "서버 개발자", "push": false, "hasPosting": true, "postingId": "p1", "appUrl": "push://postings/p1", "webUrl": "https://example.test/postings/p1", "muted": false, "revision": 1, "colorName": "violet", "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "groups": [{"key": "posting", "rows": [{"id": "posting", "label": "공고", "value": "12월 25일 마감"}, {"id": "fit", "label": "적합도", "value": "82"}]}, {"key": "materials", "rows": [{"id": "materials", "label": "자료", "value": "4개"}, {"id": "allowed", "label": "허용한 사이트", "value": "2곳"}]}, {"key": "color", "rows": [{"id": "color", "label": "색", "value": ""}, {"id": "notify", "label": "알림", "value": ""}]}, {"key": "delete", "rows": [{"id": "delete", "label": "Bot 삭제", "value": ""}]}], "sites": [{"id": "s1", "host": "toss.im", "line": "12월 2일 허용 · 회사 소개"}, {"id": "s2", "host": "wanted.co.kr", "line": "12월 3일 허용 · 채용 공고"}], "swatches": [{"name": "teal", "body": "#2BB5A0", "foldDark": "#000000", "foldLight": "#ffffff", "a11y": "색 1"}, {"name": "sky", "body": "#5BC0EB", "foldDark": "#000000", "foldLight": "#ffffff", "a11y": "색 2"}, {"name": "blue", "body": "#3B82F6", "foldDark": "#000000", "foldLight": "#ffffff", "a11y": "색 3"}], "companies": []}
+  answer source patchBot with {"ok": true, "code": "", "title": "", "body": ""}
+  hold fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1" method GET
+  at "/bots/b1/color"
+  clock data
+  expect tree missing "color-loading"
+  clock settle
+  tap "swatch-teal"
+  tap "color-apply"
+  clock data
+  expect sent patchBot times == 0
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1" method GET with 200 {"data": {"id": "b1", "kind": "company", "displayName": "토스", "companyName": "토스", "color": "violet", "postingId": null, "notificationsMuted": false, "revision": 7, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": null, "unread": false, "activity": null, "outcome": null, "posting": null, "fit": null, "allowedSites": [{"id": "s1", "host": "toss.im", "createdAt": "2026-12-02T00:00:00Z"}]}}
+  release fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1" method GET
+  clock data
+  clock settle
+  expect sent patchBot times == 1
+
+test "Allowed sites: a kept view shows at once, and revoke waits for the fresh Bot"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source botProfileKept with {"loaded": true, "failed": false, "id": "b1", "name": "저장한 Bot", "sub": "서버 개발자", "push": false, "hasPosting": true, "postingId": "p1", "appUrl": "push://postings/p1", "webUrl": "https://example.test/postings/p1", "muted": false, "revision": 1, "colorName": "violet", "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "groups": [{"key": "posting", "rows": [{"id": "posting", "label": "공고", "value": "12월 25일 마감"}, {"id": "fit", "label": "적합도", "value": "82"}]}, {"key": "materials", "rows": [{"id": "materials", "label": "자료", "value": "4개"}, {"id": "allowed", "label": "허용한 사이트", "value": "2곳"}]}, {"key": "color", "rows": [{"id": "color", "label": "색", "value": ""}, {"id": "notify", "label": "알림", "value": ""}]}, {"key": "delete", "rows": [{"id": "delete", "label": "Bot 삭제", "value": ""}]}], "sites": [{"id": "s1", "host": "toss.im", "line": "12월 2일 허용 · 회사 소개"}, {"id": "s2", "host": "wanted.co.kr", "line": "12월 3일 허용 · 채용 공고"}], "swatches": [{"name": "teal", "body": "#2BB5A0", "foldDark": "#000000", "foldLight": "#ffffff", "a11y": "색 1"}, {"name": "sky", "body": "#5BC0EB", "foldDark": "#000000", "foldLight": "#ffffff", "a11y": "색 2"}, {"name": "blue", "body": "#3B82F6", "foldDark": "#000000", "foldLight": "#ffffff", "a11y": "색 3"}], "companies": []}
+  answer source revokeSite with {"ok": true, "code": "", "title": "", "body": ""}
+  hold fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1" method GET
+  at "/bots/b1/allowed"
+  clock data
+  expect tree missing "allowed-loading"
+  clock settle
+  tap "revoke-s1"
+  clock data
+  expect sent revokeSite times == 0
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1" method GET with 200 {"data": {"id": "b1", "kind": "company", "displayName": "토스", "companyName": "토스", "color": "violet", "postingId": null, "notificationsMuted": false, "revision": 7, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": null, "unread": false, "activity": null, "outcome": null, "posting": null, "fit": null, "allowedSites": [{"id": "s1", "host": "toss.im", "createdAt": "2026-12-02T00:00:00Z"}]}}
+  release fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1" method GET
+  clock data
+  clock settle
+  expect sent revokeSite times == 1
+
+test "Agenda: a kept view shows at once, and finishing a task waits for the fresh one"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source botsHomeKept with {"data": {"loaded": true, "failed": false, "hasPush": false, "push": {"id": "", "name": "", "push": false, "mascot": "idle", "unreadDot": false, "readMascot": "idle", "readA11y": "", "line": "", "time": "", "a11y": "", "muted": false, "revision": 0, "body": "#000000", "foldDark": "#000000", "foldLight": "#000000"}, "companies": [{"id": "b1", "name": "푸시", "push": false, "mascot": "idle", "unreadDot": false, "readMascot": "idle", "readA11y": "푸시", "line": "", "time": "", "a11y": "푸시", "muted": false, "revision": 1, "body": "#000000", "foldDark": "#000000", "foldLight": "#000000"}], "pollMs": 0, "hasLimit": false, "limitTitle": "", "limitBody": "", "limitRows": [], "companyNames": [], "existing": [], "companyCount": "1"}, "agendaData": {"loaded": true, "failed": false, "counts": {"needsMe": 1, "inProgress": 0, "doneToday": 0}, "sections": [{"section": "needs_me", "items": [{"id": "t1", "targetId": "t1", "source": "task", "title": "저장한 할 일", "section": "needs_me", "at": "2026-12-22T00:00:00Z", "botId": "b1", "conversationId": "c1", "requestId": "", "applicationId": "", "company": "", "status": "open", "revision": 1, "canOpen": true, "canFinish": true, "canStop": true, "canReopen": false, "suggestionId": "", "itemKey": "", "body": "", "sourceKind": "", "sourceId": "", "actions": []}], "nextCursor": "", "ok": true, "error": ""}, {"section": "in_progress", "items": [], "nextCursor": "", "ok": true, "error": ""}, {"section": "done_today", "items": [], "nextCursor": "", "ok": true, "error": ""}]}, "notice": {"shown": false, "key": "", "title": ""}, "savedLine": "10월 1일에 저장한 내용"}
+  answer source setTaskStatus with {"ok": false, "conflict": false, "unchanged": false, "error": "no", "item": {"id": "t1", "targetId": "t1", "source": "task", "title": "저장한 할 일", "section": "needs_me", "at": "2026-12-22T00:00:00Z", "botId": "b1", "conversationId": "c1", "requestId": "", "applicationId": "", "company": "", "status": "open", "revision": 1, "canOpen": true, "canFinish": true, "canStop": true, "canReopen": false, "suggestionId": "", "itemKey": "", "body": "", "sourceKind": "", "sourceId": "", "actions": []}}
+  hold fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/agenda?tab=all&limit=20" method GET
+  at "/agenda"
+  clock data
+  expect tree missing "agenda-loading"
+  expect text "agenda-title-t1" == "저장한 할 일"
+  tap "agenda-finish-t1"
+  clock data
+  expect sent setTaskStatus times == 0
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/agenda?tab=all&limit=20" method GET with 200 {"data": {"counts": {"needsMe": 1, "inProgress": 0, "doneToday": 0}, "sections": [{"section": "needs_me", "items": [{"source": "task", "id": "t1", "title": "새 할 일", "section": "needs_me", "at": "2026-12-22T00:00:00Z", "task": {"id": "t1", "title": "새 할 일", "status": "open", "revision": 4, "botId": "b1", "conversationId": "c1", "applicationId": null, "dueAt": null, "waitingSince": null, "createdAt": "2026-12-22T00:00:00Z", "updatedAt": "2026-12-22T00:00:00Z"}}], "nextCursor": null}]}}
+  release fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/agenda?tab=all&limit=20" method GET
+  clock data
+  clock settle
+  expect sent setTaskStatus times == 1
+  expect sent setTaskStatus.2 == 4

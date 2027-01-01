@@ -51,6 +51,8 @@ component MaterialsHome
   resource lib = materials(tab, q, epoch) when tab != "career" as shape MaterialsView else empty() transient
   resource kept = materialsKept(tab, q) when tab != "career" as shape MaterialsView else empty() transient
   resource evidence = careerEvidence(epoch) when tab == "career" as shape CareerEvidenceList else empty() transient
+  resource keptEvidence = careerEvidenceKept(epoch) when tab == "career" as shape CareerEvidenceList else empty() transient
+  derive evidenceSaved = not current(evidence) and not failed(evidence) and keptEvidence.items.length > 0
   resource media = exactViewport() as shape Media else empty()
   mutation more as shape MoreDone refreshes lib
   mutation removed as shape Reply then afterRemove
@@ -212,12 +214,12 @@ component MaterialsHome
               text keepWords(t("materials.evidence.loadFailed")) overflow-wrap="anywhere" class=b2 color="push.t3" text-align="center"
               button press=retry testId="career-retry"
                 text keepWords(t("materials.evidence.retry")) overflow-wrap="anywhere" class=c1 font-weight=700
-          else if not current(evidence)
+          else if not current(evidence) and not evidenceSaved
             MaterialsKinds(tab=tab, pick=pickTab)
             column flex=1 min-height=0 align-items="center" justify-content="center" padding="40px 24px" testId="career-loading"
               progress aria-label=t("materials.evidence.loading")
           else
-            CareerEvidenceList(view=evidence, open=openEvidence)
+            CareerEvidenceList(view=(evidenceSaved ? keptEvidence : evidence), open=openEvidence)
               MaterialsKinds(tab=tab, pick=pickTab)
         else
           MaterialsList(view=shown, waiting=saved, loading=(not fresh and not failed(lib) and not saved), fault=fault, notice=notice, moreBusy=pending(more), moreFailed=moreFailed, open=open, remove=ask, act=emptyAction, retry=retry, more=loadMore, showAll=pickTab, chat=false, kinds=true)

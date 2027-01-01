@@ -1,0 +1,24 @@
+use MyHomeData, MySettings, MyMemories, MyMemoryTopics, MyBilling from "../../features/my/index.contract"
+use MaterialsView from "../../features/materials/index.contract"
+use CodeSessions from "../../features/code/index.contract"
+
+component ReadAhead
+  props
+    on: bool
+    done: action
+  resource home = meHome() when on as shape MyHomeData else empty() transient
+  resource settings = meSettings() when on as shape MySettings else empty() transient
+  resource memories = meMemories() when on as shape MyMemories else empty() transient
+  resource topics = meMemoryTopics() when on as shape MyMemoryTopics else empty() transient
+  resource billing = meBilling() when on as shape MyBilling else empty() transient
+  resource library = materials("all", "", 1) when on as shape MaterialsView else empty() transient
+  derive paid = current(billing) and billing.plan != "" and billing.plan != "FREE"
+  resource sessions = codeSessions(0) when on and paid as shape CodeSessions else empty() transient
+  derive mine = (current(home) or failed(home)) and (current(settings) or failed(settings)) and (current(memories) or failed(memories)) and (current(topics) or failed(topics))
+  derive rest = (current(library) or failed(library)) and (failed(billing) or (current(billing) and (not paid or current(sessions) or failed(sessions))))
+  task settled when on and mine and rest
+    after(1, finish)
+  action finish
+    done()
+  view
+    text "" display="none"

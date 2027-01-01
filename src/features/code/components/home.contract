@@ -1,3 +1,4 @@
+use MyBilling from "../../my/index.contract"
 use keepWords from "../../../shared/components/text.contract"
 use b1, b2, c1 from "../../../theme/tokens.contract"
 use ScreenError from "../../../shared/components/screen_error.contract"
@@ -60,7 +61,8 @@ component CodeHome
   resource sessions = codeSessions(codeListReload) when plan != "FREE" as shape CodeSessions else empty() transient
   derive stale = failed(sessions) or sessions.error != ""
   resource kept = codeSessionsKept(stale) when plan != "FREE" as shape CodeKeptSessions else empty() transient
-  derive planKnown = (not planWaiting and plan != "" and plan != "FREE") or (plan == "" and kept.planSeen)
+  resource keptPlan = meBillingKept() when plan == "" as shape MyBilling else empty() transient
+  derive planKnown = (not planWaiting and plan != "" and plan != "FREE") or (plan == "" and (kept.planSeen or (keptPlan.plan != "" and keptPlan.plan != "FREE")))
   derive unanswered = not sessions.loaded and not failed(sessions)
   derive onKept = unanswered or stale
   derive rows = unanswered ? (planKnown ? kept.items : []) : (stale and not planKnown ? [] : sessions.items)

@@ -1,6 +1,6 @@
 use keepWords from "../../../shared/components/text.contract"
 use b1, b2, c1, h3 from "../../../theme/tokens.contract"
-use AgendaSection, AgendaItem, AgendaData, AgendaCounts, TaskStatusReply, SuggestionReply from "./shapes.contract"
+use AgendaSection, AgendaItem, AgendaData, AgendaCounts, TaskStatusReply, SuggestionReply, BotsHomeKept from "./shapes.contract"
 
 fn sectionTitle(key: string): string = key == "needs_me" ? t("agenda.section.needsMe") : key == "in_progress" ? t("agenda.section.inProgress") : t("agenda.section.doneToday")
 
@@ -43,11 +43,18 @@ component AgendaScreen
   state pendingOutcome = ""
   state actionError = ""
   resource data = agenda("all", "") as shape AgendaData else empty() transient
+  resource kept = botsHomeKept(false) as shape BotsHomeKept else empty() transient
+  derive dataShown = data.loaded or failed(data) or data.failed or not kept.agendaData.loaded ? data : kept.agendaData
+  state early = ""
+  state earlyId = ""
+  state earlyArg = ""
+  task carryEarly when early != "" and current(data) and data.loaded key=early
+    after(1, carry)
   mutation more as shape AgendaSection then afterMore
   mutation statusChanged as shape TaskStatusReply then afterStatus
   mutation suggestionActed as shape SuggestionReply then afterSuggestion
-  derive sections = data.sections.map(s => mergeSection(s, extra))
-  derive dataKey = data.sections.map(s => sectionKey(s)).join(";")
+  derive sections = dataShown.sections.map(s => mergeSection(s, extra))
+  derive dataKey = dataShown.sections.map(s => sectionKey(s)).join(";")
   derive activePatches = dataKey == patchKey ? patched : []
   derive needsMe = visibleItems(sectionOf(sections, "needs_me").items, activePatches, removed)
   derive inProgress = visibleItems(sectionOf(sections, "in_progress").items, activePatches, removed)
@@ -58,8 +65,27 @@ component AgendaScreen
     patched = []
     patchKey = ""
     refresh data
+  action carry
+    let what = early
+    early = ""
+    if what == "more"
+      let cursor = sectionOf(data.sections, earlyId).nextCursor
+      if cursor != ""
+        loadMore(earlyId, cursor)
+    else
+      match first(data.sections.map(s => s.items).flat().filter(i => i.id == earlyId))
+        case some(item)
+          if what == "status"
+            changeStatus(item, earlyArg)
+          else
+            runSuggestion(item, earlyArg)
+        case none
+          actionError = actionError
   action loadMore(section: string, cursor: string)
-    if not pending(more)
+    if not (current(data) and data.loaded)
+      early = "more"
+      earlyId = section
+    else if not pending(more)
       send more = moreAgenda(section, cursor)
   action afterMore
     match more
@@ -72,7 +98,11 @@ component AgendaScreen
       case none
         actionError = actionError
   action changeStatus(item: AgendaItem, status: string)
-    if busyId == "" and not pending(statusChanged)
+    if not (current(data) and data.loaded)
+      early = "status"
+      earlyId = item.id
+      earlyArg = status
+    else if busyId == "" and not pending(statusChanged)
       busyId = item.id
       actionError = ""
       send statusChanged = setTaskStatus(item.targetId, status, item.revision)
@@ -94,7 +124,11 @@ component AgendaScreen
       case none
         actionError = actionError
   action runSuggestion(item: AgendaItem, actionId: string)
-    if busyId == "" and not pending(suggestionActed)
+    if not (current(data) and data.loaded)
+      early = "suggestion"
+      earlyId = item.id
+      earlyArg = actionId
+    else if busyId == "" and not pending(suggestionActed)
       busyId = item.id
       pendingItemId = item.id
       pendingSuggestion = item.suggestionId
@@ -135,7 +169,7 @@ component AgendaScreen
           text keepWords(t("agenda.loadFailed")) overflow-wrap="anywhere" class=b1 color="push.t2" text-align="center"
           button press=retry buttonStyle="bordered" testId="agenda-retry"
             text t("common.retry")
-      else if not data.loaded
+      else if not dataShown.loaded
         column flex=1 align-items="center" justify-content="center" gap=12 role="progressbar" aria-label=t("agenda.loading") testId="agenda-loading"
           text keepWords(t("agenda.loading")) overflow-wrap="anywhere" class=b2 color="push.t3" text-align="center"
       else
@@ -143,9 +177,9 @@ component AgendaScreen
           column display="flex" flex-direction="column" padding="8px 0 24px"
             if actionError != ""
               text keepWords(actionError) overflow-wrap="anywhere" class=c1 color="push.red" role="alert" padding="8px 20px" testId="agenda-action-error"
-            AgendaSectionBlock(section=sectionOf(sections, "needs_me"), items=needsMe, busyId=busyId, morePending=morePending, openItem=openItem, changeStatus=changeStatus, suggestionAct=runSuggestion, loadMore=loadMore, more=hasMore(sectionOf(data.sections, "needs_me"), extra, countOf(data.counts, "needs_me")))
-            AgendaSectionBlock(section=sectionOf(sections, "in_progress"), items=inProgress, busyId=busyId, morePending=morePending, openItem=openItem, changeStatus=changeStatus, suggestionAct=runSuggestion, loadMore=loadMore, more=hasMore(sectionOf(data.sections, "in_progress"), extra, countOf(data.counts, "in_progress")))
-            AgendaSectionBlock(section=sectionOf(sections, "done_today"), items=doneToday, busyId=busyId, morePending=morePending, openItem=openItem, changeStatus=changeStatus, suggestionAct=runSuggestion, loadMore=loadMore, more=hasMore(sectionOf(data.sections, "done_today"), extra, countOf(data.counts, "done_today")))
+            AgendaSectionBlock(section=sectionOf(sections, "needs_me"), items=needsMe, busyId=busyId, morePending=morePending, openItem=openItem, changeStatus=changeStatus, suggestionAct=runSuggestion, loadMore=loadMore, more=hasMore(sectionOf(dataShown.sections, "needs_me"), extra, countOf(dataShown.counts, "needs_me")))
+            AgendaSectionBlock(section=sectionOf(sections, "in_progress"), items=inProgress, busyId=busyId, morePending=morePending, openItem=openItem, changeStatus=changeStatus, suggestionAct=runSuggestion, loadMore=loadMore, more=hasMore(sectionOf(dataShown.sections, "in_progress"), extra, countOf(dataShown.counts, "in_progress")))
+            AgendaSectionBlock(section=sectionOf(sections, "done_today"), items=doneToday, busyId=busyId, morePending=morePending, openItem=openItem, changeStatus=changeStatus, suggestionAct=runSuggestion, loadMore=loadMore, more=hasMore(sectionOf(dataShown.sections, "done_today"), extra, countOf(dataShown.counts, "done_today")))
 
 component AgendaSectionBlock
   props

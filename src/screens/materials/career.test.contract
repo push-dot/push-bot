@@ -61,3 +61,23 @@ test "editing only the title keeps the stored summary" on web
   clock settle
   expect sent saveCareerEvidence.3 == "새 제목"
   expect sent saveCareerEvidence.4 == "Code 세션에서 로그인 흐름을 고쳤어요. 저장소: ada/app PR: https://github.com/ada/app/pull/7 바뀐 파일 2개: src/a.ts, src/b.ts"
+
+test "the career tab shows the kept list while the fresh one is held"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  fail source bots
+  answer source careerEvidenceKept with {"items": [{"id": "k1", "title": "저장한 경험", "summary": "", "summaryLines": "", "sourceUrl": "", "statusLabel": "", "needsReview": false}]}
+  hold fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/career-evidence" method GET
+  tap "tab-materials"
+  clock +10
+  clock data
+  clock settle
+  tap "tab-career"
+  clock data
+  clock settle
+  expect tree has "evidence-row-k1"
+  expect tree missing "career-loading"
+  release fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/career-evidence" method GET
+  clock data
+  clock settle
+  expect tree has "evidence-row-e1"
+  expect tree missing "evidence-row-k1"

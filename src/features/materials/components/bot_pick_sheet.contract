@@ -25,6 +25,8 @@ component BotPickList
     pick: action
     back: action
   resource bots = botChoices() as shape BotChoice[] else empty() transient
+  resource kept = botChoicesKept() as shape BotChoice[] else empty() transient
+  derive shown = pending(bots) and bots.length == 0 ? kept : bots
   state large = false
   action measure(w: number, h: number)
     large = h >= 28
@@ -42,10 +44,10 @@ component BotPickList
             text keepWords(t("bot.networkError")) overflow-wrap="anywhere" class=b2 color="push.t3" text-align="center"
             button press=reload testId="bot-pick-retry"
               text t("common.retry") class=c1 font-weight=700
-        else if pending(bots) and bots.length == 0
+        else if pending(bots) and shown.length == 0
           column align-items="center" padding="32px 24px" testId="bot-pick-loading"
             progress aria-label=t("bot.home.loading")
-        for b in bots key=b.id
+        for b in shown key=b.id
           row testId=`bot-${b.id}`
             button press=pick(b.id) text-align="left" flex=1 display="flex" flex-wrap="wrap" align-items="center" gap=12 padding="10px 8px" aria-label=b.name testId=`pick-${b.id}`
               Mascot(size=40, state="idle", body=b.body, foldDark=b.foldDark, foldLight=b.foldLight, unread=false, move=false, delay=0, eyes="auto")

@@ -332,6 +332,22 @@ test "kept Code rows stand while the list has not answered, then the answer take
   expect text "code-session-row-s1-title" == "새 화면"
   expect tree has "code-session-delete-action-s1"
 
+test "after a restart the kept plan lets the kept Code rows stand before billing answers"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeFlag with {"known": true, "enabled": true}
+  answer source codeSessionsKept with {"items": [{"id": "s1", "title": "저장해 둔 작업", "status": "running"}], "updatedAt": "마지막 업데이트 오후 3:20", "planSeen": false}
+  answer source meBillingKept with {"loaded": true, "plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "topupText": "", "open": true, "bots": [{"name": "이력서 Bot", "used": "200 크레딧", "percent": "30%"}], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" method GET with 200 {"data": {}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method GET with 200 {"data": []}
+  hold fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" method GET
+  hold fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method GET
+  tap "tab-code"
+  clock data
+  clock settle
+  expect text "code-session-row-s1-title" == "저장해 둔 작업"
+  expect tree missing "code-sessions-loading"
+
 test "a Code list that could not be read keeps its rows with the time and no delete"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}

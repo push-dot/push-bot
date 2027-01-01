@@ -261,8 +261,10 @@ fn a_page_opened_before_shows_its_kept_view() {
     let kept: Vec<&Page> = PAGES.iter().filter(|page| matches!(page.kept, Kept::Yes)).collect();
     let results = each(&kept, |page| {
         let mut first = home(signed_in(), Saved::new());
-        first.open(page.path);
-        first.settle();
+        for path in page.from.into_iter().chain([page.path]) {
+            first.open(path);
+            first.settle();
+        }
         first.run(SAVE_MS);
         let mut p = home(first.store, first.files);
         p.silent = true;
@@ -314,4 +316,66 @@ fn coming_back_to_a_tab_reads_it_once() {
         failures.extend(twice(&p.log).into_iter().map(|what| format!("{tab}: asked twice: {what}")));
     }
     none(failures);
+}
+
+const AHEAD: [&str; 7] = [
+    "/me/profile",
+    "/me/settings",
+    "/me/memories",
+    "/me/memory-topics",
+    "/billing",
+    "/materials",
+    "/code/sessions",
+];
+
+fn reads<'a>(log: &'a [Asked], address: &str) -> Vec<&'a str> {
+    let wanted = format!("GET {address}");
+    log.iter()
+        .map(|a| a.what.as_str())
+        .filter(|what| what.split('?').next() == Some(wanted.as_str()))
+        .collect()
+}
+
+#[test]
+fn the_tabs_are_read_once_and_quietly_after_home_is_full() {
+    let mut first = Phone::start(signed_in(), Saved::new());
+    while !first.shown("bots-home-scroll") {
+        first.run(50.0);
+    }
+    for address in AHEAD.iter().filter(|address| **address != "/me/profile") {
+        assert!(reads(&first.log, address).is_empty(), "{address} before home is full");
+    }
+
+    let mut p = home(signed_in(), Saved::new());
+    p.run(5000.0);
+    if printing() {
+        print("ahead", &p.log, &p.texts());
+    }
+    for address in AHEAD {
+        assert_eq!(reads(&p.log, address).len(), 1, "{address}: {:?}", p.log);
+    }
+
+    p.log.clear();
+    for press in ["tab-my", "tab-bots"] {
+        p.tap(press);
+        p.settle();
+    }
+    p.run(5000.0);
+    for address in ["/materials", "/code/sessions"] {
+        assert!(reads(&p.log, address).is_empty(), "{address} again");
+    }
+    assert!(twice(&p.log).is_empty(), "asked twice: {:?}", twice(&p.log));
+
+    let mut p = home(signed_in(), Saved::new());
+    p.run(5000.0);
+    p.silent = true;
+    for (tab, spinner) in [
+        ("tab-my", "home-loading"),
+        ("tab-code", "code-sessions-loading"),
+        ("tab-materials", "materials-loading"),
+    ] {
+        p.tap(tab);
+        p.run(50.0);
+        assert!(!p.shown(spinner), "{tab}: spinner {spinner}: {}", p.texts());
+    }
 }

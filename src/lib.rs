@@ -19,7 +19,7 @@ use exact_runner::{Answer, Changed, DataError, DataSource, Dispatch, InFlight, O
 
 pub const RUST_SOURCES: &[&str] = form_draft_names![
     "keepViews", "viewsChanged", "meHomeKept", "meSettingsKept", "meProfileKept", "meProfilesKept", "meMemoriesKept", "meMemoryTopicsKept",
-    "meAiTransferKept", "meBillingKept", "mePlansKept", "meUsageKept", "codeLimitsKept", "botProfileKept", "botRoutinesKept",
+    "meAiTransferKept", "meBillingKept", "mePlansKept", "meUsageKept", "codeLimitsKept", "botProfileKept", "botRoutinesKept", "careerEvidenceKept", "botChoicesKept",
     "termsDocument",
     "siteActions",
     "crashReport",

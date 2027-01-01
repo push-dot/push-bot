@@ -1,0 +1,23 @@
+fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
+answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [], "careerDrafts": []}
+answer source applications with {"epoch": 1, "updatedAt": "", "total": 0, "hasMore": false, "jobsAppUrl": "push://jobs", "jobsWebUrl": "https://push-fo-web.youngjoon568.workers.dev/jobs", "rows": []}
+answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "FREE", "usage": "", "toneKey": "as_is", "toneOptions": [{"key": "as_is", "label": "그대로"}], "accessKey": "AUTO", "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": ""}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/career-evidence" method GET with 200 {"data": [{"id": "e1", "revision": 1, "kind": "PROJECT", "title": "Push Bot 프로젝트", "sourceText": "Code 세션에서 로그인 흐름을 고쳤어요. 저장소: ada/app PR: https://github.com/ada/app/pull/7 바뀐 파일 2개: src/a.ts, src/b.ts", "sourceUrl": "https://github.com/ada/app/pull/7", "skills": ["Rust"], "verificationStatus": "PENDING", "provenance": {"codeSessionId": "cs1", "prUrl": "https://github.com/ada/app/pull/7"}, "supersedesId": null, "archived": false, "createdAt": "2026-12-01T00:00:00Z", "updatedAt": "2026-12-01T00:00:00Z"}, {"id": "e2", "revision": 1, "kind": "PROJECT", "title": "검색 API 개선", "sourceText": "다른 요약", "sourceUrl": null, "skills": [], "verificationStatus": "USER_PROVIDED", "provenance": {}, "supersedesId": null, "archived": false, "createdAt": "2026-12-01T00:00:00Z", "updatedAt": "2026-12-01T00:00:00Z"}]}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/career-evidence/e1" method GET with 200 {"data": {"id": "e1", "revision": 1, "kind": "PROJECT", "title": "Push Bot 프로젝트", "sourceText": "Code 세션에서 로그인 흐름을 고쳤어요. 저장소: ada/app PR: https://github.com/ada/app/pull/7 바뀐 파일 2개: src/a.ts, src/b.ts", "sourceUrl": "https://github.com/ada/app/pull/7", "skills": ["Rust"], "verificationStatus": "PENDING", "provenance": {"codeSessionId": "cs1", "prUrl": "https://github.com/ada/app/pull/7"}, "supersedesId": null, "archived": false, "createdAt": "2026-12-01T00:00:00Z", "updatedAt": "2026-12-01T00:00:00Z"}}
+locale "ko-KR"
+
+test "send to a Bot: the kept Bot list shows while the fresh one is held"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source materialDetail with {"found": true, "kind": "file", "id": "f1", "title": "made-up.pdf", "shareName": "made-up.pdf", "openLabel": "", "openUrl": "", "openAppUrl": "", "facts": [], "isCopy": false, "notice": ""}
+  answer source botChoicesKept with [{"id": "k1", "name": "저장한 Bot", "kind": "company", "color": "violet", "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2"}]
+  hold fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" method GET
+  at "/materials/send/file/f1"
+  clock data
+  expect tree has "pick-k1"
+  expect tree missing "bot-pick-loading"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" method GET with 200 {"data": [{"id": "b1", "kind": "company", "displayName": "토스", "color": "violet"}]}
+  release fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" method GET
+  clock data
+  clock settle
+  expect tree has "pick-b1"
+  expect tree missing "pick-k1"

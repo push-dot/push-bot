@@ -196,3 +196,33 @@ fn the_usage_kept_at_one_moment_is_found_at_the_next() {
     let other = text(&[("bucket", "day"), ("tz", "UTC")]);
     assert!(kept_response(&w.app, Method::Get, USAGE, &other).is_none());
 }
+
+fn kept_value(w: &mut World, source: &str, args: &[Value]) -> Value {
+    match start(&mut w.app, &mut w.store, source, args) {
+        Some(Ok(Start::Now(value))) => value,
+        _ => panic!("the kept source answers at once"),
+    }
+}
+
+#[test]
+fn the_career_list_and_the_bot_choices_are_kept_without_the_written_text() {
+    let mut w = world("u1");
+    assert_eq!(kept_value(&mut w, "botChoicesKept", &[]), Value::list(vec![]));
+    let evidence = json!([{ "id": "e1", "title": "made-up work", "sourceText": "made-up text" }]);
+    land(&mut w, "career-evidence", &[], 200, evidence);
+    land(
+        &mut w,
+        "bots",
+        &[],
+        200,
+        json!([{ "id": "b1", "kind": "company", "displayName": "Made-up", "color": "violet" }]),
+    );
+    write(&mut w);
+    assert!(!file(&w).contains("made-up text"), "{}", file(&w));
+
+    let list = kept_value(&mut w, "careerEvidenceKept", &[Value::Number(1.0)]);
+    let list = shapes::CareerEvidenceList::from_value(&list).expect("the shape of the list");
+    assert_eq!(list.items.len(), 1);
+    assert_eq!((list.items[0].title.as_str(), list.items[0].summary.as_str()), ("made-up work", ""));
+    assert_ne!(kept_value(&mut w, "botChoicesKept", &[]), Value::list(vec![]));
+}
