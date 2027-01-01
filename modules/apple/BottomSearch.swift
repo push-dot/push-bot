@@ -98,6 +98,7 @@ final class BottomSearch {
         closeOnce(route)
         closeByDrag(route)
         let word = route.data[.search] ?? ""
+        keepSheetHeader(route, word: word)
         // The search ends before its field goes: a field taken away during the end dismisses the sheet as well.
         if word == "leave", let search = route.controller.navigationItem.searchController, search.isActive {
             DispatchQueue.main.async { if search.isActive { search.isActive = false } }
@@ -133,6 +134,15 @@ final class BottomSearch {
         record.controller?.toolbarItems = nil
         hideToolbar(record)
         record.controller?.navigationItem.preferredSearchBarPlacement = .automatic
+    }
+
+    /// A search inside a presented sheet leaves the sheet's header where it is. A tab route is never presented.
+    private func keepSheetHeader(_ route: ExactRoute, word: String) {
+        guard word == "" || word == "leave", records[route.key] == nil,
+              route.controller.presentingViewController != nil,
+              let search = route.controller.navigationItem.searchController,
+              search.hidesNavigationBarDuringPresentation else { return }
+        search.hidesNavigationBarDuringPresentation = false
     }
 
     /// The X of the bar closes the search by itself. Exact's delegate closes it a second time, and that second
