@@ -7,6 +7,7 @@ use GitHubStatus, GitHubReply, GitHubRepos, GitHubSheet from "../../github/index
 use GoogleLinkReply, GoogleSyncReply, Reply, ConnectionGrant, ConnectionGrantUse, GoogleConnection, NotionConnection, DriveConnection from "./shapes.contract"
 use ConnectionDialogs, ConnectionSheetBody from "./connection_dialogs.contract"
 use ConnectionGate, ConnectionSource, sourceSettled, sourceLost from "../../../shared/components/connection_gate.contract"
+use PageModal from "../../../shared/components/modal.contract"
 
 shape ConnectionsPage
   visibilityState: string
@@ -531,42 +532,43 @@ component MyConnectionsScreen
     else
       askNotionDisconnect()
   view
-    column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" accent-color="push.ac"
-      if toast != ""
-        Toast(message=toast, dismiss=hideToast, seq=0)
-      ConnectionGate(ready=ready, active=active, opened=markOpened, label=t("connections.loading"), testId="connections-loading")
-        scroll background-color="push.bg" flex=1 min-height=0 keyboardDismissMode="on-drag" -exact-scroll-edge-effect-style="top right bottom left soft" testId="connections-scroll"
-          column padding="calc(var(--exact-safe-area-inset-top) + 4px) 0 24px 0" display="flex" flex-direction="column"
-            if not anyShown
-              column display="flex" flex-direction="column"
-                text keepWords(t("connections.none")) color="push.t3" class=b1 padding="16px 20px" testId="connections-none" overflow-wrap="anywhere"
-                TermsUpdateLink(termsAgreed=termsAgreed)
-            else
-              row role="group" aria-label=t("connections.chipsAria") gap=8 padding="12px 20px 4px" overflow-x="auto"
-                for value in ["all", "productivity", "files", "dev"] key=value
-                  if value == "all" or (value == "productivity" and productivityShown) or (value == "files" and driveShown) or (value == "dev" and githubShown)
-                    button press=pickChip(value) aria-pressed=(group == value) appearance="none" flex-shrink=0 min-height=44 display="flex" align-items="center" padding=0 background-color="transparent" testId=`connections-chip-${value}`
-                      text (value == "all" ? t("connections.chip.all") : value == "productivity" ? t("connections.chip.productivity") : value == "files" ? t("connections.chip.files") : t("connections.chip.dev")) class=c1 font-weight=700 white-space="nowrap" padding="8px 14px" border-radius=18 background-color=(group == value ? "push.t1" : "push.fill") color=(group == value ? "push.bg" : "push.t1")
-              column display="flex" flex-direction="column" gap=28 padding="12px 20px 0"
-                if googleVisible or driveVisible or githubVisible or notionVisible
-                  text keepWords(t("connections.apps")) role="heading" aria-level=2 class=h3 color="push.t1" testId="connections-apps" margin-bottom=-8 overflow-wrap="anywhere"
-                if googleVisible
-                  ConnectionRowView(row=googleRow, press=rowPress("google"))
-                if driveVisible
-                  ConnectionRowView(row=driveRow, press=rowPress("drive"))
-                if githubVisible
-                  ConnectionRowView(row=githubRow, press=rowPress("github"))
-                if notionVisible
-                  ConnectionRowView(row=notionRow, press=rowPress("notion"))
-                if not loading and not (googleVisible or driveVisible or githubVisible or notionVisible)
-                  text keepWords((query.trim() == "" ? t("connections.noConnected") : t("connections.noResults"))) color="push.t3" class=b1 testId="connections-no-results" overflow-wrap="anywhere"
-              if googleOff or driveOff or githubOff or notionOff
-                column padding="12px 24px 0" display="flex" flex-direction="column" testId="connections-off-terms"
+    PageModal(title="", titleId="", testId="connections-modal", body="list", actionLabel="", action=hideToast, actionId="", actionDisabled=false, actionBusy=false, secondaryLabel="", secondary=hideToast, secondaryId="")
+      column flex=1 min-height=0 display="flex" flex-direction="column" accent-color="push.ac"
+        if toast != ""
+          Toast(message=toast, dismiss=hideToast, seq=0)
+        ConnectionGate(ready=ready, active=active, opened=markOpened, label=t("connections.loading"), testId="connections-loading")
+          scroll background-color="push.bg" flex=1 min-height=0 keyboardDismissMode="on-drag" -exact-scroll-edge-effect-style="top right bottom left soft" testId="connections-scroll"
+            column padding="calc(var(--exact-safe-area-inset-top) + 4px) 0 24px 0" display="flex" flex-direction="column"
+              if not anyShown
+                column display="flex" flex-direction="column"
+                  text keepWords(t("connections.none")) color="push.t3" class=b1 padding="16px 20px" testId="connections-none" overflow-wrap="anywhere"
                   TermsUpdateLink(termsAgreed=termsAgreed)
-              column height="calc(var(--exact-safe-area-inset-bottom) + 16px)" flex-shrink=0 testId="connections-end"
-      dialog id=`connection-sheet-${scope}` testId="connection-sheet" width="100%" box-sizing="border-box" cancel=closeSheet max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"
-        if sheetService == "github"
-          GitHubSheet(off=githubOff, about=githubRow.description, testId="connection-github", bodyId="connection-sheet-body", titleId="connection-sheet-title", closeId="connection-sheet-close", tile=githubRow.tile, github=github, repos=repos, reposCurrent=reposSource.known, reposLost=reposSource.failed, active=active, installStep=githubInstallStep, busy=(sheetBusy or pending(githubAuthorized)), failed=githubFailed, retry=retryGithub, close=closeSheet, connect=connectGithubFromSheet, authorize=authorizeGithub, disconnect=askGithubDisconnectFromSheet, reloadRepos=reloadRepos)
-        else
-          ConnectionSheetBody(row=sheetRow, service=sheetService, googleOff=googleOff, connected=google.connected, synced=google.synced, googleKind=googleKind, notionKind=notionKind, driveKind=driveKind, picked=notion.pageIds.length, importFailed=googleImportFailed, busy=sheetBusy, main=sheetMain, canDisconnect=canDisconnect, openNotionPages=openNotionPages, openDriveFiles=openDriveFiles, importAgain=importAgain, pressMain=pressSheetMain, disconnect=askDisconnect, close=closeSheet)
-      ConnectionDialogs(scope=scope, disconnectGoogle=disconnectGoogle, disconnectGithub=disconnectGithub, disconnectNotion=disconnectNotion, disconnectDrive=disconnectDrive)
+              else
+                row role="group" aria-label=t("connections.chipsAria") gap=8 padding="12px 20px 4px" overflow-x="auto"
+                  for value in ["all", "productivity", "files", "dev"] key=value
+                    if value == "all" or (value == "productivity" and productivityShown) or (value == "files" and driveShown) or (value == "dev" and githubShown)
+                      button press=pickChip(value) aria-pressed=(group == value) appearance="none" flex-shrink=0 min-height=44 display="flex" align-items="center" padding=0 background-color="transparent" testId=`connections-chip-${value}`
+                        text (value == "all" ? t("connections.chip.all") : value == "productivity" ? t("connections.chip.productivity") : value == "files" ? t("connections.chip.files") : t("connections.chip.dev")) class=c1 font-weight=700 white-space="nowrap" padding="8px 14px" border-radius=18 background-color=(group == value ? "push.t1" : "push.fill") color=(group == value ? "push.bg" : "push.t1")
+                column display="flex" flex-direction="column" gap=28 padding="12px 20px 0"
+                  if googleVisible or driveVisible or githubVisible or notionVisible
+                    text keepWords(t("connections.apps")) role="heading" aria-level=2 class=h3 color="push.t1" testId="connections-apps" margin-bottom=-8 overflow-wrap="anywhere"
+                  if googleVisible
+                    ConnectionRowView(row=googleRow, press=rowPress("google"))
+                  if driveVisible
+                    ConnectionRowView(row=driveRow, press=rowPress("drive"))
+                  if githubVisible
+                    ConnectionRowView(row=githubRow, press=rowPress("github"))
+                  if notionVisible
+                    ConnectionRowView(row=notionRow, press=rowPress("notion"))
+                  if not loading and not (googleVisible or driveVisible or githubVisible or notionVisible)
+                    text keepWords((query.trim() == "" ? t("connections.noConnected") : t("connections.noResults"))) color="push.t3" class=b1 testId="connections-no-results" overflow-wrap="anywhere"
+                if googleOff or driveOff or githubOff or notionOff
+                  column padding="12px 24px 0" display="flex" flex-direction="column" testId="connections-off-terms"
+                    TermsUpdateLink(termsAgreed=termsAgreed)
+                column height="calc(var(--exact-safe-area-inset-bottom) + 16px)" flex-shrink=0 testId="connections-end"
+        dialog id=`connection-sheet-${scope}` testId="connection-sheet" width="100%" box-sizing="border-box" cancel=closeSheet max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"
+          if sheetService == "github"
+            GitHubSheet(off=githubOff, about=githubRow.description, testId="connection-github", bodyId="connection-sheet-body", titleId="connection-sheet-title", closeId="connection-sheet-close", tile=githubRow.tile, github=github, repos=repos, reposCurrent=reposSource.known, reposLost=reposSource.failed, active=active, installStep=githubInstallStep, busy=(sheetBusy or pending(githubAuthorized)), failed=githubFailed, retry=retryGithub, close=closeSheet, connect=connectGithubFromSheet, authorize=authorizeGithub, disconnect=askGithubDisconnectFromSheet, reloadRepos=reloadRepos)
+          else
+            ConnectionSheetBody(row=sheetRow, service=sheetService, googleOff=googleOff, connected=google.connected, synced=google.synced, googleKind=googleKind, notionKind=notionKind, driveKind=driveKind, picked=notion.pageIds.length, importFailed=googleImportFailed, busy=sheetBusy, main=sheetMain, canDisconnect=canDisconnect, openNotionPages=openNotionPages, openDriveFiles=openDriveFiles, importAgain=importAgain, pressMain=pressSheetMain, disconnect=askDisconnect, close=closeSheet)
+        ConnectionDialogs(scope=scope, disconnectGoogle=disconnectGoogle, disconnectGithub=disconnectGithub, disconnectNotion=disconnectNotion, disconnectDrive=disconnectDrive)

@@ -4,6 +4,7 @@ use b2 from "../../../theme/tokens.contract"
 use legalPath from "../../terms/index.contract"
 use consentCopy, consentSections, isConnectionService from "./consent.contract"
 use codeConsentSections, codeConsentTitle from "./code_key_sheet.contract"
+use PageModal from "../../../shared/components/modal.contract"
 
 fn isConsentText(service: string): bool = ["calendar", "notion", "drive", "ANTHROPIC", "OPENAI"].includes(service)
 
@@ -16,8 +17,8 @@ component ConsentTextScreen
   action openPrivacy
     open(legalPath("privacyPolicy"))
   view
-    scroll flex=1 min-height=0 background-color="push.bg" color="push.t1"
-      column padding="8px 24px 40px" gap=20 display="flex" flex-direction="column"
+    PageModal(title="", titleId="", testId="consent-text", body="scroll", actionLabel="", action=openPrivacy, actionId="", actionDisabled=false, actionBusy=false, secondaryLabel="", secondary=openPrivacy, secondaryId="")
+      column padding="8px 0 40px" gap=20 display="flex" flex-direction="column"
         if isConnectionService(service)
           ConsentBody(title=copy.title, sections=consentSections(copy), note=copy.note)
         else

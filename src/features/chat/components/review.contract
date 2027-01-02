@@ -1,5 +1,6 @@
 use h2, b2, c1, c2, radiusXs from "../../../theme/tokens.contract"
 use ReviewRow, ReviewPage from "./shapes.contract"
+use PageModal from "../../../shared/components/modal.contract"
 
 fn partColor(sign: string, strong: bool): string = strong ? "push.t1" : sign == "-" ? "push.t3" : "push.t1"
 
@@ -46,14 +47,15 @@ component ReviewPlain
 component ReviewSheet
   props
     botId: string
+  state idle = false
   resource page = chatReview(botId) as shape ReviewPage else empty() transient
+  action noop
+    idle = false
   view
-    column flex=1 min-height=0 padding="0 16px 4px" background-color="push.bg" color="push.t1" testId="review-sheet"
-      scroll flex=1 min-height=0
-        column margin="4px 0 0" padding="20px 18px 60px" gap=4 border-radius=14 background-color="push.card" testId="review-card"
-          for r in page.rows key=r.key
-            if r.sign == ""
-              ReviewPlain(r=r)
-            else
-              ReviewChanged(r=r)
-      column position="absolute" left=0 right=0 bottom=0 height=28 pointer-events="none" background-color="push.bg" mask-image="linear-gradient(to bottom, transparent, black 70%)" aria-hidden=true
+    PageModal(title="", titleId="", testId="review-sheet", body="scroll", actionLabel="", action=noop, actionId="", actionDisabled=false, actionBusy=false, secondaryLabel="", secondary=noop, secondaryId="")
+      column margin="4px 0 0" padding="20px 18px 60px" gap=4 border-radius=14 background-color="push.card" testId="review-card"
+        for r in page.rows key=r.key
+          if r.sign == ""
+            ReviewPlain(r=r)
+          else
+            ReviewChanged(r=r)

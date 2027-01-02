@@ -6,6 +6,7 @@ use Toast from "../../../shared/components/toast.contract"
 use Reply, ConnectionGrant, ConnectionGrantUse, NotionConnection from "./shapes.contract"
 use ConnectionGate, ConnectionSource, sourceSettled from "../../../shared/components/connection_gate.contract"
 use NotionDeleteDialog from "./notion_delete_dialog.contract"
+use PageModal from "../../../shared/components/modal.contract"
 
 shape NotionPageRow
   key: string
@@ -124,6 +125,7 @@ component NotionPagesScreen
     integration: NotionConnection
     source: ConnectionSource
     reread: action
+  state gateOpen = false
   state q = ""
   state rows: NotionPageRow[] = []
   state kept: NotionPageRow[] = []
@@ -484,62 +486,63 @@ component NotionPagesScreen
     toast = t("my.notion.deleteFailed")
   action hideToast
     toast = ""
+  action noteGate
+    gateOpen = true
+    giveUpSearch()
   view
-    column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" accent-color="push.ac"
-      if source.known and not source.failed and not integration.enabled
-        OffLine()
-          TermsUpdateLink(termsAgreed=termsAgreed)
-      else
-        column flex=1 min-height=0 display="flex" flex-direction="column"
-          if toast != ""
-            Toast(message=toast, dismiss=hideToast, seq=0)
-          ConnectionGate(ready=(sourceSettled(source) and (loaded or failed or searchFailure)), active=active, opened=giveUpSearch, label=t("common.loading"), testId="notion-loading")
-            if reconnect and reconnectMessage != ""
-              row display="flex" align-items="center" gap=8 margin="0 20px 8px" padding="10px 12px" background-color="push.fill" class=radiusCard
-                text keepWords(reconnectMessage) overflow-wrap="anywhere" class=c1 color="push.t2" flex=1 min-width=0 testId="notion-reconnect-message"
-                button press=reconnectNow disabled=pending(linked) testId="notion-reconnect" padding="8px 12px" background-color="push.fill2" border-radius=16 flex-shrink=0
-                  text t("connections.reconnect") class=c1 font-weight=700 color="push.t1"
-            if failed or searchFailure
-              column flex=1 align-items="center" justify-content="center" gap=12 padding="40px 24px"
-                text keepWords((searchFailure ? t("my.notion.searchFailed") : errorText)) overflow-wrap="anywhere" class=b1 color="push.t2" text-align="center" testId="notion-search-error"
-                if consentReview
-                  button press=openConsent testId="notion-consent-review" padding="8px 16px" background-color="push.fill" border-radius=16
-                    text t("connections.consentReview") class=c1 font-weight=700 color="push.t1"
-                else if toConnections
-                  button press=backToConnections testId="notion-back-connections" padding="8px 16px" background-color="push.fill" border-radius=16
-                    text keepWords(t("notion.backToConnections")) overflow-wrap="anywhere" class=c1 font-weight=700 color="push.t1"
-                else if not consentRequired
-                  button press=retry testId="notion-search-retry" padding="8px 16px" background-color="push.fill" border-radius=16
-                    text t("common.retry") class=c1 font-weight=700 color="push.t1"
-            else if not loaded
-              column flex=1 align-items="center" justify-content="center" padding="40px 24px" testId="notion-searching"
-                progress aria-label=t("common.loading")
-            else if rows.length == 0
-              if q == ""
-                column flex=1 align-items="center" justify-content="center" gap=12 padding="40px 24px" testId="notion-empty-pages"
-                  text keepWords(t("notion.noPages")) overflow-wrap="anywhere" class=b1 color="push.t2" text-align="center"
-                  text keepWords(t("notion.noPagesBody")) overflow-wrap="anywhere" class=c1 color="push.t3" text-align="center"
-                  button press=reconnectNow disabled=pending(linked) testId="notion-empty-reconnect" padding="8px 16px" background-color="push.fill" border-radius=16
+    PageModal(title="", titleId="", testId="notion-modal", body="list", actionLabel=(source.known and not source.failed and not integration.enabled or not (sourceSettled(source) and (loaded or failed or searchFailure) or gateOpen) ? "" : t("notion.importCount", count=toImportIds.length)), action=importPicked, actionId="notion-import", actionDisabled=(not canImport), actionBusy=false, secondaryLabel="", secondary=hideToast, secondaryId="")
+      column flex=1 min-height=0 display="flex" flex-direction="column" accent-color="push.ac"
+        if source.known and not source.failed and not integration.enabled
+          OffLine()
+            TermsUpdateLink(termsAgreed=termsAgreed)
+        else
+          column flex=1 min-height=0 display="flex" flex-direction="column"
+            if toast != ""
+              Toast(message=toast, dismiss=hideToast, seq=0)
+            ConnectionGate(ready=(sourceSettled(source) and (loaded or failed or searchFailure)), active=active, opened=noteGate, label=t("common.loading"), testId="notion-loading")
+              if reconnect and reconnectMessage != ""
+                row display="flex" align-items="center" gap=8 margin="0 20px 8px" padding="10px 12px" background-color="push.fill" class=radiusCard
+                  text keepWords(reconnectMessage) overflow-wrap="anywhere" class=c1 color="push.t2" flex=1 min-width=0 testId="notion-reconnect-message"
+                  button press=reconnectNow disabled=pending(linked) testId="notion-reconnect" padding="8px 12px" background-color="push.fill2" border-radius=16 flex-shrink=0
                     text t("connections.reconnect") class=c1 font-weight=700 color="push.t1"
+              if failed or searchFailure
+                column flex=1 align-items="center" justify-content="center" gap=12 padding="40px 24px"
+                  text keepWords((searchFailure ? t("my.notion.searchFailed") : errorText)) overflow-wrap="anywhere" class=b1 color="push.t2" text-align="center" testId="notion-search-error"
+                  if consentReview
+                    button press=openConsent testId="notion-consent-review" padding="8px 16px" background-color="push.fill" border-radius=16
+                      text t("connections.consentReview") class=c1 font-weight=700 color="push.t1"
+                  else if toConnections
+                    button press=backToConnections testId="notion-back-connections" padding="8px 16px" background-color="push.fill" border-radius=16
+                      text keepWords(t("notion.backToConnections")) overflow-wrap="anywhere" class=c1 font-weight=700 color="push.t1"
+                  else if not consentRequired
+                    button press=retry testId="notion-search-retry" padding="8px 16px" background-color="push.fill" border-radius=16
+                      text t("common.retry") class=c1 font-weight=700 color="push.t1"
+              else if not loaded
+                column flex=1 align-items="center" justify-content="center" padding="40px 24px" testId="notion-searching"
+                  progress aria-label=t("common.loading")
+              else if rows.length == 0
+                if q == ""
+                  column flex=1 align-items="center" justify-content="center" gap=12 padding="40px 24px" testId="notion-empty-pages"
+                    text keepWords(t("notion.noPages")) overflow-wrap="anywhere" class=b1 color="push.t2" text-align="center"
+                    text keepWords(t("notion.noPagesBody")) overflow-wrap="anywhere" class=c1 color="push.t3" text-align="center"
+                    button press=reconnectNow disabled=pending(linked) testId="notion-empty-reconnect" padding="8px 16px" background-color="push.fill" border-radius=16
+                      text t("connections.reconnect") class=c1 font-weight=700 color="push.t1"
+                else
+                  column flex=1 align-items="center" justify-content="center" gap=12 padding="40px 24px" testId="notion-empty-results"
+                    text keepWords(t("notion.noResults")) overflow-wrap="anywhere" class=b1 color="push.t2" text-align="center"
               else
-                column flex=1 align-items="center" justify-content="center" gap=12 padding="40px 24px" testId="notion-empty-results"
-                  text keepWords(t("notion.noResults")) overflow-wrap="anywhere" class=b1 color="push.t2" text-align="center"
-            else
-              list background-color="push.bg" id="notion-pages" keyboardDismissMode="on-drag" virtualized=true appearance="none" flex=1 min-height=0 estimated-item-height=76 class=headerEdge testId="notion-pages" reachend=loadMore
-                for r in rows key=r.id
-                  NotionPageRowView(r=r, scope=scope, checked=checked.includes(r.id), disabled=(limitReached and not checked.includes(r.id)), imported=(r.sourceId != ""), importing=(importing == r.id), failed=(importing != r.id and resultFor(results, r.id).pageId != "" and not resultFor(results, r.id).ok), failedText=(resultFor(results, r.id).error == t("connections.consentRequired") ? t("connections.consentRequired") : resultFor(results, r.id).error == t("connections.consentNeeded") ? t("connections.consentNeeded") : ""), toggle=toggle(r.id, r.key), retry=retryImport(r.id), reimport=reimport(r.id), askDelete=askDelete(r.id))
-                if pending(found) and loaded
-                  text t("common.loading") role="status" class=c1 color="push.t3" padding=12 testId="notion-paging"
-                if limitReached
-                  text keepWords(t("notion.limitReached")) overflow-wrap="anywhere" class=c1 color="push.t3" padding="12px 20px" testId="notion-limit"
-            if consentReview and not failed
-              row display="flex" align-items="center" gap=8 margin="0 20px 8px" padding="10px 12px" background-color="push.fill" class=radiusCard
-                text keepWords(t("connections.consentNeeded")) overflow-wrap="anywhere" class=c1 color="push.t2" flex=1 min-width=0 testId="notion-consent-needed"
-                button press=openConsent testId="notion-consent-review" padding="8px 12px" background-color="push.fill2" border-radius=16 flex-shrink=0
-                  text t("connections.consentReview") class=c1 font-weight=700 color="push.t1"
-            if leftOut > 0 and not leftClosed
-              text t("notion.unimportedLeft", count=leftOut) class=c1 color="push.t2" font-size="min(0.8125rem, 22px)" line-height="min(1.125rem, 30px)" padding="8px 20px 0" testId="notion-unimported"
-            row display="flex" align-items="center" padding="12px 20px" background-color="push.bg"
-              button press=importPicked disabled=(not canImport) testId="notion-import" display="flex" align-items="center" justify-content="center" min-height=52 flex=1 class=radiusCard background-color="push.ac" opacity=(canImport ? 1 : 0.4)
-                text keepWords(t("notion.importCount", count=toImportIds.length)) overflow-wrap="anywhere" class=b1 font-size="min(1rem, 22px)" line-height="min(1.5rem, 30px)" font-weight=700 color="push.onFill"
-          NotionDeleteDialog(scope=scope, confirm=confirmDelete)
+                list background-color="push.bg" id="notion-pages" keyboardDismissMode="on-drag" virtualized=true appearance="none" flex=1 min-height=0 estimated-item-height=76 class=headerEdge testId="notion-pages" reachend=loadMore
+                  for r in rows key=r.id
+                    NotionPageRowView(r=r, scope=scope, checked=checked.includes(r.id), disabled=(limitReached and not checked.includes(r.id)), imported=(r.sourceId != ""), importing=(importing == r.id), failed=(importing != r.id and resultFor(results, r.id).pageId != "" and not resultFor(results, r.id).ok), failedText=(resultFor(results, r.id).error == t("connections.consentRequired") ? t("connections.consentRequired") : resultFor(results, r.id).error == t("connections.consentNeeded") ? t("connections.consentNeeded") : ""), toggle=toggle(r.id, r.key), retry=retryImport(r.id), reimport=reimport(r.id), askDelete=askDelete(r.id))
+                  if pending(found) and loaded
+                    text t("common.loading") role="status" class=c1 color="push.t3" padding=12 testId="notion-paging"
+                  if limitReached
+                    text keepWords(t("notion.limitReached")) overflow-wrap="anywhere" class=c1 color="push.t3" padding="12px 20px" testId="notion-limit"
+              if consentReview and not failed
+                row display="flex" align-items="center" gap=8 margin="0 20px 8px" padding="10px 12px" background-color="push.fill" class=radiusCard
+                  text keepWords(t("connections.consentNeeded")) overflow-wrap="anywhere" class=c1 color="push.t2" flex=1 min-width=0 testId="notion-consent-needed"
+                  button press=openConsent testId="notion-consent-review" padding="8px 12px" background-color="push.fill2" border-radius=16 flex-shrink=0
+                    text t("connections.consentReview") class=c1 font-weight=700 color="push.t1"
+              if leftOut > 0 and not leftClosed
+                text t("notion.unimportedLeft", count=leftOut) class=c1 color="push.t2" font-size="min(0.8125rem, 22px)" line-height="min(1.125rem, 30px)" padding="8px 20px 0" testId="notion-unimported"
+            NotionDeleteDialog(scope=scope, confirm=confirmDelete)

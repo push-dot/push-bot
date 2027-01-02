@@ -3,6 +3,7 @@ use h2 from "../../../theme/tokens.contract"
 use ConsentView, TransferNoticeBody from "../../bots/index.contract"
 use LegalLinks, legalUrl, legalPath from "../../terms/index.contract"
 use Reply from "./shapes.contract"
+use PageModal from "../../../shared/components/modal.contract"
 
 component AiTransferNoticeScreen
   props
@@ -13,8 +14,8 @@ component AiTransferNoticeScreen
   action readMore
     open(legalPath("privacyConsent"))
   view
-    scroll flex=1 min-height=0 background-color="push.bg" color="push.t1" testId="ai-transfer-notice"
-      column padding="8px 24px 40px" gap=20 display="flex" flex-direction="column"
+    PageModal(title="", titleId="", testId="ai-transfer-notice", body="scroll", actionLabel="", action=readMore, actionId="", actionDisabled=false, actionBusy=false, secondaryLabel="", secondary=readMore, secondaryId="")
+      column padding="8px 0 40px" gap=20 display="flex" flex-direction="column"
         text keepWords(t("bot.consent.title")) role="heading" aria-level=1 class=h2 testId="ai-transfer-notice-title" overflow-wrap="anywhere"
         TransferNoticeBody(updated=false, version=shownVersion, offered=false, readMore=readMore, prefix="")
 
