@@ -1,6 +1,6 @@
 use keepWords from "../../../shared/components/text.contract"
 use b2, c1 from "../../../theme/tokens.contract"
-use SheetBody from "../../../shared/components/sheet_body.contract"
+use NormalModal from "../../../shared/components/modal.contract"
 
 component CrashReportSheet
   props
@@ -15,7 +15,7 @@ component CrashReportSheet
     send: action
     dismiss: action
   view
-    SheetBody(title=t("crash.title"), description=t("crash.description"), titleId="crash-title", testId="crash-sheet", gap=12, page=false, scrollBody=true, scrollTitle=true, actionLabel=(canSend ? t("crash.send") : ""), action=send, actionId="crash-send", actionDisabled=busy, secondaryLabel=t("crash.dismiss"), secondary=dismiss, secondaryId="crash-dismiss", secondaryDisabled=busy, actionTone="brand")
+    NormalModal(title=t("crash.title"), text=t("crash.description"), titleId="crash-title", testId="crash-sheet", actionLabel=(canSend ? t("crash.send") : ""), action=send, actionId="crash-send", actionDisabled=busy, secondaryLabel=t("crash.dismiss"), secondary=dismiss, secondaryId="crash-dismiss", secondaryDisabled=busy)
       column display="flex" flex-direction="column" gap=12 testId="crash-preview"
         column display="flex" flex-direction="column" gap=4
           text t("crash.appVersion") class=c1 color="push.t3"

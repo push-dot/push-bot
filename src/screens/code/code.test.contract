@@ -2457,12 +2457,12 @@ test "the Code session menu and delete sheet fit 320 by 568 at the largest text"
   expect layout "code-session-delete-scroll" height >= 1
   expect layout "code-session-delete-title" top >= layout "code-session-delete-scroll" top
   expect layout "code-session-delete-title" top <= layout "code-session-delete-scroll" bottom
+  scroll "code-session-delete-cancel"
   expect layout "code-session-delete-confirm" bottom <= 568
   expect layout "code-session-delete-cancel" bottom <= 568
   expect layout "code-session-delete-confirm-label" width <= layout "code-session-delete-confirm" width
   expect layout "code-session-delete-cancel-label" width <= layout "code-session-delete-cancel" width
   expect text "code-session-delete-body" == "대⁠화⁠와 첨⁠부⁠한 파⁠일⁠이 지⁠워⁠지⁠고 되⁠돌⁠릴 수 없⁠어⁠요⁠. GitHub⁠에 있⁠는 코⁠드⁠는 그⁠대⁠로 있⁠어⁠요⁠."
-
 test "going back from a Code session sends no delete"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}

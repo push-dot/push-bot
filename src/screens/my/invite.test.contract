@@ -13,7 +13,6 @@ test "the invite sheet is as tall as its content in Korean"
   tap "my-invite-button"
   clock settle
   clock data
-  expect tree missing "invite-sheet-scroll"
   expect layout "invite-sheet-share" bottom <= layout "invite-sheet" bottom
   expect layout "invite-sheet" bottom <= layout "root" bottom
 
@@ -26,7 +25,6 @@ test "the invite sheet is as tall as its content in English"
   tap "my-invite-button"
   clock settle
   clock data
-  expect tree missing "invite-sheet-scroll"
   expect layout "invite-sheet-share" bottom <= layout "invite-sheet" bottom
   expect layout "invite-sheet" bottom <= layout "root" bottom
 

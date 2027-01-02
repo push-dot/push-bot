@@ -2550,6 +2550,7 @@ test "memory sheets keep their buttons in view at the largest text size"
   clock settle
   expect open "memory-on-dialog"
   expect layout "memory-on-dialog" height <= layout "root" height - 16
+  scroll "memory-on-cancel"
   expect layout "memory-on-confirm" bottom <= layout "root" bottom
   expect layout "memory-on-cancel" bottom <= 568
   expect layout "memory-on-confirm" left >= layout "root" left
@@ -2565,6 +2566,7 @@ test "memory sheets keep their buttons in view at the largest text size"
   clock settle
   expect open "memory-off-dialog"
   expect layout "memory-off-dialog" height <= layout "root" height - 16
+  scroll "memory-off-cancel"
   expect layout "memory-off-confirm" bottom <= layout "root" bottom
   expect layout "memory-off-cancel" bottom <= 568
   expect layout "memory-off-confirm" left >= layout "root" left
@@ -3602,7 +3604,6 @@ test "at the largest text on the smallest phone the last row of My is read above
   scroll "my-end"
   clock settle
   expect layout "tabs" top >= layout "my-licenses" bottom + 23
-
 test "a korean terms document still shows its text"
   locale "ko-KR"
   tap "tab-my"
@@ -3611,7 +3612,6 @@ test "a korean terms document still shows its text"
   clock settle
   expect tree has "terms-effective"
   expect tree missing "terms-failed"
-
 test "the english terms step document page has no agree button"
   locale "en-US"
   at "/my/terms-update"

@@ -2,7 +2,7 @@ use keepWords from "../../../shared/components/text.contract"
 use h2, b2, c1 from "../../../theme/tokens.contract"
 use Mascot from "../../../shared/components/mascot.contract"
 use MaterialDetailView from "./material_sheet.contract"
-use SheetBody from "../../../shared/components/sheet_body.contract"
+use ModalButton, NormalModal from "../../../shared/components/modal.contract"
 use TextSizeProbe from "../../../shared/components/text_size_probe.contract"
 
 shape BotChoice
@@ -35,15 +35,14 @@ component BotPickList
   action noop
     refresh bots
   view
-    SheetBody(title=title, description=subtitle, titleId="bot-pick-title", testId="bot-pick-sheet", gap=8, page=false, scrollBody=true, scrollTitle=true, actionLabel="", action=noop, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, actionTone="brand")
+    NormalModal(title=title, text=subtitle, titleId="bot-pick-title", testId="bot-pick-sheet", actionLabel="", action=noop, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false)
       column display="flex" flex-direction="column" position="relative"
         TextSizeProbe(fit=measure)
         if failed(bots)
           column align-items="center" gap=8 padding="32px 24px" role="alert" testId="bot-pick-error"
             text keepWords(t("bot.listLoadFailed")) overflow-wrap="anywhere" class=h2 text-align="center"
             text keepWords(t("bot.networkError")) overflow-wrap="anywhere" class=b2 color="push.t3" text-align="center"
-            button press=reload testId="bot-pick-retry"
-              text t("common.retry") class=c1 font-weight=700
+            ModalButton(label=t("common.retry"), press=reload, disabled=false, busy=false, tone="plain", testId="bot-pick-retry", grow=false)
         else if pending(bots) and shown.length == 0
           column align-items="center" padding="32px 24px" testId="bot-pick-loading"
             progress aria-label=t("bot.home.loading")
@@ -77,7 +76,7 @@ component SendBotSheet
     if head.found
       BotPickList(title=t("materials.send.title"), subtitle=head.title, pick=pick, back=back)
     else
-      SheetBody(title=t("materials.send.title"), description="", titleId="bot-pick-title", testId="bot-pick-sheet", gap=8, page=false, scrollBody=true, scrollTitle=true, actionLabel="", action=noop, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, actionTone="brand")
+      NormalModal(title=t("materials.send.title"), text="", titleId="bot-pick-title", testId="bot-pick-sheet", actionLabel="", action=noop, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false)
         if pending(head)
           column align-items="center" padding="32px 24px" testId="bot-pick-loading"
             progress aria-label=t("materials.loadingAria")
@@ -85,8 +84,7 @@ component SendBotSheet
           column align-items="center" gap=8 padding="32px 24px" role="alert" testId="bot-pick-material-error"
             text keepWords(t("materials.loadFailed")) overflow-wrap="anywhere" class=h2 text-align="center"
             text keepWords(t("bot.networkError")) overflow-wrap="anywhere" class=b2 color="push.t3" text-align="center"
-            button press=retry testId="bot-pick-material-retry"
-              text t("common.retry") class=c1 font-weight=700
+            ModalButton(label=t("common.retry"), press=retry, disabled=false, busy=false, tone="plain", testId="bot-pick-material-retry", grow=false)
 
 component CreateBotSheet
   props

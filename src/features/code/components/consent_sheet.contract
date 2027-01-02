@@ -32,4 +32,4 @@ component CodeConsentSheet
     else
       open(path("terms", "privacyConsent"))
   view
-    ConsentView(failed=failed, busy=pending(granted), updated=false, version=shownVersion, offered=false, agree=agree, decline=back, readMore=readMore, prefix="")
+    ConsentView(page=false, failed=failed, busy=pending(granted), updated=false, version=shownVersion, offered=false, agree=agree, decline=back, readMore=readMore, prefix="")

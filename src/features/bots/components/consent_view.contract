@@ -1,6 +1,5 @@
 use h3, b2, c1, button from "../../../theme/tokens.contract"
-use SheetBody, SheetActions from "../../../shared/components/sheet_body.contract"
-use TextSizeProbe from "../../../shared/components/text_size_probe.contract"
+use NormalModal, PageModal from "../../../shared/components/modal.contract"
 use keepWords from "../../../shared/components/text.contract"
 
 shape AiNotice
@@ -52,8 +51,32 @@ component TransferNoticeBody
       button press=readMore aria-label=t("bot.consent.readMore") testId=`${prefix}consent-detail` align-self="flex-start" margin-top=5 padding=0 -exact-hit-slop=12
         text t("bot.consent.readMore") class=c1 font-weight=600 text-decoration-line="underline"
 
+component ConsentModal
+  props
+    page: bool
+    title: string
+    titleId: string
+    testId: string
+    actionLabel: string
+    action: action
+    actionId: string
+    actionDisabled: bool
+    secondaryLabel: string
+    secondary: action
+    secondaryId: string
+    secondaryDisabled: bool
+  slot
+  view
+    if page
+      PageModal(title=title, titleId=titleId, testId=testId, body="scroll", actionLabel=actionLabel, action=action, actionId=actionId, actionDisabled=actionDisabled, actionBusy=false, secondaryLabel=secondaryLabel, secondary=secondary, secondaryId=secondaryId)
+        children
+    else
+      NormalModal(title=title, text="", titleId=titleId, testId=testId, actionLabel=actionLabel, action=action, actionId=actionId, actionDisabled=actionDisabled, secondaryLabel=secondaryLabel, secondary=secondary, secondaryId=secondaryId, secondaryDisabled=secondaryDisabled)
+        children
+
 component ConsentView
   props
+    page: bool
     failed: bool
     busy: bool
     updated: bool
@@ -63,17 +86,14 @@ component ConsentView
     decline: action
     readMore: action
     prefix: string
-  state large = false
-  action measure(w: number, h: number)
-    large = h >= 28
   action confirm
     agree(version)
+  action refuse
+    if not busy
+      decline()
   view
     column display="flex" flex-direction="column" flex-grow=1 min-height=0
-      SheetBody(title=keepWords(t("bot.consent.title")), description="", titleId=`${prefix}consent-title`, testId=`${prefix}consent-sheet`, gap=14, page=false, scrollBody=true, scrollTitle=true, actionLabel=(large ? "" : t("bot.consent.agree")), action=confirm, actionId=`${prefix}consent-agree`, actionDisabled=busy, secondaryLabel=(large ? "" : t("bot.consent.decline")), secondary=decline, secondaryId=`${prefix}consent-decline`, secondaryDisabled=busy, actionTone="brand")
-        TextSizeProbe(fit=measure)
+      ConsentModal(page=page, title=t("bot.consent.title"), titleId=`${prefix}consent-title`, testId=`${prefix}consent-sheet`, actionLabel=t("bot.consent.agree"), action=confirm, actionId=`${prefix}consent-agree`, actionDisabled=busy, secondaryLabel=t("bot.consent.decline"), secondary=refuse, secondaryId=`${prefix}consent-decline`, secondaryDisabled=busy)
         TransferNoticeBody(updated=updated, version=version, offered=offered, readMore=readMore, prefix=prefix)
         if failed
           text keepWords(t("bot.consent.error")) overflow-wrap="anywhere" class=c1 color="push.red" role="alert" testId=`${prefix}consent-error`
-        if large
-          SheetActions(actionLabel=t("bot.consent.agree"), action=confirm, actionId=`${prefix}consent-agree`, actionDisabled=busy, actionTone="brand", secondaryLabel=t("bot.consent.decline"), secondary=decline, secondaryId=`${prefix}consent-decline`, secondaryDisabled=busy)

@@ -1,6 +1,6 @@
-use b2, c1, radiusPill from "../../../theme/tokens.contract"
+use b2, c1 from "../../../theme/tokens.contract"
 use SheetHeading from "../../../shared/components/connection_row.contract"
-use SheetBody, SheetButton from "../../../shared/components/sheet_body.contract"
+use ModalButton, NormalModal from "../../../shared/components/modal.contract"
 use keepWords from "../../../shared/components/text.contract"
 use ConnectionGate from "../../../shared/components/connection_gate.contract"
 use GitHubStatus, GitHubRepos, githubUserLine from "./github.contract"
@@ -44,7 +44,7 @@ component GitHubSheet
     opened = true
   derive userLine = githubUserLine(github.accountLogin, github.userAuthorized, github.userLogin)
   view
-    SheetBody(title="", description="", titleId="", testId=bodyId, gap=12, page=false, scrollBody=true, scrollTitle=true, actionLabel=mainLabel, action=main, actionId=(failed ? `${testId}-sheet-retry` : showConnect ? `${testId}-sheet-connect` : `${testId}-sheet-authorize`), actionDisabled=busy, secondaryLabel=t("common.close"), secondary=close, secondaryId=closeId, secondaryDisabled=false, actionTone="")
+    NormalModal(title="", text="", titleId="", testId=bodyId, actionLabel=mainLabel, action=main, actionId=(failed ? `${testId}-sheet-retry` : showConnect ? `${testId}-sheet-connect` : `${testId}-sheet-authorize`), actionDisabled=busy, secondaryLabel=t("common.close"), secondary=close, secondaryId=closeId, secondaryDisabled=false)
       column display="flex" flex-direction="column" gap=12
         SheetHeading(tile=tile, title="GitHub", titleId=titleId, testId=testId)
         if failed
@@ -66,8 +66,7 @@ component GitHubSheet
                   column display="flex" flex-direction="column" gap=4 testId=`${testId}-repos`
                     if not reposCurrent or repos.error != ""
                       text keepWords(repos.error != "" ? repos.error : t("common.loadFailed")) overflow-wrap="anywhere" class=c1 color="push.t3" testId=`${testId}-repos-error`
-                      button press=reloadRepos testId=`${testId}-repos-retry` padding="8px 16px" background-color="push.fill" class=radiusPill
-                        text t("common.retry") class=c1 font-weight=700
+                      ModalButton(label=t("common.retry"), press=reloadRepos, disabled=false, busy=false, tone="plain", testId=`${testId}-repos-retry`, grow=false)
                     else if repos.items.length == 0
                       text keepWords(t("github.reposEmpty")) overflow-wrap="anywhere" class=c1 color="push.t3" testId=`${testId}-repos-empty`
                     else
@@ -77,4 +76,4 @@ component GitHubSheet
                           if repo.isPrivate
                             text t("github.private") flex-shrink=0 white-space="nowrap" class=c1 color="push.t3" testId=`${testId}-repo-private-${repo.fullName}`
               if github.connected
-                SheetButton(label=t("connections.disconnect"), press=disconnect, disabled=busy, tone="red", testId=`${testId}-disconnect`, grow=false)
+                ModalButton(label=t("connections.disconnect"), press=disconnect, disabled=busy, busy=false, tone="red", testId=`${testId}-disconnect`, grow=false)

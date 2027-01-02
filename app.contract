@@ -866,18 +866,14 @@ component PushBot
                             text t("code.connect")
                       else if e.name == "codePlugins"
                         PageHeader(nested=nestedIn(t.stack, e.id, onWeb), plain=(presentedIn(t.stack, e.id, onWeb) != "modal"), leadId="code-plugins-close", back=back, closeAll=closeModal(false), title=t("code.plugins.title"), titleId="code-plugins-title")
-                      else if e.name == "codeModel"
-                        AppHeader(lead="close", leadId="code-model-close", press=back, title=t("code.model.title"), titleId="code-model-title", large=false)
                       else if e.name == "codePublish"
                         PageHeader(nested=nestedIn(t.stack, e.id, onWeb), plain=false, leadId="code-publish-close", back=back, closeAll=closeModal(false), title=t("code.publish.title"), titleId="code-publish-title")
-                      else if e.name == "codeAttach"
-                        AppHeader(lead="close", leadId="code-attach-close", press=back, title=t("code.attach.title"), titleId="code-attach-title", large=false)
                       else if e.name == "session"
                         AppHeader(lead="back", leadId="code-session-back", press=back, title=(e.params.sessionId == "new" ? t("code.session.new") : "Code"), titleId="title-code-session", large=false)
                           if e.params.sessionId != "new"
                             button buttonStyle="glass" width=44 height=44 popovertarget=`code-session-menu-${e.id}` aria-label=t("agenda.more") testId="code-session-more"
                               image "symbol:ellipsis" font-size=22
-                      else if ["connectionConsent", "codeConsent", "aiTransferAgree", "materials", "bots"].includes(e.name) or (e.name == "codeKey" and (kindOf(e, onWeb) == "normal" or not isCodeCompany(e.params.service)))
+                      else if ["codeModel", "codeAttach", "connectionConsent", "codeConsent", "aiTransferAgree", "materials", "bots"].includes(e.name) or (e.name == "codeKey" and (kindOf(e, onWeb) == "normal" or not isCodeCompany(e.params.service)))
                         text "" display="none"
                       else if ownsMy(e.name)
                         MyHeader(route=e.name, section=(e.name == "codeKey" ? e.params.service : e.params.section), drawerId=(nav.tab == t.name ? "home-drawer-open" : `home-drawer-open-${t.name}`), openDrawer=openDrawer, invite=follow(path("inviteLink")), back=back, closeAll=closeModal(false), nested=nestedIn(t.stack, e.id, onWeb), plain=(presentedIn(t.stack, e.id, onWeb) != "modal"), search=search, setSearch=setSearch, web=onWeb, connectionsCount=connectionsCount, connectionsOnly=connectionsOnly, toggleConnectionsOnly=toggleConnectionsOnly)
@@ -927,7 +923,7 @@ component PushBot
             column flex=1 align-items="center" justify-content="center" display="flex" flex-direction="column"
               progress aria-label=t("common.loading") testId="consent-loading"
           else
-            ConsentView(failed=gateFailed, busy=pending(gateAgreed), updated=gate.transferUpdateRequired, version=gateNoticeVersion, offered=false, agree=agreeGate, decline=declineGate, readMore=openGateTerms, prefix="gate-")
+            ConsentView(page=false, failed=gateFailed, busy=pending(gateAgreed), updated=gate.transferUpdateRequired, version=gateNoticeVersion, offered=false, agree=agreeGate, decline=declineGate, readMore=openGateTerms, prefix="gate-")
       A2uiTestHarness()
       TermsUpdateAlert(shown=access.kind == "admitted", date=links.updateDate, open=openTermsUpdate, later=laterTermsUpdate)
       RestoredToast(admitted=(access.kind == "admitted" and not updateRequired), busy=(crashToast != "" or gate.termsRequired or showConsentGate))

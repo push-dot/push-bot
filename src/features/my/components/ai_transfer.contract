@@ -49,4 +49,4 @@ component AiTransferAgreeSheet
     else
       open(path("terms", "privacyConsent"))
   view
-    ConsentView(failed=failed, busy=pending(agreed), updated=updated, version=shownVersion, offered=offered, agree=agree, decline=back, readMore=readMore, prefix="")
+    ConsentView(page=false, failed=failed, busy=pending(agreed), updated=updated, version=shownVersion, offered=offered, agree=agree, decline=back, readMore=readMore, prefix="")

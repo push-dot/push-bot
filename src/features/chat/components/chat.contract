@@ -4,7 +4,7 @@ use h3, b1, b2, c1, c2, radiusSm, radiusLg from "../../../theme/tokens.contract"
 use BlinkingMascot from "../../../shared/components/mascot.contract"
 use Toast from "../../../shared/components/toast.contract"
 use TextSizeProbe from "../../../shared/components/text_size_probe.contract"
-use SheetBody from "../../../shared/components/sheet_body.contract"
+use NormalModal from "../../../shared/components/modal.contract"
 use ComposerInput from "../../../shared/components/composer.contract"
 use QuickChips from "./quick.contract"
 use MentionList from "./mention_list.contract"
@@ -943,13 +943,13 @@ component ChatScreen
         button commandfor=`chat-delete-${botId}` command="close"
           text t("common.cancel")
       dialog id=`chat-report-${botId}` aria-label=t("chat.menu.report") width="100%" box-sizing="border-box" max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"
-        SheetBody(title=t("chat.menu.report"), description="", titleId="report-title", testId="report-sheet", gap=8, page=false, scrollBody=false, scrollTitle=true, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, actionTone="mono")
+        NormalModal(title=t("chat.menu.report"), text="", titleId="report-title", testId="report-sheet", actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false)
           column gap=8
-            button press=report("harmful") commandfor=`chat-report-${botId}` command="close" testId="report-reason-harmful" width="100%" box-sizing="border-box" min-height=52 padding="0 16px" border-radius=16 background-color="push.fill" display="flex" align-items="center"
+            button press=report("harmful") commandfor=`chat-report-${botId}` command="close" testId="report-reason-harmful" text-align="left" width="100%" box-sizing="border-box" min-height=52 padding="0 16px" border-radius=16 background-color="push.fill" display="flex" align-items="center"
               text t("chat.report.harmful") class=b1 color="push.t1"
-            button press=report("wrong") commandfor=`chat-report-${botId}` command="close" testId="report-reason-wrong" width="100%" box-sizing="border-box" min-height=52 padding="0 16px" border-radius=16 background-color="push.fill" display="flex" align-items="center"
+            button press=report("wrong") commandfor=`chat-report-${botId}` command="close" testId="report-reason-wrong" text-align="left" width="100%" box-sizing="border-box" min-height=52 padding="0 16px" border-radius=16 background-color="push.fill" display="flex" align-items="center"
               text keepWords(t("chat.report.wrong")) overflow-wrap="anywhere" class=b1 color="push.t1"
-            button press=report("other") commandfor=`chat-report-${botId}` command="close" testId="report-reason-other" width="100%" box-sizing="border-box" min-height=52 padding="0 16px" border-radius=16 background-color="push.fill" display="flex" align-items="center"
+            button press=report("other") commandfor=`chat-report-${botId}` command="close" testId="report-reason-other" text-align="left" width="100%" box-sizing="border-box" min-height=52 padding="0 16px" border-radius=16 background-color="push.fill" display="flex" align-items="center"
               text t("chat.report.other") class=b1 color="push.t1"
       if reportToast != ""
         Toast(message=reportToast, dismiss=hideReportToast, seq=reportToastSeq)

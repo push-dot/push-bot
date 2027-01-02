@@ -1,7 +1,6 @@
 use keepWords from "../../../shared/components/text.contract"
 use ConsentSection from "../../../shared/components/consent_body.contract"
-use SheetBody from "../../../shared/components/sheet_body.contract"
-use TextSizeProbe from "../../../shared/components/text_size_probe.contract"
+use NormalModal from "../../../shared/components/modal.contract"
 use ConnectLines, ConsentSentence from "../../../shared/components/connect_sheet.contract"
 use OffLine from "../../../shared/components/off_line.contract"
 use TermsUpdateLink from "../../auth/index.contract"
@@ -66,9 +65,6 @@ component ConnectionConsentScreen
     open: action
     swap: action
     grantConsent: action
-  state large = false
-  action measure(w: number, h: number)
-    large = h >= 28
   state errorText = ""
   state versionBlocked = false
   resource calendar = meGoogleIntegration(termsAgreed) when service == "calendar" as shape GoogleConnection else empty() transient
@@ -108,8 +104,7 @@ component ConnectionConsentScreen
   action openText
     open(path("consentText", service))
   view
-    SheetBody(title=copy.title, description="", titleId="consent-title", testId="consent-sheet", gap=12, page=false, scrollBody=large, scrollTitle=true, actionLabel=(off ? "" : t("connections.connect.action")), action=agree, actionId="consent-agree", actionDisabled=(pending(agreed) or versionBlocked), secondaryLabel=t("common.close"), secondary=back, secondaryId="consent-not-now", secondaryDisabled=false, actionTone="brand")
-      TextSizeProbe(fit=measure)
+    NormalModal(title=copy.title, text="", titleId="consent-title", testId="consent-sheet", actionLabel=(off ? "" : t("connections.connect.action")), action=agree, actionId="consent-agree", actionDisabled=(pending(agreed) or versionBlocked), secondaryLabel=t("common.close"), secondary=back, secondaryId="consent-not-now", secondaryDisabled=false)
       if off
         OffLine()
           TermsUpdateLink(termsAgreed=termsAgreed)
