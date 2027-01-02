@@ -4,7 +4,8 @@ use TextSizeProbe from "../../../shared/components/text_size_probe.contract"
 use Chevron from "../../../shared/components/chevron.contract"
 use Toast from "../../../shared/components/toast.contract"
 use NoticeSheet from "./legal.contract"
-use MyCheckout, MyPlans, MyPlanCard from "./billing.contract"
+use MyPlans, MyPlanCard from "./billing.contract"
+use MyCheckout from "./checkout.contract"
 use priceCase from "./store_item.contract"
 use priceText, wonBelow, creditsTitle, vatNote, priceKnown, chargedAbroad from "./price.contract"
 use LegalLinks, legalUrl from "../../terms/index.contract"
@@ -75,7 +76,7 @@ component PlanBuyFooter
       else if showUpgrade
         column padding=(large ? "14px 0px 6px 0px" : "14px 16px 6px 16px") display="flex" flex-direction="column"
           text keepWords(t("billing.renewLine.subscription")) class=c1 color="push.t2" font-size="min(0.8125rem, 22px)" line-height="min(1.125rem, 30px)" text-align="center" padding="0 0 8px 0" testId="plan-renew-line" overflow-wrap="anywhere"
-          MyCheckout(scope=scope, itemId=itemId, plan=plan, open=open, fresh=fresh, disabled=(not chosenBuyable), priceCase=priceCase, label=startLabel, testId="plan-upgrade", done=reload, notify=notify, retryProducts=retryMissing)
+          MyCheckout(scope=scope, itemId=itemId, plan=plan, open=open, fresh=fresh, disabled=(not chosenBuyable), priceCase=priceCase, label=startLabel, testId="plan-upgrade", solid=true, done=reload, notify=notify, retryProducts=retryMissing)
             row min-height=52 padding=(large ? "8px 8px" : "8px 16px") box-sizing="border-box" align-items="center" justify-content="center" background-color="push.ac" class=radiusCard display="flex" opacity=(chosenBuyable ? 1 : 0.4)
               text keepWords(startLabel) class=button color="push.onFill" flex=1 min-width=0 text-align="center" testId="plan-upgrade-label" overflow-wrap="break-word"
 
@@ -176,7 +177,7 @@ component MyPlan
             if plansShown.credits.buyable
               text keepWords(t("billing.renewLine.credits")) class=c1 color="push.t2" font-size="min(0.8125rem, 22px)" line-height="min(1.125rem, 30px)" text-align="center" padding="12px 20px 0 20px" testId="plan-credits-line" overflow-wrap="anywhere"
             column margin="12px 20px 0 20px" display="flex" flex-direction="column"
-              MyCheckout(scope=scope, itemId="push.bot.credits.topup", plan=plansShown.plan, open=plansShown.open, fresh=current(plans) and plans.loaded, disabled=(not plansShown.credits.buyable), priceCase=topupCase, label=t("billing.buyCredits"), testId="plan-credits", done=reload, notify=notify, retryProducts=retryMissing)
+              MyCheckout(scope=scope, itemId="push.bot.credits.topup", plan=plansShown.plan, open=plansShown.open, fresh=current(plans) and plans.loaded, disabled=(not plansShown.credits.buyable), priceCase=topupCase, label=t("billing.buyCredits"), testId="plan-credits", solid=false, done=reload, notify=notify, retryProducts=retryMissing)
                 row min-height=56 flex-wrap="wrap" row-gap=4 padding="8px 4px" box-sizing="border-box" gap=12 align-items="center" display="flex"
                   text keepWords(creditsTitle(items, "push.bot.credits.topup", topupCase)) flex=1 min-width=120 class=b2 font-weight=700 color="push.t1" testId="plan-credits-label" overflow-wrap="break-word"
                   column display="flex" flex-direction="column" align-items="flex-end" min-width=0
@@ -204,7 +205,7 @@ component MyPlan
               button press=openNotice("privacyPolicy") appearance="none" min-height=44 padding=0 background-color="transparent" display="flex" align-items="center" testId="plan-info-privacy"
                 text keepWords(t("my.privacy")) class=c1 color="push.t2" text-decoration-line="underline" overflow-wrap="anywhere"
             column margin="12px 20px 0 20px" display="flex" flex-direction="column"
-              MyCheckout(scope=scope, itemId="", plan=plansShown.plan, open=true, fresh=current(plans) and plans.loaded, disabled=false, priceCase="store", label=t("billing.restore"), testId="plan-restore", done=reload, notify=notify, retryProducts=retryMissing)
+              MyCheckout(scope=scope, itemId="", plan=plansShown.plan, open=true, fresh=current(plans) and plans.loaded, disabled=false, priceCase="store", label=t("billing.restore"), testId="plan-restore", solid=false, done=reload, notify=notify, retryProducts=retryMissing)
                 row min-height=44 padding="0 16px" align-items="center" justify-content="center" display="flex"
                   text keepWords(t("billing.restore")) class=b2 color="push.t2" overflow-wrap="break-word"
             if large and (ultraActive or showUpgrade)

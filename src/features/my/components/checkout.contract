@@ -1,0 +1,187 @@
+use radiusCard from "../../../theme/tokens.contract"
+use Reply from "./shapes.contract"
+use purchase, restorePurchases, purchasesStatus, PurchaseDetails, PurchasesStatus from "@exact/purchases"
+
+shape MyAccount
+  id: string
+
+shape MySettle
+  ok: bool
+  error: string
+  notice: string
+
+fn storeFailText(code: string): string = (code == "AbortError" or code == "" or code == "ITEM_UNAVAILABLE") ? "" : t("billing.failed")
+
+component MyCheckout
+  props
+    scope: string
+    itemId: string
+    plan: string
+    open: bool
+    fresh: bool
+    disabled: bool
+    priceCase: string
+    label: string
+    testId: string
+    solid: bool
+    done: action
+    notify: action
+    retryProducts: action
+  slot
+  state alert = ""
+  state alertTitle = ""
+  state alertClose = t("common.close")
+  state tries = 0
+  state early = false
+  state waiting = false
+  state waitSeq = 0
+  state wanted = false
+  resource store = purchasesStatus() as shape PurchasesStatus else empty() transient
+  resource ahead = meAccount() when itemId != "" and current(store) and not web as shape MyAccount else empty() transient
+  mutation account as shape MyAccount then afterAccount
+  mutation bought as shape PurchaseDetails then afterBuy
+  mutation restored as shape PurchaseDetails[] then afterRestore
+  mutation faked as shape Reply then afterFake
+  mutation settled as shape MySettle then afterSettle
+  derive busy = waiting or wanted or pending(store) or pending(account) or pending(bought) or pending(restored) or pending(faked) or pending(settled)
+  derive asking = waiting or wanted or pending(account) or pending(bought) or pending(restored) or pending(faked) or pending(settled)
+  derive web = store.store == "none"
+  derive priceBlocked = not web and (priceCase == "loading" or priceCase == "failed")
+  derive storeError = match failure(bought) { case some(f) => storeFailText(f.code), case none => match failure(restored) { case some(g) => storeFailText(g.code), case none => "" } }
+  derive storeUnavailable = match failure(bought) { case some(f) => f.code == "ITEM_UNAVAILABLE", case none => false }
+  action tell(message: string)
+    alertTitle = ""
+    alert = message
+    alertClose = t("common.close")
+    showModal(`${testId}-alert-${scope}`)
+  action preparing
+    alertTitle = t("billing.preparing.title")
+    alert = t("billing.preparing.body")
+    alertClose = t("common.ok")
+    showModal(`${testId}-alert-${scope}`)
+  action dismiss
+    alertTitle = ""
+    alert = ""
+    alertClose = t("common.close")
+  action startPurchase
+    tries = tries + 1
+    if itemId == "" and web
+      send settled = meSettle(true, "", plan)
+    else if itemId == ""
+      send restored = restorePurchases()
+    else if web
+      send faked = meFakeBuy(itemId)
+    else if current(ahead) and not failed(ahead) and ahead.id != ""
+      send bought = purchase(itemId=itemId, accountToken=ahead.id)
+    else if pending(ahead)
+      wanted = true
+    else
+      send account = meAccount()
+  action buyAhead
+    if wanted
+      wanted = false
+      if priceCase == "store"
+        send bought = purchase(itemId=itemId, accountToken=ahead.id)
+      else
+        waiting = false
+  action askAgain
+    if wanted
+      wanted = false
+      send account = meAccount()
+  action proceed
+    if not open and itemId != ""
+      tell(t("billing.closed"))
+    else if failed(store)
+      tell(t("billing.failed"))
+    else
+      startPurchase()
+  action arrived
+    if waiting
+      waiting = false
+  action giveUp
+    if waiting
+      waiting = false
+      if priceCase == "fallback"
+        preparing()
+  task carryEarly when early and fresh
+    after(1, carry)
+  task aheadIn when wanted and not pending(ahead) and current(ahead) and not failed(ahead) and ahead.id != "" key=tries
+    after(1, buyAhead)
+  task aheadOut when wanted and not pending(ahead) and (failed(ahead) or current(ahead) and ahead.id == "") key=tries
+    after(1, askAgain)
+  action carry
+    early = false
+    press()
+  action press
+    if not fresh
+      early = true
+    else if not busy and not disabled and not priceBlocked
+      if itemId == "" or web or priceCase == "store"
+        proceed()
+      else if priceCase == "fallback"
+        waiting = true
+        waitSeq = waitSeq + 1
+        retryProducts()
+  action afterAccount
+    match account
+      case some(a)
+        if a.id == ""
+          tell(t("billing.failed"))
+        else if priceCase == "store"
+          send bought = purchase(itemId=itemId, accountToken=a.id)
+        else
+          waiting = false
+      case none
+        alert = alert
+  action afterBuy
+    if match bought { case some(p) => p.purchaseState == "purchased", case none => false }
+      send settled = meSettle(false, itemId, plan)
+  action afterRestore
+    send settled = meSettle(true, "", plan)
+  action afterFake
+    match faked
+      case some(r)
+        if r.ok
+          send settled = meSettle(false, itemId, plan)
+        else
+          tell(r.error)
+      case none
+        alert = alert
+  action afterSettle
+    done()
+    match settled
+      case some(r)
+        if not r.ok
+          tell(r.error)
+        else if r.notice != ""
+          notify(r.notice)
+      case none
+        alert = alert
+  action showStoreError
+    tell(storeError)
+  task failing when storeError != "" key=tries
+    after(1, showStoreError)
+  task unavailable when storeUnavailable key=tries
+    after(1, preparing)
+  task loaded when priceCase == "store" key=waitSeq
+    change(arrived)
+  task failedPrice when priceCase == "failed" key=waitSeq
+    change(arrived)
+  task expired when waiting key=waitSeq
+    after(2500, giveUp)
+  view
+    button press=press disabled=(disabled or busy or priceBlocked) aria-label=label testId=testId display="flex" flex-direction="column" align-items="stretch" text-align="left" width="100%" opacity=1 position="relative" aria-busy=asking
+      column display="flex" flex-direction="column" opacity=(asking and not solid ? 0.4 : 1)
+        children
+      if asking
+        if solid
+          column position="absolute" left=0 right=0 top=0 bottom=0 display="flex" align-items="center" justify-content="center" pointer-events="none" background-color="push.ac" class=radiusCard testId=`${testId}-progress`
+            progress aria-label=t("billing.opening") color="push.onFill"
+        else
+          column position="absolute" left=0 right=0 top=0 bottom=0 display="flex" align-items="center" justify-content="center" pointer-events="none" testId=`${testId}-progress`
+            progress aria-label=t("billing.opening")
+    dialog id=`${testId}-alert-${scope}` role="alertdialog" aria-label=(alertTitle != "" ? alertTitle : alert)
+      if alert != ""
+        text alert testId=`${testId}-alert-text`
+      button press=dismiss commandfor=`${testId}-alert-${scope}` command="close" testId=`${testId}-alert-close`
+        text alertClose

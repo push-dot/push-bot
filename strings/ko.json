@@ -728,6 +728,7 @@
   "billing.buyCredits": "크레딧 구매",
   "billing.plan.loading": "플랜을 불러오는 중이에요",
   "billing.manageSubscription": "구독 관리 열기",
+  "billing.opening": "결제 화면을 여는 중",
   "billing.restore": "구매 항목 복원",
   "billing.ultraActive": "지금 ULTRA를 쓰고 있어요",
   "connections.notionDisconnected": "Notion 연결을 끊었어요",

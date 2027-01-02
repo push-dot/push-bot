@@ -728,6 +728,7 @@
   "billing.buyCredits": "Buy credits",
   "billing.plan.loading": "Loading plan",
   "billing.manageSubscription": "Manage subscription",
+  "billing.opening": "Opening payment",
   "billing.restore": "Restore purchases",
   "billing.ultraActive": "You're using ULTRA",
   "connections.notionDisconnected": "Disconnected from Notion",

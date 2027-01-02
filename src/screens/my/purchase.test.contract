@@ -510,7 +510,7 @@ test "a tap while the product is missing never buys when it arrives; the second 
   tap "plan-upgrade"
   clock data
   clock settle
-  expect sent meAccount times == 1
+  expect sent meAccount times == 0
   expect sent purchase.0.itemId == "push.bot.ultra.monthly"
 
 test "a product with an empty display price is case 3: the built-in price shows and a tap starts no purchase" on macos, ios, linux, android, windows
