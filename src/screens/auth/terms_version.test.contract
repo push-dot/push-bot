@@ -160,7 +160,7 @@ test "without the server's address the 1.4 privacy policy in the app fits at 320
   clock data
   tap "my-privacy"
   clock settle
-  expect open "my-notice-dialog"
-  expect text "terms-effective" == "시⁠행⁠일 공⁠개⁠하⁠고 30⁠일 뒤 · 버⁠전 1.4"
+  expect tree has "my-legal"
+  expect text "terms-effective" == "시⁠행⁠일 2027⁠년 1⁠월 24⁠일 · 버⁠전 1.4"
   expect layout "terms-table-3" width <= 320
   expect layout "terms-table-56" width <= 320

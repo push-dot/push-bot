@@ -7,7 +7,7 @@ use MyPlans, MyPlanCard, UsageTime from "./billing.contract"
 use MyCheckout from "./checkout.contract"
 use priceCase from "./store_item.contract"
 use priceText, creditsTitle, vatNote, priceKnown, chargedAbroad, inKorea, bigPrice, belowPrice from "./price.contract"
-use LegalLinks, legalUrl from "../../terms/index.contract"
+use legalPath from "../../terms/index.contract"
 use getDetails, purchasesStatus, PurchasesStatus, ItemDetails from "@exact/purchases"
 
 fn cardAt(plans: MyPlans, i: number): MyPlanCard = match plans.cards.at(i) { case some(c) => c, case none => MyPlanCard(key="", priceText="", priceUnavailable=false, wonText="", badge="", current=false, buyable=false, itemId="", features=[], modelNote="", modelNoteAfter=-1) }
@@ -91,7 +91,7 @@ component MyPlan
     termsAgreed: option<string>
     codeOn: bool
     scope: string
-  resource links = legalLinks(termsAgreed) as shape LegalLinks else empty() transient
+    open: action
   state toast = ""
   state picked = ""
   state barHeight = 0
@@ -106,12 +106,9 @@ component MyPlan
   action hideToast
     toast = ""
   action openNotice(kind: string)
-    if legalUrl(links, kind) != ""
-      openURL(legalUrl(links, kind))
-    else
-      notice = kind
-      noticeSeq = noticeSeq + 1
-      showModal(`plan-notice-${scope}`)
+    notice = kind
+    noticeSeq = noticeSeq + 1
+    showModal(`plan-notice-${scope}`)
   action closeNotice
     close(`plan-notice-${scope}`)
   resource items = getDetails(itemIds=["push.bot.ultra.monthly", "push.bot.pro.monthly", "push.bot.credits.topup"]) as shape ItemDetails[] else empty() transient
@@ -128,9 +125,8 @@ component MyPlan
   derive topupCase = priceCase(items, "push.bot.credits.topup", currentItems, failedItems, hasAnswer, web)
   derive pricesFailed = not web and (failedItems or (ultraCase == "fallback" and cardAt(plansShown, 0).priceUnavailable) or (proCase == "fallback" and cardAt(plansShown, 1).priceUnavailable) or (topupCase == "fallback" and plansShown.credits.priceUnavailable))
   derive anyBuyable = cardAt(plansShown, 0).buyable or cardAt(plansShown, 1).buyable or cardAt(plansShown, 2).buyable
-  derive noticeTitle = notice == "subscription" ? t("billing.info.subscription") : notice == "credits" ? t("billing.info.credits") : notice == "termsOfService" ? t("billing.terms") : notice == "paidTerms" ? t("my.paidTerms") : notice == "privacyPolicy" ? t("my.privacy") : ""
+  derive noticeTitle = notice == "subscription" ? t("billing.info.subscription") : notice == "credits" ? t("billing.info.credits") : ""
   derive noticeLines = notice == "subscription" ? plansShown.subscriptionTerms : notice == "credits" ? plansShown.credits.terms.concat([t("billing.refundNotice")]) : []
-  derive noticeDoc = notice == "termsOfService" or notice == "paidTerms" or notice == "privacyPolicy" ? notice : ""
   task answered when currentItems key=currentItems
     change(markPriceAnswer)
   action markPriceAnswer
@@ -210,11 +206,11 @@ component MyPlan
                 text keepWords(t("billing.info.subscription")) class=c1 color="push.t2" text-decoration-line="underline" overflow-wrap="anywhere"
               button press=openNotice("credits") appearance="none" min-height=44 padding=0 background-color="transparent" display="flex" align-items="center" testId="plan-info-credits"
                 text keepWords(t("billing.info.credits")) class=c1 color="push.t2" text-decoration-line="underline" overflow-wrap="anywhere"
-              button press=openNotice("termsOfService") appearance="none" min-height=44 padding=0 background-color="transparent" display="flex" align-items="center" testId="plan-info-terms"
+              button press=open(legalPath("termsOfService")) appearance="none" min-height=44 padding=0 background-color="transparent" display="flex" align-items="center" testId="plan-info-terms"
                 text keepWords(t("billing.terms")) class=c1 color="push.t2" text-decoration-line="underline" overflow-wrap="anywhere"
-              button press=openNotice("paidTerms") appearance="none" min-height=44 padding=0 background-color="transparent" display="flex" align-items="center" testId="plan-info-paid"
+              button press=open(legalPath("paidTerms")) appearance="none" min-height=44 padding=0 background-color="transparent" display="flex" align-items="center" testId="plan-info-paid"
                 text keepWords(t("my.paidTerms")) class=c1 color="push.t2" text-decoration-line="underline" overflow-wrap="anywhere"
-              button press=openNotice("privacyPolicy") appearance="none" min-height=44 padding=0 background-color="transparent" display="flex" align-items="center" testId="plan-info-privacy"
+              button press=open(legalPath("privacyPolicy")) appearance="none" min-height=44 padding=0 background-color="transparent" display="flex" align-items="center" testId="plan-info-privacy"
                 text keepWords(t("my.privacy")) class=c1 color="push.t2" text-decoration-line="underline" overflow-wrap="anywhere"
             column margin="12px 20px 0 20px" display="flex" flex-direction="column"
               MyCheckout(scope=scope, itemId="", plan=plansShown.plan, open=true, fresh=current(plans) and plans.loaded, disabled=false, priceCase="store", label=t("billing.restore"), testId="plan-restore", solid=false, done=reload, notify=notify, retryProducts=retryMissing)
@@ -225,4 +221,4 @@ component MyPlan
       if footed
         column position="absolute" left=0 right=0 bottom=0 padding="14px 16px 6px" resize=fitBar testId="plan-bar"
           PlanBuyFooter(ultraActive=ultraActive, showUpgrade=showUpgrade, freeState=freeState, manageUrl=plansShown.manageUrl, chosenBuyable=chosen.buyable, startLabel=startLabel, scope=scope, itemId=chosen.itemId, plan=plansShown.plan, open=plansShown.open, fresh=current(plans) and plans.loaded, priceCase=chosenCase, reload=reload, notify=notify, retryMissing=retryMissing)
-      NoticeSheet(termsAgreed=termsAgreed, dialogId=`plan-notice-${scope}`, testId="plan-info", title=noticeTitle, lines=noticeLines, docKind=noticeDoc, openSeq=noticeSeq, close=closeNotice)
+      NoticeSheet(dialogId=`plan-notice-${scope}`, testId="plan-info", title=noticeTitle, lines=noticeLines, openSeq=noticeSeq, close=closeNotice)

@@ -1,7 +1,7 @@
 use keepWords from "../../../shared/components/text.contract"
 use ConsentBody from "../../../shared/components/consent_body.contract"
 use b2 from "../../../theme/tokens.contract"
-use LegalLinks, legalUrl from "../../terms/index.contract"
+use legalPath from "../../terms/index.contract"
 use consentCopy, consentSections, isConnectionService from "./consent.contract"
 use codeConsentSections, codeConsentTitle from "./code_key_sheet.contract"
 
@@ -12,13 +12,9 @@ component ConsentTextScreen
     termsAgreed: option<string>
     service: string
     open: action
-  resource links = legalLinks(termsAgreed) as shape LegalLinks else empty() transient
   derive copy = consentCopy(service)
   action openPrivacy
-    if legalUrl(links, "privacyPolicy") != ""
-      openURL(legalUrl(links, "privacyPolicy"))
-    else
-      open(path("terms", "privacyPolicy"))
+    open(legalPath("privacyPolicy"))
   view
     scroll flex=1 min-height=0 background-color="push.bg" color="push.t1"
       column padding="8px 24px 40px" gap=20 display="flex" flex-direction="column"

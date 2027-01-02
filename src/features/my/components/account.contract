@@ -3,8 +3,7 @@ use b1, b2, c1 from "../../../theme/tokens.contract"
 use MyPage, MyGroup, MyFact, MySwitch, MyLogout from "./parts.contract"
 use MarketingReply, MySettings, MyPhone, AiTransferState, AiTransferReply from "./shapes.contract"
 use MyProfile from "./profile.contract"
-use NoticeSheet from "./legal.contract"
-use LegalLinks, legalUrl from "../../terms/index.contract"
+use legalPath from "../../terms/index.contract"
 
 component AiTransferRow
   props
@@ -41,7 +40,6 @@ component MyAccountScreen
     birthDate: string
     country: string
     open: action
-  resource links = legalLinks(termsAgreed) as shape LegalLinks else empty() transient
   state toast = ""
   resource settings = meSettings() as shape MySettings else empty() transient
   resource profile = meProfile() as shape MyProfile else empty() transient
@@ -56,8 +54,6 @@ component MyAccountScreen
   derive aiView = aiTransfer.loaded or not keptAi.loaded ? aiTransfer : keptAi
   mutation aiOff as shape AiTransferReply then afterAiOff
   state aiCheck = false
-  state notice = ""
-  state noticeSeq = 0
   state aiShownOn = false
   state aiShownDate = ""
   derive aiBusy = pending(aiOff) or (current(aiTransfer) and aiTransfer.pending)
@@ -113,15 +109,7 @@ component MyAccountScreen
   action hideToast
     toast = ""
   action openMarketingNotice
-    if links.marketingConsent != ""
-      openURL(links.marketingConsent)
-    else
-      notice = "marketingConsent"
-      noticeSeq = noticeSeq + 1
-      showModal(`account-notice-${scope}`)
-  action closeNotice
-    close(`account-notice-${scope}`)
-  derive noticeTitle = t("my.marketingTerms")
+    open(legalPath("marketingConsent"))
   action openAiAgree
     open(path("aiTransferAgree") + `?version=${aiTransfer.noticeVersion}${current(aiTransfer) and aiTransfer.on and not aiTransfer.valid ? "&updated=1" : ""}${current(aiTransfer) and aiTransfer.newer ? "&offered=1" : ""}`)
   action toggleAiTransfer(on: bool)
@@ -190,4 +178,3 @@ component MyAccountScreen
           text t("my.account.aiTransferOffConfirm")
         button commandfor=`ai-transfer-off-${scope}` command="close" testId="ai-transfer-off-cancel"
           text t("common.cancel")
-      NoticeSheet(termsAgreed=termsAgreed, dialogId=`account-notice-${scope}`, testId="account-notice", title=noticeTitle, lines=[], docKind=notice, openSeq=noticeSeq, close=closeNotice)

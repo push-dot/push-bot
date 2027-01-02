@@ -797,29 +797,27 @@ test "profile: a refused career save keeps the form and says why"
   expect tree has "career-error"
   expect tree has "career-company-0"
 
-test "legal sheets show one document each, with the business lines under the policy and the terms"
+test "legal pages show one document each, with the business lines under the policy and the terms"
   locale "ko-KR"
   tap "tab-my"
   clock data
   tap "my-privacy"
   clock settle
-  expect text "my-notice-title" == "개⁠인⁠정⁠보 처⁠리⁠방⁠침"
+  expect text "title-my-legal" == "개인정보 처리방침"
   expect text "terms-effective" == "시⁠행⁠일 2027⁠년 1⁠월 20⁠일 · 버⁠전 1.3"
   expect tree missing "terms-agree"
   expect text "terms-block-0" == "Push 서⁠비⁠스⁠의 운⁠영⁠자⁠(⁠이⁠하 \"⁠운⁠영⁠자⁠\")⁠는 「⁠개⁠인⁠정⁠보 보⁠호⁠법⁠」 제⁠30⁠조⁠에 따⁠라⁠, 이⁠용⁠자⁠의 개⁠인⁠정⁠보⁠를 어⁠떻⁠게 처⁠리⁠하⁠고 보⁠호⁠하⁠는⁠지⁠와 이⁠용⁠자⁠가 권⁠리⁠를 어⁠떻⁠게 행⁠사⁠하⁠는⁠지 알⁠리⁠려⁠고 이 처⁠리⁠방⁠침⁠을 공⁠개⁠합⁠니⁠다⁠. 이 처⁠리⁠방⁠침⁠에⁠서 쓰⁠는 \"⁠이⁠용⁠자⁠\", \"⁠서⁠비⁠스⁠\", \"Bot\" 같⁠은 말⁠의 뜻⁠은 서⁠비⁠스 이⁠용⁠약⁠관⁠과 같⁠습⁠니⁠다⁠."
   expect text "legal-business" == "사업자 정보상호 데브씨와이준대표자 채영준사업자등록번호 488-29-02010통신판매업 신고번호 제2026-서울강서-3512호주소 서울특별시 강서구 초록마을로 9-8 401호대표전화 010-5913-6475이메일 support@push.devcyjoon.tech호스팅서비스 제공자 Cloudflare, Inc., HOSTINGER PTE LTD"
-  tap "my-notice-close"
+  back
   clock settle
-  expect closed "my-notice-dialog"
   tap "my-terms"
   clock settle
-  expect text "my-notice-title" == "서⁠비⁠스 이⁠용⁠약⁠관"
+  expect text "title-my-legal" == "서비스 이용약관"
   expect text "terms-effective" == "시⁠행⁠일 2027⁠년 1⁠월 20⁠일 · 버⁠전 1.3"
   expect text "terms-article-0" == "제1조 (목적)"
   expect tree has "legal-business"
-  tap "my-notice-close"
+  back
   clock settle
-  expect closed "my-notice-dialog"
 
 test "home: a failed read says so and retries"
   fail source meHome
@@ -1403,20 +1401,6 @@ test "home: 프로필 공개 writes profilePublic and a refused write says why"
   expect sent meSetNotify.0 == "profilePublic"
   expect sent meSetNotify.1 == false
   expect text "my-write-error" == "잠⁠시 뒤⁠에 다⁠시 시⁠도⁠해 주⁠세⁠요⁠."
-
-test "개인정보 처리방침 opens in a sheet without leaving 마이"
-  locale "ko-KR"
-  tap "tab-my"
-  clock data
-  tap "my-privacy"
-  clock settle
-  clock data
-  expect text "my-notice-title" == "개⁠인⁠정⁠보 처⁠리⁠방⁠침"
-  expect tree missing "title-my-legal"
-  expect tree missing "terms-close"
-  tap "my-notice-close"
-  clock settle
-  expect closed "my-notice-dialog"
 
 test "home: a refused 프로필 공개 keeps its message when the next write is accepted"
   answer source meSetNotify with {"ok": false, "error": "잠시 뒤에 다시 시도해 주세요."}
@@ -2615,32 +2599,6 @@ test "the AI transfer agreement keeps its buttons in view at the largest text si
   expect layout "consent-agree-label" width <= layout "consent-agree" width
   expect layout "consent-decline-label" width <= layout "consent-decline" width
 
-test "account: the marketing notice opens in a sheet without changing the switch"
-  locale "ko-KR"
-  answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [], "marketing": false, "conversationMemory": false, "memoryCoversSaved": false, "memoryConsentVersion": "", "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": []}
-  at "/my/account"
-  clock data
-  tap "account-marketing-learn"
-  clock settle
-  expect text "account-notice-title" == "혜⁠택⁠·⁠이⁠벤⁠트 알⁠림 수⁠신 동⁠의"
-  expect tree has "terms-effective"
-  tap "account-notice-close"
-  clock settle
-  expect closed "account-notice-dialog"
-  expect sent meSetMarketing times == 0
-
-test "the paid terms row opens its sheet"
-  locale "ko-KR"
-  tap "tab-my"
-  clock data
-  tap "my-paid"
-  clock settle
-  expect text "my-notice-title" == "유⁠료 서⁠비⁠스 이⁠용⁠약⁠관"
-  expect tree has "terms-effective"
-  tap "my-notice-close"
-  clock settle
-  expect closed "my-notice-dialog"
-
 test "theme: dark and light apply without leaving the theme page"
   locale "ko-KR"
   tap "tab-my"
@@ -2658,62 +2616,6 @@ test "theme: dark and light apply without leaving the theme page"
   expect state theme == "light"
   expect tree has "theme-mark-light"
   expect tree has "title-my-theme"
-
-test "notice sheets align the document and business lines with the title"
-  locale "ko-KR"
-  tap "tab-my"
-  clock data
-  tap "my-terms"
-  clock settle
-  expect layout "terms-effective" left == layout "my-notice-title" left within 0.5
-  expect layout "legal-business" left == layout "my-notice-title" left within 0.5
-  expect layout "terms-marker-4-0" left >= layout "my-notice-title" left
-  tap "my-notice-close"
-  clock settle
-  expect closed "my-notice-dialog"
-
-test "a notice sheet opens at its start each time"
-  locale "ko-KR"
-  tap "tab-my"
-  clock data
-  tap "my-terms"
-  clock settle
-  scroll "legal-business"
-  tap "my-notice-close"
-  clock settle
-  tap "my-privacy"
-  clock settle
-  expect layout "terms-effective" top >= layout "my-notice-title" bottom
-  expect layout "terms-effective" bottom <= layout "root" bottom
-  tap "my-notice-close"
-  clock settle
-  tap "my-privacy"
-  clock settle
-  expect layout "terms-effective" top >= layout "my-notice-title" bottom
-  expect layout "terms-effective" bottom <= layout "root" bottom
-  tap "my-notice-close"
-  clock settle
-  expect closed "my-notice-dialog"
-
-test "a failed notice document retries inside the sheet"
-  locale "ko-KR"
-  fail source termsDocument
-  tap "tab-my"
-  clock data
-  tap "my-privacy"
-  clock settle
-  expect tree has "my-notice-error"
-  tap "my-notice-retry"
-  clock data
-  expect tree has "my-notice-error"
-  answer source termsDocument with {"title": "개인정보 처리방침", "effective": "시행일 2027년 1월 20일 · 버전 1.3", "intro": [], "articles": [], "missing": false}
-  clock data
-  clock settle
-  expect tree missing "my-notice-error"
-  expect text "terms-effective" == "시행일 2027년 1월 20일 · 버전 1.3"
-  tap "my-notice-close"
-  clock settle
-  expect closed "my-notice-dialog"
 
 test "the notice links line up with their rows (320 ko)"
   size 320x568
@@ -3140,45 +3042,6 @@ test "usage shows an old server answer as Push only (ko)"
   clock data
   expect text "usage-push-credits" == "300 크레딧"
   expect tree missing "usage-own-title"
-
-test "with the server's address the home rows open no sheet inside"
-  locale "ko-KR"
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/legal" method GET with 200 {"data": {"version": "1.4", "effectiveOn": "2027-03-01", "documents": {"termsOfService": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/terms/1.4"}, "privacyPolicy": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/privacy/1.4"}, "privacyConsent": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/privacy-consent/1.4"}, "marketingConsent": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/marketing-consent/1.4"}, "paidTerms": {"version": "1.3", "effectiveOn": "2027-01-20", "url": "https://push.devcyjoon.tech/paid-terms/1.3"}}, "previous": null}}
-  tap "tab-my"
-  clock data
-  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/legal" method GET times == 1
-  tap "my-privacy"
-  clock settle
-  clock data
-  expect closed "my-notice-dialog"
-  tap "my-paid"
-  clock settle
-  clock data
-  expect closed "my-notice-dialog"
-  tap "my-terms"
-  clock settle
-  clock data
-  expect closed "my-notice-dialog"
-
-test "with the server's address the account's marketing and AI notices open no page inside"
-  locale "ko-KR"
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/legal" method GET with 200 {"data": {"version": "1.4", "effectiveOn": "2027-03-01", "documents": {"termsOfService": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/terms/1.4"}, "privacyPolicy": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/privacy/1.4"}, "privacyConsent": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/privacy-consent/1.4"}, "marketingConsent": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/marketing-consent/1.4"}, "paidTerms": {"version": "1.3", "effectiveOn": "2027-01-20", "url": "https://push.devcyjoon.tech/paid-terms/1.3"}}, "previous": null}}
-  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
-  tap "tab-my"
-  clock data
-  tap "my-account"
-  clock settle
-  clock data
-  tap "account-marketing-learn"
-  clock settle
-  clock data
-  expect closed "account-notice-dialog"
-  tap "account-ai-transfer-learn"
-  clock settle
-  tap "consent-detail"
-  clock settle
-  expect tree has "ai-transfer-notice"
-  expect tree missing "terms-document"
 
 test "Code off: the plan page for FREE"
   locale "ko-KR"
@@ -3740,15 +3603,6 @@ test "at the largest text on the smallest phone the last row of My is read above
   clock settle
   expect layout "tabs" top >= layout "my-licenses" bottom + 23
 
-test "an english terms document shows that it failed to load"
-  locale "en-US"
-  tap "tab-my"
-  clock data
-  tap "my-terms"
-  clock settle
-  expect tree has "terms-failed"
-  expect tree missing "terms-effective"
-
 test "a korean terms document still shows its text"
   locale "ko-KR"
   tap "tab-my"
@@ -3766,5 +3620,5 @@ test "the english terms step document page has no agree button"
   tap "open-service"
   clock settle
   expect tree missing "terms-agree"
-  expect tree has "terms-failed"
+  expect tree has "legal-page"
   expect tree missing "terms-effective"

@@ -1,0 +1,310 @@
+fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
+answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "PRO", "usage": "크레딧 42% 사용", "toneKey": "friendly", "accessKey": "AUTO", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": "2개"}
+answer source meBilling with {"loaded": true, "plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "topupText": "", "open": true, "bots": [{"name": "이력서 Bot", "used": "200 크레딧", "percent": "30%"}], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
+answer source codeLimits with {"limits": [], "blocked": null, "purchasedCredits": 0, "retryMs": 0, "otherSideFree": false, "ownLimits": []}
+answer source meUsage with {"hasUsage": true, "buckets": [{"label": "2026.07", "totalText": "1,000 크레딧"}, {"label": "2026.08", "totalText": "500 크레딧"}], "ownModels": [{"model": "gpt-5", "creditsText": "900 크레딧", "inputTokens": "1,000", "outputTokens": "2,000", "showCredits": true}, {"model": "claude-opus-5-5", "creditsText": "600 크레딧", "inputTokens": "300", "outputTokens": "400", "showCredits": true}], "managedModels": [{"model": "Push", "creditsText": "300 크레딧", "inputTokens": "", "outputTokens": "", "showCredits": true}]}
+answer source meUsageCsv with {"ok": true, "path": "app:/cache/share/usage.csv", "name": "usage.csv", "errorTitle": "", "errorBody": ""}
+answer source mePlans with {"loaded": true, "header": "Push 업그레이드하기", "plan": "PRO", "open": true, "footer": "upgrade", "noticeTitle": "", "noticeBody": "", "manageUrl": "", "subscriptionTerms": ["PRO와 ULTRA는 1개월 구독이에요."], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}, "cards": [{"key": "ULTRA", "priceText": "149,000원", "priceUnavailable": false, "badge": "추천", "current": false, "buyable": true, "itemId": "push.bot.ultra.monthly", "features": ["PRO의 모든 혜택", "PRO의 4배 월간 크레딧"], "modelNote": "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요", "modelNoteAfter": 1}, {"key": "PRO", "priceText": "44,000원", "priceUnavailable": false, "badge": "지금 쓰는 중", "current": true, "buyable": false, "itemId": "push.bot.pro.monthly", "features": ["무료 플랜의 모든 혜택", "무료 플랜의 15배 월간 크레딧", "Push Code 사용"], "modelNote": "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요", "modelNoteAfter": 2}, {"key": "FREE", "priceText": "무료", "priceUnavailable": false, "badge": "", "current": false, "buyable": false, "itemId": "", "features": ["기본 크레딧"], "modelNote": "", "modelNoteAfter": -1}]}
+answer source meMemories with {"loaded": true, "items": [{"id": "m1", "text": "서울 근무를 원해요", "ago": "방금", "updatedAt": "2026-12-03T00:00:00Z", "source": ""}, {"id": "m2", "text": "스타트업 선호", "ago": "어제", "updatedAt": "2026-12-02T00:00:00Z", "source": ""}]}
+answer source meMemoryTopics with {"loaded": true, "items": []}
+answer source meRemoveMemoryTopic with {"ok": true, "error": ""}
+answer source meEditMemory with {"ok": true, "error": "", "updatedAt": "2026-12-03T00:00:00Z", "conflict": false, "serverText": "", "serverUpdatedAt": ""}
+answer source meRemoveMemory with {"ok": true, "error": ""}
+answer source meClearMemories with {"ok": true, "error": ""}
+answer source meClearConversationMemories with {"ok": true, "error": ""}
+answer source meInvites with {"loaded": true, "admitted": true, "left": 2, "leftText": "남은 초대 2개", "links": []}
+answer source meCreateInvite with {"ok": true, "error": "", "url": "pushbot://invite/ABCD2345"}
+answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [{"key": "notifyAiDone", "label": "Bot 작업 완료", "sub": "앱을 닫아도 끝나면 알려드려요", "on": true}, {"key": "notifyOffer", "label": "제안 받음", "sub": "", "on": false}], "marketing": false, "conversationMemory": false, "memoryCoversSaved": false, "memoryConsentVersion": "", "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [{"key": "ko", "label": "한국어"}, {"key": "en", "label": "English"}], "themeOptions": [{"key": "light", "label": "라이트"}, {"key": "dark", "label": "다크"}, {"key": "system", "label": "시스템"}], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": []}
+answer source meSetConversationMemory with {"ok": true, "error": ""}
+answer source meSetMarketing with {"ok": true, "error": "", "message": "2026년 11월 9일, Push 혜택·이벤트 알림을 받기로 했어요"}
+answer source meSetProductUpdates with {"ok": true, "error": "", "message": "2026년 12월 21일, 광고성 정보 수신에 동의했어요"}
+answer source meSetNotify with {"ok": true, "error": ""}
+answer source meLogout with {"ok": true, "error": ""}
+answer source mePhone with {"phone": "010-1234-5678"}
+answer source githubIntegration with {"loaded": true, "enabled": true, "connected": false, "accountLogin": "", "userAuthorized": false, "userLogin": "", "error": ""}
+answer source meSendCode with {"ok": true, "error": ""}
+answer source meDeleteAccount with {"ok": true, "error": ""}
+answer source meDeleteWay with {"phone": true, "provider": "phone"}
+answer source meSaveCareers with {"ok": true, "error": ""}
+answer source meSaveProfile with {"ok": true, "error": ""}
+answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [{"role": "개발자", "company": "푸시", "period": "2020.03 – 현재"}], "careerDrafts": [{"key": "saved-0", "company": "푸시", "role": "개발자", "start": "2020.03", "end": "", "current": true, "description": ""}]}
+answer source meProfiles with {"items": [{"id": "base", "name": "김푸시", "initial": "김", "role": "백엔드 개발자", "detail": "3년차", "kind": "base"}]}
+answer source meSetTalk with {"ok": true, "error": ""}
+answer source vaultList with {"loaded": true, "failed": false, "secrets": [], "sites": []}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"limits": [], "blocked": null, "purchasedMicroCredits": 0}}
+locale "ko-KR"
+
+test "each Korean terms link on my opens a page with the text"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/legal" method GET with 200 {"data": {"version": "1.4", "effectiveOn": "2027-01-24", "documents": {"termsOfService": {"version": "1.4", "effectiveOn": "2027-01-24", "url": "https://push.devcyjoon.tech/termsOfService/1.4"}, "privacyPolicy": {"version": "1.4", "effectiveOn": "2027-01-24", "url": "https://push.devcyjoon.tech/privacyPolicy/1.4"}, "privacyConsent": {"version": "1.4", "effectiveOn": "2027-01-24", "url": "https://push.devcyjoon.tech/privacyConsent/1.4"}, "marketingConsent": {"version": "1.4", "effectiveOn": "2027-01-24", "url": "https://push.devcyjoon.tech/marketingConsent/1.4"}, "paidTerms": {"version": "1.3", "effectiveOn": "2027-01-24", "url": "https://push.devcyjoon.tech/paidTerms/1.3"}}, "previous": null}}
+  tap "tab-my"
+  clock data
+  clock settle
+  tap "my-privacy"
+  clock settle
+  clock data
+  clock settle
+  expect text "title-my-legal" == "개인정보 처리방침"
+  expect tree has "my-legal"
+  expect tree missing "legal-close"
+  expect tree missing "legal-frame"
+  back
+  clock settle
+  expect tree missing "my-legal"
+  expect tree has "my-privacy"
+  tap "my-paid"
+  clock settle
+  clock data
+  clock settle
+  expect text "title-my-legal" == "유료 서비스 이용약관"
+  expect tree has "my-legal"
+  expect tree missing "legal-close"
+  expect tree missing "legal-frame"
+  back
+  clock settle
+  expect tree missing "my-legal"
+  expect tree has "my-paid"
+  tap "my-terms"
+  clock settle
+  clock data
+  clock settle
+  expect text "title-my-legal" == "서비스 이용약관"
+  expect tree has "my-legal"
+  expect tree missing "legal-close"
+  expect tree missing "legal-frame"
+  back
+  clock settle
+  expect tree missing "my-legal"
+  expect tree has "my-terms"
+
+test "a newer version than the app holds shows the web page"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/legal" method GET with 200 {"data": {"version": "1.5", "effectiveOn": "2027-01-24", "documents": {"termsOfService": {"version": "1.5", "effectiveOn": "2027-01-24", "url": "https://push.devcyjoon.tech/termsOfService/1.5"}, "privacyPolicy": {"version": "1.5", "effectiveOn": "2027-01-24", "url": "https://push.devcyjoon.tech/privacyPolicy/1.5"}, "privacyConsent": {"version": "1.5", "effectiveOn": "2027-01-24", "url": "https://push.devcyjoon.tech/privacyConsent/1.5"}, "marketingConsent": {"version": "1.5", "effectiveOn": "2027-01-24", "url": "https://push.devcyjoon.tech/marketingConsent/1.5"}, "paidTerms": {"version": "1.3", "effectiveOn": "2027-01-24", "url": "https://push.devcyjoon.tech/paidTerms/1.3"}}, "previous": null}}
+  tap "tab-my"
+  clock data
+  clock settle
+  tap "my-terms"
+  clock settle
+  clock data
+  clock settle
+  expect tree has "legal-frame"
+  expect tree missing "my-legal"
+
+test "an English device shows the web page"
+  locale "en-US"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/legal" method GET with 200 {"data": {"version": "1.4", "effectiveOn": "2027-01-24", "documents": {"termsOfService": {"version": "1.4", "effectiveOn": "2027-01-24", "url": "https://push.devcyjoon.tech/termsOfService/1.4"}, "privacyPolicy": {"version": "1.4", "effectiveOn": "2027-01-24", "url": "https://push.devcyjoon.tech/privacyPolicy/1.4"}, "privacyConsent": {"version": "1.4", "effectiveOn": "2027-01-24", "url": "https://push.devcyjoon.tech/privacyConsent/1.4"}, "marketingConsent": {"version": "1.4", "effectiveOn": "2027-01-24", "url": "https://push.devcyjoon.tech/marketingConsent/1.4"}, "paidTerms": {"version": "1.3", "effectiveOn": "2027-01-24", "url": "https://push.devcyjoon.tech/paidTerms/1.3"}}, "previous": null}}
+  tap "tab-my"
+  clock data
+  clock settle
+  tap "my-terms"
+  clock settle
+  clock data
+  clock settle
+  expect tree has "legal-frame"
+  expect tree missing "my-legal"
+
+test "the web page that does not answer for ten seconds can be tried again"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/legal" method GET with 200 {"data": {"version": "1.5", "effectiveOn": "2027-01-24", "documents": {"termsOfService": {"version": "1.5", "effectiveOn": "2027-01-24", "url": "https://push.devcyjoon.tech/termsOfService/1.5"}, "privacyPolicy": {"version": "1.5", "effectiveOn": "2027-01-24", "url": "https://push.devcyjoon.tech/privacyPolicy/1.5"}, "privacyConsent": {"version": "1.5", "effectiveOn": "2027-01-24", "url": "https://push.devcyjoon.tech/privacyConsent/1.5"}, "marketingConsent": {"version": "1.5", "effectiveOn": "2027-01-24", "url": "https://push.devcyjoon.tech/marketingConsent/1.5"}, "paidTerms": {"version": "1.3", "effectiveOn": "2027-01-24", "url": "https://push.devcyjoon.tech/paidTerms/1.3"}}, "previous": null}}
+  answer source exactPage with {"platform": "ios", "visibilityState": "visible"}
+  tap "tab-my"
+  clock data
+  clock settle
+  tap "my-terms"
+  clock settle
+  clock data
+  clock settle
+  expect tree has "legal-loading"
+  clock +11000
+  expect tree has "terms-failed"
+  expect tree missing "legal-frame"
+  tap "terms-failed-retry"
+  clock settle
+  expect tree missing "terms-failed"
+  expect tree has "legal-loading"
+  expect tree has "legal-frame"
+
+test "with an update waiting the link on my opens the page"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/legal" method GET with 200 {"data": {"version": "1.4", "effectiveOn": "2027-01-24", "documents": {"termsOfService": {"version": "1.4", "effectiveOn": "2027-01-24", "url": "https://push.devcyjoon.tech/termsOfService/1.4"}, "privacyPolicy": {"version": "1.4", "effectiveOn": "2027-01-24", "url": "https://push.devcyjoon.tech/privacyPolicy/1.4"}, "privacyConsent": {"version": "1.4", "effectiveOn": "2027-01-24", "url": "https://push.devcyjoon.tech/privacyConsent/1.4"}, "marketingConsent": {"version": "1.4", "effectiveOn": "2027-01-24", "url": "https://push.devcyjoon.tech/marketingConsent/1.4"}, "paidTerms": {"version": "1.3", "effectiveOn": "2027-01-24", "url": "https://push.devcyjoon.tech/paidTerms/1.3"}}, "previous": null}}
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false, "termsVersion": "1.3"}
+  tap "tab-my"
+  clock data
+  clock settle
+  expect tree has "my-terms-update"
+  tap "my-terms"
+  clock settle
+  clock data
+  clock settle
+  expect tree has "title-my-legal"
+  expect tree missing "title-terms-update"
+
+test "with an update waiting the address of the terms goes to the consent page"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/legal" method GET with 200 {"data": {"version": "1.4", "effectiveOn": "2027-01-24", "documents": {"termsOfService": {"version": "1.4", "effectiveOn": "2027-01-24", "url": "https://push.devcyjoon.tech/termsOfService/1.4"}, "privacyPolicy": {"version": "1.4", "effectiveOn": "2027-01-24", "url": "https://push.devcyjoon.tech/privacyPolicy/1.4"}, "privacyConsent": {"version": "1.4", "effectiveOn": "2027-01-24", "url": "https://push.devcyjoon.tech/privacyConsent/1.4"}, "marketingConsent": {"version": "1.4", "effectiveOn": "2027-01-24", "url": "https://push.devcyjoon.tech/marketingConsent/1.4"}, "paidTerms": {"version": "1.3", "effectiveOn": "2027-01-24", "url": "https://push.devcyjoon.tech/paidTerms/1.3"}}, "previous": null}}
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false, "termsVersion": "1.3"}
+  at "/my/terms/termsOfService"
+  clock data
+  clock settle
+  clock +100
+  clock settle
+  expect tree has "title-terms-update"
+
+test "the plan links are pages and the subscription and credit notes stay dialogs"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/legal" method GET with 200 {"data": {"version": "1.4", "effectiveOn": "2027-01-24", "documents": {"termsOfService": {"version": "1.4", "effectiveOn": "2027-01-24", "url": "https://push.devcyjoon.tech/termsOfService/1.4"}, "privacyPolicy": {"version": "1.4", "effectiveOn": "2027-01-24", "url": "https://push.devcyjoon.tech/privacyPolicy/1.4"}, "privacyConsent": {"version": "1.4", "effectiveOn": "2027-01-24", "url": "https://push.devcyjoon.tech/privacyConsent/1.4"}, "marketingConsent": {"version": "1.4", "effectiveOn": "2027-01-24", "url": "https://push.devcyjoon.tech/marketingConsent/1.4"}, "paidTerms": {"version": "1.3", "effectiveOn": "2027-01-24", "url": "https://push.devcyjoon.tech/paidTerms/1.3"}}, "previous": null}}
+  tap "tab-my"
+  clock data
+  clock settle
+  tap "my-plan"
+  clock settle
+  clock data
+  clock settle
+  tap "plan-info-terms"
+  clock settle
+  clock data
+  clock settle
+  expect text "title-my-legal" == "서비스 이용약관"
+  expect tree has "my-legal"
+  expect tree missing "legal-close"
+  expect tree missing "legal-frame"
+  back
+  clock settle
+  clock data
+  expect tree missing "my-legal"
+  tap "plan-info-paid"
+  clock settle
+  clock data
+  clock settle
+  expect text "title-my-legal" == "유료 서비스 이용약관"
+  expect tree has "my-legal"
+  expect tree missing "legal-close"
+  expect tree missing "legal-frame"
+  back
+  clock settle
+  clock data
+  expect tree missing "my-legal"
+  tap "plan-info-privacy"
+  clock settle
+  clock data
+  clock settle
+  expect text "title-my-legal" == "개인정보 처리방침"
+  expect tree has "my-legal"
+  expect tree missing "legal-close"
+  expect tree missing "legal-frame"
+  back
+  clock settle
+  clock data
+  expect tree missing "my-legal"
+  tap "plan-info-subscription"
+  clock settle
+  clock data
+  clock settle
+  expect open "plan-info-dialog"
+  tap "plan-info-close"
+  clock settle
+  tap "plan-info-credits"
+  clock settle
+  clock data
+  clock settle
+  expect open "plan-info-dialog"
+
+test "the usage links are pages and the credit note stays a dialog"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/legal" method GET with 200 {"data": {"version": "1.4", "effectiveOn": "2027-01-24", "documents": {"termsOfService": {"version": "1.4", "effectiveOn": "2027-01-24", "url": "https://push.devcyjoon.tech/termsOfService/1.4"}, "privacyPolicy": {"version": "1.4", "effectiveOn": "2027-01-24", "url": "https://push.devcyjoon.tech/privacyPolicy/1.4"}, "privacyConsent": {"version": "1.4", "effectiveOn": "2027-01-24", "url": "https://push.devcyjoon.tech/privacyConsent/1.4"}, "marketingConsent": {"version": "1.4", "effectiveOn": "2027-01-24", "url": "https://push.devcyjoon.tech/marketingConsent/1.4"}, "paidTerms": {"version": "1.3", "effectiveOn": "2027-01-24", "url": "https://push.devcyjoon.tech/paidTerms/1.3"}}, "previous": null}}
+  tap "tab-my"
+  clock data
+  clock settle
+  tap "my-usage"
+  clock settle
+  clock data
+  clock settle
+  tap "usage-info-terms"
+  clock settle
+  clock data
+  clock settle
+  expect text "title-my-legal" == "서비스 이용약관"
+  expect tree has "my-legal"
+  expect tree missing "legal-close"
+  expect tree missing "legal-frame"
+  back
+  clock settle
+  clock data
+  expect tree missing "my-legal"
+  tap "usage-info-paid"
+  clock settle
+  clock data
+  clock settle
+  expect text "title-my-legal" == "유료 서비스 이용약관"
+  expect tree has "my-legal"
+  expect tree missing "legal-close"
+  expect tree missing "legal-frame"
+  back
+  clock settle
+  clock data
+  expect tree missing "my-legal"
+  tap "usage-info-privacy"
+  clock settle
+  clock data
+  clock settle
+  expect text "title-my-legal" == "개인정보 처리방침"
+  expect tree has "my-legal"
+  expect tree missing "legal-close"
+  expect tree missing "legal-frame"
+  back
+  clock settle
+  clock data
+  expect tree missing "my-legal"
+  tap "usage-info-credits"
+  clock settle
+  clock data
+  clock settle
+  expect open "usage-info-dialog"
+
+test "the marketing note on the account is a page"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/legal" method GET with 200 {"data": {"version": "1.4", "effectiveOn": "2027-01-24", "documents": {"termsOfService": {"version": "1.4", "effectiveOn": "2027-01-24", "url": "https://push.devcyjoon.tech/termsOfService/1.4"}, "privacyPolicy": {"version": "1.4", "effectiveOn": "2027-01-24", "url": "https://push.devcyjoon.tech/privacyPolicy/1.4"}, "privacyConsent": {"version": "1.4", "effectiveOn": "2027-01-24", "url": "https://push.devcyjoon.tech/privacyConsent/1.4"}, "marketingConsent": {"version": "1.4", "effectiveOn": "2027-01-24", "url": "https://push.devcyjoon.tech/marketingConsent/1.4"}, "paidTerms": {"version": "1.3", "effectiveOn": "2027-01-24", "url": "https://push.devcyjoon.tech/paidTerms/1.3"}}, "previous": null}}
+  tap "tab-my"
+  clock data
+  clock settle
+  tap "my-account"
+  clock settle
+  clock data
+  clock settle
+  tap "account-marketing-learn"
+  clock settle
+  clock data
+  clock settle
+  expect text "title-my-legal" == "혜택·이벤트 알림 수신 동의"
+  expect tree has "my-legal"
+  expect tree missing "legal-close"
+  expect tree missing "legal-frame"
+  back
+  clock settle
+  expect tree missing "my-legal"
+  expect tree has "account-marketing-learn"
+  expect sent meSetMarketing times == 0
+
+test "the full consent text from the AI transfer notice is a page with the text"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/legal" method GET with 200 {"data": {"version": "1.4", "effectiveOn": "2027-01-24", "documents": {"termsOfService": {"version": "1.4", "effectiveOn": "2027-01-24", "url": "https://push.devcyjoon.tech/termsOfService/1.4"}, "privacyPolicy": {"version": "1.4", "effectiveOn": "2027-01-24", "url": "https://push.devcyjoon.tech/privacyPolicy/1.4"}, "privacyConsent": {"version": "1.4", "effectiveOn": "2027-01-24", "url": "https://push.devcyjoon.tech/privacyConsent/1.4"}, "marketingConsent": {"version": "1.4", "effectiveOn": "2027-01-24", "url": "https://push.devcyjoon.tech/marketingConsent/1.4"}, "paidTerms": {"version": "1.3", "effectiveOn": "2027-01-24", "url": "https://push.devcyjoon.tech/paidTerms/1.3"}}, "previous": null}}
+  tap "tab-my"
+  clock data
+  clock settle
+  clock data
+  clock settle
+  tap "my-account"
+  clock settle
+  clock data
+  clock settle
+  tap "account-ai-transfer-learn"
+  clock settle
+  clock data
+  clock settle
+  tap "consent-detail"
+  clock settle
+  clock data
+  clock settle
+  expect tree has "terms-document"
+  expect tree has "terms-effective"

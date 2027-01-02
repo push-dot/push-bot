@@ -132,7 +132,8 @@ fn dated(effective_on: &str, version: &str) -> Option<String> {
 
 pub fn terms_document(language: &str, args: &[Value], version: &str, effective_on: Option<&str>) -> Value {
     let kind = args.first().and_then(Value::as_str).unwrap_or_default();
-    if !korean(language) && kind != "openSourceLicenses" {
+    let held = korean(language) && !newer(version, NEWER_VERSION);
+    if !held && kind != "openSourceLicenses" {
         return missing_text().to_value();
     }
     let all = documents();
@@ -200,9 +201,9 @@ mod tests {
         for version in ["", "1.3"] {
             assert!(read("ko", "privacyPolicy", version, None).effective.contains("1.3"), "{version}");
         }
-        for version in ["1.4", "1.5"] {
-            assert!(read("ko", "privacyPolicy", version, None).effective.contains("1.4"), "{version}");
-        }
+        assert!(read("ko", "privacyPolicy", "1.4", None).effective.contains("1.4"));
+        assert!(read("ko", "privacyPolicy", "1.5", None).missing);
+        assert!(!read("ko", "openSourceLicenses", "1.5", None).missing);
         assert!(read("ko", "paidTerms", "1.4", None).effective.contains("1.3"));
     }
 

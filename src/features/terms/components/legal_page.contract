@@ -1,0 +1,71 @@
+use b2, c1 from "../../../theme/tokens.contract"
+use LegalLinks, legalUrl from "./legal_shapes.contract"
+
+shape LegalPageInfo
+  platform: string
+
+fn pageUrl(url: string): string = url.startsWith("https://") ? url : ""
+fn withoutHash(url: string): string = match first(url.split("#")) { case some(u) => u, case none => "" }
+fn origin(url: string): string = url.split("/").slice(0, 3).join("/")
+
+component LegalPage
+  props
+    kind: string
+    termsAgreed: option<string>
+  resource links = legalLinks(termsAgreed) as shape LegalLinks else empty() transient
+  resource page = exactPage() as shape LegalPageInfo else empty()
+  derive url = pageUrl(legalUrl(links, kind))
+  state loaded = false
+  state failedLoad = false
+  state round = 0
+  state shownAt = ""
+  derive frameId = `legal-frame-${kind}-${round}`
+  action fail
+    stopLoading(frameId)
+    failedLoad = true
+  action landed(e: FrameNavigation)
+    loaded = true
+    shownAt = e.url
+  action started(e: FrameNavigation)
+    if e.destination != ""
+      if not loaded
+        if origin(e.destination) != origin(url)
+          fail()
+      else if withoutHash(e.destination) != withoutHash(shownAt)
+        stopLoading(frameId)
+        if e.destination.startsWith("https://")
+          openURL(e.destination)
+  action asked(e: FrameNewWindow)
+    if e.url.startsWith("https://")
+      openURL(e.url)
+  action broke(e: FrameNavigation)
+    if not loaded
+      failedLoad = true
+    else if e.error == "crashed" and not e.recovering
+      failedLoad = true
+  task timeOut when not loaded and not failedLoad key=round
+    after(10000, giveUp)
+  action giveUp
+    failedLoad = true
+  action retry
+    if page.platform == "web" and url != ""
+      openURL(url)
+    else
+      round = round + 1
+      loaded = false
+      failedLoad = false
+      if url == ""
+        refresh links
+  view
+    column flex=1 min-height=0 display="flex" flex-direction="column" position="relative" background-color="push.bg" testId="legal-page"
+      if url != "" and not failedLoad
+        for r in [round] key=r
+          iframe url id=frameId partition="legal" navigate=started navigatesuccess=landed navigateerror=broke newwindow=asked flex=1 min-height=0 width="100%" border="none" opacity=(loaded ? 1 : 0) testId="legal-frame"
+      if not loaded and not failedLoad
+        column position="absolute" inset=0 display="flex" align-items="center" justify-content="center" pointer-events="none" testId="legal-loading"
+          progress aria-label=t("legal.loading")
+      if failedLoad
+        column align-items="center" gap=12 padding="24px 0" display="flex" flex-direction="column" testId="terms-failed"
+          text t("terms.loadFailed") overflow-wrap="anywhere" color="push.t2" class=b2
+          button press=retry testId="terms-failed-retry" min-height=44 padding="8px 16px" background-color="push.fill" border-radius=18 display="flex" align-items="center" justify-content="center"
+            text t("common.retry") class=c1 font-weight=700 text-align="center"

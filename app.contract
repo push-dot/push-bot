@@ -488,7 +488,7 @@ component PushBot
     nav = push(nav, path("termsUpdate"))
   action laterTermsUpdate
     send termsSeen = termsUpdateSeen(links.updateVersion)
-  task redirectTermsNotice when links.update and top(nav).name == "terms" and top(nav).params.section == "termsOfService"
+  task redirectTermsNotice when links.update and top(nav).name == "terms" and top(nav).params.section == "termsOfService" and searchParam(top(nav), "from") == ""
     after(1, toTermsUpdate)
   action toTermsUpdate
     nav = push(back(nav), path("termsUpdate"))

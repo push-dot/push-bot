@@ -92,9 +92,9 @@ component MyScreens
       else if route == "applicationSent"
         ApplicationSentScreen(applicationId=applicationId, active=active)
       else if route == "plan"
-        MyPlan(termsAgreed=agreedVersion, codeOn=codeOn, scope=scope)
+        MyPlan(termsAgreed=agreedVersion, codeOn=codeOn, scope=scope, open=open)
       else if route == "usage"
-        MyUsage(termsAgreed=agreedVersion, codeOn=codeOn, scope=scope, active=active)
+        MyUsage(termsAgreed=agreedVersion, codeOn=codeOn, scope=scope, active=active, open=open)
       else if route == "memory"
         MyMemoriesScreen(scope=scope)
       else if route == "account"
@@ -146,4 +146,4 @@ component MyScreens
       else if route == "terms"
         TermsDocument(kind=section, termsAgreed=agreedVersion, canAgree=false, showBar=false, close=back, agree=back)
       else
-        MyHome(termsAgreed=agreedVersion, active=active, theme=theme, codeTab=codeTab, keyRowKept=keyRowKept, noteKeys=noteKeys, siteActions=siteActions, scope=scope, sessionChanged=sessionChanged, openPlugins=openPlugins)
+        MyHome(termsAgreed=agreedVersion, active=active, theme=theme, codeTab=codeTab, keyRowKept=keyRowKept, noteKeys=noteKeys, siteActions=siteActions, scope=scope, sessionChanged=sessionChanged, openPlugins=openPlugins, open=open)

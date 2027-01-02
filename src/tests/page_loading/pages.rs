@@ -204,7 +204,7 @@ pub const PAGES: &[Page] = &[
         &["delete-way-loading"],
         "a consent or a decision must not start from an old answer",
     ),
-    page("terms", "/my/terms/termsOfService", 1, &["legal-loading"]),
+    not_kept("terms", "/my/terms/termsOfService", 1, &["legal-loading"], "where the app has no text the web page loads anew"),
     page("termsUpdate", "/my/terms-update", 0, &["legal-loading"]),
     page("crashReportMy", "/crash-report/my", 1, &[]),
     page("invite", "/invite/ABCDEFGH", 0, &[]),

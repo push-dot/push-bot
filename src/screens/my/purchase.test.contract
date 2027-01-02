@@ -355,11 +355,12 @@ test "the plan page shows the StoreKit price for one month, how it renews and is
   expect tree missing "plan-legal"
   tap "plan-info-terms"
   clock settle
-  expect text "plan-info-title" == "이⁠용⁠약⁠관"
+  expect text "title-my-legal" == "서비스 이용약관"
   expect text "terms-article-36" == "제14조 (청약철회와 환불)"
-  tap "plan-info-close"
+  back
   clock settle
-  expect closed "plan-info-dialog"
+  clock data
+  clock settle
   expect text "plan-restore" == "구⁠매 항⁠목 복⁠원"
   expect text "plan-header" == "Push 업⁠그⁠레⁠이⁠드⁠하⁠기"
   expect text "plan-card-ULTRA" == "ULTRA추⁠천149,000⁠원/ 월부⁠가⁠세 포⁠함PRO⁠의 모⁠든 혜⁠택PRO⁠의 4⁠배 월⁠간 크⁠레⁠딧더 좋⁠은 AI 모⁠델⁠을 써⁠서 대⁠화 한 번⁠에 크⁠레⁠딧⁠이 더 들⁠어⁠요"
@@ -370,20 +371,6 @@ test "the plan page shows the StoreKit price for one month, how it renews and is
   clock settle
   expect sent meSettle.0 == true
   expect text "toast" == "구⁠매 항⁠목⁠을 복⁠원⁠했⁠어⁠요⁠."
-
-test "the plan page's 개인정보 처리방침 opens the privacy policy in a sheet"
-  locale "ko-KR"
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
-  at "/my/plan"
-  clock data
-  tap "plan-info-privacy"
-  clock settle
-  clock data
-  expect text "plan-info-title" == "개⁠인⁠정⁠보 처⁠리⁠방⁠침"
-  expect tree has "terms-effective"
-  tap "plan-info-close"
-  clock settle
-  expect closed "plan-info-dialog"
 
 test "without StoreKit prices the fallback prices show and the buy buttons stay on, restore still does"
   locale "ko-KR"
@@ -790,7 +777,7 @@ test "the plan price stays clear of the badge (320 ko largest)"
   expect layout "plan-price-ULTRA" bottom <= layout "plan-card-ULTRA" bottom
   expect layout "plan-price-PRO" bottom <= layout "plan-card-PRO" bottom
 
-test "the plan info buttons open the credit, paid and privacy sheets"
+test "the plan info button opens the credit sheet"
   locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
   at "/my/plan"
@@ -803,45 +790,6 @@ test "the plan info buttons open the credit, paid and privacy sheets"
   tap "plan-info-close"
   clock settle
   expect closed "plan-info-dialog"
-  tap "plan-info-paid"
-  clock settle
-  expect text "plan-info-title" == "유⁠료 서⁠비⁠스 이⁠용⁠약⁠관"
-  expect tree has "terms-effective"
-  tap "plan-info-close"
-  clock settle
-  expect closed "plan-info-dialog"
-  tap "plan-info-privacy"
-  clock settle
-  expect text "plan-info-title" == "개⁠인⁠정⁠보 처⁠리⁠방⁠침"
-  expect tree has "terms-effective"
-  tap "plan-info-close"
-  clock settle
-  expect closed "plan-info-dialog"
-
-test "the usage info buttons open their sheets"
-  locale "ko-KR"
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "PRO", "monthlyMicroCredits": 9000000, "spentMicroCredits": 4500000}}
-  at "/my/usage"
-  clock data
-  tap "usage-info-terms"
-  clock settle
-  expect text "usage-info-title" == "이⁠용⁠약⁠관"
-  expect tree has "terms-effective"
-  tap "usage-info-close"
-  clock settle
-  expect closed "usage-info-dialog"
-  tap "usage-info-paid"
-  clock settle
-  expect text "usage-info-title" == "유⁠료 서⁠비⁠스 이⁠용⁠약⁠관"
-  tap "usage-info-close"
-  clock settle
-  expect closed "usage-info-dialog"
-  tap "usage-info-privacy"
-  clock settle
-  expect text "usage-info-title" == "개⁠인⁠정⁠보 처⁠리⁠방⁠침"
-  tap "usage-info-close"
-  clock settle
-  expect closed "usage-info-dialog"
 
 test "plan notice lines and buttons stay inside the window at the largest text size (320 ko)"
   size 320x568
@@ -1054,17 +1002,17 @@ test "the usage credit line stands directly above the credit button"
 
 
 
-test "the terms sheet keeps its close button inside the dialog at phone size"
+test "the credit sheet keeps its close button inside the dialog at phone size"
   size 440x956
   prefer safe-area "62 0 34 0"
   locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
   at "/my/plan"
   clock data
-  tap "plan-info-terms"
+  tap "plan-info-credits"
   clock settle
   clock data
-  expect text "plan-info-title" == "이⁠용⁠약⁠관"
+  expect text "plan-info-title" == "크⁠레⁠딧 안⁠내"
   expect layout "plan-info" top >= layout "plan-info-dialog" top
   expect layout "plan-info" bottom <= layout "plan-info-dialog" bottom
   expect layout "plan-info-close" bottom <= layout "plan-info-dialog" bottom
@@ -1111,61 +1059,6 @@ test "plan: the credit row stays inside at 440"
   expect layout "plan-credits-price" right <= layout "plan-credits" right
   expect layout "plan-upgrade-label" left >= layout "plan-upgrade" left
   expect layout "plan-upgrade-label" right <= layout "plan-upgrade" right
-
-test "with the server's address the plan page's documents open no sheet inside"
-  locale "ko-KR"
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/legal" method GET with 200 {"data": {"version": "1.4", "effectiveOn": "2027-03-01", "documents": {"termsOfService": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/terms/1.4"}, "privacyPolicy": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/privacy/1.4"}, "privacyConsent": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/privacy-consent/1.4"}, "marketingConsent": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/marketing-consent/1.4"}, "paidTerms": {"version": "1.3", "effectiveOn": "2027-01-20", "url": "https://push.devcyjoon.tech/paid-terms/1.3"}}, "previous": null}}
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
-  at "/my/plan"
-  clock data
-  tap "plan-info-terms"
-  clock settle
-  clock data
-  expect closed "plan-info-dialog"
-  tap "plan-info-paid"
-  clock settle
-  clock data
-  expect closed "plan-info-dialog"
-  tap "plan-info-privacy"
-  clock settle
-  clock data
-  expect closed "plan-info-dialog"
-
-test "with the server's address the usage page's documents open no sheet inside"
-  locale "ko-KR"
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/legal" method GET with 200 {"data": {"version": "1.4", "effectiveOn": "2027-03-01", "documents": {"termsOfService": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/terms/1.4"}, "privacyPolicy": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/privacy/1.4"}, "privacyConsent": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/privacy-consent/1.4"}, "marketingConsent": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/marketing-consent/1.4"}, "paidTerms": {"version": "1.3", "effectiveOn": "2027-01-20", "url": "https://push.devcyjoon.tech/paid-terms/1.3"}}, "previous": null}}
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "PRO", "monthlyMicroCredits": 9000000, "spentMicroCredits": 4500000}}
-  at "/my/usage"
-  clock data
-  tap "usage-info-terms"
-  clock settle
-  clock data
-  expect closed "usage-info-dialog"
-  tap "usage-info-paid"
-  clock settle
-  clock data
-  expect closed "usage-info-dialog"
-  tap "usage-info-privacy"
-  clock settle
-  clock data
-  expect closed "usage-info-dialog"
-
-test "a slow legal answer leaves the page in the app until it lands"
-  locale "ko-KR"
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/legal" method GET with 200 {"data": {"version": "1.4", "effectiveOn": "2027-03-01", "documents": {"termsOfService": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/terms/1.4"}, "privacyPolicy": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/privacy/1.4"}, "privacyConsent": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/privacy-consent/1.4"}, "marketingConsent": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/marketing-consent/1.4"}, "paidTerms": {"version": "1.3", "effectiveOn": "2027-01-20", "url": "https://push.devcyjoon.tech/paid-terms/1.3"}}, "previous": null}} after 5000
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
-  at "/my/plan"
-  clock data
-  tap "plan-info-privacy"
-  clock settle
-  expect open "plan-info-dialog"
-  tap "plan-info-close"
-  clock +5000
-  clock data
-  clock settle
-  tap "plan-info-privacy"
-  clock settle
-  expect closed "plan-info-dialog"
 
 test "at 375 wide with the largest text the plan heading stays inside the page"
   size 375x812

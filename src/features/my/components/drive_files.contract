@@ -237,4 +237,4 @@ component DriveFilesScreen
               text t("drive.disconnect.confirm")
             button commandfor=`drive-disconnect-${scope}` command="close" testId="drive-disconnect-cancel"
               text t("common.cancel")
-      NoticeSheet(termsAgreed=termsAgreed, dialogId=`drive-about-${scope}`, testId="drive-info", title=t("drive.about"), lines=[t("drive.pickerNote"), t("drive.types")], docKind="", openSeq=aboutSeq, close=closeAbout)
+      NoticeSheet(dialogId=`drive-about-${scope}`, testId="drive-info", title=t("drive.about"), lines=[t("drive.pickerNote"), t("drive.types")], openSeq=aboutSeq, close=closeAbout)

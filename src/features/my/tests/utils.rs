@@ -560,7 +560,7 @@ fn a_skills_list_push_be_refuses_says_the_limits() {
 fn the_paid_terms_row_opens_the_paid_terms_sheet() {
     assert_eq!(crate::features::billing::PAID_TERMS_URL, "https://push.devcyjoon.tech/paid-terms");
     let home = include_str!("../components/home.contract");
-    assert!(home.contains("MyRowButton(label=t(\"my.paidTerms\"), first=false, testId=\"my-paid\", press=openNotice(\"paidTerms\"))"));
+    assert!(home.contains("MyRowButton(label=t(\"my.paidTerms\"), first=false, testId=\"my-paid\", press=open(legalPath(\"paidTerms\")))"));
 }
 
 #[test]

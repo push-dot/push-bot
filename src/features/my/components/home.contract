@@ -5,10 +5,9 @@ use Toast from "../../../shared/components/toast.contract"
 use ScreenError from "../../../shared/components/screen_error.contract"
 use SheetBody from "../../../shared/components/sheet_body.contract"
 use MyOption, Reply, MySettings from "./shapes.contract"
-use NoticeSheet from "./legal.contract"
 use MyMemories, MyMemoryTopics from "./memories.contract"
 use keepWords from "../../../shared/components/text.contract"
-use LegalLinks, legalUrl from "../../terms/index.contract"
+use LegalLinks, legalPath from "../../terms/index.contract"
 use CodeKeys from "../../../shared/components/code_keys.contract"
 
 shape MyHomeData
@@ -40,6 +39,7 @@ component MyHome
     siteActions: bool
     scope: string
     sessionChanged: action
+    open: action
     openPlugins: action
   state shown = false
   task show when active key=active
@@ -48,7 +48,7 @@ component MyHome
     shown = true
   view
     if active or shown
-      MyHomeLive(termsAgreed=termsAgreed, active=active, theme=theme, codeTab=codeTab, keyRowKept=keyRowKept, noteKeys=noteKeys, siteActions=siteActions, scope=scope, sessionChanged=sessionChanged, openPlugins=openPlugins)
+      MyHomeLive(termsAgreed=termsAgreed, active=active, theme=theme, codeTab=codeTab, keyRowKept=keyRowKept, noteKeys=noteKeys, siteActions=siteActions, scope=scope, sessionChanged=sessionChanged, openPlugins=openPlugins, open=open)
     else
       column flex=1 min-height=0
 
@@ -63,6 +63,7 @@ component MyHomeLive
     siteActions: bool
     scope: string
     sessionChanged: action
+    open: action
     openPlugins: action
   resource links = legalLinks(termsAgreed) as shape LegalLinks else empty() transient
   resource home = meHome() when active as shape MyHomeData else empty() transient
@@ -98,8 +99,6 @@ component MyHomeLive
   mutation saved as shape Reply refreshes home
   mutation remembered as shape Reply queue refreshes settings then afterRemembered
   state toast = ""
-  state notice = ""
-  state noticeSeq = 0
   state noMail = false
   state copied = false
   derive supportAddress = match first(settingsShown.supportUrl.split("?")) { case some(u) => u.split(":").slice(1).join(":"), case none => "" }
@@ -189,17 +188,6 @@ component MyHomeLive
         toast = toast
   action hideToast
     toast = ""
-  action openNotice(kind: string)
-    if legalUrl(links, kind) != ""
-      openURL(legalUrl(links, kind))
-    else
-      notice = kind
-      noticeSeq = noticeSeq + 1
-      showModal(`my-notice-${scope}`)
-  action closeNotice
-    close(`my-notice-${scope}`)
-  derive noticeTitle = notice == "termsOfService" ? t("my.terms") : notice == "paidTerms" ? t("my.paidTerms") : notice == "privacyPolicy" ? t("my.privacy") : ""
-  derive noticeDoc = notice
   action openSupport
     if settingsShown.supportUrl != ""
       noMail = false
@@ -282,9 +270,9 @@ component MyHomeLive
                   text supportAddress overflow-wrap="anywhere" class=b1 color="push.t1" testId="my-support-address"
                   button press=copyAddress min-height=44 buttonStyle="bordered" testId="my-support-copy"
                     text keepWords(copied ? t("invite.copied") : t("my.support.copyAddress"))
-              MyRowButton(label=t("my.privacy"), first=false, testId="my-privacy", press=openNotice("privacyPolicy"))
-              MyRowButton(label=t("my.paidTerms"), first=false, testId="my-paid", press=openNotice("paidTerms"))
-              MyRowButton(label=t("my.terms"), first=false, testId="my-terms", press=openNotice("termsOfService"))
+              MyRowButton(label=t("my.privacy"), first=false, testId="my-privacy", press=open(legalPath("privacyPolicy")))
+              MyRowButton(label=t("my.paidTerms"), first=false, testId="my-paid", press=open(legalPath("paidTerms")))
+              MyRowButton(label=t("my.terms"), first=false, testId="my-terms", press=open(legalPath("termsOfService")))
               MyRow(label=t("my.licenses"), value="", href=path("terms", "openSourceLicenses"), first=false, bold=false, testId="my-licenses")
           column height="calc(var(--my-bottom) + 24px)" flex-shrink=0 testId="my-end"
       dialog id=`memory-off-${scope}` aria-label=t("my.memory.offTitle") testId="memory-off-dialog" width="100%" box-sizing="border-box" max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"
@@ -306,4 +294,3 @@ component MyHomeLive
             text keepWords(settingsShown.memoryCoversSaved ? t("my.memory.onBody3") : t("my.memory.onBody3Short")) font-size="0.9375rem" line-height="1.375rem" color="push.t2" testId="memory-on-body-3"
             text keepWords(t("my.memory.onBody4")) font-size="0.9375rem" line-height="1.375rem" color="push.t2" testId="memory-on-body-4"
             column height=1 testId="memory-on-end"
-      NoticeSheet(termsAgreed=termsAgreed, dialogId=`my-notice-${scope}`, testId="my-notice", title=noticeTitle, lines=[], docKind=noticeDoc, openSeq=noticeSeq, close=closeNotice)
