@@ -73,6 +73,12 @@ final class BottomSearch {
         var atTop = false
         var open = true
         var activated = false
+        weak var title: UIView?
+        var large = false
+        var hold: ListHold?
+        var cover: UIView?
+        var covered = false
+        var closing = false
     }
 
     /// The height of the bar's button row; the large title stands below it.
@@ -125,7 +131,11 @@ final class BottomSearch {
         case .restore:
             if let known { place(known) }
         case .close:
-            if let known, let search = route.controller.navigationItem.searchController { closeNow(known, search) }
+            if let known, let search = route.controller.navigationItem.searchController {
+                known.closing = true
+                closeNow(known, search)
+                pageBack(known)
+            }
         case .cover:
             hideToolbar(known)
         case .release:
@@ -139,6 +149,10 @@ final class BottomSearch {
         guard let record = records.removeValue(forKey: route.key) else { return }
         record.placement = nil
         record.bar = nil
+        record.cover?.removeFromSuperview()
+        record.cover = nil
+        record.hold?.end()
+        record.hold = nil
         guard #available(iOS 26.0, *) else { return }
         record.controller?.toolbarItems = nil
         hideToolbar(record)
@@ -160,9 +174,12 @@ final class BottomSearch {
         guard let bar = route.controller.navigationItem.searchController?.searchBar,
               let delegate = bar.delegate, !(delegate is SingleClose) else { return }
         let key = route.key
-        let single = SingleClose(delegate) { [weak self, weak bar] in
+        let single = SingleClose(delegate) { [weak self, weak bar, weak controller = route.controller] in
             guard #available(iOS 26.0, *), let record = self?.records[key], record.activated,
-                  let search = record.controller?.navigationItem.searchController, search.searchBar === bar else { return }
+                  let search = record.controller?.navigationItem.searchController, search.searchBar === bar else {
+                if #available(iOS 26.0, *) { self?.closeSheet(bar, controller) }
+                return
+            }
             self?.closeNow(record, search)
         }
         singles.setObject(single, forKey: bar)
@@ -172,11 +189,59 @@ final class BottomSearch {
     /// Field, keyboard bar and results go at once. A search already on its way out is not dismissed again:
     /// the second dismissal would take a sheet with it.
     private func closeNow(_ record: Record, _ search: UISearchController) {
+        record.hold?.end()
+        record.hold = nil
+        cover(record)
         UIView.performWithoutAnimation {
             search.searchBar.searchTextField.resignFirstResponder()
             hideToolbar(record)
             if search.isActive && !search.isBeingDismissed { search.isActive = false }
             record.navigation?.view.layoutIfNeeded()
+        }
+    }
+
+    /// The last picture of the page stays until title, tabs and list are back together.
+    private func cover(_ record: Record) {
+        guard record.large, !record.covered, let view = record.controller?.view,
+              let bar = record.navigation?.navigationBar, let host = bar.superview,
+              let picture = view.snapshotView(afterScreenUpdates: false) else { return }
+        record.covered = true
+        picture.frame = view.convert(view.bounds, to: host)
+        picture.isUserInteractionEnabled = false
+        host.insertSubview(picture, belowSubview: bar)
+        record.cover = picture
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+            record.cover?.removeFromSuperview()
+            record.cover = nil
+        }
+    }
+
+    private func pageBack(_ record: Record) {
+        guard record.closing, !record.away, record.cover != nil else { return }
+        DispatchQueue.main.async { [weak self] in
+            self?.openTitle(record)
+            record.cover?.removeFromSuperview()
+            record.cover = nil
+        }
+    }
+
+    /// UIKit closes this search itself. A second dismissal would take the sheet with it, so the one it does only
+    /// runs without animation.
+    private func closeSheet(_ bar: UISearchBar?, _ controller: UIViewController?) {
+        guard let bar, let controller, controller.presentingViewController != nil,
+              !records.values.contains(where: { $0.controller === controller }),
+              let search = controller.navigationItem.searchController, search.searchBar === bar else { return }
+        UIView.performWithoutAnimation { _ = bar.searchTextField.resignFirstResponder() }
+        UIView.setAnimationsEnabled(false)
+        DispatchQueue.main.async { [weak controller] in
+            if let view = controller?.navigationController?.view {
+                view.layoutIfNeeded()
+                if search.isBeingDismissed {
+                    settle(view.layer)
+                    if let container = search.presentationController?.containerView { settle(container.layer) }
+                }
+            }
+            DispatchQueue.main.async { UIView.setAnimationsEnabled(true) }
         }
     }
 
@@ -206,8 +271,17 @@ final class BottomSearch {
         guard #available(iOS 26.0, *) else { return record }
         if let scroll = route.controller.contentScrollView(for: .top) {
             record.atTop = scroll.contentOffset.y <= 0.5 - scroll.adjustedContentInset.top
+            record.title = largeTitleView(in: scroll, of: route.controller)
+            record.large = record.title != nil
         }
-        if let bar = record.navigation?.navigationBar { slideOut(bar) }
+        if let bar = record.navigation?.navigationBar { slideOut(bar, title: record.title) }
+        if record.large, let scroll = route.controller.contentScrollView(for: .top) {
+            record.hold = ListHold(scroll)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                record.hold?.end()
+                record.hold = nil
+            }
+        }
         place(record)
         record.placement = route.controller.navigationItem.observe(\.preferredSearchBarPlacement) { item, _ in
             if item.preferredSearchBarPlacement != .integrated { item.preferredSearchBarPlacement = .integrated }
@@ -239,17 +313,19 @@ final class BottomSearch {
                     let away = layer.bounds.height < 1
                     guard record.away != away else { return }
                     record.away = away
-                    if !away, let bar = record.navigation?.navigationBar { self?.slideIn(bar) }
+                    if !away, let bar = record.navigation?.navigationBar { self?.slideIn(bar, title: record.title) }
                     DispatchQueue.main.async {
                         guard let self, self.records[key] === record else { return }
                         if away { search.searchBar.searchTextField.becomeFirstResponder() }
-                        else if !search.isActive { self.dismissed?.click(); self.openTitle(record) }
+                        else if !search.isActive { self.dismissed?.click(); self.openTitle(record); self.pageBack(record) }
                     }
                 }
                 search.isActive = true
+                record.hold?.keep()
                 let coordinator = search.transitionCoordinator
                 coordinator?.animate(alongsideTransition: nil) { _ in self?.report(record, key, search) }
                 self?.next(record, key) {
+                    record.hold?.keep()
                     if coordinator == nil { self?.awaitPresented(record, key, search) }
                 }
             }
@@ -258,7 +334,8 @@ final class BottomSearch {
 
     /// iOS 26 only fades the round header buttons, and a batch during the opening cuts even that. A picture of the
     /// button row slides up instead while the bar itself is unseen, so the large title goes with the page.
-    private func slideOut(_ bar: UINavigationBar) {
+    /// The large title stands in the page's scroll view, so it is hidden by itself.
+    private func slideOut(_ bar: UINavigationBar, title: UIView?) {
         let row = CGRect(x: 0, y: 0, width: bar.bounds.width, height: min(Self.buttonRow, bar.bounds.height))
         guard #available(iOS 26.0, *), let host = bar.superview,
               let picture = bar.resizableSnapshotView(from: row, afterScreenUpdates: false, withCapInsets: .zero) else { return }
@@ -270,6 +347,7 @@ final class BottomSearch {
         unseen.toValue = 0
         unseen.duration = 0.6
         bar.layer.add(unseen, forKey: "search-unseen")
+        title?.layer.add(unseen, forKey: "search-unseen")
         let still = UIAccessibility.isReduceMotionEnabled
         UIView.animate(withDuration: 0.3, delay: 0, options: .curveEaseInOut) {
             if !still { picture.transform = CGAffineTransform(translationX: 0, y: -(bar.frame.minY + row.height)) }
@@ -288,9 +366,10 @@ final class BottomSearch {
     }
 
     /// The title and the page are back at once; only the buttons fade in on their way down.
-    private func slideIn(_ bar: UINavigationBar) {
+    private func slideIn(_ bar: UINavigationBar, title: UIView?) {
         guard #available(iOS 26.0, *) else { return }
         bar.layer.removeAnimation(forKey: "search-unseen")
+        title?.layer.removeAnimation(forKey: "search-unseen")
         bar.layoutIfNeeded()
         let row = bar.subviews.filter { !$0.isHidden && $0.frame.height > 0 && $0.frame.maxY <= Self.buttonRow }
         let fade = CABasicAnimation(keyPath: "opacity")
@@ -317,8 +396,10 @@ final class BottomSearch {
     }
 
     private func report(_ record: Record, _ key: String, _ search: UISearchController) {
-        guard records[key] === record, record.open, search.isActive else { return }
-        presented?.click()
+        let current = records[key] === record && record.open && search.isActive
+        record.hold?.end()
+        record.hold = nil
+        if current { presented?.click() }
     }
 
     private func next(_ record: Record, _ key: String, _ work: @escaping () -> Void) {
