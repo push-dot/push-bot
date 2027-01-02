@@ -32,10 +32,20 @@ final class TitleReturn: UIView {
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
+        holdMargin()
         // At the start of a push UIKit takes the page out and puts it in again. That is not the way back.
         if window != nil, top != nil, let controller, controller.navigationController?.topViewController === controller {
             back(again: true)
         }
+    }
+
+    /// A tab selected from code has no margins yet when its page comes in, and the large title would stand at the edge.
+    private func holdMargin() {
+        guard window != nil, let controller, controller.navigationItem.largeTitleDisplayMode == .always,
+              let nav = controller.navigationController, nav.systemMinimumLayoutMargins.leading < 1,
+              let margin = nav.tabBarController?.systemMinimumLayoutMargins.leading, margin > 0 else { return }
+        nav.navigationBar.directionalLayoutMargins.leading = margin
+        nav.navigationBar.layoutIfNeeded()
     }
 
     /// The transition may not exist yet in the turn the page comes back, so one more turn is allowed.
