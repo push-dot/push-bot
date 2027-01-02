@@ -161,6 +161,7 @@ test "the plan links are pages and the subscription and credit notes stay dialog
   clock settle
   clock data
   clock settle
+  scroll "plan-restore"
   tap "plan-info-terms"
   clock settle
   clock data
