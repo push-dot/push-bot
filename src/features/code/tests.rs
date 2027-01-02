@@ -12,7 +12,7 @@ use crate::shapes::{self, ContractValue};
 use crate::shared::testing::reply;
 
 mod open;
-
+mod refused;
 #[test]
 fn a_bot_plan_session_has_a_conversation_and_no_approval() {
     let direct = super::api::session(&json!({"id": "s1", "title": "직접", "status": "idle", "conversationId": null, "approvalId": null})).unwrap();

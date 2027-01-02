@@ -255,6 +255,13 @@ impl Thread {
                     slot.view.bump();
                     return self.done(app);
                 }
+                if !slot.accepted && !self.following {
+                    if let Some(failure) = outcome_failure(&outcome).filter(|failure| surely_refused(failure.status) && failure.code != "NO_ACTIVE_STREAM") {
+                        let message = send_failure(&slot.view.language, &failure).0;
+                        mark_unstarted(slot);
+                        return self.fail_send(app, &failure.code, message, failure.user_message.clone());
+                    }
+                }
                 if self.following && stream_gone(&outcome) {
                     if !slot.gone_once {
                         slot.gone_once = true;
