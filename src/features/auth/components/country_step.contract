@@ -115,7 +115,7 @@ component CountryPicker
     showModal("country-picker")
   view
     if on
-      dialog id="country-picker" aria-label=t("auth.country.title") close=closed testId="country-sheet" width="100%" box-sizing="border-box" max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"
+      dialog id="country-picker" navigationGrabber="visible" aria-label=t("auth.country.title") close=closed testId="country-sheet" width="100%" box-sizing="border-box" max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"
         NormalModal(title=t("auth.country.title"), text="", titleId="country-title", testId="country-sheet-body", actionLabel="", action=openCountry, actionId="", actionDisabled=false, secondaryLabel="", secondary=openCountry, secondaryId="", secondaryDisabled=false)
           column
             for c in countryCodes() key=c

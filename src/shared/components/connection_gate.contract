@@ -1,3 +1,5 @@
+use LoadingRows from "./loading_rows.contract"
+
 shape ConnectionSource
   known: bool
   failed: bool
@@ -13,6 +15,7 @@ component ConnectionGate
     opened: action
     label: string
     testId: string
+    rows: number
   slot
   state late = false
   state held = false
@@ -29,6 +32,8 @@ component ConnectionGate
   view
     if show
       children
-    else
+    else if rows == 0
       column flex=1 min-height=0 display="flex" flex-direction="column" align-items="center" justify-content="center" padding="40px 24px" testId=testId
         progress aria-label=label
+    else
+      LoadingRows(count=rows, height=44, label=label, testId=testId)

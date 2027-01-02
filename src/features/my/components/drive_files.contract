@@ -200,7 +200,7 @@ component DriveFilesScreen
           column flex=1 min-height=0 display="flex" flex-direction="column"
             if toast != ""
               Toast(message=toast, dismiss=hideToast, seq=0)
-            ConnectionGate(ready=settled, active=active, opened=noteGate, label=t("common.loading"), testId="drive-loading")
+            ConnectionGate(ready=settled, active=active, opened=noteGate, label=t("common.loading"), testId="drive-loading", rows=0)
               scroll flex=1 min-height=0
                 column padding="8px 20px 20px" gap=12 display="flex" flex-direction="column"
                   if integration.needsReauth

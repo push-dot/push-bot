@@ -25,28 +25,33 @@ component MyInviteSheet
   derive admitted = not failed(invites) and current(invites) and not (invites.loaded and not invites.admitted)
   derive linked = admitted and hasLink
   derive creatable = admitted and not hasLink
+  derive waiting = not failed(invites) and not current(invites)
   derive makeLabel = invites.left == 0 ? t("invite.noneLeft") : pending(made) ? t("invite.creating") : t("invite.create")
   action mainPress
     if linked
       share(title=t("invite.shareTitle"), text=t("invite.shareText", url=linkUrl))
-    else
+    else if not waiting
       make()
   action copyPress
-    copyLink(linkUrl)
+    if not waiting
+      copyLink(linkUrl)
   task forgetHeld mount
     after(1, forget)
   action forget
     send forgotten = forgetKeys("me/bot-access/invites")
   view
-    NormalModal(title=t("invite.title"), text="", titleId="invite-sheet-title", testId="invite-sheet", actionLabel=(linked ? t("invite.share") : creatable ? makeLabel : ""), action=mainPress, actionId=(linked ? "invite-sheet-share" : "invite-sheet-make"), actionDisabled=(creatable and (invites.left == 0 or pending(made))), secondaryLabel=(linked ? (copied ? t("invite.copied") : t("invite.copyLink")) : ""), secondary=copyPress, secondaryId="invite-sheet-copy", secondaryDisabled=false)
+    NormalModal(title=t("invite.title"), text="", titleId="invite-sheet-title", testId="invite-sheet", actionLabel=((linked or waiting) ? t("invite.share") : creatable ? makeLabel : ""), action=mainPress, actionId=((linked or waiting) ? "invite-sheet-share" : "invite-sheet-make"), actionDisabled=(waiting or (creatable and (invites.left == 0 or pending(made)))), secondaryLabel=(waiting ? t("invite.copyLink") : linked ? (copied ? t("invite.copied") : t("invite.copyLink")) : ""), secondary=copyPress, secondaryId="invite-sheet-copy", secondaryDisabled=waiting)
       column testId="invite-sheet-body" display="flex" flex-direction="column" gap=14
         if failed(invites)
           column align-items="center" gap=12 padding="16px 0 0" display="flex" flex-direction="column"
             text keepWords(t("common.loadFailed")) overflow-wrap="anywhere" color="push.t2" class=b1 testId="invite-sheet-failed"
             ModalButton(label=t("common.retry"), press=reload, disabled=false, busy=false, tone="plain", testId="invite-sheet-retry", grow=false)
-        else if not current(invites)
-          column align-items="center" padding="16px 0 0" display="flex" flex-direction="column" testId="invite-sheet-loading"
-            progress aria-label=t("common.loadingLong")
+        else if waiting
+          column gap=12 display="flex" flex-direction="column"
+            text keepWords(t("invite.limit")) overflow-wrap="anywhere" color="push.t2" class=b2
+            column height="1.5rem"
+            column padding="14px 16px" border-radius=16 background-color="push.bg2" role="progressbar" aria-label=t("common.loadingLong") testId="invite-sheet-loading"
+              column height="min(1.25rem, 22px)"
         else if invites.loaded and not invites.admitted
           text keepWords(t("invite.closed")) overflow-wrap="anywhere" color="push.t3" class=b2 testId="invite-sheet-closed"
         else

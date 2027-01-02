@@ -146,7 +146,7 @@ component CodePlugins
         disconnectError = disconnectError
   view
     PageModal(title="", titleId="", testId="code-plugins", body="list", actionLabel="", action=closeGithubSheet, actionId="", actionDisabled=false, actionBusy=false, secondaryLabel="", secondary=closeGithubSheet, secondaryId="", secondaryDisabled=false)
-      ConnectionGate(ready=ready, active=active, opened=noteOpened, label=t("connections.loading"), testId="code-plugins-loading")
+      ConnectionGate(ready=ready, active=active, opened=noteOpened, label=t("connections.loading"), testId="code-plugins-loading", rows=0)
         scroll background-color="push.bg" flex=1 min-height=0 class=headerEdge
           column display="flex" flex-direction="column" padding-bottom=24
             column display="flex" flex-direction="column" gap=8 padding="16px 20px 12px" testId="code-github"
@@ -176,7 +176,7 @@ component CodePlugins
                 text t("code.pro.body") class=b2 color="push.t2" text-align="center" testId="code-plugins-plan-body"
                 ModalButton(label=t("code.pro.action"), press=openPlan, disabled=false, busy=false, tone="brand", testId="code-plugins-plan-action", grow=false)
             PluginList(plugins=plugins, source=pluginsSource, reread=reread, scope=scope, emptyText=t("code.plugins.empty"))
-      dialog id=`code-github-sheet-${scope}` testId="code-github-sheet" width="100%" box-sizing="border-box" cancel=closeGithubSheet max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"
+      dialog id=`code-github-sheet-${scope}` navigationGrabber="visible" testId="code-github-sheet" width="100%" box-sizing="border-box" cancel=closeGithubSheet max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"
         GitHubSheet(off=(not github.enabled), about=t("connections.about.github"), testId="code-github", bodyId="code-github-sheet-body", titleId="code-github-sheet-title", closeId="code-github-sheet-close", tile=serviceTile("github", dark), github=github, repos=repos, reposCurrent=reposSource.known, reposLost=(reposSource.failed), active=active, installStep=installStep, busy=(pending(linked) or pending(authorized) or pending(unlinked)), failed=githubLost, retry=reloadGithub, close=closeGithubSheet, connect=connectFromSheet, authorize=authorizeFromSheet, disconnect=askGithubDisconnect, reloadRepos=reloadRepos)
       dialog id=`code-github-disconnect-${scope}` role="alertdialog" aria-label=t("github.disconnectTitle")
         button press=disconnectGithub destructive=true commandfor=`code-github-disconnect-${scope}` command="close" testId="code-github-disconnect-confirm"

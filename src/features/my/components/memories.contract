@@ -377,6 +377,6 @@ component MyMemoriesScreen
           text t("common.delete")
         button commandfor=`forget-conversations-${scope}` command="close" testId="conversation-memory-clear-cancel"
           text t("common.cancel")
-      dialog id=`memory-topic-delete-${scope}` aria-label=t("memories.topics.deleteTitle") testId="memory-topic-delete-dialog" width="100%" box-sizing="border-box" max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"
+      dialog id=`memory-topic-delete-${scope}` navigationGrabber="visible" aria-label=t("memories.topics.deleteTitle") testId="memory-topic-delete-dialog" width="100%" box-sizing="border-box" max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"
         NormalModal(title=t("memories.topics.deleteTitle"), text="", titleId="memory-topic-delete-title", testId="memory-topic-delete-sheet", actionLabel=t("common.delete"), action=confirmDeleteTopic, actionId="memory-topic-delete-confirm", actionDisabled=false, secondaryLabel=t("common.cancel"), secondary=cancelDeleteTopic, secondaryId="memory-topic-delete-cancel", secondaryDisabled=false)
           text keepWords(t("memories.topics.deleteBody")) overflow-wrap="anywhere" font-size="0.9375rem" line-height="1.375rem" color="push.t3" testId="memory-topic-delete-body"

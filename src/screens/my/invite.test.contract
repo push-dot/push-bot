@@ -39,3 +39,24 @@ test "the invite sheet scrolls at the largest text"
   clock settle
   clock data
   expect tree has "invite-sheet-scroll"
+
+test "the invite sheet keeps its height while the invites are on their way"
+  locale "ko-KR"
+  size 390x844
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/bot-access" method GET with 200 {"data": {"status": "ADMITTED", "source": "OPEN", "invitesLeft": 2, "phoneVerified": true, "joinedAt": "x", "admittedAt": "x"}}
+  hold fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/bot-access/invites" method GET
+  tap "tab-my"
+  clock data
+  tap "my-invite-button"
+  clock settle
+  expect tree has "invite-sheet-loading"
+  expect tree has "invite-sheet-share"
+  expect tree has "invite-sheet-copy"
+  expect layout "invite-sheet" height == 239 within 2
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/bot-access/invites" method GET with 200 {"data": [{"code": "ABCD2345", "url": "pushbot://invite/ABCD2345", "usedAt": null}]}
+  release fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/bot-access/invites" method GET
+  clock data
+  clock settle
+  expect tree missing "invite-sheet-loading"
+  expect tree has "invite-sheet-url"
+  expect layout "invite-sheet" height == 239 within 2

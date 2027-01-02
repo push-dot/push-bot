@@ -159,7 +159,7 @@ component PluginList
             ConnectionRowView(row=pluginRow(p, busyId == p.id and (pending(changed) or source.busy)), press=rowPress(p.id, p.installed, pluginPillId(p), p.addedPermissions))
           if writeError != ""
             text keepWords(writeError) overflow-wrap="anywhere" class=c1 color="push.red" testId="code-plugins-write-error"
-      dialog id=`plugin-sheet-${scope}` testId="plugin-sheet" width="100%" box-sizing="border-box" cancel=closeSheet max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"
+      dialog id=`plugin-sheet-${scope}` navigationGrabber="visible" testId="plugin-sheet" width="100%" box-sizing="border-box" cancel=closeSheet max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"
         match sheetItems.at(0)
           case some(p)
             NormalModal(title="", text="", titleId="", testId="plugin-sheet-body", actionLabel=(p.reapprovalRequired ? t("code.plugins.reapproval") : not p.installed ? t("code.plugins.install") : not p.enabled ? t("code.plugins.turnOn") : ""), action=sheetMain(p.id, pluginPillId(p), p.addedPermissions), actionId=`plugin-${p.id}-sheet-${pluginPillId(p)}`, actionDisabled=(not p.reapprovalRequired and pending(changed)), secondaryLabel=t("common.close"), secondary=closeSheet, secondaryId="plugin-sheet-close", secondaryDisabled=false)
@@ -174,7 +174,7 @@ component PluginList
                   ModalButton(label=t("code.plugins.remove"), press=uninstall(p.id), disabled=pending(changed), busy=false, tone="red", testId=`plugin-${p.id}-uninstall`, grow=false)
           case none
             text "" display="none"
-      dialog id=`code-plugin-reapprove-${scope}` aria-label=t("code.plugins.reapprove.title") testId="code-plugin-reapprove-sheet" max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"
+      dialog id=`code-plugin-reapprove-${scope}` navigationGrabber="visible" aria-label=t("code.plugins.reapprove.title") testId="code-plugin-reapprove-sheet" max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"
         NormalModal(title=t("code.plugins.reapprove.title"), text=t("code.plugins.reapprove.description"), titleId="code-plugin-reapprove-title", testId="code-plugin-reapprove-body", actionLabel=t("code.plugins.reapprove.approve"), action=approveReapproval, actionId="code-plugin-reapprove-approve", actionDisabled=pending(reapproved), secondaryLabel=t("code.plugins.reapprove.later"), secondary=closeReapproval, secondaryId="code-plugin-reapprove-later", secondaryDisabled=pending(reapproved))
           column gap=8
             for perm, i in reapprovePerms key=i

@@ -496,7 +496,7 @@ component NotionPagesScreen
           column flex=1 min-height=0 display="flex" flex-direction="column"
             if toast != ""
               Toast(message=toast, dismiss=hideToast, seq=0)
-            ConnectionGate(ready=(sourceSettled(source) and (loaded or failed or searchFailure)), active=active, opened=giveUpSearch, label=t("common.loading"), testId="notion-loading")
+            ConnectionGate(ready=(sourceSettled(source) and (loaded or failed or searchFailure)), active=active, opened=giveUpSearch, label=t("common.loading"), testId="notion-loading", rows=0)
               if reconnect and reconnectMessage != ""
                 row display="flex" align-items="center" gap=8 margin="0 20px 8px" padding="10px 12px" background-color="push.fill" class=radiusCard
                   text keepWords(reconnectMessage) overflow-wrap="anywhere" class=c1 color="push.t2" flex=1 min-width=0 testId="notion-reconnect-message"

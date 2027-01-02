@@ -68,7 +68,7 @@ component MyCodeKeysScreen
   view
     PageModal(title="", titleId="", testId="code-keys-modal", body="list", actionLabel="", action=hideToast, actionId="", actionDisabled=false, actionBusy=false, secondaryLabel="", secondary=hideToast, secondaryId="", secondaryDisabled=false)
       MyPage(toast=toast, dismiss=hideToast)
-        ConnectionGate(ready=sourceSettled(source), active=active, opened=noteShown, label=t("common.loading"), testId="code-keys-loading")
+        ConnectionGate(ready=sourceSettled(source), active=active, opened=noteShown, label=t("common.loading"), testId="code-keys-loading", rows=0)
           column display="flex" flex-direction="column"
             if sourceLost(source)
               column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column" testId="code-keys-failed"
@@ -101,7 +101,7 @@ component MyCodeKeysScreen
                             text keepWords(t("codeKeys.add")) class=b2 color="push.acText" overflow-wrap="anywhere"
                 if keys.blocked != ""
                   text keepWords(keys.blocked) class=c1 color="push.t3" testId="code-keys-blocked" overflow-wrap="anywhere"
-        dialog id=`code-key-delete-${scope}` aria-label=t("codeKeys.delete.title", company=keyName(keys, aimed)) testId="code-key-delete-dialog" width="100%" box-sizing="border-box" cancel=cancelDelete max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"
+        dialog id=`code-key-delete-${scope}` navigationGrabber="visible" aria-label=t("codeKeys.delete.title", company=keyName(keys, aimed)) testId="code-key-delete-dialog" width="100%" box-sizing="border-box" cancel=cancelDelete max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"
           NormalModal(title=t("codeKeys.delete.title", company=keyName(keys, aimed)), text="", titleId="code-key-delete-title", testId="code-key-sheet", actionLabel=t("common.delete"), action=confirmDelete, actionId="code-key-delete-confirm", actionDisabled=(pending(removed) or (not current(runs) and not failed(runs))), secondaryLabel=t("common.cancel"), secondary=cancelDelete, secondaryId="code-key-delete-cancel", secondaryDisabled=false)
             column gap=8 display="flex" flex-direction="column"
               text keepWords(t("codeKeys.delete.body", company=keyName(keys, aimed))) class=b2 color="push.t3" testId="code-key-delete-body" overflow-wrap="anywhere"

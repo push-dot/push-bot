@@ -3,6 +3,7 @@ use Toast from "../../../shared/components/toast.contract"
 use ModalButton, NormalModal from "../../../shared/components/modal.contract"
 use ProfileData, Reply, SwatchView from "./shapes.contract"
 use keepWords from "../../../shared/components/text.contract"
+use LoadingRows from "../../../shared/components/loading_rows.contract"
 
 component BotColorSheet
   props
@@ -52,8 +53,7 @@ component BotColorSheet
           text keepWords(t("bot.networkError")) class=b2 color="push.t3" text-align="center"
           ModalButton(label=t("common.retry"), press=reload, disabled=false, busy=false, tone="plain", testId="color-retry", grow=false)
       else if not pShown.loaded
-        column align-items="center" padding="24px 0" testId="color-loading"
-          progress aria-label=t("bot.loading")
+        LoadingRows(count=2, height=44, label=t("bot.loading"), testId="color-loading")
       else
         column role="radiogroup" aria-label=t("bot.color.title") gap=2 testId="color-swatches"
           row justify-content="center" gap=6
@@ -123,8 +123,7 @@ component BotAllowedSheet
             text keepWords(t("bot.networkError")) class=b2 color="push.t3"
             ModalButton(label=t("common.retry"), press=reload, disabled=false, busy=false, tone="plain", testId="allowed-retry", grow=false)
         else if not pShown.loaded
-          column align-items="center" padding="24px 0" testId="allowed-loading"
-            progress aria-label=t("bot.loading")
+          LoadingRows(count=1, height=64, label=t("bot.loading"), testId="allowed-loading")
         column margin-top=8
           for s in pShown.sites key=s.id
             row min-height=64 align-items="center" gap=12 border-top-width=1 border-top-style="solid" border-top-color="push.line" testId=`site-${s.id}`

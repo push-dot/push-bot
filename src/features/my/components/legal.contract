@@ -47,7 +47,7 @@ component NoticeSheet
   action showStartAction
     scrollIntoView(`${testId}-title`, block="start")
   view
-    dialog id=dialogId testId=`${testId}-dialog` width="100%" box-sizing="border-box" max-width="100%" max-height="calc(100vh - 16px)" cancel=close display="flex" flex-direction="column"
+    dialog id=dialogId navigationGrabber="visible" testId=`${testId}-dialog` width="100%" box-sizing="border-box" max-width="100%" max-height="calc(100vh - 16px)" cancel=close display="flex" flex-direction="column"
       NormalModal(title=title, text="", titleId=`${testId}-title`, testId=testId, actionLabel="", action=close, actionId="", actionDisabled=false, secondaryLabel=t("common.close"), secondary=close, secondaryId=`${testId}-close`, secondaryDisabled=false)
         for line, i in lines key=i
           text keepWords(line) overflow-wrap="anywhere" class=b2 color="push.t2" line-height="1.5rem" testId=`${testId}-line-${i}`

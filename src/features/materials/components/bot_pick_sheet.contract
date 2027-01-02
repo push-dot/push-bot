@@ -4,6 +4,7 @@ use Mascot from "../../../shared/components/mascot.contract"
 use MaterialDetailView from "./material_sheet.contract"
 use ModalButton, NormalModal from "../../../shared/components/modal.contract"
 use TextSizeProbe from "../../../shared/components/text_size_probe.contract"
+use LoadingRows from "../../../shared/components/loading_rows.contract"
 
 shape BotChoice
   id: string
@@ -44,8 +45,7 @@ component BotPickList
             text keepWords(t("bot.networkError")) overflow-wrap="anywhere" class=b2 color="push.t3" text-align="center"
             ModalButton(label=t("common.retry"), press=reload, disabled=false, busy=false, tone="plain", testId="bot-pick-retry", grow=false)
         else if pending(bots) and shown.length == 0
-          column align-items="center" padding="32px 24px" testId="bot-pick-loading"
-            progress aria-label=t("bot.home.loading")
+          LoadingRows(count=3, height=60, label=t("bot.home.loading"), testId="bot-pick-loading")
         for b in shown key=b.id
           row testId=`bot-${b.id}`
             button press=pick(b.id) text-align="left" flex=1 display="flex" flex-wrap="wrap" align-items="center" gap=12 padding="10px 8px" aria-label=b.name testId=`pick-${b.id}`
@@ -78,8 +78,7 @@ component SendBotSheet
     else
       NormalModal(title=t("materials.send.title"), text="", titleId="bot-pick-title", testId="bot-pick-sheet", actionLabel="", action=noop, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false)
         if pending(head)
-          column align-items="center" padding="32px 24px" testId="bot-pick-loading"
-            progress aria-label=t("materials.loadingAria")
+          LoadingRows(count=3, height=60, label=t("materials.loadingAria"), testId="bot-pick-loading")
         else
           column align-items="center" gap=8 padding="32px 24px" role="alert" testId="bot-pick-material-error"
             text keepWords(t("materials.loadFailed")) overflow-wrap="anywhere" class=h2 text-align="center"

@@ -191,6 +191,15 @@ fn view_findings(
                 "a dialog that is not an alert is drawn by NormalModal",
             ));
         }
+        if is_dialog(line)
+            && !line.contains("role=\"alertdialog\"")
+            && !line.contains("navigationGrabber=\"visible\"")
+        {
+            found.insert((
+                *number,
+                "a dialog that is not an alert has navigationGrabber=\"visible\"",
+            ));
+        }
         if callee(line).is_some_and(|name| modal.contains(name)) {
             for above in ancestors(lines, at)
                 .into_iter()
@@ -315,11 +324,28 @@ mod tests {
 
     #[test]
     fn a_dialog_needs_a_normal_modal_unless_it_is_an_alert() {
-        assert_eq!(one("    dialog id=\"d\"\n      text \"x\"").len(), 1);
+        assert_eq!(
+            one("    dialog id=\"d\" navigationGrabber=\"visible\"\n      text \"x\"").len(),
+            1
+        );
         assert!(one("    dialog id=\"d\" role=\"alertdialog\"\n      text \"x\"").is_empty());
-        assert!(one("    dialog id=\"d\"\n      NormalModal(title=\"x\")").is_empty());
-        let nested = "component B\n  view\n    NormalModal(title=\"x\")\ncomponent A\n  view\n    dialog id=\"d\"\n      B()\n";
+        assert!(one(
+            "    dialog id=\"d\" navigationGrabber=\"visible\"\n      NormalModal(title=\"x\")"
+        )
+        .is_empty());
+        let nested = "component B\n  view\n    NormalModal(title=\"x\")\ncomponent A\n  view\n    dialog id=\"d\" navigationGrabber=\"visible\"\n      B()\n";
         assert!(lint(&[("a.contract", nested)], &[]).is_empty());
+    }
+
+    #[test]
+    fn a_dialog_that_is_not_an_alert_has_a_grabber() {
+        let modal = "\n      NormalModal(title=\"x\")";
+        assert_eq!(one(&format!("    dialog id=\"d\"{modal}")).len(), 1);
+        assert!(one(&format!(
+            "    dialog id=\"d\" navigationGrabber=\"visible\"{modal}"
+        ))
+        .is_empty());
+        assert!(one("    dialog id=\"d\" role=\"alertdialog\"\n      text \"x\"").is_empty());
     }
 
     #[test]
@@ -337,7 +363,7 @@ mod tests {
             assert_eq!(lint(&[(host, far)], &[]), Vec::<String>::new());
         }
         assert!(one(
-            "    column padding=8\n      dialog id=\"d\"\n        NormalModal(title=\"x\")"
+            "    column padding=8\n      dialog id=\"d\" navigationGrabber=\"visible\"\n        NormalModal(title=\"x\")"
         )
         .is_empty());
     }

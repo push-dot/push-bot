@@ -156,7 +156,7 @@ component MyPlan
   derive freeState = not chosenFree ? "" : cardAt(plansShown, 2).current ? "current" : plansShown.manageUrl != "" ? "manage" : "elsewhere"
   derive footed = ultraActive or showUpgrade or chosenFree
   view
-    column flex=1 min-height=0 display="flex" flex-direction="column" position="relative" background-color="push.bg" color="push.t1"
+    column flex=1 min-height=0 display="flex" flex-direction="column" position="relative" background-color="push.bg" color="push.t1" -exact-safe-area-ignore="keyboard bottom"
       if toast != ""
         Toast(message=toast, dismiss=hideToast, seq=0)
       scroll background-color="push.bg" flex=1 min-height=0 class=headerEdge

@@ -275,7 +275,7 @@ component MyHomeLive
               MyRowButton(label=t("my.terms"), first=false, testId="my-terms", press=open(legalPath("termsOfService")))
               MyRow(label=t("my.licenses"), value="", href=path("terms", "openSourceLicenses"), first=false, bold=false, testId="my-licenses")
           column height="calc(var(--my-bottom) + 24px)" flex-shrink=0 testId="my-end"
-      dialog id=`memory-off-${scope}` aria-label=t("my.memory.offTitle") testId="memory-off-dialog" width="100%" box-sizing="border-box" max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"
+      dialog id=`memory-off-${scope}` navigationGrabber="visible" aria-label=t("my.memory.offTitle") testId="memory-off-dialog" width="100%" box-sizing="border-box" max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"
         NormalModal(title=t("my.memory.offTitle"), text="", titleId="memory-off-title", testId="memory-off-sheet", actionLabel=t("my.memory.offConfirm"), action=confirmMemoryOff, actionId="memory-off-confirm", actionDisabled=memorySending, secondaryLabel=t("common.cancel"), secondary=cancelMemoryOff, secondaryId="memory-off-cancel", secondaryDisabled=false)
           column display="flex" flex-direction="column"
             text keepWords(settingsShown.memoryCoversSaved ? t("my.memory.offBody") : t("my.memory.offBodyShort")) font-size="0.9375rem" line-height="1.375rem" color="push.t2" testId="memory-off-body"
@@ -286,7 +286,7 @@ component MyHomeLive
           text t("my.memory.offConfirm")
         button commandfor=`memory-off-alert-${scope}` command="close" testId="memory-off-alert-cancel"
           text t("common.cancel")
-      dialog id=`memory-on-${scope}` aria-label=t("my.memory.onTitle") testId="memory-on-dialog" width="100%" box-sizing="border-box" max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"
+      dialog id=`memory-on-${scope}` aria-label=t("my.memory.onTitle") testId="memory-on-dialog" navigationGrabber="visible" width="100%" box-sizing="border-box" max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"
         NormalModal(title=t("my.memory.onTitle"), text="", titleId="memory-on-title", testId="memory-on-sheet", actionLabel=t("my.memory.onConfirm"), action=confirmMemoryOn, actionId="memory-on-confirm", actionDisabled=memorySending, secondaryLabel=t("common.cancel"), secondary=cancelMemoryOn, secondaryId="memory-on-cancel", secondaryDisabled=false)
           column gap=8 display="flex" flex-direction="column"
             text keepWords(t("my.memory.onBody1")) font-size="0.9375rem" line-height="1.375rem" color="push.t2" testId="memory-on-body-1"
