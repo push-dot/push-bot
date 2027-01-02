@@ -1,7 +1,6 @@
 use b1, b2, c1, c2, headerEdge, radiusLg from "../../../theme/tokens.contract"
 use Block, BotBlockView from "../../chat/index.contract"
 use ScanProgress from "../../files/index.contract"
-use ConsentView from "../../bots/index.contract"
 use Done from "../../auth/index.contract"
 use CodeComposer, Staged from "./composer.contract"
 use modelId from "./model_picker.contract"
@@ -18,7 +17,6 @@ use CodeDeleteSheet from "./delete_sheet.contract"
 use PlanCapsule from "./plan_capsule.contract"
 use CodeLimits from "../../../shared/components/code_limits.contract"
 use Toast from "../../../shared/components/toast.contract"
-use LegalLinks, legalUrl from "../../terms/index.contract"
 shape SessionPage
   visibilityState: string
 
@@ -133,7 +131,8 @@ component CodeSession
     runningHint: bool
     runningKnown: bool
     dark: bool
-  resource links = legalLinks(termsAgreed) as shape LegalLinks else empty() transient
+    agreedSeq: number
+    clearAgreed: action
   state draft = ""
   state draftRestored = false
   state draftSession = ""
@@ -152,9 +151,6 @@ component CodeSession
   state dueFor = -1
   state firedFor = -1
   state away = false
-  state consentOpen = false
-  state reopenConsent = false
-  state consentFailed = false
   state consentDismissed = false
   state consentGranted = false
   state shownDeleteError = ""
@@ -175,14 +171,13 @@ component CodeSession
   resource savedDraft = codeDraft(sessionId) as shape CodeDraft else empty() transient
   resource aiConsent = codeConsents(active) when active as shape CodeConsent else empty() transient
   derive consentNeeded = not consentGranted and current(aiConsent) and aiConsent.off
-  mutation granted as shape Done then afterGrant
   mutation storedDraft as shape Done
   mutation clearedDraft as shape Done
   task restoreDraft when current(savedDraft) key=`${sessionId}|${savedDraft.text}`
     after(1, restoreDraftNow)
   task saveDraft when draftRestored and draftSession == sessionId key=draft
     after(1000, saveDraftNow)
-  task askConsent when consentNeeded and not consentDismissed and not consentOpen
+  task askConsent when consentNeeded and not consentDismissed
     after(1, openConsent)
   task syncConsent when active and current(aiConsent) and not aiConsent.off key=`${active}:${aiConsent.off}`
     after(1, syncConsentFlags)
@@ -221,15 +216,16 @@ component CodeSession
       wasRunning = false
       refresh limits
   action openConsent
-    consentOpen = true
-    showModal(`code-consent-${sessionId}-${scope}`)
-  task reopenConsentWhenActive when active key=active
-    after(1, reopenConsentAction)
-  action reopenConsentAction
-    if reopenConsent
-      reopenConsent = false
-      consentOpen = true
-      showModal(`code-consent-${sessionId}-${scope}`)
+    consentDismissed = true
+    open(path("codeConsent", sessionId) + `?version=${aiConsent.version}`)
+  task takeAgreed when agreedSeq > 0 and active key=agreedSeq
+    after(1, agreedNowTaken)
+  action agreedNowTaken
+    clearAgreed()
+    consentGranted = true
+    refresh aiConsent
+    if currentDraft.trim() != ""
+      sendNow()
   mutation sent as shape CodeSessionView then afterSend
   mutation stopped as shape CodeSessionView then afterStop
   mutation uploaded as shape CodeUpload then afterUpload
@@ -287,7 +283,7 @@ component CodeSession
   derive parked = sessionId == "new" and not active
   derive target = sessionId == "new" and view.id != "" ? view.id : sessionId
   derive picksWaiting = pickedSeq > 0 and pickedFiles.length > 0
-  derive canFollow = active and not consentOpen and not picksWaiting and not view.deleted
+  derive canFollow = active and not picksWaiting and not view.deleted
   task resumeNow when view.link == "resume" and (view.delayMs <= 0 or dueFor == view.version) and not parked key=view.version
     after(1, resumeGuarded)
   task resumeLater when view.link == "resume" and view.delayMs > 0 key=view.version
@@ -469,8 +465,7 @@ component CodeSession
   action send
     if canSend
       if consentNeeded
-        consentOpen = true
-        showModal(`code-consent-${sessionId}-${scope}`)
+        openConsent()
       else
         sendNow()
   action sendNow
@@ -482,36 +477,6 @@ component CodeSession
     sentFiles = doneFiles
     sentIds = doneIds
     send sent = codeSend(sessionId, currentDraft.trim(), modelId(offered, model), doneIds, doneFiles.map(a => a.name), doneFiles.map(a => a.kind), doneFiles.map(a => a.size), keySourceArg(pickedCost))
-  action agreeConsent(version: string)
-    consentFailed = false
-    send granted = agreeConsents(version)
-  action afterGrant
-    match granted
-      case some(v)
-        if v.ok
-          consentOpen = false
-          close(`code-consent-${sessionId}-${scope}`)
-          consentDismissed = true
-          consentGranted = true
-          refresh aiConsent
-          if currentDraft.trim() != ""
-            sendNow()
-        else
-          consentFailed = true
-      case none
-        consentFailed = false
-  action declineConsent
-    consentOpen = false
-    close(`code-consent-${sessionId}-${scope}`)
-    consentDismissed = true
-  action readConsent
-    if links.privacyConsent != ""
-      openURL(links.privacyConsent)
-    else
-      reopenConsent = true
-      consentOpen = false
-      close(`code-consent-${sessionId}-${scope}`)
-      open(path("terms", "privacyConsent"))
   action afterSend
     match sent
       case some(v)
@@ -706,7 +671,5 @@ component CodeSession
           text t("code.action.discard")
         button commandfor=`publish-discard-${sessionId}` command="close" testId="publish-discard-cancel"
           text t("common.close")
-      dialog id=`code-consent-${sessionId}-${scope}` testId="code-consent-dialog" width="100%" box-sizing="border-box" cancel=declineConsent max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"
-        ConsentView(failed=consentFailed, busy=pending(granted), updated=false, version=aiConsent.version, offered=false, agree=agreeConsent, decline=declineConsent, readMore=readConsent, prefix="")
       if reportToast != ""
         Toast(message=reportToast, dismiss=hideReportToast, seq=reportToastSeq)

@@ -388,7 +388,7 @@ test "a new Code session waits for the AI transfer notice and creates once after
   clock data
   tap "new-code-session"
   clock settle
-  expect open "code-consent-dialog"
+  expect tree has "consent-sheet"
   expect tree has "consent-code"
   expect tree missing "consent-gmail"
   expect text "consent-code-data" == "보⁠내⁠는 항⁠목⁠: 요⁠청⁠, 고⁠른 저⁠장⁠소⁠의 코⁠드⁠, 첨⁠부⁠한 파⁠일⁠과 이⁠미⁠지"
@@ -396,7 +396,7 @@ test "a new Code session waits for the AI transfer notice and creates once after
   tap "consent-agree"
   clock data
   clock settle
-  expect closed "code-consent-dialog"
+  expect tree missing "consent-sheet"
   type "composer" "안녕"
   tap "composer-send"
   clock data
@@ -1944,7 +1944,7 @@ test "an open Code session reads the consent again and shows the agreement"
   at "/code/s1"
   clock data
   clock +1
-  expect open "code-consent-dialog"
+  expect tree has "consent-sheet"
   expect tree has "consent-ai-transfer"
 
 test "a server cancel event ends the run, keeps the written answer and shows no error"
@@ -1977,12 +1977,12 @@ test "declining the Code consent keeps the notice closed"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
   at "/code/s1"
   clock data
-  clock +1
-  expect open "code-consent-dialog"
+  clock settle
+  expect tree has "consent-sheet"
   tap "consent-decline"
   clock data
   clock +1000
-  expect closed "code-consent-dialog"
+  expect tree missing "consent-sheet"
 
 test "a deleted Code session opened by an old link says it was deleted"
   locale "ko-KR"
@@ -2599,7 +2599,7 @@ test "the session list is covered from the new session button to the screen bott
   clock settle
   expect tree has "title-code-session"
 
-test "the Code consent sheet is a dialog and returns after the privacy page"
+test "the Code consent stays under the privacy page"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
@@ -2607,8 +2607,8 @@ test "the Code consent sheet is a dialog and returns after the privacy page"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
   at "/code/s1"
   clock data
-  clock +1
-  expect open "code-consent-dialog"
+  clock settle
+  expect tree has "consent-sheet"
   tap "consent-detail"
   clock data
   clock +400
@@ -2616,11 +2616,11 @@ test "the Code consent sheet is a dialog and returns after the privacy page"
   back
   clock data
   clock +400
-  expect open "code-consent-dialog"
+  expect tree has "consent-sheet"
   tap "consent-decline"
   clock data
   clock +1000
-  expect closed "code-consent-dialog"
+  expect tree missing "consent-sheet"
 
 test "the Code AI transfer sheet keeps both buttons whole at phone size"
   size 440x956
@@ -2634,11 +2634,11 @@ test "the Code AI transfer sheet keeps both buttons whole at phone size"
   clock data
   clock +1
   clock settle
-  expect open "code-consent-dialog"
-  expect layout "consent-agree" top >= layout "code-consent-dialog" top
-  expect layout "consent-agree" bottom <= layout "code-consent-dialog" bottom
-  expect layout "consent-decline" top >= layout "code-consent-dialog" top
-  expect layout "consent-decline" bottom <= layout "code-consent-dialog" bottom
+  expect tree has "consent-sheet"
+  expect layout "consent-agree" top >= layout "consent-sheet" top
+  expect layout "consent-agree" bottom <= layout "consent-sheet" bottom
+  expect layout "consent-decline" top >= layout "consent-sheet" top
+  expect layout "consent-decline" bottom <= layout "consent-sheet" bottom
   expect layout "consent-agree" height == layout "consent-decline" height
   expect layout "consent-agree" width == layout "consent-decline" width
   expect layout "consent-agree-label" width <= layout "consent-agree" width
@@ -2657,13 +2657,13 @@ test "the Code AI transfer sheet keeps both buttons whole at phone size with the
   clock data
   clock +1
   clock settle
-  expect open "code-consent-dialog"
+  expect tree has "consent-sheet"
   scroll "consent-decline"
   clock settle
-  expect layout "consent-agree" top >= layout "code-consent-dialog" top
-  expect layout "consent-agree" bottom <= layout "code-consent-dialog" bottom
-  expect layout "consent-decline" top >= layout "code-consent-dialog" top
-  expect layout "consent-decline" bottom <= layout "code-consent-dialog" bottom
+  expect layout "consent-agree" top >= layout "consent-sheet" top
+  expect layout "consent-agree" bottom <= layout "consent-sheet" bottom
+  expect layout "consent-decline" top >= layout "consent-sheet" top
+  expect layout "consent-decline" bottom <= layout "consent-sheet" bottom
   expect layout "consent-agree" height == layout "consent-decline" height
   expect layout "consent-agree" width == layout "consent-decline" width
   expect layout "consent-agree-label" width <= layout "consent-agree" width
@@ -2681,13 +2681,13 @@ test "the Code AI transfer sheet keeps both buttons whole at 320 with the larges
   clock data
   clock +1
   clock settle
-  expect open "code-consent-dialog"
+  expect tree has "consent-sheet"
   scroll "consent-decline"
   clock settle
-  expect layout "consent-agree" top >= layout "code-consent-dialog" top
-  expect layout "consent-agree" bottom <= layout "code-consent-dialog" bottom
-  expect layout "consent-decline" top >= layout "code-consent-dialog" top
-  expect layout "consent-decline" bottom <= layout "code-consent-dialog" bottom
+  expect layout "consent-agree" top >= layout "consent-sheet" top
+  expect layout "consent-agree" bottom <= layout "consent-sheet" bottom
+  expect layout "consent-decline" top >= layout "consent-sheet" top
+  expect layout "consent-decline" bottom <= layout "consent-sheet" bottom
   expect layout "consent-agree" height == layout "consent-decline" height
   expect layout "consent-agree" width == layout "consent-decline" width
   expect layout "consent-agree-label" width <= layout "consent-agree" width
@@ -2704,11 +2704,11 @@ test "the Code AI transfer sheet keeps both buttons whole at 320"
   clock data
   clock +1
   clock settle
-  expect open "code-consent-dialog"
-  expect layout "consent-agree" top >= layout "code-consent-dialog" top
-  expect layout "consent-agree" bottom <= layout "code-consent-dialog" bottom
-  expect layout "consent-decline" top >= layout "code-consent-dialog" top
-  expect layout "consent-decline" bottom <= layout "code-consent-dialog" bottom
+  expect tree has "consent-sheet"
+  expect layout "consent-agree" top >= layout "consent-sheet" top
+  expect layout "consent-agree" bottom <= layout "consent-sheet" bottom
+  expect layout "consent-decline" top >= layout "consent-sheet" top
+  expect layout "consent-decline" bottom <= layout "consent-sheet" bottom
   expect layout "consent-agree" height == layout "consent-decline" height
   expect layout "consent-agree" width == layout "consent-decline" width
   expect layout "consent-agree-label" width <= layout "consent-agree" width
@@ -3511,13 +3511,13 @@ test "with the server's address the Code consent's link leaves the sheet open"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
   at "/code/s1"
   clock data
-  clock +1
-  expect open "code-consent-dialog"
+  clock settle
+  expect tree has "consent-sheet"
   tap "consent-detail"
   clock data
   clock +400
   expect tree missing "terms-document"
-  expect open "code-consent-dialog"
+  expect tree has "consent-sheet"
 
 test "a send the server refuses because Code is off shows one line and keeps the text"
   locale "ko-KR"

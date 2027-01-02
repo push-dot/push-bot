@@ -96,6 +96,7 @@ pub const PAGES: &[Page] = &[
     page("codeModel", "/code/s1/model", 1, &[]),
     page("codePublish", "/code/s1/publish", 1, &[]),
     page("codeAttach", "/code/s1/attach", 1, &[]),
+    page("codeConsent", "/code/s1/consent", 1, &[]),
     page("crashReportCode", "/crash-report/code", 1, &[]),
     page("materials", "/materials", 1, &["materials-loading", "career-loading"]),
     not_kept(
@@ -165,6 +166,8 @@ pub const PAGES: &[Page] = &[
     page("usage", "/my/usage", 1, &["usage-loading", "usage-period-loading"]),
     page("memory", "/my/memory", 1, &["memories-loading", "memory-topics-loading"]),
     page("account", "/my/account", 1, &["account-loading"]),
+    page("aiTransferNotice", "/my/account/ai-transfer", 1, &[]),
+    page("aiTransferAgree", "/my/account/ai-transfer/agree", 1, &[]),
     page("notifications", "/my/notifications", 1, &["notifications-loading"]),
     page("theme", "/my/theme", 1, &[]),
     not_kept(

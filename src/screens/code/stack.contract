@@ -1,10 +1,10 @@
-use CodeHome, CodeSession, CodePlugins, CodeModelPicker, CodePublishDiff, CodeAttachPicker from "../../features/code/index.contract"
+use CodeHome, CodeSession, CodePlugins, CodeModelPicker, CodePublishDiff, CodeAttachPicker, CodeConsentSheet from "../../features/code/index.contract"
 use ConnectionSource from "../../shared/components/connection_gate.contract"
 use CodeKeys from "../../shared/components/code_keys.contract"
 use CodePlugins from "../../shared/components/plugin_list.contract"
 use GitHubStatus, GitHubRepos from "../../features/github/index.contract"
 
-fn ownsCode(route: string): bool = ["code", "codePlugins", "session", "codeModel", "codePublish", "codeAttach"].includes(route)
+fn ownsCode(route: string): bool = ["code", "codePlugins", "session", "codeModel", "codePublish", "codeAttach", "codeConsent"].includes(route)
 
 component CodeScreens
   props
@@ -58,6 +58,10 @@ component CodeScreens
     pluginsSource: ConnectionSource
     reposSource: ConnectionSource
     reread: action
+    agreedSeq: number
+    noteAgreed: action
+    clearAgreed: action
+    consentVersion: string
   action openKeys
     follow(path("codeKeys"))
   action openModel
@@ -78,7 +82,9 @@ component CodeScreens
   view
     column flex=1 min-height=0 display="flex" flex-direction="column"
       if route == "session"
-        CodeSession(termsAgreed=termsAgreed, scope=scope, sessionId=sessionId, active=active, askPush=askPush, swap=swap, backToList=backToList, open=follow, openPlan=openPlanScreen, openModel=openModel, openPublish=openPublish, openAttach=openAttach, plan=plan, pickedModel=model, sessionModel=sessionModel, pickModel=pickModel, pickedCost=cost, pickCost=pickCost, rememberCost=rememberCost, rememberModel=rememberModel, pickedFiles=pickedFiles, pickedSeq=pickedSeq, clearPicked=clearPicked, deleteId=deleteId, deleting=deleting, deleteError=deleteError, deleteRound=deleteRound, remove=remove, clearDeleteError=clearDeleteError, reloadCodeSessions=reloadCodeSessions, runningHint=runningHint, runningKnown=runningKnown, dark=dark, push=open)
+        CodeSession(termsAgreed=termsAgreed, scope=scope, sessionId=sessionId, active=active, askPush=askPush, swap=swap, backToList=backToList, open=follow, openPlan=openPlanScreen, openModel=openModel, openPublish=openPublish, openAttach=openAttach, plan=plan, pickedModel=model, sessionModel=sessionModel, pickModel=pickModel, pickedCost=cost, pickCost=pickCost, rememberCost=rememberCost, rememberModel=rememberModel, pickedFiles=pickedFiles, pickedSeq=pickedSeq, clearPicked=clearPicked, deleteId=deleteId, deleting=deleting, deleteError=deleteError, deleteRound=deleteRound, remove=remove, clearDeleteError=clearDeleteError, reloadCodeSessions=reloadCodeSessions, runningHint=runningHint, runningKnown=runningKnown, dark=dark, push=open, agreedSeq=agreedSeq, clearAgreed=clearAgreed)
+      else if route == "codeConsent"
+        CodeConsentSheet(termsAgreed=termsAgreed, version=consentVersion, agreed=noteAgreed(sessionId), back=back, open=follow)
       else if route == "codePlugins"
         CodePlugins(github=github, keys=keys, plugins=plugins, repos=repos, githubSource=githubSource, keysSource=keysSource, pluginsSource=pluginsSource, reposSource=reposSource, reread=reread, scope=scope, dark=dark, openPlan=openPlanScreen, active=active, openKeys=openKeys)
       else if route == "codeModel"

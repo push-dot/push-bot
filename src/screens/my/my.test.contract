@@ -1989,12 +1989,12 @@ test "account: the AI transfer row shows the agreed date and a read-only notice"
   expect tree missing "account-reference"
   tap "account-ai-transfer-learn"
   clock settle
-  expect open "ai-transfer-notice-dialog"
+  expect tree has "ai-transfer-notice"
   expect tree has "consent-ai-transfer"
-  expect closed "ai-transfer-agree-dialog"
+  expect tree missing "consent-sheet"
   tap "ai-transfer-notice-close"
   clock settle
-  expect closed "ai-transfer-notice-dialog"
+  expect tree missing "ai-transfer-notice"
 
 test "account: the AI transfer row and read-only notice are in English"
   locale "en-US"
@@ -2009,9 +2009,9 @@ test "account: the AI transfer row and read-only notice are in English"
   expect tree missing "account-reference"
   tap "account-ai-transfer-learn"
   clock settle
-  expect open "ai-transfer-notice-dialog"
+  expect tree has "ai-transfer-notice"
   expect tree has "consent-ai-transfer"
-  expect closed "ai-transfer-agree-dialog"
+  expect tree missing "consent-sheet"
 
 test "account: a transfer that was never agreed is off with no date"
   locale "ko-KR"
@@ -2233,7 +2233,7 @@ test "account: switching on opens the notice and only agreeing turns it on"
   clock data
   type "account-ai-transfer" "true"
   clock settle
-  expect open "ai-transfer-agree-dialog"
+  expect tree has "consent-sheet"
   expect tree has "consent-agree"
   expect sent meAgreeAiTransfer times == 0
   tap "consent-decline"
@@ -2246,6 +2246,7 @@ test "account: switching on opens the notice and only agreeing turns it on"
   tap "consent-agree"
   clock data
   expect sent meAgreeAiTransfer times == 1
+  expect text "account-ai-transfer" == "true"
   expect text "account-ai-transfer-sub" == "2026년 12월 21일에 동의했어요"
 
 test "account: a 1.0 agreement link opens the 2.0 notice with the agree button"
@@ -2259,7 +2260,7 @@ test "account: a 1.0 agreement link opens the 2.0 notice with the agree button"
   expect text "account-ai-transfer-sub" == "2026년 10월 21일에 동의했어요"
   tap "account-ai-transfer-learn"
   clock settle
-  expect open "ai-transfer-agree-dialog"
+  expect tree has "consent-sheet"
   expect tree has "consent-agree"
   expect text "consent-updated" == "정⁠보⁠를 받⁠는 회⁠사⁠와 하⁠는 일⁠이 바⁠뀌⁠어⁠서 다⁠시 알⁠려 드⁠려⁠요⁠."
 
@@ -2274,7 +2275,7 @@ test "account: a 2.0 agreement with notice 2.1 opens the agree dialog"
   clock data
   tap "account-ai-transfer-learn"
   clock settle
-  expect open "ai-transfer-agree-dialog"
+  expect tree has "consent-sheet"
   expect tree has "consent-offered"
   expect tree has "consent-device-time"
   tap "consent-decline"
@@ -2305,7 +2306,7 @@ test "account: the English notice opens for a new agreement and sends nothing un
   expect text "account-ai-transfer-sub" == "Not agreed"
   type "account-ai-transfer" "true"
   clock settle
-  expect open "ai-transfer-agree-dialog"
+  expect tree has "consent-sheet"
   expect tree has "consent-agree"
   expect sent meAgreeAiTransfer times == 0
   tap "consent-decline"
@@ -2325,7 +2326,7 @@ test "account: cancel and back keep the AI transfer switch on until the server s
   clock data
   type "account-ai-transfer" "true"
   clock settle
-  expect closed "ai-transfer-agree-dialog"
+  expect tree missing "consent-sheet"
   expect text "account-ai-transfer-sub" == "2026년 12월 21일에 동의했어요"
   type "account-ai-transfer" "false"
   clock settle
@@ -2333,13 +2334,13 @@ test "account: cancel and back keep the AI transfer switch on until the server s
   clock settle
   type "account-ai-transfer" "true"
   clock settle
-  expect closed "ai-transfer-agree-dialog"
+  expect tree missing "consent-sheet"
   answer source meAiTransfer with {"loaded": true, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   clock data
   expect text "account-ai-transfer-sub" == "동의하지 않았어요"
   type "account-ai-transfer" "true"
   clock settle
-  expect open "ai-transfer-agree-dialog"
+  expect tree has "consent-sheet"
 
 test "account: the AI transfer notice starts at the date's left edge"
   locale "ko-KR"
@@ -2467,7 +2468,7 @@ test "home: the rows stay behind the invite sheet and read again on close"
   expect tree has "my-account"
   expect text "my-tone" == "말⁠투다정하게 말투"
 
-test "account: the read-only AI transfer notice is a dialog sheet with its close last"
+test "account: the read-only AI transfer notice is a page with its close in the header"
   locale "ko-KR"
   answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   tap "tab-my"
@@ -2477,18 +2478,16 @@ test "account: the read-only AI transfer notice is a dialog sheet with its close
   clock data
   tap "account-ai-transfer-learn"
   clock settle
-  expect open "ai-transfer-notice-dialog"
-  expect open "ai-transfer-notice-dialog"
-  expect layout "ai-transfer-notice-dialog" height <= layout "root" height - 16
+  expect tree has "ai-transfer-notice"
+  expect tree has "ai-transfer-notice"
+  expect layout "ai-transfer-notice" height <= layout "root" height - 16
   expect layout "ai-transfer-notice-close" bottom <= layout "root" bottom
-  expect layout "ai-transfer-notice-close" top >= layout "ai-transfer-notice" top
-  expect layout "ai-transfer-notice-close" bottom <= layout "ai-transfer-notice" bottom
   tap "ai-transfer-notice-close"
   clock settle
-  expect closed "ai-transfer-notice-dialog"
+  expect tree missing "ai-transfer-notice"
   expect tree has "account-name"
 
-test "account: the AI transfer agreement is a dialog sheet"
+test "account: the AI transfer agreement is a modal sheet"
   locale "ko-KR"
   answer source meAiTransfer with {"loaded": true, "on": true, "version": "1.0", "at": "2026-10-21T00:00:00Z", "date": "2026년 10월 21일", "valid": false, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   answer source meAgreeAiTransfer with {"ok": true, "error": ""}
@@ -2499,17 +2498,17 @@ test "account: the AI transfer agreement is a dialog sheet"
   clock data
   tap "account-ai-transfer-learn"
   clock settle
-  expect open "ai-transfer-agree-dialog"
-  expect open "ai-transfer-agree-dialog"
-  expect layout "ai-transfer-agree-dialog" height <= layout "root" height - 16
+  expect tree has "consent-sheet"
+  expect tree has "consent-sheet"
+  expect layout "consent-sheet" height <= layout "root" height
   expect layout "consent-agree" bottom <= layout "root" bottom
   expect layout "consent-decline" bottom <= layout "root" bottom
   tap "consent-agree"
   clock data
   expect sent meAgreeAiTransfer times == 1
-  expect closed "ai-transfer-agree-dialog"
+  expect tree missing "consent-sheet"
 
-test "account: the notice returns after reading the privacy page"
+test "account: the notice stays under the privacy page"
   locale "ko-KR"
   answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   tap "tab-my"
@@ -2519,7 +2518,7 @@ test "account: the notice returns after reading the privacy page"
   clock data
   tap "account-ai-transfer-learn"
   clock settle
-  expect open "ai-transfer-notice-dialog"
+  expect tree has "ai-transfer-notice"
   tap "consent-detail"
   clock data
   clock +400
@@ -2527,7 +2526,7 @@ test "account: the notice returns after reading the privacy page"
   back
   clock data
   clock +400
-  expect open "ai-transfer-notice-dialog"
+  expect tree has "ai-transfer-notice"
 
 test "sheet buttons keep their normal height"
   locale "ko-KR"
@@ -2603,12 +2602,11 @@ test "the AI transfer notice keeps its close button in view at the largest text 
   clock data
   tap "account-ai-transfer-learn"
   clock settle
-  expect open "ai-transfer-notice-dialog"
-  expect layout "ai-transfer-notice-dialog" height <= layout "root" height - 16
+  expect tree has "ai-transfer-notice"
+  expect layout "ai-transfer-notice" height <= layout "root" height - 16
   expect layout "ai-transfer-notice-close" bottom <= layout "root" bottom
   expect layout "ai-transfer-notice-close" left >= layout "root" left
   expect layout "ai-transfer-notice-close" right <= layout "root" right
-  expect layout "ai-transfer-notice-close-label" width <= layout "ai-transfer-notice-close" width
 
 test "the AI transfer agreement keeps its buttons in view at the largest text size"
   size 320x568
@@ -2622,8 +2620,8 @@ test "the AI transfer agreement keeps its buttons in view at the largest text si
   clock data
   type "account-ai-transfer" "true"
   clock settle
-  expect open "ai-transfer-agree-dialog"
-  expect layout "ai-transfer-agree-dialog" height <= layout "root" height - 16
+  expect tree has "consent-sheet"
+  expect layout "consent-sheet" height <= layout "root" height
   scroll "consent-decline"
   clock settle
   expect layout "consent-agree" bottom <= layout "root" bottom
@@ -2827,11 +2825,11 @@ test "account: the AI transfer agreement keeps both buttons whole at phone size"
   clock data
   type "account-ai-transfer" "true"
   clock settle
-  expect open "ai-transfer-agree-dialog"
-  expect layout "consent-agree" top >= layout "ai-transfer-agree-dialog" top
-  expect layout "consent-agree" bottom <= layout "ai-transfer-agree-dialog" bottom
-  expect layout "consent-decline" top >= layout "ai-transfer-agree-dialog" top
-  expect layout "consent-decline" bottom <= layout "ai-transfer-agree-dialog" bottom
+  expect tree has "consent-sheet"
+  expect layout "consent-agree" top >= layout "consent-sheet" top
+  expect layout "consent-agree" bottom <= layout "consent-sheet" bottom
+  expect layout "consent-decline" top >= layout "consent-sheet" top
+  expect layout "consent-decline" bottom <= layout "consent-sheet" bottom
   expect layout "consent-agree" height == layout "consent-decline" height
   expect layout "consent-agree" width == layout "consent-decline" width
   expect layout "consent-agree-label" width <= layout "consent-agree" width
@@ -2850,13 +2848,13 @@ test "account: the AI transfer agreement keeps both buttons whole at phone size 
   clock data
   type "account-ai-transfer" "true"
   clock settle
-  expect open "ai-transfer-agree-dialog"
+  expect tree has "consent-sheet"
   scroll "consent-decline"
   clock settle
-  expect layout "consent-agree" top >= layout "ai-transfer-agree-dialog" top
-  expect layout "consent-agree" bottom <= layout "ai-transfer-agree-dialog" bottom
-  expect layout "consent-decline" top >= layout "ai-transfer-agree-dialog" top
-  expect layout "consent-decline" bottom <= layout "ai-transfer-agree-dialog" bottom
+  expect layout "consent-agree" top >= layout "consent-sheet" top
+  expect layout "consent-agree" bottom <= layout "consent-sheet" bottom
+  expect layout "consent-decline" top >= layout "consent-sheet" top
+  expect layout "consent-decline" bottom <= layout "consent-sheet" bottom
   expect layout "consent-agree" height == layout "consent-decline" height
   expect layout "consent-agree" width == layout "consent-decline" width
   expect layout "consent-agree-label" width <= layout "consent-agree" width
@@ -2874,13 +2872,13 @@ test "account: the AI transfer agreement keeps both buttons whole at 320 with th
   clock data
   type "account-ai-transfer" "true"
   clock settle
-  expect open "ai-transfer-agree-dialog"
+  expect tree has "consent-sheet"
   scroll "consent-decline"
   clock settle
-  expect layout "consent-agree" top >= layout "ai-transfer-agree-dialog" top
-  expect layout "consent-agree" bottom <= layout "ai-transfer-agree-dialog" bottom
-  expect layout "consent-decline" top >= layout "ai-transfer-agree-dialog" top
-  expect layout "consent-decline" bottom <= layout "ai-transfer-agree-dialog" bottom
+  expect layout "consent-agree" top >= layout "consent-sheet" top
+  expect layout "consent-agree" bottom <= layout "consent-sheet" bottom
+  expect layout "consent-decline" top >= layout "consent-sheet" top
+  expect layout "consent-decline" bottom <= layout "consent-sheet" bottom
   expect layout "consent-agree" height == layout "consent-decline" height
   expect layout "consent-agree" width == layout "consent-decline" width
   expect layout "consent-agree-label" width <= layout "consent-agree" width
@@ -2897,11 +2895,11 @@ test "account: the AI transfer agreement keeps both buttons whole at 320"
   clock data
   type "account-ai-transfer" "true"
   clock settle
-  expect open "ai-transfer-agree-dialog"
-  expect layout "consent-agree" top >= layout "ai-transfer-agree-dialog" top
-  expect layout "consent-agree" bottom <= layout "ai-transfer-agree-dialog" bottom
-  expect layout "consent-decline" top >= layout "ai-transfer-agree-dialog" top
-  expect layout "consent-decline" bottom <= layout "ai-transfer-agree-dialog" bottom
+  expect tree has "consent-sheet"
+  expect layout "consent-agree" top >= layout "consent-sheet" top
+  expect layout "consent-agree" bottom <= layout "consent-sheet" bottom
+  expect layout "consent-decline" top >= layout "consent-sheet" top
+  expect layout "consent-decline" bottom <= layout "consent-sheet" bottom
   expect layout "consent-agree" height == layout "consent-decline" height
   expect layout "consent-agree" width == layout "consent-decline" width
   expect layout "consent-agree-label" width <= layout "consent-agree" width
@@ -3020,7 +3018,7 @@ test "my: the transfer notice wraps long addresses at 320 with the largest text"
   clock data
   tap "account-ai-transfer-learn"
   clock settle
-  expect open "ai-transfer-notice-dialog"
+  expect tree has "ai-transfer-notice"
   expect layout "consent-contact" left >= layout "ai-transfer-notice" left
   expect layout "consent-contact" right <= layout "ai-transfer-notice" right
   expect layout "consent-contact" height >= 24
@@ -3197,7 +3195,7 @@ test "with the server's address the account's marketing and AI notices open no p
   clock settle
   tap "consent-detail"
   clock settle
-  expect open "ai-transfer-notice-dialog"
+  expect tree has "ai-transfer-notice"
   expect tree missing "terms-document"
 
 test "Code off: the plan page for FREE"

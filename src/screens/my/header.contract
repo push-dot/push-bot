@@ -45,6 +45,8 @@ component MyHeader
       AppHeader(lead="", leadId="", press=back, title=t("my.memories"), titleId="title-my-memories", large=false)
     else if route == "account"
       AppHeader(lead="", leadId="", press=back, title=t("my.account"), titleId="title-my-account", large=false)
+    else if route == "aiTransferNotice"
+      PageHeader(nested=nested, plain=false, leadId="ai-transfer-notice-close", back=back, closeAll=closeAll, title="", titleId="title-ai-transfer-notice")
     else if route == "notifications"
       AppHeader(lead="", leadId="", press=back, title=t("settings.notifications.title"), titleId="title-my-notifications", large=false)
     else if route == "theme"

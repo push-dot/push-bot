@@ -1,0 +1,55 @@
+use keepWords from "../../../shared/components/text.contract"
+use h2 from "../../../theme/tokens.contract"
+use ConsentView, TransferNoticeBody from "../../bots/index.contract"
+use LegalLinks, legalUrl from "../../terms/index.contract"
+use Reply from "./shapes.contract"
+
+component AiTransferNoticeScreen
+  props
+    termsAgreed: option<string>
+    version: string
+    open: action
+  resource links = legalLinks(termsAgreed) as shape LegalLinks else empty() transient
+  derive shownVersion = version == "2.1" ? "2.1" : "2.0"
+  action readMore
+    if legalUrl(links, "privacyConsent") != ""
+      openURL(legalUrl(links, "privacyConsent"))
+    else
+      open(path("terms", "privacyConsent"))
+  view
+    scroll flex=1 min-height=0 background-color="push.bg" color="push.t1" testId="ai-transfer-notice"
+      column padding="8px 24px 40px" gap=20 display="flex" flex-direction="column"
+        text keepWords(t("bot.consent.title")) role="heading" aria-level=1 class=h2 testId="ai-transfer-notice-title" overflow-wrap="anywhere"
+        TransferNoticeBody(updated=false, version=shownVersion, offered=false, readMore=readMore, prefix="")
+
+component AiTransferAgreeSheet
+  props
+    termsAgreed: option<string>
+    version: string
+    updated: bool
+    offered: bool
+    back: action
+    open: action
+  resource links = legalLinks(termsAgreed) as shape LegalLinks else empty() transient
+  derive shownVersion = version == "2.1" ? "2.1" : "2.0"
+  state failed = false
+  mutation agreed as shape Reply then afterAgreed
+  action agree(version: string)
+    failed = false
+    send agreed = meAgreeAiTransfer(version)
+  action afterAgreed
+    match agreed
+      case some(r)
+        if r.ok
+          back()
+        else
+          failed = true
+      case none
+        failed = false
+  action readMore
+    if legalUrl(links, "privacyConsent") != ""
+      openURL(legalUrl(links, "privacyConsent"))
+    else
+      open(path("terms", "privacyConsent"))
+  view
+    ConsentView(failed=failed, busy=pending(agreed), updated=updated, version=shownVersion, offered=offered, agree=agree, decline=back, readMore=readMore, prefix="")

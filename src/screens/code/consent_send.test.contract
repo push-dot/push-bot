@@ -28,11 +28,11 @@ test "declining the Code notice after a new-session send leaves only the draft"
   clock data
   clock +1000
   clock settle
-  expect open "code-consent-dialog"
+  expect tree has "consent-sheet"
   tap "consent-decline"
   clock data
   clock settle
-  expect closed "code-consent-dialog"
+  expect tree missing "consent-sheet"
   expect tree missing "code-line-local-1"
   expect tree missing "code-session-error"
   expect text "composer" == "안녕"
@@ -58,11 +58,11 @@ test "declining the Code notice after an existing-session send leaves only the d
   clock data
   clock +1000
   clock settle
-  expect open "code-consent-dialog"
+  expect tree has "consent-sheet"
   tap "consent-decline"
   clock data
   clock settle
-  expect closed "code-consent-dialog"
+  expect tree missing "consent-sheet"
   expect tree missing "code-line-local-1"
   expect tree missing "code-session-error"
   expect text "composer" == "안녕"
@@ -80,21 +80,21 @@ test "declining the Code notice and agreeing on the next send sends once"
   clock data
   clock +1
   clock settle
-  expect open "code-consent-dialog"
+  expect tree has "consent-sheet"
   tap "consent-decline"
   clock data
   clock settle
-  expect closed "code-consent-dialog"
+  expect tree missing "consent-sheet"
   type "composer" "안녕"
   tap "composer-send"
   clock data
   clock +1
   clock settle
-  expect open "code-consent-dialog"
+  expect tree has "consent-sheet"
   tap "consent-agree"
   clock data
   clock settle
-  expect closed "code-consent-dialog"
+  expect tree missing "consent-sheet"
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST times == 1
   expect tree has "code-line-local-1"
   expect tree missing "code-line-local-2"
@@ -128,24 +128,25 @@ test "declining the notice while a Code answer runs leaves the answer running"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions" method GET with 200 {"data": []}
   answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/active?after=0" method GET with 200
     event {"type": "token", "text": "하", "seq": 1, "at": "2026-12-13T00:00:01Z"}
-    event {"type": "token", "text": "나", "seq": 2, "at": "2026-12-13T00:00:02Z"} after 100
-    event {"type": "done", "seq": 3, "at": "2026-12-13T00:00:03Z"} after 100
+    event {"type": "token", "text": "나", "seq": 2, "at": "2026-12-13T00:00:02Z"} after 500
+    event {"type": "done", "seq": 3, "at": "2026-12-13T00:00:03Z"} after 500
   tap "tab-code"
   clock data
   tap "code-session-row-s1"
   clock data
   clock data
   clock +1
-  expect open "code-consent-dialog"
+  expect tree has "consent-sheet"
   expect tree has "code-line-m1"
   expect tree has "composer-stop"
   expect text "code-live" == "하"
+  clock +400
   tap "consent-decline"
   clock data
-  expect closed "code-consent-dialog"
+  expect tree missing "consent-sheet"
   expect tree has "code-line-m1"
   expect tree has "composer-stop"
-  clock +250
+  clock +1100
   clock data
   clock settle
   expect tree missing "code-live"
@@ -174,11 +175,11 @@ test "declining a refused Code send and agreeing on the next send sends once"
   clock data
   clock +1000
   clock settle
-  expect open "code-consent-dialog"
+  expect tree has "consent-sheet"
   tap "consent-decline"
   clock data
   clock settle
-  expect closed "code-consent-dialog"
+  expect tree missing "consent-sheet"
   answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 200
     event {"type": "token", "text": "좋아", "seq": 1, "at": "2026-12-13T00:00:01Z"}
     event {"type": "done", "seq": 2, "at": "2026-12-13T00:00:02Z"} after 100
@@ -186,11 +187,11 @@ test "declining a refused Code send and agreeing on the next send sends once"
   clock data
   clock +1
   clock settle
-  expect open "code-consent-dialog"
+  expect tree has "consent-sheet"
   tap "consent-agree"
   clock data
   clock settle
-  expect closed "code-consent-dialog"
+  expect tree missing "consent-sheet"
   expect sent codeSend times == 2
   expect tree has "code-line-local-1"
   expect tree missing "code-line-local-2"
@@ -217,14 +218,14 @@ test "agreeing at once after a refused Code send keeps one user line"
   clock data
   clock +1000
   clock settle
-  expect open "code-consent-dialog"
+  expect tree has "consent-sheet"
   answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 200
     event {"type": "token", "text": "좋아", "seq": 1, "at": "2026-12-13T00:00:01Z"}
     event {"type": "done", "seq": 2, "at": "2026-12-13T00:00:02Z"} after 100
   tap "consent-agree"
   clock data
   clock settle
-  expect closed "code-consent-dialog"
+  expect tree missing "consent-sheet"
   expect sent codeSend times == 2
   expect tree has "code-line-local-1"
   expect tree missing "code-line-local-2"
@@ -259,11 +260,11 @@ test "a picked file stays at its chip after declining and goes with the next sen
   clock data
   clock +1000
   clock settle
-  expect open "code-consent-dialog"
+  expect tree has "consent-sheet"
   tap "consent-decline"
   clock data
   clock settle
-  expect closed "code-consent-dialog"
+  expect tree missing "consent-sheet"
   expect tree has "code-staged-hello.txt"
   expect tree missing "code-line-local-1"
   expect tree missing "code-session-error"
@@ -274,7 +275,7 @@ test "a picked file stays at its chip after declining and goes with the next sen
   clock data
   clock +1
   clock settle
-  expect open "code-consent-dialog"
+  expect tree has "consent-sheet"
   tap "consent-agree"
   clock data
   clock settle

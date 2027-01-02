@@ -1,4 +1,4 @@
-use MyHome, MyMemoriesScreen, MyProfileHub, MyProfileScreen, MyProfileEdit, MyInviteSheet, MyAccountScreen, MyConnectionsScreen, NotionPagesScreen, DriveFilesScreen, MyNotificationsScreen, MyThemeScreen, MyDeleteScreen, MyLegalScreen, MyUsage, MyPlan, MyCodeKeysScreen, MyCodeKeyScreen, isCodeCompany from "../../features/my/index.contract"
+use MyHome, MyMemoriesScreen, MyProfileHub, MyProfileScreen, MyProfileEdit, MyInviteSheet, MyAccountScreen, MyConnectionsScreen, NotionPagesScreen, DriveFilesScreen, MyNotificationsScreen, MyThemeScreen, MyDeleteScreen, MyLegalScreen, MyUsage, MyPlan, MyCodeKeysScreen, MyCodeKeyScreen, isCodeCompany, AiTransferNoticeScreen, AiTransferAgreeSheet from "../../features/my/index.contract"
 use ConnectionConsentScreen, ConsentTextScreen, isConsentText, ConnectionGrant, ConnectionGrantUse, isConnectionService from "../../features/my/index.contract"
 use ApplicationsHome, ApplicationDetailScreen, ApplicationSentScreen from "../../features/applications/index.contract"
 use TermsDocument from "../../features/terms/index.contract"
@@ -11,7 +11,7 @@ use CodeKeys from "../../shared/components/code_keys.contract"
 use GitHubStatus, GitHubRepos from "../../features/github/index.contract"
 use GoogleConnection, NotionConnection, DriveConnection from "../../features/my/index.contract"
 
-fn ownsMy(route: string): bool = ["my", "applications", "applicationDetail", "applicationSent", "profileSection", "plan", "usage", "memory", "account", "connections", "codeKeys", "codeKey", "notionPages", "driveFiles", "connectionConsent", "consentText", "notifications", "theme", "inviteLink", "vault", "deleteAccount", "terms", "termsUpdate"].includes(route)
+fn ownsMy(route: string): bool = ["my", "applications", "applicationDetail", "applicationSent", "profileSection", "plan", "usage", "memory", "account", "aiTransferNotice", "aiTransferAgree", "connections", "codeKeys", "codeKey", "notionPages", "driveFiles", "connectionConsent", "consentText", "notifications", "theme", "inviteLink", "vault", "deleteAccount", "terms", "termsUpdate"].includes(route)
 fn isLegal(section: string): bool = ["termsOfService", "privacyPolicy", "paidService", "marketingConsent", "openSourceLicenses"].includes(section)
 
 component MyScreens
@@ -80,6 +80,9 @@ component MyScreens
     keysSource: ConnectionSource
     reposSource: ConnectionSource
     reread: action
+    version: string
+    updated: bool
+    offered: bool
   view
     column flex=1 min-height=0 display="flex" flex-direction="column"
       if route == "applications"
@@ -96,6 +99,10 @@ component MyScreens
         MyMemoriesScreen(scope=scope)
       else if route == "account"
         MyAccountScreen(termsAgreed=agreedVersion, scope=scope, sessionChanged=sessionChanged, active=active, birthDate=birthDate, country=country, open=open)
+      else if route == "aiTransferNotice"
+        AiTransferNoticeScreen(termsAgreed=agreedVersion, version=version, open=open)
+      else if route == "aiTransferAgree"
+        AiTransferAgreeSheet(termsAgreed=agreedVersion, version=version, updated=updated, offered=offered, back=back, open=open)
       else if route == "connections"
         MyConnectionsScreen(query=(search.route == "connections" ? search.text : ""), google=google, github=github, notion=notion, drive=drive, repos=repos, googleSource=googleSource, githubSource=githubSource, notionSource=notionSource, driveSource=driveSource, reposSource=reposSource, reread=reread, termsAgreed=agreedVersion, codeOn=codeOn, dark=dark, only=connectionsOnly, report=reportConnections, scope=scope, active=active, open=open, consentGrant=consentGrant, consumedGrant=consumedGrant, consumedGrantSeq=consumedGrantSeq, consumedGrantOrigin=consumedGrantOrigin, consumeConsent=consumeConsent, clearConsumed=clearConsumed)
       else if route == "codeKeys"
