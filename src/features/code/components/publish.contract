@@ -1,6 +1,6 @@
 use keepWords from "../../../shared/components/text.contract"
 use b1, c1, c2, mono, headerEdge, radiusLg from "../../../theme/tokens.contract"
-use SheetBody from "../../../shared/components/sheet_body.contract"
+use PageModal from "../../../shared/components/modal.contract"
 use CappedBody from "../../../shared/components/capped_body.contract"
 use DiffLineRow from "../../../shared/components/diff_line.contract"
 use Line, RichText from "../../chat/index.contract"
@@ -124,7 +124,7 @@ component CodePublishDiff
     back: action
   resource sheet = codePublish(sessionId) as shape CodePublishSheet else empty() transient
   view
-    SheetBody(title="", description="", titleId="", testId="publish-diff-sheet", gap=8, page=true, scrollBody=false, scrollTitle=true, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, actionTone="mono")
+    PageModal(title="", titleId="", testId="publish-diff-sheet", body="fill", actionLabel="", action=back, actionId="", actionDisabled=false, actionBusy=false, secondaryLabel="", secondary=back, secondaryId="")
       if not current(sheet)
         column align-items="center" justify-content="center" display="flex" padding=24
           progress aria-label=t("code.publish.loading")

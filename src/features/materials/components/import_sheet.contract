@@ -1,6 +1,6 @@
 use keepWords from "../../../shared/components/text.contract"
 use h3, c2 from "../../../theme/tokens.contract"
-use SheetBody from "../../../shared/components/sheet_body.contract"
+use PageModal from "../../../shared/components/modal.contract"
 
 component ImportSheet
   props
@@ -15,7 +15,7 @@ component ImportSheet
   action makeBot
     open("/materials/create-bot")
   view
-    SheetBody(title="", description="", titleId="", testId="import-sheet", gap=8, page=true, scrollBody=true, scrollTitle=true, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, actionTone="brand")
+    PageModal(title="", titleId="", testId="import-sheet", body="scroll", actionLabel="", action=back, actionId="", actionDisabled=false, actionBusy=false, secondaryLabel="", secondary=back, secondaryId="")
       column
         button press=pickDoc testId="import-file" display="flex" flex-direction="row" align-items="center" min-height=52 padding="0 4px" text-align="left"
           text keepWords(t("materials.import.fromFile")) overflow-wrap="break-word" class=h3 font-weight=400 flex=1

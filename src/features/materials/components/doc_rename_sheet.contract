@@ -1,7 +1,7 @@
 use keepWords from "../../../shared/components/text.contract"
 use b1, b2, c1 from "../../../theme/tokens.contract"
 use DocReply from "./doc_viewer.contract"
-use SheetBody from "../../../shared/components/sheet_body.contract"
+use PageModal, ModalButton from "../../../shared/components/modal.contract"
 
 shape DocName
   found: bool
@@ -45,7 +45,7 @@ component DocRenameSheet
     if error == ""
       back()
   view
-    SheetBody(title=t("materials.rename.title"), description="", titleId="doc-rename-title", testId="doc-rename-sheet", gap=12, page=true, scrollBody=false, scrollTitle=true, actionLabel=t("materials.apply"), action=save, actionId="doc-rename-save", actionDisabled=(not ok or pending(renamed)), secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, actionTone="brand")
+    PageModal(title="", titleId="", testId="doc-rename-sheet", body="fill", actionLabel=t("materials.apply"), action=save, actionId="doc-rename-save", actionDisabled=(not ok or pending(renamed)), actionBusy=false, secondaryLabel="", secondary=back, secondaryId="")
       if loaded
         column display="flex" flex-direction="column" gap=8
           row align-items="center" gap=10 height=52 box-sizing="border-box" padding="0 16px" border-radius=26 backgroundMaterial="glass" box-shadow="push.shadow.glass" testId="doc-rename-field"
@@ -64,7 +64,6 @@ component DocRenameSheet
         column flex=1 min-height=0 align-items="center" justify-content="center" gap=8 padding="32px 24px" role="alert" testId="doc-rename-load-error"
           text keepWords((failed(doc) ? t("materials.rename.loadFailed") : t("materials.rename.notFound"))) overflow-wrap="anywhere" class=b2 color="push.t3" text-align="center"
           if failed(doc)
-            button press=retry testId="doc-rename-retry"
-              text t("common.retry") class=c1 font-weight=700
+            ModalButton(label=t("common.retry"), press=retry, disabled=false, busy=false, tone="plain", testId="doc-rename-retry", grow=false)
       if error != ""
         text keepWords(error) overflow-wrap="anywhere" class=c1 color="push.red" role="alert" testId="doc-rename-error"

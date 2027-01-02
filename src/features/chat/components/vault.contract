@@ -1,6 +1,6 @@
 use b1, b2, c1, radiusLg from "../../../theme/tokens.contract"
 use ChatRow from "./shapes.contract"
-use SheetBody from "../../../shared/components/sheet_body.contract"
+use PageModal from "../../../shared/components/modal.contract"
 use keepWords from "../../../shared/components/text.contract"
 use SecureField from "../../../shared/components/secure_field.contract"
 
@@ -122,15 +122,13 @@ component SecureInputSheet
       case none
         error = error
   view
-    SheetBody(title="", description="", titleId="secure-title", testId="secure-sheet", gap=12, page=true, scrollBody=false, scrollTitle=true, actionLabel=(not open ? "" : req.kind == "otp" ? t("chat.composer.send") : t("chat.vault.save")), action=primary, actionId="secure-save", actionDisabled=(not canSend), secondaryLabel="", secondary=back, secondaryId="secure-decline", secondaryDisabled=false, actionTone="mono")
+    PageModal(title="", titleId="", testId="secure-sheet", body="fill", actionLabel=(not open ? "" : req.kind == "otp" ? t("chat.composer.send") : t("chat.vault.save")), action=primary, actionId="secure-save", actionDisabled=(not canSend), actionBusy=false, secondaryLabel=(req.missing ? t("chat.vault.close") : ""), secondary=back, secondaryId="secure-missing-close")
       scroll flex=1 min-height=0
         column gap=12 padding-top=8
           if not req.found and not req.missing
             column testId="secure-loading"
           else if req.missing
             text keepWords(t("chat.vault.missing")) overflow-wrap="anywhere" class=b1 color="push.t2" testId="secure-missing"
-            button press=back min-height=48 padding="0 16px" border-radius=24 background-color="push.fill" display="flex" align-items="center" justify-content="center" testId="secure-missing-close"
-              text t("chat.vault.close") class=b1 font-weight=700 color="push.t1"
           else if req.refused
             text keepWords(t("chat.vault.refusedTitle")) overflow-wrap="anywhere" class=b2 font-weight=700 testId="secure-refused-title"
             text refusalBody(req.label) class=c1 color="push.t2" testId="secure-refused-body"

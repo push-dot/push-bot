@@ -2,7 +2,7 @@ use keepWords from "../../../shared/components/text.contract"
 use h3, b2, c1, c2, b1 from "../../../theme/tokens.contract"
 use ChangeSheetView, Mentioned, Done from "./shapes.contract"
 use Uploaded, ScanProgress from "../../files/index.contract"
-use SheetBody from "../../../shared/components/sheet_body.contract"
+use PageModal from "../../../shared/components/modal.contract"
 
 component ChangeSheet
   props
@@ -64,7 +64,7 @@ component ChangeSheet
     cancelledId = scan.id
     send cancelledScan = cancelScan(scan.id)
   view
-    SheetBody(title=c.title, description="", titleId="change-title", testId="change-sheet", gap=12, page=true, scrollBody=false, scrollTitle=true, actionLabel=(step == "link" ? t("chat.change.insert") : ""), action=insert, actionId="change-insert", actionDisabled=(not canInsert), secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, actionTone="mono")
+    PageModal(title="", titleId="", testId="change-sheet", body="fill", actionLabel=(step == "link" ? t("chat.change.insert") : ""), action=insert, actionId="change-insert", actionDisabled=(not canInsert), actionBusy=false, secondaryLabel="", secondary=back, secondaryId="")
       if step == "link"
         row align-items="center" gap=10 height=52 box-sizing="border-box" padding="0 16px" border-radius=26 backgroundMaterial="glass" box-shadow="push.shadow.glass" testId="change-url-field"
           image "symbol:link" font-size=17 font-weight=600 color=(text != "" ? "push.t1" : "push.t3") aria-hidden=true
