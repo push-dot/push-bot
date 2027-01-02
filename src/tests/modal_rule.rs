@@ -237,6 +237,13 @@ fn no_normal_modal_opens_a_normal_modal() {
     assert!(normal_on_normal("features/new.contract", broken, &rule, &app)[0].starts_with("add this file to the table"));
 }
 
+#[test]
+fn a_page_modal_stands_on_the_app_ground() {
+    let app = read("../app.contract");
+    let column = app.lines().find(|line| line.contains("navigationKey=") && line.contains("navigationPresentation=")).expect("the column of a route");
+    assert!(column.contains(r#"background-color=(kindOf(e, onWeb) == "normal" ? "transparent" : "push.bg")"#));
+}
+
 const ANSWERS: &[(&str, &str)] = &[
     (r#"shownAs(["page", "normal"])"#, "modal"),
     (r#"shownAs(["normal", "page"])"#, "modal"),

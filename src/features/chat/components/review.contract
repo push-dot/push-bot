@@ -48,7 +48,7 @@ component ReviewSheet
     botId: string
   resource page = chatReview(botId) as shape ReviewPage else empty() transient
   view
-    column flex=1 min-height=0 padding="0 16px 4px" background-color="push.iosSheetFill" color="push.t1" testId="review-sheet"
+    column flex=1 min-height=0 padding="0 16px 4px" background-color="push.bg" color="push.t1" testId="review-sheet"
       scroll flex=1 min-height=0
         column margin="4px 0 0" padding="20px 18px 60px" gap=4 border-radius=14 background-color="push.card" testId="review-card"
           for r in page.rows key=r.key
@@ -56,4 +56,4 @@ component ReviewSheet
               ReviewPlain(r=r)
             else
               ReviewChanged(r=r)
-      column position="absolute" left=0 right=0 bottom=0 height=28 pointer-events="none" background-color="push.iosSheetFill" mask-image="linear-gradient(to bottom, transparent, black 70%)" aria-hidden=true
+      column position="absolute" left=0 right=0 bottom=0 height=28 pointer-events="none" background-color="push.bg" mask-image="linear-gradient(to bottom, transparent, black 70%)" aria-hidden=true
