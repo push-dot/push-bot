@@ -1,7 +1,6 @@
 use h1, b1, b2, c1, c2, button from "../../../theme/tokens.contract"
 use TermsDocument, TermsText, LegalDocuments, LegalLinks from "../../terms/index.contract"
 use keepWords from "../../../shared/components/text.contract"
-use SheetBody from "../../../shared/components/sheet_body.contract"
 
 shape AgreeReply
   ok: bool

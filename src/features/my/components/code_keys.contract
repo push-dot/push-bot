@@ -1,6 +1,6 @@
 use b1, b2, c1, radiusCard from "../../../theme/tokens.contract"
 use MyPage from "./parts.contract"
-use NormalModal, PageModal from "../../../shared/components/modal.contract"
+use NormalModal, PageModal, ModalButton from "../../../shared/components/modal.contract"
 use keepWords from "../../../shared/components/text.contract"
 use CodeKeys, CodeKeyRuns, CodeKeyNotice from "../../../shared/components/code_keys.contract"
 use Reply from "./shapes.contract"
@@ -73,8 +73,7 @@ component MyCodeKeysScreen
             if sourceLost(source)
               column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column" testId="code-keys-failed"
                 text keepWords(t("common.loadFailed")) class=b1 color="push.t2" text-align="center" overflow-wrap="anywhere"
-                button press=retryLoad appearance="none" min-height=44 padding="0 16px" border-radius=22 background-color="push.fill" testId="code-keys-retry"
-                  text keepWords(t("common.retry")) class=c1 font-weight=700 color="push.t1" overflow-wrap="anywhere"
+                ModalButton(label=t("common.retry"), press=retryLoad, disabled=false, busy=false, tone="plain", testId="code-keys-retry", grow=false)
             else
               column display="flex" flex-direction="column" gap=12 padding="12px 20px 0"
                 if keys.shown and keys.blocked == ""

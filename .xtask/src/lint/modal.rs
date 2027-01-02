@@ -59,84 +59,10 @@ const ROUTES: &[(&str, &str)] = &[
     ("aiTransferAgree", "AiTransferAgreeSheet"),
 ];
 
-const LATER_ROUTES: &[(&str, &str)] = &[
-    ("newBot", "src/features/bots/components/new_bot.contract"),
-    ("chatReview", "src/features/chat/components/review.contract"),
-    (
-        "chatFile",
-        "src/features/chat/components/file_sheet.contract",
-    ),
-    (
-        "chatPick",
-        "src/features/chat/components/material_pick.contract",
-    ),
-    ("chatChange", "src/features/chat/components/change.contract"),
-    ("secureInput", "src/features/chat/components/vault.contract"),
-    (
-        "codePlugins",
-        "src/features/code/components/plugins.contract",
-    ),
-    (
-        "codePublish",
-        "src/features/code/components/publish.contract",
-    ),
-    (
-        "linkAdd",
-        "src/features/materials/components/link_add_sheet.contract",
-    ),
-    (
-        "docRename",
-        "src/features/materials/components/doc_rename_sheet.contract",
-    ),
-    (
-        "evidenceEdit",
-        "src/features/materials/components/evidence_edit.contract",
-    ),
-    ("codeKeys", "src/features/my/components/code_keys.contract"),
-    (
-        "connections",
-        "src/features/my/components/connections.contract",
-    ),
-    (
-        "consentText",
-        "src/features/my/components/consent_text.contract",
-    ),
-    (
-        "material",
-        "src/features/materials/components/material_sheet.contract",
-    ),
-    (
-        "importMenu",
-        "src/features/materials/components/import_sheet.contract",
-    ),
-    (
-        "aiTransferNotice",
-        "src/features/my/components/ai_transfer.contract",
-    ),
-    (
-        "codeKey",
-        "src/features/my/components/code_key_sheet.contract",
-    ),
-];
-
-const LATER_FILES: &[&str] = &[
-    "src/features/my/components/code_key_sheet.contract",
-    "src/features/my/components/connection_dialogs.contract",
-    "src/features/my/components/connections.contract",
-    "src/shared/components/plugin_list.contract",
-    "src/shared/components/sheet_body.contract",
-];
-
 struct Component {
     name: String,
     file: String,
     lines: Vec<(usize, String)>,
-}
-
-pub struct Lists<'a> {
-    pub routes: &'a [(&'a str, &'a str)],
-    pub later_routes: &'a [(&'a str, &'a str)],
-    pub later_files: &'a [&'a str],
 }
 
 fn indent_of(line: &str) -> usize {
@@ -307,7 +233,7 @@ fn routes_of(rule: &str, list: &str) -> Vec<(usize, String)> {
         .collect()
 }
 
-pub fn check(sources: &[(String, String)], lists: &Lists) -> Vec<String> {
+pub fn check(sources: &[(String, String)], table: &[(&str, &str)]) -> Vec<String> {
     let all: Vec<Component> = sources
         .iter()
         .filter(|(file, _)| file != MODAL)
@@ -317,53 +243,26 @@ pub fn check(sources: &[(String, String)], lists: &Lists) -> Vec<String> {
     let page = drawn_by(&all, "PageModal");
     let modal: BTreeSet<String> = normal.union(&page).cloned().collect();
     let mut found = Vec::new();
-    let mut held = BTreeSet::new();
     for component in all.iter().filter(|c| !is_host(&c.file)) {
         for (line, reason) in view_findings(component, &modal, &normal, &page) {
-            if lists.later_files.contains(&component.file.as_str()) {
-                held.insert(component.file.as_str());
-            } else {
-                found.push(format!("{}:{line}: {reason}", component.file));
-            }
-        }
-    }
-    for file in lists.later_files {
-        let waits = held.contains(file)
-            || sources
-                .iter()
-                .any(|(name, source)| name == file && source.contains("SheetBody"));
-        if !waits {
-            found.push(format!("{file}:1: LATER_FILES entry is no longer needed"));
+            found.push(format!("{}:{line}: {reason}", component.file));
         }
     }
     let rule = sources
         .iter()
         .find(|(file, _)| file == RULE)
         .map_or("", |(_, source)| source.as_str());
-    let mut listed = BTreeSet::new();
     for (list, set) in [("pageModals", &page), ("normalModals", &normal)] {
         for (line, route) in routes_of(rule, list) {
-            let later = lists.later_routes.iter().any(|(r, _)| *r == route);
-            match lists.routes.iter().find(|(r, _)| *r == route) {
+            match table.iter().find(|(r, _)| *r == route) {
                 None => found.push(format!(
                     "{RULE}:{line}: route {route} has no component in the lint's table"
                 )),
-                Some((_, name)) if set.contains(*name) && later => found.push(format!(
-                    "{RULE}:{line}: LATER_ROUTES entry {route} is no longer needed"
-                )),
-                Some((_, name)) if !set.contains(*name) && !later => found.push(format!(
+                Some((_, name)) if !set.contains(*name) => found.push(format!(
                     "{RULE}:{line}: route {route} is in {list} and {name} is not drawn as one"
                 )),
                 Some(_) => {}
             }
-            listed.insert(route);
-        }
-    }
-    for (route, _) in lists.later_routes {
-        if !listed.contains(*route) {
-            found.push(format!(
-                "{RULE}:1: LATER_ROUTES entry {route} is no longer needed"
-            ));
         }
     }
     found
@@ -386,14 +285,7 @@ pub fn run(root: &Path) -> ExitCode {
             (rel, fs::read_to_string(path).unwrap_or_default())
         })
         .collect();
-    let found = check(
-        &sources,
-        &Lists {
-            routes: ROUTES,
-            later_routes: LATER_ROUTES,
-            later_files: LATER_FILES,
-        },
-    );
+    let found = check(&sources, ROUTES);
     for line in &found {
         eprintln!("{line}");
     }
@@ -406,25 +298,19 @@ pub fn run(root: &Path) -> ExitCode {
 
 #[cfg(test)]
 mod tests {
-    use super::{Lists, RULE, check};
+    use super::{check, RULE};
 
-    const NONE: Lists = Lists {
-        routes: &[],
-        later_routes: &[],
-        later_files: &[],
-    };
-
-    fn lint(files: &[(&str, &str)], lists: &Lists) -> Vec<String> {
+    fn lint(files: &[(&str, &str)], table: &[(&str, &str)]) -> Vec<String> {
         let sources: Vec<(String, String)> = files
             .iter()
             .map(|(name, body)| (name.to_string(), body.to_string()))
             .collect();
-        check(&sources, lists)
+        check(&sources, table)
     }
 
     fn one(view: &str) -> Vec<String> {
         let source = format!("component A\n  view\n{view}\n");
-        lint(&[("a.contract", &source)], &NONE)
+        lint(&[("a.contract", &source)], &[])
     }
 
     #[test]
@@ -433,7 +319,7 @@ mod tests {
         assert!(one("    dialog id=\"d\" role=\"alertdialog\"\n      text \"x\"").is_empty());
         assert!(one("    dialog id=\"d\"\n      NormalModal(title=\"x\")").is_empty());
         let nested = "component B\n  view\n    NormalModal(title=\"x\")\ncomponent A\n  view\n    dialog id=\"d\"\n      B()\n";
-        assert!(lint(&[("a.contract", nested)], &NONE).is_empty());
+        assert!(lint(&[("a.contract", nested)], &[]).is_empty());
     }
 
     #[test]
@@ -444,16 +330,16 @@ mod tests {
         );
         let far = "component B\n  view\n    NormalModal(title=\"x\")\ncomponent A\n  view\n    column border-radius=8\n      B()\n";
         assert_eq!(
-            lint(&[("a.contract", far)], &NONE),
+            lint(&[("a.contract", far)], &[]),
             ["a.contract:6: nothing paints, pads or rounds around a modal"]
         );
         for host in ["app.contract", "screens/a/stack.contract"] {
-            assert_eq!(lint(&[(host, far)], &NONE), Vec::<String>::new());
+            assert_eq!(lint(&[(host, far)], &[]), Vec::<String>::new());
         }
-        assert!(
-            one("    column padding=8\n      dialog id=\"d\"\n        NormalModal(title=\"x\")")
-                .is_empty()
-        );
+        assert!(one(
+            "    column padding=8\n      dialog id=\"d\"\n        NormalModal(title=\"x\")"
+        )
+        .is_empty());
     }
 
     #[test]
@@ -500,41 +386,15 @@ mod tests {
         let views =
             "component N\n  view\n    NormalModal(title=\"x\")\ncomponent P\n  view\n    column\n";
         let files = [(RULE, rule), ("a.contract", views)];
-        let table = |later_routes| Lists {
-            routes: &[("p", "P"), ("n", "N")],
-            later_routes,
-            later_files: &[],
-        };
-        assert_eq!(lint(&files, &NONE).len(), 2);
-        assert_eq!(lint(&files, &table(&[])).len(), 1);
-        assert!(lint(&files, &table(&[("p", "a.contract")])).is_empty());
+        let table = [("p", "P"), ("n", "N")];
+        assert_eq!(lint(&files, &[]).len(), 2);
         assert_eq!(
-            lint(&files, &table(&[("p", "a.contract"), ("n", "a.contract")])).len(),
-            1
+            lint(&files, &table),
+            [format!(
+                "{RULE}:1: route p is in pageModals and P is not drawn as one"
+            )]
         );
-        assert_eq!(
-            lint(
-                &files,
-                &table(&[("p", "a.contract"), ("gone", "a.contract")])
-            )
-            .len(),
-            1
-        );
-    }
-
-    #[test]
-    fn a_later_file_is_an_error_once_it_has_moved() {
-        let lists = Lists {
-            routes: &[],
-            later_routes: &[],
-            later_files: &["a.contract"],
-        };
-        let waiting = "component A\n  view\n    dialog id=\"d\"\n      SheetBody(title=\"x\")\n";
-        assert!(lint(&[("a.contract", waiting)], &lists).is_empty());
-        let moved = "component A\n  view\n    dialog id=\"d\"\n      NormalModal(title=\"x\")\n";
-        assert_eq!(
-            lint(&[("a.contract", moved)], &lists),
-            ["a.contract:1: LATER_FILES entry is no longer needed"]
-        );
+        let drawn = views.replace("    column\n", "    PageModal(title=\"x\")\n");
+        assert!(lint(&[(RULE, rule), ("a.contract", &drawn)], &table).is_empty());
     }
 }

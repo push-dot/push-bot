@@ -6,7 +6,7 @@ use Toast from "../../../shared/components/toast.contract"
 use Reply, ConnectionGrant, ConnectionGrantUse, NotionConnection from "./shapes.contract"
 use ConnectionGate, ConnectionSource, sourceSettled from "../../../shared/components/connection_gate.contract"
 use NotionDeleteDialog from "./notion_delete_dialog.contract"
-use PageModal from "../../../shared/components/modal.contract"
+use PageModal, ModalButton from "../../../shared/components/modal.contract"
 shape NotionPageRow
   key: string
   id: string
@@ -500,20 +500,16 @@ component NotionPagesScreen
               if reconnect and reconnectMessage != ""
                 row display="flex" align-items="center" gap=8 margin="0 20px 8px" padding="10px 12px" background-color="push.fill" class=radiusCard
                   text keepWords(reconnectMessage) overflow-wrap="anywhere" class=c1 color="push.t2" flex=1 min-width=0 testId="notion-reconnect-message"
-                  button press=reconnectNow disabled=pending(linked) testId="notion-reconnect" padding="8px 12px" background-color="push.fill2" border-radius=16 flex-shrink=0
-                    text t("connections.reconnect") class=c1 font-weight=700 color="push.t1"
+                  ModalButton(label=t("connections.reconnect"), press=reconnectNow, disabled=pending(linked), busy=false, tone="plain", testId="notion-reconnect", grow=false)
               if failed or searchFailure
                 column flex=1 align-items="center" justify-content="center" gap=12 padding="40px 24px"
                   text keepWords((searchFailure ? t("my.notion.searchFailed") : errorText)) overflow-wrap="anywhere" class=b1 color="push.t2" text-align="center" testId="notion-search-error"
                   if consentReview
-                    button press=openConsent testId="notion-consent-review" padding="8px 16px" background-color="push.fill" border-radius=16
-                      text t("connections.consentReview") class=c1 font-weight=700 color="push.t1"
+                    ModalButton(label=t("connections.consentReview"), press=openConsent, disabled=false, busy=false, tone="plain", testId="notion-consent-review", grow=false)
                   else if toConnections
-                    button press=backToConnections testId="notion-back-connections" padding="8px 16px" background-color="push.fill" border-radius=16
-                      text keepWords(t("notion.backToConnections")) overflow-wrap="anywhere" class=c1 font-weight=700 color="push.t1"
+                    ModalButton(label=t("notion.backToConnections"), press=backToConnections, disabled=false, busy=false, tone="plain", testId="notion-back-connections", grow=false)
                   else if not consentRequired
-                    button press=retry testId="notion-search-retry" padding="8px 16px" background-color="push.fill" border-radius=16
-                      text t("common.retry") class=c1 font-weight=700 color="push.t1"
+                    ModalButton(label=t("common.retry"), press=retry, disabled=false, busy=false, tone="plain", testId="notion-search-retry", grow=false)
               else if not loaded
                 column flex=1 align-items="center" justify-content="center" padding="40px 24px" testId="notion-searching"
                   progress aria-label=t("common.loading")
@@ -522,8 +518,7 @@ component NotionPagesScreen
                   column flex=1 align-items="center" justify-content="center" gap=12 padding="40px 24px" testId="notion-empty-pages"
                     text keepWords(t("notion.noPages")) overflow-wrap="anywhere" class=b1 color="push.t2" text-align="center"
                     text keepWords(t("notion.noPagesBody")) overflow-wrap="anywhere" class=c1 color="push.t3" text-align="center"
-                    button press=reconnectNow disabled=pending(linked) testId="notion-empty-reconnect" padding="8px 16px" background-color="push.fill" border-radius=16
-                      text t("connections.reconnect") class=c1 font-weight=700 color="push.t1"
+                    ModalButton(label=t("connections.reconnect"), press=reconnectNow, disabled=pending(linked), busy=false, tone="plain", testId="notion-empty-reconnect", grow=false)
                 else
                   column flex=1 align-items="center" justify-content="center" gap=12 padding="40px 24px" testId="notion-empty-results"
                     text keepWords(t("notion.noResults")) overflow-wrap="anywhere" class=b1 color="push.t2" text-align="center"
@@ -538,8 +533,7 @@ component NotionPagesScreen
               if consentReview and not failed
                 row display="flex" align-items="center" gap=8 margin="0 20px 8px" padding="10px 12px" background-color="push.fill" class=radiusCard
                   text keepWords(t("connections.consentNeeded")) overflow-wrap="anywhere" class=c1 color="push.t2" flex=1 min-width=0 testId="notion-consent-needed"
-                  button press=openConsent testId="notion-consent-review" padding="8px 12px" background-color="push.fill2" border-radius=16 flex-shrink=0
-                    text t("connections.consentReview") class=c1 font-weight=700 color="push.t1"
+                  ModalButton(label=t("connections.consentReview"), press=openConsent, disabled=false, busy=false, tone="plain", testId="notion-consent-review", grow=false)
               if leftOut > 0 and not leftClosed
                 text t("notion.unimportedLeft", count=leftOut) class=c1 color="push.t2" font-size="min(0.8125rem, 22px)" line-height="min(1.125rem, 30px)" padding="8px 20px 0" testId="notion-unimported"
             NotionDeleteDialog(scope=scope, confirm=confirmDelete)

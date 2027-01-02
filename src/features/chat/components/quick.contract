@@ -79,7 +79,7 @@ component QuickModal
   slot
   view
     if page
-      PageModal(title="", titleId="", testId=testId, body="scroll", actionLabel=actionLabel, action=action, actionId="qs-go", actionDisabled=actionDisabled, actionBusy=false, secondaryLabel="", secondary=secondary, secondaryId="")
+      PageModal(title="", titleId="", testId=testId, body="scroll", actionLabel=actionLabel, action=action, actionId="qs-go", actionDisabled=actionDisabled, actionBusy=false, secondaryLabel="", secondary=secondary, secondaryId="", secondaryDisabled=false)
         children
     else
       NormalModal(title=title, text=text, titleId="qs-title", testId=testId, actionLabel=actionLabel, action=action, actionId="qs-go", actionDisabled=actionDisabled, secondaryLabel="", secondary=secondary, secondaryId="", secondaryDisabled=false)

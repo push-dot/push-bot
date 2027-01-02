@@ -4,7 +4,6 @@ use PluginList, CodePlugins from "../../../shared/components/plugin_list.contrac
 use CodeKeys from "../../../shared/components/code_keys.contract"
 use GitHubStatus, GitHubReply, GitHubRepos, GitHubSheet from "../../github/index.contract"
 use ConnectionGate, ConnectionSource, sourceSettled, sourceLost from "../../../shared/components/connection_gate.contract"
-use SheetBody from "../../../shared/components/sheet_body.contract"
 use PageModal, ModalButton from "../../../shared/components/modal.contract"
 
 component CodePlugins

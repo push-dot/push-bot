@@ -553,7 +553,7 @@ test "a search consent-needed answer opens the agreement from the picker"
   clock +300
   clock data
   expect text "notion-search-error" == "계⁠속 쓰⁠려⁠면 동⁠의⁠가 필⁠요⁠해⁠요"
-  expect text "notion-consent-review" == "내용 보기"
+  expect text "notion-consent-review" == "내⁠용 보⁠기"
   tap "notion-consent-review"
   clock data
   expect text "consent-title" == "Notion⁠을 연⁠결⁠할⁠까⁠요⁠?"
@@ -591,7 +591,7 @@ test "a page selection consent-needed answer shows the way to the agreement"
   tap "notion-import"
   clock data
   expect text "notion-search-error" == "계⁠속 쓰⁠려⁠면 동⁠의⁠가 필⁠요⁠해⁠요"
-  expect text "notion-consent-review" == "내용 보기"
+  expect text "notion-consent-review" == "내⁠용 보⁠기"
   tap "notion-consent-review"
   clock data
   expect text "consent-title" == "Notion⁠을 연⁠결⁠할⁠까⁠요⁠?"

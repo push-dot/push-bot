@@ -6,7 +6,7 @@ use NoticeSheet from "./legal.contract"
 use Toast from "../../../shared/components/toast.contract"
 use Reply, ConnectionGrant, ConnectionGrantUse, DriveConnection, DriveFile from "./shapes.contract"
 use ConnectionGate, ConnectionSource, sourceSettled from "../../../shared/components/connection_gate.contract"
-use PageModal from "../../../shared/components/modal.contract"
+use PageModal, ModalButton from "../../../shared/components/modal.contract"
 
 shape DrivePage
   visibilityState: string
@@ -206,8 +206,7 @@ component DriveFilesScreen
                   if integration.needsReauth
                     row display="flex" align-items="center" gap=8 flex-wrap="wrap" padding="10px 12px" background-color="push.fill" class=radiusCard
                       text keepWords(t("connections.reauthNeeded")) overflow-wrap="anywhere" class=c1 color="push.t2" flex=1 min-width=0 testId="drive-reauth"
-                      button press=reconnect disabled=pending(linked) testId="drive-reconnect" padding="8px 12px" background-color="push.fill2" border-radius=16 flex-shrink=0
-                        text t("connections.reconnect") class=c1 font-weight=700 color="push.t1"
+                      ModalButton(label=t("connections.reconnect"), press=reconnect, disabled=pending(linked), busy=false, tone="plain", testId="drive-reconnect", grow=false)
                   if consentBlocked
                     text keepWords(t("connections.consentRequired")) overflow-wrap="anywhere" class=c1 color="push.t3" testId="drive-consent-blocked"
                   text keepWords(t("drive.pickedOnly")) overflow-wrap="anywhere" class=b2 color="push.t2" line-height="1.5rem" testId="drive-picked-only"
@@ -216,8 +215,7 @@ component DriveFilesScreen
                   if not ready
                     column align-items="center" justify-content="center" gap=12 padding="32px 0" testId="drive-load-error"
                       text keepWords(t("common.loadFailed")) overflow-wrap="anywhere" class=b1 color="push.t2" text-align="center"
-                      button press=reload testId="drive-retry" padding="8px 16px" background-color="push.fill" border-radius=16
-                        text t("common.retry") class=c1 font-weight=700 color="push.t1"
+                      ModalButton(label=t("common.retry"), press=reload, disabled=false, busy=false, tone="plain", testId="drive-retry", grow=false)
                   else if integration.files.length == 0
                     column align-items="center" justify-content="center" gap=8 padding="32px 0" testId="drive-empty"
                       text keepWords(t("drive.empty.title")) overflow-wrap="anywhere" class=b1 color="push.t2" text-align="center" testId="drive-empty-title"
