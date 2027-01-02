@@ -1,5 +1,6 @@
 use b1, c1, h3 from "../../theme/tokens.contract"
 use keepWords from "./text.contract"
+use ModalTitle from "./modal.contract"
 
 shape ConnectionPill
   label: string
@@ -59,7 +60,7 @@ component SheetHeading
     row display="flex" align-items="flex-start" gap=12
       ServiceTile(tile=tile, testId=`${testId}-heading`)
       column flex=1 min-width=0 min-height=44 display="flex" flex-direction="column" justify-content="center"
-        text keepWords(title) role="heading" aria-level=2 aria-label=title font-size="1.25rem" line-height="1.75rem" font-weight=700 letter-spacing=-0.5 overflow-wrap="anywhere" testId=titleId
+        ModalTitle(title=title, titleId=titleId)
 
 component ConnectionRowView
   props
