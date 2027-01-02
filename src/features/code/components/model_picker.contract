@@ -27,7 +27,7 @@ component CodeModelPicker
       pick(name)
       back()
   view
-    SheetBody(title="", description="", titleId="", testId="model-sheet", gap=8, page=false, solid=false, scrollBody=true, scrollTitle=true, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="mono")
+    SheetBody(title="", description="", titleId="", testId="model-sheet", gap=8, page=false, scrollBody=true, scrollTitle=true, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, actionTone="mono")
       column gap=4
         if (keys.available and savedKeys(keys).length > 0) or cost != "CREDITS"
           text keepWords(t("codeKeys.choice.title")) role="heading" aria-level=2 class=b1 font-weight=700 padding="0 12px" testId="cost-title" overflow-wrap="anywhere"

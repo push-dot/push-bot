@@ -1011,7 +1011,7 @@ test "the sheet of a service that is not connected connects it"
   clock settle
   tap "connection-github-row"
   clock settle
-  expect text "connection-github-sheet-connect" == "연결"
+  expect text "connection-github-sheet-connect" == "연⁠결"
   expect tree missing "connection-github-disconnect"
   tap "connection-github-sheet-connect"
   clock data
@@ -1202,7 +1202,7 @@ test "the GitHub sheet on the connections page asks an unauthorised account to a
   expect text "connection-github-status" == "연⁠결⁠됨 (octocat)"
   expect tree has "connection-github-need-auth"
   expect tree has "connection-github-sheet-authorize"
-  expect text "connection-github-disconnect" == "연결 끊기"
+  expect text "connection-github-disconnect" == "연⁠결 끊⁠기"
   expect tree has "connection-github-heading-tile-logo-black"
 
 test "the GitHub sheet on the connections page lists the repositories"
@@ -1229,7 +1229,7 @@ test "the GitHub sheet after a failed read offers only the line and 다시 시�
   tap "connection-github-row"
   clock settle
   expect text "connection-github-sheet-line" == "불⁠러⁠오⁠지 못⁠했⁠어⁠요"
-  expect text "connection-github-sheet-retry" == "다시 시도"
+  expect text "connection-github-sheet-retry" == "다⁠시 시⁠도"
   expect tree missing "connection-github-sheet-connect"
   expect tree missing "connection-github-status"
   expect tree missing "connection-github-disconnect"

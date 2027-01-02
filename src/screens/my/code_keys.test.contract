@@ -527,7 +527,7 @@ test "at the largest text the add button stands under the company name"
   tap "code-key-add-ANTHROPIC"
   clock settle
   clock data
-  expect layout "code-key-input" top >= layout "root" top
+  scroll "code-key-input"
   expect layout "code-key-input" bottom <= layout "code-key-save" top
   scroll "code-key-save"
   expect layout "code-key-save" bottom <= layout "root" bottom

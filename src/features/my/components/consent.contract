@@ -2,10 +2,10 @@ use keepWords from "../../../shared/components/text.contract"
 use ConsentSection from "../../../shared/components/consent_body.contract"
 use SheetBody from "../../../shared/components/sheet_body.contract"
 use TextSizeProbe from "../../../shared/components/text_size_probe.contract"
-use ConnectActions, ConnectLines, ConsentSentence from "../../../shared/components/connect_sheet.contract"
+use ConnectLines, ConsentSentence from "../../../shared/components/connect_sheet.contract"
 use OffLine from "../../../shared/components/off_line.contract"
 use TermsUpdateLink from "../../auth/index.contract"
-use b1, c1, radiusCard from "../../../theme/tokens.contract"
+use c1 from "../../../theme/tokens.contract"
 use ConnectionConsentReply, DriveConnection, GoogleConnection, NotionConnection from "./shapes.contract"
 
 shape ConsentCopy
@@ -108,13 +108,11 @@ component ConnectionConsentScreen
   action openText
     open(path("consentText", service))
   view
-    SheetBody(title=copy.title, description="", titleId="consent-title", testId="consent-sheet", gap=12, page=false, solid=true, scrollBody=large, scrollTitle=true, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
+    SheetBody(title=copy.title, description="", titleId="consent-title", testId="consent-sheet", gap=12, page=false, scrollBody=large, scrollTitle=true, actionLabel=(off ? "" : t("connections.connect.action")), action=agree, actionId="consent-agree", actionDisabled=(pending(agreed) or versionBlocked), secondaryLabel=t("common.close"), secondary=back, secondaryId="consent-not-now", secondaryDisabled=false, actionTone="brand")
       TextSizeProbe(fit=measure)
       if off
         OffLine()
           TermsUpdateLink(termsAgreed=termsAgreed)
-        button press=back testId="consent-not-now" display="flex" align-items="center" justify-content="center" min-height=48 class=radiusCard background-color="push.fill"
-          text keepWords(t("common.close")) class=b1 font-weight=700 color="push.t1" overflow-wrap="anywhere"
       else
         ConnectLines(lines=consentLines(service), testId="consent-line")
         if copy.note != ""
@@ -122,4 +120,3 @@ component ConnectionConsentScreen
         ConsentSentence(press=openText, testId="consent-details")
         if errorText != ""
           text keepWords(errorText) class=c1 color="push.red" testId="consent-error" overflow-wrap="anywhere"
-        ConnectActions(close=back, connect=agree, disabled=(pending(agreed) or versionBlocked), closeId="consent-not-now", connectId="consent-agree")

@@ -2376,7 +2376,7 @@ test "at the normal size, the consent actions scroll with the notice"
   clock data
   clock settle
   expect layout "consent-agree" top >= layout "consent-sheet-scroll" bottom
-  expect layout "consent-decline" top >= layout "consent-agree" bottom
+  expect layout "consent-decline" right <= layout "consent-agree" left
 
 test "at the largest text an answer bubble takes the full row"
   size 320x568

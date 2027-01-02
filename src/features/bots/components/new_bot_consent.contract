@@ -37,7 +37,7 @@ component NewBotConsent
       open(path("terms", "privacyConsent"))
   view
     if not noticeReady
-      column display="flex" flex-direction="column" flex-grow=1 min-height=0 align-items="center" justify-content="center" background-color="push.sheet"
+      column display="flex" flex-direction="column" flex-grow=1 min-height=0 align-items="center" justify-content="center"
         progress aria-label=t("common.loading") testId="consent-loading"
     else
       ConsentView(failed=failed, busy=pending(created), updated=false, version=noticeVersion, offered=false, agree=agree, decline=back, readMore=readMore, prefix="")

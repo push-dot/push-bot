@@ -1,6 +1,6 @@
-use b1, b2, c1 from "../../../theme/tokens.contract"
+use b2, c1 from "../../../theme/tokens.contract"
 use ConnectionRow, SheetHeading from "../../../shared/components/connection_row.contract"
-use SheetBody from "../../../shared/components/sheet_body.contract"
+use SheetBody, SheetButton from "../../../shared/components/sheet_body.contract"
 use keepWords from "../../../shared/components/text.contract"
 
 component ConnectionDialogs
@@ -58,7 +58,7 @@ component ConnectionSheetBody
     disconnect: action
     close: action
   view
-    SheetBody(title="", description="", titleId="", testId="connection-sheet-body", gap=12, page=false, solid=false, scrollBody=true, scrollTitle=true, actionLabel="", action=close, actionId="", actionDisabled=false, secondaryLabel=t("common.close"), secondary=close, secondaryId="connection-sheet-close", secondaryDisabled=false, slimAction=false, actionTone="brand")
+    SheetBody(title="", description="", titleId="", testId="connection-sheet-body", gap=12, page=false, scrollBody=true, scrollTitle=true, actionLabel=(main ? row.label : ""), action=pressMain, actionId=`connection-${service == "" ? "google" : service}-sheet-${row.pillId}`, actionDisabled=busy, secondaryLabel=t("common.close"), secondary=close, secondaryId="connection-sheet-close", secondaryDisabled=false, actionTone="brand")
       column display="flex" flex-direction="column" gap=12
         SheetHeading(tile=row.tile, title=row.name, titleId="connection-sheet-title", testId="connection-sheet")
         text keepWords(row.description) class=b2 color="push.t2" overflow-wrap="anywhere"
@@ -68,19 +68,12 @@ component ConnectionSheetBody
           text keepWords(synced) class=c1 color="push.t3" testId="connection-google-synced" overflow-wrap="anywhere"
         if service == "notion" and notionKind == "connected"
           text keepWords(t("connections.notionPicked", count=picked)) class=c1 color="push.t3" testId="connection-notion-picked" overflow-wrap="anywhere"
-          button press=openNotionPages disabled=busy appearance="none" min-height=44 border-radius=22 background-color="push.fill" testId="connection-notion-pages"
-            text keepWords(t("connections.notionPickPages")) class=c1 font-weight=700 color="push.t1" overflow-wrap="anywhere"
+          SheetButton(label=t("connections.notionPickPages"), press=openNotionPages, disabled=busy, tone="plain", testId="connection-notion-pages", grow=false)
         if service == "drive" and driveKind == "connected"
-          button press=openDriveFiles disabled=busy appearance="none" min-height=44 border-radius=22 background-color="push.fill" testId="connection-drive-files"
-            text keepWords(t("connections.driveOpen")) class=c1 font-weight=700 color="push.t1" overflow-wrap="anywhere"
+          SheetButton(label=t("connections.driveOpen"), press=openDriveFiles, disabled=busy, tone="plain", testId="connection-drive-files", grow=false)
         if service == "google" and not googleOff and importFailed
           if googleKind != "importFailed"
             text keepWords(t("connections.importFailed")) class=c1 color="push.t3" testId="connection-google-sheet-import-failed" overflow-wrap="anywhere"
-          button press=importAgain disabled=busy appearance="none" min-height=44 border-radius=22 background-color="push.fill" testId="connection-google-sync-again"
-            text keepWords(t("connections.importAgain")) class=c1 font-weight=700 color="push.t1" overflow-wrap="anywhere"
-        if main and row.label != ""
-          button press=pressMain disabled=busy appearance="none" min-height=56 border-radius=28 background-color="push.ac" testId=`connection-${service == "" ? "google" : service}-sheet-${row.pillId}`
-            text keepWords(row.label) class=b1 font-weight=700 color="push.onFill" overflow-wrap="anywhere"
+          SheetButton(label=t("connections.importAgain"), press=importAgain, disabled=busy, tone="plain", testId="connection-google-sync-again", grow=false)
         if canDisconnect
-          button press=disconnect disabled=busy appearance="none" min-height=44 border-radius=22 background-color="push.fill" testId=`connection-${service}-disconnect`
-            text keepWords(t("connections.disconnect")) class=c1 font-weight=700 color="push.red" overflow-wrap="anywhere"
+          SheetButton(label=t("connections.disconnect"), press=disconnect, disabled=busy, tone="red", testId=`connection-${service}-disconnect`, grow=false)

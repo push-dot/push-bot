@@ -482,7 +482,7 @@ test "invite: the header 초대 opens a sheet with the reusable link"
   expect text "invite-sheet-url" == "pushbot://invite/ABCD2345"
   expect tree has "invite-sheet-share"
   tap "invite-sheet-copy"
-  expect text "invite-sheet-copy-label" == "복사했어요"
+  expect text "invite-sheet-copy-label" == "복⁠사⁠했⁠어⁠요"
 
 test "invite: the sheet shows the server's long web address in full"
   locale "ko-KR"
@@ -2538,8 +2538,8 @@ test "sheet buttons keep their normal height"
   type "my-memory" "true"
   clock settle
   expect open "memory-on-dialog"
-  expect layout "memory-on-confirm" height == 56 within 0.5
-  expect layout "memory-on-cancel" height == 56 within 0.5
+  expect layout "memory-on-confirm" height == 48 within 0.5
+  expect layout "memory-on-cancel" height == 48 within 0.5
   expect layout "memory-on-confirm-label" width <= layout "memory-on-confirm" width
   expect layout "memory-on-cancel-label" width <= layout "memory-on-cancel" width
   tap "memory-on-cancel"
@@ -2548,8 +2548,8 @@ test "sheet buttons keep their normal height"
   type "my-memory" "false"
   clock settle
   expect open "memory-off-dialog"
-  expect layout "memory-off-confirm" height == 56 within 0.5
-  expect layout "memory-off-cancel" height == 56 within 0.5
+  expect layout "memory-off-confirm" height == 48 within 0.5
+  expect layout "memory-off-cancel" height == 48 within 0.5
   expect layout "memory-off-confirm-label" width <= layout "memory-off-confirm" width
   expect layout "memory-off-cancel-label" width <= layout "memory-off-cancel" width
 

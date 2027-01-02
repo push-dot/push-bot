@@ -45,7 +45,7 @@ component BotColorSheet
   action hideToast
     toast = ""
   view
-    SheetBody(title="", description="", titleId="", testId="color-sheet", gap=16, page=false, solid=false, scrollBody=false, scrollTitle=true, actionLabel=t("bot.apply"), action=apply, actionId="color-apply", actionDisabled=pending(patched), secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
+    SheetBody(title="", description="", titleId="", testId="color-sheet", gap=16, page=false, scrollBody=false, scrollTitle=true, actionLabel=t("bot.apply"), action=apply, actionId="color-apply", actionDisabled=pending(patched), secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, actionTone="brand")
       row justify-content="center" align-items="center" min-height=52
         text t("bot.color.title") role="heading" aria-level=2 class=h3 text-align="center" testId="color-title"
       if pShown.failed
@@ -118,7 +118,7 @@ component BotAllowedSheet
   action reload
     refresh p
   view
-    SheetBody(title="", description="", titleId="", testId="allowed-sheet", gap=8, page=false, solid=false, scrollBody=true, scrollTitle=true, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
+    SheetBody(title="", description="", titleId="", testId="allowed-sheet", gap=8, page=false, scrollBody=true, scrollTitle=true, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, actionTone="brand")
       text keepWords((pShown.loaded ? t("bot.allowed.count", n=pShown.sites.length) : t("bot.allowed.title"))) overflow-wrap="anywhere" role="heading" aria-level=2 class=h3 padding-top=4 testId="allowed-title"
       text keepWords(t("bot.allowed.body")) class=b2 color="push.t2"
       if pShown.failed
@@ -136,7 +136,7 @@ component BotAllowedSheet
             column flex=1 min-width=0 gap=2
               text s.host class=b1 font-weight=600 white-space="nowrap" text-overflow="ellipsis"
               text s.line class=c1 color="push.t3"
-            button appearance="none" color="push.t1" text-align="left" press=revoke(s.host) aria-label=t("bot.allowed.revokeAria", host=s.host) testId=`revoke-${s.id}` min-height=44 padding="0 14px" border-radius=22 background-color="push.fill" display="flex" align-items="center" justify-content="center"
+            button appearance="none" color="push.t1" text-align="left" press=revoke(s.host) aria-label=t("bot.allowed.revokeAria", host=s.host) testId=`revoke-${s.id}` min-height=44 padding="0 14px" border-radius=16 background-color="push.fill" display="flex" align-items="center" justify-content="center"
               text t("bot.allowed.revoke") class=c1 font-size="0.875rem" font-weight=700 letter-spacing=-0.32
       if toast != ""
         Toast(message=toast, dismiss=hideToast, seq=0)

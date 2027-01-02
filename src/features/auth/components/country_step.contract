@@ -116,7 +116,7 @@ component CountryPicker
   view
     if on
       dialog id="country-picker" aria-label=t("auth.country.title") close=closed testId="country-sheet" width="100%" box-sizing="border-box" max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"
-        SheetBody(title=t("auth.country.title"), description="", titleId="country-title", testId="country-sheet-body", gap=4, page=false, solid=false, scrollBody=true, scrollTitle=true, actionLabel="", action=openCountry, actionId="", actionDisabled=false, secondaryLabel="", secondary=openCountry, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
+        SheetBody(title=t("auth.country.title"), description="", titleId="country-title", testId="country-sheet-body", gap=4, page=false, scrollBody=true, scrollTitle=true, actionLabel="", action=openCountry, actionId="", actionDisabled=false, secondaryLabel="", secondary=openCountry, secondaryId="", secondaryDisabled=false, actionTone="brand")
           column
             for c in countryCodes() key=c
               button press=pick(c) commandfor="country-picker" command="close" testId=`country-${c}` role="radio" aria-checked=(c == country) appearance="none" display="flex" flex-direction="row" align-items="center" gap=8 min-height=52 padding="0 4px" text-align="left"

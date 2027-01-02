@@ -113,4 +113,5 @@ test "at the normal size, the notify actions scroll with the prompt"
   clock data
   clock settle
   expect layout "notify-accept" top >= layout "notify-prompt-scroll" bottom
-  expect layout "notify-later" top >= layout "notify-accept" bottom
+  expect layout "notify-later" right <= layout "notify-accept" left
+  expect layout "notify-later" top == layout "notify-accept" top
