@@ -10,8 +10,14 @@ const NEWER_DIR: &str = "packages/shared/src/legal/md/1.4/app";
 const WEB_DIR: &str = "packages/shared/src/legal/md/1.4/web";
 const WEB_KEYS: [&str; 2] = ["termsOfService", "privacyPolicy"];
 const PUBLISHED: [(&str, &str); 3] = [
-    ("은 공개하기 전에 가입한", "은 2026년 12월 25일에 공개했습니다. 공개하기 전에 가입한"),
-    ("공개하고 30일 뒤부터 적용", "공개하고 30일 뒤인 2027년 1월 24일부터 적용"),
+    (
+        "은 공개하기 전에 가입한",
+        "은 2026년 12월 25일에 공개했습니다. 공개하기 전에 가입한",
+    ),
+    (
+        "공개하고 30일 뒤부터 적용",
+        "공개하고 30일 뒤인 2027년 1월 24일부터 적용",
+    ),
     ("공개하고 30일 뒤", "2027년 1월 24일"),
 ];
 const KEYS: [&str; 5] = [
@@ -137,18 +143,22 @@ fn documents_json(source: &str, documents: &[(&str, Document)]) -> String {
 }
 
 fn published(markdown: &str) -> Result<String, String> {
-    PUBLISHED.iter().try_fold(markdown.to_string(), |text, (from, to)| {
-        let mut parts = text.split(from);
-        let mut out = parts.next().unwrap_or_default().to_string();
-        let mut found = false;
-        for part in parts {
-            let kept = part.starts_with('인');
-            found |= !kept;
-            out.push_str(if kept { from } else { to });
-            out.push_str(part);
-        }
-        found.then_some(out).ok_or_else(|| format!("the web text has no \"{from}\""))
-    })
+    PUBLISHED
+        .iter()
+        .try_fold(markdown.to_string(), |text, (from, to)| {
+            let mut parts = text.split(from);
+            let mut out = parts.next().unwrap_or_default().to_string();
+            let mut found = false;
+            for part in parts {
+                let kept = part.starts_with('인');
+                found |= !kept;
+                out.push_str(if kept { from } else { to });
+                out.push_str(part);
+            }
+            found
+                .then_some(out)
+                .ok_or_else(|| format!("the web text has no \"{from}\""))
+        })
 }
 
 fn import(
@@ -188,7 +198,10 @@ pub fn run(root: &Path, write: bool) -> Result<ExitCode, String> {
     outputs.push(Output {
         target: root.join("src/features/terms/documents-1.4.json"),
         header: String::new(),
-        body: documents_json(&format!("push-fe {WEB_DIR} and {NEWER_DIR} at {commit}"), &newer),
+        body: documents_json(
+            &format!("push-fe {WEB_DIR} and {NEWER_DIR} at {commit}"),
+            &newer,
+        ),
     });
     let version_file = root.join("domain/legal-version.ts");
     if version_file.exists() || fs::metadata(root.join("domain")).is_ok() {
