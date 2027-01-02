@@ -11,7 +11,7 @@ enum BottomSearchStep: Equatable {
 }
 
 /// What a route's `data-search` word asks for. Before iOS 26 there is no
-/// bottom toolbar search, so the field is only activated.
+/// bottom toolbar search, so the field is only activated. "sheet" (a modal page) asks for no step.
 func bottomSearchStep(word: String, known: Bool, activated: Bool, newOS: Bool) -> BottomSearchStep {
     switch word {
     case "opening": return newOS && !known ? .prepare : .none
@@ -159,10 +159,10 @@ final class BottomSearch {
         record.controller?.navigationItem.preferredSearchBarPlacement = .automatic
     }
 
-    /// A search inside a presented sheet leaves the sheet's header where it is. A tab route is never presented.
+    /// A search inside a presented sheet leaves the sheet's header where it is. The page says it is a sheet from its
+    /// first build, before UIKit knows who presents it.
     private func keepSheetHeader(_ route: ExactRoute, word: String) {
-        guard word == "" || word == "leave", records[route.key] == nil,
-              route.controller.presentingViewController != nil,
+        guard word == "sheet" || word == "leave", records[route.key] == nil,
               let search = route.controller.navigationItem.searchController,
               search.hidesNavigationBarDuringPresentation else { return }
         search.hidesNavigationBarDuringPresentation = false
@@ -237,8 +237,11 @@ final class BottomSearch {
             if let view = controller?.navigationController?.view {
                 view.layoutIfNeeded()
                 if search.isBeingDismissed {
-                    settle(view.layer)
-                    if let container = search.presentationController?.containerView { settle(container.layer) }
+                    let bar = controller?.navigationController?.navigationBar.layer
+                    settle(view.layer, sparing: bar)
+                    if let container = search.presentationController?.containerView {
+                        settle(container.layer, sparing: bar)
+                    }
                 }
             }
             DispatchQueue.main.async { UIView.setAnimationsEnabled(true) }

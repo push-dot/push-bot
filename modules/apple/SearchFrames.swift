@@ -49,8 +49,12 @@ func largeTitleView(in scroll: UIScrollView, of controller: UIViewController) ->
     }
 }
 
-func settle(_ layer: CALayer) {
-    layer.removeAllAnimations()
-    layer.sublayers?.forEach(settle)
+/// iOS 26 holds the glass behind a bar button with animations that last without end; those and the bar stay.
+func settle(_ layer: CALayer, sparing bar: CALayer?) {
+    if layer === bar { return }
+    for key in layer.animationKeys() ?? [] where (layer.animation(forKey: key)?.duration ?? 0) <= 5 {
+        layer.removeAnimation(forKey: key)
+    }
+    layer.sublayers?.forEach { settle($0, sparing: bar) }
 }
 #endif
