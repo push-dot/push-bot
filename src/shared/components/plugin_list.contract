@@ -126,6 +126,11 @@ component PluginList
       enable(id)
     else
       openSheet(id)
+  action rowPress(id: string, installed: bool, pill: string, perms: string[])
+    if installed
+      openSheet(id)
+    else
+      press(id, pill, perms)
   action sheetMain(id: string, pill: string, perms: string[])
     closeSheet()
     press(id, pill, perms)
@@ -151,7 +156,7 @@ component PluginList
       else if items.length > 0
         column display="flex" flex-direction="column" gap=28 padding="28px 20px 0" testId="code-plugins-list"
           for p in items key=p.id
-            ConnectionRowView(row=pluginRow(p, busyId == p.id and (pending(changed) or source.busy)), press=press(p.id, pluginPillId(p), p.addedPermissions), open=openSheet(p.id))
+            ConnectionRowView(row=pluginRow(p, busyId == p.id and (pending(changed) or source.busy)), press=rowPress(p.id, p.installed, pluginPillId(p), p.addedPermissions))
           if writeError != ""
             text keepWords(writeError) overflow-wrap="anywhere" class=c1 color="push.red" testId="code-plugins-write-error"
       dialog id=`plugin-sheet-${scope}` testId="plugin-sheet" width="100%" box-sizing="border-box" cancel=closeSheet max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"

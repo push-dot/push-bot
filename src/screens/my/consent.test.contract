@@ -322,9 +322,9 @@ test "a retry sync 403 with the current version opens the agreement"
   clock data
   clock settle
   tap "connection-google-reconnect"
+  tap "connection-google-sheet-reconnect"
   clock data
   tap "connection-google-row"
-  clock settle
   expect text "connection-google-sheet-import-failed" == "일⁠정⁠을 가⁠져⁠오⁠지 못⁠했⁠어⁠요"
   tap "connection-google-sync-again"
   clock data
@@ -439,10 +439,10 @@ test "a connected Notion agreement refreshes without OAuth"
   expect text "connection-notion-consent-needed" == "계⁠속 쓰⁠려⁠면 동⁠의⁠가 필⁠요⁠해⁠요"
   expect text "connection-notion-consent-review" == "확인하기"
   tap "connection-notion-consent-review"
+  tap "connection-notion-sheet-consent-review"
   clock settle
   answer source notionIntegration with {"enabled": true, "connected": true, "needsReauth": false, "pageIds": ["p1"], "consentRequired": false, "consentVersion": "1.0", "consentCurrent": false}
   tap "consent-agree"
-  clock data
   expect sent notionConnect times == 0
   expect text "connection-notion-open" == "연결됨"
 

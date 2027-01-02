@@ -113,6 +113,7 @@ test "연결 opens the plugin list and install, enable, and disable post to code
   clock data
   expect sent codePluginDisable times == 1
   tap "plugin-superpowers-enable"
+  tap "plugin-superpowers-sheet-enable"
   clock data
   expect sent codePluginEnable times == 1
 
@@ -141,6 +142,7 @@ test "a plugin that added permissions is approved from its re-approval sheet"
   expect text "plugin-pstack-reapprove" == "확인하기"
   expect tree missing "plugin-pstack-enable"
   tap "plugin-pstack-reapprove"
+  tap "plugin-pstack-sheet-reapprove"
   clock data
   expect open "code-plugin-reapprove-sheet"
   expect text "code-plugin-reapprove-permission-0" == "hooks"
@@ -163,6 +165,7 @@ test "a failed re-approval keeps the sheet and shows the server message"
   clock settle
   clock data
   tap "plugin-pstack-reapprove"
+  tap "plugin-pstack-sheet-reapprove"
   clock data
   answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "planRequired": false, "items": [{"id": "pstack", "name": "pstack", "description": "더 깊게", "kind": "skill", "installed": true, "enabled": false, "ready": false, "version": "2.0.0", "permissions": ["skills", "hooks"], "addedPermissions": ["hooks"], "reapprovalRequired": true}]}
   tap "code-plugin-reapprove-approve"
@@ -236,6 +239,7 @@ test "GitHub: an installed account without user authorization asks to authorize"
   expect text "code-github-account" == "acme"
   expect text "code-github-authorize" == "GitHub 계정 인증"
   tap "code-github-authorize"
+  tap "code-github-sheet-authorize"
   expect sent githubAuthorize times == 1
   answer source githubIntegration with {"loaded": true, "enabled": true, "connected": true, "accountLogin": "acme", "userAuthorized": true, "userLogin": "mona", "error": ""}
   answer source githubRepos with {"loaded": true, "connected": true, "items": [], "error": ""}
@@ -254,6 +258,7 @@ test "GitHub: authorize without an installation returns to the install step"
   clock settle
   clock data
   tap "code-github-authorize"
+  tap "code-github-sheet-authorize"
   clock data
   expect tree has "code-github-connect"
   expect tree missing "code-github-authorize"
@@ -3392,23 +3397,7 @@ test "the sheet of a plugin to enable carries the action"
   clock data
   expect sent codePluginEnable times == 1
 
-test "the sheet of a plugin to install carries the action"
-  locale "ko-KR"
-  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-  tap "tab-code"
-  clock data
-  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "planRequired": false, "items": [{"id": "a", "name": "A", "description": "d", "kind": "tools", "installed": true, "enabled": false, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}, {"id": "b", "name": "B", "description": "d", "kind": "skill", "installed": false, "enabled": false, "ready": false, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}]}
-  answer source codePluginInstall with {"ok": true, "error": ""}
-  tap "connect-code"
-  clock settle
-  clock data
-  tap "plugin-b-row"
-  clock settle
-  tap "plugin-b-sheet-install"
-  clock data
-  expect sent codePluginInstall times == 1
-
-test "the GitHub sheet of an account that is not connected connects it"
+test "the row of a GitHub account that is not connected connects it"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   tap "tab-code"
@@ -3419,8 +3408,6 @@ test "the GitHub sheet of an account that is not connected connects it"
   clock settle
   clock data
   tap "code-github-row"
-  clock settle
-  tap "code-github-sheet-connect"
   clock data
   expect text "code-github-connect-error" == "x"
 

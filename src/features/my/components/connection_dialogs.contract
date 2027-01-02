@@ -74,6 +74,6 @@ component ConnectionSheetBody
         if service == "google" and not googleOff and importFailed
           if googleKind != "importFailed"
             text keepWords(t("connections.importFailed")) class=c1 color="push.t3" testId="connection-google-sheet-import-failed" overflow-wrap="anywhere"
-          SheetButton(label=t("connections.importAgain"), press=importAgain, disabled=busy, tone="plain", testId="connection-google-sync-again", grow=false)
+            SheetButton(label=t("connections.importAgain"), press=importAgain, disabled=busy, tone="plain", testId="connection-google-sync-again", grow=false)
         if canDisconnect
           SheetButton(label=t("connections.disconnect"), press=disconnect, disabled=busy, tone="red", testId=`connection-${service}-disconnect`, grow=false)

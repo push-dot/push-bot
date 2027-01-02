@@ -115,6 +115,11 @@ component CodePlugins
     showModal(`code-github-sheet-${scope}`)
   action closeGithubSheet
     close(`code-github-sheet-${scope}`)
+  action rowInstall
+    if github.connected
+      openGithubSheet()
+    else
+      connect()
   action connectFromSheet
     closeGithubSheet()
     connect()
@@ -146,24 +151,24 @@ component CodePlugins
           column display="flex" flex-direction="column" padding-bottom=24
             column display="flex" flex-direction="column" gap=8 padding="16px 20px 12px" testId="code-github"
               if githubLost
-                ConnectionRowView(row=lostRow, press=reloadGithub, open=reloadGithub)
+                ConnectionRowView(row=lostRow, press=reloadGithub)
               else if not github.enabled or unavailable
                 text t("github.unavailable") class=c1 color="push.t3" testId="code-github-unavailable"
               else if showInstall
-                ConnectionRowView(row=githubRow, press=connect, open=openGithubSheet)
+                ConnectionRowView(row=githubRow, press=rowInstall)
                 if connectError != ""
                   text connectError class=c1 color="push.red" testId="code-github-connect-error"
               else if not github.userAuthorized
-                ConnectionRowView(row=githubRow, press=authorize, open=openGithubSheet)
+                ConnectionRowView(row=githubRow, press=openGithubSheet)
                 if authorizeError != ""
                   text authorizeError class=c1 color="push.red" testId="code-github-authorize-error"
               else
-                ConnectionRowView(row=githubRow, press=openGithubSheet, open=openGithubSheet)
+                ConnectionRowView(row=githubRow, press=openGithubSheet)
               if disconnectError != ""
                 text disconnectError class=c1 color="push.red" testId="code-github-disconnect-error"
               if keysLost or keys.shown
                 column padding-top=20 display="flex" flex-direction="column"
-                  ConnectionRowView(row=keyRow, press=pressKeys, open=pressKeys)
+                  ConnectionRowView(row=keyRow, press=pressKeys)
             column height=1 background-color="push.line"
             if plugins.planRequired
               column display="flex" flex-direction="column" align-items="center" gap=8 padding="24px 20px" testId="code-plugins-plan"

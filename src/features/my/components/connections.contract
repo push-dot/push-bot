@@ -142,7 +142,7 @@ component MyConnectionsScreen
   derive sheetRow = sheetService == "drive" ? driveRow : sheetService == "github" ? githubRow : sheetService == "notion" ? notionRow : googleRow
   derive canDisconnect = sheetService == "google" ? (not googleFailed and (google.connected or (not googleConsentOld and googleState != "disconnected"))) : sheetService == "drive" ? (drive.connected and not driveFailed) : sheetService == "notion" ? (notion.connected and not notionFailed) : sheetService == "github" ? (github.connected and not githubFailed) : false
   derive sheetBusy = sheetService == "drive" ? (pending(driveLinked) or pending(driveDisconnected) or not driveSource.known) : sheetService == "github" ? (pending(githubLinked) or pending(githubDisconnected) or not githubSource.known) : sheetService == "notion" ? (pending(notionLinked) or pending(notionDisconnected) or not notionSource.known) : (pending(googleLinked) or pending(googleSynced) or pending(googleDisconnected) or not googleSource.known)
-  derive sheetMain = sheetRow.pillId == "connect" or sheetRow.pillId == "reconnect" or sheetRow.pillId == "consent-review"
+  derive sheetMain = sheetRow.pillId == "connect" or sheetRow.pillId == "reconnect" or sheetRow.pillId == "consent-review" or sheetRow.pillId == "sync-retry"
   derive googleImportFailed = syncFailed and not syncReauth and not googleFailed and not googleConsentOld and not googleConsentKnown and not pending(googleLinked) and not pending(googleSynced)
   state acting = ""
   task idle when acting != "" and not (acting == "google" ? (googleSource.busy or pending(googleLinked)) : acting == "github" ? (githubSource.busy or pending(githubLinked)) : acting == "notion" ? (notionSource.busy or pending(notionLinked)) : (driveSource.busy or pending(driveLinked)))
@@ -458,14 +458,6 @@ component MyConnectionsScreen
     showModal(`connection-sheet-${scope}`)
   action closeSheet
     close(`connection-sheet-${scope}`)
-  action openGoogleSheet
-    openSheet("google")
-  action openDriveSheet
-    openSheet("drive")
-  action openGithubSheet
-    openSheet("github")
-  action openNotionSheet
-    openSheet("notion")
   action pressGoogle
     if googleKind == "failed" or (googleKind == "unknown" and not google.connected)
       retryGoogle()
@@ -511,16 +503,23 @@ component MyConnectionsScreen
   action importAgain
     closeSheet()
     retryGoogleSync()
-  action pressSheetMain
-    closeSheet()
-    if sheetService == "drive"
+  action pressService(service: string)
+    if service == "drive"
       pressDrive()
-    else if sheetService == "github"
+    else if service == "github"
       pressGithub()
-    else if sheetService == "notion"
+    else if service == "notion"
       pressNotion()
     else
       pressGoogle()
+  action rowPress(service: string)
+    if (service == "google" and not googleFailed and (google.connected or (not googleConsentOld and googleState != "disconnected" and googleState != "unknown"))) or (service == "drive" and drive.connected and not driveFailed) or (service == "github" and github.connected and not githubFailed) or (service == "notion" and notion.connected and not notionFailed)
+      openSheet(service)
+    else
+      pressService(service)
+  action pressSheetMain
+    closeSheet()
+    pressService(sheetService)
   action askDisconnect
     closeSheet()
     if sheetService == "google"
@@ -552,13 +551,13 @@ component MyConnectionsScreen
                 if googleVisible or driveVisible or githubVisible or notionVisible
                   text keepWords(t("connections.apps")) role="heading" aria-level=2 class=h3 color="push.t1" testId="connections-apps" margin-bottom=-8 overflow-wrap="anywhere"
                 if googleVisible
-                  ConnectionRowView(row=googleRow, press=pressGoogle, open=openGoogleSheet)
+                  ConnectionRowView(row=googleRow, press=rowPress("google"))
                 if driveVisible
-                  ConnectionRowView(row=driveRow, press=pressDrive, open=openDriveSheet)
+                  ConnectionRowView(row=driveRow, press=rowPress("drive"))
                 if githubVisible
-                  ConnectionRowView(row=githubRow, press=pressGithub, open=openGithubSheet)
+                  ConnectionRowView(row=githubRow, press=rowPress("github"))
                 if notionVisible
-                  ConnectionRowView(row=notionRow, press=pressNotion, open=openNotionSheet)
+                  ConnectionRowView(row=notionRow, press=rowPress("notion"))
                 if not loading and not (googleVisible or driveVisible or githubVisible or notionVisible)
                   text keepWords((query.trim() == "" ? t("connections.noConnected") : t("connections.noResults"))) color="push.t3" class=b1 testId="connections-no-results" overflow-wrap="anywhere"
               if googleOff or driveOff or githubOff or notionOff
