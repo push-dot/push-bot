@@ -52,7 +52,7 @@ component ReviewSheet
   action noop
     idle = false
   view
-    PageModal(title="", titleId="", testId="review-sheet", body="scroll", actionLabel="", action=noop, actionId="", actionDisabled=false, actionBusy=false, secondaryLabel="", secondary=noop, secondaryId="")
+    PageModal(title="", titleId="", testId="review-sheet", body="scroll", actionLabel="", action=noop, actionId="", actionDisabled=false, actionBusy=false, secondaryLabel="", secondary=noop, secondaryId="", secondaryDisabled=false)
       column margin="4px 0 0" padding="20px 18px 60px" gap=4 border-radius=14 background-color="push.card" testId="review-card"
         for r in page.rows key=r.key
           if r.sign == ""

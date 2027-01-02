@@ -14,7 +14,7 @@ component AiTransferNoticeScreen
   action readMore
     open(legalPath("privacyConsent"))
   view
-    PageModal(title="", titleId="", testId="ai-transfer-notice", body="scroll", actionLabel="", action=readMore, actionId="", actionDisabled=false, actionBusy=false, secondaryLabel="", secondary=readMore, secondaryId="")
+    PageModal(title="", titleId="", testId="ai-transfer-notice", body="scroll", actionLabel="", action=readMore, actionId="", actionDisabled=false, actionBusy=false, secondaryLabel="", secondary=readMore, secondaryId="", secondaryDisabled=false)
       column padding="8px 0 40px" gap=20 display="flex" flex-direction="column"
         text keepWords(t("bot.consent.title")) role="heading" aria-level=1 class=h2 testId="ai-transfer-notice-title" overflow-wrap="anywhere"
         TransferNoticeBody(updated=false, version=shownVersion, offered=false, readMore=readMore, prefix="")

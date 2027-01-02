@@ -146,7 +146,7 @@ component CodePlugins
       case none
         disconnectError = disconnectError
   view
-    PageModal(title="", titleId="", testId="code-plugins", body="list", actionLabel="", action=closeGithubSheet, actionId="", actionDisabled=false, actionBusy=false, secondaryLabel="", secondary=closeGithubSheet, secondaryId="")
+    PageModal(title="", titleId="", testId="code-plugins", body="list", actionLabel="", action=closeGithubSheet, actionId="", actionDisabled=false, actionBusy=false, secondaryLabel="", secondary=closeGithubSheet, secondaryId="", secondaryDisabled=false)
       ConnectionGate(ready=ready, active=active, opened=noteOpened, label=t("connections.loading"), testId="code-plugins-loading")
         scroll background-color="push.bg" flex=1 min-height=0 class=headerEdge
           column display="flex" flex-direction="column" padding-bottom=24

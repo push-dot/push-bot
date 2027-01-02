@@ -122,7 +122,7 @@ component SecureInputSheet
       case none
         error = error
   view
-    PageModal(title="", titleId="", testId="secure-sheet", body="fill", actionLabel=(not open ? "" : req.kind == "otp" ? t("chat.composer.send") : t("chat.vault.save")), action=primary, actionId="secure-save", actionDisabled=(not canSend), actionBusy=false, secondaryLabel=(req.missing ? t("chat.vault.close") : ""), secondary=back, secondaryId="secure-missing-close")
+    PageModal(title="", titleId="", testId="secure-sheet", body="fill", actionLabel=(not open ? "" : req.kind == "otp" ? t("chat.composer.send") : t("chat.vault.save")), action=primary, actionId="secure-save", actionDisabled=(not canSend), actionBusy=false, secondaryLabel=(req.missing ? t("chat.vault.close") : ""), secondary=back, secondaryId="secure-missing-close", secondaryDisabled=false)
       scroll flex=1 min-height=0
         column gap=12 padding-top=8
           if not req.found and not req.missing

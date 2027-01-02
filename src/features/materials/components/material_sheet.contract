@@ -52,7 +52,7 @@ component MaterialSheet
     if result == "failed"
       openURL(webUrl)
   view
-    PageModal(title="", titleId="", testId="material-sheet", body="scroll", actionLabel=(detail.found and not detail.isCopy ? t("materials.send") : ""), action=send, actionId="material-send", actionDisabled=false, actionBusy=false, secondaryLabel=(detail.found and (kind == "file" or kind == "document" or detail.openUrl != "") ? detail.openLabel : ""), secondary=showIt, secondaryId="material-open")
+    PageModal(title="", titleId="", testId="material-sheet", body="scroll", actionLabel=(detail.found and not detail.isCopy ? t("materials.send") : ""), action=send, actionId="material-send", actionDisabled=false, actionBusy=false, secondaryLabel=(detail.found and (kind == "file" or kind == "document" or detail.openUrl != "") ? detail.openLabel : ""), secondary=showIt, secondaryId="material-open", secondaryDisabled=false)
       column id="opener" change=opened display="none"
       if detail.found
         column display="grid" grid-template-columns="max-content minmax(0, 1fr)" row-gap=8 column-gap=12 padding="14px 16px" background-color="push.bg2" class=radiusCard testId="material-facts"

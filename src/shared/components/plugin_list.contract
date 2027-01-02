@@ -1,6 +1,6 @@
 use b1, b2, c1, h3 from "../../theme/tokens.contract"
 use ConnectionRow, ConnectionRowView, SheetHeading, serviceTile from "./connection_row.contract"
-use SheetBody, SheetButton from "./sheet_body.contract"
+use NormalModal, ModalButton from "./modal.contract"
 use keepWords from "./text.contract"
 use ConnectionSource, sourceLost from "./connection_gate.contract"
 
@@ -162,7 +162,7 @@ component PluginList
       dialog id=`plugin-sheet-${scope}` testId="plugin-sheet" width="100%" box-sizing="border-box" cancel=closeSheet max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"
         match sheetItems.at(0)
           case some(p)
-            SheetBody(title="", description="", titleId="", testId="plugin-sheet-body", gap=12, page=false, scrollBody=true, scrollTitle=true, actionLabel=(p.reapprovalRequired ? t("code.plugins.reapproval") : not p.installed ? t("code.plugins.install") : not p.enabled ? t("code.plugins.turnOn") : ""), action=sheetMain(p.id, pluginPillId(p), p.addedPermissions), actionId=`plugin-${p.id}-sheet-${pluginPillId(p)}`, actionDisabled=(not p.reapprovalRequired and pending(changed)), secondaryLabel=t("common.close"), secondary=closeSheet, secondaryId="plugin-sheet-close", secondaryDisabled=false, actionTone="brand")
+            NormalModal(title="", text="", titleId="", testId="plugin-sheet-body", actionLabel=(p.reapprovalRequired ? t("code.plugins.reapproval") : not p.installed ? t("code.plugins.install") : not p.enabled ? t("code.plugins.turnOn") : ""), action=sheetMain(p.id, pluginPillId(p), p.addedPermissions), actionId=`plugin-${p.id}-sheet-${pluginPillId(p)}`, actionDisabled=(not p.reapprovalRequired and pending(changed)), secondaryLabel=t("common.close"), secondary=closeSheet, secondaryId="plugin-sheet-close", secondaryDisabled=false)
               column display="flex" flex-direction="column" gap=12
                 SheetHeading(tile=serviceTile("plugin", false), title=pluginName(p), titleId="plugin-sheet-title", testId="plugin-sheet")
                 text kindLabel(p.kind) class=c1 color="push.t3" testId="plugin-sheet-kind"
@@ -170,12 +170,12 @@ component PluginList
                   text keepWords(pluginDescription(p)) class=b2 color="push.t2" white-space="pre-wrap" overflow-wrap="break-word" testId="plugin-sheet-description"
                 if p.installed
                   if p.enabled
-                    SheetButton(label=t("code.plugins.turnOff"), press=disable(p.id), disabled=pending(changed), tone="plain", testId=`plugin-${p.id}-disable`, grow=false)
-                  SheetButton(label=t("code.plugins.remove"), press=uninstall(p.id), disabled=pending(changed), tone="red", testId=`plugin-${p.id}-uninstall`, grow=false)
+                    ModalButton(label=t("code.plugins.turnOff"), press=disable(p.id), disabled=pending(changed), busy=false, tone="plain", testId=`plugin-${p.id}-disable`, grow=false)
+                  ModalButton(label=t("code.plugins.remove"), press=uninstall(p.id), disabled=pending(changed), busy=false, tone="red", testId=`plugin-${p.id}-uninstall`, grow=false)
           case none
             text "" display="none"
       dialog id=`code-plugin-reapprove-${scope}` aria-label=t("code.plugins.reapprove.title") testId="code-plugin-reapprove-sheet" max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"
-        SheetBody(title=t("code.plugins.reapprove.title"), description=t("code.plugins.reapprove.description"), titleId="code-plugin-reapprove-title", testId="code-plugin-reapprove-body", gap=12, page=false, scrollBody=true, scrollTitle=true, actionLabel=t("code.plugins.reapprove.approve"), action=approveReapproval, actionId="code-plugin-reapprove-approve", actionDisabled=pending(reapproved), secondaryLabel=t("code.plugins.reapprove.later"), secondary=closeReapproval, secondaryId="code-plugin-reapprove-later", secondaryDisabled=pending(reapproved), actionTone="brand")
+        NormalModal(title=t("code.plugins.reapprove.title"), text=t("code.plugins.reapprove.description"), titleId="code-plugin-reapprove-title", testId="code-plugin-reapprove-body", actionLabel=t("code.plugins.reapprove.approve"), action=approveReapproval, actionId="code-plugin-reapprove-approve", actionDisabled=pending(reapproved), secondaryLabel=t("code.plugins.reapprove.later"), secondary=closeReapproval, secondaryId="code-plugin-reapprove-later", secondaryDisabled=pending(reapproved))
           column gap=8
             for perm, i in reapprovePerms key=i
               text perm class=b1 color="push.t1" testId=`code-plugin-reapprove-permission-${i}`

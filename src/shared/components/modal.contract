@@ -101,6 +101,7 @@ component PageModal
     secondaryLabel: string
     secondary: action
     secondaryId: string
+    secondaryDisabled: bool
   slot
   state large = false
   action measure(w: number, h: number)
@@ -122,5 +123,5 @@ component PageModal
           children
       if actionLabel != "" or secondaryLabel != ""
         column display="flex" flex-direction="column" flex-shrink=0 padding=(body == "list" ? "12px 16px 8px" : "12px 16px 0")
-          ModalActions(large=large, actionLabel=actionLabel, action=action, actionId=actionId, actionDisabled=actionDisabled, actionBusy=actionBusy, secondaryLabel=secondaryLabel, secondary=secondary, secondaryId=secondaryId, secondaryDisabled=false)
+          ModalActions(large=large, actionLabel=actionLabel, action=action, actionId=actionId, actionDisabled=actionDisabled, actionBusy=actionBusy, secondaryLabel=secondaryLabel, secondary=secondary, secondaryId=secondaryId, secondaryDisabled=secondaryDisabled)
       TextSizeProbe(fit=measure)

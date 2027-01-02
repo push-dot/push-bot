@@ -530,7 +530,7 @@ component MyConnectionsScreen
     else
       askNotionDisconnect()
   view
-    PageModal(title="", titleId="", testId="connections-modal", body="list", actionLabel="", action=hideToast, actionId="", actionDisabled=false, actionBusy=false, secondaryLabel="", secondary=hideToast, secondaryId="")
+    PageModal(title="", titleId="", testId="connections-modal", body="list", actionLabel="", action=hideToast, actionId="", actionDisabled=false, actionBusy=false, secondaryLabel="", secondary=hideToast, secondaryId="", secondaryDisabled=false)
       column flex=1 min-height=0 display="flex" flex-direction="column" accent-color="push.ac"
         if toast != ""
           Toast(message=toast, dismiss=hideToast, seq=0)

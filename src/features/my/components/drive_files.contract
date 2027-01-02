@@ -191,7 +191,7 @@ component DriveFilesScreen
     gateOpen = true
     noteShown()
   view
-    PageModal(title="", titleId="", testId="drive-modal", body="list", actionLabel=(source.known and not source.failed and not integration.enabled or not (settled or gateOpen) ? "" : integration.files.length == 0 ? t("drive.pick") : t("drive.pickMore")), action=pickFiles, actionId="drive-pick", actionDisabled=(pending(linked) or not ready), actionBusy=false, secondaryLabel="", secondary=hideToast, secondaryId="")
+    PageModal(title="", titleId="", testId="drive-modal", body="list", actionLabel=(source.known and not source.failed and not integration.enabled or not (settled or gateOpen) ? "" : integration.files.length == 0 ? t("drive.pick") : t("drive.pickMore")), action=pickFiles, actionId="drive-pick", actionDisabled=(pending(linked) or not ready), actionBusy=false, secondaryLabel="", secondary=hideToast, secondaryId="", secondaryDisabled=false)
       column flex=1 min-height=0 display="flex" flex-direction="column" accent-color="push.ac"
         if source.known and not source.failed and not integration.enabled
           OffLine()

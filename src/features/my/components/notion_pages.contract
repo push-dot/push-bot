@@ -487,7 +487,7 @@ component NotionPagesScreen
   action hideToast
     toast = ""
   view
-    PageModal(title="", titleId="", testId="notion-modal", body="list", actionLabel=(source.known and not source.failed and not integration.enabled or not (sourceSettled(source) and (loaded or failed or searchFailure) or gateOpen) ? "" : t("notion.importCount", count=toImportIds.length)), action=importPicked, actionId="notion-import", actionDisabled=(not canImport), actionBusy=false, secondaryLabel="", secondary=hideToast, secondaryId="")
+    PageModal(title="", titleId="", testId="notion-modal", body="list", actionLabel=(source.known and not source.failed and not integration.enabled or not (sourceSettled(source) and (loaded or failed or searchFailure) or gateOpen) ? "" : t("notion.importCount", count=toImportIds.length)), action=importPicked, actionId="notion-import", actionDisabled=(not canImport), actionBusy=false, secondaryLabel="", secondary=hideToast, secondaryId="", secondaryDisabled=false)
       column flex=1 min-height=0 display="flex" flex-direction="column" accent-color="push.ac"
         if source.known and not source.failed and not integration.enabled
           OffLine()

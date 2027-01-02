@@ -67,7 +67,7 @@ component MyCodeKeysScreen
   action hideToast
     toast = ""
   view
-    PageModal(title="", titleId="", testId="code-keys-modal", body="list", actionLabel="", action=hideToast, actionId="", actionDisabled=false, actionBusy=false, secondaryLabel="", secondary=hideToast, secondaryId="")
+    PageModal(title="", titleId="", testId="code-keys-modal", body="list", actionLabel="", action=hideToast, actionId="", actionDisabled=false, actionBusy=false, secondaryLabel="", secondary=hideToast, secondaryId="", secondaryDisabled=false)
       MyPage(toast=toast, dismiss=hideToast)
         ConnectionGate(ready=sourceSettled(source), active=active, opened=noteShown, label=t("common.loading"), testId="code-keys-loading")
           column display="flex" flex-direction="column"

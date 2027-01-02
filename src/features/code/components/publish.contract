@@ -124,7 +124,7 @@ component CodePublishDiff
     back: action
   resource sheet = codePublish(sessionId) as shape CodePublishSheet else empty() transient
   view
-    PageModal(title="", titleId="", testId="publish-diff-sheet", body="fill", actionLabel="", action=back, actionId="", actionDisabled=false, actionBusy=false, secondaryLabel="", secondary=back, secondaryId="")
+    PageModal(title="", titleId="", testId="publish-diff-sheet", body="fill", actionLabel="", action=back, actionId="", actionDisabled=false, actionBusy=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false)
       if not current(sheet)
         column align-items="center" justify-content="center" display="flex" padding=24
           progress aria-label=t("code.publish.loading")

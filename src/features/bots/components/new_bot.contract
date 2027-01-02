@@ -137,7 +137,7 @@ component NewBot
       case none
         limited = limited
   view
-    PageModal(title="", titleId="", testId="new-bot", body="list", actionLabel=(limited ? (organizing ? "" : t("bot.new.upgrade")) : finding ? "" : creating ? t("bot.new.creating") : t("bot.new.create")), action=act, actionId=(limited ? "limit-upgrade" : "new-create"), actionDisabled=(not limited and (not picked or creating)), actionBusy=(not limited and creating), secondaryLabel=(limited and not organizing ? t("bot.new.deleteBots") : ""), secondary=organize, secondaryId="limit-organize")
+    PageModal(title="", titleId="", testId="new-bot", body="list", actionLabel=(limited ? (organizing ? "" : t("bot.new.upgrade")) : finding ? "" : creating ? t("bot.new.creating") : t("bot.new.create")), action=act, actionId=(limited ? "limit-upgrade" : "new-create"), actionDisabled=(not limited and (not picked or creating)), actionBusy=(not limited and creating), secondaryLabel=(limited and not organizing ? t("bot.new.deleteBots") : ""), secondary=organize, secondaryId="limit-organize", secondaryDisabled=false)
       if limited and organizing
         scroll flex=1 min-height=0
           column gap=20 padding="8px 20px 24px"

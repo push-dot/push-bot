@@ -1,6 +1,6 @@
 use b2, c1 from "../../../theme/tokens.contract"
 use ConnectionRow, SheetHeading from "../../../shared/components/connection_row.contract"
-use SheetBody, SheetButton from "../../../shared/components/sheet_body.contract"
+use NormalModal, ModalButton from "../../../shared/components/modal.contract"
 use keepWords from "../../../shared/components/text.contract"
 
 component ConnectionDialogs
@@ -58,7 +58,7 @@ component ConnectionSheetBody
     disconnect: action
     close: action
   view
-    SheetBody(title="", description="", titleId="", testId="connection-sheet-body", gap=12, page=false, scrollBody=true, scrollTitle=true, actionLabel=(main ? row.label : ""), action=pressMain, actionId=`connection-${service == "" ? "google" : service}-sheet-${row.pillId}`, actionDisabled=busy, secondaryLabel=t("common.close"), secondary=close, secondaryId="connection-sheet-close", secondaryDisabled=false, actionTone="brand")
+    NormalModal(title="", text="", titleId="", testId="connection-sheet-body", actionLabel=(main ? row.label : ""), action=pressMain, actionId=`connection-${service == "" ? "google" : service}-sheet-${row.pillId}`, actionDisabled=busy, secondaryLabel=t("common.close"), secondary=close, secondaryId="connection-sheet-close", secondaryDisabled=false)
       column display="flex" flex-direction="column" gap=12
         SheetHeading(tile=row.tile, title=row.name, titleId="connection-sheet-title", testId="connection-sheet")
         text keepWords(row.description) class=b2 color="push.t2" overflow-wrap="anywhere"
@@ -68,12 +68,12 @@ component ConnectionSheetBody
           text keepWords(synced) class=c1 color="push.t3" testId="connection-google-synced" overflow-wrap="anywhere"
         if service == "notion" and notionKind == "connected"
           text keepWords(t("connections.notionPicked", count=picked)) class=c1 color="push.t3" testId="connection-notion-picked" overflow-wrap="anywhere"
-          SheetButton(label=t("connections.notionPickPages"), press=openNotionPages, disabled=busy, tone="plain", testId="connection-notion-pages", grow=false)
+          ModalButton(label=t("connections.notionPickPages"), press=openNotionPages, disabled=busy, busy=false, tone="plain", testId="connection-notion-pages", grow=false)
         if service == "drive" and driveKind == "connected"
-          SheetButton(label=t("connections.driveOpen"), press=openDriveFiles, disabled=busy, tone="plain", testId="connection-drive-files", grow=false)
+          ModalButton(label=t("connections.driveOpen"), press=openDriveFiles, disabled=busy, busy=false, tone="plain", testId="connection-drive-files", grow=false)
         if service == "google" and not googleOff and importFailed
           if googleKind != "importFailed"
             text keepWords(t("connections.importFailed")) class=c1 color="push.t3" testId="connection-google-sheet-import-failed" overflow-wrap="anywhere"
-            SheetButton(label=t("connections.importAgain"), press=importAgain, disabled=busy, tone="plain", testId="connection-google-sync-again", grow=false)
+            ModalButton(label=t("connections.importAgain"), press=importAgain, disabled=busy, busy=false, tone="plain", testId="connection-google-sync-again", grow=false)
         if canDisconnect
-          SheetButton(label=t("connections.disconnect"), press=disconnect, disabled=busy, tone="red", testId=`connection-${service}-disconnect`, grow=false)
+          ModalButton(label=t("connections.disconnect"), press=disconnect, disabled=busy, busy=false, tone="red", testId=`connection-${service}-disconnect`, grow=false)
