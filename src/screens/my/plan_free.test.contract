@@ -1,0 +1,119 @@
+fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
+answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [], "careerDrafts": []}
+answer source codeLimits with {"limits": [], "blocked": null, "purchasedCredits": 0, "retryMs": 0, "otherSideFree": false, "ownLimits": []}
+
+answer source getDetails with [{"itemId": "push.bot.ultra.monthly", "title": "ULTRA", "price": {"currency": "KRW", "value": "149000"}, "type": "subscription", "description": "", "iconURLs": [], "subscriptionPeriod": "P1M", "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "₩149,000", "familyShareable": false, "apple": null, "android": null}, {"itemId": "push.bot.pro.monthly", "title": "PRO", "price": {"currency": "KRW", "value": "44000"}, "type": "subscription", "description": "", "iconURLs": [], "subscriptionPeriod": "P1M", "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "₩44,000", "familyShareable": false, "apple": null, "android": null}, {"itemId": "push.bot.credits.topup", "title": "크레딧 1,500", "price": {"currency": "KRW", "value": "14000"}, "type": "product", "description": "", "iconURLs": [], "subscriptionPeriod": null, "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "₩14,000", "familyShareable": false, "apple": null, "android": null}]
+answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "FREE", "usage": "", "toneKey": "as_is", "toneOptions": [], "accessKey": "AUTO", "accessOptions": [], "memories": ""}
+answer source meUsage with {"hasUsage": false, "buckets": [], "ownModels": [], "managedModels": []}
+answer source meUsageCsv with {"ok": true, "path": "app:/cache/share/usage.csv", "name": "usage.csv", "errorTitle": "", "errorBody": ""}
+answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [], "marketing": false, "conversationMemory": false, "memoryCoversSaved": false, "memoryConsentVersion": "", "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": []}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"limits": [], "blocked": null, "purchasedMicroCredits": 0}}
+
+locale "ko-KR"
+
+test "Free is a card and can be picked, and on the Free plan the button says it is in use"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
+  at "/my/plan"
+  clock data
+  clock settle
+  expect tree has "plan-card-FREE"
+  expect tree missing "plan-price-note-FREE"
+  expect enabled "plan-upgrade"
+  tap "plan-FREE"
+  clock settle
+  expect tree has "plan-free-active"
+  expect disabled "plan-free-active"
+  expect text "plan-free-active" == "지⁠금 무⁠료 플⁠랜⁠을 쓰⁠고 있⁠어⁠요"
+  expect tree missing "plan-upgrade"
+  tap "plan-PRO"
+  clock settle
+  expect enabled "plan-upgrade"
+  expect tree missing "plan-free-active"
+
+test "Free picked with PRO bought here offers the subscription page"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "PRO", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true, "source": "APP_STORE", "sourceBundleId": "app.push.bot"}}
+  at "/my/plan"
+  clock data
+  clock settle
+  tap "plan-FREE"
+  clock settle
+  expect enabled "plan-free-manage"
+  expect text "plan-free-manage" == "구⁠독 관⁠리⁠하⁠기"
+  expect tree missing "plan-upgrade"
+  expect tree missing "plan-notice"
+  tap "plan-free-manage"
+
+test "Free picked with a plan from the web is a disabled line"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "PRO", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true, "source": "STRIPE", "sourceBundleId": null}}
+  at "/my/plan"
+  clock data
+  clock settle
+  expect tree missing "plan-bar"
+  tap "plan-FREE"
+  clock settle
+  expect disabled "plan-free-elsewhere"
+  expect text "plan-free-elsewhere" == "플⁠랜⁠은 구⁠독⁠한 곳⁠에⁠서 바⁠꿀 수 있⁠어⁠요⁠."
+  expect tree missing "plan-free-manage"
+
+test "restore and the last link scroll free of the floating button at the normal text"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
+  at "/my/plan"
+  clock data
+  clock settle
+  scroll "plan-bar-room"
+  expect layout "plan-restore" bottom <= layout "plan-bar" top
+  expect layout "plan-info-privacy" bottom <= layout "plan-bar" top
+  expect layout "plan-bar" bottom <= layout "root" bottom
+
+test "restore and the last link scroll free of the floating button at the largest text"
+  size 320x568
+  prefer root-font-size "53"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
+  at "/my/plan"
+  clock data
+  clock settle
+  scroll "plan-bar-room"
+  expect layout "plan-restore" bottom <= layout "plan-bar" top
+  expect layout "plan-info-privacy" bottom <= layout "plan-bar" top
+  expect layout "plan-bar" bottom <= layout "root" bottom
+
+test "ko-KR with a dollar account shows won big and the dollar charge"
+  locale "ko-KR"
+  answer source purchasesStatus with {"available": true, "store": "app-store", "canMakePayments": true, "storefront": "USA", "apple": null, "android": null}
+  answer source getDetails with [{"itemId": "push.bot.ultra.monthly", "title": "ULTRA", "price": {"currency": "USD", "value": "99.99"}, "type": "subscription", "description": "", "iconURLs": [], "subscriptionPeriod": "P1M", "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "$99.99", "familyShareable": false, "apple": null, "android": null}, {"itemId": "push.bot.pro.monthly", "title": "PRO", "price": {"currency": "USD", "value": "29.99"}, "type": "subscription", "description": "", "iconURLs": [], "subscriptionPeriod": "P1M", "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "$29.99", "familyShareable": false, "apple": null, "android": null}, {"itemId": "push.bot.credits.topup", "title": "Credits", "price": {"currency": "USD", "value": "9.99"}, "type": "product", "description": "", "iconURLs": [], "subscriptionPeriod": null, "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "$9.99", "familyShareable": false, "apple": null, "android": null}]
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
+  at "/my/plan"
+  clock data
+  clock settle
+  expect text "plan-price-ULTRA" == "149,000⁠원"
+  expect text "plan-price-note-ULTRA" == "이 Apple 계⁠정⁠은 $99.99⁠로 결⁠제⁠돼⁠요"
+  expect text "plan-upgrade" == "월 $99.99, ULTRA 시⁠작"
+
+test "en-KR with a dollar account shows won big and the dollar charge"
+  locale "en-KR"
+  answer source purchasesStatus with {"available": true, "store": "app-store", "canMakePayments": true, "storefront": "USA", "apple": null, "android": null}
+  answer source getDetails with [{"itemId": "push.bot.ultra.monthly", "title": "ULTRA", "price": {"currency": "USD", "value": "99.99"}, "type": "subscription", "description": "", "iconURLs": [], "subscriptionPeriod": "P1M", "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "$99.99", "familyShareable": false, "apple": null, "android": null}, {"itemId": "push.bot.pro.monthly", "title": "PRO", "price": {"currency": "USD", "value": "29.99"}, "type": "subscription", "description": "", "iconURLs": [], "subscriptionPeriod": "P1M", "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "$29.99", "familyShareable": false, "apple": null, "android": null}, {"itemId": "push.bot.credits.topup", "title": "Credits", "price": {"currency": "USD", "value": "9.99"}, "type": "product", "description": "", "iconURLs": [], "subscriptionPeriod": null, "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "$9.99", "familyShareable": false, "apple": null, "android": null}]
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
+  at "/my/plan"
+  clock data
+  clock settle
+  expect text "plan-price-ULTRA" == "₩149,000"
+  expect text "plan-price-note-ULTRA" == "This Apple Account will be charged $99.99."
+  expect text "plan-upgrade" == "Start ULTRA for $99.99/month"
+
+test "ko-US with a dollar account keeps dollars big"
+  locale "ko-US"
+  answer source purchasesStatus with {"available": true, "store": "app-store", "canMakePayments": true, "storefront": "USA", "apple": null, "android": null}
+  answer source getDetails with [{"itemId": "push.bot.ultra.monthly", "title": "ULTRA", "price": {"currency": "USD", "value": "99.99"}, "type": "subscription", "description": "", "iconURLs": [], "subscriptionPeriod": "P1M", "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "$99.99", "familyShareable": false, "apple": null, "android": null}, {"itemId": "push.bot.pro.monthly", "title": "PRO", "price": {"currency": "USD", "value": "29.99"}, "type": "subscription", "description": "", "iconURLs": [], "subscriptionPeriod": "P1M", "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "$29.99", "familyShareable": false, "apple": null, "android": null}, {"itemId": "push.bot.credits.topup", "title": "Credits", "price": {"currency": "USD", "value": "9.99"}, "type": "product", "description": "", "iconURLs": [], "subscriptionPeriod": null, "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "$9.99", "familyShareable": false, "apple": null, "android": null}]
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
+  at "/my/plan"
+  clock data
+  clock settle
+  expect text "plan-price-ULTRA" == "$99.99"
+  expect text "plan-price-note-ULTRA" == "149,000⁠원 (⁠부⁠가⁠세 포⁠함⁠)"

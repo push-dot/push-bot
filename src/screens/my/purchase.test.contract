@@ -20,9 +20,9 @@ test "FREE: ULTRA로 업그레이드 buys ULTRA, push-be verifies it and the pag
   at "/my/plan"
   clock data
   expect text "title-my-plan" == "플랜"
-  expect text "plan-free-line" == "지⁠금 쓰⁠는 중 · 기⁠본 크⁠레⁠딧"
+  expect text "plan-badge-FREE" == "지⁠금 쓰⁠는 중"
   expect text "plan-badge-ULTRA" == "추⁠천"
-  expect tree missing "plan-FREE"
+  expect tree has "plan-FREE"
   expect enabled "plan-PRO"
   expect text "plan-upgrade" == "월 149,000⁠원⁠으⁠로 ULTRA 시⁠작"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" method GET with 200 {"data": {"plan": "ULTRA", "monthlyMicroCredits": 36000000, "spentMicroCredits": 0, "paymentsEnabled": true, "source": "APP_STORE", "sourceBundleId": "app.push.bot"}}
@@ -83,7 +83,7 @@ test "a purchase tied to another account says so and the plan stays"
   expect text "plan-upgrade-alert-text" == "다른 계정에 연결된 구독이에요. 구독한 Apple 계정으로 로그인해 주세요."
   tap "plan-upgrade-alert-close"
   clock settle
-  expect text "plan-free-line" == "지⁠금 쓰⁠는 중 · 기⁠본 크⁠레⁠딧"
+  expect text "plan-badge-FREE" == "지⁠금 쓰⁠는 중"
 
 test "payments closed by push-be at verify say so"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0}}
@@ -117,7 +117,7 @@ test "ALREADY_SUBSCRIBED for a plan push-be did not apply keeps the purchase and
   clock data
   clock settle
   expect text "plan-upgrade-alert-text" == "결제하지 못했어요. 잠시 후 다시 시도해 주세요."
-  expect text "plan-free-line" == "지⁠금 쓰⁠는 중 · 기⁠본 크⁠레⁠딧"
+  expect text "plan-badge-FREE" == "지⁠금 쓰⁠는 중"
 
 test "ALREADY_SUBSCRIBED for the plan billing already holds from push-bot is finished quietly"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0}}
@@ -178,7 +178,7 @@ test "a plan from the Push app's App Store subscription shows where to change it
   expect text "plan-badge-PRO" == "지⁠금 쓰⁠는 중"
   expect text "plan-notice-title" == "Push 앱⁠에⁠서 구⁠독 중⁠이⁠에⁠요"
   expect text "plan-notice-body" == "플⁠랜⁠은 구⁠독 관⁠리⁠에⁠서 바⁠꿀 수 있⁠어⁠요⁠."
-  expect text "plan-manage" == "구⁠독 관⁠리 열⁠기"
+  expect text "plan-manage" == "구⁠독 관⁠리⁠하⁠기"
   expect tree missing "plan-upgrade"
   expect tree missing "plan-ultra-active"
   expect enabled "plan-ULTRA"
@@ -364,7 +364,7 @@ test "the plan page shows the StoreKit price for one month, how it renews and is
   expect text "plan-header" == "Push 업⁠그⁠레⁠이⁠드⁠하⁠기"
   expect text "plan-card-ULTRA" == "ULTRA추⁠천149,000⁠원/ 월부⁠가⁠세 포⁠함PRO⁠의 모⁠든 혜⁠택PRO⁠의 4⁠배 월⁠간 크⁠레⁠딧더 좋⁠은 AI 모⁠델⁠을 써⁠서 대⁠화 한 번⁠에 크⁠레⁠딧⁠이 더 들⁠어⁠요"
   expect text "plan-card-PRO" == "PRO44,000⁠원/ 월부⁠가⁠세 포⁠함무⁠료 플⁠랜⁠의 모⁠든 혜⁠택무⁠료 플⁠랜⁠의 15⁠배 월⁠간 크⁠레⁠딧Push Code 사⁠용더 좋⁠은 AI 모⁠델⁠을 써⁠서 대⁠화 한 번⁠에 크⁠레⁠딧⁠이 더 들⁠어⁠요"
-  expect text "plan-card-FREE" == "무⁠료지⁠금 쓰⁠는 중 · 기⁠본 크⁠레⁠딧"
+  expect text "plan-card-FREE" == "FREE지⁠금 쓰⁠는 중무⁠료기⁠본 크⁠레⁠딧"
   tap "plan-restore"
   clock data
   clock settle
@@ -456,11 +456,11 @@ test "StoreKit has not answered: the plan shows placeholders, buy buttons are of
   expect tree missing "plan-upgrade-alert-text"
   answer source getDetails with [{"itemId": "push.bot.ultra.monthly", "title": "ULTRA", "price": {"currency": "USD", "value": "100"}, "type": "subscription", "description": "", "iconURLs": [], "subscriptionPeriod": "P1M", "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "$100.00", "familyShareable": false, "apple": null, "android": null}, {"itemId": "push.bot.pro.monthly", "title": "PRO", "price": {"currency": "USD", "value": "30"}, "type": "subscription", "description": "", "iconURLs": [], "subscriptionPeriod": "P1M", "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "$30.00", "familyShareable": false, "apple": null, "android": null}, {"itemId": "push.bot.credits.topup", "title": "Credits", "price": {"currency": "USD", "value": "9.99"}, "type": "product", "description": "", "iconURLs": [], "subscriptionPeriod": null, "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "$9.99", "familyShareable": false, "apple": null, "android": null}]
   clock data
-  expect text "plan-price-ULTRA" == "$100.00"
-  expect text "plan-price-PRO" == "$30.00"
+  expect text "plan-price-ULTRA" == "149,000⁠원"
+  expect text "plan-price-PRO" == "44,000⁠원"
   expect text "plan-credits-label" == "Credits"
-  expect text "plan-credits-price" == "$9.99 · 한 번 결⁠제"
-  expect text "plan-credits-won" == "14,000⁠원 (⁠부⁠가⁠세 포⁠함⁠)"
+  expect text "plan-credits-price" == "14,000⁠원 · 한 번 결⁠제"
+  expect text "plan-credits-won" == "이 Apple 계⁠정⁠은 $9.99⁠로 결⁠제⁠돼⁠요"
   expect enabled "plan-ULTRA"
   expect enabled "plan-PRO"
   expect enabled "plan-credits"
@@ -478,11 +478,11 @@ test "a product that arrives without a tap replaces the built-in price without b
   expect text "plan-credits-price" == "14,000⁠원 · 한 번 결⁠제"
   answer source getDetails with [{"itemId": "push.bot.ultra.monthly", "title": "ULTRA", "price": {"currency": "USD", "value": "100"}, "type": "subscription", "description": "", "iconURLs": [], "subscriptionPeriod": "P1M", "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "$100.00", "familyShareable": false, "apple": null, "android": null}, {"itemId": "push.bot.pro.monthly", "title": "PRO", "price": {"currency": "USD", "value": "30"}, "type": "subscription", "description": "", "iconURLs": [], "subscriptionPeriod": "P1M", "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "$30.00", "familyShareable": false, "apple": null, "android": null}, {"itemId": "push.bot.credits.topup", "title": "Credits", "price": {"currency": "USD", "value": "9.99"}, "type": "product", "description": "", "iconURLs": [], "subscriptionPeriod": null, "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "$9.99", "familyShareable": false, "apple": null, "android": null}]
   clock data
-  expect text "plan-price-ULTRA" == "$100.00"
-  expect text "plan-price-PRO" == "$30.00"
+  expect text "plan-price-ULTRA" == "149,000⁠원"
+  expect text "plan-price-PRO" == "44,000⁠원"
   expect text "plan-credits-label" == "Credits"
-  expect text "plan-credits-price" == "$9.99 · 한 번 결⁠제"
-  expect text "plan-credits-won" == "14,000⁠원 (⁠부⁠가⁠세 포⁠함⁠)"
+  expect text "plan-credits-price" == "14,000⁠원 · 한 번 결⁠제"
+  expect text "plan-credits-won" == "이 Apple 계⁠정⁠은 $9.99⁠로 결⁠제⁠돼⁠요"
   expect sent meAccount times == 0
   expect sent purchase times == 0
 
@@ -503,7 +503,7 @@ test "a tap while the product is missing never buys when it arrives; the second 
   expect sent purchase times == 0
   answer source getDetails with [{"itemId": "push.bot.ultra.monthly", "title": "ULTRA", "price": {"currency": "USD", "value": "100"}, "type": "subscription", "description": "", "iconURLs": [], "subscriptionPeriod": "P1M", "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "$100.00", "familyShareable": false, "apple": null, "android": null}, {"itemId": "push.bot.pro.monthly", "title": "PRO", "price": {"currency": "USD", "value": "30"}, "type": "subscription", "description": "", "iconURLs": [], "subscriptionPeriod": "P1M", "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "$30.00", "familyShareable": false, "apple": null, "android": null}, {"itemId": "push.bot.credits.topup", "title": "Credits", "price": {"currency": "USD", "value": "9.99"}, "type": "product", "description": "", "iconURLs": [], "subscriptionPeriod": null, "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "$9.99", "familyShareable": false, "apple": null, "android": null}]
   clock data
-  expect text "plan-price-ULTRA" == "$100.00"
+  expect text "plan-price-ULTRA" == "149,000⁠원"
   expect sent meAccount times == 0
   expect sent purchase times == 0
   clock settle
@@ -589,12 +589,12 @@ test "StoreKit failure shows one message and Try again on the plan, then the Sto
   clock data
   expect tree missing "plan-price-failed"
   expect tree missing "plan-price-retry"
-  expect text "plan-price-ULTRA" == "$100.00"
+  expect text "plan-price-ULTRA" == "149,000⁠원"
   expect text "plan-per-month-ULTRA" == "/ 월"
-  expect text "plan-price-note-ULTRA" == "149,000⁠원 (⁠부⁠가⁠세 포⁠함⁠)"
+  expect text "plan-price-note-ULTRA" == "이 Apple 계⁠정⁠은 $100.00⁠로 결⁠제⁠돼⁠요"
   expect text "plan-credits-label" == "Credits"
-  expect text "plan-credits-price" == "$9.99 · 한 번 결⁠제"
-  expect text "plan-credits-won" == "14,000⁠원 (⁠부⁠가⁠세 포⁠함⁠)"
+  expect text "plan-credits-price" == "14,000⁠원 · 한 번 결⁠제"
+  expect text "plan-credits-won" == "이 Apple 계⁠정⁠은 $9.99⁠로 결⁠제⁠돼⁠요"
   expect enabled "plan-upgrade"
   clock settle
   tap "plan-upgrade"
@@ -613,8 +613,8 @@ test "StoreKit has not answered on usage: the credit price is a placeholder and 
   expect disabled "usage-credits"
   answer source getDetails with [{"itemId": "push.bot.credits.topup", "title": "Credits", "price": {"currency": "USD", "value": "9.99"}, "type": "product", "description": "", "iconURLs": [], "subscriptionPeriod": null, "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "$9.99", "familyShareable": false, "apple": null, "android": null}]
   clock data
-  expect text "usage-credits-price" == "Credits · $9.99 (⁠부⁠가⁠세 포⁠함⁠)"
-  expect text "usage-credits-won" == "14,000⁠원 (⁠부⁠가⁠세 포⁠함⁠)"
+  expect text "usage-credits-price" == "Credits · 14,000⁠원"
+  expect text "usage-credits-won" == "이 Apple 계⁠정⁠은 $9.99⁠로 결⁠제⁠돼⁠요"
   expect enabled "usage-credits"
 
 test "StoreKit failure on usage shows one message and Try again, then the StoreKit price" on macos, ios, linux, android, windows
@@ -636,8 +636,8 @@ test "StoreKit failure on usage shows one message and Try again, then the StoreK
   clock data
   expect tree missing "usage-credits-failed"
   expect tree missing "usage-credits-retry"
-  expect text "usage-credits-price" == "Credits · $9.99 (⁠부⁠가⁠세 포⁠함⁠)"
-  expect text "usage-credits-won" == "14,000⁠원 (⁠부⁠가⁠세 포⁠함⁠)"
+  expect text "usage-credits-price" == "Credits · 14,000⁠원"
+  expect text "usage-credits-won" == "이 Apple 계⁠정⁠은 $9.99⁠로 결⁠제⁠돼⁠요"
   expect enabled "usage-credits"
 
 test "the web store keeps built-in prices and fake buys even when StoreKit fails" on web
@@ -945,7 +945,7 @@ test "plan notice lines and buttons stay inside the window at the largest text s
   expect layout "plan-restore" left >= layout "root" left
   expect layout "plan-restore" right <= layout "root" right
 
-test "at the largest text the buy button scrolls under the cards"
+test "at the largest text the buy button floats and the list scrolls free of it"
   size 320x568
   prefer root-font-size "53"
   locale "ko-KR"
@@ -961,9 +961,9 @@ test "at the largest text the buy button scrolls under the cards"
   scroll "plan-renew-line"
   expect layout "plan-renew-line" right <= layout "root" right
   expect layout "plan-renew-line" bottom <= layout "root" bottom
-  scroll "plan-restore"
+  scroll "plan-bar-room"
   expect layout "plan-restore" height >= 44
-  expect layout "plan-restore" bottom <= layout "root" bottom
+  expect layout "plan-restore" bottom <= layout "plan-bar" top
 
 test "plan notice lines and buttons stay inside the window at the largest text size (440 ko)"
   size 440x956
@@ -1221,7 +1221,7 @@ test "ULTRA is picked first, a card only picks, and the one button buys the pick
   clock data
   expect sent meFakeBuy.0 == "push.bot.pro.monthly"
 
-test "a charge in another currency is the big price and the won price stands under it"
+test "in Korea a charge in another currency stands under the big won price"
   locale "ko-KR"
   answer source purchasesStatus with {"available": true, "store": "app-store", "canMakePayments": true, "storefront": "USA", "apple": null, "android": null}
   answer source getDetails with [{"itemId": "push.bot.ultra.monthly", "title": "ULTRA", "price": {"currency": "USD", "value": "99.99"}, "type": "subscription", "description": "", "iconURLs": [], "subscriptionPeriod": "P1M", "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "$99.99", "familyShareable": false, "apple": null, "android": null}]
@@ -1229,14 +1229,14 @@ test "a charge in another currency is the big price and the won price stands und
   at "/my/plan"
   clock data
   clock settle
-  expect text "plan-price-ULTRA" == "$99.99"
-  expect text "plan-price-note-ULTRA" == "149,000⁠원 (⁠부⁠가⁠세 포⁠함⁠)"
+  expect text "plan-price-ULTRA" == "149,000⁠원"
+  expect text "plan-price-note-ULTRA" == "이 Apple 계⁠정⁠은 $99.99⁠로 결⁠제⁠돼⁠요"
   expect layout "plan-price-ULTRA" height >= layout "plan-price-note-ULTRA" height + 1
   expect text "plan-upgrade" == "월 $99.99, ULTRA 시⁠작"
 
 test "an English plan shows the App Store dollar price and no won amount"
   locale "en-US"
-  answer source mePlans with {"loaded": true, "header": "Upgrade Push", "plan": "FREE", "open": true, "footer": "upgrade", "noticeTitle": "", "noticeBody": "", "manageUrl": "", "subscriptionTerms": ["PRO and ULTRA are 1-month subscriptions. Unless you cancel, the same amount is charged automatically every month.", "You can cancel in iPhone Settings › Apple ID › Subscriptions. After you cancel, you can keep using the plan until the end of the period you paid for.", "You can withdraw from the purchase within 7 days of the payment date. Usage you have already consumed is digital content and cannot be withdrawn.", "Request a refund from the App Store or at support@push.devcyjoon.tech.", "If a minor makes a payment without the consent of their legal representative, the minor or the legal representative can cancel the payment.", "Credits go down based on how much work the Bot does. Each plan uses different AI models, so the number of chats you can have with the same credits may vary."], "credits": {"priceText": "", "priceUnavailable": true, "buyable": true, "terms": ["Credits are a one-time purchase. They do not expire and stay in your account after your plan ends.", "You can withdraw from the purchase of unused credits within 7 days of the payment date. Credits you have already used cannot be withdrawn.", "If a payment is refunded, the credits you received from it are deducted from your balance.", "If a minor makes a payment without the consent of their legal representative, the minor or the legal representative can cancel the payment."]}, "cards": [{"key": "ULTRA", "priceText": "", "priceUnavailable": true, "badge": "Recommended", "current": false, "buyable": true, "itemId": "push.bot.ultra.monthly", "features": ["Everything in PRO", "4× PRO monthly credits"], "modelNote": "A stronger AI model uses more credits per chat", "modelNoteAfter": 1}, {"key": "PRO", "priceText": "", "priceUnavailable": true, "badge": "", "current": false, "buyable": true, "itemId": "push.bot.pro.monthly", "features": ["Everything in Free", "15× Free monthly credits", "Use Push Code"], "modelNote": "A stronger AI model uses more credits per chat", "modelNoteAfter": 2}, {"key": "FREE", "priceText": "Free", "priceUnavailable": false, "badge": "Current", "current": true, "buyable": false, "itemId": "", "features": ["Basic credits"], "modelNote": "", "modelNoteAfter": -1}]}
+  answer source mePlans with {"loaded": true, "header": "Upgrade Push", "plan": "FREE", "open": true, "footer": "upgrade", "noticeTitle": "", "noticeBody": "", "manageUrl": "", "subscriptionTerms": ["PRO and ULTRA are 1-month subscriptions. Unless you cancel, the same amount is charged automatically every month.", "You can cancel in iPhone Settings › Apple ID › Subscriptions. After you cancel, you can keep using the plan until the end of the period you paid for.", "You can withdraw from the purchase within 7 days of the payment date. Usage you have already consumed is digital content and cannot be withdrawn.", "Request a refund from the App Store or at support@push.devcyjoon.tech.", "If a minor makes a payment without the consent of their legal representative, the minor or the legal representative can cancel the payment.", "Credits go down based on how much work the Bot does. Each plan uses different AI models, so the number of chats you can have with the same credits may vary."], "credits": {"priceText": "", "priceUnavailable": true, "wonText": "₩14,000", "buyable": true, "terms": ["Credits are a one-time purchase. They do not expire and stay in your account after your plan ends.", "You can withdraw from the purchase of unused credits within 7 days of the payment date. Credits you have already used cannot be withdrawn.", "If a payment is refunded, the credits you received from it are deducted from your balance.", "If a minor makes a payment without the consent of their legal representative, the minor or the legal representative can cancel the payment."]}, "cards": [{"key": "ULTRA", "priceText": "", "priceUnavailable": true, "wonText": "₩149,000", "badge": "Recommended", "current": false, "buyable": true, "itemId": "push.bot.ultra.monthly", "features": ["Everything in PRO", "4× PRO monthly credits"], "modelNote": "A stronger AI model uses more credits per chat", "modelNoteAfter": 1}, {"key": "PRO", "priceText": "", "priceUnavailable": true, "wonText": "₩44,000", "badge": "", "current": false, "buyable": true, "itemId": "push.bot.pro.monthly", "features": ["Everything in Free", "15× Free monthly credits", "Use Push Code"], "modelNote": "A stronger AI model uses more credits per chat", "modelNoteAfter": 2}, {"key": "FREE", "priceText": "Free", "priceUnavailable": false, "wonText": "", "badge": "Current", "current": true, "buyable": false, "itemId": "", "features": ["Basic credits"], "modelNote": "", "modelNoteAfter": -1}]}
   answer source purchasesStatus with {"available": true, "store": "app-store", "canMakePayments": true, "storefront": "USA", "apple": null, "android": null}
   answer source getDetails with [{"itemId": "push.bot.ultra.monthly", "title": "ULTRA", "price": {"currency": "USD", "value": "100"}, "type": "subscription", "description": "", "iconURLs": [], "subscriptionPeriod": "P1M", "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "$100.00", "familyShareable": false, "apple": null, "android": null}, {"itemId": "push.bot.pro.monthly", "title": "PRO", "price": {"currency": "USD", "value": "30"}, "type": "subscription", "description": "", "iconURLs": [], "subscriptionPeriod": "P1M", "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "$30.00", "familyShareable": false, "apple": null, "android": null}, {"itemId": "push.bot.credits.topup", "title": "Credits", "price": {"currency": "USD", "value": "9.99"}, "type": "product", "description": "", "iconURLs": [], "subscriptionPeriod": null, "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "$9.99", "familyShareable": false, "apple": null, "android": null}]
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
@@ -1255,7 +1255,7 @@ test "an English plan shows the App Store dollar price and no won amount"
 
 test "an English plan with no store product says the price failed to load"
   locale "en-US"
-  answer source mePlans with {"loaded": true, "header": "Upgrade Push", "plan": "FREE", "open": true, "footer": "upgrade", "noticeTitle": "", "noticeBody": "", "manageUrl": "", "subscriptionTerms": ["PRO and ULTRA are 1-month subscriptions. Unless you cancel, the same amount is charged automatically every month.", "You can cancel in iPhone Settings › Apple ID › Subscriptions. After you cancel, you can keep using the plan until the end of the period you paid for.", "You can withdraw from the purchase within 7 days of the payment date. Usage you have already consumed is digital content and cannot be withdrawn.", "Request a refund from the App Store or at support@push.devcyjoon.tech.", "If a minor makes a payment without the consent of their legal representative, the minor or the legal representative can cancel the payment.", "Credits go down based on how much work the Bot does. Each plan uses different AI models, so the number of chats you can have with the same credits may vary."], "credits": {"priceText": "", "priceUnavailable": true, "buyable": true, "terms": ["Credits are a one-time purchase. They do not expire and stay in your account after your plan ends.", "You can withdraw from the purchase of unused credits within 7 days of the payment date. Credits you have already used cannot be withdrawn.", "If a payment is refunded, the credits you received from it are deducted from your balance.", "If a minor makes a payment without the consent of their legal representative, the minor or the legal representative can cancel the payment."]}, "cards": [{"key": "ULTRA", "priceText": "", "priceUnavailable": true, "badge": "Recommended", "current": false, "buyable": true, "itemId": "push.bot.ultra.monthly", "features": ["Everything in PRO", "4× PRO monthly credits"], "modelNote": "A stronger AI model uses more credits per chat", "modelNoteAfter": 1}, {"key": "PRO", "priceText": "", "priceUnavailable": true, "badge": "", "current": false, "buyable": true, "itemId": "push.bot.pro.monthly", "features": ["Everything in Free", "15× Free monthly credits", "Use Push Code"], "modelNote": "A stronger AI model uses more credits per chat", "modelNoteAfter": 2}, {"key": "FREE", "priceText": "Free", "priceUnavailable": false, "badge": "Current", "current": true, "buyable": false, "itemId": "", "features": ["Basic credits"], "modelNote": "", "modelNoteAfter": -1}]}
+  answer source mePlans with {"loaded": true, "header": "Upgrade Push", "plan": "FREE", "open": true, "footer": "upgrade", "noticeTitle": "", "noticeBody": "", "manageUrl": "", "subscriptionTerms": ["PRO and ULTRA are 1-month subscriptions. Unless you cancel, the same amount is charged automatically every month.", "You can cancel in iPhone Settings › Apple ID › Subscriptions. After you cancel, you can keep using the plan until the end of the period you paid for.", "You can withdraw from the purchase within 7 days of the payment date. Usage you have already consumed is digital content and cannot be withdrawn.", "Request a refund from the App Store or at support@push.devcyjoon.tech.", "If a minor makes a payment without the consent of their legal representative, the minor or the legal representative can cancel the payment.", "Credits go down based on how much work the Bot does. Each plan uses different AI models, so the number of chats you can have with the same credits may vary."], "credits": {"priceText": "", "priceUnavailable": true, "wonText": "₩14,000", "buyable": true, "terms": ["Credits are a one-time purchase. They do not expire and stay in your account after your plan ends.", "You can withdraw from the purchase of unused credits within 7 days of the payment date. Credits you have already used cannot be withdrawn.", "If a payment is refunded, the credits you received from it are deducted from your balance.", "If a minor makes a payment without the consent of their legal representative, the minor or the legal representative can cancel the payment."]}, "cards": [{"key": "ULTRA", "priceText": "", "priceUnavailable": true, "wonText": "₩149,000", "badge": "Recommended", "current": false, "buyable": true, "itemId": "push.bot.ultra.monthly", "features": ["Everything in PRO", "4× PRO monthly credits"], "modelNote": "A stronger AI model uses more credits per chat", "modelNoteAfter": 1}, {"key": "PRO", "priceText": "", "priceUnavailable": true, "wonText": "₩44,000", "badge": "", "current": false, "buyable": true, "itemId": "push.bot.pro.monthly", "features": ["Everything in Free", "15× Free monthly credits", "Use Push Code"], "modelNote": "A stronger AI model uses more credits per chat", "modelNoteAfter": 2}, {"key": "FREE", "priceText": "Free", "priceUnavailable": false, "wonText": "", "badge": "Current", "current": true, "buyable": false, "itemId": "", "features": ["Basic credits"], "modelNote": "", "modelNoteAfter": -1}]}
   answer source purchasesStatus with {"available": true, "store": "app-store", "canMakePayments": true, "storefront": "USA", "apple": null, "android": null}
   answer source getDetails with []
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
@@ -1268,7 +1268,7 @@ test "an English plan with no store product says the price failed to load"
 
 test "an English usage page shows a dollar credit price without VAT"
   locale "en-US"
-  answer source meBilling with {"loaded": true, "plan": "PRO", "hasUsage": true, "percent": 50, "percentText": "50%", "amountText": "750 / 1,500 credits", "planLine": "PRO · This month", "refill": "", "topupText": "", "open": true, "bots": [], "credits": {"priceText": "", "priceUnavailable": true, "buyable": true, "terms": ["Credits are a one-time purchase. They do not expire and stay in your account after your plan ends.", "You can withdraw from the purchase of unused credits within 7 days of the payment date. Credits you have already used cannot be withdrawn.", "If a payment is refunded, the credits you received from it are deducted from your balance.", "If a minor makes a payment without the consent of their legal representative, the minor or the legal representative can cancel the payment."]}}
+  answer source meBilling with {"loaded": true, "plan": "PRO", "hasUsage": true, "percent": 50, "percentText": "50%", "amountText": "750 / 1,500 credits", "planLine": "PRO · This month", "refill": "", "topupText": "", "open": true, "bots": [], "credits": {"priceText": "", "priceUnavailable": true, "wonText": "₩14,000", "buyable": true, "terms": ["Credits are a one-time purchase. They do not expire and stay in your account after your plan ends.", "You can withdraw from the purchase of unused credits within 7 days of the payment date. Credits you have already used cannot be withdrawn.", "If a payment is refunded, the credits you received from it are deducted from your balance.", "If a minor makes a payment without the consent of their legal representative, the minor or the legal representative can cancel the payment."]}}
   answer source purchasesStatus with {"available": true, "store": "app-store", "canMakePayments": true, "storefront": "USA", "apple": null, "android": null}
   answer source getDetails with [{"itemId": "push.bot.credits.topup", "title": "Credits", "price": {"currency": "USD", "value": "9.99"}, "type": "product", "description": "", "iconURLs": [], "subscriptionPeriod": null, "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "$9.99", "familyShareable": false, "apple": null, "android": null}]
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "PRO", "monthlyMicroCredits": 9000000, "spentMicroCredits": 4500000, "paymentsEnabled": true}}

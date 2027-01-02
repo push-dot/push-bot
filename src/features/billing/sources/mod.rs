@@ -66,6 +66,7 @@ fn credits_shape(c: CreditsView) -> shapes::MyCredits {
     shapes::MyCredits {
         price_text: c.price_text,
         price_unavailable: c.price_unavailable,
+        won_text: c.won_text,
         buyable: c.buyable,
         terms: c.terms,
     }
@@ -117,6 +118,7 @@ fn plans_value(language: &str, got: Fetched) -> Result<Value, ApiFailure> {
                 key: c.key.as_str().into(),
                 price_text: c.price_text,
                 price_unavailable: c.price_unavailable,
+                won_text: c.won_text,
                 badge: c.badge,
                 current: c.current,
                 buyable: c.buyable,

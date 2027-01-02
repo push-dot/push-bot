@@ -729,6 +729,8 @@
   "billing.plan.loading": "Loading plan",
   "billing.manageSubscription": "Manage subscription",
   "billing.opening": "Opening payment",
+  "billing.chargedAs": "This Apple Account will be charged {price}.",
+  "billing.freeActive": "You're on the Free plan",
   "billing.restore": "Restore purchases",
   "billing.ultraActive": "You're using ULTRA",
   "connections.notionDisconnected": "Disconnected from Notion",

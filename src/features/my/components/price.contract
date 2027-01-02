@@ -13,4 +13,12 @@ fn vatNote(builtIn: string, items: ItemDetails[], id: string, priceCase: string)
 
 fn priceKnown(builtIn: string, priceCase: string): bool = priceCase == "store" or (priceCase == "fallback" and builtIn != "")
 
+fn inKorea(formatLocale: string): bool = formatLocale.split("-").includes("KR")
+
+fn wonFirst(items: ItemDetails[], id: string, priceCase: string, korea: bool): bool = korea and priceCase == "store" and chargedAbroad(items, id)
+
+fn bigPrice(builtIn: string, won: string, items: ItemDetails[], id: string, priceCase: string, korea: bool): string = wonFirst(items, id, priceCase, korea) and won != "" ? won : priceText(builtIn, items, id, priceCase)
+
+fn belowPrice(builtIn: string, items: ItemDetails[], id: string, priceCase: string, korea: bool): string = wonFirst(items, id, priceCase, korea) ? t("billing.chargedAs", price=priceText(builtIn, items, id, priceCase)) : wonBelow(builtIn, items, id, priceCase)
+
 fn creditsTitle(items: ItemDetails[], id: string, priceCase: string): string = priceCase == "store" and titleOf(items, id) != "" ? titleOf(items, id) : t("billing.fallback.creditsTitle")

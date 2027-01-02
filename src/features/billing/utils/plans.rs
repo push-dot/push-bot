@@ -32,6 +32,7 @@ pub struct PlanCardView {
     pub key: PlanKey,
     pub price_text: String,
     pub price_unavailable: bool,
+    pub won_text: String,
     pub badge: String,
     pub current: bool,
     pub buyable: bool,
@@ -59,6 +60,7 @@ pub struct PlanView {
 pub struct CreditsView {
     pub price_text: String,
     pub price_unavailable: bool,
+    pub won_text: String,
     pub buyable: bool,
     pub terms: Vec<String>,
 }
@@ -133,6 +135,7 @@ pub fn credits_view_in(language: &str) -> CreditsView {
     CreditsView {
         price_text,
         price_unavailable,
+        won_text: won(language, fallback),
         buyable: true,
         terms: CREDIT_TERMS.iter().map(|key| catalog_text(language, key, &[])).collect(),
     }
@@ -212,6 +215,7 @@ pub fn plan_view_in(language: &str, b: &BillingSource) -> PlanView {
                 key: *key,
                 price_text,
                 price_unavailable,
+                won_text: fallback(product_of(*key)).map(|p| won(language, p)).unwrap_or_default(),
                 features,
                 model_note,
                 model_note_after,
@@ -234,7 +238,7 @@ pub fn plan_view_in(language: &str, b: &BillingSource) -> PlanView {
         },
         notice_title: notice.as_ref().map(|(title, _, _)| title.clone()).unwrap_or_default(),
         notice_body: notice.as_ref().map(|(_, body, _)| body.clone()).unwrap_or_default(),
-        manage_url: if notice.as_ref().is_some_and(|(_, _, manage)| *manage) {
+        manage_url: if plan_origin(b) == PlanOrigin::Here || notice.as_ref().is_some_and(|(_, _, manage)| *manage) {
             MANAGE_SUBSCRIPTIONS_URL.into()
         } else {
             String::new()
@@ -383,6 +387,21 @@ mod tests {
         assert_eq!(v.cards[2].badge, "Current");
         assert_eq!(v.cards[2].features, ["Basic credits".to_string()]);
         assert_eq!((v.credits.price_text.as_str(), v.credits.price_unavailable), ("", true));
+    }
+
+    #[test]
+    fn every_language_has_the_won_price_and_free_has_none() {
+        let en = plan_view_in("en", &billing(None, None, None));
+        let won: Vec<&str> = en.cards.iter().map(|c| c.won_text.as_str()).collect();
+        assert_eq!(won, ["₩149,000", "₩44,000", ""]);
+        assert_eq!(en.credits.won_text, "₩14,000");
+    }
+
+    #[test]
+    fn a_plan_bought_here_links_to_subscriptions_without_a_notice() {
+        let v = plan_view(&billing(PRO, Some("APP_STORE"), Some(BOT_BUNDLE_ID)));
+        assert_eq!((v.notice_title.as_str(), v.notice_body.as_str(), v.manage_url.as_str()), ("", "", MANAGE_SUBSCRIPTIONS_URL));
+        assert_eq!(plan_view(&billing(PRO, Some("STRIPE"), None)).manage_url, "");
     }
 
     #[test]

@@ -8,7 +8,7 @@ use MyCheckout from "./checkout.contract"
 use Toast from "../../../shared/components/toast.contract"
 use SavedFile from "../../files/index.contract"
 use priceCase from "./store_item.contract"
-use priceText, wonBelow, creditsTitle, vatNote from "./price.contract"
+use creditsTitle, vatNote, inKorea, wonFirst, bigPrice, belowPrice from "./price.contract"
 use CodeLimitRow, CodeLimits from "../../../shared/components/code_limits.contract"
 use LegalLinks, legalUrl from "../../terms/index.contract"
 
@@ -34,6 +34,7 @@ shape MyBilling
 shape MyCredits
   priceText: string
   priceUnavailable: bool
+  wonText: string
   buyable: bool
   terms: string[]
 
@@ -61,11 +62,13 @@ shape UsageTime
   utcOffset: number
   timeZone: string
   epochAtZero: number
+  formatLocale: string
 
 shape MyPlanCard
   key: string
   priceText: string
   priceUnavailable: bool
+  wonText: string
   badge: string
   current: bool
   buyable: bool
@@ -160,6 +163,7 @@ component MyUsage
     after(1, take)
   state hasAnswer = false
   derive web = store.store == "none"
+  derive korea = inKorea(time.formatLocale)
   derive currentItems = current(items)
   derive failedItems = failed(items)
   derive topupCase = priceCase(items, "push.bot.credits.topup", currentItems, failedItems, hasAnswer, web)
@@ -328,9 +332,9 @@ component MyUsage
             column min-height=52 padding="8px 16px" gap=2 align-items="center" justify-content="center" background-color="push.fill" class=radiusCard display="flex" flex-direction="column" box-sizing="border-box"
               text keepWords(t("billing.buyCredits")) class=button color="push.t1" overflow-wrap="anywhere"
               if topupCase != "failed"
-                text keepWords(priceText(billingView.credits.priceText, items, "push.bot.credits.topup", topupCase) != "" ? `${creditsTitle(items, "push.bot.credits.topup", topupCase)} · ${priceText(billingView.credits.priceText, items, "push.bot.credits.topup", topupCase)}${vatNote(billingView.credits.priceText, items, "push.bot.credits.topup", topupCase)}` : creditsTitle(items, "push.bot.credits.topup", topupCase)) class=c1 color="push.t2" testId="usage-credits-price" overflow-wrap="anywhere"
-              if wonBelow(billingView.credits.priceText, items, "push.bot.credits.topup", topupCase) != ""
-                text keepWords(wonBelow(billingView.credits.priceText, items, "push.bot.credits.topup", topupCase)) class=c2 color="push.t2" testId="usage-credits-won" overflow-wrap="anywhere"
+                text keepWords(bigPrice(billingView.credits.priceText, billingView.credits.wonText, items, "push.bot.credits.topup", topupCase, korea) != "" ? `${creditsTitle(items, "push.bot.credits.topup", topupCase)} · ${bigPrice(billingView.credits.priceText, billingView.credits.wonText, items, "push.bot.credits.topup", topupCase, korea)}${wonFirst(items, "push.bot.credits.topup", topupCase, korea) ? "" : vatNote(billingView.credits.priceText, items, "push.bot.credits.topup", topupCase)}` : creditsTitle(items, "push.bot.credits.topup", topupCase)) class=c1 color="push.t2" testId="usage-credits-price" overflow-wrap="anywhere"
+              if belowPrice(billingView.credits.priceText, items, "push.bot.credits.topup", topupCase, korea) != ""
+                text keepWords(belowPrice(billingView.credits.priceText, items, "push.bot.credits.topup", topupCase, korea)) class=c2 color="push.t2" testId="usage-credits-won" overflow-wrap="anywhere"
         if pricesFailed
           column align-items="center" gap=8 padding="12px 20px 0 20px" display="flex" flex-direction="column"
             text keepWords(t("billing.priceFailed")) color="push.t2" class=c1 testId="usage-credits-failed" overflow-wrap="anywhere"
