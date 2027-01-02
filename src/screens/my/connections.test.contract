@@ -1316,7 +1316,7 @@ test "a plugin does not fill a connections page that has no app"
   expect tree has "connections-none"
   expect tree missing "plugin-pstack-row"
 
-test "connections is a modal with a close button and goes back to where it was opened"
+test "connections from My is a page that the platform back leaves for where it was opened"
   locale "ko-KR"
   tap "tab-my"
   clock data
@@ -1324,7 +1324,7 @@ test "connections is a modal with a close button and goes back to where it was o
   clock data
   clock settle
   expect tree has "title-my-connections"
-  tap "connections-close"
+  back
   clock settle
   expect tree missing "title-my-connections"
   expect tree has "my-connections"

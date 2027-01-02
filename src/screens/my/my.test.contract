@@ -75,13 +75,13 @@ test "open source licenses are reachable from my and name the MPL and IJG crates
   clock settle
   clock data
   expect text "title-my-legal" == "오픈소스 라이선스"
-  expect tree has "licenses-close"
+  expect tree missing "licenses-close"
   expect tree missing "terms-title"
   expect tree has "terms-effective"
   expect layout "terms-effective" left == layout "root" left + 24
   expect text "terms-block-1" == "jpeg-encoder 0.7.1: This software is based in part on the work of the Independent JPEG Group."
   expect text "terms-block-2" == "cssparser 0.38.0, dtoa-short 0.3.5 (MPL-2.0): https://github.com/servo/rust-cssparser https://github.com/servo/rust-cssparser/tree/main/dtoa-short"
-  tap "licenses-close"
+  back
   clock settle
   expect tree missing "title-my-legal"
   expect tree has "my-licenses"
@@ -1992,7 +1992,7 @@ test "account: the AI transfer row shows the agreed date and a read-only notice"
   expect tree has "ai-transfer-notice"
   expect tree has "consent-ai-transfer"
   expect tree missing "consent-sheet"
-  tap "ai-transfer-notice-close"
+  back
   clock settle
   expect tree missing "ai-transfer-notice"
 
@@ -2468,7 +2468,7 @@ test "home: the rows stay behind the invite sheet and read again on close"
   expect tree has "my-account"
   expect text "my-tone" == "말⁠투다정하게 말투"
 
-test "account: the read-only AI transfer notice is a page with its close in the header"
+test "account: the read-only AI transfer notice is a page the platform back leaves"
   locale "ko-KR"
   answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   tap "tab-my"
@@ -2481,8 +2481,8 @@ test "account: the read-only AI transfer notice is a page with its close in the 
   expect tree has "ai-transfer-notice"
   expect tree has "ai-transfer-notice"
   expect layout "ai-transfer-notice" height <= layout "root" height - 16
-  expect layout "ai-transfer-notice-close" bottom <= layout "root" bottom
-  tap "ai-transfer-notice-close"
+  expect tree missing "ai-transfer-notice-close"
+  back
   clock settle
   expect tree missing "ai-transfer-notice"
   expect tree has "account-name"
@@ -2589,24 +2589,6 @@ test "memory sheets keep their buttons in view at the largest text size"
   expect layout "memory-off-cancel" right <= layout "root" right
   expect layout "memory-off-confirm-label" width <= layout "memory-off-confirm" width
   expect layout "memory-off-cancel-label" width <= layout "memory-off-cancel" width
-
-test "the AI transfer notice keeps its close button in view at the largest text size"
-  size 320x568
-  prefer root-font-size "53"
-  locale "ko-KR"
-  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
-  tap "tab-my"
-  clock data
-  tap "my-account"
-  clock settle
-  clock data
-  tap "account-ai-transfer-learn"
-  clock settle
-  expect tree has "ai-transfer-notice"
-  expect layout "ai-transfer-notice" height <= layout "root" height - 16
-  expect layout "ai-transfer-notice-close" bottom <= layout "root" bottom
-  expect layout "ai-transfer-notice-close" left >= layout "root" left
-  expect layout "ai-transfer-notice-close" right <= layout "root" right
 
 test "the AI transfer agreement keeps its buttons in view at the largest text size"
   size 320x568
@@ -3637,7 +3619,7 @@ test "My has a Code section that opens the API key modal"
   clock data
   expect state nav.tab == "my"
   expect tree has "title-code-keys"
-  tap "code-keys-close"
+  back
   clock settle
   expect state nav.tab == "my"
   expect tree missing "title-code-keys"
@@ -3657,7 +3639,7 @@ test "the plug-in modal opened from My closes back to My"
   clock data
   expect state nav.tab == "my"
   expect text "code-plugins-title" == "플러그인 연결"
-  tap "code-plugins-close"
+  back
   clock settle
   expect state nav.tab == "my"
   expect tree missing "code-plugins-title"

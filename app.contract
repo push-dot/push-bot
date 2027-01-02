@@ -865,7 +865,7 @@ component PushBot
                           button buttonStyle="glass" press=openCode(path("codePlugins")) aria-label=t("code.connect") font-size="min(0.9375rem, 15px)" font-weight=700 testId="connect-code"
                             text t("code.connect")
                       else if e.name == "codePlugins"
-                        PageHeader(nested=nestedIn(t.stack, e.id, onWeb), plain=false, leadId="code-plugins-close", back=back, closeAll=closeModal(false), title=t("code.plugins.title"), titleId="code-plugins-title")
+                        PageHeader(nested=nestedIn(t.stack, e.id, onWeb), plain=(presentedIn(t.stack, e.id, onWeb) != "modal"), leadId="code-plugins-close", back=back, closeAll=closeModal(false), title=t("code.plugins.title"), titleId="code-plugins-title")
                       else if e.name == "codeModel"
                         AppHeader(lead="close", leadId="code-model-close", press=back, title=t("code.model.title"), titleId="code-model-title", large=false)
                       else if e.name == "codePublish"

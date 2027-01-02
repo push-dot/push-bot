@@ -1,0 +1,217 @@
+fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion" method GET with 404 {"error": {"code": "NOT_FOUND", "message": ""}}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive" method GET with 404 {"error": {"code": "NOT_FOUND", "message": ""}}
+answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "PRO", "usage": "크레딧 42% 사용", "toneKey": "friendly", "accessKey": "AUTO", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": "2개"}
+answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [], "marketing": false, "conversationMemory": false, "memoryCoversSaved": false, "memoryConsentVersion": "", "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": []}
+answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": [], "skillsText": "", "careers": [], "careerDrafts": []}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"limits": [], "blocked": null, "purchasedMicroCredits": 0}}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null, "consentRequired": true, "consentVersion": "1.0"}}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+answer source mePhone with {"phone": "010-1234-5678"}
+answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
+answer source codeSessions with {"loaded": true, "error": "", "items": []}
+answer source codeFlag with {"known": true, "enabled": true}
+answer source codeKeys with {"shown": true, "available": true, "credits": "", "blocked": "", "rows": []}
+answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "planRequired": false, "items": []}
+
+locale "ko-KR"
+
+test "app connections from my is a page that the platform back leaves"
+  locale "ko-KR"
+  tap "tab-my"
+  clock data
+  tap "my-connections"
+  clock settle
+  clock data
+  clock settle
+  expect tree has "title-my-connections"
+  expect tree missing "connections-close"
+  back
+  clock settle
+  expect tree missing "title-my-connections"
+  expect tree has "my-connections"
+
+test "API keys from my is a page"
+  locale "ko-KR"
+  tap "tab-my"
+  clock data
+  tap "my-code-keys"
+  clock settle
+  clock data
+  clock settle
+  expect tree has "title-code-keys"
+  expect tree missing "code-keys-close"
+  back
+  clock settle
+  expect tree missing "title-code-keys"
+  expect tree has "my-code-keys"
+
+test "plugins from my and the API keys from there are pages"
+  locale "ko-KR"
+  tap "tab-my"
+  clock data
+  tap "my-code-plugins"
+  clock settle
+  clock data
+  clock settle
+  expect tree has "code-plugins-title"
+  expect tree missing "code-plugins-close"
+  tap "code-api-key-connect"
+  clock settle
+  clock data
+  clock settle
+  expect tree has "title-code-keys"
+  expect tree missing "code-keys-close"
+  back
+  clock settle
+  expect tree missing "title-code-keys"
+  expect tree has "code-plugins-title"
+  back
+  clock settle
+  expect tree missing "code-plugins-title"
+  expect tree has "my-code-plugins"
+
+test "the AI transfer notice from my account is a page"
+  locale "ko-KR"
+  tap "tab-my"
+  clock data
+  tap "my-account"
+  clock settle
+  clock data
+  clock settle
+  tap "account-ai-transfer-learn"
+  clock settle
+  clock data
+  clock settle
+  expect tree has "ai-transfer-notice"
+  expect tree missing "ai-transfer-notice-close"
+  back
+  clock settle
+  expect tree missing "ai-transfer-notice"
+  expect tree has "account-ai-transfer-learn"
+
+test "the licenses from my is a page"
+  locale "ko-KR"
+  tap "tab-my"
+  clock data
+  tap "my-licenses"
+  clock settle
+  clock data
+  clock settle
+  expect tree has "title-my-legal"
+  expect tree missing "licenses-close"
+  back
+  clock settle
+  expect tree missing "title-my-legal"
+  expect tree has "my-licenses"
+
+test "app connections from the drawer over the chat tab stays a modal"
+  locale "ko-KR"
+  answer source exactPage with {"platform": "ios", "visibilityState": "visible"}
+  tap "home-drawer-open"
+  clock settle
+  clock data
+  clock settle
+  tap "home-drawer-connections"
+  clock settle
+  clock data
+  clock settle
+  expect state nav.tab == "bots"
+  expect tree has "connections-close"
+  tap "connections-close"
+  clock settle
+  clock data
+  clock settle
+  expect tree missing "title-my-connections"
+
+test "plugins and API keys from Code stay modals"
+  locale "ko-KR"
+  tap "tab-code"
+  clock data
+  tap "connect-code"
+  clock settle
+  clock data
+  clock settle
+  expect tree has "code-plugins-close"
+  tap "code-api-key-connect"
+  clock settle
+  clock data
+  clock settle
+  expect tree has "code-keys-close"
+  tap "code-keys-close"
+  clock settle
+  clock data
+  clock settle
+  expect tree missing "code-plugins-title"
+  expect tree has "connect-code"
+
+test "a consent given from app connections on my goes on with the connection under it"
+  locale "ko-KR"
+  tap "tab-my"
+  clock data
+  tap "my-connections"
+  clock settle
+  clock data
+  clock settle
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/connections/calendar" method PUT with 200 {"data": {"service": "calendar", "version": "1.0", "language": "ko", "agreedAt": "2026-12-23T00:00:00Z"}}
+  answer source meGoogleReconnect with {"ok": true, "error": "", "syncFailed": false, "syncReauth": false}
+  tap "connection-google-connect"
+  clock settle
+  clock data
+  clock settle
+  expect tree has "consent-title"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null, "consentRequired": false, "consentVersion": "1.0"}}
+  tap "consent-agree"
+  clock settle
+  clock data
+  clock settle
+  expect sent connectionConsent times == 1
+  expect sent meGoogleReconnect times == 1
+  expect tree missing "consent-title"
+  expect tree has "title-my-connections"
+  expect tree missing "connections-close"
+  back
+  clock settle
+  expect tree missing "title-my-connections"
+  expect tree has "my-connections"
+
+test "a consent given from app connections over the chat tab comes back to the same page"
+  locale "ko-KR"
+  answer source exactPage with {"platform": "ios", "visibilityState": "visible"}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/connections/calendar" method PUT with 200 {"data": {"service": "calendar", "version": "1.0", "language": "ko", "agreedAt": "2026-12-23T00:00:00Z"}}
+  answer source meGoogleReconnect with {"ok": true, "error": "", "syncFailed": false, "syncReauth": false}
+  tap "home-drawer-open"
+  clock settle
+  clock data
+  clock settle
+  tap "home-drawer-connections"
+  clock settle
+  clock data
+  clock settle
+  tap "connection-google-connect"
+  clock settle
+  clock data
+  clock settle
+  expect tree has "consent-title"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null, "consentRequired": false, "consentVersion": "1.0"}}
+  tap "consent-agree"
+  clock settle
+  clock data
+  clock settle
+  expect sent connectionConsent times == 1
+  expect sent meGoogleReconnect times == 1
+  expect state nav.tab == "bots"
+  expect tree has "connections-close"
+  tap "connections-close"
+  clock settle
+  clock data
+  clock settle
+  expect tree missing "title-my-connections"
+
+test "the address of app connections opens"
+  locale "ko-KR"
+  at "/my/connections"
+  clock data
+  clock settle
+  expect tree has "title-my-connections"

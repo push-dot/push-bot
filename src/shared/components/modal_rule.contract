@@ -1,16 +1,21 @@
 fn pageModals(): string[] = ["newBot", "newBotConsent", "quickAll", "chatReview", "chatFile", "chatPick", "chatChange", "secureInput", "codePlugins", "codePublish", "linkAdd", "docRename", "evidenceEdit", "codeKeys", "connections", "consentText", "material", "importMenu", "aiTransferNotice"]
 fn normalModals(): string[] = ["botColor", "botAllowed", "chatConsent", "chatNotify", "quickStart", "codeModel", "codeAttach", "docToProfile", "botPick", "botCreate", "docRestore", "inviteLink", "connectionConsent", "codeKey", "crashReportBots", "crashReportCode", "crashReportMaterials", "crashReportMy", "codeConsent", "aiTransferAgree"]
 fn plainScreens(): string[] = ["bots", "agenda", "botProfile", "companies", "chat", "chatMaterials", "code", "session", "materials", "docView", "docVersions", "docVersionDiff", "my", "applications", "applicationDetail", "applicationSent", "profileSection", "plan", "usage", "memory", "account", "notifications", "theme", "vault", "notionPages", "driveFiles", "deleteAccount", "terms", "termsUpdate", "invite", "unavailable", "notificationOpen", "notfound"]
+fn linkPages(): string[] = ["connections", "codeKeys", "codePlugins", "aiTransferNotice"]
 fn modalKind(route: string, part: string, web: bool): string = (route == "quickStart" and ["link", "exp", "post"].includes(part)) or (route == "terms" and part == "openSourceLicenses") ? "page" : route == "connections" and web ? "" : pageModals().includes(route) ? "page" : normalModals().includes(route) ? "normal" : ""
 fn kindOf(e: Entry, web: bool): string = modalKind(e.name, e.name == "quickStart" ? e.params.qs : e.params.section, web)
+fn isLink(e: Entry): bool = linkPages().includes(e.name) or (e.name == "terms" and e.params.section == "openSourceLicenses")
+fn fromMy(stack: Entry[], at: number, web: bool): bool = at > 0 and (match stack.at(0) { case some(e) => e.name == "my", case none => false }) and stack.slice(0, at).filter(e => kindOf(e, web) != "" and not isLink(e)).length == 0
+fn kindAt(stack: Entry[], at: number, web: bool): string = match stack.at(at) { case some(e) => (isLink(e) and fromMy(stack, at, web) ? "" : kindOf(e, web)), case none => "" }
+fn kindsOf(stack: Entry[], web: bool): string[] = stack.map((e, i) => kindAt(stack, i, web))
 fn lastKind(kinds: string[]): string = match kinds.filter(k => k != "").at(-1) { case some(k) => k, case none => "" }
 fn shownAfter(own: string, below: string, beneath: string): string = own == "normal" ? "modal" : below == "" ? (own == "page" ? "modal" : "push") : below == "normal" and beneath == "normal" ? "modal" : "push"
 fn shownAs(kinds: string[]): string = shownAfter(match kinds.at(-1) { case some(k) => k, case none => "" }, lastKind(kinds.slice(0, kinds.length - 1)), match kinds.at(-2) { case some(k) => k, case none => "" })
-fn kindsTo(stack: Entry[], id: number, web: bool): string[] = stack.slice(0, stack.map(e => e.id).indexOf(id) + 1).map(e => kindOf(e, web))
+fn kindsTo(stack: Entry[], id: number, web: bool): string[] = kindsOf(stack, web).slice(0, stack.map(e => e.id).indexOf(id) + 1)
 fn presentedIn(stack: Entry[], id: number, web: bool): string = shownAs(kindsTo(stack, id, web))
 fn shownList(kinds: string[]): string[] = kinds.map((k, i) => shownAs(kinds.slice(0, i + 1)))
 fn nestedIn(stack: Entry[], id: number, web: bool): bool = presentedIn(stack, id, web) == "push" and shownList(kindsTo(stack, id, web)).includes("modal")
 fn modalPlaces(shown: string[]): number[] = shown.map((s, i) => s == "modal" ? i : -1).filter(i => i >= 0)
 fn closeAt(urls: string[], place: number): string = place > 0 ? (match urls.at(place - 1) { case some(u) => u, case none => "" }) : ""
 fn closeTarget(shown: string[], urls: string[], all: bool): string = closeAt(urls, match (all ? first(modalPlaces(shown)) : modalPlaces(shown).at(-1)) { case some(i) => i, case none => -1 })
-fn closeUrl(stack: Entry[], all: bool, web: bool): string = closeTarget(shownList(stack.map(e => kindOf(e, web))), stack.map(e => e.url), all)
+fn closeUrl(stack: Entry[], all: bool, web: bool): string = closeTarget(shownList(kindsOf(stack, web)), stack.map(e => e.url), all)

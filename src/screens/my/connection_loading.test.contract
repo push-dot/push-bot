@@ -173,7 +173,7 @@ test "App connect opened again shows the last rows at once"
   expect tree has "connection-github-row"
   expect tree has "connection-notion-row"
   expect tree has "connection-drive-row"
-  tap "connections-close"
+  back
   clock settle
   hold fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET
   hold fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET

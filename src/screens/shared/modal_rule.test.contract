@@ -52,7 +52,7 @@ test "the import sheet stays under the new Bot sheet it opens"
   expect tree has "bot-pick-sheet"
   expect tree has "import-sheet"
 
-test "the close of the terms inside the AI transfer notice closes the whole modal"
+test "the terms inside the AI transfer notice from account are pages the platform back leaves"
   locale "ko-KR"
   answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [{"key": "notifyAiDone", "label": "Bot 작업 완료", "sub": "앱을 닫아도 끝나면 알려드려요", "on": true}, {"key": "notifyOffer", "label": "제안 받음", "sub": "", "on": false}], "marketing": false, "conversationMemory": false, "memoryCoversSaved": false, "memoryConsentVersion": "", "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [{"key": "ko", "label": "한국어"}, {"key": "en", "label": "English"}], "themeOptions": [{"key": "light", "label": "라이트"}, {"key": "dark", "label": "다크"}, {"key": "system", "label": "시스템"}], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": ["상호 데브씨와이준", "대표자 채영준"]}
   answer source mePhone with {"phone": "010-1234-5678"}
@@ -66,9 +66,12 @@ test "the close of the terms inside the AI transfer notice closes the whole moda
   clock settle
   clock data
   expect tree has "terms-document"
-  tap "legal-close"
+  back
   clock settle
   clock data
   expect tree missing "terms-document"
+  expect tree has "ai-transfer-notice"
+  back
+  clock settle
   expect tree missing "ai-transfer-notice"
   expect tree has "account-ai-transfer"

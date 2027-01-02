@@ -46,7 +46,7 @@ component MyHeader
     else if route == "account"
       AppHeader(lead="", leadId="", press=back, title=t("my.account"), titleId="title-my-account", large=false)
     else if route == "aiTransferNotice"
-      PageHeader(nested=nested, plain=false, leadId="ai-transfer-notice-close", back=back, closeAll=closeAll, title="", titleId="title-ai-transfer-notice")
+      PageHeader(nested=nested, plain=plain, leadId="ai-transfer-notice-close", back=back, closeAll=closeAll, title="", titleId="title-ai-transfer-notice")
     else if route == "notifications"
       AppHeader(lead="", leadId="", press=back, title=t("settings.notifications.title"), titleId="title-my-notifications", large=false)
     else if route == "theme"
@@ -54,14 +54,14 @@ component MyHeader
     else if route == "vault"
       AppHeader(lead="", leadId="", press=back, title=t("my.vault"), titleId="title-my-vault", large=false)
     else if route == "connections"
-      SearchHeader(lead=pageLead(nested, false), leadId="connections-close", press=leave, title=t("my.connections"), titleId="title-my-connections", large=false, route="connections", search=search, setSearch=setSearch, shown=true, placeholder=t("connections.search.placeholder"), label=t("connections.search.label"), testId="connections-search")
+      SearchHeader(lead=pageLead(nested, plain), leadId="connections-close", press=leave, title=t("my.connections"), titleId="title-my-connections", large=false, route="connections", search=search, setSearch=setSearch, shown=true, placeholder=t("connections.search.placeholder"), label=t("connections.search.label"), testId="connections-search")
         if connectionsCount > 0
           button buttonStyle="glass" press=toggleConnectionsOnly aria-pressed=connectionsOnly aria-label=t("connections.count", count=connectionsCount) font-size="min(0.9375rem, 15px)" font-weight=700 testId="connections-count"
             text (connectionsOnly ? t("connections.countOn", count=connectionsCount) : t("connections.count", count=connectionsCount))
         else if web
           text t("connections.count", count=1) padding="0 12px" opacity=0 aria-hidden=true font-size="min(0.9375rem, 15px)" font-weight=700 testId="connections-count-place"
     else if route == "codeKeys"
-      PageHeader(nested=nested, plain=false, leadId="code-keys-close", back=back, closeAll=closeAll, title=t("codeKeys.title"), titleId="title-code-keys")
+      PageHeader(nested=nested, plain=plain, leadId="code-keys-close", back=back, closeAll=closeAll, title=t("codeKeys.title"), titleId="title-code-keys")
     else if route == "notionPages"
       SearchHeader(lead=pageLead(nested, plain), leadId="notion-pages-close", press=leave, title=t("notion.title"), titleId="title-notion-pages", large=false, route="notionPages", search=search, setSearch=setSearch, shown=true, placeholder=t("notion.searchPlaceholder"), label=t("notion.searchPlaceholder"), testId="notion-search")
     else if route == "driveFiles"
@@ -75,6 +75,6 @@ component MyHeader
     else if route == "terms" and ["paidService", "privacyPolicy", "termsOfService", "marketingConsent"].includes(section)
       PageHeader(nested=nested, plain=plain, leadId="legal-close", back=back, closeAll=closeAll, title=(section == "paidService" ? t("my.paidTerms") : section == "privacyPolicy" ? t("my.privacy") : section == "termsOfService" ? t("my.terms") : t("my.marketingTerms")), titleId="title-my-legal")
     else if route == "terms" and section == "openSourceLicenses"
-      PageHeader(nested=nested, plain=false, leadId="licenses-close", back=back, closeAll=closeAll, title=t("my.licenses"), titleId="title-my-legal")
+      PageHeader(nested=nested, plain=plain, leadId="licenses-close", back=back, closeAll=closeAll, title=t("my.licenses"), titleId="title-my-legal")
     else if route == "terms" and (nested or not plain)
       PageHeader(nested=nested, plain=plain, leadId="legal-close", back=back, closeAll=closeAll, title="", titleId="title-my-legal")
