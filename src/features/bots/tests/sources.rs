@@ -250,6 +250,7 @@ fn a_call_held_on_a_refresh_leaves_a_newer_call_on_its_target_its_own_replies() 
             .unwrap();
     }
     assert!(matches!(last, Some(Answer::Later(ref r)) if r.url.ends_with("auth/refresh")), "{last:?}");
+    bot.0.app.library.replies.changed();
     for request in ask(&mut bot, &mut s, held) {
         last = bot
             .parse_fetch_for(held, request.fetch, &mut s, "botProfile", &[], reply(401, json!({})))

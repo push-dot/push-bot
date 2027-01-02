@@ -6,6 +6,7 @@ answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/profile
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/settings" method GET with 200 {"data": {"notifyDeadline": false, "notifyOffer": false, "notifyComment": false, "notifyAiDone": false, "defaultTone": "as_is", "aiAccessMode": "AUTO"}}
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/memories" method GET with 200 {"data": [{"id": "m1", "text": "서울 근무", "createdAt": "2026-12-03T00:00:00Z", "updatedAt": "2026-12-03T00:00:00Z"}]} after 300
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" method GET with 200 {"data": {"plan": "PRO", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
+locale "ko-KR"
 
 test "the 나 tab says it is loading until the profile arrives"
   answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [], "careerDrafts": []}
@@ -31,9 +32,7 @@ test "a failed billing read leaves the plan row out instead of showing FREE to a
 
 test "memories: 모두 지우기 is not there while the list is still loading"
   answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [], "careerDrafts": []}
-  tap "tab-my"
-  clock settle
-  type "root" "/my/memory"
+  at "/my/memory"
   clock +50
   expect tree has "memories-loading"
   expect tree missing "memories-clear"
@@ -41,10 +40,7 @@ test "memories: 모두 지우기 is not there while the list is still loading"
   expect tree has "memories-clear"
 
 test "the profile page says it is loading, and an editor whose read failed retries it"
-  tap "tab-my"
-  clock settle
-  tap "my-profile-home"
-  tap "my-profile"
+  at "/my/profile/view"
   clock +50
   expect tree has "profile-loading"
   clock +300

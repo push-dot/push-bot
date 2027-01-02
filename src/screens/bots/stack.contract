@@ -1,12 +1,13 @@
+use Search, searchText, searchFinding from "../../shared/components/search_header.contract"
 use AgendaScreen, ChatHome, BotProfile, BotCompanies, BotColorSheet, BotAllowedSheet, NewBot, NewBotConsent from "../../features/bots/index.contract"
+use ReadAhead from "./read_ahead.contract"
 
 fn ownsBots(route: string): bool = ["bots", "agenda", "newBot", "newBotConsent", "botProfile", "botColor", "botAllowed", "companies"].includes(route)
-fn isBotsSheet(route: string): bool = ["newBot", "newBotConsent", "botColor", "botAllowed"].includes(route)
-fn fitsSheet(route: string): bool = ["newBotConsent", "botColor", "botAllowed"].includes(route)
-fn botsDetent(route: string): string = fitsSheet(route) ? "fit-content" : ""
 
 component BotsScreens
   props
+    search: Search
+    setSearch: action
     termsAgreed: option<string>
     route: string
     scope: string
@@ -24,13 +25,20 @@ component BotsScreens
     toPlan: action
     organizing: bool
     setOrganizing: action
-    onSearch: action
     overlay: action
     offline: bool
+    noteKeys: action
+  state ahead = false
+  state aheadDone = false
+  action homeFilled
+    ahead = true
+  action aheadRead
+    aheadDone = true
   view
     column flex=1 min-height=0 display="flex" flex-direction="column"
       if route == "bots"
-        ChatHome(active=active, scope=scope, open=open, onSearch=onSearch, overlay=overlay, offline=offline)
+        ChatHome(active=active, scope=scope, open=open, text=searchText(search, route), finding=searchFinding(search, route), overlay=overlay, offline=offline, filled=homeFilled)
+        ReadAhead(on=(ahead and not aheadDone), done=aheadRead, noteKeys=noteKeys)
       else if route == "agenda"
         AgendaScreen(open=open, openApplications=openApplications, recordOutcome=recordOutcome, noteStarted=noteStarted)
       else if route == "botProfile"
@@ -42,6 +50,6 @@ component BotsScreens
       else if route == "companies"
         BotCompanies()
       else if route == "newBot"
-        NewBot(scope=scope, openBot=openBot, upgrade=toPlan, open=open, active=active, organizing=organizing, setOrganizing=setOrganizing)
+        NewBot(scope=scope, openBot=openBot, upgrade=toPlan, open=open, active=active, organizing=organizing, setOrganizing=setOrganizing, search=search, setSearch=setSearch)
       else if route == "newBotConsent"
         NewBotConsent(termsAgreed=termsAgreed, postingId=postingId, color=color, back=back, openBot=openBotClosingSheet, open=open)

@@ -1,6 +1,6 @@
 use keepWords from "../../../shared/components/text.contract"
 use b1, c2 from "../../../theme/tokens.contract"
-use SheetBody from "../../../shared/components/sheet_body.contract"
+use NormalModal from "../../../shared/components/modal.contract"
 
 component CodeAttachPicker
   props
@@ -18,7 +18,7 @@ component CodeAttachPicker
     pick(sessionId, files)
     back()
   view
-    SheetBody(title="", description="", titleId="", testId="attach-sheet", gap=8, page=false, scrollBody=true, scrollTitle=true, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="mono")
+    NormalModal(title=t("code.attach.title"), text="", titleId="code-attach-title", testId="attach-sheet", actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel=t("common.close"), secondary=back, secondaryId="code-attach-close", secondaryDisabled=false)
       column gap=4
         button press=photo testId="code-attach-photo" display="flex" flex-direction="row" align-items="center" justify-content="flex-start" gap=12 min-height=52 padding="0 12px" border-radius=16 background-color="transparent"
           text t("code.attach.photo") class=b1 color="push.t1"

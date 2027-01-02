@@ -1,0 +1,97 @@
+fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
+answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+
+test "the invitation modal has the shared button height and left edge"
+  locale "ko-KR"
+  size 390x844
+  answer source meInvites with {"loaded": true, "admitted": true, "left": 2, "leftText": "남은 초대 2개", "links": [{"code": "ABCD2345", "url": "pushbot://invite/ABCD2345", "used": false}]}
+  tap "tab-my"
+  clock data
+  tap "my-invite-button"
+  clock settle
+  clock data
+  expect layout "invite-sheet-share" height == 48 within 0.5
+  expect layout "invite-sheet-copy" height == 48 within 0.5
+  expect layout "invite-sheet-title" left == layout "invite-sheet-body" left within 0.5
+
+test "the connection consent modal has the shared button height and left edge"
+  locale "ko-KR"
+  size 390x844
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null, "consentRequired": true, "consentVersion": "1.0"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  at "/my/connections"
+  clock data
+  clock settle
+  tap "connection-google-connect"
+  clock settle
+  expect layout "consent-agree" height == 48 within 0.5
+  expect layout "consent-not-now" height == 48 within 0.5
+  expect layout "consent-title" left == layout "consent-details" left within 0.5
+
+test "the bot color modal has the shared button height and left edge"
+  locale "ko-KR"
+  size 390x844
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "토스 Bot"}, "companies": [{"id": "b1", "name": "토스", "push": false, "mascot": "idle", "unreadDot": false, "line": "서류 마감이 내일이에요", "time": "30분 전", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "idle", "readA11y": "토스 Bot"}, {"id": "b2", "name": "당근", "push": false, "mascot": "work", "unreadDot": false, "line": "공고 읽는 중", "time": "30분 전", "a11y": "토스 Bot", "muted": true, "revision": 1, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "work", "readA11y": "토스 Bot"}], "pollMs": 0, "hasLimit": true, "limitTitle": "Bot을 3개까지 만들 수 있어요", "limitBody": "지금 플랜의 Bot 3개를 모두 쓰고 있어요.", "limitRows": [{"plan": "FREE", "value": "3개", "current": true}, {"plan": "PRO", "value": "10개", "current": false}], "companyNames": ["토스", "당근"], "existing": [{"postingId": "p-old", "botId": "b9"}], "companyCount": "2"}
+  answer source botProfile with {"loaded": true, "failed": false, "id": "b1", "name": "토스", "sub": "서버 개발자", "push": false, "hasPosting": true, "postingId": "p1", "appUrl": "push://postings/p1", "webUrl": "https://example.test/postings/p1", "muted": false, "revision": 3, "colorName": "violet", "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "groups": [{"key": "posting", "rows": [{"id": "posting", "label": "공고", "value": "12월 25일 마감"}, {"id": "fit", "label": "적합도", "value": "82"}]}, {"key": "materials", "rows": [{"id": "materials", "label": "자료", "value": "4개"}, {"id": "allowed", "label": "허용한 사이트", "value": "2곳"}]}, {"key": "color", "rows": [{"id": "color", "label": "색", "value": ""}, {"id": "notify", "label": "알림", "value": ""}]}, {"key": "delete", "rows": [{"id": "delete", "label": "Bot 삭제", "value": ""}]}], "sites": [{"id": "s1", "host": "toss.im", "line": "12월 2일 허용 · 회사 소개"}, {"id": "s2", "host": "wanted.co.kr", "line": "12월 3일 허용 · 채용 공고"}], "swatches": [{"name": "teal", "body": "#2BB5A0", "foldDark": "#000000", "foldLight": "#ffffff", "a11y": "색 1"}, {"name": "sky", "body": "#5BC0EB", "foldDark": "#000000", "foldLight": "#ffffff", "a11y": "색 2"}, {"name": "blue", "body": "#3B82F6", "foldDark": "#000000", "foldLight": "#ffffff", "a11y": "색 3"}], "companies": []}
+  at "/bots/b1/profile"
+  clock data
+  clock settle
+  tap "row-color"
+  clock settle
+  expect layout "color-apply" height == 48 within 0.5
+  expect layout "color-title" left == layout "color-swatches" left within 0.5
+
+test "the code model modal has the shared button height and left edge"
+  locale "ko-KR"
+  size 390x844
+  at "/code/new"
+  clock data
+  tap "composer"
+  clock settle
+  tap "composer-model"
+  clock settle
+  expect layout "code-model-close" height == 48 within 0.5
+  expect layout "code-model-title" left == layout "model-option-Sonnet" left within 0.5
+
+test "the memory off modal has the shared button height and left edge"
+  locale "ko-KR"
+  size 390x844
+  answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "PRO", "usage": "크레딧 42% 사용", "toneKey": "friendly", "accessKey": "AUTO", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": "2개"}
+  answer source meBilling with {"loaded": true, "plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "topupText": "", "open": true, "bots": [{"name": "이력서 Bot", "used": "200 크레딧", "percent": "30%"}], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "wonText": "14,000원", "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
+  answer source codeLimits with {"limits": [], "blocked": null, "purchasedCredits": 0, "retryMs": 0, "otherSideFree": false, "ownLimits": []}
+  answer source meUsage with {"hasUsage": true, "buckets": [{"label": "2026.07", "totalText": "1,000 크레딧"}, {"label": "2026.08", "totalText": "500 크레딧"}], "ownModels": [{"model": "gpt-5", "creditsText": "900 크레딧", "inputTokens": "1,000", "outputTokens": "2,000", "showCredits": true}, {"model": "claude-opus-5-5", "creditsText": "600 크레딧", "inputTokens": "300", "outputTokens": "400", "showCredits": true}], "managedModels": [{"model": "Push", "creditsText": "300 크레딧", "inputTokens": "", "outputTokens": "", "showCredits": true}]}
+  answer source meUsageCsv with {"ok": true, "path": "app:/cache/share/usage.csv", "name": "usage.csv", "errorTitle": "", "errorBody": ""}
+  answer source mePlans with {"loaded": true, "header": "Push 업그레이드하기", "plan": "PRO", "open": true, "footer": "upgrade", "noticeTitle": "", "noticeBody": "", "manageUrl": "", "subscriptionTerms": ["PRO와 ULTRA는 1개월 구독이에요."], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "wonText": "14,000원", "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}, "cards": [{"key": "ULTRA", "priceText": "149,000원", "priceUnavailable": false, "wonText": "149,000원", "badge": "추천", "current": false, "buyable": true, "itemId": "push.bot.ultra.monthly", "features": ["PRO의 모든 혜택", "PRO의 4배 월간 크레딧"], "modelNote": "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요", "modelNoteAfter": 1}, {"key": "PRO", "priceText": "44,000원", "priceUnavailable": false, "wonText": "44,000원", "badge": "지금 쓰는 중", "current": true, "buyable": false, "itemId": "push.bot.pro.monthly", "features": ["무료 플랜의 모든 혜택", "무료 플랜의 15배 월간 크레딧", "Push Code 사용"], "modelNote": "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요", "modelNoteAfter": 2}, {"key": "FREE", "priceText": "무료", "priceUnavailable": false, "wonText": "", "badge": "", "current": false, "buyable": false, "itemId": "", "features": ["기본 크레딧"], "modelNote": "", "modelNoteAfter": -1}]}
+  answer source meMemories with {"loaded": true, "items": []}
+  answer source meMemoryTopics with {"loaded": true, "items": []}
+  answer source meRemoveMemoryTopic with {"ok": true, "error": ""}
+  answer source meEditMemory with {"ok": true, "error": "", "updatedAt": "2026-12-03T00:00:00Z", "conflict": false, "serverText": "", "serverUpdatedAt": ""}
+  answer source meRemoveMemory with {"ok": true, "error": ""}
+  answer source meClearMemories with {"ok": true, "error": ""}
+  answer source meClearConversationMemories with {"ok": true, "error": ""}
+  answer source meInvites with {"loaded": true, "admitted": true, "left": 2, "leftText": "남은 초대 2개", "links": []}
+  answer source meCreateInvite with {"ok": true, "error": "", "url": "pushbot://invite/ABCD2345"}
+  answer source meSettings with {"loaded":true,"name":"김푸시","initial":"김","profilePublic":true,"notifications":[{"key":"notifyAiDone","label":"Bot 작업 완료","sub":"앱을 닫아도 끝나면 알려드려요","on":true},{"key":"notifyOffer","label":"제안 받음","sub":"","on":false}],"marketing":false,"conversationMemory":true,"memoryCoversSaved":true,"memoryConsentVersion":"2.0","readFiles":true,"localeKey":"ko","localeLabel":"한국어","localeOptions":[{"key":"ko","label":"한국어"},{"key":"en","label":"English"}],"themeOptions":[{"key":"light","label":"라이트"},{"key":"dark","label":"다크"},{"key":"system","label":"시스템"}],"toneKey":"as_is","toneLabel":"말투 그대로","toneOptions":[{"key":"as_is","label":"그대로"},{"key":"friendly","label":"친근한"}],"supportUrl":"mailto:support@example.com","supportBody":"","business":[]}
+  answer source meSetConversationMemory with {"ok": true, "error": ""}
+  answer source meSetMarketing with {"ok": true, "error": "", "message": "2026년 11월 9일, Push 혜택·이벤트 알림을 받기로 했어요"}
+  answer source meSetProductUpdates with {"ok": true, "error": "", "message": "2026년 12월 21일, 광고성 정보 수신에 동의했어요"}
+  answer source meSetNotify with {"ok": true, "error": ""}
+  answer source meLogout with {"ok": true, "error": ""}
+  answer source mePhone with {"phone": "010-1234-5678"}
+  answer source githubIntegration with {"loaded": true, "enabled": true, "connected": false, "accountLogin": "", "userAuthorized": false, "userLogin": "", "error": ""}
+  answer source meSendCode with {"ok": true, "error": ""}
+  answer source meDeleteAccount with {"ok": true, "error": ""}
+  answer source meDeleteWay with {"phone": true, "provider": "phone"}
+  answer source meSaveCareers with {"ok": true, "error": ""}
+  answer source meSaveProfile with {"ok": true, "error": ""}
+  answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [{"role": "개발자", "company": "푸시", "period": "2020.03 – 현재"}], "careerDrafts": [{"key": "saved-0", "company": "푸시", "role": "개발자", "start": "2020.03", "end": "", "current": true, "description": ""}]}
+  answer source meProfiles with {"items": [{"id": "base", "name": "김푸시", "initial": "김", "role": "백엔드 개발자", "detail": "3년차", "kind": "base"}]}
+  answer source meSetTalk with {"ok": true, "error": ""}
+  answer source vaultList with {"loaded": true, "failed": false, "secrets": [], "sites": []}
+  tap "tab-my"
+  clock data
+  type "my-memory" "false"
+  clock settle
+  expect layout "memory-off-confirm" height == 48 within 0.5
+  expect layout "memory-off-cancel" height == 48 within 0.5
+  expect layout "memory-off-title" left == layout "memory-off-body" left within 0.5

@@ -1,0 +1,139 @@
+use h1, b1, b2, c1, button from "../../../theme/tokens.contract"
+use keepWords from "../../../shared/components/text.contract"
+use NormalModal from "../../../shared/components/modal.contract"
+
+shape PhoneReply
+  ok: bool
+  kind: string
+  message: string
+  retryAfterSec: number
+
+fn countryCodes(): string[] = ["KR", "US", "JP", "CN", "GB", "VN"]
+fn countryName(c: string): string = c == "KR" ? t("auth.country.kr") : c == "US" ? t("auth.country.us") : c == "JP" ? t("auth.country.jp") : c == "CN" ? t("auth.country.cn") : c == "GB" ? t("auth.country.gb") : t("auth.country.vn")
+fn homeCountry(formatLocale: string, language: string): string = match first(countryCodes().filter(c => formatLocale.split("-").includes(c))) { case some(c) => c, case none => language.startsWith("en") ? "US" : "KR" }
+
+component CountryStep
+  props
+    loading: bool
+    failed: bool
+    retry: action
+    closedSeq: number
+    country: string
+    accessPending: bool
+    openNotice: action
+    openCountry: action
+    leave: action
+    sessionChanged: action
+    needPhone: action
+    goAbroad: action
+  state needsLogin = false
+  state following = false
+  state notice = ""
+  state openedAt = -1
+  derive choosing = openedAt == closedSeq
+  mutation located as shape PhoneReply then afterCountry
+  task settleCountry when following and not accessPending and not pending(located)
+    after(1, endCountryFollow)
+  action endCountryFollow
+    following = false
+  task freshCountry key=country
+    change(clearCountryFlags)
+  action clearCountryFlags
+    needsLogin = false
+    notice = ""
+  action chooseCountry
+    openedAt = closedSeq
+    openCountry()
+  action continueCountry
+    if not pending(located) and not following
+      following = true
+      notice = ""
+      needsLogin = false
+      send located = linkCountry(country)
+  action afterCountry
+    match located
+      case some(r)
+        if r.ok
+          sessionChanged()
+        else if r.kind == "needs-login"
+          following = false
+          needsLogin = true
+        else if r.kind == "needs-phone"
+          following = false
+          needsLogin = false
+          needPhone()
+        else if r.kind == "terms"
+          following = false
+          goAbroad(country)
+        else
+          following = false
+          notice = r.message
+      case none
+        following = false
+  view
+    if failed
+      column flex=1 align-items="center" justify-content="center" min-height=200 gap=12 padding="0 24px"
+        text keepWords(t("common.loadFailedRetry")) overflow-wrap="anywhere" class=b1 color="push.t2" text-align="center" role="alert" testId="country-load-failed"
+        button press=retry min-height=44 padding="8px 20px" border-radius=22 background-color="push.fill" display="flex" align-items="center" justify-content="center" testId="country-load-retry"
+          text t("common.retry") class=b2 font-weight=700 color="push.t1"
+    else if loading
+      column flex=1 align-items="center" justify-content="center" min-height=200
+        progress width=24 height=24 color="push.t2" aria-label=t("common.loading") testId="country-loading"
+    else
+      column flex-shrink=0 padding="12px 24px 0"
+        text keepWords(t("auth.country.title")) overflow-wrap="anywhere" role="heading" aria-level=1 class=h1 font-size="1.5rem" letter-spacing=-0.72 line-height="2.0625rem" testId="title-country"
+        text keepWords(t("auth.country.noPhone")) class=b2 color="push.t2" margin-top=8 testId="country-no-phone"
+        button press=openNotice appearance="none" align-self="flex-start" min-height=44 display="flex" align-items="center" text-align="left" testId="phone-privacy"
+          text keepWords(t("auth.phone.privacy")) overflow-wrap="anywhere" class=c1 font-weight=700 color="push.acText" text-decoration="underline"
+        button press=chooseCountry appearance="none" min-height=56 padding="0 16px" border-radius=20 background-color="push.bg2" display="flex" flex-direction="row" align-items="center" justify-content="space-between" gap=4 width="100%" box-sizing="border-box" margin-top=28 aria-label=countryName(country) testId="country-trigger"
+          text countryName(country) class=b1 font-weight=700
+          svg viewBox="0 0 16 16" width=16 height=16 aria-hidden="true"
+            path d="M3 6l5 5 5-5" fill="none" stroke="push.t3" stroke-width=2 stroke-linecap="round" stroke-linejoin="round"
+        if needsLogin
+          text keepWords(t("auth.country.needsLogin")) overflow-wrap="anywhere" class=c1 color="push.t2" role="alert" margin-top=12 testId="country-needs-login"
+        if notice != ""
+          text keepWords(notice) overflow-wrap="anywhere" class=c1 color="push.red" role="alert" margin-top=12 testId="phone-error"
+      if not choosing
+        row flex-shrink=0 margin-top="auto" padding="14px 16px 6px"
+          if needsLogin
+            button press=leave appearance="none" display="flex" flex=1 align-items="center" justify-content="center" min-height=56 border-radius=28 background-color="push.ac" testId="country-back"
+              text keepWords(t("auth.country.back")) overflow-wrap="break-word" class=button color="push.onFill"
+          else
+            button press=continueCountry disabled=(pending(located) or following) appearance="none" display="flex" flex=1 align-items="center" justify-content="center" min-height=56 border-radius=28 background-color="push.ac" opacity=(pending(located) or following ? 0.45 : 1) testId="country-continue"
+              row align-items="center" justify-content="center" gap=8
+                if pending(located) or following
+                  progress width=20 height=20 color="push.onFill" aria-label=t("common.sending") testId="country-continue-progress"
+                text keepWords((pending(located) or following ? t("common.sending") : t("auth.country.continue"))) overflow-wrap="break-word" class=button color="push.onFill"
+
+component CountryPicker
+  props
+    on: bool
+    country: string
+    pick: action
+    closed: action
+  action openCountry
+    showModal("country-picker")
+  view
+    if on
+      dialog id="country-picker" navigationGrabber="visible" aria-label=t("auth.country.title") close=closed testId="country-sheet" width="100%" box-sizing="border-box" max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"
+        NormalModal(title=t("auth.country.title"), text="", titleId="country-title", testId="country-sheet-body", actionLabel="", action=openCountry, actionId="", actionDisabled=false, secondaryLabel="", secondary=openCountry, secondaryId="", secondaryDisabled=false)
+          column
+            for c in countryCodes() key=c
+              button press=pick(c) commandfor="country-picker" command="close" testId=`country-${c}` role="radio" aria-checked=(c == country) appearance="none" display="flex" flex-direction="row" align-items="center" gap=8 min-height=52 padding="0 4px" text-align="left"
+                text countryName(c) class=b1 flex=1
+                if c == country
+                  image "symbol:checkmark" color="push.t1" font-size="1rem" aria-hidden=true testId=`country-mark-${c}`
+
+component DialCode
+  props
+    open: bool
+    press: action
+  view
+    if open
+      button press=press appearance="none" min-height=56 padding="0 16px" border-radius=20 background-color="push.bg2" display="flex" flex-direction="row" align-items="center" gap=4 aria-label=`${t("auth.phone.countryCode")} +82` testId="country-trigger"
+        text "+82" class=b1 font-weight=700 testId="country-code"
+        svg viewBox="0 0 16 16" width=16 height=16 aria-hidden="true"
+          path d="M3 6l5 5 5-5" fill="none" stroke="push.t3" stroke-width=2 stroke-linecap="round" stroke-linejoin="round"
+    else
+      row min-height=56 padding="0 16px" border-radius=20 background-color="push.bg2" display="flex" flex-direction="row" align-items="center" gap=4 testId="country-code"
+        text "+82" class=b1 font-weight=700

@@ -228,6 +228,31 @@ fn a_document_without_copies_keeps_one_row_and_a_copy_without_a_posting_title_ha
 }
 
 #[test]
+fn an_english_file_row_has_no_hangul() {
+    let material = Material::File {
+        id: "f-en".into(),
+        title: "Resume.pdf".into(),
+        mime_type: "application/pdf".into(),
+        size: 312_000.0,
+        page_count: Some(2.0),
+        origin: Origin::Ai,
+        created_by: Some(BotRef {
+            id: "b1".into(),
+            kind: BotKind::Company,
+            display_name: "Moapay".into(),
+            color: Some(BotColor::Teal),
+        }),
+        updated_at: iso(11, 2),
+        original_removed_reason: None,
+    };
+    let view = materials_view("en", &page(vec![vec![material]]), ALL, "", &now());
+    let row = &view.rows[1];
+    assert_eq!(row.sub, "11/2 · Made by Moapay Bot");
+    assert!(row.title.chars().all(|c| !('가'..='힣').contains(&c)));
+    assert!(row.sub.chars().all(|c| !('가'..='힣').contains(&c)));
+}
+
+#[test]
 fn a_row_carries_its_delete_question_and_confirmation() {
     let view = materials_view("ko", &page(vec![vec![file()]]), ALL, "", &now());
     assert_eq!(
@@ -242,6 +267,32 @@ fn a_posting_without_a_deadline_is_always_open_a_far_deadline_has_no_countdown()
     assert_eq!(sub(&open, 1), "공고 · 상시 채용 · 북마크 10월 30일");
     let far = materials_view("ko", &page(vec![vec![], vec![posting(Some("2026-12-20"))]]), ALL, "", &now());
     assert_eq!(sub(&far, 1), "공고 · 마감 12월 20일 · 북마크 10월 30일");
+}
+
+#[test]
+fn an_english_deadline_counts_one_day_and_today() {
+    let sub_of = |day: &str| {
+        let view = materials_view("en", &page(vec![vec![], vec![posting(Some(day))]]), ALL, "", &now());
+        sub(&view, 1).to_string()
+    };
+    assert_eq!(sub_of("2026-11-12"), "Posting · Due 11/12 (3 days left) · Bookmarked 10/30");
+    assert_eq!(sub_of("2026-11-10"), "Posting · Due 11/10 (1 day left) · Bookmarked 10/30");
+    assert_eq!(sub_of("2026-11-09"), "Posting · Due 11/9 (today) · Bookmarked 10/30");
+    let fact_of = |language: &str, day: &str| {
+        let view = detail_view(language, Some(&detail(posting(Some(day)))), MaterialKind::Posting, "p1", &now(), "", "");
+        view.facts[0].value.clone()
+    };
+    assert_eq!(fact_of("en", "2026-11-12"), "11/12 (3 days left)");
+    assert_eq!(fact_of("en", "2026-11-10"), "11/10 (1 day left)");
+    assert_eq!(fact_of("en", "2026-11-09"), "11/9 (today)");
+}
+
+#[test]
+fn a_korean_deadline_today_still_reads_d_0() {
+    let view = materials_view("ko", &page(vec![vec![], vec![posting(Some("2026-11-09"))]]), ALL, "", &now());
+    assert_eq!(sub(&view, 1), "공고 · 마감 11월 9일(D-0) · 북마크 10월 30일");
+    let detail = detail_view("ko", Some(&detail(posting(Some("2026-11-09")))), MaterialKind::Posting, "p1", &now(), "", "");
+    assert_eq!(detail.facts[0].value, "11월 9일 (D-0)");
 }
 
 #[test]

@@ -3,7 +3,7 @@ use serde_json::{json, Value};
 use crate::app::steps::Fetch;
 use crate::features::bots::constants::{AGENDA_PAGE_SIZE, POSTING_SEARCH_LIMIT};
 use crate::shared::infra::http::Method;
-use crate::shared::utils::constants::AI_TRANSFER_VERSION;
+
 use crate::shared::utils::text::encode_uri_component;
 
 fn bot_path(id: &str) -> String {
@@ -64,10 +64,10 @@ pub fn get_notice() -> Fetch {
     Fetch::new(Method::Get, "me/notice")
 }
 
-pub fn put_consents(ai_transfer: bool) -> Fetch {
+pub fn put_consents(ai_transfer: bool, version: &str) -> Fetch {
     let mut body = json!({ "aiTransfer": ai_transfer });
     if ai_transfer {
-        body["aiTransferVersion"] = json!(AI_TRANSFER_VERSION);
+        body["aiTransferVersion"] = json!(version);
     }
     Fetch::new(Method::Put, "me/consents").body(body)
 }

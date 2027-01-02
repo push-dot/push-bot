@@ -5,8 +5,10 @@ use crate::app::runtime::Start;
 use crate::app::seq::Then;
 use crate::app::steps::Steps;
 use crate::app::App;
-use crate::features::auth::{apple_authorization_code, apple_request, status_of, AccountDeleted, AppleCode, BotAccessStatus, SignOut};
-use crate::features::my::api::{delete_me, get_bot_access, get_contact, get_invites, get_me, get_phone, post_invite, post_phone_send, post_phone_verify};
+use crate::features::auth::{apple_authorization_code, apple_request, status_of, AccountDeleted, AppleCode, BotAccessStatus, Provider, SignOut};
+use crate::features::my::api::{
+    delete_me, get_auth_me, get_bot_access, get_contact, get_invites, get_me, get_phone, post_invite, post_phone_send, post_phone_verify,
+};
 use crate::features::my::{invites_left_text_in, phone_text, reply_for_in, to_e164, INVITE_LIMIT};
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::contract::read::{list, text as json_text};
@@ -262,6 +264,28 @@ pub(super) fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Val
             forget: AccountDeleted::default(),
             apple: false,
         })),
+        "meDeleteWay" => flow(Steps::new(vec![get_phone(), get_auth_me()], |_, _, _, got| {
+            let contact = match got.first() {
+                Some(Ok(value)) => value.clone(),
+                Some(Err(failure)) => return Err(failure.clone()),
+                None => return Err(crate::shared::api::errors::malformed_failure(0)),
+            };
+            let me = match got.get(1) {
+                Some(Ok(value)) => value.clone(),
+                Some(Err(failure)) => return Err(failure.clone()),
+                None => return Err(crate::shared::api::errors::malformed_failure(0)),
+            };
+            let phone = contact.as_ref().map(|row| json_text(row, "phone")).unwrap_or_default();
+            Ok(shapes::MyDeleteWay {
+                phone: !to_e164(&phone).is_empty(),
+                provider: me.as_ref().map(|row| json_text(row, "provider")).unwrap_or_default(),
+            }
+            .to_value())
+        })),
+        "meDeleteAccountWith" => match Provider::from_name(&text(args, 0)) {
+            Some(provider @ (Provider::Apple | Provider::Google)) => flow(SignInLog::new(super::delete_with::DeleteWith::new(provider))),
+            _ => Some(Err(super::data_failed("unknown delete provider"))),
+        },
         "mePhone" => flow(Steps::new(vec![get_phone()], |_, _, _, got| {
             let raw = match got.first() {
                 Some(Ok(Some(contact))) => json_text(contact, "phone"),

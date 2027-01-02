@@ -6,7 +6,6 @@ use Button from "../../../shared/components/button.contract"
 use EmptyArea from "../../../shared/components/empty_area.contract"
 use Toast from "../../../shared/components/toast.contract"
 use Highlight from "../../../shared/components/highlight.contract"
-use SearchDock from "../../../shared/components/search_dock.contract"
 use UpdatedLine from "../../../shared/components/updated_line.contract"
 use AgendaData, BotRowView, BotsData, BotsHomeKept, NoticeData, Reply from "./shapes.contract"
 
@@ -126,10 +125,12 @@ component HomeLoading
 
 component ChatHome
   props
+    filled: action
     active: bool
     scope: string
     open: action
-    onSearch: action
+    text: string
+    finding: bool
     overlay: action
     offline: bool
   inject
@@ -139,9 +140,7 @@ component ChatHome
   state menuOpen = false
   state deleteOpen = false
   derive covered = menuOpen or deleteOpen
-  state text = ""
   state q = ""
-  state searchOpen = false
   state scrolled = false
   state aimed = ""
   state toast = ""
@@ -199,6 +198,12 @@ component ChatHome
   derive waiting = not shown and not oneFailed and not bothAnswered
   task showHome when data.loaded and not waiting and not shown
     after(1, reveal)
+  state told = false
+  task tellFilled when active and not told and data.loaded and (current(agendaData) or failed(agendaData)) and (current(notice) or failed(notice))
+    after(1500, tell)
+  action tell
+    told = true
+    filled()
   task stopWaiting when data.loaded and waiting
     after(500, reveal)
   derive front = active and page.visibilityState != "hidden"
@@ -217,15 +222,23 @@ component ChatHome
   derive searchFailed = querying and (failed(found) or found.failed) and not found.loaded
   derive searchPending = querying and not failed(found) and not found.failed and (pending(found) or not found.loaded)
   derive centred = hint or noResults or searchFailed or searchPending
-  task showRefresh when active and data.loaded key=active
-    after(1, reload)
+  state wasAway = false
+  task noteAway when not active key=active
+    after(1, markAway)
+  task showRefresh when active and wasAway and data.loaded key=active
+    after(1, readOnReturn)
   task askAgain when front key=page.visibilityState
     after(1, comeBack)
   task poll when active and data.pollMs > 0
     every(3000, reload)
   task debounce key=text
-    after(300, commit)
+    after(text == "" ? 1 : 300, commit)
   action reload
+    refresh data
+  action markAway
+    wasAway = true
+  action readOnReturn
+    wasAway = false
     refresh data
   action retry
     refresh data
@@ -282,19 +295,6 @@ component ChatHome
     toastSeq = toastSeq + 1
   action commit
     q = text.trim()
-  action type(v: string)
-    text = v
-  action openSearch
-    searchOpen = true
-    onSearch(true)
-  action closeSearch
-    searchOpen = false
-    text = ""
-    q = ""
-    onSearch(false)
-  action clearSearch
-    text = ""
-    q = ""
   action retrySearch
     refresh found
   action aim(id: string)
@@ -320,7 +320,7 @@ component ChatHome
     send removed = deleteBot(aimed)
   view
     column position="relative" flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" testId="bots-list"
-      if searchOpen
+      if finding
         column flex=1 min-height=0 display="flex" flex-direction="column" padding-top="calc(var(--exact-safe-area-inset-top) + 12px)"
           if centred
             EmptyArea(areaId="bot-search-area", testId="bot-search")
@@ -337,7 +337,7 @@ component ChatHome
                 else
                   text keepWords(t("bot.home.noResults")) overflow-wrap="anywhere" color="push.t3" font-size=15 line-height="22px" text-align="center" testId="bot-search-message"
           else
-            scroll flex=1 min-height=0 padding-bottom=150 -exact-scroll-edge-effect-style="top right bottom left soft" testId="bot-search-scroll"
+            scroll flex=1 min-height=0 padding-bottom=150 keyboardDismissMode="on-drag" -exact-scroll-edge-effect-style="top right bottom left soft" testId="bot-search-scroll"
               column display="flex" flex-direction="column"
                 if found.botTitle != ""
                   text found.botTitle font-size=13 line-height="18px" font-weight=700 color="push.t3" padding="6px 20px 4px" testId="search-bot-title"
@@ -359,9 +359,9 @@ component ChatHome
           column display="flex" flex-direction="column" padding-top="calc(var(--exact-safe-area-inset-top) + 4px)" padding-bottom=150
             if agendaVisible
               button press=openAgenda appearance="none" color="push.t1" width="100%" display="flex" flex-direction="row" align-items="center" justify-content="space-between" gap=8 padding="12px 20px" min-height=52 box-sizing="border-box" text-align="left" -exact-press-scale=0.97 testId="agenda-row"
-                text t("agenda.title") font-size=16 line-height="22px" font-weight=700
+                text t("agenda.title") font-size="1rem" line-height="1.375rem" font-weight=700
                 row align-items="center" gap=8
-                  text `${agendaNeeds}` font-size=14 line-height="20px" font-weight=700 color="push.acText" testId="agenda-row-count"
+                  text `${agendaNeeds}` font-size="0.875rem" line-height="1.25rem" font-weight=700 color="push.acText" testId="agenda-row-count"
                   image "symbol:sf/chevron.right" font-size=13 color="push.t3" aria-hidden=true
             if noticeVisible
               row align-items="center" gap=10 margin="8px 16px 0" padding="12px 14px" border-radius=16 background-color="push.bg2" testId="bot-notice"
@@ -380,11 +380,10 @@ component ChatHome
             for r, i in home.companies key=r.id
               column width="100%" box-sizing="border-box" padding="0 20px"
                 HomeRow(row=r, line=r.line, query="", menu=true, xl=xl, aim=aim, open=openChat, testId=`bot-row-${r.id}`)
-      if saved and data.failed and not searchOpen and kept.savedLine != ""
+      if saved and data.failed and not finding and kept.savedLine != ""
         UpdatedLine(line=kept.savedLine, testId="bots-updated", lift=68)
       if toast != ""
         Toast(message=toast, dismiss=hideToast, seq=toastSeq)
-      SearchDock(value=text, input=type, focus=openSearch, lostFocus=closeSearch, open=searchOpen, placeholder=t("bot.home.searchPlaceholder"), label=t("bot.home.searchLabel"), testId="home-search", clear=clearSearch, cancel=closeSearch)
       column id="bot-menu" popover="auto" toggle=menuToggled role="menu" width=300 gap=4 padding=8 background-color="push.bg" border-radius=28 testId="bot-menu"
         button contextPreview=true press=openChat(aimed) popovertarget="bot-menu" popovertargetaction="hide" aria-label=rowName display="flex" flex-direction="column" align-items="stretch" text-align="left" width="100%" box-sizing="border-box" padding=20 gap=16 background-color="push.bg" border-radius=28 testId="bot-preview"
           row align-items="center" gap=12 width="100%"

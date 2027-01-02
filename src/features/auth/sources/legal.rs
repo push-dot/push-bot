@@ -19,11 +19,18 @@ fn text(value: &Value, key: &str) -> Option<String> {
     value.get(key).and_then(Value::as_str).filter(|text| !text.is_empty()).map(str::to_string)
 }
 
-fn web_url(value: &Value, key: &str) -> Option<String> {
-    let url = text(value, key)?;
+fn accepted(authority: &str, draft: &str) -> bool {
+    authority == "push.devcyjoon.tech" || (!draft.is_empty() && authority == draft)
+}
+
+fn https_url(url: &str, draft: &str) -> Option<String> {
     let rest = url.strip_prefix("https://")?;
     let authority = rest.split(['/', '?', '#']).next()?;
-    (authority == "push.devcyjoon.tech").then_some(url)
+    accepted(authority, draft).then(|| url.to_string())
+}
+
+fn web_url(value: &Value, key: &str) -> Option<String> {
+    https_url(&text(value, key)?, env!("PUSH_BOT_LEGAL_DRAFT_HOST"))
 }
 
 fn document(value: &Value) -> Option<shapes::LegalDocument> {
@@ -63,13 +70,14 @@ fn date_text(language: &str, date: &str) -> Option<String> {
 
 fn parse(value: &Value, language: &str) -> Option<shapes::LegalDocuments> {
     let documents = value.get("documents")?;
+    let version = text(value, "version")?;
     let effective_on = text(value, "effectiveOn")?;
     let previous = match value.get("previous") {
         None | Some(Value::Null) => None,
         Some(value) => Some(previous(value)?),
     };
     Some(shapes::LegalDocuments {
-        version: text(value, "version")?,
+        version: version.clone(),
         effective_on: effective_on.clone(),
         date_text: date_text(language, &effective_on)?,
         documents: shapes::LegalDocumentSet {
@@ -80,6 +88,7 @@ fn parse(value: &Value, language: &str) -> Option<shapes::LegalDocuments> {
             paid_terms: document(documents.get("paidTerms")?)?,
         },
         previous,
+        countries: !newer("1.5", &version),
     })
 }
 
@@ -219,6 +228,21 @@ mod tests {
     }
 
     #[test]
+    fn a_draft_host_matches_exactly_and_an_http_address_is_refused() {
+        let draft = "draft.example.com";
+        assert!(accepted(draft, draft));
+        assert!(accepted("push.devcyjoon.tech", ""));
+        assert!(!accepted("draft.example.com.evil.test", draft));
+        assert!(!accepted("xdraft.example.com", draft));
+        assert!(!accepted("draft.example.com:8443", draft));
+        assert!(https_url("http://draft.example.com/terms", draft).is_none());
+        assert_eq!(
+            https_url("https://draft.example.com/terms/1.3", draft).as_deref(),
+            Some("https://draft.example.com/terms/1.3")
+        );
+    }
+
+    #[test]
     fn a_fresh_legal_answer_is_reused_and_an_old_one_is_read_again() {
         let mut world = World::new(&signed_in(), |request: &Request| {
             assert_eq!(request.url, format!("{BASE}/legal"));
@@ -228,6 +252,7 @@ mod tests {
         assert_eq!(world.calls.len(), 1);
         assert!(matches!(world.run(Legal { language: "ko".into() }), Reply::Answer(Ok(_))));
         assert_eq!(world.calls.len(), 1);
+        world.now += 1500.0;
         world.app.auth.legal.as_mut().unwrap().1 = Some(world.now - FRESH_MS - 1.0);
         assert!(matches!(world.run(Legal { language: "ko".into() }), Reply::Answer(Ok(_))));
         assert_eq!(world.calls.len(), 2);
@@ -377,6 +402,16 @@ mod tests {
         assert!(newer("1.10", "1.9"));
         assert!(!newer("1.9", "1.10"));
         assert!(!newer("1.4", "1.4"));
+    }
+
+    #[test]
+    fn countries_open_from_1_5_on() {
+        let mut value = legal();
+        assert!(!parse(&value, "ko").expect("1.4").countries);
+        value["version"] = json!("1.5");
+        assert!(parse(&value, "ko").expect("1.5").countries);
+        value["version"] = json!("1.10");
+        assert!(parse(&value, "ko").expect("1.10").countries);
     }
 }
 

@@ -84,6 +84,7 @@ pub struct UsageModel {
     pub input_tokens: f64,
     pub output_tokens: f64,
     pub settled_micro_credits: f64,
+    pub managed: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -122,6 +123,7 @@ fn below_one_credit(micro: f64) -> bool {
     micro > 0.0 && micro < MICRO_CREDITS_PER_CREDIT
 }
 
+#[cfg(test)]
 pub fn credits_text(micro: f64) -> String {
     credits_text_in("ko", micro)
 }
@@ -135,9 +137,11 @@ pub fn credits_text_in(language: &str, micro: f64) -> String {
         return catalog_text(language, "usage.creditsBelowOne", &[]);
     }
     let amount = with_commas(credits.max(0.0) as i64);
-    catalog_text(language, "usage.credits", &[("credits", &amount)])
+    let key = if amount == "1" { "usage.creditsOne" } else { "usage.credits" };
+    catalog_text(language, key, &[("credits", &amount)])
 }
 
+#[cfg(test)]
 pub fn topup_text(micro: f64) -> String {
     topup_text_in("ko", micro)
 }
@@ -153,6 +157,7 @@ pub fn topup_text_in(language: &str, micro: f64) -> String {
     catalog_text(language, "usage.topup", &[("credits", &amount)])
 }
 
+#[cfg(test)]
 pub fn usage_amount_text(spent_micro: f64, monthly_micro: f64) -> String {
     usage_amount_text_in("ko", spent_micro, monthly_micro)
 }
@@ -163,7 +168,8 @@ fn limit_text_in(language: &str, micro: f64) -> String {
         return catalog_text(language, "usage.creditsZero", &[]);
     }
     let amount = with_commas(credits.max(0.0) as i64);
-    catalog_text(language, "usage.credits", &[("credits", &amount)])
+    let key = if amount == "1" { "usage.creditsOne" } else { "usage.credits" };
+    catalog_text(language, key, &[("credits", &amount)])
 }
 
 pub fn usage_amount_text_in(language: &str, spent_micro: f64, monthly_micro: f64) -> String {
@@ -221,18 +227,35 @@ fn date_text(at: &Local) -> String {
     format!("{:04}-{:02}-{:02}", at.year, at.month, at.day)
 }
 
-pub fn usage_bucket_label(start: &str, period: &str, zone: Zone) -> String {
+pub fn usage_bucket_label(language: &str, start: &str, period: &str, zone: Zone) -> String {
     if UsagePeriod::of(period) == Some(UsagePeriod::Month) {
         let Some(at) = Zone::new(0).parse(start) else { return String::new() };
-        return format!("{:04}.{:02}", at.year, at.month);
+        let year = format!("{:04}", at.year);
+        let month = format!("{:02}", at.month);
+        return catalog_text(language, "usage.bucket.month", &[("year", &year), ("month", &month)]);
     }
     let Some(at) = zone.parse(start) else { return String::new() };
+    let year = format!("{:04}", at.year);
+    let month = format!("{:02}", at.month);
+    let day = format!("{:02}", at.day);
     match UsagePeriod::of(period) {
         Some(UsagePeriod::Week) => {
             let end = zone.at(at.ms + 6.0 * DAY_MS);
-            format!("{:04}.{:02}.{:02} – {:02}.{:02}", at.year, at.month, at.day, end.month, end.day)
+            let end_month = format!("{:02}", end.month);
+            let end_day = format!("{:02}", end.day);
+            catalog_text(
+                language,
+                "usage.bucket.week",
+                &[
+                    ("year", &year),
+                    ("month", &month),
+                    ("day", &day),
+                    ("endMonth", &end_month),
+                    ("endDay", &end_day),
+                ],
+            )
         }
-        _ => format!("{:04}.{:02}.{:02}", at.year, at.month, at.day),
+        _ => catalog_text(language, "usage.bucket.day", &[("year", &year), ("month", &month), ("day", &day)]),
     }
 }
 
@@ -247,22 +270,26 @@ pub fn has_usage(buckets: &[UsageBucket]) -> bool {
 pub fn aggregate_models(buckets: &[UsageBucket]) -> Vec<UsageModel> {
     let mut models: Vec<UsageModel> = vec![];
     for model in buckets.iter().flat_map(|b| b.models.iter()) {
-        let name = crate::features::code::display_name(&model.model);
-        match models.iter_mut().find(|m| m.model == name) {
+        let name = if model.managed {
+            "Push".to_string()
+        } else {
+            crate::features::code::full_name(&model.model)
+        };
+        match models.iter_mut().find(|m| m.managed == model.managed && m.model == name) {
             Some(existing) => {
                 existing.input_tokens += model.input_tokens;
                 existing.output_tokens += model.output_tokens;
                 existing.settled_micro_credits += model.settled_micro_credits;
             }
-            None => models.push(UsageModel {
-                model: name,
-                input_tokens: model.input_tokens,
-                output_tokens: model.output_tokens,
-                settled_micro_credits: model.settled_micro_credits,
-            }),
+            None => models.push(UsageModel { model: name, ..model.clone() }),
         }
     }
-    models.sort_by(|a, b| b.settled_micro_credits.total_cmp(&a.settled_micro_credits).then_with(|| a.model.cmp(&b.model)));
+    models.sort_by(|a, b| {
+        a.managed
+            .cmp(&b.managed)
+            .then_with(|| b.settled_micro_credits.total_cmp(&a.settled_micro_credits))
+            .then_with(|| a.model.cmp(&b.model))
+    });
     models
 }
 
@@ -270,6 +297,7 @@ pub fn percent_text(n: f64) -> String {
     format!("{n}%")
 }
 
+#[cfg(test)]
 pub fn usage_line_text(n: f64) -> String {
     usage_line_text_in("ko", n)
 }
@@ -278,6 +306,7 @@ pub fn usage_line_text_in(language: &str, n: f64) -> String {
     catalog_text(language, "usage.line", &[("percent", &percent_text(n))])
 }
 
+#[cfg(test)]
 pub fn usage_plan_text(plan: &str) -> String {
     usage_plan_text_in("ko", plan)
 }
@@ -290,6 +319,7 @@ pub fn usage_plan_text_in(language: &str, plan: &str) -> String {
     }
 }
 
+#[cfg(test)]
 pub fn tenure_text(years: Option<f64>) -> String {
     tenure_text_in("ko", years)
 }
@@ -297,10 +327,15 @@ pub fn tenure_text(years: Option<f64>) -> String {
 pub fn tenure_text_in(language: &str, years: Option<f64>) -> String {
     years.map_or_else(
         || catalog_text(language, "profile.years", &[]),
-        |y| catalog_text(language, "usage.tenure", &[("years", &js_text(y))]),
+        |y| {
+            let years = js_text(y);
+            let key = if years == "1" { "usage.tenureOne" } else { "usage.tenure" };
+            catalog_text(language, key, &[("years", &years)])
+        },
     )
 }
 
+#[cfg(test)]
 pub fn count_text(n: Option<f64>) -> String {
     count_text_in("ko", n)
 }
@@ -309,6 +344,7 @@ pub fn count_text_in(language: &str, n: Option<f64>) -> String {
     n.map_or_else(String::new, |n| catalog_text(language, "applications.count", &[("count", &n.to_string())]))
 }
 
+#[cfg(test)]
 pub fn month_day_text(iso: Option<&str>, zone: Zone) -> String {
     month_day_text_in("ko", iso, zone)
 }
@@ -320,6 +356,7 @@ pub fn month_day_text_in(language: &str, iso: Option<&str>, zone: Zone) -> Strin
         .unwrap_or_default()
 }
 
+#[cfg(test)]
 pub fn refill_text(day: &str) -> String {
     refill_text_in("ko", day)
 }
@@ -472,103 +509,75 @@ mod tests {
 
     #[test]
     fn a_month_label_reads_the_utc_billing_period() {
-        assert_eq!(usage_bucket_label("2026-12-01T00:00:00Z", "month", Zone::new(-300)), "2026.12");
+        assert_eq!(usage_bucket_label("ko", "2026-12-01T00:00:00Z", "month", Zone::new(-300)), "2026.12");
+        let utc = Zone::new(0);
+        assert_eq!(usage_bucket_label("en", "2026-12-01T00:00:00Z", "month", utc), "12/2026");
+        assert_eq!(usage_bucket_label("en", "2026-12-05T00:00:00Z", "day", utc), "12/05/2026");
+        assert_eq!(usage_bucket_label("en", "2026-12-05T00:00:00Z", "week", utc), "12/05/2026 – 12/11");
     }
 
-    #[test]
-    fn the_same_family_is_summed_across_buckets() {
-        let bucket = |model: &str, input: f64, output: f64, settled: f64| UsageBucket {
+    fn bucket(model: &str, input: f64, output: f64, settled: f64) -> UsageBucket {
+        UsageBucket {
             start: "2026-12-01T00:00:00Z".into(),
             models: vec![UsageModel {
                 model: model.into(),
                 input_tokens: input,
                 output_tokens: output,
                 settled_micro_credits: settled,
+                managed: false,
             }],
             settled_micro_credits: settled,
             write_off_micro_credits: 0.0,
             total_micro_credits: settled,
-        };
+        }
+    }
+
+    #[test]
+    fn the_same_family_is_summed_across_buckets() {
         let models = aggregate_models(&[
             bucket("gpt-5", 10.0, 20.0, 100.0),
             bucket("claude-opus-5-5", 1.0, 2.0, 50.0),
             bucket("gpt-5", 5.0, 7.0, 25.0),
         ]);
         assert_eq!(models.len(), 2);
-        assert_eq!(models[0].model, "gpt-5");
+        assert_eq!(models[0].model, "GPT-5");
         assert_eq!(models[0].input_tokens, 15.0);
         assert_eq!(models[0].output_tokens, 27.0);
         assert_eq!(models[0].settled_micro_credits, 125.0);
-        assert_eq!(models[1].model, "Opus");
+        assert_eq!(models[1].model, "Claude Opus 5.5");
     }
 
     #[test]
     fn model_families_group_versions_and_unknown_ids() {
-        let bucket = |model: &str, input: f64, output: f64, settled: f64| UsageBucket {
-            start: "2026-12-01T00:00:00Z".into(),
-            models: vec![UsageModel {
-                model: model.into(),
-                input_tokens: input,
-                output_tokens: output,
-                settled_micro_credits: settled,
-            }],
-            settled_micro_credits: settled,
-            write_off_micro_credits: 0.0,
-            total_micro_credits: settled,
-        };
         let models = aggregate_models(&[
             bucket("deepseek/deepseek-v4.1-flash-1017", 1.0, 2.0, 10.0),
             bucket("deepseek/deepseek-v4.1-flash-1214", 3.0, 4.0, 20.0),
             bucket("openai/gpt-5", 5.0, 6.0, 5.0),
         ]);
         assert_eq!(models.len(), 2);
-        assert_eq!(models[0].model, "DeepSeek");
+        assert_eq!(models[0].model, "DeepSeek V4.1 Flash");
         assert_eq!(models[0].input_tokens, 4.0);
         assert_eq!(models[0].output_tokens, 6.0);
         assert_eq!(models[0].settled_micro_credits, 30.0);
-        assert_eq!(models[1].model, "gpt-5");
+        assert_eq!(models[1].model, "GPT-5");
     }
 
     #[test]
     fn family_rows_sort_by_summed_credits() {
-        let bucket = |model: &str, settled: f64| UsageBucket {
-            start: "2026-12-01T00:00:00Z".into(),
-            models: vec![UsageModel {
-                model: model.into(),
-                input_tokens: 0.0,
-                output_tokens: 0.0,
-                settled_micro_credits: settled,
-            }],
-            settled_micro_credits: settled,
-            write_off_micro_credits: 0.0,
-            total_micro_credits: settled,
-        };
         let models = aggregate_models(&[
-            bucket("anthropic/claude-opus-5-5", 100.0),
-            bucket("deepseek/deepseek-v4.1-flash-1017", 60.0),
-            bucket("deepseek/deepseek-v4.1-flash-1214", 60.0),
+            bucket("anthropic/claude-opus-5-5", 0.0, 0.0, 100.0),
+            bucket("deepseek/deepseek-v4.1-flash-1017", 0.0, 0.0, 60.0),
+            bucket("deepseek/deepseek-v4.1-flash-1214", 0.0, 0.0, 60.0),
         ]);
-        assert_eq!(models.iter().map(|m| m.model.as_str()).collect::<Vec<_>>(), ["DeepSeek", "Opus"]);
+        assert!(models.iter().map(|m| &*m.model).eq(["DeepSeek V4.1 Flash", "Claude Opus 5.5"]));
         assert_eq!(models[0].settled_micro_credits, 120.0);
     }
 
     #[test]
     fn under_one_credit_sums_before_rounding() {
-        let bucket = |model: &str, settled: f64| UsageBucket {
-            start: "2026-12-01T00:00:00Z".into(),
-            models: vec![UsageModel {
-                model: model.into(),
-                input_tokens: 0.0,
-                output_tokens: 0.0,
-                settled_micro_credits: settled,
-            }],
-            settled_micro_credits: settled,
-            write_off_micro_credits: 0.0,
-            total_micro_credits: settled,
-        };
         let models = aggregate_models(&[
-            bucket("deepseek/deepseek-v4.1-flash-1017", 3_000.0),
-            bucket("deepseek/deepseek-v4.1-flash-1214", 3_000.0),
+            bucket("deepseek/deepseek-v4.1-flash-1017", 0.0, 0.0, 3_000.0),
+            bucket("deepseek/deepseek-v4.1-flash-1214", 0.0, 0.0, 3_000.0),
         ]);
         assert_eq!(models.len(), 1);
         assert_eq!(credits_text(models[0].settled_micro_credits), "1 크레딧");

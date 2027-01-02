@@ -8,12 +8,14 @@ answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1" w
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [], "page": {"nextCursor": null, "hasMore": false}, "live": null}
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method PUT with 200 {"data": {"aiTransfer": {"version": "1.0", "at": "2026-12-21T00:00:00Z"}}}
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/settings" method PATCH with 200 {"data": {}}
+locale "ko-KR"
 
 test "the AI transfer sheet agrees with version 2.0"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" with 200 {"data": {"aiTransfer": null}}
   at "/bots/b1"
   clock data
   clock +1
+  clock data
   expect tree has "consent-sheet"
   expect tree has "consent-ai-transfer"
   expect tree has "consent-country"
@@ -55,6 +57,7 @@ test "the chat AI transfer sheet keeps both buttons whole at phone size"
   clock data
   clock +1
   clock settle
+  clock data
   expect tree has "consent-sheet"
   expect layout "consent-agree" top >= layout "consent-sheet" top
   expect layout "consent-agree" bottom <= layout "consent-sheet" bottom
@@ -75,6 +78,7 @@ test "the chat AI transfer sheet keeps both buttons whole at phone size with the
   clock data
   clock +1
   clock settle
+  clock data
   expect tree has "consent-sheet"
   scroll "consent-decline"
   clock settle
@@ -99,6 +103,7 @@ test "the chat AI transfer sheet keeps both buttons whole at 320 with the larges
   clock data
   clock +1
   clock settle
+  clock data
   expect tree has "consent-sheet"
   scroll "consent-decline"
   clock settle
@@ -122,6 +127,7 @@ test "the chat AI transfer sheet keeps both buttons whole at 320"
   clock data
   clock +1
   clock settle
+  clock data
   expect tree has "consent-sheet"
   expect layout "consent-agree" top >= layout "consent-sheet" top
   expect layout "consent-agree" bottom <= layout "consent-sheet" bottom

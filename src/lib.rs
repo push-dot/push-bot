@@ -8,14 +8,18 @@ mod shapes {
     include!(concat!(env!("OUT_DIR"), "/shapes.rs"));
 }
 
+use crate::app::kept_views::{self, VIEWS_TOPIC};
 use crate::app::runtime::{survives, untargeted, Runtime};
+use crate::app::shape::shape;
 use crate::app::{App, GATE_TOPIC, UPDATE_TOPIC};
-use crate::shared::infra::http::{base_url, API_ORIGIN};
-use crate::shared::infra::{constants::EAS_PROJECT_ID, expo::Expo};
+use crate::shared::infra::expo::{eas_project_id, Expo};
+use crate::shared::infra::http::{base_url, API_ORIGIN, SHORT_ORIGIN};
 use crate::shared::utils::constants::SITE_ACTIONS_ENABLED;
 use exact_runner::{Answer, Changed, DataError, DataSource, Dispatch, InFlight, Outcome, Overlaid, Store, Target, Value, Write};
 
 pub const RUST_SOURCES: &[&str] = form_draft_names![
+    "keepViews", "viewsChanged", "meHomeKept", "meSettingsKept", "meProfileKept", "meProfilesKept", "meMemoriesKept", "meMemoryTopicsKept",
+    "meAiTransferKept", "meBillingKept", "mePlansKept", "meUsageKept", "codeLimitsKept", "botProfileKept", "botRoutinesKept", "careerEvidenceKept", "botChoicesKept",
     "termsDocument",
     "siteActions",
     "crashReport",
@@ -26,6 +30,7 @@ pub const RUST_SOURCES: &[&str] = form_draft_names![
     "sendCode",
     "verifyCode",
     "linkPhone",
+    "linkCountry",
     "signInWith",
     "agreeTerms",
     "legalDocuments",
@@ -40,6 +45,7 @@ pub const RUST_SOURCES: &[&str] = form_draft_names![
     "startupPush",
     "legalGate",
     "agreeConsents",
+    "aiNotice",
     "dismissConsent",
     "takeRestored",
     "updateGate",
@@ -94,6 +100,8 @@ pub const RUST_SOURCES: &[&str] = form_draft_names![
     "meLogout",
     "meSendCode",
     "meDeleteAccount",
+    "meDeleteWay",
+    "meDeleteAccountWith",
     "mePhone",
     "meDesk",
     "meGoogleIntegration",
@@ -287,14 +295,6 @@ pub const RUST_SOURCES: &[&str] = form_draft_names![
 
 pub struct PushBot(Runtime, Changed);
 
-fn eas_project_id(from_env: &str) -> String {
-    if from_env.is_empty() {
-        EAS_PROJECT_ID.into()
-    } else {
-        from_env.into()
-    }
-}
-
 impl Default for PushBot {
     fn default() -> PushBot {
         let expo = Expo {
@@ -303,29 +303,26 @@ impl Default for PushBot {
         };
         let keys = shared::infra::http::request_keys();
         app::crash::install();
-        PushBot(Runtime::new(App::new(base_url(API_ORIGIN), keys, expo)), Changed::default())
+        PushBot(
+            Runtime::new(App::new(base_url(API_ORIGIN), keys, expo).routed(SHORT_ORIGIN)),
+            Changed::default(),
+        )
     }
 }
 
-fn shape(language: &str, source: &str, reply: app::flow::Reply) -> Result<Value, DataError> {
-    if features::github::SOURCES.contains(&source) {
-        features::github::shape(reply)
-    } else if features::bots::SOURCES.contains(&source) {
-        features::bots::shape(reply)
-    } else if features::my::SOURCES.contains(&source) {
-        features::my::shape(reply)
-    } else if features::billing::SOURCES.contains(&source) {
-        features::billing::shape(reply)
-    } else if features::code::SOURCES.contains(&source) {
-        features::code::shape(reply)
-    } else if features::vault::SOURCES.contains(&source) {
-        features::vault::shape(language, reply)
-    } else if features::chat::SOURCES.contains(&source) {
-        features::chat::shape(reply)
-    } else if app::library::owns(source) {
-        app::library::shape(reply)
-    } else {
-        features::auth::shape(reply)
+impl PushBot {
+    fn revisions(&self) -> [u64; 3] {
+        let app = &self.0.app;
+        [app.update.revision, app.gate.revision, app.library.views.revision]
+    }
+
+    fn announce(&self, before: [u64; 3]) {
+        let topics = [UPDATE_TOPIC, GATE_TOPIC, VIEWS_TOPIC];
+        for ((was, is), topic) in before.into_iter().zip(self.revisions()).zip(topics) {
+            if was != is {
+                self.1.topic(topic);
+            }
+        }
     }
 }
 
@@ -334,6 +331,8 @@ impl DataSource for PushBot {
         concat!(
             "net.fetch ",
             env!("PUSH_BOT_API_ORIGIN"),
+            "\n",
+            env!("PUSH_BOT_SHORT_GRANT"),
             "\nnet.fetch https://exp.host\nnet.fetch https://itunes.apple.com\nauth.session https://accounts.google.com\nauth.session https://github.com\nauth.session https://api.notion.com\nauth.callback push://auth/callback\nauth.callback push://integrations/github/callback\nauth.callback push://integrations/google/callback\nauth.callback push://integrations/notion/callback\nauth.callback push://integrations/drive/callback\nauth.apple app.push.bot\ndevice.notifications purpose.notifications\ndevice.push\ndevice.local-auth purpose.vault\nsecret.keep session\nsecret.keep admitted\nsecret.keep invite\nsecret.keep push-token\nsecret.keep notice\nsecret.keep transfer-notice\nsecret.keep legal\nsecret.keep terms-seen\nfs.read app:/data/list-cache\nfs.write app:/data/list-cache\nfs.read app:/data/diagnostics\nfs.write app:/data/diagnostics\nfs.read app:/data/crash\nfs.write app:/data/crash\nfs.read app:/data/drafts\nfs.write app:/data/drafts\nfs.read app:/tmp/picked\nfs.write app:/tmp/picked\nfs.read app:/cache/share\nfs.write app:/cache/share\nfs.read app:/cache/preview\nfs.write app:/cache/preview\nclipboard.read"
         )
     }
@@ -357,7 +356,7 @@ impl DataSource for PushBot {
                 };
                 let known = known.and_then(Value::as_str).unwrap_or_default();
                 let (version, effective_on) = features::auth::shown_version(&self.0.app, kind, known);
-                Ok(features::terms::terms_document(args, &version, effective_on.as_deref()))
+                Ok(features::terms::terms_document(&self.0.app.language, args, &version, effective_on.as_deref()))
             }
             "siteActions" => Ok(shapes::ContractValue::to_value(&shapes::SiteActions { enabled: SITE_ACTIONS_ENABLED })),
             _ => features::a2ui::answer(shared::infra::language::app_language(&self.0.app), source, args)
@@ -377,10 +376,16 @@ impl DataSource for PushBot {
         self.0.app.take_user(store);
         if source == "setTimeOffset" {
             let minutes = args.first().and_then(Value::as_number).unwrap_or(f64::NAN);
+            if let Some(name) = args.get(1).and_then(Value::as_str) {
+                self.0.app.set_time_zone(name);
+            }
             let ok = self.0.app.set_time_offset(minutes, &self.1);
             return Ok(Answer::Now(shapes::ContractValue::to_value(&shapes::Done { ok })));
         }
         if source == "updateGate" {
+            if let Some(language) = args.get(2).and_then(Value::as_str).filter(|language| !language.is_empty()) {
+                self.0.app.set_language(language);
+            }
             let app = &mut self.0.app;
             app.set_client_version(args.get(1).and_then(Value::as_str).unwrap_or_default());
             store.observe_topic(UPDATE_TOPIC);
@@ -412,6 +417,7 @@ impl DataSource for PushBot {
             .or_else(|| features::code::start(app, store, source, args))
             .or_else(|| features::vault::start(app, store, source, args))
             .or_else(|| app::library::flow(source, args))
+            .or_else(|| kept_views::start(app, store, source, args))
             .or_else(|| features::chat::start(app, store, source, args))
         {
             Some(start) => {
@@ -427,16 +433,10 @@ impl DataSource for PushBot {
     }
 
     fn parse_for(&mut self, target: Target, store: &mut Store, _source: &str, _args: &[Value], outcome: Outcome) -> Result<Answer, DataError> {
-        let revision = self.0.app.update.revision;
-        let gate = self.0.app.gate.revision;
+        let before = self.revisions();
         let language = crate::shared::infra::language::app_language(&self.0.app).to_string();
         let answer = self.0.parse(target, None, store, outcome, |source, reply| shape(&language, source, reply));
-        if self.0.app.update.revision != revision {
-            self.1.topic(UPDATE_TOPIC);
-        }
-        if self.0.app.gate.revision != gate {
-            self.1.topic(GATE_TOPIC);
-        }
+        self.announce(before);
         answer?.ok_or_else(|| DataError::Unavailable("a reply with nothing to answer".into()))
     }
 
@@ -449,16 +449,10 @@ impl DataSource for PushBot {
         _args: &[Value],
         outcome: Outcome,
     ) -> Result<Option<Answer>, DataError> {
-        let revision = self.0.app.update.revision;
-        let gate = self.0.app.gate.revision;
+        let before = self.revisions();
         let language = crate::shared::infra::language::app_language(&self.0.app).to_string();
         let answer = self.0.parse(target, fetch, store, outcome, |source, reply| shape(&language, source, reply));
-        if self.0.app.update.revision != revision {
-            self.1.topic(UPDATE_TOPIC);
-        }
-        if self.0.app.gate.revision != gate {
-            self.1.topic(GATE_TOPIC);
-        }
+        self.announce(before);
         answer
     }
 
@@ -504,6 +498,7 @@ impl DataSource for PushBot {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::shared::infra::constants::EAS_PROJECT_ID;
 
     #[test]
     fn the_eas_project_id_uses_the_build_setting_unless_it_is_empty() {
@@ -604,6 +599,7 @@ mod iphone_storage_tests {
         let (refreshing, waiting) = (Target::Resource(1), Target::Resource(2));
         let mut ask = |phone: &mut Phone, target| phone.bot.answer_for(target, &mut phone.store, "meProfile", &[]).unwrap();
         ask(&mut phone, refreshing);
+        phone.bot.0.app.library.replies.changed();
         ask(&mut phone, waiting);
         let mut land = |phone: &mut Phone, target, fetch, outcome| phone.bot.parse_fetch_for(target, fetch, &mut phone.store, "meProfile", &[], outcome);
         let expired = || reply(401, json!({ "error": { "code": "UNAUTHORIZED" } }));

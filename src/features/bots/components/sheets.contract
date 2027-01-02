@@ -1,8 +1,9 @@
 use h3, b2, c1, button, b1 from "../../../theme/tokens.contract"
 use Toast from "../../../shared/components/toast.contract"
-use SheetBody from "../../../shared/components/sheet_body.contract"
+use ModalButton, NormalModal from "../../../shared/components/modal.contract"
 use ProfileData, Reply, SwatchView from "./shapes.contract"
 use keepWords from "../../../shared/components/text.contract"
+use LoadingRows from "../../../shared/components/loading_rows.contract"
 
 component BotColorSheet
   props
@@ -11,14 +12,24 @@ component BotColorSheet
   state picked = ""
   state toast = ""
   resource p = botProfile(id) as shape ProfileData else empty() transient
+  resource keptP = botProfileKept(id) as shape ProfileData else empty() transient
+  derive pShown = p.loaded or not keptP.loaded ? p : keptP
   mutation patched as shape Reply queue refreshes p then afterApply
-  derive shown = picked != "" ? picked : p.colorName
+  derive shown = picked != "" ? picked : pShown.colorName
   action reload
     refresh p
   action pick(name: string)
     picked = name
+  state early = false
+  task carryEarly when early and current(p) and p.loaded
+    after(1, carry)
+  action carry
+    early = false
+    apply()
   action apply
-    if picked != "" and picked != p.colorName and not pending(patched)
+    if picked != "" and not (current(p) and p.loaded)
+      early = true
+    else if picked != "" and picked != p.colorName and not pending(patched)
       send patched = patchBot(p.id, p.revision, "", picked)
     else
       back()
@@ -35,25 +46,21 @@ component BotColorSheet
   action hideToast
     toast = ""
   view
-    SheetBody(title="", description="", titleId="", testId="color-sheet", gap=16, page=false, scrollBody=false, scrollTitle=true, actionLabel=t("bot.apply"), action=apply, actionId="color-apply", actionDisabled=pending(patched), secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
-      row justify-content="center" align-items="center" min-height=52
-        text t("bot.color.title") role="heading" aria-level=2 class=h3 text-align="center" testId="color-title"
-      if p.failed
+    NormalModal(title=t("bot.color.title"), text="", titleId="color-title", testId="color-sheet", actionLabel=t("bot.apply"), action=apply, actionId="color-apply", actionDisabled=pending(patched), secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false)
+      if pShown.failed
         column align-items="center" gap=8 padding="24px 0" role="alert" testId="color-error"
           text keepWords(t("bot.infoLoadFailed")) overflow-wrap="anywhere" class=h3 text-align="center"
           text keepWords(t("bot.networkError")) class=b2 color="push.t3" text-align="center"
-          button appearance="none" color="push.t1" press=reload min-height=40 padding="0 14px" border-radius=20 background-color="push.fill" display="flex" align-items="center" justify-content="center" testId="color-retry"
-            text t("common.retry") class=c1 font-size="0.875rem" font-weight=700 letter-spacing=-0.32
-      else if not p.loaded
-        column align-items="center" padding="24px 0" testId="color-loading"
-          progress aria-label=t("bot.loading")
+          ModalButton(label=t("common.retry"), press=reload, disabled=false, busy=false, tone="plain", testId="color-retry", grow=false)
+      else if not pShown.loaded
+        LoadingRows(count=2, height=44, label=t("bot.loading"), testId="color-loading")
       else
         column role="radiogroup" aria-label=t("bot.color.title") gap=2 testId="color-swatches"
           row justify-content="center" gap=6
-            for s in p.swatches.slice(0, 6) key=s.name
+            for s in pShown.swatches.slice(0, 6) key=s.name
               ColorDot(swatch=s, on=(shown == s.name), pick=pick)
           row justify-content="center" gap=6
-            for s in p.swatches.slice(6) key=s.name
+            for s in pShown.swatches.slice(6) key=s.name
               ColorDot(swatch=s, on=(shown == s.name), pick=pick)
       if toast != ""
         Toast(message=toast, dismiss=hideToast, seq=0)
@@ -74,9 +81,24 @@ component BotAllowedSheet
     back: action
   state toast = ""
   resource p = botProfile(id) as shape ProfileData else empty() transient
+  resource keptP = botProfileKept(id) as shape ProfileData else empty() transient
+  derive pShown = p.loaded or not keptP.loaded ? p : keptP
   mutation revoked as shape Reply queue refreshes p then afterRevoke
+  state early: string[] = []
+  task carryEarly when early.length > 0 and current(p) and p.loaded key=early.length
+    after(1, carry)
+  action carry
+    match first(early)
+      case some(host)
+        early = early.slice(1)
+        revoke(host)
+      case none
+        early = early
   action revoke(host: string)
-    send revoked = revokeSite(p.id, host)
+    if current(p) and p.loaded
+      send revoked = revokeSite(p.id, host)
+    else
+      early = early.concat([host])
   action afterRevoke
     match revoked
       case some(r)
@@ -86,32 +108,29 @@ component BotAllowedSheet
         toast = toast
   action hideToast
     toast = ""
-  task closeEmpty when p.loaded and p.sites.length == 0
+  task closeEmpty when current(p) and p.loaded and p.sites.length == 0
     after(1, leave)
   action leave
     back()
   action reload
     refresh p
   view
-    SheetBody(title="", description="", titleId="", testId="allowed-sheet", gap=8, page=false, scrollBody=true, scrollTitle=true, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
-      text keepWords((p.loaded ? t("bot.allowed.count", n=p.sites.length) : t("bot.allowed.title"))) overflow-wrap="anywhere" role="heading" aria-level=2 class=h3 padding-top=4 testId="allowed-title"
-      text keepWords(t("bot.allowed.body")) class=b2 color="push.t2"
-      if p.failed
-        column align-items="flex-start" gap=8 padding="12px 0" role="alert" testId="allowed-error"
-          text keepWords(t("bot.infoLoadFailed")) overflow-wrap="anywhere" class=h3
-          text keepWords(t("bot.networkError")) class=b2 color="push.t3"
-          button appearance="none" color="push.t1" press=reload min-height=40 padding="0 14px" border-radius=20 background-color="push.fill" display="flex" align-items="center" justify-content="center" testId="allowed-retry"
-            text t("common.retry") class=c1 font-size="0.875rem" font-weight=700 letter-spacing=-0.32
-      else if not p.loaded
-        column align-items="center" padding="24px 0" testId="allowed-loading"
-          progress aria-label=t("bot.loading")
-      column margin-top=8
-        for s in p.sites key=s.id
-          row min-height=64 align-items="center" gap=12 border-top-width=1 border-top-style="solid" border-top-color="push.line" testId=`site-${s.id}`
-            column flex=1 min-width=0 gap=2
-              text s.host class=b1 font-weight=600 white-space="nowrap" text-overflow="ellipsis"
-              text s.line class=c1 color="push.t3"
-            button appearance="none" color="push.t1" text-align="left" press=revoke(s.host) aria-label=t("bot.allowed.revokeAria", host=s.host) testId=`revoke-${s.id}` min-height=44 padding="0 14px" border-radius=22 background-color="push.fill" display="flex" align-items="center" justify-content="center"
-              text t("bot.allowed.revoke") class=c1 font-size="0.875rem" font-weight=700 letter-spacing=-0.32
-      if toast != ""
-        Toast(message=toast, dismiss=hideToast, seq=0)
+    NormalModal(title=(pShown.loaded ? t("bot.allowed.count", n=pShown.sites.length) : t("bot.allowed.title")), text=t("bot.allowed.body"), titleId="allowed-title", testId="allowed-sheet", actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false)
+      column display="flex" flex-direction="column" gap=8
+        if pShown.failed
+          column align-items="flex-start" gap=8 padding="12px 0" role="alert" testId="allowed-error"
+            text keepWords(t("bot.infoLoadFailed")) overflow-wrap="anywhere" class=h3
+            text keepWords(t("bot.networkError")) class=b2 color="push.t3"
+            ModalButton(label=t("common.retry"), press=reload, disabled=false, busy=false, tone="plain", testId="allowed-retry", grow=false)
+        else if not pShown.loaded
+          LoadingRows(count=1, height=64, label=t("bot.loading"), testId="allowed-loading")
+        column margin-top=8
+          for s in pShown.sites key=s.id
+            row min-height=64 align-items="center" gap=12 border-top-width=1 border-top-style="solid" border-top-color="push.line" testId=`site-${s.id}`
+              column flex=1 min-width=0 gap=2
+                text s.host class=b1 font-weight=600 white-space="nowrap" text-overflow="ellipsis"
+                text s.line class=c1 color="push.t3"
+              button appearance="none" color="push.t1" text-align="left" press=revoke(s.host) aria-label=t("bot.allowed.revokeAria", host=s.host) testId=`revoke-${s.id}` min-height=44 padding="0 14px" border-radius=16 background-color="push.fill" display="flex" align-items="center" justify-content="center"
+                text t("bot.allowed.revoke") class=c1 font-size="0.875rem" font-weight=700 letter-spacing=-0.32
+        if toast != ""
+          Toast(message=toast, dismiss=hideToast, seq=0)

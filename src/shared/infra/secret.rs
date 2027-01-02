@@ -2,18 +2,16 @@ use exact_runner::{Store, StoreError};
 
 use super::constants::{ADMITTED_SECRET, SESSION_SECRET, TERMS_SEEN_SECRET, TRANSFER_NOTICE_SECRET};
 use crate::shared::api::session::{parse_session, session_json, Session};
-use crate::shared::utils::constants::AI_TRANSFER_VERSION;
-
 pub fn kept(store: &Store, name: &str) -> Option<String> {
     store.read(name).ok().flatten().filter(|v| !v.is_empty()).map(str::to_string)
 }
 
-pub fn transfer_notice_dismissed(store: &Store) -> bool {
-    kept(store, TRANSFER_NOTICE_SECRET).is_some_and(|mark| mark == AI_TRANSFER_VERSION)
+pub fn transfer_notice_dismissed(store: &Store, version: &str) -> bool {
+    kept(store, TRANSFER_NOTICE_SECRET).is_some_and(|mark| mark == version)
 }
 
-pub fn dismiss_transfer_notice(store: &mut Store) {
-    let _ = store.set(TRANSFER_NOTICE_SECRET, AI_TRANSFER_VERSION);
+pub fn dismiss_transfer_notice(store: &mut Store, version: &str) {
+    let _ = store.set(TRANSFER_NOTICE_SECRET, version);
 }
 
 pub fn forget_account_marks(store: &mut Store) {
@@ -55,6 +53,14 @@ impl Sessions {
         Ok(())
     }
 
+    pub fn name_user(store: &mut Store, user_id: &str) -> bool {
+        let Some(mut session) = Sessions::load(store).filter(|session| session.user_id.is_empty() && !user_id.is_empty()) else {
+            return false;
+        };
+        session.user_id = user_id.into();
+        store.set(SESSION_SECRET, &session_json(&session)).is_ok()
+    }
+
     pub fn renew(&mut self, store: &mut Store, mut session: Session) -> Result<(), StoreError> {
         if session.user_id.is_empty() {
             session.user_id = Sessions::load(store).map(|present| present.user_id).unwrap_or_default();
@@ -92,11 +98,12 @@ mod tests {
     #[test]
     fn a_dismissed_transfer_notice_is_kept_until_the_account_signs_out() {
         let mut s = store(&[("session", "a")]);
-        assert!(!transfer_notice_dismissed(&s));
-        dismiss_transfer_notice(&mut s);
-        assert!(transfer_notice_dismissed(&s));
+        assert!(!transfer_notice_dismissed(&s, "2.0"));
+        dismiss_transfer_notice(&mut s, "2.0");
+        assert!(transfer_notice_dismissed(&s, "2.0"));
+        assert!(!transfer_notice_dismissed(&s, "2.1"));
         Sessions::default().clear(&mut s).unwrap();
-        assert!(!transfer_notice_dismissed(&s));
+        assert!(!transfer_notice_dismissed(&s, "2.0"));
     }
 
     #[test]
@@ -114,6 +121,20 @@ mod tests {
         }
         assert_eq!(heard, [1, 1, 2, 2]);
         assert_eq!(Sessions::load(&s), None);
+    }
+
+    #[test]
+    fn a_session_without_a_user_id_gets_one_once_and_it_is_not_a_new_sign_in() {
+        let mut s = store(&[]);
+        let mut sessions = Sessions::default();
+        assert!(!Sessions::name_user(&mut s, "u1"));
+        sessions.save(&mut s, &session("a")).unwrap();
+        sessions.take_notify();
+        assert!(!Sessions::name_user(&mut s, ""));
+        assert!(Sessions::name_user(&mut s, "u1"));
+        assert!(!Sessions::name_user(&mut s, "u2"));
+        assert_eq!(Sessions::load(&s).map(|s| s.user_id), Some("u1".into()));
+        assert_eq!((sessions.sign_in(), sessions.take_notify()), (1, None));
     }
 
     #[test]

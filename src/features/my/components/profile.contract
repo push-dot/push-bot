@@ -30,13 +30,15 @@ component MyProfileScreen
   props
     back: action
   resource profile = meProfile() as shape MyProfile else empty() transient
+  resource keptProfile = meProfileKept() as shape MyProfile else empty() transient
+  derive profileShown = profile.loaded or not keptProfile.loaded ? profile : keptProfile
   mutation exported as shape SavedFile then afterExport
-  derive hasData = profile.loaded
+  derive hasData = profileShown.loaded
   action reload
     refresh profile
   action exportPdf
     if not pending(exported)
-      send exported = saveFile("profile", "", profile.name, profile.photo)
+      send exported = saveFile("profile", "", profileShown.name, profileShown.photo)
   action afterExport
     match exported
       case some(f)
@@ -57,14 +59,14 @@ component MyProfileScreen
       else
         column align-items="center" gap=8 padding="8px 20px" display="flex" flex-direction="column"
           column width="4.75rem" height="4.75rem" border-radius=38 background-color="push.acSoft" align-items="center" justify-content="center" display="flex"
-            if profile.initial != ""
-              text profile.initial color="push.acText" font-size="1.875rem" font-weight=700
+            if profileShown.initial != ""
+              text profileShown.initial color="push.acText" font-size="1.875rem" font-weight=700
             else
               image "symbol:person" font-size=30 color="push.acText" aria-hidden=true
-          text profile.name class=h2 testId="profile-name"
-          if profile.headline != ""
-            text profile.headline color="push.t2" class=b2 testId="profile-headline"
-          if profile.loaded
+          text profileShown.name class=h2 testId="profile-name"
+          if profileShown.headline != ""
+            text profileShown.headline color="push.t2" class=b2 testId="profile-headline"
+          if profileShown.loaded
             button press=exportPdf disabled=pending(exported) aria-busy=pending(exported) min-height=40 padding="0 16px" margin-top=8 background-color="push.fill" class=radiusButtonSmIos testId="profile-export"
               text t("profile.export") class=c1 font-size="0.875rem" font-weight=700 color="push.t1"
             text keepWords(t("profile.exportNotice")) overflow-wrap="anywhere" class=c1 color="push.t3" testId="profile-export-notice"
@@ -77,16 +79,16 @@ component MyProfileScreen
         MyTitle(label=t("profile.basic"))
         MyGroup()
           link href=path("profileSection", "basic") display="flex" align-items="center" gap=12 min-height=56 testId="profile-edit-basic"
-            text profile.tenure flex=1 class=b1
+            text profileShown.tenure flex=1 class=b1
             Chevron(size=16, color="push.t3")
         MyTitle(label=t("profile.intro"))
         MyGroup()
           link href=path("profileSection", "intro") display="flex" align-items="center" gap=12 min-height=56 padding="12px 0" testId="profile-edit-intro"
-            text (profile.intro == "" ? t("profile.introEmpty") : keepWords(profile.intro)) flex=1 class=b1 color=(profile.intro == "" ? "push.t3" : "push.t1")
+            text (profileShown.intro == "" ? t("profile.introEmpty") : keepWords(profileShown.intro)) flex=1 class=b1 color=(profileShown.intro == "" ? "push.t3" : "push.t1")
             Chevron(size=16, color="push.t3")
         MyTitle(label=t("profile.career"))
         MyGroup()
-          for c, i in profile.careers key=`${i}`
+          for c, i in profileShown.careers key=`${i}`
             column display="flex" flex-direction="column"
               column height=1 background-color="push.line" display=(i > 0 ? "flex" : "none")
               column padding="12px 0" gap=2 display="flex" flex-direction="column" testId=`profile-career-${i}`
@@ -94,18 +96,19 @@ component MyProfileScreen
                 text c.company color="push.t2" class=b2
                 text c.period color="push.t3" class=c1
           link href=path("profileSection", "career") display="flex" align-items="center" gap=12 min-height=56 testId="profile-edit-career"
-            text keepWords((profile.careers.length == 0 ? t("profile.careerEmpty") : t("profile.careerEdit"))) overflow-wrap="anywhere" flex=1 class=b1 color=(profile.careers.length == 0 ? "push.t3" : "push.acText")
+            text keepWords((profileShown.careers.length == 0 ? t("profile.careerEmpty") : t("profile.careerEdit"))) overflow-wrap="anywhere" flex=1 class=b1 color=(profileShown.careers.length == 0 ? "push.t3" : "push.acText")
             Chevron(size=16, color="push.t3")
         MyTitle(label=t("profile.skills"))
         MyGroup()
           link href=path("profileSection", "skills") display="flex" align-items="center" gap=12 min-height=56 padding="12px 0" testId="profile-edit-skills"
-            text (profile.skillsText == "" ? keepWords(t("profile.skillsEmpty")) : profile.skillsText) overflow-wrap="anywhere" flex=1 class=b1 color=(profile.skillsText == "" ? "push.t3" : "push.t1")
+            text (profileShown.skillsText == "" ? keepWords(t("profile.skillsEmpty")) : profileShown.skillsText) overflow-wrap="anywhere" flex=1 class=b1 color=(profileShown.skillsText == "" ? "push.t3" : "push.t1")
             Chevron(size=16, color="push.t3")
 
 fn fieldAt(fields: string[], i: number): string = match fields.at(i) { case some(v) => v, case none => "" }
 
 component MyProfileForm
   props
+    reread: action
     section: string
     name: string
     headline: string
@@ -127,8 +130,7 @@ component MyProfileForm
   state sentYears = tenureYears
   state sentIntro = intro
   state sentSkills = skillsText
-  resource profile = meProfile() as shape MyProfile else empty() transient
-  mutation saved as shape Reply refreshes profile then afterSave
+  mutation saved as shape Reply then afterSave
   derive yearsOk = yearsDraft.trim() == "" or match parseNumber(yearsDraft) { case some(n) => n >= 0 and n <= 20, case none => false }
   derive canSave = (section == "basic" ? nameDraft.trim() != "" and (nameDraft.trim().length <= 20 or nameDraft == name) and (headlineDraft.length <= 40 or headlineDraft == headline) and yearsOk : section == "intro" ? (introDraft.length <= 500 or introDraft == intro) : true) and not pending(saved)
   derive reason = match saved { case some(r) => r.error, case none => "" }
@@ -157,6 +159,7 @@ component MyProfileForm
       sentSkills = skillsDraft
       send saved = meSaveProfile(section, nameDraft.trim(), headlineDraft.trim(), yearsDraft.trim(), introDraft, skillsDraft, baseName, baseHeadline, baseYears, baseIntro, baseSkills)
   action afterSave
+    reread()
     match saved
       case some(r)
         if r.ok
@@ -199,13 +202,13 @@ fn freeCareerKey(items: MyCareerDraft[], n: number): number = match first([0, 1,
 
 component MyCareerForm
   props
+    reread: action
     initial: MyCareerDraft[]
   state items = initial
   state base = initial
   state sent = initial
   state added = 0
-  resource profile = meProfile() as shape MyProfile else empty() transient
-  mutation saved as shape Reply refreshes profile then afterSave
+  mutation saved as shape Reply then afterSave
   derive complete = items.filter(it => it.company.trim() == "" or it.role.trim() == "" or (it.start.trim() == "" and not it.key.startsWith("nostart-")) or (not it.current and it.end.trim() == "")).length == 0
   derive reason = match saved { case some(r) => r.error, case none => "" }
   action restore(kept: MyCareerDraft[])
@@ -241,6 +244,7 @@ component MyCareerForm
       sent = items
       send saved = meSaveCareers(items, base)
   action afterSave
+    reread()
     match saved
       case some(r)
         if r.ok
@@ -298,6 +302,6 @@ component MyProfileEdit
         column align-items="center" padding="40px 24px" display="flex" flex-direction="column" testId="profile-edit-loading"
           progress aria-label=t("profile.loading")
       else if profile.loaded and section == "career"
-        MyCareerForm(initial=profile.careerDrafts)
+        MyCareerForm(reread=reload, initial=profile.careerDrafts)
       else if profile.loaded
-        MyProfileForm(section=section, name=profile.name, headline=profile.headline, tenureYears=profile.tenureYears, intro=profile.intro, skillsText=profile.skillsText)
+        MyProfileForm(reread=reload, section=section, name=profile.name, headline=profile.headline, tenureYears=profile.tenureYears, intro=profile.intro, skillsText=profile.skillsText)

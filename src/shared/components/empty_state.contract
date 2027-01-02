@@ -13,13 +13,24 @@ component EmptyState
     act: action
   view
     EmptyArea(areaId=areaId, testId=testId)
-      column align-items="center" padding="0 40px" testId=`${testId}-note`
-        row min-height="1.5rem" align-items="center" justify-content="center"
-          text keepWords(title) class=b1 color="push.t2" text-align="center" min-width=0 overflow-wrap="anywhere" testId=`${testId}-title`
-        row min-height="1.375rem" align-items="center" justify-content="center" margin-top=8
-          if body != ""
-            text keepWords(body) class=b2 color="push.t3" text-align="center" min-width=0 overflow-wrap="anywhere" testId=`${testId}-body`
-        row min-height="2.75rem" align-items="center" justify-content="center" margin-top=20
-          if actionLabel != ""
-            button press=act min-height=44 padding="0 20px" border-radius=22 background-color="push.fill" display="flex" align-items="center" justify-content="center" testId=actionTestId
-              text keepWords(actionLabel) class=c1 font-size="0.875rem" font-weight=700 letter-spacing=-0.32 color="push.t1" text-align="center" overflow-wrap="anywhere"
+      EmptyNote(testId=testId, title=title, body=body, actionLabel=actionLabel, actionTestId=actionTestId, act=act)
+
+component EmptyNote
+  props
+    testId: string
+    title: string
+    body: string
+    actionLabel: string
+    actionTestId: string
+    act: action
+  view
+    column align-items="center" padding="0 40px" testId=`${testId}-note`
+      row min-height="1.5rem" align-items="center" justify-content="center"
+        text keepWords(title) class=b1 color="push.t2" text-align="center" min-width=0 overflow-wrap="anywhere" testId=`${testId}-title`
+      row min-height="1.375rem" align-items="center" justify-content="center" margin-top=8
+        if body != ""
+          text keepWords(body) class=b2 color="push.t3" text-align="center" min-width=0 overflow-wrap="anywhere" testId=`${testId}-body`
+      row min-height="2.75rem" align-items="center" justify-content="center" margin-top=20
+        if actionLabel != ""
+          button press=act min-height=44 padding="0 20px" border-radius=22 background-color="push.fill" display="flex" align-items="center" justify-content="center" testId=actionTestId
+            text keepWords(actionLabel) class=c1 font-size="0.875rem" font-weight=700 letter-spacing=-0.32 color="push.t1" text-align="center" overflow-wrap="anywhere"

@@ -1,6 +1,6 @@
 use b1, c1, headerEdge from "../../../theme/tokens.contract"
 use keepWords from "../../../shared/components/text.contract"
-use SheetBody from "../../../shared/components/sheet_body.contract"
+use NormalModal from "../../../shared/components/modal.contract"
 use CodeModel, CodeKeys from "../../../shared/components/code_keys.contract"
 use costOf, costModels, costDefault, chosenIn, savedKeys from "./cost.contract"
 
@@ -27,7 +27,7 @@ component CodeModelPicker
       pick(name)
       back()
   view
-    SheetBody(title="", description="", titleId="", testId="model-sheet", gap=8, page=false, scrollBody=true, scrollTitle=true, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="mono")
+    NormalModal(title=t("code.model.title"), text="", titleId="code-model-title", testId="model-sheet", actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel=t("common.close"), secondary=back, secondaryId="code-model-close", secondaryDisabled=false)
       column gap=4
         if (keys.available and savedKeys(keys).length > 0) or cost != "CREDITS"
           text keepWords(t("codeKeys.choice.title")) role="heading" aria-level=2 class=b1 font-weight=700 padding="0 12px" testId="cost-title" overflow-wrap="anywhere"

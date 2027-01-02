@@ -4,7 +4,7 @@ use std::sync::Arc;
 use exact_kernel::{Kernel, PropId};
 use exact_runner::{Answer, Changed, DataError, DataSource, Event, Runner, Store, Value};
 use push_bot_data::app::App;
-use push_bot_data::shared::utils::time::month_day;
+use push_bot_data::shared::utils::time::month_day_in;
 
 const INSTANT: f64 = 1_795_623_000_000.0;
 
@@ -30,7 +30,7 @@ impl DataSource for Probe {
                 let at = self.app.time_zone(store).at(INSTANT);
                 Ok(Answer::Now(Value::record(vec![Value::str(&format!(
                     "{} {}시 {}",
-                    month_day(&at),
+                    month_day_in(&self.app.language, &at),
                     at.hour,
                     self.reads
                 ))])))
@@ -61,8 +61,10 @@ fn press(r: &mut Runner<Probe>, id: &str) {
 fn boot() -> Runner<Probe> {
     let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/time/app.contract");
     let plan = contract::compile_path(&file).expect("the fixture compiles");
+    let mut app = App::new("https://api.test/api/v1", |_| String::new(), Default::default());
+    app.set_language("ko");
     let probe = Probe {
-        app: App::new("https://api.test/api/v1", |_| String::new(), Default::default()),
+        app,
         changes: Changed::noop(),
         reads: 0,
     };

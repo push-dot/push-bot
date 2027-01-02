@@ -1,4 +1,4 @@
-use super::constants::{ORIGIN_SETTING, PRODUCTION_TRUST, STAGING_ORIGIN, TRUST_SETTING};
+use super::constants::{ORIGIN_SETTING, PRODUCTION_TRUST, PUSH_BE_PRODUCTION, SHORT_ORIGIN_SETTING, STAGING_ORIGIN, TRUST_SETTING};
 
 fn named_in(env_file: &str) -> Option<&str> {
     setting_in(env_file, ORIGIN_SETTING)
@@ -28,6 +28,41 @@ pub fn resolve_origin(set: Option<&str>, env_files: &[&str], trust: Option<&str>
         return Err(format!("{ORIGIN_SETTING}={origin} is not an origin: write it as https://host"));
     }
     Ok(origin.to_string())
+}
+
+pub fn draft_host(value: Option<&str>, trust: Option<&str>, origin: &str) -> String {
+    if trust == Some(PRODUCTION_TRUST) || origin == PUSH_BE_PRODUCTION {
+        return String::new();
+    }
+    let Some(value) = value.filter(|value| !value.is_empty()) else {
+        return String::new();
+    };
+    if bare_host(value) {
+        value.to_string()
+    } else {
+        String::new()
+    }
+}
+
+fn bare_host(value: &str) -> bool {
+    value.contains('.')
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || matches!(byte, b'-' | b'.'))
+}
+
+pub fn short_origin(value: Option<&str>, trust: Option<&str>) -> Result<String, String> {
+    let value = value.unwrap_or_default();
+    if value.is_empty() || trust == Some(PRODUCTION_TRUST) {
+        return Ok(String::new());
+    }
+    if value.strip_prefix("https://").is_some_and(bare_host) {
+        Ok(value.to_string())
+    } else {
+        Err(format!(
+            "{SHORT_ORIGIN_SETTING} is not an origin: write it as https://host with nothing after the host"
+        ))
+    }
 }
 
 #[cfg(test)]
@@ -66,6 +101,43 @@ mod tests {
     fn a_value_that_is_not_an_origin_fails() {
         assert!(resolve_origin(Some("push-be.youngjoon568.workers.dev"), &[], None).is_err());
         assert!(resolve_origin(Some("https://push-be.youngjoon568.workers.dev/api/v1"), &[], None).is_err());
+    }
+
+    #[test]
+    fn a_development_build_takes_a_bare_draft_host_and_production_drops_it() {
+        assert_eq!(draft_host(Some("draft.example.com"), Some("development"), STAGING_ORIGIN), "draft.example.com");
+        assert_eq!(draft_host(Some("draft.example.com"), None, STAGING_ORIGIN), "draft.example.com");
+        assert_eq!(draft_host(Some("draft.example.com"), Some(PRODUCTION_TRUST), STAGING_ORIGIN), "");
+        assert_eq!(draft_host(Some("draft.example.com"), Some("development"), PRODUCTION), "");
+        assert_eq!(draft_host(Some("https://draft.example.com"), None, STAGING_ORIGIN), "");
+        assert_eq!(draft_host(Some("*.example.com"), None, STAGING_ORIGIN), "");
+        assert_eq!(draft_host(Some(""), None, STAGING_ORIGIN), "");
+        assert_eq!(draft_host(None, None, STAGING_ORIGIN), "");
+    }
+
+    #[test]
+    fn a_short_origin_is_https_and_a_host_and_nothing_else() {
+        assert_eq!(short_origin(None, None).unwrap(), "");
+        assert_eq!(short_origin(Some(""), Some("development")).unwrap(), "");
+        assert_eq!(short_origin(Some("https://short.example"), None).unwrap(), "https://short.example");
+        for value in [
+            "short.example",
+            "http://short.example",
+            "https://short.example/",
+            "https://short.example/api",
+            "https://short.example?a=1",
+            "https://user@short.example",
+            "https://",
+        ] {
+            let error = short_origin(Some(value), None).unwrap_err();
+            assert!(error.contains(SHORT_ORIGIN_SETTING) && !error.contains("short.example"), "{error}");
+        }
+    }
+
+    #[test]
+    fn production_trust_makes_the_short_origin_empty() {
+        assert_eq!(short_origin(Some("https://short.example"), Some(PRODUCTION_TRUST)).unwrap(), "");
+        assert_eq!(short_origin(Some("not an origin"), Some(PRODUCTION_TRUST)).unwrap(), "");
     }
 
     #[test]

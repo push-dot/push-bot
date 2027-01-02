@@ -3,9 +3,9 @@ time-zone "Asia/Seoul"
 epoch "2026-01-01T00:00:00Z"
 answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
 answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "PRO", "usage": "크레딧 42% 사용", "toneKey": "as_is", "toneOptions": [{"key": "as_is", "label": "그대로"}], "accessKey": "AUTO", "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": ""}
-answer source meBilling with {"loaded": true, "plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "1월 5일에 다시 채워져요.", "topupText": "", "open": true, "bots": [], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
+answer source meBilling with {"loaded": true, "plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "1월 5일에 다시 채워져요.", "topupText": "", "open": true, "bots": [], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "wonText": "14,000원", "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
 answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [{"key": "notifyAiDone", "label": "Bot 작업 완료", "sub": "앱을 닫아도 끝나면 알려드려요", "on": true}, {"key": "notifyOffer", "label": "제안 받음", "sub": "", "on": false}], "marketing": false, "conversationMemory": false, "memoryCoversSaved": false, "memoryConsentVersion": "", "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [{"key": "ko", "label": "한국어"}, {"key": "en", "label": "English"}], "themeOptions": [{"key": "light", "label": "라이트"}, {"key": "dark", "label": "다크"}, {"key": "system", "label": "시스템"}], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": ["상호 데브씨와이준", "대표자 채영준"]}
-answer source meUsage with {"hasUsage": false, "buckets": [], "models": []}
+answer source meUsage with {"hasUsage": false, "buckets": [], "ownModels": [], "managedModels": []}
 answer source getDetails with []
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"limits": [], "blocked": null, "purchasedMicroCredits": 0}}
 
@@ -120,7 +120,7 @@ test "adding a key sends it once and says it was saved"
   tap "code-key-add-ANTHROPIC"
   clock settle
   clock data
-  expect text "code-key-title" == "Anthropic API 키 추가"
+  expect text "title-code-key" == "Anthropic 연결"
   expect tree has "code-key-credits"
   type "code-key-input" "sk-test-aaaaaaaaaaaaaaaaaaaaaaaa"
   tap "code-key-save"
@@ -156,11 +156,9 @@ test "a first key stops at the agreement and nothing is sent"
   clock settle
   clock data
   type "code-key-input" "sk-test-aaaaaaaaaaaaaaaaaaaaaaaa"
-  tap "code-key-save"
-  clock settle
-  expect tree has "code-key-consent"
-  expect tree missing "code-key-save"
-  tap "code-key-not-now"
+  expect tree has "code-key-details"
+  expect sent codeKeySave times == 0
+  back
   clock settle
   tap "code-key-add-ANTHROPIC"
   clock settle
@@ -179,7 +177,6 @@ test "an agreement version the app does not know sends nothing"
   type "code-key-input" "sk-test-aaaaaaaaaaaaaaaaaaaaaaaa"
   tap "code-key-save"
   clock settle
-  expect tree missing "code-key-consent"
   expect tree has "code-key-error"
   expect text "code-key-input" == "•••"
 
@@ -270,15 +267,18 @@ test "a first key shows the agreement and saves only after the tap"
   clock settle
   clock data
   type "code-key-input" "sk-test-aaaaaaaaaaaaaaaaaaaaaaaa"
-  tap "code-key-save"
+  expect text "code-key-line-2" == "Code⁠에 쓴 요⁠청⁠과 코⁠드⁠를 미⁠국⁠의 Anthropic⁠으⁠로 보⁠내⁠요⁠."
+  tap "code-key-details"
   clock settle
   clock data
   expect tree has "consent-heading-stored"
   expect tree has "consent-body-refuse"
-  expect tree has "code-key-privacy"
-  expect tree missing "code-key-input"
+  expect tree has "consent-privacy"
+  back
+  clock settle
+  clock data
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/connections/anthropic" method PUT times == 0
-  tap "code-key-agree"
+  tap "code-key-save"
   clock settle
   clock data
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/connections/anthropic" method PUT body.version == "1.0"
@@ -297,10 +297,7 @@ test "not now at the agreement drops the key and sends nothing"
   clock settle
   clock data
   type "code-key-input" "sk-test-aaaaaaaaaaaaaaaaaaaaaaaa"
-  tap "code-key-save"
-  clock settle
-  clock data
-  tap "code-key-not-now"
+  tap "code-key-close"
   clock settle
   clock data
   expect tree missing "code-key-add"
@@ -319,10 +316,7 @@ test "close at the agreement drops the key and sends nothing"
   clock settle
   clock data
   type "code-key-input" "sk-test-aaaaaaaaaaaaaaaaaaaaaaaa"
-  tap "code-key-save"
-  clock settle
-  clock data
-  tap "code-key-close"
+  back
   clock settle
   clock data
   tap "code-key-add-ANTHROPIC"
@@ -343,9 +337,6 @@ test "leaving the app at the agreement drops the key and sends nothing"
   clock settle
   clock data
   type "code-key-input" "sk-test-aaaaaaaaaaaaaaaaaaaaaaaa"
-  tap "code-key-save"
-  clock settle
-  clock data
   prefer visibility-state hidden
   prefer visibility-state visible
   clock settle
@@ -369,9 +360,6 @@ test "a failed agreement saves nothing and keeps the field"
   tap "code-key-save"
   clock settle
   clock data
-  tap "code-key-agree"
-  clock settle
-  clock data
   expect tree has "code-key-error"
   expect text "code-key-input" == "•••"
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys/ANTHROPIC" method PUT times == 0
@@ -391,16 +379,13 @@ test "a key refused after the agreement does not ask for it again"
   tap "code-key-save"
   clock settle
   clock data
-  tap "code-key-agree"
-  clock settle
-  clock data
   expect tree has "code-key-error"
   expect text "code-key-input" == ""
   type "code-key-input" "sk-test-aaaaaaaaaaaaaaaaaaaaaaaa"
   tap "code-key-save"
   clock settle
   clock data
-  expect tree missing "consent-heading-stored"
+  expect tree missing "code-key-details"
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/connections/anthropic" method PUT times == 1
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys/ANTHROPIC" method PUT times == 2
 
@@ -412,10 +397,16 @@ test "from a session the agreement is recorded without a key"
   at "/my/connections/code-keys/ANTHROPIC?from=session"
   clock data
   clock settle
+  tap "code-key-details"
+  clock settle
+  clock data
   expect tree has "consent-heading-stored"
+  tap "consent-text-close"
+  clock settle
+  clock data
   expect tree missing "code-key-input"
-  expect text "code-key-agree" == "동⁠의⁠하⁠기"
-  tap "code-key-agree"
+  expect text "code-key-save" == "연⁠결⁠하⁠기"
+  tap "code-key-save"
   clock settle
   clock data
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/connections/anthropic" method PUT times == 1
@@ -449,7 +440,7 @@ test "from a session a failed agreement says so and asks for no key"
   at "/my/connections/code-keys/ANTHROPIC?from=session"
   clock data
   clock settle
-  tap "code-key-agree"
+  tap "code-key-save"
   clock settle
   clock data
   expect text "code-key-error" == "동⁠의⁠를 저⁠장⁠하⁠지 못⁠했⁠어⁠요⁠. 다⁠시 시⁠도⁠해 주⁠세⁠요⁠."
@@ -469,7 +460,7 @@ test "from a session a failed key list offers a retry"
   tap "code-key-retry-load"
   clock settle
   clock data
-  expect tree has "consent-heading-stored"
+  expect tree has "code-key-line-0"
   expect tree missing "code-key-failed"
 
 test "from a session with the feature off the page says so"
@@ -482,7 +473,7 @@ test "from a session with the feature off the page says so"
   clock settle
   expect tree has "code-key-off"
   expect tree missing "consent-heading-stored"
-  expect disabled "code-key-agree"
+  expect disabled "code-key-save"
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/connections/anthropic" method PUT times == 0
 
 test "a failed agreement keeps the typed key until the sheet is closed"
@@ -496,16 +487,20 @@ test "a failed agreement keeps the typed key until the sheet is closed"
   clock settle
   clock data
   type "code-key-input" "sk-test-aaaaaaaaaaaaaaaaaaaaaaaa"
-  tap "code-key-save"
+  tap "code-key-details"
   clock settle
+  clock data
   expect text "consent-title" == "내 Anthropic API 키⁠를 저⁠장⁠할⁠까⁠요⁠?"
-  tap "code-key-agree"
+  back
+  clock settle
+  clock data
+  tap "code-key-save"
   clock settle
   clock data
   clock settle
   expect tree has "code-key-error"
   expect text "code-key-input" == "•••"
-  tap "code-key-close"
+  back
   clock settle
   tap "code-key-add-ANTHROPIC"
   clock settle
@@ -518,7 +513,7 @@ test "the agreement for a saved key asks about using it, not saving it"
   at "/my/connections/code-keys/ANTHROPIC?from=session"
   clock data
   clock settle
-  expect text "consent-title" == "내 Anthropic API 키⁠를 쓰⁠는 데 동⁠의⁠할⁠까⁠요⁠?"
+  expect text "code-key-title" == "내 Anthropic API 키⁠를 쓰⁠는 데 동⁠의⁠할⁠까⁠요⁠?"
 
 test "at the largest text the add button stands under the company name"
   size 320x568
@@ -532,8 +527,9 @@ test "at the largest text the add button stands under the company name"
   tap "code-key-add-ANTHROPIC"
   clock settle
   clock data
-  expect layout "code-key-input" top >= layout "root" top
+  scroll "code-key-input"
   expect layout "code-key-input" bottom <= layout "code-key-save" top
+  scroll "code-key-save"
   expect layout "code-key-save" bottom <= layout "root" bottom
 
 test "at the largest text the last digits of a saved key stand under the company name"
@@ -576,7 +572,7 @@ test "a tap closes the banner at once"
   tap "code-key-add-ANTHROPIC"
   clock settle
   clock data
-  expect text "code-key-title" == "Anthropic API 키 추가"
+  expect text "title-code-key" == "Anthropic 연결"
   expect tree has "code-key-credits"
   type "code-key-input" "sk-test-aaaaaaaaaaaaaaaaaaaaaaaa"
   tap "code-key-save"
@@ -598,7 +594,7 @@ test "a touch that is no tap leaves the banner timer running"
   tap "code-key-add-ANTHROPIC"
   clock settle
   clock data
-  expect text "code-key-title" == "Anthropic API 키 추가"
+  expect text "title-code-key" == "Anthropic 연결"
   expect tree has "code-key-credits"
   type "code-key-input" "sk-test-aaaaaaaaaaaaaaaaaaaaaaaa"
   tap "code-key-save"

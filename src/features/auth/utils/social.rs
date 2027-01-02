@@ -36,6 +36,7 @@ impl Provider {
     }
 }
 
+#[cfg(test)]
 pub fn login_failed(provider: Provider) -> String {
     login_failed_in("ko", provider)
 }

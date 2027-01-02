@@ -6,10 +6,10 @@ answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" w
 answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1" with 200 {"data": {"id": "b1", "kind": "push", "displayName": "Push Bot", "companyName": "", "color": null, "postingId": null, "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": null, "unread": false, "activity": null, "outcome": null, "posting": null, "fit": null}}
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/settings" method PATCH with 200 {"data": {}}
-answer source meBilling with {"loaded": true, "plan": "PRO", "hasUsage": true, "percent": 0, "percentText": "0%", "amountText": "", "planLine": "PRO · 이번 달", "refill": "", "topupText": "", "open": true, "bots": [], "credits": {"priceText": "", "priceUnavailable": false, "buyable": false, "terms": []}}
+answer source meBilling with {"loaded": true, "plan": "PRO", "hasUsage": true, "percent": 0, "percentText": "0%", "amountText": "", "planLine": "PRO · 이번 달", "refill": "", "topupText": "", "open": true, "bots": [], "credits": {"priceText": "", "priceUnavailable": false, "wonText": "14,000원", "buyable": false, "terms": []}}
 answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "사진", "status": "idle"}]}
 answer source codeFlag with {"known": true, "enabled": true}
-answer source codeConsents with {"off": false}
+answer source codeConsents with {"off": false, "version": ""}
 answer source codeLimits with {"limits": [], "blocked": null, "purchasedCredits": 0, "retryMs": 0, "otherSideFree": false, "ownLimits": []}
 
 test "chat refused photo at the largest text"

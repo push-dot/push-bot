@@ -58,6 +58,7 @@ impl MemoryEditState {
     }
 }
 
+#[cfg(test)]
 pub fn reduce(state: &MemoryEditState, event: &MemoryEditEvent) -> MemoryEditState {
     reduce_in("ko", state, event)
 }

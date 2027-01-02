@@ -1,7 +1,6 @@
 use h1, b1, b2, c1, c2, button from "../../../theme/tokens.contract"
 use TermsDocument, TermsText, LegalDocuments, LegalLinks from "../../terms/index.contract"
 use keepWords from "../../../shared/components/text.contract"
-use SheetBody from "../../../shared/components/sheet_body.contract"
 
 shape AgreeReply
   ok: bool
@@ -26,6 +25,7 @@ component TermsStep
     leave: action
     done: action
     accessPending: bool
+    country: string
   state viewing = ""
   state age14 = false
   state service = false
@@ -99,7 +99,7 @@ component TermsStep
       if early
         send agreed = agreeTermsEarly(legal.version, termsRetried)
       else
-        send agreed = agreeTerms(marketing, legal.version, termsRetried)
+        send agreed = agreeTerms(marketing, legal.version, termsRetried, country)
   action afterAgree
     match agreed
       case some(r)
@@ -124,7 +124,7 @@ component TermsStep
   view
     column flex=1 min-height=0 display="flex" flex-direction="column"
       if viewing != ""
-        TermsDocument(kind=viewing, termsAgreed=some(agreedVersion), canAgree=(viewing != "privacyPolicy" and agreedVersion == ""), showBar=true, close=closeDoc, agree=agreeDoc)
+        TermsDocument(kind=viewing, termsAgreed=some(agreedVersion), canAgree=(viewing != "privacyPolicy" and agreedVersion == "" and not bundled.missing), showBar=true, close=closeDoc, agree=agreeDoc)
       else
         header display=(early ? "none" : "flex") align-items="center" padding="0 16px" min-height=44
           if not gate and not early
@@ -137,9 +137,10 @@ component TermsStep
               text keepWords(t("auth.terms.subtitle")) class=b2 color="push.t2" margin-top=8
             if legalOk
               text keepWords(t("auth.terms.effective", date=legal.dateText, version=legal.version)) class=c1 color="push.t3" margin-top=8 testId="terms-version"
-            else if legalFailed
+            else if legalFailed and not bundled.missing
               text bundled.effective class=c1 color="push.t3" margin-top=8 testId="terms-version"
             if legalFailed
+              text keepWords(t("common.loadFailedRetry")) overflow-wrap="anywhere" class=c1 color="push.t2" role="alert" margin-top=8 testId="terms-load-failed"
               button press=retryLegal appearance="none" align-self="flex-start" min-height=44 display="flex" align-items="center" testId="terms-retry"
                 text t("common.retry") class=c1 font-weight=700 color="push.acText"
             if showPrevious
@@ -160,7 +161,7 @@ component TermsStep
                 column width=24 height=24 box-sizing="border-box" border-radius=8 align-items="center" justify-content="center" background-color=(age14 ? "push.ac" : "transparent") border=(age14 ? "2px solid push.ac" : "2px solid push.t3") testId="term-age14-box"
                   if age14
                     image "symbol:checkmark" color="push.onFill" font-size="0.875rem"
-                row flex=1 min-height=24 align-items="center" gap=8
+                row flex=1 min-height=24 align-items="flex-start" gap=8
                   text t("auth.terms.required") class=c1 line-height="1.5rem" font-weight=700 color="push.t1" white-space="nowrap"
                   text t("auth.terms.age") class=b2 line-height="1.5rem" flex=1 min-width=0 text-align="left"
               row align-items="center"
@@ -168,7 +169,7 @@ component TermsStep
                   column width=24 height=24 box-sizing="border-box" border-radius=8 align-items="center" justify-content="center" background-color=(service ? "push.ac" : "transparent") border=(service ? "2px solid push.ac" : "2px solid push.t3")
                     if service
                       image "symbol:checkmark" color="push.onFill" font-size="0.875rem"
-                  row flex=1 min-height=24 align-items="center" gap=8
+                  row flex=1 min-height=24 align-items="flex-start" gap=8
                     text t("auth.terms.required") class=c1 line-height="1.5rem" font-weight=700 color="push.t1" white-space="nowrap"
                     text t("my.terms") class=b2 line-height="1.5rem" flex=1 text-align="left" white-space="nowrap"
                 button press=openDoc("termsOfService") appearance="none" aria-label=t("auth.terms.viewService") testId="open-service" width=44 height=44 margin-right=-12 display="flex" align-items="center" justify-content="center"
@@ -178,7 +179,7 @@ component TermsStep
                   column width=24 height=24 box-sizing="border-box" border-radius=8 align-items="center" justify-content="center" background-color=(privacy ? "push.ac" : "transparent") border=(privacy ? "2px solid push.ac" : "2px solid push.t3")
                     if privacy
                       image "symbol:checkmark" color="push.onFill" font-size="0.875rem"
-                  row flex=1 min-height=24 align-items="center" gap=8
+                  row flex=1 min-height=24 align-items="flex-start" gap=8
                     text t("auth.terms.required") class=c1 line-height="1.5rem" font-weight=700 color="push.t1" white-space="nowrap"
                     text t("auth.terms.privacy") class=b2 line-height="1.5rem" flex=1 min-width=0 text-align="left"
                 button press=openDoc("privacyConsent") appearance="none" aria-label=t("auth.terms.viewPrivacy") testId="open-privacy" width=44 height=44 margin-right=-12 display="flex" align-items="center" justify-content="center"
@@ -189,7 +190,7 @@ component TermsStep
                     column width=24 height=24 box-sizing="border-box" border-radius=8 align-items="center" justify-content="center" background-color=(marketing ? "push.ac" : "transparent") border=(marketing ? "2px solid push.ac" : "2px solid push.t3")
                       if marketing
                         image "symbol:checkmark" color="push.onFill" font-size="0.875rem"
-                    row flex=1 min-height=24 align-items="center" gap=8
+                    row flex=1 min-height=24 align-items="flex-start" gap=8
                       text t("auth.terms.optional") class=c1 line-height="1.5rem" font-weight=700 color="push.t3" white-space="nowrap"
                       text t("auth.terms.marketing") class=b2 line-height="1.5rem" flex=1 min-width=0 text-align="left"
                   button press=openDoc("marketingConsent") appearance="none" aria-label=t("auth.terms.viewMarketing") testId="open-marketing" width=44 height=44 margin-right=-12 display="flex" align-items="center" justify-content="center"

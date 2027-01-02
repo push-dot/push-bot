@@ -2,7 +2,8 @@ use serde_json::{json, Value as Json};
 
 use crate::features::chat::types::date_ms;
 use crate::features::chat::{
-    empty_chat, event_of, reduce, Attachment, Awaiting, ChatAction, ChatItem, ChatState, HandoverStatus, Link, Run, RunNotice, RunStatus, ToolItem, ToolState,
+    empty_chat, empty_chat_in, event_of, reduce, Attachment, Awaiting, ChatAction, ChatItem, ChatState, HandoverStatus, Link, Run, RunNotice, RunStatus,
+    ToolItem, ToolState,
 };
 use crate::shared::utils::time::iso_string;
 
@@ -96,7 +97,7 @@ fn a_profile_change_line_offers_its_undo_and_the_next_tokens_start_a_new_line() 
             ),
             ev(3.0, json!({ "type": "token", "text": "고쳤어요" })),
         ],
-        empty_chat(),
+        empty_chat_in("ko"),
     );
     let undos: Vec<(&str, String)> = s
         .items
@@ -124,7 +125,7 @@ fn a_profile_change_line_offers_its_undo_and_the_next_tokens_start_a_new_line() 
                 json!({ "type": "tool", "name": "update_my_profile", "state": "err", "summary": "x", "result": { "changeId": "c2", "error": "no" } }),
             ),
         ],
-        empty_chat(),
+        empty_chat_in("ko"),
     );
     assert!(!failed.items.iter().any(|i| matches!(i, ChatItem::AgentText { .. })));
     let blank = run(
@@ -819,7 +820,7 @@ fn a_password_in_chat_leaves_a_notice_that_points_to_the_secure_card() {
             },
             ev(1.0, json!({ "type": "secret_in_chat", "messageId": "m1" })),
         ],
-        empty_chat(),
+        empty_chat_in("ko"),
     );
     let notices: Vec<_> = s
         .items

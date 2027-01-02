@@ -18,8 +18,11 @@ fn now_ms() -> f64 {
 #[test]
 fn every_shared_case_is_masked_as_listed_with_its_kinds() {
     let now = now_ms();
+    let vectors = vectors();
+    let cases = vectors["masked"].as_array().unwrap();
+    assert_eq!(cases.len(), 239);
     let mut wrong = Vec::new();
-    for case in vectors()["masked"].as_array().unwrap() {
+    for case in cases {
         let text = case["text"].as_str().unwrap();
         let masked = mask(text, now);
         let kinds: Vec<&str> = masked.kinds.iter().map(|kind| kind.name()).collect();
@@ -33,8 +36,11 @@ fn every_shared_case_is_masked_as_listed_with_its_kinds() {
 #[test]
 fn every_shared_kept_case_stays() {
     let now = now_ms();
+    let vectors = vectors();
+    let cases = vectors["kept"].as_array().unwrap();
+    assert_eq!(cases.len(), 157);
     let mut wrong = Vec::new();
-    for case in vectors()["kept"].as_array().unwrap() {
+    for case in cases {
         let text = case.as_str().unwrap();
         let masked = mask(text, now);
         if masked.text != text || masked.found() {

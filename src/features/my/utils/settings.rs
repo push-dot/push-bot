@@ -12,6 +12,7 @@ pub struct SupportContext<'a> {
     pub diagnostics: &'a str,
 }
 
+#[cfg(test)]
 pub fn support_body(context: &SupportContext<'_>) -> String {
     support_body_in("ko", context)
 }
@@ -34,6 +35,7 @@ pub fn support_body_in(language: &str, context: &SupportContext<'_>) -> String {
     lines.join("\n")
 }
 
+#[cfg(test)]
 pub fn tone_row_label(label: &str) -> String {
     tone_row_label_in("ko", label)
 }
@@ -46,6 +48,7 @@ pub fn failed_text_in(language: &str, title_key: &str) -> String {
     format!("{}. {}", catalog_text(language, title_key, &[]), catalog_text(language, "my.retryBody", &[]))
 }
 
+#[cfg(test)]
 pub fn marketing_result(on: bool, iso: Option<&str>, now: &Local) -> String {
     marketing_result_in("ko", on, iso, now)
 }
@@ -65,6 +68,7 @@ pub fn marketing_result_in(language: &str, on: bool, iso: Option<&str>, now: &Lo
     catalog_text(language, "my.marketing.notice", &[("date", &date), ("answer", &answer)])
 }
 
+#[cfg(test)]
 pub fn marketing_opt_in_notice(iso: Option<&str>, now: &Local) -> String {
     marketing_opt_in_notice_in("ko", iso, now)
 }
@@ -91,14 +95,20 @@ pub fn phone_text(raw: &str) -> String {
     }
 }
 
-pub fn paid_lines() -> Vec<String> {
+pub fn paid_lines_in(language: &str) -> Vec<String> {
     crate::features::billing::SUBSCRIPTION_TERMS
         .into_iter()
         .chain(crate::features::billing::CREDIT_TERMS)
-        .map(|key| catalog_text("ko", key, &[]))
+        .map(|key| catalog_text(language, key, &[]))
         .collect()
 }
 
+#[cfg(test)]
+pub fn paid_lines() -> Vec<String> {
+    paid_lines_in("ko")
+}
+
+#[cfg(test)]
 pub fn support_mail(op: &LegalOperator, context: &SupportContext<'_>) -> String {
     support_mail_in("ko", op, context)
 }

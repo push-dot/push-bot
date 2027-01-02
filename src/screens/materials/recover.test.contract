@@ -1,6 +1,6 @@
 fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
 answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "", "tenure": "", "tenureYears": "", "intro": "", "skills": [], "skillsText": "", "careers": [], "careerDrafts": []}
-answer source meBilling with {"loaded": true, "plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "topupText": "", "open": true, "bots": [], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
+answer source meBilling with {"loaded": true, "plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "topupText": "", "open": true, "bots": [], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "wonText": "14,000원", "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
 answer source codeLimits with {"limits": [], "blocked": null, "purchasedCredits": 0, "retryMs": 0, "otherSideFree": false, "ownLimits": []}
 answer source codeFlag with {"known": true, "enabled": true}
 answer source codeSessions with {"loaded": true, "error": "", "items": []}
@@ -13,14 +13,14 @@ test "the library reads its list when a failed start then succeeds and then stop
   clock data
   clock settle
   expect tree has "materials-error"
-  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" method GET times == 2
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" method GET times == 1
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" method GET with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "file", "id": "f1", "title": "하나.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   clock +5
   clock data
   clock settle
-  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" method GET times == 3
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" method GET times == 2
   expect tree has "open-file-f1"
   expect tree missing "materials-error"
   clock +8000
-  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" method GET times == 3
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" method GET times == 2

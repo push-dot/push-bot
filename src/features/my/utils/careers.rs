@@ -34,6 +34,9 @@ pub fn current_role(headline: &str, careers: &[Career]) -> String {
 
 pub fn parse_ym(text: &str) -> String {
     let t = js_trim(text);
+    if let Some(parsed) = month_then_year(&t) {
+        return parsed;
+    }
     let Some(year) = t.get(..4).filter(|y| y.bytes().all(|b| b.is_ascii_digit())) else {
         return String::new();
     };
@@ -53,8 +56,41 @@ pub fn parse_ym(text: &str) -> String {
     }
 }
 
-pub fn ym_text(date: Option<&str>) -> String {
+fn month_then_year(t: &str) -> Option<String> {
+    let month_len = t.bytes().take_while(u8::is_ascii_digit).count();
+    if month_len != 1 && month_len != 2 {
+        return None;
+    }
+    let rest = &t[month_len..];
+    let sep = rest.chars().next()?;
+    if !(matches!(sep, '.' | '-' | '/') || is_js_space(sep)) {
+        return None;
+    }
+    let year = &rest[sep.len_utf8()..];
+    if year.len() != 4 || !year.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let month: u32 = t[..month_len].parse().unwrap_or(0);
+    if (1..=12).contains(&month) {
+        Some(format!("{year}-{month:02}"))
+    } else {
+        Some(String::new())
+    }
+}
+
+fn ym_key(date: Option<&str>) -> String {
     date.unwrap_or_default().chars().take(7).collect::<String>().replacen('-', ".", 1)
+}
+
+pub fn ym_text_in(language: &str, date: Option<&str>) -> String {
+    let date = date.unwrap_or_default();
+    if date.is_empty() {
+        return String::new();
+    }
+    let (Some(year), Some(month)) = (date.get(..4), date.get(5..7)) else {
+        return ym_key(Some(date));
+    };
+    catalog_text(language, "my.career.month", &[("year", year), ("month", month)])
 }
 
 fn start_of_month(ym: &str) -> String {
@@ -67,21 +103,22 @@ fn end_of_month(ym: &str) -> String {
     format!("{ym}-{}", Zone::new(0).date(year, month + 1, 0).day)
 }
 
+#[cfg(test)]
 pub fn career_period(started_on: Option<&str>, ended_on: Option<&str>) -> String {
     career_period_in("ko", started_on, ended_on)
 }
 
 pub fn career_period_in(language: &str, started_on: Option<&str>, ended_on: Option<&str>) -> String {
     let ended_on = ended_on.filter(|e| !e.is_empty());
-    let end = ended_on.map_or_else(|| catalog_text(language, "my.present", &[]), |e| ym_text(Some(e)));
+    let end = ended_on.map_or_else(|| catalog_text(language, "my.present", &[]), |e| ym_text_in(language, Some(e)));
     match (started_on.filter(|s| !s.is_empty()), ended_on) {
-        (Some(start), _) => format!("{} – {end}", ym_text(Some(start))),
+        (Some(start), _) => format!("{} – {end}", ym_text_in(language, Some(start))),
         (None, Some(_)) => format!("– {end}"),
         (None, None) => end,
     }
 }
 
-pub fn to_career_draft(c: &Career, index: usize) -> CareerDraft {
+fn career_draft(c: &Career, index: usize, start: String, end: String) -> CareerDraft {
     let started = c.started_on.as_deref().filter(|s| !s.is_empty());
     let ended = c.ended_on.as_deref().filter(|e| !e.is_empty());
     CareerDraft {
@@ -93,11 +130,21 @@ pub fn to_career_draft(c: &Career, index: usize) -> CareerDraft {
         ),
         company: c.company.clone(),
         role: c.role.clone(),
-        start: ym_text(c.started_on.as_deref()),
-        end: ended.map(|e| ym_text(Some(e))).unwrap_or_default(),
+        start,
+        end,
         current: ended.is_none(),
         description: c.description.clone(),
     }
+}
+
+pub fn to_career_draft(c: &Career, index: usize) -> CareerDraft {
+    let ended = c.ended_on.as_deref().filter(|e| !e.is_empty());
+    career_draft(c, index, ym_key(c.started_on.as_deref()), ym_key(ended))
+}
+
+pub fn to_career_draft_in(language: &str, c: &Career, index: usize) -> CareerDraft {
+    let ended = c.ended_on.as_deref().filter(|e| !e.is_empty());
+    career_draft(c, index, ym_text_in(language, c.started_on.as_deref()), ym_text_in(language, ended))
 }
 
 fn saved_key(key: &str) -> Option<(&str, &str, &str)> {
@@ -113,7 +160,7 @@ fn saved_key(key: &str) -> Option<(&str, &str, &str)> {
 
 fn date_of(typed: &str, saved: Option<&str>, pick: fn(&str) -> String) -> String {
     match saved.filter(|s| !s.is_empty()) {
-        Some(saved) if ym_text(Some(saved)) == ym_text(Some(typed)) => saved.into(),
+        Some(saved) if ym_key(Some(saved)) == ym_key(Some(typed)) => saved.into(),
         _ => pick(typed),
     }
 }

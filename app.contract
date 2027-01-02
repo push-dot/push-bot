@@ -1,29 +1,36 @@
 use keepWords from "./src/shared/components/text.contract"
 use SignedOutScreen, WaitingScreen, AccessErrorScreen, TermsUpdateAlert, Done, PushDevice, RestoredToast from "./src/features/auth/index.contract"
-use BotsScreens, isBotsSheet, ownsBots, botsDetent from "./src/screens/bots/stack.contract"
-use ConsentView, SuggestionReply from "./src/features/bots/index.contract"
-use ChatScreens, isChatSheet, ownsChat, chatDetent, isQuickInput from "./src/screens/chat/stack.contract"
-use MaterialsScreens, isMaterialsSheet, ownsMaterials, materialsDetent from "./src/screens/materials/stack.contract"
+use BotsScreens, ownsBots from "./src/screens/bots/stack.contract"
+use ConsentView, SuggestionReply, AiNotice, KeepViews from "./src/features/bots/index.contract"
+use ChatScreens, ownsChat, isQuickInput from "./src/screens/chat/stack.contract"
+use MaterialsScreens, ownsMaterials from "./src/screens/materials/stack.contract"
 use DocView from "./src/features/materials/index.contract"
-use CodeScreens, ownsCode, isCodeSheet, codeDetent from "./src/screens/code/stack.contract"
-use MyScreens, ownsMy, isMySheet, myDetent from "./src/screens/my/stack.contract"
-use PurchaseRecovery, MyBilling, MyProfile, ConnectionGrant, ConnectionGrantUse, codeCompanyName, isCodeCompany, consentServiceName, isConnectionService from "./src/features/my/index.contract"
+use CodeScreens, ownsCode from "./src/screens/code/stack.contract"
+use MyScreens, ownsMy from "./src/screens/my/stack.contract"
+use ConnectionSource from "./src/shared/components/connection_gate.contract"
+use CodeKeys from "./src/shared/components/code_keys.contract"
+use CodePlugins from "./src/shared/components/plugin_list.contract"
+use GitHubStatus, GitHubRepos from "./src/features/github/index.contract"
+use GoogleConnection, NotionConnection, DriveConnection from "./src/features/my/index.contract"
+use PurchaseRecovery, MyBilling, MyProfile, ConnectionGrant, ConnectionGrantUse, isCodeCompany, isConnectionService from "./src/features/my/index.contract"
 use NotFoundScreen from "./src/screens/shared/notfound.contract"
 use CodeUnavailableScreen from "./src/screens/shared/unavailable.contract"
 use A2uiTestHarness from "./src/features/a2ui/index.contract"
 use CompaniesHeader, NewBotHeader from "./src/screens/bots/header.contract"
-use HomeNativeHeader from "./src/screens/bots/home_native_header.contract"
+use AddBotButton from "./src/screens/bots/add_bot_button.contract"
 use HomeDrawer from "./src/screens/bots/home_drawer.contract"
-use ChatNativeHeader, ChatFindHeader, QuickHeader, ChangeHeader, ReviewHeader, FileHeader, SecureInputHeader from "./src/screens/chat/native_header.contract"
+use ChatNativeHeader, QuickHeader, ChangeHeader, ReviewHeader, SecureInputHeader from "./src/screens/chat/native_header.contract"
 use ChatHeader, ChatPlaceholder, Matches from "./src/features/chat/index.contract"
-use MaterialsHeader from "./src/screens/materials/header.contract"
 use DocViewHeader from "./src/screens/materials/doc_header.contract"
+use MyHeader from "./src/screens/my/header.contract"
+use PageHeader from "./src/shared/components/page_header.contract"
+use kindOf, presentedIn, nestedIn, closeUrl from "./src/shared/components/modal_rule.contract"
 use SavedFile from "./src/features/files/index.contract"
 use CrashReportSheet from "./src/features/crash/index.contract"
 use Toast from "./src/shared/components/toast.contract"
-use TitleHeader, ModalTitleHeader from "./src/screens/shared/header.contract"
-use MyHeader, ConnectionsHeader from "./src/screens/my/header.contract"
-use CodeHeader, CodeSessionHeader from "./src/screens/code/header.contract"
+use AppHeader from "./src/shared/components/app_header.contract"
+use SearchHeader, Search, noSearch, searchOn, searchField, searchText, searchWord, readySearch from "./src/shared/components/search_header.contract"
+use SearchCapsule from "./src/shared/components/search_capsule.contract"
 use CodeDeleteResult from "./src/features/code/index.contract"
 use b1, b2, c1, h1, h3, tab, button from "./src/theme/tokens.contract"
 use subscribePush, pushPermissionState, PushSubscription, PushPermissionStatus from "@exact/push"
@@ -45,6 +52,7 @@ shape DeviceTime
   utcOffset: number
   timeZone: string
   resolvedLocale: string
+  formatLocale: string
 shape Access
   kind: AccessKind
   step: string
@@ -124,6 +132,7 @@ routes nav
     codeModel "/code/:sessionId/model"
     codePublish "/code/:sessionId/publish"
     codeAttach "/code/:sessionId/attach"
+    codeConsent "/code/:sessionId/consent"
     crashReportCode "/crash-report/code"
   tab materials "/materials"
     evidenceEdit "/materials/evidence/:id"
@@ -148,6 +157,8 @@ routes nav
     usage "/my/usage"
     memory "/my/memory"
     account "/my/account"
+    aiTransferNotice "/my/account/ai-transfer"
+    aiTransferAgree "/my/account/ai-transfer/agree"
     notifications "/my/notifications"
     theme "/my/theme"
     inviteLink "/my/invite/link"
@@ -158,6 +169,7 @@ routes nav
     notionPages "/my/connections/notion"
     driveFiles "/my/connections/drive"
     connectionConsent "/my/connections/consent/:service"
+    consentText "/my/connections/consent-text/:service"
     deleteAccount "/my/delete"
     terms "/my/terms/:section"
     termsUpdate "/my/terms-update"
@@ -174,6 +186,8 @@ component PushBot
   state pushPrompted = false persist
   state pushError = ""
   state codePicks: CodeModelChoice[] = []
+  state codeAgreedId = ""
+  state codeAgreedSeq = 0
   state codeSessionModels: CodeModelChoice[] = []
   state codeCosts: CodeModelChoice[] = []
   state codeSessionCosts: CodeModelChoice[] = []
@@ -187,6 +201,11 @@ component PushBot
   state codeDeletedIds: string[] = []
   state codeListReload = 0
   state codeListSeen = false
+  action noteCodeAgreed(sessionId: string)
+    codeAgreedId = sessionId
+    codeAgreedSeq = codeAgreedSeq + 1
+  action clearCodeAgreed
+    codeAgreedId = ""
   action markCodeListSeen
     codeListSeen = true
   action reloadCodeSessions
@@ -241,9 +260,10 @@ component PushBot
   resource delivery = exactDelivery() as shape AppDelivery
   derive appVersion = delivery.version == "" ? "1.0.0" : delivery.version
   resource deviceTime = exactTime() as shape DeviceTime
+  resource update = updateGate(minAppVersion, appVersion, deviceTime.resolvedLocale) as shape UpdateGate
   resource pageHost = exactPage() as shape PageHost else empty()
   resource viewport = exactViewport() as shape AppViewport else empty()
-  resource access = access(appVersion, delivery.buildNumber, deviceTime.resolvedLocale) as shape Access
+  resource access = access(appVersion, delivery.buildNumber, deviceTime.resolvedLocale, deviceTime.timeZone) as shape Access
   resource siteActions = siteActions() as shape SiteActions transient
   resource links = legalLinks(access.termsVersion) when access.kind == "admitted" as shape LegalLinks else empty() transient
   resource gate = legalGate() as shape LegalGate transient
@@ -251,7 +271,6 @@ component PushBot
     every(500, refreshGate)
   action refreshGate
     refresh gate
-  resource update = updateGate(minAppVersion, appVersion) as shape UpdateGate
   derive updateRequired = update.required
   derive darkLook = theme == "dark" or (theme != "light" and viewport.prefersColorScheme == "dark")
   resource crash = crashReport() as shape CrashReport else empty() transient
@@ -326,6 +345,34 @@ component PushBot
   action refreshUpdate
     refresh update
   resource me = meProfile() when access.kind == "admitted" as shape MyProfile else empty() transient
+  state linksOn = false
+  task openLinks when access.kind == "admitted" and not linksOn and (drawerOpen or nav.tab == "code" or nav.tab == "my" or ownsCode(top(nav).name) or ["connections", "codeKeys", "codeKey", "notionPages", "driveFiles"].includes(top(nav).name))
+    after(1, turnLinksOn)
+  action turnLinksOn
+    linksOn = true
+  derive linksAsk = access.kind == "admitted" and linksOn
+  resource linkGoogle = meGoogleIntegration(access.termsVersion) when linksAsk as shape GoogleConnection else empty() transient
+  resource linkGithub = githubIntegration(access.termsVersion) when linksAsk as shape GitHubStatus else empty() transient
+  resource linkNotion = notionIntegration(access.termsVersion) when linksAsk as shape NotionConnection else empty() transient
+  resource linkDrive = driveIntegration(access.termsVersion) when linksAsk as shape DriveConnection else empty() transient
+  resource linkKeys = codeKeys() when linksAsk as shape CodeKeys else empty() transient
+  resource linkPlugins = codePlugins(access.termsVersion) when linksAsk as shape CodePlugins else empty() transient
+  resource linkRepos = githubRepos() when linksAsk and linkGithub.connected and linkGithub.userAuthorized as shape GitHubRepos else empty() transient
+  action reread(name: string)
+    if name == "google" or (name == "apps" and not pending(linkGoogle))
+      refresh linkGoogle
+    if name == "github" or ((name == "apps" or name == "code") and not pending(linkGithub))
+      refresh linkGithub
+    if name == "notion" or (name == "apps" and not pending(linkNotion))
+      refresh linkNotion
+    if name == "drive" or (name == "apps" and not pending(linkDrive))
+      refresh linkDrive
+    if name == "keys" or (name == "code" and not pending(linkKeys))
+      refresh linkKeys
+    if name == "plugins" or (name == "code" and not pending(linkPlugins))
+      refresh linkPlugins
+    if name == "repos" or (name == "code" and not pending(linkRepos))
+      refresh linkRepos
   resource consentGrant = connectionConsentGrant() as shape ConnectionGrant else empty() transient
   mutation consentGranted as shape Done refreshes consentGrant then afterConsentGranted
   mutation consentGrantCleared as shape Done refreshes consentGrant
@@ -390,13 +437,16 @@ component PushBot
   mutation gateAgreed as shape Done then afterGateAgree
   mutation gateDeclined as shape Done then afterGateDecline
   derive showConsentGate = access.kind == "admitted" and (gate.consentRequired or gate.transferUpdateRequired) and not gate.termsRequired and not gateDismissed and not (top(nav).name == "chat" or top(nav).name == "chatConsent" or top(nav).name == "newBot" or top(nav).name == "newBotConsent")
+  resource gateNotice = aiNotice() when showConsentGate as shape AiNotice else empty() transient
+  derive gateNoticeReady = current(gateNotice) or failed(gateNotice)
+  derive gateNoticeVersion = failed(gateNotice) or not current(gateNotice) ? "2.0" : gateNotice.version
   task resetGateDismiss when gate.revision > 0 key=gate.revision
     after(1, resetGate)
   action resetGate
     gateDismissed = false
-  action agreeGate()
+  action agreeGate(version: string)
     gateFailed = false
-    send gateAgreed = agreeConsents()
+    send gateAgreed = agreeConsents(version)
   action afterGateAgree
     match gateAgreed
       case some(r)
@@ -438,7 +488,7 @@ component PushBot
     nav = push(nav, path("termsUpdate"))
   action laterTermsUpdate
     send termsSeen = termsUpdateSeen(links.updateVersion)
-  task redirectTermsNotice when links.update and top(nav).name == "terms" and top(nav).params.section == "termsOfService"
+  task redirectTermsNotice when links.update and top(nav).name == "terms" and top(nav).params.section == "termsOfService" and searchParam(top(nav), "from") == ""
     after(1, toTermsUpdate)
   action toTermsUpdate
     nav = push(back(nav), path("termsUpdate"))
@@ -467,10 +517,6 @@ component PushBot
   state organizingNewBot = false
   action setOrganizingNewBot(v: bool)
     organizingNewBot = v
-  state searchTab = ""
-  derive searching = searchTab != "" and searchTab == nav.tab
-  action setSearching(v: bool)
-    searchTab = v ? nav.tab : ""
   state connectionsCount = 0
   state connectionsOnly = false
   action reportConnections(count: number, loaded: bool)
@@ -490,13 +536,30 @@ component PushBot
     drawerOpen = true
   action closeDrawer
     drawerOpen = false
-  derive homeActive = access.kind == "admitted" and nav.tab == "bots" and top(nav).name == "bots" and not searching
+  derive homeActive = access.kind == "admitted" and nav.tab == top(nav).name and not searching
   derive drawerShown = drawerOpen and homeActive
   task closeDrawerAway when drawerOpen and not homeActive
     after(1, closeDrawer)
-  state findChat = false
-  state findQuery = ""
+  state search = noSearch()
+  derive findChat = search.route == "chat" and searchOn(search)
+  derive findQuery = findChat ? search.text : ""
+  derive searching = searchOn(search) and search.route == top(nav).name
   state findHit = 0
+  action setSearch(next: Search)
+    if next.text != search.text
+      findHit = 0
+    search = next
+  task forgetSearch when search.route == "chat" and top(nav).name != "chat" or ["newBot", "connections", "notionPages"].includes(search.route) and not stack(nav).map(x => x.name).includes(search.route)
+    after(1, dropSearch)
+  action dropSearch
+    search = noSearch()
+  task advanceSearch when search.phase == "opening" or search.phase == "closing" or search.phase == "leaving" key=search.phase
+    after((search.phase == "opening" ? 1 : 450), nextSearch)
+  action nextSearch
+    search = search.phase == "opening" ? readySearch(search) : search.phase == "leaving" ? Search(noSearch(), route=search.route, hidden=true) : noSearch()
+  state ownCapsule = false
+  action useOwnCapsule
+    ownCapsule = true
   state quickSendSeq = 0
   state quickSendGo = 0
   state quickSendBot = ""
@@ -515,26 +578,12 @@ component PushBot
   derive findOrdinal = findHitIds.filter(id => id == findHitId).length - 1 - findHitIds.slice(0, findHit).filter(id => id == findHitId).length
   derive findWant = match findMatches.items.at(findHit) { case some(m) => m.messageId, case none => "" }
   derive findLabel = findHitIds.length == 0 ? "0/0" : `${findHit + 1}/${findHitIds.length}`
-  action setFinding(v: bool)
-    findChat = v
-    findQuery = ""
-    findHit = 0
-    if v
-      focus("find")
-  action editFinding(v: string)
-    findQuery = v
-    findHit = 0
   action olderFinding
     findHit = findHitIds.length == 0 ? 0 : (findHit + 1) % findHitIds.length
   action newerFinding
     findHit = findHitIds.length == 0 ? 0 : (findHit - 1 + findHitIds.length) % findHitIds.length
-  task clearFinding when findChat and top(nav).name != "chat"
-    after(1, dropFinding)
-  action dropFinding
-    findChat = false
-    findQuery = ""
-    findHit = 0
   state codeKept = "" persist
+  state keyRowKept = "" persist
   state codeEpoch = 0
   state codeDue = true
   state codeForced = false
@@ -568,10 +617,13 @@ component PushBot
     codeForced = true
     codeDue = true
     codeEpoch = codeEpoch + 1
-  task forgetCode when access.kind == "signedOut" and codeKept != ""
+  action noteKeyRow(shown: bool)
+    keyRowKept = shown ? "on" : "off"
+  task forgetCode when access.kind == "signedOut" and (codeKept != "" or keyRowKept != "")
     after(1, dropCode)
   action dropCode
     codeKept = ""
+    keyRowKept = ""
     codeDue = true
     codeEpoch = codeEpoch + 1
   task noteCodeHidden when pageHost.visibilityState == "hidden" and not codeHidden
@@ -599,10 +651,10 @@ component PushBot
   task confirmAccess when access.unconfirmed == some(true)
     after(1, sessionChanged)
   mutation offsetSet as shape Done
-  task syncOffset key=deviceTime.utcOffset
+  task syncOffset key=`${deviceTime.utcOffset}:${deviceTime.timeZone}`
     after(1, sendOffset)
   action sendOffset
-    send offsetSet = setTimeOffset(deviceTime.utcOffset)
+    send offsetSet = setTimeOffset(deviceTime.utcOffset, deviceTime.timeZone)
   resource pushPermission = pushPermissionState() as shape PushPermissionStatus transient
   state startupPushAsked = false
   mutation startupPushRead as shape PushPermissionStatus
@@ -692,35 +744,45 @@ component PushBot
   action pickDrawerTab(name: string)
     drawerOpen = false
     pick(name)
-  action openDrawerConnections
+  action openFromDrawer(url: string)
     drawerOpen = false
-    follow(path("connections"))
-  action openDrawerInvite
-    drawerOpen = false
-    follow(path("inviteLink"))
-  action openDrawerNewBot
-    drawerOpen = false
-    follow(path("newBot"))
+    follow(url)
   action back
     nav = back(nav)
   action swap(url: string)
     nav = replace(nav, url)
-  action openApplications
-    nav = push(nav, path("applications"))
+  state botAfterSheet = ""
+  state underSheet = ""
   action openBot(id: string)
-    nav = replace(nav, path("chat", id))
+    nav = back(nav)
+    botAfterSheet = id
+    underSheet = `${top(back(nav)).id}`
   action openBotClosingSheet(id: string)
-    nav = replace(back(nav), path("chat", id))
-  action toPlan
-    nav = select(nav, "my")
+    nav = back(back(nav))
+    botAfterSheet = id
+    underSheet = `${top(back(back(nav))).id}`
+  task openAfterSheet when botAfterSheet != "" key=botAfterSheet
+    after(450, enterBot)
+  action enterBot
+    if access.kind == "admitted" and underSheet == `${top(nav).id}`
+      nav = push(nav, path("chat", botAfterSheet))
+    botAfterSheet = ""
   action openCode(url: string)
     nav = push(nav, url)
   action openCodeSession(sessionId: string)
     nav = push(nav, path("session", sessionId))
-  action openPlanScreen
-    nav = push(nav, path("plan"))
+  derive onWeb = pageHost.platform == "web"
+  action closeModal(all: bool)
+    let under = closeUrl(stack(nav), all, onWeb)
+    nav = under == "" ? back(nav) : go(nav, under)
+  state materialId = ""
+  state materialName = ""
+  action nameMaterial(id: string, title: string)
+    materialId = id
+    materialName = title
   action openInTab(url: string)
-    nav = open(back(nav), url)
+    let under = closeUrl(stack(nav), true, onWeb)
+    nav = open(under == "" ? back(nav) : go(nav, under), url)
   state readAsk = 0
   state readId = ""
   state readEcho = 0
@@ -752,115 +814,69 @@ component PushBot
               if t.name != "code" or codeTab or nav.tab == "code"
                 column role="tabpanel" id=`panel-${t.name}` position="absolute" inset=0
                   for e in t.stack key=e.id
-                    column navigationKey=`${e.id}` navigationPresentation=(isCrashReport(e.name) or isBotsSheet(e.name) or isChatSheet(e.name) or isMaterialsSheet(e.name) or (isMySheet(e.name, e.params.section) and not (e.name == "connections" and pageHost.platform == "web")) or isCodeSheet(e.name) ? "modal" : "push") navigationSizing="page" navigationBar=(((e.name == "bots" or e.name == "materials") and searching) ? "none" : (e.name == "bots" or e.name == "chat" or (e.name == "connections" and pageHost.platform == "ios") ? "transparent" : (e.name == "notfound" or e.name == "unavailable" or (e.name == "connectionConsent" and not isConnectionService(e.params.service)) or (e.name == "codeKey" and not isCodeCompany(e.params.service))) ? "none" : "auto")) navigationDetent=(isCrashReport(e.name) ? "fit-content" : ownsMaterials(e.name) ? materialsDetent(e.name) : ownsChat(e.name) ? chatDetent(e.name, e.params.qs) : ownsMy(e.name) ? myDetent(e.name) : ownsCode(e.name) ? codeDetent(e.name) : botsDetent(e.name)) navigationGrabber="visible" position="absolute" inset=0 display="flex" flex-direction="column"
-                      if e.name == "materials" and not searching
-                        MaterialsHeader()
-                      else if e.name == "bots" and not searching
-                        HomeNativeHeader(onOpenMenu=openDrawer, onNew=follow(path("newBot")))
-                      else if e.name == "chat" and findChat
-                        ChatFindHeader(back=back)
+                    column navigationKey=`${e.id}` navigationPresentation=presentedIn(t.stack, e.id, onWeb) navigationSizing="page" navigationBar=(e.name == "bots" or e.name == "chat" or (e.name == "connections" and pageHost.platform == "ios") ? "transparent" : (e.name == "notfound" or e.name == "unavailable" or (e.name == "connectionConsent" and not isConnectionService(e.params.service)) or (e.name == "codeKey" and not isCodeCompany(e.params.service))) ? "none" : "auto") data-search=searchWord(search, e.name, top(nav).name) navigationDetent=(kindOf(e, onWeb) == "normal" ? "fit-content" : "") navigationGrabber="visible" background-color=(kindOf(e, onWeb) == "normal" ? "transparent" : "push.bg") position="absolute" inset=0 display="flex" flex-direction="column"
+                      if e.name == "materials"
+                        SearchHeader(lead="menu", leadId=(nav.tab == t.name ? "home-drawer-open" : `home-drawer-open-${t.name}`), press=openDrawer, title=t("tab.materials"), titleId="title-materials", large=true, route="materials", search=search, setSearch=setSearch, shown=searchField(search, "materials"), placeholder=t("materials.search.placeholder"), label=t("materials.search.label"), testId="materials-search")
+                          button buttonStyle="glass" width=44 height=44 popovertarget="add-menu" aria-label=t("materials.addAria") testId="add-material"
+                            image "symbol:add"
+                      else if e.name == "bots"
+                        SearchHeader(lead="menu", leadId=(nav.tab == t.name ? "home-drawer-open" : `home-drawer-open-${t.name}`), press=openDrawer, title="", titleId="title-bots", large=false, route="bots", search=search, setSearch=setSearch, shown=searchField(search, "bots"), placeholder=t("bot.home.searchPlaceholder"), label=t("bot.home.searchLabel"), testId="home-search")
+                          AddBotButton(press=follow(path("newBot")), label=t("bot.home.newAria"), buttonId="home-new-bot", inBar=true)
                       else if e.name == "chat"
-                        ChatNativeHeader(title=(chatHead.name != "" ? chatHead.name : chatPlaceholder.listed != "" ? chatPlaceholder.listed : "Push Bot"), body=(chatHead.body != "" ? chatHead.body : "push.botBody"), back=back, profile=follow(path("botProfile", e.params.botId)), dark=darkLook)
+                        ChatNativeHeader(title=(chatHead.name != "" ? chatHead.name : chatPlaceholder.listed != "" ? chatPlaceholder.listed : "Push Bot"), body=(chatHead.body != "" ? chatHead.body : "push.botBody"), back=back, profile=follow(path("botProfile", e.params.botId)), dark=darkLook, search=search, setSearch=setSearch, finding=findChat)
                       else if e.name == "chatMaterials"
-                        TitleHeader(title=t("chat.materials.title"), testId="chat-materials-title")
+                        AppHeader(lead="", leadId="", press=back, title=t("chat.materials.title"), titleId="chat-materials-title", large=false)
                       else if e.name == "agenda"
-                        TitleHeader(title=t("agenda.title"), testId="title-agenda")
-                      else if e.name == "materials" or e.name == "bots"
-                        text "" display="none"
+                        AppHeader(lead="", leadId="", press=back, title=t("agenda.title"), titleId="title-agenda", large=false)
                       else if e.name == "docView"
                         DocViewHeader(kind=e.params.kind, id=e.params.id, title=(not docHead.found ? t("documents.viewTitle") : e.params.kind == "file" or docHead.hasPosting or docHead.isCopy ? docHead.title : docHead.kindLabel != "" ? docHead.kindLabel : t("documents.applicationProfile")), found=docHead.found, menu=(e.params.kind == "file" or docHead.found), shareDisabled=pending(docSaved), back=back, share=shareDoc)
-                      else if e.name == "docVersions"
-                        TitleHeader(title=t("materials.versions.title"), testId="versions-title")
-                      else if e.name == "docVersionDiff"
-                        TitleHeader(title=t("materials.versions.diffTitle"), testId="version-diff-title")
+                      else if e.name == "docVersions" or e.name == "docVersionDiff"
+                        AppHeader(lead="", leadId="", press=back, title=(e.name == "docVersions" ? t("materials.versions.title") : t("materials.versions.diffTitle")), titleId=(e.name == "docVersions" ? "versions-title" : "version-diff-title"), large=false)
                       else if e.name == "companies"
-                        CompaniesHeader()
+                        CompaniesHeader(back=back)
                       else if e.name == "newBot"
-                        NewBotHeader(organizing=organizingNewBot, back=back, setOrganizing=setOrganizingNewBot)
+                        NewBotHeader(organizing=organizingNewBot, nested=nestedIn(t.stack, e.id, onWeb), back=back, closeAll=closeModal(false), setOrganizing=setOrganizingNewBot, search=search, setSearch=setSearch)
+                      else if e.name == "newBotConsent"
+                        PageHeader(nested=nestedIn(t.stack, e.id, onWeb), plain=false, leadId="new-consent-close", back=back, closeAll=closeModal(false), title="", titleId="title-new-consent")
+                      else if e.name == "material"
+                        PageHeader(nested=nestedIn(t.stack, e.id, onWeb), plain=false, leadId="material-close", back=back, closeAll=closeModal(false), title=(materialId == e.params.id ? keepWords(materialName) : ""), titleId="material-title")
+                      else if e.name == "importMenu"
+                        PageHeader(nested=nestedIn(t.stack, e.id, onWeb), plain=false, leadId="import-close", back=back, closeAll=closeModal(false), title=keepWords(t("materials.import.title")), titleId="import-title")
                       else if e.name == "linkAdd"
-                        ModalTitleHeader(title=t("documents.addLink"), titleId="link-title", closeId="link-close", back=back)
+                        PageHeader(nested=nestedIn(t.stack, e.id, onWeb), plain=false, leadId="link-close", back=back, closeAll=closeModal(false), title=t("documents.addLink"), titleId="link-title")
                       else if e.name == "docRename"
-                        ModalTitleHeader(title=t("documents.rename"), titleId="doc-rename-title", closeId="doc-rename-close", back=back)
+                        PageHeader(nested=nestedIn(t.stack, e.id, onWeb), plain=false, leadId="doc-rename-close", back=back, closeAll=closeModal(false), title=t("documents.rename"), titleId="doc-rename-title")
                       else if e.name == "evidenceEdit"
-                        ModalTitleHeader(title=t("profile.careerEdit"), titleId="evidence-edit-title", closeId="evidence-edit-close", back=back)
+                        PageHeader(nested=nestedIn(t.stack, e.id, onWeb), plain=false, leadId="evidence-edit-close", back=back, closeAll=closeModal(false), title=t("profile.careerEdit"), titleId="evidence-edit-title")
                       else if e.name == "chatPick"
-                        ModalTitleHeader(title=t("documents.pick"), titleId="pick-title", closeId="pick-close", back=back)
+                        PageHeader(nested=nestedIn(t.stack, e.id, onWeb), plain=false, leadId="pick-close", back=back, closeAll=closeModal(false), title=t("documents.pick"), titleId="pick-title")
                       else if e.name == "quickAll" or (e.name == "quickStart" and isQuickInput(e.params.qs))
-                        QuickHeader(botId=e.params.botId, qs=e.params.qs, back=back)
+                        QuickHeader(botId=e.params.botId, qs=e.params.qs, nested=nestedIn(t.stack, e.id, onWeb), back=back, closeAll=closeModal(false))
                       else if e.name == "chatReview"
-                        ReviewHeader(botId=e.params.botId, back=back)
+                        ReviewHeader(botId=e.params.botId, nested=nestedIn(t.stack, e.id, onWeb), back=back, closeAll=closeModal(false))
                       else if e.name == "chatFile"
-                        FileHeader(back=back)
+                        PageHeader(nested=nestedIn(t.stack, e.id, onWeb), plain=false, leadId="file-close", back=back, closeAll=closeModal(false), title=t("chat.seeAll"), titleId="file-title")
                       else if e.name == "chatChange"
-                        ChangeHeader(botId=e.params.botId, step=e.params.qs, back=back)
+                        ChangeHeader(botId=e.params.botId, step=e.params.qs, nested=nestedIn(t.stack, e.id, onWeb), back=back, closeAll=closeModal(false))
                       else if e.name == "secureInput"
-                        SecureInputHeader(botId=e.params.botId, requestId=e.params.requestId, back=back)
+                        SecureInputHeader(botId=e.params.botId, requestId=e.params.requestId, nested=nestedIn(t.stack, e.id, onWeb), back=back, closeAll=closeModal(false))
                       else if e.name == "code"
-                        CodeHeader(open=openCode)
+                        AppHeader(lead="menu", leadId=(nav.tab == t.name ? "home-drawer-open" : `home-drawer-open-${t.name}`), press=openDrawer, title="Code", titleId="title-code", large=true)
+                          button buttonStyle="glass" press=openCode(path("codePlugins")) aria-label=t("code.connect") font-size="min(0.9375rem, 15px)" font-weight=700 testId="connect-code"
+                            text t("code.connect")
                       else if e.name == "codePlugins"
-                        ModalTitleHeader(title=t("code.plugins.title"), titleId="code-plugins-title", closeId="code-plugins-close", back=back)
-                      else if e.name == "codeModel"
-                        ModalTitleHeader(title=t("code.model.title"), titleId="code-model-title", closeId="code-model-close", back=back)
+                        PageHeader(nested=nestedIn(t.stack, e.id, onWeb), plain=(presentedIn(t.stack, e.id, onWeb) != "modal"), leadId="code-plugins-close", back=back, closeAll=closeModal(false), title=t("code.plugins.title"), titleId="code-plugins-title")
                       else if e.name == "codePublish"
-                        ModalTitleHeader(title=t("code.publish.title"), titleId="code-publish-title", closeId="code-publish-close", back=back)
-                      else if e.name == "codeAttach"
-                        ModalTitleHeader(title=t("code.attach.title"), titleId="code-attach-title", closeId="code-attach-close", back=back)
+                        PageHeader(nested=nestedIn(t.stack, e.id, onWeb), plain=false, leadId="code-publish-close", back=back, closeAll=closeModal(false), title=t("code.publish.title"), titleId="code-publish-title")
                       else if e.name == "session"
-                        CodeSessionHeader(title=(e.params.sessionId == "new" ? t("code.session.new") : "Code"), sessionId=e.params.sessionId, menuId=`code-session-menu-${e.id}`, back=back)
-                      else if e.name == "applications"
-                        TitleHeader(title=t("applications.title"), testId="title-applications")
-                      else if e.name == "applicationDetail"
-                        TitleHeader(title=t("applications.detail.title"), testId="title-application")
-                      else if e.name == "applicationSent"
-                        TitleHeader(title=t("applications.sent.title"), testId="title-application-sent")
-                      else if e.name == "my"
-                        MyHeader(open=follow)
-                      else if e.name == "profileSection"
-                        TitleHeader(title=(e.params.section == "home" ? t("my.profile") : e.params.section == "view" ? t("profile.base") : e.params.section == "basic" ? t("profile.basic") : e.params.section == "intro" ? t("profile.intro") : e.params.section == "career" ? t("profile.career") : t("profile.skills")), testId=(e.params.section == "home" ? "title-my-profile-home" : e.params.section == "view" ? "title-my-profile" : "title-my-profile-edit"))
-                      else if e.name == "plan"
-                        TitleHeader(title=t("billing.plan"), testId="title-my-plan")
-                      else if e.name == "usage"
-                        TitleHeader(title=t("billing.usage"), testId="title-my-usage")
-                      else if e.name == "memory"
-                        TitleHeader(title=t("my.memories"), testId="title-my-memories")
-                      else if e.name == "account"
-                        TitleHeader(title=t("my.account"), testId="title-my-account")
-                      else if e.name == "notifications"
-                        TitleHeader(title=t("settings.notifications.title"), testId="title-my-notifications")
-                      else if e.name == "theme"
-                        TitleHeader(title=t("my.theme"), testId="title-my-theme")
-                      else if e.name == "vault"
-                        TitleHeader(title=t("my.vault"), testId="title-my-vault")
-                      else if e.name == "connections"
-                        ConnectionsHeader(count=connectionsCount, only=connectionsOnly, toggle=toggleConnectionsOnly, back=back)
-                      else if e.name == "codeKeys"
-                        ModalTitleHeader(title=t("codeKeys.title"), titleId="title-code-keys", closeId="code-keys-close", back=back)
-                      else if e.name == "codeKey" and isCodeCompany(e.params.service)
-                        ModalTitleHeader(title=t("codeKeys.add.title", company=codeCompanyName(e.params.service)), titleId="code-key-title", closeId="code-key-close", back=back)
-                      else if e.name == "codeKey"
+                        AppHeader(lead="back", leadId="code-session-back", press=back, title=(e.params.sessionId == "new" ? t("code.session.new") : "Code"), titleId="title-code-session", large=false)
+                          if e.params.sessionId != "new"
+                            button buttonStyle="glass" width=44 height=44 popovertarget=`code-session-menu-${e.id}` aria-label=t("agenda.more") testId="code-session-more"
+                              image "symbol:ellipsis" font-size=22
+                      else if ["codeModel", "codeAttach", "connectionConsent", "codeConsent", "aiTransferAgree", "materials", "bots"].includes(e.name) or (e.name == "codeKey" and (kindOf(e, onWeb) == "normal" or not isCodeCompany(e.params.service)))
                         text "" display="none"
-                      else if e.name == "notionPages"
-                        TitleHeader(title=t("notion.title"), testId="title-notion-pages")
-                      else if e.name == "driveFiles"
-                        TitleHeader(title=t("drive.title"), testId="title-drive-files")
-                      else if e.name == "connectionConsent" and isConnectionService(e.params.service)
-                        TitleHeader(title=consentServiceName(e.params.service), testId="title-connection-consent")
-                      else if e.name == "connectionConsent"
-                        text "" display="none"
-                      else if e.name == "termsUpdate"
-                        TitleHeader(title=t("my.termsUpdate"), testId="title-terms-update")
-                      else if e.name == "deleteAccount"
-                        TitleHeader(title=t("my.deleteAccount"), testId="title-my-delete")
-                      else if e.name == "terms" and e.params.section == "paidService"
-                        TitleHeader(title=t("my.paidTerms"), testId="title-my-legal")
-                      else if e.name == "terms" and e.params.section == "privacyPolicy"
-                        TitleHeader(title=t("my.privacy"), testId="title-my-legal")
-                      else if e.name == "terms" and e.params.section == "termsOfService"
-                        TitleHeader(title=t("my.terms"), testId="title-my-legal")
-                      else if e.name == "terms" and e.params.section == "marketingConsent"
-                        TitleHeader(title=t("my.marketingTerms"), testId="title-my-legal")
-                      else if e.name == "terms" and e.params.section == "openSourceLicenses"
-                        ModalTitleHeader(title=t("my.licenses"), titleId="title-my-legal", closeId="licenses-close", back=back)
+                      else if ownsMy(e.name)
+                        MyHeader(route=e.name, section=(e.name == "codeKey" ? e.params.service : e.params.section), drawerId=(nav.tab == t.name ? "home-drawer-open" : `home-drawer-open-${t.name}`), openDrawer=openDrawer, invite=follow(path("inviteLink")), back=back, closeAll=closeModal(false), nested=nestedIn(t.stack, e.id, onWeb), plain=(presentedIn(t.stack, e.id, onWeb) != "modal"), search=search, setSearch=setSearch, web=onWeb, connectionsCount=connectionsCount, connectionsOnly=connectionsOnly, toggleConnectionsOnly=toggleConnectionsOnly)
                       if isCrashReport(e.name)
                         CrashReportSheet(appVersion=crash.appVersion, build=crash.build, osVersion=crash.osVersion, message=crash.message, stackPreview=crash.stackPreview, canSend=crash.canSend, busy=pending(crashSent), notice=crash.notice, send=sendCrash, dismiss=dismissCrash)
                       else if e.name == "notfound"
@@ -868,22 +884,23 @@ component PushBot
                       else if e.name == "unavailable"
                         CodeUnavailableScreen(termsAgreed=access.termsVersion, home=goHome)
                       else if ownsChat(e.name)
-                        ChatScreens(termsAgreed=access.termsVersion, route=e.name, botId=e.params.botId, updated=(searchParam(e, "updated") == "1"), qs=e.params.qs, requestId=e.params.requestId, at=searchParam(e, "at"), back=back, open=follow, openCodeSession=openCodeSession, openPlanScreen=openPlanScreen, plan=chatPlan.plan, swap=swap, active=(top(nav).name == e.name), askPush=askPush, pushState=pushPermission.state, pushPrompted=pushPrompted, markPushPrompted=markPushPrompted, onFind=setFinding, finding=findChat, findQuery=findQuery, editFind=editFinding, findWant=findWant, findOrdinal=findOrdinal, findCount=findHitIds.length, findLabel=findLabel, olderFind=olderFinding, newerFind=newerFinding, quickSendSeq=quickSendSeq, quickSendGo=quickSendGo, quickSendBot=quickSendBot, quickSendQs=quickSendQs, noteQuickSend=noteQuickSend, consumeQuickSend=consumeQuickSend, push=openCode)
+                        ChatScreens(termsAgreed=access.termsVersion, route=e.name, botId=e.params.botId, updated=(searchParam(e, "updated") == "1"), qs=e.params.qs, requestId=e.params.requestId, at=searchParam(e, "at"), back=back, done=closeModal(true), open=follow, openCodeSession=openCodeSession, openPlanScreen=openCode(path("plan")), plan=chatPlan.plan, active=(top(nav).name == e.name), askPush=askPush, pushState=pushPermission.state, pushPrompted=pushPrompted, markPushPrompted=markPushPrompted, search=search, setSearch=setSearch, finding=findChat, findQuery=findQuery, findWant=findWant, findOrdinal=findOrdinal, findCount=findHitIds.length, findLabel=findLabel, olderFind=olderFinding, newerFind=newerFinding, quickSendSeq=quickSendSeq, quickSendGo=quickSendGo, quickSendBot=quickSendBot, quickSendQs=quickSendQs, noteQuickSend=noteQuickSend, consumeQuickSend=consumeQuickSend, push=openCode)
                       else if ownsBots(e.name)
-                        BotsScreens(termsAgreed=access.termsVersion, route=e.name, scope=`${e.id}`, botId=e.params.botId, postingId=e.params.postingId, color=e.params.color, active=(top(nav).name == e.name), back=back, open=follow, openApplications=openApplications, recordOutcome=recordOutcome, noteStarted=noteStarted, openBot=openBot, openBotClosingSheet=openBotClosingSheet, toPlan=toPlan, organizing=organizingNewBot, setOrganizing=setOrganizingNewBot, onSearch=setSearching, overlay=coverHome, offline=(access.unconfirmed == some(true)))
+                        BotsScreens(search=search, setSearch=setSearch, termsAgreed=access.termsVersion, route=e.name, scope=`${e.id}`, botId=e.params.botId, postingId=e.params.postingId, color=e.params.color, active=(top(nav).name == e.name), back=back, open=follow, openApplications=openCode(path("applications")), recordOutcome=recordOutcome, noteStarted=noteStarted, openBot=openBot, openBotClosingSheet=openBotClosingSheet, toPlan=pick("my"), organizing=organizingNewBot, setOrganizing=setOrganizingNewBot, overlay=coverHome, offline=(access.unconfirmed == some(true)), noteKeys=noteKeyRow)
                       else if ownsCode(e.name)
-                        CodeScreens(termsAgreed=access.termsVersion, route=e.name, scope=`${e.id}`, dark=darkLook, active=(top(nav).name == e.name), canGoBack=(depth(nav) > 1), sessionId=e.params.sessionId, askPush=askPush, plan=codePlan.plan, planWaiting=(not current(codePlan) and not failed(codePlan)), model=chosenModel(codePicks, e.params.sessionId), sessionModel=chosenModel(codeSessionModels, e.params.sessionId), pickedFiles=chosenPick(codePicked, e.params.sessionId).files, pickedSeq=chosenPick(codePicked, e.params.sessionId).seq, pickFiles=setCodePicked, clearPicked=clearCodePicked, pickModel=setCodeModel, cost=chosenModel(codeCosts, e.params.sessionId), sessionCost=chosenModel(codeSessionCosts, e.params.sessionId), pickCost=setCodeCost, rememberCost=setCodeSessionCost, rememberModel=setCodeSessionModel, open=openCode, follow=follow, openPlanScreen=openPlanScreen, swap=swap, back=back, deleteId=codeDeleteId, deleting=pending(codeDeleted), deleteError=codeDeleteError, deleteRound=codeDeleteRound, remove=deleteCodeSession, clearDeleteError=clearCodeDeleteError, codeListReload=codeListReload, deletedIds=codeDeletedIds, seenList=codeListSeen, markSeen=markCodeListSeen, reloadCodeSessions=reloadCodeSessions, runningHint=searchParam(e, "running") == "1", runningKnown=searchParam(e, "running") != "", offline=(access.unconfirmed == some(true)))
+                        CodeScreens(agreedSeq=(codeAgreedId == e.params.sessionId ? codeAgreedSeq : 0), noteAgreed=noteCodeAgreed, clearAgreed=clearCodeAgreed, consentVersion=searchParam(e, "version"), github=linkGithub, keys=linkKeys, plugins=linkPlugins, repos=linkRepos, githubSource=ConnectionSource(known=current(linkGithub), failed=failed(linkGithub), busy=pending(linkGithub)), keysSource=ConnectionSource(known=current(linkKeys), failed=failed(linkKeys), busy=pending(linkKeys)), pluginsSource=ConnectionSource(known=current(linkPlugins), failed=failed(linkPlugins), busy=pending(linkPlugins)), reposSource=ConnectionSource(known=current(linkRepos), failed=failed(linkRepos), busy=pending(linkRepos)), reread=reread, termsAgreed=access.termsVersion, route=e.name, scope=`${e.id}`, dark=darkLook, active=(top(nav).name == e.name), canGoBack=(depth(nav) > 1), sessionId=e.params.sessionId, askPush=askPush, plan=codePlan.plan, planWaiting=(not current(codePlan) and not failed(codePlan)), model=chosenModel(codePicks, e.params.sessionId), sessionModel=chosenModel(codeSessionModels, e.params.sessionId), pickedFiles=chosenPick(codePicked, e.params.sessionId).files, pickedSeq=chosenPick(codePicked, e.params.sessionId).seq, pickFiles=setCodePicked, clearPicked=clearCodePicked, pickModel=setCodeModel, cost=chosenModel(codeCosts, e.params.sessionId), sessionCost=chosenModel(codeSessionCosts, e.params.sessionId), pickCost=setCodeCost, rememberCost=setCodeSessionCost, rememberModel=setCodeSessionModel, open=openCode, follow=follow, openPlanScreen=openCode(path("plan")), swap=swap, back=back, deleteId=codeDeleteId, deleting=pending(codeDeleted), deleteError=codeDeleteError, deleteRound=codeDeleteRound, remove=deleteCodeSession, clearDeleteError=clearCodeDeleteError, codeListReload=codeListReload, deletedIds=codeDeletedIds, seenList=codeListSeen, markSeen=markCodeListSeen, reloadCodeSessions=reloadCodeSessions, runningHint=searchParam(e, "running") == "1", runningKnown=searchParam(e, "running") != "", offline=(access.unconfirmed == some(true)))
                       else if ownsMaterials(e.name)
-                        MaterialsScreens(route=e.name, scope=`${e.id}`, kind=e.params.kind, id=e.params.id, versionId=e.params.versionId, jobId=searchParam(e, "jobId"), active=(top(nav).name == e.name), back=back, open=follow, openInTab=openInTab, onSearch=setSearching, share=shareDoc, shareError=docShareError, pickedFiles=materialPicked, pickedSeq=materialPickSeq, pickFiles=setMaterialPicked, clearPicked=clearMaterialPicked, push=openCode, offline=(access.unconfirmed == some(true)))
+                        MaterialsScreens(search=search, route=e.name, scope=`${e.id}`, kind=e.params.kind, id=e.params.id, versionId=e.params.versionId, jobId=searchParam(e, "jobId"), active=(top(nav).name == e.name), back=back, open=follow, openInTab=openInTab, named=nameMaterial, share=shareDoc, shareError=docShareError, pickedFiles=materialPicked, pickedSeq=materialPickSeq, pickFiles=setMaterialPicked, clearPicked=clearMaterialPicked, push=openCode, offline=(access.unconfirmed == some(true)))
                       else if ownsMy(e.name)
-                        MyScreens(route=e.name, codeOn=codeOn, codeTab=codeTab, language=deviceTime.resolvedLocale, agreedVersion=access.termsVersion, agreedTerms=agreedTerms, scope=`${e.id}`, dark=darkLook, section=e.params.section, sessionChanged=sessionChanged, back=back, open=follow, openPlugins=openCode, theme=theme, pickTheme=pickTheme, active=(top(nav).name == e.name), connectionsBelow=(depth(nav) > 1 ? (match stack(nav).at(depth(nav) - 2) { case some(x) => x.name == "connections", case none => false }) : false), askPush=askPush, pushState=pushPermission.state, pushAskedOK=pushAskedOK, pushAskedFailed=pushAskedFailed, pushAskedPending=pushAskedPending, pushAskedMessage=pushAskedMessage, pushError=pushError, birthDate=birthDate, country=country, siteActions=siteActions.enabled, service=e.params.service, consentOrigin=searchParam(e, "from"), consentOriginPresent=(searchParam(e, "from") == "notionPages" ? stack(nav).map(x => x.name).includes("notionPages") : searchParam(e, "from") == "driveFiles" ? stack(nav).map(x => x.name).includes("driveFiles") : searchParam(e, "from") == "connections" ? stack(nav).map(x => x.name).includes("connections") : false), connectionsPresent=connectionsOpen, connectionsOnly=connectionsOnly, reportConnections=reportConnections, consentGrant=consentGrant, consumedGrant=consumedGrant, consumedGrantSeq=consumedGrantSeq, consumedGrantOrigin=consumedGrantOrigin, consumeConsent=consumeConsent, clearConsumed=clearConsumedGrant, grantConsent=grantConsent, goHome=goHome, swap=swap, applicationId=e.params.applicationId, withdrawnId=withdrawnId, withdrawSeq=withdrawSeq, withdrawBusy=pending(withdrawal), withdraw=withdrawApplicationNow, withdrawNote=(e.params.applicationId == withdrawingId ? (match withdrawal { case some(r) => r.message, case none => "" }) : ""))
+                        MyScreens(version=searchParam(e, "version"), updated=(searchParam(e, "updated") == "1"), offered=(searchParam(e, "offered") == "1"), search=search, google=linkGoogle, github=linkGithub, notion=linkNotion, drive=linkDrive, keys=linkKeys, repos=linkRepos, googleSource=ConnectionSource(known=current(linkGoogle), failed=failed(linkGoogle), busy=pending(linkGoogle)), githubSource=ConnectionSource(known=current(linkGithub), failed=failed(linkGithub), busy=pending(linkGithub)), notionSource=ConnectionSource(known=current(linkNotion), failed=failed(linkNotion), busy=pending(linkNotion)), driveSource=ConnectionSource(known=current(linkDrive), failed=failed(linkDrive), busy=pending(linkDrive)), keysSource=ConnectionSource(known=current(linkKeys), failed=failed(linkKeys), busy=pending(linkKeys)), reposSource=ConnectionSource(known=current(linkRepos), failed=failed(linkRepos), busy=pending(linkRepos)), reread=reread, route=e.name, codeOn=codeOn, codeTab=codeTab, keyRowKept=keyRowKept, noteKeys=noteKeyRow, language=deviceTime.resolvedLocale, agreedVersion=access.termsVersion, agreedTerms=agreedTerms, scope=`${e.id}`, dark=darkLook, section=e.params.section, sessionChanged=sessionChanged, back=back, open=follow, openPlugins=openCode, theme=theme, pickTheme=pickTheme, active=(top(nav).name == e.name), connectionsBelow=(depth(nav) > 1 ? (match stack(nav).at(depth(nav) - 2) { case some(x) => x.name == "connections", case none => false }) : false), askPush=askPush, pushState=pushPermission.state, pushAskedOK=pushAskedOK, pushAskedFailed=pushAskedFailed, pushAskedPending=pushAskedPending, pushAskedMessage=pushAskedMessage, pushError=pushError, birthDate=birthDate, country=country, siteActions=siteActions.enabled, service=e.params.service, consentOrigin=searchParam(e, "from"), consentOriginPresent=(searchParam(e, "from") == "notionPages" ? stack(nav).map(x => x.name).includes("notionPages") : searchParam(e, "from") == "driveFiles" ? stack(nav).map(x => x.name).includes("driveFiles") : searchParam(e, "from") == "connections" ? stack(nav).map(x => x.name).includes("connections") : false), connectionsPresent=connectionsOpen, connectionsOnly=connectionsOnly, reportConnections=reportConnections, consentGrant=consentGrant, consumedGrant=consumedGrant, consumedGrantSeq=consumedGrantSeq, consumedGrantOrigin=consumedGrantOrigin, consumeConsent=consumeConsent, clearConsumed=clearConsumedGrant, grantConsent=grantConsent, goHome=goHome, swap=swap, applicationId=e.params.applicationId, withdrawnId=withdrawnId, withdrawSeq=withdrawSeq, withdrawBusy=pending(withdrawal), withdraw=withdrawApplicationNow, withdrawNote=(e.params.applicationId == withdrawingId ? (match withdrawal { case some(r) => r.message, case none => "" }) : ""))
         else if failed(access) and access.kind != "admitted"
           AccessErrorScreen(retry=sessionChanged)
         else if access.kind == "waiting"
           WaitingScreen(inviteFailed=access.inviteFailed, busy=pending(access), sessionChanged=sessionChanged)
         else
-          SignedOutScreen(step=access.step, sessionEndReason=access.sessionEndReason, sessionChanged=sessionChanged, gate=false, termsVersion=access.termsVersion, language=deviceTime.resolvedLocale, accessPending=pending(access))
-        row role="tablist" testId="tabs" display=(access.kind == "admitted" and nav.tab == top(nav).name and not searching ? "flex" : "none")
+          SignedOutScreen(step=access.step, sessionEndReason=access.sessionEndReason, sessionChanged=sessionChanged, gate=false, termsVersion=access.termsVersion, language=deviceTime.resolvedLocale, formatLocale=deviceTime.formatLocale, accessPending=pending(access))
+        SearchCapsule(shown=(access.kind == "admitted" and nav.tab == top(nav).name and (nav.tab == "bots" or nav.tab == "materials") and not drawerOpen and search.phase != "shown"), tab=nav.tab, own=(ownCapsule or pageHost.platform != "ios"), search=search, setSearch=setSearch, useOwn=useOwnCapsule)
+        row role="tablist" testId="tabs" navigationTabAccessory=(access.kind == "admitted" and nav.tab == top(nav).name and (nav.tab == "bots" or nav.tab == "materials") and not drawerOpen and search.phase != "shown" and not ownCapsule and pageHost.platform == "ios" ? "tab-search" : "") display=(access.kind == "admitted" and nav.tab == top(nav).name and search.phase != "shown" ? "flex" : "none")
           button role="tab" aria-controls="panel-bots" aria-label=t("tab.chat") aria-selected=(nav.tab == "bots") press=pick("bots") testId="tab-bots" flex=1 min-width=0 display="flex" align-items="center" justify-content="center" -exact-press-scale=0.97 -exact-hit-slop="4px 0px" padding="8px 0" color=(nav.tab == "bots" ? "push.acText" : "push.t1")
             image "assets/icons/tabs/chat.png" selected-image="assets/icons/tabs/chat-fill.png" width=24 height=24 object-fit="contain" aria-hidden=true -exact-tint-color=(nav.tab == "bots" ? "push.acText" : "push.t1") testId="tab-bots-icon"
           if codeTab
@@ -895,13 +912,18 @@ component PushBot
             image "assets/icons/tabs/my.png" selected-image="assets/icons/tabs/my-fill.png" width=24 height=24 object-fit="contain" aria-hidden=true -exact-tint-color=(nav.tab == "my" ? "push.acText" : "push.t1") testId="tab-my-icon"
       if access.kind == "admitted"
         button press=closeDrawer aria-label=t("common.close") testId="home-drawer-dim" display=((drawerShown and pageHost.platform != "ios") ? "flex" : "none") position="absolute" inset=0 z-index=40 background-color="push.scrim"
-        HomeDrawer(shown=drawerShown, open=drawerOpen, home=homeActive, ios=(pageHost.platform == "ios"), codeOn=codeTab, close=closeDrawer, code=pickDrawerTab("code"), library=pickDrawerTab("materials"), connections=openDrawerConnections, invite=openDrawerInvite, my=pickDrawerTab("my"), add=openDrawerNewBot)
+        KeepViews()
+        HomeDrawer(shown=drawerShown, open=drawerOpen, home=homeActive, ios=(pageHost.platform == "ios"), codeOn=codeTab, tab=nav.tab, avatar=me.avatar, chat=pickDrawerTab("bots"), close=closeDrawer, code=pickDrawerTab("code"), library=pickDrawerTab("materials"), connections=openFromDrawer(path("connections")), invite=openFromDrawer(path("inviteLink")), my=pickDrawerTab("my"), add=openFromDrawer(path("newBot")))
       if access.kind == "admitted" and gate.termsRequired and not updateRequired
         column position="absolute" inset=0 z-index=60 display="flex" flex-direction="column" background-color="push.bg"
-          SignedOutScreen(step="terms", sessionEndReason=none, sessionChanged=sessionChanged, gate=true, termsVersion=access.termsVersion, language=deviceTime.resolvedLocale, accessPending=pending(access))
+          SignedOutScreen(step="terms", sessionEndReason=none, sessionChanged=sessionChanged, gate=true, termsVersion=access.termsVersion, language=deviceTime.resolvedLocale, formatLocale=deviceTime.formatLocale, accessPending=pending(access))
       if showConsentGate and not updateRequired
         column position="absolute" inset=0 z-index=50 display="flex" flex-direction="column" background-color="push.bg" testId="consent-gate"
-          ConsentView(failed=gateFailed, busy=pending(gateAgreed), updated=gate.transferUpdateRequired, agree=agreeGate, decline=declineGate, readMore=openGateTerms, prefix="gate-")
+          if not gateNoticeReady
+            column flex=1 align-items="center" justify-content="center" display="flex" flex-direction="column"
+              progress aria-label=t("common.loading") testId="consent-loading"
+          else
+            ConsentView(page=false, failed=gateFailed, busy=pending(gateAgreed), updated=gate.transferUpdateRequired, version=gateNoticeVersion, offered=false, agree=agreeGate, decline=declineGate, readMore=openGateTerms, prefix="gate-")
       A2uiTestHarness()
       TermsUpdateAlert(shown=access.kind == "admitted", date=links.updateDate, open=openTermsUpdate, later=laterTermsUpdate)
       RestoredToast(admitted=(access.kind == "admitted" and not updateRequired), busy=(crashToast != "" or gate.termsRequired or showConsentGate))

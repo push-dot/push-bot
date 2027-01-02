@@ -164,6 +164,9 @@ impl Runtime {
                 let id = self.next;
                 self.next += 1;
                 let call = store.call();
+                for older in self.running.iter().filter(|r| r.target == target) {
+                    older.task.unlist(&mut self.app);
+                }
                 let mut task = Task::boxed(id, flow);
                 let want = task.start(&mut self.app, store, now(store));
                 if matches!(&target, Target::Resource(_)) {

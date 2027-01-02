@@ -5,7 +5,6 @@ use crate::features::auth::constants::{AUTH_CALLBACK, PUSH_APP};
 use crate::features::auth::Provider;
 use crate::shared::api::errors::ApiFailure;
 use crate::shared::infra::http::{data, Method, Options};
-use crate::shared::utils::constants::AI_TRANSFER_VERSION;
 
 pub fn get_consents() -> Next {
     api(Method::Get, "me/consents", None)
@@ -25,10 +24,13 @@ pub fn entry_answers(got: Got) -> Vec<Result<Option<Value>, ApiFailure>> {
     }
 }
 
-pub fn put_terms(marketing: bool, version: &str, join: bool) -> Next {
+pub fn put_terms(marketing: bool, version: &str, join: bool, country: &str) -> Next {
     let mut body = json!({ "age14": true, "serviceTerms": true, "privacy": true, "marketing": marketing, "termsVersion": version });
     if join {
         body["joinBot"] = json!(true);
+    }
+    if !country.is_empty() {
+        body["country"] = json!(country);
     }
     api(Method::Put, "me/consents/terms", Some(body))
 }
@@ -45,10 +47,10 @@ pub fn get_legal() -> Next {
     api(Method::Get, "legal", None)
 }
 
-pub fn put_consents(ai_transfer: bool) -> Next {
+pub fn put_consents(ai_transfer: bool, version: &str) -> Next {
     let mut body = json!({ "aiTransfer": ai_transfer });
     if ai_transfer {
-        body["aiTransferVersion"] = json!(AI_TRANSFER_VERSION);
+        body["aiTransferVersion"] = json!(version);
     }
     api(Method::Put, "me/consents", Some(body))
 }
@@ -116,6 +118,10 @@ pub fn post_apple_native(identity_token: &str, nonce: &str, full_name: Value) ->
 
 pub fn post_contact_phone(phone: &str, code: &str) -> Next {
     api(Method::Post, "me/contact/phone", Some(json!({ "phone": phone, "code": code })))
+}
+
+pub fn put_contact_country(country: &str) -> Next {
+    api(Method::Put, "me/contact/country", Some(json!({ "country": country })))
 }
 
 const LEAVE_TIMEOUT_MS: u32 = 8_000;

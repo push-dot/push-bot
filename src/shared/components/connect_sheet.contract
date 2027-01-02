@@ -1,0 +1,23 @@
+use keepWords from "./text.contract"
+use b2, c1 from "../../theme/tokens.contract"
+
+component ConnectLines
+  props
+    lines: string[]
+    testId: string
+  view
+    column gap=6 display="flex" flex-direction="column"
+      for line, i in lines key=i
+        text keepWords(line) class=b2 color="push.t2" overflow-wrap="anywhere" testId=`${testId}-${i}`
+
+component ConsentSentence
+  props
+    press: action
+    testId: string
+  derive after = t("connections.connect.sentence.after")
+  view
+    button press=press appearance="none" testId=testId min-height=44 padding="4px 0" background-color="transparent" text-align="left" align-self="flex-start"
+      text class=c1 color="push.t3" overflow-wrap="anywhere"
+        text keepWords(`${t("connections.connect.sentence.before")} `)
+        text keepWords(t("connections.connect.sentence.link")) text-decoration-line="underline" color="push.acText"
+        text keepWords(after)

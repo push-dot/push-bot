@@ -1,0 +1,31 @@
+fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
+answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+
+test "send to a Bot: rows stand in until the Bot list answers"
+  locale "ko-KR"
+  answer source materialDetail with {"found": true, "kind": "file", "id": "f1", "title": "made-up.pdf", "shareName": "made-up.pdf", "openLabel": "", "openUrl": "", "openAppUrl": "", "facts": [], "isCopy": false, "notice": ""}
+  answer source botChoicesKept with []
+  hold fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" method GET
+  at "/materials/send/file/f1"
+  clock data
+  clock settle
+  expect tree has "bot-pick-loading"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" method GET with 200 {"data": [{"id": "b1", "kind": "company", "displayName": "토스", "color": "violet"}]}
+  release fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" method GET
+  clock data
+  clock settle
+  expect tree has "pick-b1"
+  expect tree missing "bot-pick-loading"
+
+test "allowed sites: a row stands in until the Bot answers"
+  locale "ko-KR"
+  hold fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1" method GET
+  at "/bots/b1/allowed"
+  clock data
+  clock settle
+  expect tree has "allowed-loading"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1" method GET with 200 {"data": {"id": "b1", "kind": "company", "displayName": "토스", "companyName": "토스", "color": "violet", "postingId": null, "notificationsMuted": false, "revision": 7, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": null, "unread": false, "activity": null, "outcome": null, "posting": null, "fit": null}}
+  release fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1" method GET
+  clock data
+  clock settle
+  expect tree missing "allowed-loading"

@@ -63,7 +63,8 @@ pub fn job_tenure_line(language: &str, category: Option<&str>, years: Option<f64
         Some(y) if y <= 0.0 => catalog_text(language, "materials.career.newcomer", &[]),
         Some(y) => {
             let years = y.to_string();
-            catalog_text(language, "materials.job.tenure", &[("years", &years)])
+            let key = if years == "1" { "materials.job.tenureOne" } else { "materials.job.tenure" };
+            catalog_text(language, key, &[("years", &years)])
         }
     };
     [job, tenure].into_iter().filter(|p| !p.is_empty()).collect::<Vec<_>>().join(JOINER)
@@ -169,6 +170,9 @@ mod tests {
         assert_eq!(job_tenure_line("ko", None, Some(5.0)), "5년차");
         assert_eq!(job_tenure_line("ko", Some("dev"), None), "개발");
         assert_eq!(job_tenure_line("ko", None, None), "");
+        assert_eq!(job_tenure_line("ko", None, Some(1.0)), "1년차");
+        assert_eq!(job_tenure_line("en", None, Some(1.0)), "1 yr");
+        assert_eq!(job_tenure_line("en", None, Some(3.0)), "3 yrs");
     }
 
     #[test]

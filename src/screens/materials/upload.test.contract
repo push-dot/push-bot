@@ -5,6 +5,7 @@ answer source applications with {"epoch": 1, "updatedAt": "", "total": 0, "hasMo
 answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "FREE", "usage": "", "toneKey": "as_is", "toneOptions": [{"key": "as_is", "label": "그대로"}], "accessKey": "AUTO", "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": ""}
 answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "", "tenure": "", "tenureYears": "", "intro": "", "skills": [], "skillsText": "", "careers": [], "careerDrafts": []}
 fail source bots
+locale "ko-KR"
 
 test "서류 올리기 on an empty list uploads the picked file and the list reads it back"
   locale "ko-KR"
@@ -184,7 +185,7 @@ test "the import sheet shows the upload notice in English"
   clock settle
   tap "materials-empty-action"
   clock settle
-  expect text "import-notice" == "Hide your resident registration number before you upload."
+  expect text "import-notice" == "Hide any Social Security or resident registration number before you upload."
 
 test "scan progress shows the file name until the page count is known"
   locale "ko-KR"

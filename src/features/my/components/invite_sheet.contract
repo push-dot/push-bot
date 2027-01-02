@@ -1,6 +1,6 @@
 use keepWords from "../../../shared/components/text.contract"
 use b1, b2, c1 from "../../../theme/tokens.contract"
-use SheetBody from "../../../shared/components/sheet_body.contract"
+use ModalButton, NormalModal from "../../../shared/components/modal.contract"
 use MyInvites, MyInviteReply from "./invite.contract"
 use Done from "../../auth/index.contract"
 
@@ -22,23 +22,36 @@ component MyInviteSheet
   action copyLink(url: string)
     copyText(url)
     copied = true
-  action shareLink(url: string)
-    share(title=t("invite.shareTitle"), text=t("invite.shareText", url=url))
+  derive admitted = not failed(invites) and current(invites) and not (invites.loaded and not invites.admitted)
+  derive linked = admitted and hasLink
+  derive creatable = admitted and not hasLink
+  derive waiting = not failed(invites) and not current(invites)
+  derive makeLabel = invites.left == 0 ? t("invite.noneLeft") : pending(made) ? t("invite.creating") : t("invite.create")
+  action mainPress
+    if linked
+      share(title=t("invite.shareTitle"), text=t("invite.shareText", url=linkUrl))
+    else if not waiting
+      make()
+  action copyPress
+    if not waiting
+      copyLink(linkUrl)
   task forgetHeld mount
     after(1, forget)
   action forget
     send forgotten = forgetKeys("me/bot-access/invites")
   view
-    SheetBody(title=t("invite.title"), description="", titleId="invite-sheet-title", testId="invite-sheet", gap=12, page=false, scrollBody=true, scrollTitle=true, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
+    NormalModal(title=t("invite.title"), text="", titleId="invite-sheet-title", testId="invite-sheet", actionLabel=((linked or waiting) ? t("invite.share") : creatable ? makeLabel : ""), action=mainPress, actionId=((linked or waiting) ? "invite-sheet-share" : "invite-sheet-make"), actionDisabled=(waiting or (creatable and (invites.left == 0 or pending(made)))), secondaryLabel=(waiting ? t("invite.copyLink") : linked ? (copied ? t("invite.copied") : t("invite.copyLink")) : ""), secondary=copyPress, secondaryId="invite-sheet-copy", secondaryDisabled=waiting)
       column testId="invite-sheet-body" display="flex" flex-direction="column" gap=14
         if failed(invites)
           column align-items="center" gap=12 padding="16px 0 0" display="flex" flex-direction="column"
             text keepWords(t("common.loadFailed")) overflow-wrap="anywhere" color="push.t2" class=b1 testId="invite-sheet-failed"
-            button press=reload testId="invite-sheet-retry"
-              text t("common.retry")
-        else if not current(invites)
-          column align-items="center" padding="16px 0 0" display="flex" flex-direction="column" testId="invite-sheet-loading"
-            progress aria-label=t("common.loadingLong")
+            ModalButton(label=t("common.retry"), press=reload, disabled=false, busy=false, tone="plain", testId="invite-sheet-retry", grow=false)
+        else if waiting
+          column gap=12 display="flex" flex-direction="column"
+            text keepWords(t("invite.limit")) overflow-wrap="anywhere" color="push.t2" class=b2
+            column height="1.5rem"
+            column padding="14px 16px" border-radius=16 background-color="push.bg2" role="progressbar" aria-label=t("common.loadingLong") testId="invite-sheet-loading"
+              column height="min(1.25rem, 22px)"
         else if invites.loaded and not invites.admitted
           text keepWords(t("invite.closed")) overflow-wrap="anywhere" color="push.t3" class=b2 testId="invite-sheet-closed"
         else
@@ -49,13 +62,5 @@ component MyInviteSheet
               column gap=8 display="flex" flex-direction="column"
                 column padding="14px 16px" border-radius=16 background-color="push.bg2" testId="invite-sheet-url-box"
                   text linkUrl class=c1 font-size="min(0.875rem, 15px)" line-height="min(1.25rem, 22px)" color="push.t1" overflow-wrap="break-word" testId="invite-sheet-url"
-                row gap=8 display="flex" flex-direction="row"
-                  button press=copyLink(linkUrl) testId="invite-sheet-copy" flex=1 min-height=48 border-radius=14 background-color="push.fill2" display="flex" align-items="center" justify-content="center"
-                    text (copied ? t("invite.copied") : t("invite.copyLink")) class=b2 font-size="min(0.9375rem, 15px)" font-weight=700 color="push.t1" testId="invite-sheet-copy-label"
-                  button press=shareLink(linkUrl) testId="invite-sheet-share" flex=1 min-height=48 border-radius=14 background-color="push.ac" display="flex" align-items="center" justify-content="center"
-                    text t("invite.share") class=b2 font-size="min(0.9375rem, 15px)" font-weight=700 color="push.onFill"
-            else
-              button press=make disabled=(invites.left == 0 or pending(made)) testId="invite-sheet-make" min-height=52 border-radius=14 background-color=(invites.left == 0 ? "push.fill2" : "push.ac") display="flex" align-items="center" justify-content="center"
-                text keepWords((invites.left == 0 ? t("invite.noneLeft") : pending(made) ? t("invite.creating") : t("invite.create"))) overflow-wrap="anywhere" class=b1 font-weight=700 color=(invites.left == 0 ? "push.t3" : "push.onFill")
             if reason != ""
               text keepWords(reason) overflow-wrap="anywhere" color="push.red" class=c1 testId="invite-sheet-error"

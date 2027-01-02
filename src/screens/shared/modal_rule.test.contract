@@ -1,0 +1,77 @@
+fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
+answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+answer source codeFlag with {"known": true, "enabled": true}
+
+test "the close of a page inside a modal closes the whole modal"
+  locale "ko-KR"
+  answer source codeSessions with {"loaded": true, "error": "", "items": []}
+  answer source codeKeys with {"shown": true, "available": true, "credits": "", "blocked": "", "rows": []}
+  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "planRequired": false, "items": []}
+  tap "tab-code"
+  clock data
+  tap "connect-code"
+  clock settle
+  clock data
+  tap "code-api-key-connect"
+  clock settle
+  clock data
+  expect tree has "title-code-keys"
+  tap "code-keys-close"
+  clock settle
+  clock data
+  expect tree missing "title-code-keys"
+  expect tree missing "code-plugins-title"
+  expect tree has "title-code"
+
+test "the platform back of a page inside a modal goes back one page"
+  locale "ko-KR"
+  answer source codeSessions with {"loaded": true, "error": "", "items": []}
+  answer source codeKeys with {"shown": true, "available": true, "credits": "", "blocked": "", "rows": []}
+  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "planRequired": false, "items": []}
+  tap "tab-code"
+  clock data
+  tap "connect-code"
+  clock settle
+  clock data
+  tap "code-api-key-connect"
+  clock settle
+  clock data
+  back
+  clock settle
+  expect tree missing "title-code-keys"
+  expect tree has "code-plugins-title"
+
+test "the import sheet stays under the new Bot sheet it opens"
+  locale "ko-KR"
+  at "/materials/import"
+  clock data
+  clock settle
+  tap "import-bot"
+  clock settle
+  clock data
+  expect tree has "bot-pick-sheet"
+  expect tree has "import-sheet"
+
+test "the terms inside the AI transfer notice from account are pages the platform back leaves"
+  locale "ko-KR"
+  answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [{"key": "notifyAiDone", "label": "Bot 작업 완료", "sub": "앱을 닫아도 끝나면 알려드려요", "on": true}, {"key": "notifyOffer", "label": "제안 받음", "sub": "", "on": false}], "marketing": false, "conversationMemory": false, "memoryCoversSaved": false, "memoryConsentVersion": "", "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [{"key": "ko", "label": "한국어"}, {"key": "en", "label": "English"}], "themeOptions": [{"key": "light", "label": "라이트"}, {"key": "dark", "label": "다크"}, {"key": "system", "label": "시스템"}], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": ["상호 데브씨와이준", "대표자 채영준"]}
+  answer source mePhone with {"phone": "010-1234-5678"}
+  answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [{"role": "개발자", "company": "푸시", "period": "2020.03 – 현재"}], "careerDrafts": [{"key": "saved-0", "company": "푸시", "role": "개발자", "start": "2020.03", "end": "", "current": true, "description": ""}]}
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false, "noticeVersion": "2.0", "shownVersion": "2.0", "newer": false}
+  at "/my/account"
+  clock data
+  tap "account-ai-transfer-learn"
+  clock settle
+  tap "consent-detail"
+  clock settle
+  clock data
+  expect tree has "terms-document"
+  back
+  clock settle
+  clock data
+  expect tree missing "terms-document"
+  expect tree has "ai-transfer-notice"
+  back
+  clock settle
+  expect tree missing "ai-transfer-notice"
+  expect tree has "account-ai-transfer"

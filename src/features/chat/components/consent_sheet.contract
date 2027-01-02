@@ -1,5 +1,5 @@
 use Done from "./shapes.contract"
-use ConsentView from "../../bots/index.contract"
+use ConsentView, AiNotice from "../../bots/index.contract"
 use LegalLinks, legalUrl from "../../terms/index.contract"
 
 component ConsentSheet
@@ -10,11 +10,15 @@ component ConsentSheet
     back: action
     open: action
   resource links = legalLinks(termsAgreed) as shape LegalLinks else empty() transient
+  resource notice = aiNotice() as shape AiNotice else empty() transient
+  derive noticeReady = current(notice) or failed(notice)
+  derive noticeVersion = failed(notice) or not current(notice) ? "2.0" : notice.version
+  derive noticeOffered = current(notice) and not failed(notice) and notice.offered
   state failed = false
   mutation granted as shape Done then afterGrant
-  action agree()
+  action agree(version: string)
     failed = false
-    send granted = chatGrant(botId)
+    send granted = chatGrant(botId, version)
   action afterGrant
     match granted
       case some(v)
@@ -30,4 +34,5 @@ component ConsentSheet
     else
       open(path("terms", "privacyConsent"))
   view
-    ConsentView(failed=failed, busy=pending(granted), updated=updated, agree=agree, decline=back, readMore=readMore, prefix="")
+    column display="flex" flex-direction="column" flex-grow=1 min-height=0 testId=(noticeReady ? "" : "consent-loading")
+      ConsentView(page=false, failed=failed, busy=(pending(granted) or not noticeReady), updated=updated, version=noticeVersion, offered=noticeOffered, agree=agree, decline=back, readMore=readMore, prefix="")

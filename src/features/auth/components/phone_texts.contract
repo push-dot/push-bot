@@ -1,0 +1,26 @@
+use b2, c1 from "../../../theme/tokens.contract"
+use keepWords from "../../../shared/components/text.contract"
+
+component CodeSentLine
+  props
+    phone: string
+    sent: bool
+  derive prefix = sent ? t("auth.otp.sentPrefix") : t("auth.otp.sendingPrefix")
+  derive suffix = sent ? t("auth.otp.sentSuffix") : t("auth.otp.sendingSuffix")
+  view
+    text class=b2 color="push.t2" margin-top=8
+      if prefix != ""
+        text prefix testId="otp-sent-prefix"
+      text `${phone}` font-weight=700 font-variant-numeric="tabular-nums" testId="otp-phone"
+      text (prefix != "" ? "." : keepWords(suffix)) overflow-wrap="anywhere" testId="otp-sent-line"
+
+component PhoneNote
+  props
+    contact: bool
+    open: bool
+    home: string
+  view
+    if not open and contact and home != "KR"
+      text keepWords(t("auth.country.needsPhone")) overflow-wrap="anywhere" class=c1 color="push.t2" margin-top=12 testId="phone-korea-only"
+    else if not contact and home != "KR"
+      text keepWords(t("auth.phone.koreaOnly")) overflow-wrap="anywhere" class=c1 color="push.t2" margin-top=12 testId="phone-korea-only"

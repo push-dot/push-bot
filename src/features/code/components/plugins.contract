@@ -1,13 +1,22 @@
-use b1, b2, c1, h3, headerEdge, radiusPill from "../../../theme/tokens.contract"
+use b1, b2, c1, h3, headerEdge from "../../../theme/tokens.contract"
 use ConnectionRow, ConnectionRowView, serviceTile from "../../../shared/components/connection_row.contract"
 use PluginList, CodePlugins from "../../../shared/components/plugin_list.contract"
 use CodeKeys from "../../../shared/components/code_keys.contract"
 use GitHubStatus, GitHubReply, GitHubRepos, GitHubSheet from "../../github/index.contract"
-use SheetBody from "../../../shared/components/sheet_body.contract"
+use ConnectionGate, ConnectionSource, sourceSettled, sourceLost from "../../../shared/components/connection_gate.contract"
+use PageModal, ModalButton from "../../../shared/components/modal.contract"
 
 component CodePlugins
   props
-    termsAgreed: option<string>
+    github: GitHubStatus
+    keys: CodeKeys
+    plugins: CodePlugins
+    repos: GitHubRepos
+    githubSource: ConnectionSource
+    keysSource: ConnectionSource
+    pluginsSource: ConnectionSource
+    reposSource: ConnectionSource
+    reread: action
     scope: string
     openPlan: action
     dark: bool
@@ -18,17 +27,33 @@ component CodePlugins
   state disconnectError = ""
   state unavailable = false
   state installStep = false
-  resource plugins = codePlugins(termsAgreed) as shape CodePlugins else empty() transient
-  resource github = githubIntegration(termsAgreed) as shape GitHubStatus else empty() transient
-  resource keys = codeKeys() as shape CodeKeys else empty() transient
   derive keySaved = keys.rows.filter(r => r.saved).length > 0
-  derive keyRow = ConnectionRow(key="apiKey", testId="code-api-key", tile="symbol:sf/key.fill", name=t("code.apiKey.row"), description=t("code.apiKey.about"), line="", lineId="", label=(keySaved ? t("common.connected") : t("connections.pill.connect")), tone=(keySaved ? "dim" : "plain"), pillId=(keySaved ? "open" : "connect"), busy=(not current(keys) and not failed(keys)))
+  derive keysLost = sourceLost(keysSource)
+  derive keyRow = ConnectionRow(key="apiKey", testId="code-api-key", tile="symbol:sf/key.fill", name=t("code.apiKey.row"), description=t("code.apiKey.about"), line=(keysLost ? t("common.loadFailed") : ""), lineId=(keysLost ? "error" : ""), label=(keysLost ? t("common.retry") : keySaved ? t("common.connected") : t("connections.pill.connect")), tone=(keysLost or not keySaved ? "plain" : "dim"), pillId=(keysLost ? "retry" : keySaved ? "open" : "connect"), busy=(acting == "keys" and keysSource.busy))
   state away = false
   task rereadKeys when active and away
     after(1, reloadKeys)
-  resource repos = githubRepos() when github.connected and github.userAuthorized as shape GitHubRepos else empty() transient
-  derive showInstall = not github.connected or installStep or (github.userAuthorized and current(repos) and not repos.connected)
-  derive githubRow = ConnectionRow(key="github", testId="code-github", tile=serviceTile("github", dark), name="GitHub", description=t("connections.about.github"), line=(github.connected and not showInstall ? github.accountLogin : ""), lineId="account", label=(showInstall ? t("connections.pill.connect") : not github.userAuthorized ? t("github.authorize") : t("common.connected")), tone=(showInstall ? "plain" : not github.userAuthorized ? "accent" : "dim"), pillId=(showInstall ? "connect" : not github.userAuthorized ? "authorize" : "open"), busy=(showInstall ? pending(linked) : pending(authorized)))
+  derive showInstall = not github.connected or installStep or (github.userAuthorized and reposSource.known and not repos.connected)
+  derive githubRow = ConnectionRow(key="github", testId="code-github", tile=serviceTile("github", dark), name="GitHub", description=t("connections.about.github"), line=(github.connected and not showInstall ? github.accountLogin : ""), lineId="account", label=(showInstall ? t("connections.pill.connect") : not github.userAuthorized ? t("github.authorize") : t("common.connected")), tone=(showInstall ? "plain" : not github.userAuthorized ? "accent" : "dim"), pillId=(showInstall ? "connect" : not github.userAuthorized ? "authorize" : "open"), busy=(acting == "github" and (pending(linked) or pending(authorized) or githubSource.busy)))
+  derive githubLost = sourceLost(githubSource) or github.error != ""
+  derive lostRow = ConnectionRow(githubRow, line=(github.error != "" ? github.error : t("common.loadFailed")), lineId="error", label=t("common.retry"), tone="plain", pillId="retry")
+  derive reposNeeded = github.connected and github.userAuthorized
+  derive ready = sourceSettled(githubSource) and sourceSettled(keysSource) and sourceSettled(pluginsSource) and (not reposNeeded or sourceSettled(reposSource))
+  state acting = ""
+  state openedReady = sourceSettled(githubSource) and sourceSettled(keysSource) and sourceSettled(pluginsSource)
+  task idle when acting != "" and not (acting == "github" ? (pending(linked) or pending(authorized) or githubSource.busy) : keysSource.busy)
+    after(1, clearActing)
+  action noteOpened
+    if openedReady
+      reread("code")
+  action clearActing
+    acting = ""
+  action pressKeys
+    if keysLost
+      acting = "keys"
+      reread("keys")
+    else
+      leaveForKeys()
   mutation linked as shape GitHubReply then afterLinked
   mutation authorized as shape GitHubReply then afterAuthorized
   mutation unlinked as shape GitHubReply then afterUnlinked
@@ -37,19 +62,19 @@ component CodePlugins
     authorizeError = ""
     unavailable = false
     installStep = false
-    refresh github
+    acting = "github"
+    reread("github")
   action reloadRepos
-    refresh repos
+    reread("repos")
   action reloadKeys
     away = false
-    refresh keys
+    reread("keys")
   action leaveForKeys
     away = true
     openKeys()
-  action reloadPlugins
-    refresh plugins
   action connect
     if not pending(linked)
+      acting = "github"
       connectError = ""
       send linked = githubInstall()
   action afterLinked
@@ -59,7 +84,7 @@ component CodePlugins
           connectError = ""
           unavailable = false
           installStep = false
-          refresh github
+          reread("github")
         else
           connectError = r.error
           if not r.configured
@@ -68,6 +93,7 @@ component CodePlugins
         connectError = connectError
   action authorize
     if not pending(authorized)
+      acting = "github"
       authorizeError = ""
       send authorized = githubAuthorize()
   action afterAuthorized
@@ -76,8 +102,8 @@ component CodePlugins
         if r.ok
           authorizeError = ""
           installStep = false
-          refresh github
-          refresh repos
+          reread("github")
+          reread("repos")
         else if r.needsInstall
           installStep = true
           authorizeError = ""
@@ -89,6 +115,11 @@ component CodePlugins
     showModal(`code-github-sheet-${scope}`)
   action closeGithubSheet
     close(`code-github-sheet-${scope}`)
+  action rowInstall
+    if github.connected
+      openGithubSheet()
+    else
+      connect()
   action connectFromSheet
     closeGithubSheet()
     connect()
@@ -107,54 +138,46 @@ component CodePlugins
         if r.ok
           disconnectError = ""
           installStep = false
-          refresh github
-          refresh repos
+          reread("github")
+          reread("repos")
         else
           disconnectError = r.error
       case none
         disconnectError = disconnectError
   view
-    column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" testId="code-plugins"
-      scroll background-color="push.bg" flex=1 min-height=0 class=headerEdge
-        column display="flex" flex-direction="column" padding-bottom=24
-          column display="flex" flex-direction="column" gap=8 padding="16px 20px 12px" testId="code-github"
-            if failed(github)
-              text t("github.statusFailed") class=c1 color="push.t3" testId="code-github-error"
-              button press=reloadGithub testId="code-github-retry" padding="8px 16px" background-color="push.fill" class=radiusPill
-                text t("common.retry") class=c1 font-weight=700
-            else if not current(github)
-              progress aria-label=t("github.statusLoading")
-            else if github.error != ""
-              text github.error class=c1 color="push.t3" testId="code-github-error"
-              button press=reloadGithub testId="code-github-retry" padding="8px 16px" background-color="push.fill" class=radiusPill
-                text t("common.retry") class=c1 font-weight=700
-            else if not github.enabled or unavailable
-              text t("github.unavailable") class=c1 color="push.t3" testId="code-github-unavailable"
-            else if showInstall
-              ConnectionRowView(row=githubRow, press=connect, open=openGithubSheet)
-              if connectError != ""
-                text connectError class=c1 color="push.red" testId="code-github-connect-error"
-            else if not github.userAuthorized
-              ConnectionRowView(row=githubRow, press=authorize, open=openGithubSheet)
-              if authorizeError != ""
-                text authorizeError class=c1 color="push.red" testId="code-github-authorize-error"
-            else
-              ConnectionRowView(row=githubRow, press=openGithubSheet, open=openGithubSheet)
-            if disconnectError != ""
-              text disconnectError class=c1 color="push.red" testId="code-github-disconnect-error"
-            if failed(keys) or not current(keys) or keys.shown
-              column padding-top=20 display="flex" flex-direction="column"
-                ConnectionRowView(row=keyRow, press=leaveForKeys, open=leaveForKeys)
-          column height=1 background-color="push.line"
-          if plugins.planRequired
-            column display="flex" flex-direction="column" align-items="center" gap=8 padding="24px 20px" testId="code-plugins-plan"
-              text t("code.pro.title") class=b1 font-weight=700 color="push.t1" text-align="center" testId="code-plugins-plan-title"
-              text t("code.pro.body") class=b2 color="push.t2" text-align="center" testId="code-plugins-plan-body"
-              button press=openPlan appearance="none" min-height=56 padding="0 24px" border-radius=28 background-color="push.ac" testId="code-plugins-plan-action"
-                text t("code.pro.action") class=b1 font-weight=700 color="push.onFill"
-          PluginList(termsAgreed=termsAgreed, scope=scope, emptyText=t("code.plugins.empty"), changedList=reloadPlugins)
-      dialog id=`code-github-sheet-${scope}` testId="code-github-sheet" width="100%" box-sizing="border-box" cancel=closeGithubSheet max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"
-        GitHubSheet(off=(not github.enabled), about=t("connections.about.github"), testId="code-github", bodyId="code-github-sheet-body", titleId="code-github-sheet-title", closeId="code-github-sheet-close", tile=serviceTile("github", dark), github=github, repos=repos, reposCurrent=current(repos), installStep=installStep, busy=(pending(linked) or pending(authorized) or pending(unlinked)), failed=(failed(github) or github.error != ""), retry=reloadGithub, close=closeGithubSheet, connect=connectFromSheet, authorize=authorizeFromSheet, disconnect=askGithubDisconnect, reloadRepos=reloadRepos)
+    PageModal(title="", titleId="", testId="code-plugins", body="list", actionLabel="", action=closeGithubSheet, actionId="", actionDisabled=false, actionBusy=false, secondaryLabel="", secondary=closeGithubSheet, secondaryId="", secondaryDisabled=false)
+      ConnectionGate(ready=ready, active=active, opened=noteOpened, label=t("connections.loading"), testId="code-plugins-loading", rows=0)
+        scroll background-color="push.bg" flex=1 min-height=0 class=headerEdge
+          column display="flex" flex-direction="column" padding-bottom=24
+            column display="flex" flex-direction="column" gap=8 padding="16px 20px 12px" testId="code-github"
+              if githubLost
+                ConnectionRowView(row=lostRow, press=reloadGithub)
+              else if not github.enabled or unavailable
+                text t("github.unavailable") class=c1 color="push.t3" testId="code-github-unavailable"
+              else if showInstall
+                ConnectionRowView(row=githubRow, press=rowInstall)
+                if connectError != ""
+                  text connectError class=c1 color="push.red" testId="code-github-connect-error"
+              else if not github.userAuthorized
+                ConnectionRowView(row=githubRow, press=openGithubSheet)
+                if authorizeError != ""
+                  text authorizeError class=c1 color="push.red" testId="code-github-authorize-error"
+              else
+                ConnectionRowView(row=githubRow, press=openGithubSheet)
+              if disconnectError != ""
+                text disconnectError class=c1 color="push.red" testId="code-github-disconnect-error"
+              if keysLost or keys.shown
+                column padding-top=20 display="flex" flex-direction="column"
+                  ConnectionRowView(row=keyRow, press=pressKeys)
+            column height=1 background-color="push.line"
+            if plugins.planRequired
+              column display="flex" flex-direction="column" align-items="center" gap=8 padding="24px 20px" testId="code-plugins-plan"
+                text t("code.pro.title") class=b1 font-weight=700 color="push.t1" text-align="center" testId="code-plugins-plan-title"
+                text t("code.pro.body") class=b2 color="push.t2" text-align="center" testId="code-plugins-plan-body"
+                ModalButton(label=t("code.pro.action"), press=openPlan, disabled=false, busy=false, tone="brand", testId="code-plugins-plan-action", grow=false)
+            PluginList(plugins=plugins, source=pluginsSource, reread=reread, scope=scope, emptyText=t("code.plugins.empty"))
+      dialog id=`code-github-sheet-${scope}` navigationGrabber="visible" testId="code-github-sheet" width="100%" box-sizing="border-box" cancel=closeGithubSheet max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"
+        GitHubSheet(off=(not github.enabled), about=t("connections.about.github"), testId="code-github", bodyId="code-github-sheet-body", titleId="code-github-sheet-title", closeId="code-github-sheet-close", tile=serviceTile("github", dark), github=github, repos=repos, reposCurrent=reposSource.known, reposLost=(reposSource.failed), active=active, installStep=installStep, busy=(pending(linked) or pending(authorized) or pending(unlinked)), failed=githubLost, retry=reloadGithub, close=closeGithubSheet, connect=connectFromSheet, authorize=authorizeFromSheet, disconnect=askGithubDisconnect, reloadRepos=reloadRepos)
       dialog id=`code-github-disconnect-${scope}` role="alertdialog" aria-label=t("github.disconnectTitle")
         button press=disconnectGithub destructive=true commandfor=`code-github-disconnect-${scope}` command="close" testId="code-github-disconnect-confirm"
           text t("common.disconnect")

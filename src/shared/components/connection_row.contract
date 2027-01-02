@@ -1,5 +1,6 @@
 use b1, c1, h3 from "../../theme/tokens.contract"
 use keepWords from "./text.contract"
+use ModalTitle from "./modal.contract"
 
 shape ConnectionPill
   label: string
@@ -59,24 +60,23 @@ component SheetHeading
     row display="flex" align-items="flex-start" gap=12
       ServiceTile(tile=tile, testId=`${testId}-heading`)
       column flex=1 min-width=0 min-height=44 display="flex" flex-direction="column" justify-content="center"
-        text keepWords(title) role="heading" aria-level=2 aria-label=title font-size="1.25rem" line-height="1.75rem" font-weight=700 letter-spacing=-0.5 overflow-wrap="anywhere" testId=titleId
+        ModalTitle(title=title, titleId=titleId)
 
 component ConnectionRowView
   props
     row: ConnectionRow
     press: action
-    open: action
   view
-    row display="flex" align-items="center" gap=12 flex-wrap="wrap"
-      button press=open appearance="none" flex-grow=1 flex-shrink=1 flex-basis="8rem" min-width=0 min-height=44 display="flex" align-items="flex-start" gap=12 padding=0 background-color="transparent" text-align="left" aria-label=`${row.name}, ${row.label}, ${row.description} ${row.line}` testId=`${row.testId}-row`
+    button press=press disabled=row.busy appearance="none" display="flex" align-items="center" gap=12 flex-wrap="wrap" padding=0 background-color="transparent" text-align="left" aria-label=`${row.name}, ${row.label}, ${row.description} ${row.line}` testId=`${row.testId}-row`
+      row flex-grow=1 flex-shrink=1 flex-basis="8rem" min-width=0 display="flex" align-items="flex-start" gap=12
         ServiceTile(tile=row.tile, testId=row.testId)
         column flex=1 min-width=0 display="flex" flex-direction="column" gap=2
           text keepWords(row.name) class=b1 color="push.t1" testId=`${row.testId}-name`
           text keepWords(row.description) class=c1 color="push.t3" testId=`${row.testId}-description`
           if row.line != ""
             text keepWords(row.line) class=c1 color="push.t2" testId=`${row.testId}-${row.lineId}`
-      if row.busy
-        progress aria-label=t("connections.loading")
       if row.label != ""
-        button press=press disabled=row.busy appearance="none" flex-shrink=0 min-height=44 display="flex" align-items="center" justify-content="center" padding=0 background-color="transparent" aria-label=`${row.name} ${row.label}` testId=`${row.testId}-${row.pillId}`
-          text row.label class=c1 font-weight=700 white-space="nowrap" padding="9px 14px" border-radius=18 background-color=(row.tone == "accent" ? "push.ac" : "push.fill") color=(row.tone == "accent" ? "push.onFill" : row.tone == "dim" ? "push.t3" : "push.t1")
+        column flex-shrink=0 min-height=44 position="relative" display="flex" align-items="center" justify-content="center" aria-hidden=true testId=`${row.testId}-${row.pillId}`
+          text row.label class=c1 font-weight=700 white-space="nowrap" padding="9px 14px" border-radius=18 background-color=(row.tone == "accent" ? "push.ac" : "push.fill") color=(row.busy ? "transparent" : row.tone == "accent" ? "push.onFill" : row.tone == "dim" ? "push.t3" : "push.t1")
+          if row.busy
+            progress aria-label=t("connections.loading") width=16 height=16 color=(row.tone == "accent" ? "push.onFill" : "push.t2") position="absolute" left="50%" top="50%" transform="translate(-50%, -50%)"

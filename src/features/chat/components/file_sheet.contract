@@ -1,6 +1,6 @@
 use b1 from "../../../theme/tokens.contract"
 use ChatFileView from "./shapes.contract"
-use SheetBody from "../../../shared/components/sheet_body.contract"
+use PageModal from "../../../shared/components/modal.contract"
 use DiffLineRow from "../../../shared/components/diff_line.contract"
 
 component FileSheet
@@ -9,7 +9,7 @@ component FileSheet
     back: action
   resource file = chatFile(botId) as shape ChatFileView else empty() transient
   view
-    SheetBody(title="", description="", titleId="", testId="file-sheet", gap=8, page=true, scrollBody=false, scrollTitle=true, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="mono")
+    PageModal(title="", titleId="", testId="file-sheet", body="fill", actionLabel="", action=back, actionId="", actionDisabled=false, actionBusy=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false)
       scroll flex=1 min-height=0 testId="file-scroll"
         column testId="file-text"
           if file.lines.length > 0

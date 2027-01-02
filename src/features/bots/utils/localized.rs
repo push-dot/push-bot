@@ -12,6 +12,7 @@ pub fn warm(language: &str) {
         minutes_ago(language),
         hours_ago(language),
         month_day(language),
+        full_date(language),
         mascot_help(language),
         mascot_done(language),
         mascot_work(language),
@@ -24,6 +25,7 @@ pub fn warm(language: &str) {
         career_newcomer(language),
         career_min_only(language),
         career_exact(language),
+        career_exact_one(language),
         career_range(language),
     );
 }
@@ -89,6 +91,14 @@ pub fn month_day(language: &str) -> &'static str {
     static EN: OnceLock<&'static str> = OnceLock::new();
     cached_with(language, &KO, &EN, || {
         crate::shared::utils::catalog::catalog_text(language, "bot.time.monthDay", &[])
+    })
+}
+
+pub fn full_date(language: &str) -> &'static str {
+    static KO: OnceLock<&'static str> = OnceLock::new();
+    static EN: OnceLock<&'static str> = OnceLock::new();
+    cached_with(language, &KO, &EN, || {
+        crate::shared::utils::catalog::catalog_text(language, "bot.time.fullDate", &[])
     })
 }
 
@@ -185,6 +195,14 @@ pub fn career_exact(language: &str) -> &'static str {
     static EN: OnceLock<&'static str> = OnceLock::new();
     cached_with(language, &KO, &EN, || {
         crate::shared::utils::catalog::catalog_text(language, "bot.career.exact", &[])
+    })
+}
+
+pub fn career_exact_one(language: &str) -> &'static str {
+    static KO: OnceLock<&'static str> = OnceLock::new();
+    static EN: OnceLock<&'static str> = OnceLock::new();
+    cached_with(language, &KO, &EN, || {
+        crate::shared::utils::catalog::catalog_text(language, "bot.career.exactOne", &[])
     })
 }
 

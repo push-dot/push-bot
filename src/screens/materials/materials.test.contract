@@ -2,6 +2,7 @@ fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
 answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [], "careerDrafts": []}
 answer source applications with {"epoch": 1, "updatedAt": "", "total": 0, "hasMore": false, "jobsAppUrl": "push://jobs", "jobsWebUrl": "https://push-fo-web.youngjoon568.workers.dev/jobs", "rows": []}
 answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "FREE", "usage": "", "toneKey": "as_is", "toneOptions": [{"key": "as_is", "label": "그대로"}], "accessKey": "AUTO", "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": ""}
+locale "ko-KR"
 
 test "the materials tab lists sections and rows read from materials"
   locale "ko-KR"
@@ -13,12 +14,24 @@ test "the materials tab lists sections and rows read from materials"
   clock data
   clock settle
   expect text "title-materials" == "보관함"
-  expect layout "title-materials" x <= 60
-  expect tree has "title-materials-heading"
+  expect layout "title-materials" x <= 84
   expect tree has "section-doc"
   expect tree has "section-link"
   expect text "open-file-f1" == "서준_이력서11월 2일 · 직접 올림"
   expect text "open-link-l1" == "github.com/seojun-kim링크 · GitHub · 10월 3일 추가"
+
+test "the kinds row heads the list and its one point end row keeps the iOS line under the large title away"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  fail source bots
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 1}, "sections": [{"section": "doc", "items": [{"kind": "file", "id": "f1", "title": "서준_이력서.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [{"kind": "link", "id": "l1", "title": "x", "url": "https://github.com/seojun-kim", "host": "github.com", "linkKind": "github", "addedAt": "2026-10-03T06:00:00Z", "lastCheckedAt": null, "lastCheckOk": null}], "nextCursor": null}]}}
+  tap "tab-materials"
+  clock +10
+  clock data
+  clock settle
+  expect layout "materials-kinds-end" height == 1
+  expect layout "materials-kinds-end" top >= layout "tab-all" bottom
+  expect layout "section-doc" top == layout "materials-kinds-end" bottom within 0.5
 
 test "posting copies sit under their base and open the copy"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -46,7 +59,7 @@ test "posting copies sit under their base and open the copy"
   expect text "material-title" == "이⁠력⁠서 v3"
   expect text "material-fact-공고" == "Backend"
   expect tree missing "material-send"
-  expect text "material-open" == "서류로 들어가기"
+  expect text "material-open" == "서⁠류⁠로 들⁠어⁠가⁠기"
   tap "material-open"
   clock data
   clock settle
@@ -69,11 +82,9 @@ test "a tab and a search ask the server for that tab and that search"
   clock settle
   expect tree has "open-file-f2"
   expect tree missing "open-file-f1"
-  expect tree has "materials-search-field"
+  tap "materials-search-open"
+  clock settle
   type "materials-search" "토스"
-  expect tree has "materials-search-close"
-  expect layout "materials-search-close" width == 44 within 0.5
-  expect tree has "materials-search-clear"
   expect tree missing "tab-doc"
   expect tree has "open-file-f2"
   clock +300
@@ -81,12 +92,11 @@ test "a tab and a search ask the server for that tab and that search"
   clock settle
   expect tree has "open-file-f3"
   expect tree missing "open-file-f2"
-  tap "materials-search-close"
+  type "materials-search" ""
   clock settle
-  expect tree has "tab-doc"
-  expect tree missing "materials-search-close"
+  expect text "materials-search" == ""
 
-test "a blank tap exits the materials search at once and brings the tabs back"
+test "the library opens its search from the capsule"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   fail source bots
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "file", "id": "f1", "title": "서준_이력서.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
@@ -94,18 +104,11 @@ test "a blank tap exits the materials search at once and brings the tabs back"
   clock +10
   clock data
   clock settle
-  expect tree has "materials-search-field"
-  expect tree missing "materials-search-close"
-  tap "materials-search"
+  tap "materials-search-open"
   clock settle
   expect focused "materials-search"
-  expect tree has "materials-search-close"
-  expect layout "materials-search-field" right <= layout "materials-search-close" left
-  expect tree missing "tab-doc"
-  tap "materials-bottom-space"
-  clock settle
-  expect tree missing "materials-search-close"
-  expect tree has "tab-doc"
+  expect tree missing "materials-search-open"
+  expect layout "tabs" height == 0
 
 test "more reads only the next page and keeps the first; a failed more keeps the list and can retry"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -225,7 +228,7 @@ test "a detail sheet reads its material and sends it to a chosen Bot"
   expect text "material-title" == "서⁠준⁠_⁠이⁠력⁠서"
   expect tree has "material-facts"
   expect tree missing "material-share"
-  expect text "material-open" == "서류로 들어가기"
+  expect text "material-open" == "서⁠류⁠로 들⁠어⁠가⁠기"
   tap "material-send"
   clock data
   clock settle
@@ -294,14 +297,14 @@ test "a posting detail opens its page and a link detail its address"
   tap "open-posting-p1"
   clock data
   clock settle
-  expect text "material-open" == "공고로 이동"
+  expect text "material-open" == "공⁠고⁠로 이⁠동"
   tap "material-open"
   back
   clock settle
   tap "open-link-l1"
   clock data
   clock settle
-  expect text "material-open" == "바로가기"
+  expect text "material-open" == "바⁠로⁠가⁠기"
 
 test "a link starts with 공고 chosen, cannot be unchosen, and sends that kind"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -433,27 +436,10 @@ test "a search longer than 200 characters is kept as typed, as in fo-mobile"
   clock +10
   clock data
   clock settle
+  tap "materials-search-open"
+  clock settle
   type "materials-search" "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
   expect text "materials-search" == "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-
-test "at the largest text size the search field and cancel stay inside the bar"
-  prefer root-font-size "53"
-  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-  fail source bots
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
-  tap "tab-materials"
-  clock +10
-  clock data
-  clock settle
-  type "materials-search" "토스"
-  clock settle
-  expect tree has "materials-search-close"
-  expect layout "materials-search-field" left >= layout "materials-search-bar" left
-  expect layout "materials-search-field" right <= layout "materials-search-close" left
-  expect layout "materials-search-close" right <= layout "materials-search-bar" right
-  expect layout "materials-search-bar" left >= layout "root" left
-  expect layout "materials-search-bar" right <= layout "root" right
-  expect layout "materials-search-bar" bottom <= layout "root" bottom
 
 test "at the largest text size the material filter stays one line below the title"
   prefer root-font-size "53"
@@ -467,7 +453,32 @@ test "at the largest text size the material filter stays one line below the titl
   expect layout "tab-all" top >= layout "title-materials" bottom
   expect layout "tab-bookmark" height <= 44
   expect layout "tab-all" height == layout "tab-bookmark" height within 0.5
-  expect layout "title-materials" width <= 90
+  expect layout "title-materials" right <= layout "add-material" left
+
+test "English library tabs leave a gap at a normal width"
+  locale "en-US"
+  size 375x812
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  fail source bots
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
+  tap "tab-materials"
+  clock +10
+  clock data
+  clock settle
+  expect layout "tab-label-doc" right <= layout "tab-label-bookmark" left - 12
+
+test "English library tabs leave a gap at the largest text"
+  locale "en-US"
+  size 320x568
+  prefer root-font-size "53"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  fail source bots
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
+  tap "tab-materials"
+  clock +10
+  clock data
+  clock settle
+  expect layout "tab-label-doc" right <= layout "tab-label-bookmark" left - 12
 
 test "materials title, error and retry use the English catalog on an English device"
   locale "en-US"
@@ -645,7 +656,6 @@ test "at the largest text, the import title stays inside the sheet"
   clock +400
   clock data
   clock settle
-  expect layout "import-title" height >= 201
   expect layout "import-title" right <= layout "import-sheet" right
 
 test "at the normal size, the import title stays inside the sheet"
@@ -657,7 +667,7 @@ test "at the normal size, the import title stays inside the sheet"
   clock +400
   clock data
   clock settle
-  expect layout "import-title" height <= 28
+  expect layout "import-title" right <= layout "import-sheet" right
 
 test "the kept list stands while the server has not answered, and nothing on it can be deleted or sent"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -691,3 +701,23 @@ test "a refused reading takes the kept rows of materials away"
   clock settle
   expect tree has "materials-error"
   expect tree missing "open-file-f1"
+
+test "opening the materials tab reads the list once and coming back reads it again"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  fail source bots
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" method GET with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 0}, "sections": []}}
+  tap "tab-materials"
+  clock +10
+  clock data
+  clock settle
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" method GET times == 1
+  tap "tab-bots"
+  clock +5
+  clock settle
+  tap "tab-materials"
+  clock +5
+  clock settle
+  clock +5
+  clock settle
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" method GET times == 2

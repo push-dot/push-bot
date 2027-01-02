@@ -1,28 +1,83 @@
-use h1, h3 from "../../theme/tokens.contract"
+use codeCompanyName from "../../features/my/index.contract"
+use AppHeader from "../../shared/components/app_header.contract"
+use PageHeader, pageLead from "../../shared/components/page_header.contract"
+use SearchHeader, Search from "../../shared/components/search_header.contract"
 
 component MyHeader
   props
-    open: action
-  view
-    header display="flex" align-items="center" gap=8
-      text t("tab.my") role="status" class=h1 color="push.t1" font-size="min(1.0625rem, 24px)" line-height="min(2.25rem, 36px)" font-weight=600 testId="title-my"
-      text "" role="heading" aria-level=2 flex=1 testId="title-my-heading"
-      button buttonStyle="glass" press=open(path("inviteLink")) aria-label=t("invite.title") font-size="min(0.9375rem, 15px)" font-weight=700 testId="my-invite-button"
-        text t("invite.title")
-
-component ConnectionsHeader
-  props
-    count: number
-    only: bool
-    toggle: action
+    route: string
+    section: string
+    drawerId: string
+    openDrawer: action
+    invite: action
     back: action
+    closeAll: action
+    nested: bool
+    plain: bool
+    search: Search
+    setSearch: action
+    web: bool
+    connectionsCount: number
+    connectionsOnly: bool
+    toggleConnectionsOnly: action
+  action leave
+    if nested
+      closeAll()
+    else
+      back()
   view
-    header display="flex" align-items="center" gap=8
-      button id="close" buttonStyle="glass" press=back aria-label=t("common.close") testId="connections-close"
-        image "symbol:close"
-      text t("my.connections") role="heading" aria-level=2 class=h3 color="push.t1" flex=1 text-align="center" font-size="min(1.0625rem, 24px)" line-height="min(1.5rem, 30px)" testId="title-my-connections"
-      if count > 0
-        button buttonStyle="glass" press=toggle aria-pressed=only aria-label=t("connections.count", count=count) font-size="min(0.9375rem, 15px)" font-weight=700 testId="connections-count"
-          text (only ? t("connections.countOn", count=count) : t("connections.count", count=count))
-      else
-        text t("connections.count", count=1) padding="0 12px" opacity=0 aria-hidden=true font-size="min(0.9375rem, 15px)" font-weight=700 testId="connections-count-place"
+    if route == "applications"
+      AppHeader(lead="", leadId="", press=back, title=t("applications.title"), titleId="title-applications", large=false)
+    else if route == "applicationDetail"
+      AppHeader(lead="", leadId="", press=back, title=t("applications.detail.title"), titleId="title-application", large=false)
+    else if route == "applicationSent"
+      AppHeader(lead="", leadId="", press=back, title=t("applications.sent.title"), titleId="title-application-sent", large=false)
+    else if route == "my"
+      AppHeader(lead="menu", leadId=drawerId, press=openDrawer, title=t("tab.my"), titleId="title-my", large=true)
+        button buttonStyle="glass" press=invite aria-label=t("invite.title") font-size="min(0.9375rem, 15px)" font-weight=700 testId="my-invite-button"
+          text t("invite.title")
+    else if route == "profileSection"
+      AppHeader(lead="", leadId="", press=back, title=(section == "home" ? t("my.profile") : section == "view" ? t("profile.base") : section == "basic" ? t("profile.basic") : section == "intro" ? t("profile.intro") : section == "career" ? t("profile.career") : t("profile.skills")), titleId=(section == "home" ? "title-my-profile-home" : section == "view" ? "title-my-profile" : "title-my-profile-edit"), large=false)
+    else if route == "plan"
+      PageHeader(nested=nested, plain=plain, leadId="plan-close", back=back, closeAll=closeAll, title=t("billing.plan"), titleId="title-my-plan")
+    else if route == "usage"
+      AppHeader(lead="", leadId="", press=back, title=t("billing.usage"), titleId="title-my-usage", large=false)
+    else if route == "memory"
+      AppHeader(lead="", leadId="", press=back, title=t("my.memories"), titleId="title-my-memories", large=false)
+    else if route == "account"
+      AppHeader(lead="", leadId="", press=back, title=t("my.account"), titleId="title-my-account", large=false)
+    else if route == "aiTransferNotice"
+      PageHeader(nested=nested, plain=plain, leadId="ai-transfer-notice-close", back=back, closeAll=closeAll, title="", titleId="title-ai-transfer-notice")
+    else if route == "notifications"
+      AppHeader(lead="", leadId="", press=back, title=t("settings.notifications.title"), titleId="title-my-notifications", large=false)
+    else if route == "theme"
+      AppHeader(lead="", leadId="", press=back, title=t("my.theme"), titleId="title-my-theme", large=false)
+    else if route == "vault"
+      AppHeader(lead="", leadId="", press=back, title=t("my.vault"), titleId="title-my-vault", large=false)
+    else if route == "connections"
+      SearchHeader(lead=pageLead(nested, plain), leadId="connections-close", press=leave, title=t("my.connections"), titleId="title-my-connections", large=false, route="connections", search=search, setSearch=setSearch, shown=true, placeholder=t("connections.search.placeholder"), label=t("connections.search.label"), testId="connections-search")
+        if connectionsCount > 0
+          button buttonStyle="glass" press=toggleConnectionsOnly aria-pressed=connectionsOnly aria-label=t("connections.count", count=connectionsCount) font-size="min(0.9375rem, 15px)" font-weight=700 testId="connections-count"
+            text (connectionsOnly ? t("connections.countOn", count=connectionsCount) : t("connections.count", count=connectionsCount))
+        else if web
+          text t("connections.count", count=1) padding="0 12px" opacity=0 aria-hidden=true font-size="min(0.9375rem, 15px)" font-weight=700 testId="connections-count-place"
+    else if route == "codeKeys"
+      PageHeader(nested=nested, plain=plain, leadId="code-keys-close", back=back, closeAll=closeAll, title=t("codeKeys.title"), titleId="title-code-keys")
+    else if route == "codeKey"
+      PageHeader(nested=nested, plain=false, leadId="code-key-close", back=back, closeAll=closeAll, title=t("codeKeys.connect.header", company=codeCompanyName(section)), titleId="title-code-key")
+    else if route == "notionPages"
+      SearchHeader(lead=pageLead(nested, plain), leadId="notion-pages-close", press=leave, title=t("notion.title"), titleId="title-notion-pages", large=false, route="notionPages", search=search, setSearch=setSearch, shown=true, placeholder=t("notion.searchPlaceholder"), label=t("notion.searchPlaceholder"), testId="notion-search")
+    else if route == "driveFiles"
+      PageHeader(nested=nested, plain=plain, leadId="drive-files-close", back=back, closeAll=closeAll, title=t("drive.title"), titleId="title-drive-files")
+    else if route == "consentText"
+      PageHeader(nested=nested, plain=false, leadId="consent-text-close", back=back, closeAll=closeAll, title=t("connections.connect.textTitle"), titleId="title-consent-text")
+    else if route == "termsUpdate"
+      PageHeader(nested=nested, plain=plain, leadId="terms-update-close", back=back, closeAll=closeAll, title=t("my.termsUpdate"), titleId="title-terms-update")
+    else if route == "deleteAccount"
+      AppHeader(lead="", leadId="", press=back, title=t("my.deleteAccount"), titleId="title-my-delete", large=false)
+    else if route == "terms" and ["paidService", "privacyPolicy", "termsOfService", "marketingConsent"].includes(section)
+      PageHeader(nested=nested, plain=plain, leadId="legal-close", back=back, closeAll=closeAll, title=(section == "paidService" ? t("my.paidTerms") : section == "privacyPolicy" ? t("my.privacy") : section == "termsOfService" ? t("my.terms") : t("my.marketingTerms")), titleId="title-my-legal")
+    else if route == "terms" and section == "openSourceLicenses"
+      PageHeader(nested=nested, plain=plain, leadId="licenses-close", back=back, closeAll=closeAll, title=t("my.licenses"), titleId="title-my-legal")
+    else if route == "terms" and (nested or not plain)
+      PageHeader(nested=nested, plain=plain, leadId="legal-close", back=back, closeAll=closeAll, title="", titleId="title-my-legal")

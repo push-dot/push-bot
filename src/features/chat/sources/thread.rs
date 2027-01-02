@@ -20,7 +20,7 @@ use leaving::upload_held;
 pub use leaving::{keep_upload, take_aborted_uploads, upload_landed, upload_leaving, Upload};
 pub use resend::{Resend, RetryAnswer};
 mod controls;
-pub use controls::{Clear, Grant, Handover, Stop};
+pub use controls::{Clear, DismissNotice, Grant, Handover, Stop};
 mod paging;
 pub use paging::{PageBack, Paged};
 
@@ -298,7 +298,7 @@ impl Thread {
                 let query = after
                     .map(|a| vec![("after".to_string(), crate::shared::utils::number::js_text(a))])
                     .unwrap_or_default();
-                let request = stream_request(app, &bot_path(&bot, "stream"), query, None, token.as_deref());
+                let request = stream_request(app, &bot_path(&bot, "stream"), query, None, token.as_deref(), now);
                 self.stream(app, request, false, None)
             }
             Then::Resend { local } => {
@@ -313,7 +313,7 @@ impl Thread {
                 s.sending_key = key.clone();
                 s.state.liveness.last_byte_at = now;
                 s.state.liveness.last_event_at = now;
-                let request = stream_request(app, &bot_path(&bot, "messages/stream"), vec![], Some((&body, &key)), token.as_deref());
+                let request = stream_request(app, &bot_path(&bot, "messages/stream"), vec![], Some((&body, &key)), token.as_deref(), now);
                 self.stream(app, request, true, Some(local))
             }
             Then::Send { mut body, stream, send, local } => {
@@ -356,7 +356,7 @@ impl Thread {
                 s.inflight_key = key.clone();
                 s.state.liveness.last_byte_at = now;
                 s.state.liveness.last_event_at = now;
-                let request = stream_request(app, &bot_path(&bot, "messages/stream"), vec![], Some((&json, &key)), token.as_deref());
+                let request = stream_request(app, &bot_path(&bot, "messages/stream"), vec![], Some((&json, &key)), token.as_deref(), now);
                 self.stream(app, request, true, Some(local))
             }
         }

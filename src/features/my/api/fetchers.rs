@@ -247,10 +247,10 @@ pub fn put_ai_transfer_off() -> Fetch {
         .timeout(crate::features::my::AI_TRANSFER_OFF_TIMEOUT_MS as u32)
 }
 
-pub fn put_ai_transfer_agree() -> Fetch {
+pub fn put_ai_transfer_agree(version: &str) -> Fetch {
     Fetch::new(Method::Put, "me/consents").body(json!({
         "aiTransfer": true,
-        "aiTransferVersion": crate::shared::utils::constants::AI_TRANSFER_VERSION,
+        "aiTransferVersion": version,
     }))
 }
 
@@ -292,6 +292,10 @@ pub fn post_phone_verify(phone: &str, code: &str) -> Next {
 
 pub fn get_me() -> Next {
     api(Method::Get, "auth/me", None)
+}
+
+pub fn get_auth_me() -> Fetch {
+    Fetch::new(Method::Get, "auth/me")
 }
 
 pub fn delete_me(apple_authorization_code: Option<&str>) -> Next {
@@ -338,18 +342,15 @@ pub fn profile_list_gather() -> Next {
     ]))
 }
 
-pub fn profile_documents(ids: &[String]) -> Next {
-    Next::Need(Need::All(
-        ids.iter()
-            .map(|id| (Method::Get, format!("documents/{}", encode_uri_component(id)), Options::default()))
-            .collect(),
-    ))
+fn each(folder: &str, ids: &[String]) -> impl Iterator<Item = (Method, String, Options)> {
+    let paths: Vec<String> = ids.iter().map(|id| format!("{folder}/{}", encode_uri_component(id))).collect();
+    paths.into_iter().map(|path| (Method::Get, path, Options::default()))
+}
+
+pub fn profile_documents(ids: &[String], applications: &[String]) -> Next {
+    Next::Need(Need::All(each("documents", ids).chain(each("applications", applications)).collect()))
 }
 
 pub fn profile_applications(ids: &[String]) -> Next {
-    Next::Need(Need::All(
-        ids.iter()
-            .map(|id| (Method::Get, format!("applications/{}", encode_uri_component(id)), Options::default()))
-            .collect(),
-    ))
+    Next::Need(Need::All(each("applications", ids).collect()))
 }

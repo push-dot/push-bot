@@ -1,0 +1,22 @@
+use AppHeader from "./app_header.contract"
+
+fn pageLead(nested: bool, plain: bool): string = nested ? "nested" : plain ? "" : "close"
+
+component PageHeader
+  props
+    nested: bool
+    plain: bool
+    leadId: string
+    back: action
+    closeAll: action
+    title: string
+    titleId: string
+  slot
+  action leave
+    if nested
+      closeAll()
+    else
+      back()
+  view
+    AppHeader(lead=pageLead(nested, plain), leadId=leadId, press=leave, title=title, titleId=titleId, large=false)
+      children

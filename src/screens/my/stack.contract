@@ -1,23 +1,29 @@
-use MyHome, MyMemoriesScreen, MyProfileHub, MyProfileScreen, MyProfileEdit, MyInviteSheet, MyAccountScreen, MyConnectionsScreen, NotionPagesScreen, DriveFilesScreen, MyNotificationsScreen, MyThemeScreen, MyDeleteScreen, MyLegalScreen, MyUsage, MyPlan, MyCodeKeysScreen, MyCodeKeyScreen, isCodeCompany from "../../features/my/index.contract"
-use ConnectionConsentScreen, ConnectionGrant, ConnectionGrantUse, isConnectionService from "../../features/my/index.contract"
+use MyHome, MyMemoriesScreen, MyProfileHub, MyProfileScreen, MyProfileEdit, MyInviteSheet, MyAccountScreen, MyConnectionsScreen, NotionPagesScreen, DriveFilesScreen, MyNotificationsScreen, MyThemeScreen, MyDeleteScreen, MyLegalScreen, MyUsage, MyPlan, MyCodeKeysScreen, MyCodeKeyScreen, isCodeCompany, AiTransferNoticeScreen, AiTransferAgreeSheet from "../../features/my/index.contract"
+use ConnectionConsentScreen, ConsentTextScreen, isConsentText, ConnectionGrant, ConnectionGrantUse, isConnectionService from "../../features/my/index.contract"
 use ApplicationsHome, ApplicationDetailScreen, ApplicationSentScreen from "../../features/applications/index.contract"
 use TermsDocument from "../../features/terms/index.contract"
 use TermsStep from "../../features/auth/index.contract"
 use MyVaultScreen from "../../features/vault/index.contract"
+use Search from "../../shared/components/search_header.contract"
 use NotFoundScreen from "../shared/notfound.contract"
+use ConnectionSource from "../../shared/components/connection_gate.contract"
+use CodeKeys from "../../shared/components/code_keys.contract"
+use GitHubStatus, GitHubRepos from "../../features/github/index.contract"
+use GoogleConnection, NotionConnection, DriveConnection from "../../features/my/index.contract"
 
-fn ownsMy(route: string): bool = ["my", "applications", "applicationDetail", "applicationSent", "profileSection", "plan", "usage", "memory", "account", "connections", "codeKeys", "codeKey", "notionPages", "driveFiles", "connectionConsent", "notifications", "theme", "inviteLink", "vault", "deleteAccount", "terms", "termsUpdate"].includes(route)
-fn isMySheet(route: string, section: string): bool = ["inviteLink", "codeKeys", "codeKey", "connections"].includes(route) or (route == "terms" and section == "openSourceLicenses")
-fn myDetent(route: string): string = route == "inviteLink" ? "fit-content" : ""
+fn ownsMy(route: string): bool = ["my", "applications", "applicationDetail", "applicationSent", "profileSection", "plan", "usage", "memory", "account", "aiTransferNotice", "aiTransferAgree", "connections", "codeKeys", "codeKey", "notionPages", "driveFiles", "connectionConsent", "consentText", "notifications", "theme", "inviteLink", "vault", "deleteAccount", "terms", "termsUpdate"].includes(route)
 fn isLegal(section: string): bool = ["termsOfService", "privacyPolicy", "paidService", "marketingConsent", "openSourceLicenses"].includes(section)
 
 component MyScreens
   props
+    search: Search
     route: string
     scope: string
     dark: bool
     codeOn: bool
     codeTab: bool
+    keyRowKept: string
+    noteKeys: action
     sessionChanged: action
     back: action
     open: action
@@ -61,6 +67,22 @@ component MyScreens
     withdrawBusy: bool
     withdraw: action
     withdrawNote: string
+    google: GoogleConnection
+    github: GitHubStatus
+    notion: NotionConnection
+    drive: DriveConnection
+    keys: CodeKeys
+    repos: GitHubRepos
+    googleSource: ConnectionSource
+    githubSource: ConnectionSource
+    notionSource: ConnectionSource
+    driveSource: ConnectionSource
+    keysSource: ConnectionSource
+    reposSource: ConnectionSource
+    reread: action
+    version: string
+    updated: bool
+    offered: bool
   view
     column flex=1 min-height=0 display="flex" flex-direction="column"
       if route == "applications"
@@ -70,28 +92,36 @@ component MyScreens
       else if route == "applicationSent"
         ApplicationSentScreen(applicationId=applicationId, active=active)
       else if route == "plan"
-        MyPlan(termsAgreed=agreedVersion, codeOn=codeOn, scope=scope)
+        MyPlan(termsAgreed=agreedVersion, codeOn=codeOn, scope=scope, open=open)
       else if route == "usage"
-        MyUsage(termsAgreed=agreedVersion, codeOn=codeOn, scope=scope, active=active)
+        MyUsage(termsAgreed=agreedVersion, codeOn=codeOn, scope=scope, active=active, open=open)
       else if route == "memory"
         MyMemoriesScreen(scope=scope)
       else if route == "account"
         MyAccountScreen(termsAgreed=agreedVersion, scope=scope, sessionChanged=sessionChanged, active=active, birthDate=birthDate, country=country, open=open)
+      else if route == "aiTransferNotice"
+        AiTransferNoticeScreen(termsAgreed=agreedVersion, version=version, open=open)
+      else if route == "aiTransferAgree"
+        AiTransferAgreeSheet(termsAgreed=agreedVersion, version=version, updated=updated, offered=offered, back=back, open=open)
       else if route == "connections"
-        MyConnectionsScreen(termsAgreed=agreedVersion, codeOn=codeOn, dark=dark, only=connectionsOnly, report=reportConnections, scope=scope, active=active, open=open, consentGrant=consentGrant, consumedGrant=consumedGrant, consumedGrantSeq=consumedGrantSeq, consumedGrantOrigin=consumedGrantOrigin, consumeConsent=consumeConsent, clearConsumed=clearConsumed)
+        MyConnectionsScreen(query=(search.route == "connections" ? search.text : ""), google=google, github=github, notion=notion, drive=drive, repos=repos, googleSource=googleSource, githubSource=githubSource, notionSource=notionSource, driveSource=driveSource, reposSource=reposSource, reread=reread, termsAgreed=agreedVersion, codeOn=codeOn, dark=dark, only=connectionsOnly, report=reportConnections, scope=scope, active=active, open=open, consentGrant=consentGrant, consumedGrant=consumedGrant, consumedGrantSeq=consumedGrantSeq, consumedGrantOrigin=consumedGrantOrigin, consumeConsent=consumeConsent, clearConsumed=clearConsumed)
       else if route == "codeKeys"
-        MyCodeKeysScreen(scope=scope, active=active, open=open)
+        MyCodeKeysScreen(keys=keys, source=keysSource, reread=reread, scope=scope, active=active, open=open)
       else if route == "codeKey" and isCodeCompany(service)
-        MyCodeKeyScreen(company=service, agreeOnly=(consentOrigin == "session"), termsAgreed=agreedVersion, open=open, back=back, swap=swap)
+        MyCodeKeyScreen(keys=keys, source=keysSource, reread=reread, active=active, company=service, agreeOnly=(consentOrigin == "session"), termsAgreed=agreedVersion, open=open, back=back, swap=swap)
       else if route == "codeKey"
         NotFoundScreen(home=goHome)
       else if route == "notionPages"
-        NotionPagesScreen(termsAgreed=agreedVersion, scope=scope, back=back, active=active, open=open, connectionsBelow=connectionsBelow, consentGrant=consentGrant, consumedGrant=consumedGrant, consumedGrantSeq=consumedGrantSeq, consumedGrantOrigin=consumedGrantOrigin, consumeConsent=consumeConsent, clearConsumed=clearConsumed)
+        NotionPagesScreen(text=(search.route == "notionPages" ? search.text : ""), integration=notion, source=notionSource, reread=reread, termsAgreed=agreedVersion, scope=scope, back=back, active=active, open=open, connectionsBelow=connectionsBelow, consentGrant=consentGrant, consumedGrant=consumedGrant, consumedGrantSeq=consumedGrantSeq, consumedGrantOrigin=consumedGrantOrigin, consumeConsent=consumeConsent, clearConsumed=clearConsumed)
       else if route == "driveFiles"
-        DriveFilesScreen(termsAgreed=agreedVersion, scope=scope, active=active, open=open, consentGrant=consentGrant, consumedGrant=consumedGrant, consumedGrantSeq=consumedGrantSeq, consumedGrantOrigin=consumedGrantOrigin, consumeConsent=consumeConsent, clearConsumed=clearConsumed)
+        DriveFilesScreen(integration=drive, source=driveSource, reread=reread, termsAgreed=agreedVersion, scope=scope, active=active, open=open, consentGrant=consentGrant, consumedGrant=consumedGrant, consumedGrantSeq=consumedGrantSeq, consumedGrantOrigin=consumedGrantOrigin, consumeConsent=consumeConsent, clearConsumed=clearConsumed)
       else if route == "connectionConsent" and isConnectionService(service)
         ConnectionConsentScreen(termsAgreed=agreedVersion, service=service, origin=consentOrigin, originPresent=consentOriginPresent, connectionsPresent=connectionsPresent, back=back, open=open, swap=swap, grantConsent=grantConsent)
       else if route == "connectionConsent"
+        NotFoundScreen(home=goHome)
+      else if route == "consentText" and isConsentText(service)
+        ConsentTextScreen(termsAgreed=agreedVersion, service=service, open=open)
+      else if route == "consentText"
         NotFoundScreen(home=goHome)
       else if route == "notifications"
         MyNotificationsScreen(active=active, askPush=askPush, pushState=pushState, pushAskedOK=pushAskedOK, pushAskedFailed=pushAskedFailed, pushAskedPending=pushAskedPending, pushAskedMessage=pushAskedMessage, pushError=pushError)
@@ -110,10 +140,10 @@ component MyScreens
       else if route == "deleteAccount"
         MyDeleteScreen(scope=scope, back=back, sessionChanged=sessionChanged)
       else if route == "termsUpdate"
-        TermsStep(language=language, agreedVersion=(match agreedVersion { case some(v) => v, case none => "" }), early=true, gate=false, leave=back, done=agreedTerms, accessPending=false)
+        TermsStep(language=language, agreedVersion=(match agreedVersion { case some(v) => v, case none => "" }), early=true, gate=false, leave=back, done=agreedTerms, accessPending=false, country="")
       else if route == "terms" and isLegal(section)
         MyLegalScreen(section=section, termsAgreed=agreedVersion, back=back)
       else if route == "terms"
         TermsDocument(kind=section, termsAgreed=agreedVersion, canAgree=false, showBar=false, close=back, agree=back)
       else
-        MyHome(termsAgreed=agreedVersion, active=active, theme=theme, codeTab=codeTab, siteActions=siteActions, scope=scope, sessionChanged=sessionChanged, openPlugins=openPlugins)
+        MyHome(termsAgreed=agreedVersion, active=active, theme=theme, codeTab=codeTab, keyRowKept=keyRowKept, noteKeys=noteKeys, siteActions=siteActions, scope=scope, sessionChanged=sessionChanged, openPlugins=openPlugins, open=open)

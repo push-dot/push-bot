@@ -36,6 +36,25 @@ component MyNote
   view
     text keepWords(text) overflow-wrap="anywhere" color="push.t3" padding="8px 24px 0 24px" class=c2 line-height="1.0625rem" testId=testId
 
+component MyUsageRow
+  props
+    name: string
+    tokens: string
+    credits: string
+    line: bool
+    testId: string
+  view
+    column display="flex" flex-direction="column"
+      if line
+        column height=1 background-color="push.line"
+      row display="flex" align-items="center" gap=12 min-height=56 padding="16px 0" box-sizing="border-box" flex-wrap="wrap" testId=testId
+        column flex-grow=1 flex-shrink=1 flex-basis="8rem" min-width=0 gap=2 display="flex" flex-direction="column"
+          text keepWords(name) class=b1 testId=`${testId}-name` overflow-wrap="anywhere"
+          if tokens != ""
+            text keepWords(tokens) color="push.t3" class=c1 testId=`${testId}-tokens` overflow-wrap="anywhere"
+        if credits != ""
+          text credits color="push.t2" class=b2 font-variant-numeric="tabular-nums" white-space="nowrap" testId=`${testId}-credits`
+
 component MyRow
   props
     label: string

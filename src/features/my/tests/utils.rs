@@ -57,17 +57,17 @@ fn a_use_below_one_credit_says_so_instead_of_zero() {
     assert_eq!(credits_text_in("ko", 0.0), "0 크레딧");
     assert_eq!(credits_text_in("en", 0.0), "0 credits");
     assert_eq!(credits_text_in("ko", 6_000.0), "1 크레딧");
-    assert_eq!(credits_text_in("en", 6_000.0), "1 credits");
+    assert_eq!(credits_text_in("en", 6_000.0), "1 credit");
     assert_eq!(credits_text_in("ko", 6_001.0), "1 크레딧");
-    assert_eq!(credits_text_in("en", 6_001.0), "1 credits");
+    assert_eq!(credits_text_in("en", 6_001.0), "1 credit");
     assert_eq!(credits_text_in("ko", 11_999.0), "2 크레딧");
     assert_eq!(credits_text_in("en", 11_999.0), "2 credits");
     assert_eq!(credits_text_in("ko", f64::NAN), "0 크레딧");
     assert_eq!(credits_text_in("en", -1.0), "0 credits");
     assert_eq!(usage_amount_text(2_000.0, 6_000.0), "1크레딧 미만 / 1 크레딧");
-    assert_eq!(usage_amount_text_in("en", 2_000.0, 6_000.0), "Less than 1 credit / 1 credits");
+    assert_eq!(usage_amount_text_in("en", 2_000.0, 6_000.0), "Less than 1 credit / 1 credit");
     assert_eq!(usage_amount_text(2_000.0, 5_999.0), "1크레딧 미만 / 1 크레딧");
-    assert_eq!(usage_amount_text_in("en", 2_000.0, 5_999.0), "Less than 1 credit / 1 credits");
+    assert_eq!(usage_amount_text_in("en", 2_000.0, 5_999.0), "Less than 1 credit / 1 credit");
     assert_eq!(usage_amount_text(-1.0, 6_000.0), "0 / 1 크레딧");
     assert_eq!(usage_amount_text(f64::NAN, 6_000.0), "0 / 1 크레딧");
 }
@@ -81,16 +81,16 @@ fn three_uses_of_2000_micro_are_one_credit_after_one_rounding() {
             input_tokens: 0.0,
             output_tokens: 0.0,
             settled_micro_credits: settled,
+            managed: false,
         }],
         settled_micro_credits: settled,
         write_off_micro_credits: 0.0,
         total_micro_credits: settled,
     };
     let models = aggregate_models(&[bucket(2_000.0), bucket(2_000.0), bucket(2_000.0)]);
-    assert_eq!(models.len(), 1);
-    assert_eq!(models[0].settled_micro_credits, 6_000.0);
+    assert_eq!((models.len(), models[0].settled_micro_credits), (1, 6_000.0));
     assert_eq!(credits_text_in("ko", models[0].settled_micro_credits), "1 크레딧");
-    assert_eq!(credits_text_in("en", models[0].settled_micro_credits), "1 credits");
+    assert_eq!(credits_text_in("en", models[0].settled_micro_credits), "1 credit");
 }
 
 #[test]
@@ -184,6 +184,9 @@ fn tenure_refill_and_day_text() {
     assert_eq!(tenure_text(None), "연차");
     assert_eq!(tenure_text(Some(-0.0)), "0년차");
     assert_eq!(tenure_text(Some(1.5)), "1.5년차");
+    assert_eq!(tenure_text_in("ko", Some(1.0)), "1년차");
+    assert_eq!(tenure_text_in("en", Some(1.0)), "1 yr");
+    assert_eq!(tenure_text_in("en", Some(3.0)), "3 yrs");
     assert_eq!(month_day_text(Some("2026-12-05T00:00:00"), KST), "12월 5일");
     assert_eq!(month_day_text(None, KST), "");
     assert_eq!(refill_text("12월 5일"), "12월 5일에 다시 채워져요.");
@@ -367,6 +370,10 @@ fn parses_year_and_month() {
     assert_eq!(parse_ym("2024-2"), "2024-02");
     assert_eq!(parse_ym("2024.13"), "");
     assert_eq!(parse_ym("24.02"), "");
+    assert_eq!(parse_ym("03/2020"), "2020-03");
+    assert_eq!(parse_ym("3/2020"), "2020-03");
+    assert_eq!(parse_ym("3.2020"), "2020-03");
+    assert_eq!(parse_ym("13/2020"), "");
 }
 
 #[test]
@@ -423,7 +430,11 @@ fn round_trip_keeps_the_period_text() {
     let c = saved("A", Some("2020-03-01"), Some("2021-04-30"));
     assert_eq!(career_period(c.started_on.as_deref(), c.ended_on.as_deref()), "2020.03 – 2021.04");
     assert_eq!(to_career_draft(&c, 0).start, "2020.03");
-    assert_eq!(to_career(&to_career_draft(&c, 0)), Some(c));
+    assert_eq!(to_career(&to_career_draft(&c, 0)), Some(c.clone()));
+    assert_eq!(career_period_in("en", c.started_on.as_deref(), c.ended_on.as_deref()), "03/2020 – 04/2021");
+    assert_eq!(career_period_in("en", Some("2020-03-01"), None), "03/2020 – Present");
+    let kept = saved("A", Some("2023-03-15"), Some("2024-02-10"));
+    assert_eq!(to_career(&to_career_draft_in("en", &kept, 0)), Some(kept));
 }
 
 #[test]
@@ -431,6 +442,11 @@ fn a_null_start_reads_as_empty_a_new_row_still_asks_for_it() {
     let c = saved("A", None, None);
     assert_eq!(career_period(None, None), "현재");
     assert_eq!(career_period(None, Some("2024-02-10")), "– 2024.02");
+    for language in ["ko", "en"] {
+        assert_eq!(ym_text_in(language, Some("2020")), "2020");
+        assert_eq!(ym_text_in(language, Some("202")), "202");
+        assert_eq!(ym_text_in(language, Some("이천이십")), "이천이십");
+    }
     assert_eq!(to_career_draft(&c, 0).start, "");
     assert_eq!(
         to_career(&CareerDraft {
@@ -544,7 +560,7 @@ fn a_skills_list_push_be_refuses_says_the_limits() {
 fn the_paid_terms_row_opens_the_paid_terms_sheet() {
     assert_eq!(crate::features::billing::PAID_TERMS_URL, "https://push.devcyjoon.tech/paid-terms");
     let home = include_str!("../components/home.contract");
-    assert!(home.contains("MyRowButton(label=t(\"my.paidTerms\"), first=false, testId=\"my-paid\", press=openNotice(\"paidTerms\"))"));
+    assert!(home.contains("MyRowButton(label=t(\"my.paidTerms\"), first=false, testId=\"my-paid\", press=open(legalPath(\"paidTerms\")))"));
 }
 
 #[test]
@@ -558,7 +574,7 @@ fn the_account_row_does_not_claim_a_login_method_the_api_does_not_send() {
 fn the_invite_sheet_shows_and_shares_the_server_address_and_builds_none() {
     let sheet = include_str!("../components/invite_sheet.contract");
     assert!(sheet.contains("text linkUrl"));
-    assert!(sheet.contains("text=t(\"invite.shareText\", url=url)"));
+    assert!(sheet.contains("text=t(\"invite.shareText\", url=linkUrl)"));
     assert!(!sheet.contains("https://"));
 }
 

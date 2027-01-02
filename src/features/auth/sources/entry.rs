@@ -17,21 +17,21 @@ use crate::features::auth::{access_of, needs_consent, needs_contact, needs_phone
 use crate::features::auth::{invite_code_of, link_destination, link_path, Destination};
 use crate::features::auth::{phone_failure_line_in, PhoneAuthFailure};
 use crate::features::auth::{status_of, BotAccessStatus};
-use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::ApiFailure;
 use crate::shared::api::session::session_of;
 use crate::shared::infra::constants::INVITE_SECRET;
 use crate::shared::infra::secret::{kept, Sessions};
+use crate::shared::utils::catalog::catalog_text;
 pub use phone_code::SendCode;
 pub(super) use phone_code::{ok_reply, phone_reply};
 
 #[derive(Debug, Default)]
 pub struct Entry {
-    sign_in: u64,
-    admitted: bool,
+    pub(super) sign_in: u64,
+    pub(super) admitted: bool,
     waiting_at: Option<f64>,
-    terms_valid: Option<bool>,
-    terms_version: String,
+    pub(super) terms_valid: Option<bool>,
+    pub(super) terms_version: String,
     asked_behind_kept: bool,
 }
 
@@ -331,6 +331,7 @@ pub struct AgreeTerms {
     pub marketing: bool,
     pub version: String,
     pub retried: bool,
+    pub country: String,
 }
 
 fn refused_version(failure: &ApiFailure) -> bool {
@@ -342,7 +343,7 @@ fn refused_version(failure: &ApiFailure) -> bool {
 impl Flow for AgreeTerms {
     fn step(&mut self, app: &mut App, store: &mut Store, _now: f64, got: Got) -> Next {
         match got {
-            Got::Start => put_terms(self.marketing, &self.version, kept(store, INVITE_SECRET).is_none()),
+            Got::Start => put_terms(self.marketing, &self.version, kept(store, INVITE_SECRET).is_none(), &self.country),
             got => match data_of(got) {
                 Ok(value) => {
                     seat::note_agreed(&mut app.auth, value.as_ref(), kept(store, INVITE_SECRET).is_some());
@@ -355,6 +356,11 @@ impl Flow for AgreeTerms {
                     })
                 }
                 Err(failure) if refused_version(&failure) && !self.retried => carry::retry_terms(app),
+                Err(failure) if failure.code == "PHONE_REQUIRED" && !self.country.is_empty() => Next::Done(Reply::Agreed {
+                    ok: false,
+                    message: catalog_text(&app.language, "auth.country.needsPhone", &[]),
+                    retry: false,
+                }),
                 Err(_) => Next::Done(Reply::Agreed {
                     ok: false,
                     message: phone_failure_line_in(&app.language, PhoneAuthFailure::Unknown),
@@ -362,35 +368,6 @@ impl Flow for AgreeTerms {
                 }),
             },
         }
-    }
-}
-
-#[derive(Debug)]
-pub struct AgreeGate {
-    saved: bool,
-}
-
-impl AgreeGate {
-    pub fn new() -> AgreeGate {
-        AgreeGate { saved: false }
-    }
-}
-
-impl Flow for AgreeGate {
-    fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
-        let done = |ok: bool| Next::Done(Reply::Answer(Ok(shapes::Done { ok }.to_value())));
-        if got == Got::Start {
-            return put_consents(true);
-        }
-        if data_of(got).is_err() {
-            return done(false);
-        }
-        if !self.saved {
-            self.saved = true;
-            return allow_read_files();
-        }
-        app.gate.clear_consent();
-        done(true)
     }
 }
 

@@ -1,11 +1,11 @@
 use keepWords from "../../../shared/components/text.contract"
-use ConsentBody, ConsentSection from "../../../shared/components/consent_body.contract"
+use ConsentSection from "../../../shared/components/consent_body.contract"
+use NormalModal from "../../../shared/components/modal.contract"
+use ConnectLines, ConsentSentence from "../../../shared/components/connect_sheet.contract"
 use OffLine from "../../../shared/components/off_line.contract"
 use TermsUpdateLink from "../../auth/index.contract"
-use b1, b2, c1, radiusCard from "../../../theme/tokens.contract"
-use ConnectionConsentReply, DriveConnection from "./shapes.contract"
-use GoogleConnection, NotionConnection from "./connections.contract"
-use LegalLinks, legalUrl from "../../terms/index.contract"
+use c1 from "../../../theme/tokens.contract"
+use ConnectionConsentReply, DriveConnection, GoogleConnection, NotionConnection from "./shapes.contract"
 
 shape ConsentCopy
   title: string
@@ -17,8 +17,6 @@ shape ConsentCopy
   note: string
 
 fn isConnectionService(service: string): bool = ["calendar", "notion", "drive"].includes(service)
-
-fn consentServiceName(service: string): string = service == "calendar" ? t("connections.consent.calendar.service") : service == "notion" ? t("connections.consent.notion.service") : t("connections.consent.drive.service")
 
 fn consentCopy(service: string): ConsentCopy = service == "calendar" ? ConsentCopy(
   title=t("connections.consent.calendar.title"),
@@ -54,6 +52,8 @@ fn consentSections(copy: ConsentCopy): ConsentSection[] = [
   ConsentSection(id="refuse", heading=t("connections.consent.heading.refuse"), body=copy.refuse)
 ]
 
+fn consentLines(service: string): string[] = service == "calendar" ? [t("connections.connect.calendar.get"), t("connections.connect.calendar.use"), t("connections.connect.ai")] : service == "notion" ? [t("connections.connect.notion.get"), t("connections.connect.notion.use"), t("connections.connect.ai")] : [t("connections.connect.drive.get"), t("connections.connect.drive.use"), t("connections.connect.ai")]
+
 component ConnectionConsentScreen
   props
     termsAgreed: option<string>
@@ -65,7 +65,6 @@ component ConnectionConsentScreen
     open: action
     swap: action
     grantConsent: action
-  resource links = legalLinks(termsAgreed) as shape LegalLinks else empty() transient
   state errorText = ""
   state versionBlocked = false
   resource calendar = meGoogleIntegration(termsAgreed) when service == "calendar" as shape GoogleConnection else empty() transient
@@ -102,26 +101,17 @@ component ConnectionConsentScreen
           errorText = r.error != "" ? r.error : t("connections.consent.failed")
       case none
         errorText = t("connections.consent.failed")
-  action openPrivacy
-    if legalUrl(links, "privacyPolicy") != ""
-      openURL(legalUrl(links, "privacyPolicy"))
-    else
-      open(path("terms", "privacyPolicy"))
+  action openText
+    open(path("consentText", service))
   view
-    column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1"
+    NormalModal(title=copy.title, text="", titleId="consent-title", testId="consent-sheet", actionLabel=(off ? "" : t("connections.connect.action")), action=agree, actionId="consent-agree", actionDisabled=(pending(agreed) or versionBlocked), secondaryLabel=t("common.close"), secondary=back, secondaryId="consent-not-now", secondaryDisabled=false)
       if off
         OffLine()
           TermsUpdateLink(termsAgreed=termsAgreed)
       else
-        scroll flex=1 min-height=0
-          column padding="8px 24px 24px" gap=20 display="flex" flex-direction="column"
-            ConsentBody(title=copy.title, sections=consentSections(copy), note=copy.note)
-            button press=openPrivacy testId="consent-privacy" min-height=44 padding="8px 0" align-self="flex-start"
-              text keepWords(t("connections.consent.privacy")) class=b2 color="push.acText" overflow-wrap="anywhere"
-        column padding="12px 20px 20px" gap=8 display="flex" flex-direction="column" background-color="push.bg"
-          if errorText != ""
-            text keepWords(errorText) class=c1 color="push.red" testId="consent-error" overflow-wrap="anywhere"
-          button press=agree disabled=pending(agreed) or versionBlocked testId="consent-agree" display="flex" align-items="center" justify-content="center" min-height=52 class=radiusCard background-color="push.ac" opacity=(pending(agreed) or versionBlocked ? 0.4 : 1)
-            text keepWords(t("connections.consent.agree")) class=b1 font-weight=700 color="push.onFill" overflow-wrap="anywhere"
-          button press=back testId="consent-not-now" display="flex" align-items="center" justify-content="center" min-height=48 class=radiusCard background-color="push.fill"
-            text keepWords(t("connections.consent.notNow")) class=b1 font-weight=700 color="push.t1" overflow-wrap="anywhere"
+        ConnectLines(lines=consentLines(service), testId="consent-line")
+        if copy.note != ""
+          text keepWords(copy.note) class=c1 color="push.t2" testId="consent-note" overflow-wrap="anywhere"
+        ConsentSentence(press=openText, testId="consent-details")
+        if errorText != ""
+          text keepWords(errorText) class=c1 color="push.red" testId="consent-error" overflow-wrap="anywhere"

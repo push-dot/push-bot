@@ -3,14 +3,16 @@ use crate::shared::testing::{reply, store};
 use exact_runner::Outcome;
 
 fn app() -> App {
-    App::new(
+    let mut app = App::new(
         "https://api.test/api/v1",
         |_| "key".to_string(),
         crate::shared::infra::expo::Expo {
             project_id: "p".into(),
             development: true,
         },
-    )
+    );
+    app.set_language("ko");
+    app
 }
 
 fn native(value: serde_json::Value) -> Got {

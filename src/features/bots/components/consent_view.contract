@@ -1,16 +1,23 @@
 use h3, b2, c1, button from "../../../theme/tokens.contract"
-use SheetBody, SheetActions from "../../../shared/components/sheet_body.contract"
-use TextSizeProbe from "../../../shared/components/text_size_probe.contract"
+use NormalModal, PageModal from "../../../shared/components/modal.contract"
 use keepWords from "../../../shared/components/text.contract"
+
+shape AiNotice
+  version: string
+  offered: bool
 
 component TransferNoticeBody
   props
     updated: bool
+    version: string
+    offered: bool
     readMore: action
     prefix: string
   view
     column padding="0 0 12px" gap=12
-      if updated
+      if offered
+        text keepWords(t("bot.consent.offered")) class=b2 color="push.t2" testId=`${prefix}consent-offered`
+      else if updated
         text keepWords(t("bot.consent.updated")) class=b2 color="push.t2" testId=`${prefix}consent-updated`
       text keepWords(t("bot.consent.transferNotice")) role="heading" aria-level=3 class=h3 testId=`${prefix}consent-ai-transfer`
       text keepWords(t("bot.consent.country")) class=b2 color="push.t2" testId=`${prefix}consent-country` overflow-wrap="anywhere"
@@ -18,14 +25,17 @@ component TransferNoticeBody
       text keepWords(t("bot.consent.recipientsBody")) class=b2 color="push.t2" testId=`${prefix}consent-recipients` overflow-wrap="anywhere"
       text keepWords(t("bot.consent.dataItems")) role="heading" aria-level=3 class=h3 margin-top=8
       text keepWords(t("bot.consent.dataBody")) class=b2 color="push.t2" testId=`${prefix}consent-data` overflow-wrap="anywhere"
+      if version == "2.1"
+        text keepWords(t("bot.consent.deviceTime")) class=b2 color="push.t2" testId=`${prefix}consent-device-time` overflow-wrap="anywhere"
       text keepWords(t("bot.consent.timing")) role="heading" aria-level=3 class=h3 margin-top=8
       text keepWords(t("bot.consent.timingBody")) class=b2 color="push.t2" testId=`${prefix}consent-timing` overflow-wrap="anywhere"
       text keepWords(t("bot.consent.retention")) role="heading" aria-level=3 class=h3 margin-top=8
       column testId=`${prefix}consent-purpose`
         text keepWords(t("bot.consent.retentionBody")) class=b2 color="push.t2" testId=`${prefix}consent-retention` overflow-wrap="anywhere"
-      text keepWords(t("bot.consent.refusal")) role="heading" aria-level=3 class=h3 margin-top=8
-      column testId=`${prefix}consent-refuse`
-        text keepWords(t("bot.consent.refusalBody")) class=b2 color="push.t2" testId=`${prefix}consent-decline-note` overflow-wrap="anywhere"
+      if not offered
+        text keepWords(t("bot.consent.refusal")) role="heading" aria-level=3 class=h3 margin-top=8
+        column testId=`${prefix}consent-refuse`
+          text keepWords(t("bot.consent.refusalBody")) class=b2 color="push.t2" testId=`${prefix}consent-decline-note` overflow-wrap="anywhere"
       text keepWords(t("bot.consent.contact")) role="heading" aria-level=3 class=h3 margin-top=8
       text keepWords(t("bot.consent.contactBody")) class=b2 color="push.t2" testId=`${prefix}consent-contact` overflow-wrap="anywhere"
       column testId=`${prefix}consent-code`
@@ -35,31 +45,52 @@ component TransferNoticeBody
         text keepWords(t("bot.consent.codeData")) class=b2 color="push.t2" testId=`${prefix}consent-code-data` overflow-wrap="anywhere"
         text keepWords(t("bot.consent.codeTiming")) class=b2 color="push.t2" testId=`${prefix}consent-code-timing` overflow-wrap="anywhere"
         text keepWords(t("bot.consent.codeRetention")) class=b2 color="push.t2" testId=`${prefix}consent-code-retention` overflow-wrap="anywhere"
-        text keepWords(t("bot.consent.codeRefusal")) class=b2 color="push.t2" testId=`${prefix}consent-code-refuse` overflow-wrap="anywhere"
+        if not offered
+          text keepWords(t("bot.consent.codeRefusal")) class=b2 color="push.t2" testId=`${prefix}consent-code-refuse` overflow-wrap="anywhere"
         text keepWords(t("bot.consent.codeContact")) class=b2 color="push.t2" testId=`${prefix}consent-code-contact` overflow-wrap="anywhere"
       button press=readMore aria-label=t("bot.consent.readMore") testId=`${prefix}consent-detail` align-self="flex-start" margin-top=5 padding=0 -exact-hit-slop=12
         text t("bot.consent.readMore") class=c1 font-weight=600 text-decoration-line="underline"
 
+component ConsentModal
+  props
+    page: bool
+    title: string
+    titleId: string
+    testId: string
+    actionLabel: string
+    action: action
+    actionId: string
+    actionDisabled: bool
+    secondaryLabel: string
+    secondary: action
+    secondaryId: string
+    secondaryDisabled: bool
+  slot
+  view
+    if page
+      PageModal(title=title, titleId=titleId, testId=testId, body="scroll", actionLabel=actionLabel, action=action, actionId=actionId, actionDisabled=actionDisabled, actionBusy=false, secondaryLabel=secondaryLabel, secondary=secondary, secondaryId=secondaryId, secondaryDisabled=secondaryDisabled)
+        children
+    else
+      NormalModal(title=title, text="", titleId=titleId, testId=testId, actionLabel=actionLabel, action=action, actionId=actionId, actionDisabled=actionDisabled, secondaryLabel=secondaryLabel, secondary=secondary, secondaryId=secondaryId, secondaryDisabled=secondaryDisabled)
+        children
+
 component ConsentView
   props
+    page: bool
     failed: bool
     busy: bool
     updated: bool
+    version: string
+    offered: bool
     agree: action
     decline: action
     readMore: action
     prefix: string
-  state large = false
-  action measure(w: number, h: number)
-    large = h >= 28
   action confirm
-    agree()
+    agree(version)
   view
-    column display="flex" flex-direction="column" flex-grow=1 min-height=0 background-color="push.sheet"
-      SheetBody(title=keepWords(t("bot.consent.title")), description="", titleId=`${prefix}consent-title`, testId=`${prefix}consent-sheet`, gap=14, page=false, scrollBody=true, scrollTitle=true, actionLabel=(large ? "" : t("bot.consent.agree")), action=confirm, actionId=`${prefix}consent-agree`, actionDisabled=busy, secondaryLabel=(large ? "" : t("bot.consent.decline")), secondary=decline, secondaryId=`${prefix}consent-decline`, secondaryDisabled=busy, slimAction=false, actionTone="brand")
-        TextSizeProbe(fit=measure)
-        TransferNoticeBody(updated=updated, readMore=readMore, prefix=prefix)
+    column display="flex" flex-direction="column" flex-grow=1 min-height=0
+      ConsentModal(page=page, title=t("bot.consent.title"), titleId=`${prefix}consent-title`, testId=`${prefix}consent-sheet`, actionLabel=t("bot.consent.agree"), action=confirm, actionId=`${prefix}consent-agree`, actionDisabled=busy, secondaryLabel=t("bot.consent.decline"), secondary=decline, secondaryId=`${prefix}consent-decline`, secondaryDisabled=busy)
+        TransferNoticeBody(updated=updated, version=version, offered=offered, readMore=readMore, prefix=prefix)
         if failed
           text keepWords(t("bot.consent.error")) overflow-wrap="anywhere" class=c1 color="push.red" role="alert" testId=`${prefix}consent-error`
-        if large
-          SheetActions(actionLabel=t("bot.consent.agree"), action=confirm, actionId=`${prefix}consent-agree`, actionDisabled=busy, actionTone="brand", secondaryLabel=t("bot.consent.decline"), secondary=decline, secondaryId=`${prefix}consent-decline`, secondaryDisabled=busy, slimAction=false)

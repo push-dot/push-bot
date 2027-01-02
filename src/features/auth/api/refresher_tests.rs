@@ -2,6 +2,7 @@ use exact_runner::{Outcome, Request, Response, Store};
 use serde_json::json;
 
 use super::refresher::*;
+use crate::app::App;
 use crate::features::auth::SETTLE_TIMEOUT_MS;
 use crate::shared::api::errors::{ApiFailure, ErrorKind};
 use crate::shared::api::session::Session;
@@ -376,7 +377,7 @@ fn fresh_refreshes_first_when_access_expires_within_a_minute_and_renew_always_do
 
 #[test]
 fn the_exchange_sends_json_and_client_version_headers_and_reads_the_grant_inside_data() {
-    let request = exchange_request(BASE, "r1", "1.0.0", "ko");
+    let request = exchange_request(BASE, "r1", "1.0.0", "ko", "");
     assert_eq!(request.url, "https://api.test/api/v1/auth/refresh");
     assert_eq!(
         (
@@ -387,6 +388,11 @@ fn the_exchange_sends_json_and_client_version_headers_and_reads_the_grant_inside
         ),
         (None, None, Some("1.0.0"), Some("ko"))
     );
+    assert_eq!(header(&request, "X-Time-Zone"), None);
+    let mut app = App::new(BASE, |_| "key".into(), Default::default());
+    app.set_time_zone("America/New_York");
+    let zoned = exchange_request(BASE, "r1", "1.0.0", "ko", &app.time_zone);
+    assert_eq!(header(&zoned, "X-Time-Zone"), Some("America/New_York"));
     assert_eq!(exchange_reply(grant(2)).unwrap().refresh_token, "r2");
     let failure = exchange_reply(reply(500, json!("x"))).unwrap_err();
     assert_eq!((failure.kind, failure.message.as_str()), (ErrorKind::Server, "refresh failed"));

@@ -1,6 +1,6 @@
-use h3, b2, c1, c2, radiusPill, radiusCard from "../../../theme/tokens.contract"
+use b2, c1, c2, radiusCard from "../../../theme/tokens.contract"
 use keepWords from "../../../shared/components/text.contract"
-use SheetBody from "../../../shared/components/sheet_body.contract"
+use PageModal, ModalButton from "../../../shared/components/modal.contract"
 
 shape Fact
   label: string
@@ -26,8 +26,13 @@ component MaterialSheet
     back: action
     open: action
     openInTab: action
+    named: action
   resource detail = materialDetail(kind, id) as shape MaterialDetailView transient
   state webUrl = ""
+  task titled when detail.found key=detail.title
+    after(1, tell)
+  action tell
+    named(id, detail.title)
   action retry
     refresh detail
   action openIt
@@ -36,14 +41,19 @@ component MaterialSheet
       openURL(detail.openAppUrl, "opener")
     else
       openURL(detail.openUrl)
+  action showIt
+    if kind == "file" or kind == "document"
+      openInTab(`/materials/view/${kind}/${id}`)
+    else
+      openIt()
+  action send
+    open(`/materials/send/${kind}/${id}`)
   action opened(result: string)
     if result == "failed"
       openURL(webUrl)
   view
-    SheetBody(title=(detail.found ? detail.title : ""), description="", titleId="material-title", testId="material-sheet", gap=14, page=false, scrollBody=true, scrollTitle=true, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
+    PageModal(title="", titleId="", testId="material-sheet", body="scroll", actionLabel=(detail.found and not detail.isCopy ? t("materials.send") : ""), action=send, actionId="material-send", actionDisabled=false, actionBusy=false, secondaryLabel=(detail.found and (kind == "file" or kind == "document" or detail.openUrl != "") ? detail.openLabel : ""), secondary=showIt, secondaryId="material-open", secondaryDisabled=false)
       column id="opener" change=opened display="none"
-      button id="close" press=back aria-label=t("materials.close") display="none"
-        text t("materials.close")
       if detail.found
         column display="grid" grid-template-columns="max-content minmax(0, 1fr)" row-gap=8 column-gap=12 padding="14px 16px" background-color="push.bg2" class=radiusCard testId="material-facts"
           for f in detail.facts key=f.label
@@ -51,20 +61,9 @@ component MaterialSheet
             text keepWords(f.value) class=c1 font-size="0.875rem" line-height="1.25rem" letter-spacing=-0.32 min-width=0 testId=`material-fact-${f.label}`
         if detail.notice != ""
           text detail.notice class=c2 color="push.t3" testId="material-notice"
-        row gap=8
-          if kind == "file" or kind == "document"
-            button press=openInTab(`/materials/view/${kind}/${id}`) flex=1 min-height=52 box-sizing="border-box" padding="0 16px" background-color="push.iosSheetButtonFill" border-radius=26 class=radiusPill testId="material-open"
-              text detail.openLabel class=h3 text-align="center"
-          else if detail.openUrl != ""
-            button press=openIt flex=1 min-height=52 box-sizing="border-box" padding="0 16px" background-color="push.iosSheetButtonFill" border-radius=26 class=radiusPill testId="material-open"
-              text detail.openLabel class=h3 text-align="center"
-          if not detail.isCopy
-            button press=open(`/materials/send/${kind}/${id}`) flex=1 min-height=52 box-sizing="border-box" padding="0 16px" background-color="push.ac" border-radius=26 class=radiusPill testId="material-send"
-              text t("materials.send") class=h3 color="push.onFill" text-align="center"
       else if pending(detail)
         progress aria-label=t("materials.loading") testId="material-loading"
       else
         column align-items="center" gap=12 padding="16px 0" role="alert" testId="material-error"
           text keepWords(t("materials.loadFailed")) overflow-wrap="anywhere" class=b2 color="push.t3"
-          button press=retry padding="8px 16px" background-color="push.fill" class=radiusPill testId="material-retry"
-            text t("common.retry") class=c1 font-weight=700
+          ModalButton(label=t("common.retry"), press=retry, disabled=false, busy=false, tone="plain", testId="material-retry", grow=false)

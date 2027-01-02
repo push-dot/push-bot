@@ -12,14 +12,17 @@ pub struct Library {
     pub refusals: Refusals,
     pub kept_home: std::collections::BTreeMap<&'static str, (u64, u64, f64, serde_json::Value)>,
     pub intents: crate::app::intents::Intents,
+    pub replies: crate::app::replies::Replies,
     pub materials: Feed,
     pub stage: Stage,
     pub applications: crate::features::applications::Feed,
     pub files: crate::features::files::Shared,
+    pub views: crate::app::kept_views::Views,
 }
 
 impl Library {
     pub fn sync(&mut self, sign_in: u64) {
+        self.views.sync(sign_in);
         if self.sign_in != sign_in {
             self.sign_in = sign_in;
             self.cache_clear_pending = true;
@@ -53,6 +56,7 @@ pub fn owns(source: &str) -> bool {
     ]
     .iter()
     .any(|sources| sources.contains(&source))
+        || crate::app::kept_views::owns(source)
 }
 
 pub fn shape(reply: Reply) -> Result<Value, DataError> {

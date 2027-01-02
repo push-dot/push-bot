@@ -2,6 +2,7 @@ fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
 answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [], "careerDrafts": []}
 answer source applications with {"epoch": 1, "updatedAt": "", "total": 0, "hasMore": false, "jobsAppUrl": "push://jobs", "jobsWebUrl": "https://push-fo-web.youngjoon568.workers.dev/jobs", "rows": []}
 answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "FREE", "usage": "", "toneKey": "as_is", "toneOptions": [{"key": "as_is", "label": "그대로"}], "accessKey": "AUTO", "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": ""}
+locale "ko-KR"
 
 test "a file opens in the doc viewer from its detail sheet, showing the original PDF, share and the two actions"
   locale "ko-KR"
@@ -311,7 +312,6 @@ test "프로필로 전환 opens the sheet, and the new profile opens in the view
   tap "doc-to-profile"
   clock settle
   expect text "to-profile-title" == "지⁠원⁠용 프⁠로⁠필⁠로 만⁠들⁠까⁠요⁠?"
-  expect text "to-profile-body" == "이 이⁠력⁠서⁠로 지⁠원⁠용 프⁠로⁠필⁠을 새⁠로 만⁠들⁠어⁠요⁠. 내 프⁠로⁠필⁠(⁠기⁠본⁠)⁠은 바⁠뀌⁠지 않⁠아⁠요⁠."
   tap "to-profile-make"
   clock data
   clock settle

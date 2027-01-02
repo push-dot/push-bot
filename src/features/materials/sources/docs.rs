@@ -24,7 +24,7 @@ use crate::shared::api::errors::{ApiFailure, ErrorKind};
 use crate::shared::infra::language::{app_language, app_text};
 use crate::shared::utils::links::posting_links;
 use crate::shared::utils::number::js_number;
-use crate::shared::utils::time::{clock_text, month_day, Zone};
+use crate::shared::utils::time::{clock_text_in, month_day_in, Zone};
 
 fn is_missing(f: &ApiFailure) -> bool {
     matches!(f.kind, ErrorKind::NotFound | ErrorKind::Forbidden | ErrorKind::Invalid)
@@ -416,8 +416,10 @@ pub fn set_base(id: &str) -> Steps {
     })
 }
 
-fn share_expiry(iso: &str, zone: Zone) -> String {
-    zone.parse(iso).map(|at| format!("{} {}", month_day(&at), clock_text(&at))).unwrap_or_default()
+fn share_expiry(language: &str, iso: &str, zone: Zone) -> String {
+    zone.parse(iso)
+        .map(|at| format!("{} {}", month_day_in(language, &at), clock_text_in(language, &at)))
+        .unwrap_or_default()
 }
 
 pub fn share_link(id: &str) -> Steps {
@@ -429,7 +431,7 @@ pub fn share_link(id: &str) -> Steps {
                 error: String::new(),
                 path: text(&body, "path"),
                 token: text(&body, "token"),
-                expires_at: share_expiry(&text(&body, "expiresAt"), zone),
+                expires_at: share_expiry(app_language(app), &text(&body, "expiresAt"), zone),
             },
             _ => shapes::DocShareLink {
                 ok: false,

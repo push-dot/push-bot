@@ -1,6 +1,9 @@
 mod admitted;
+pub(crate) use admitted::remember_now;
+mod agree_gate;
 mod entry;
 mod legal;
+mod link_country;
 mod link_phone;
 mod phone_code;
 mod push_devices;
@@ -8,8 +11,10 @@ mod seat;
 mod social;
 mod startup;
 
+pub use agree_gate::*;
 pub use entry::*;
 pub use legal::*;
+pub use link_country::*;
 pub use link_phone::*;
 pub use push_devices::*;
 pub use social::*;
@@ -32,11 +37,12 @@ use crate::shared::api::session::session_of;
 use crate::shared::infra::language::app_text;
 use crate::shared::infra::secret::Sessions;
 
-pub const SOURCES: [&str; 20] = [
+pub const SOURCES: [&str; 22] = [
     "access",
     "sendCode",
     "verifyCode",
     "linkPhone",
+    "linkCountry",
     "signInWith",
     "agreeTerms",
     "legalDocuments",
@@ -51,6 +57,7 @@ pub const SOURCES: [&str; 20] = [
     "startupPush",
     "legalGate",
     "agreeConsents",
+    "aiNotice",
     "dismissConsent",
     "takeRestored",
 ];
@@ -98,6 +105,7 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
             app.set_client_version(&text(args, 0));
             app.set_build(&text(args, 1));
             app.set_language(&text(args, 2));
+            app.set_time_zone(&text(args, 3));
             flow(Box::new(Tracked::<_, AccessPark>::new(startup::AccessAndPhone::default(), StepKind::Access)))
         }
         "startupPush" => flow(Box::new(startup_push())),
@@ -110,6 +118,7 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
             phone: text(args, 0),
             code: text(args, 1),
         })),
+        "linkCountry" => flow(Box::new(LinkCountry::new(text(args, 0)))),
         "signInWith" => match Provider::from_name(&text(args, 0)) {
             Some(Provider::Apple) => flow(Box::new(SignInLog::new(AppleSignIn::default()))),
             Some(provider) => flow(Box::new(OAuthSignIn::new(provider))),
@@ -119,11 +128,13 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
             marketing: args.first().and_then(Value::as_bool).unwrap_or_default(),
             version: text(args, 1),
             retried: args.get(2).and_then(Value::as_bool).unwrap_or_default(),
+            country: text(args, 3),
         })),
         "agreeTermsEarly" => flow(Box::new(AgreeTermsEarly(AgreeTerms {
             marketing: false,
             version: text(args, 0),
             retried: args.get(1).and_then(Value::as_bool).unwrap_or_default(),
+            country: String::new(),
         }))),
         "termsUpdateSeen" => {
             let version = text(args, 0);
@@ -154,7 +165,8 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
                 .to_value(),
             )))
         }
-        "agreeConsents" => flow(Box::new(AgreeGate::new())),
+        "agreeConsents" => flow(Box::new(AgreeGate::new(&text(args, 0)))),
+        "aiNotice" => flow(Box::new(AiNotice)),
         "recheck" => {
             recheck(&mut app.auth);
             Some(Ok(Start::Now(done())))

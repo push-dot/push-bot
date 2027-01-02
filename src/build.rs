@@ -37,16 +37,27 @@ fn main() {
     let files: Vec<&str> = files.iter().map(String::as_str).collect();
     let set = std::env::var(ORIGIN_SETTING).ok();
     let trust = std::env::var(TRUST_SETTING).ok();
+    let origin = match origin::resolve_origin(set.as_deref(), &files, trust.as_deref()) {
+        Ok(origin) => origin,
+        Err(error) => panic!("{error}"),
+    };
     for name in PASSED_SETTINGS {
         println!("cargo:rerun-if-env-changed={name}");
         let value = std::env::var(name)
             .ok()
             .filter(|v| !v.is_empty())
             .or_else(|| files.iter().find_map(|f| origin::setting_in(f, name)).map(str::to_string));
-        println!("cargo:rustc-env={name}={}", value.unwrap_or_default());
+        let value = match name {
+            constants::LEGAL_DRAFT_HOST_SETTING => origin::draft_host(value.as_deref(), trust.as_deref(), &origin),
+            constants::SHORT_ORIGIN_SETTING => {
+                let short = origin::short_origin(value.as_deref(), trust.as_deref()).unwrap_or_else(|error| panic!("{error}"));
+                let granted = if short.is_empty() { &origin } else { &short };
+                println!("cargo:rustc-env=PUSH_BOT_SHORT_GRANT=net.fetch {granted}");
+                short
+            }
+            _ => value.unwrap_or_default(),
+        };
+        println!("cargo:rustc-env={name}={value}");
     }
-    match origin::resolve_origin(set.as_deref(), &files, trust.as_deref()) {
-        Ok(origin) => println!("cargo:rustc-env={ORIGIN_SETTING}={origin}"),
-        Err(error) => panic!("{error}"),
-    }
+    println!("cargo:rustc-env={ORIGIN_SETTING}={origin}");
 }

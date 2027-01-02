@@ -1,21 +1,23 @@
 use super::profile_write::ProfileWrite;
 use super::{flow, invalid, now_value, ok, reply_value_in, text, write};
 use crate::app::diagnostics::{note_dropped, DropLog, StepKind, Tracked, ValuePark};
-use crate::app::flow::{Flow, Got, Next, Reply};
+use crate::app::flow::{data_of, Flow, Got, Next, Reply};
 use crate::app::runtime::Start;
 use crate::app::steps::{Fetched, Steps};
 use crate::app::App;
+use crate::features::auth::remember_now;
 use crate::features::materials::avatar_src;
 use crate::features::my::api::{
     careers, get_profile, has_avatar, patch_profile, profile_applications, profile_documents, profile_list_gather, read_all, skills_counted, tenure, user_id,
 };
 use crate::features::my::{
     career_period_in, careers_changed, careers_from_drafts, careers_write, current_role, parse_tenure, skills_changed, skills_write, tenure_text_in,
-    to_career_draft, CareerDraft, Tenure,
+    to_career_draft_in, CareerDraft, Tenure,
 };
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::contract::read::{opt_text, text as json_text};
 use crate::shared::api::errors::{ApiFailure, ErrorKind};
+use crate::shared::infra::secret::Sessions;
 use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::text::initial_of;
 use exact_runner::{DataError, Store, Value};
@@ -58,7 +60,7 @@ fn profile_value(app: &mut App, got: Fetched) -> Result<Value, ApiFailure> {
             .iter()
             .enumerate()
             .map(|(i, c)| {
-                let d = to_career_draft(c, i);
+                let d = to_career_draft_in(&app.language, c, i);
                 shapes::MyCareerDraft {
                     key: d.key,
                     company: d.company,
@@ -72,6 +74,30 @@ fn profile_value(app: &mut App, got: Fetched) -> Result<Value, ApiFailure> {
             .collect(),
     }
     .to_value())
+}
+
+struct NameSession {
+    read: Steps,
+    sign_in: u64,
+}
+
+impl Flow for NameSession {
+    fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Next {
+        if matches!(got, Got::Start) {
+            self.sign_in = app.auth.sessions.sign_in();
+        }
+        let id = match &got {
+            Got::Api(result) => data_of(Got::Api(result.clone())).ok().flatten().map(|p| user_id(&p)),
+            _ => None,
+        };
+        let next = self.read.step(app, store, now, got);
+        if let Some(id) = id.filter(|_| self.sign_in == app.auth.sessions.sign_in()) {
+            if Sessions::name_user(store, &id) {
+                remember_now(app, store);
+            }
+        }
+        next
+    }
 }
 
 fn base_card(language: &str, profile: &Json) -> Option<shapes::MyProfileCard> {
@@ -264,6 +290,7 @@ enum ProfilePhase {
         profile: Fetched,
         materials: Json,
         applications: Vec<Json>,
+        asked: Vec<String>,
     },
     Extra {
         profile: Fetched,
@@ -305,20 +332,27 @@ impl Flow for ProfileList {
                 if ids.is_empty() {
                     return Next::Done(Reply::Answer(profiles_value(&app.language, profile, Some(&materials), &[], &applications)));
                 }
+                let asked = missing_application_ids(&shown_documents(&materials), &[], &applications);
+                let next = profile_documents(&ids, &asked);
                 self.phase = ProfilePhase::Heads {
                     profile,
                     materials,
                     applications,
+                    asked,
                 };
-                profile_documents(&ids)
+                next
             }
             ProfilePhase::Heads {
                 profile,
                 materials,
-                applications,
+                mut applications,
+                asked,
             } => {
-                let heads = read_all(got);
-                let missing = missing_application_ids(&shown_documents(&materials), &heads, &applications);
+                let mut heads = read_all(got);
+                let named = heads.split_off(shown_documents(&materials).len().min(heads.len()));
+                applications.extend(named.into_iter().flatten().flatten());
+                let mut missing = missing_application_ids(&shown_documents(&materials), &heads, &applications);
+                missing.retain(|id| !asked.contains(id));
                 if missing.is_empty() {
                     return Next::Done(Reply::Answer(profiles_value(&app.language, profile, Some(&materials), &heads, &applications)));
                 }
@@ -361,9 +395,13 @@ fn draft_of(value: &Value) -> Option<CareerDraft> {
 pub(super) fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -> Option<Result<Start, DataError>> {
     match source {
         "meProfile" => flow(DropLog::new(Tracked::<_, ValuePark>::new(
-            Steps::new(vec![get_profile()], |app, _, _, mut got| profile_value(app, got.remove(0))),
+            NameSession {
+                read: Steps::new(vec![get_profile()], |app, _, _, mut got| profile_value(app, got.remove(0))),
+                sign_in: 0,
+            },
             StepKind::Me,
         ))),
+        "meProfileRead" => flow(Steps::new(vec![get_profile()], |app, _, _, mut got| profile_value(app, got.remove(0)))),
         "meProfiles" => flow(ProfileList::new()),
         "meSaveProfile" => match text(args, 0).as_str() {
             "basic" => {

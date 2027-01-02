@@ -1,8 +1,8 @@
 use keepWords from "../../../shared/components/text.contract"
-use h1, h3, b1, b2, c1, segLabel, radiusPill, radiusSm from "../../../theme/tokens.contract"
+use h1, h3, b1, b2, c1, radiusSm from "../../../theme/tokens.contract"
 use CareerEvidenceList from "./career_list.contract"
 use MaterialsList, MaterialsView from "./materials_list.contract"
-use SearchDock from "../../../shared/components/search_dock.contract"
+use MaterialsKinds from "./kinds.contract"
 use UpdatedLine from "../../../shared/components/updated_line.contract"
 use Uploaded, ScanProgress from "../../files/index.contract"
 use Done from "../../chat/index.contract"
@@ -29,15 +29,14 @@ component MaterialsHome
     scope: string
     active: bool
     open: action
-    onSearch: action
+    text: string
+    finding: bool
     pickedFiles: Picked[]
     pickedSeq: number
     clearPicked: action
     offline: bool
   state tab = "all"
   state q = ""
-  state text = ""
-  state searchOpen = false
   state epoch = 1
   state webUrl = ""
   state moreKey = ""
@@ -52,6 +51,8 @@ component MaterialsHome
   resource lib = materials(tab, q, epoch) when tab != "career" as shape MaterialsView else empty() transient
   resource kept = materialsKept(tab, q) when tab != "career" as shape MaterialsView else empty() transient
   resource evidence = careerEvidence(epoch) when tab == "career" as shape CareerEvidenceList else empty() transient
+  resource keptEvidence = careerEvidenceKept(epoch) when tab == "career" as shape CareerEvidenceList else empty() transient
+  derive evidenceSaved = not current(evidence) and not failed(evidence) and keptEvidence.items.length > 0
   resource media = exactViewport() as shape Media else empty()
   mutation more as shape MoreDone refreshes lib
   mutation removed as shape Reply then afterRemove
@@ -73,28 +74,23 @@ component MaterialsHome
   derive moreFailed = moreKey == `${tab}|${q}|${epoch}` and match more { case some(r) => not r.ok, case none => false }
   derive removeError = match removed { case some(r) => r.error, case none => "" }
 
-  task reload when active key=active
-    after(1, reload)
+  state wasAway = false
+  task noteAway when not active key=active
+    after(1, markAway)
+  task reload when active and wasAway key=active
+    after(1, readOnReturn)
+  action markAway
+    wasAway = true
+  action readOnReturn
+    wasAway = false
+    epoch = epoch + 1
 
   action pickTab(next: string)
     tab = next
   task debounce key=text
-    after(300, commitSearch)
+    after(text == "" ? 1 : 300, commitSearch)
   action commitSearch
     q = text
-  action search(v: string)
-    text = v
-  action openSearch
-    searchOpen = true
-    onSearch(true)
-  action closeSearch
-    searchOpen = false
-    text = ""
-    q = ""
-    onSearch(false)
-  action clearSearch
-    text = ""
-    q = ""
   action loadMore
     if fresh and lib.hasMore and not pending(more)
       moreKey = `${tab}|${q}|${epoch}`
@@ -208,32 +204,28 @@ component MaterialsHome
 
   view
     column position="relative" flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" --materials-bottom="var(--exact-safe-area-inset-bottom)"
-      if searchOpen
-        MaterialsList(view=shown, waiting=saved, loading=(not fresh and not failed(lib) and not saved), fault=fault, notice=notice, moreBusy=pending(more), moreFailed=moreFailed, open=open, remove=ask, act=emptyAction, retry=retry, more=loadMore, showAll=pickTab, chat=false)
+      if finding
+        MaterialsList(view=shown, waiting=saved, loading=(not fresh and not failed(lib) and not saved), fault=fault, notice=notice, moreBusy=pending(more), moreFailed=moreFailed, open=open, remove=ask, act=emptyAction, retry=retry, more=loadMore, showAll=pickTab, chat=false, kinds=false)
       else
-        // exact-accept lower-list-beside-fixed
-        row role="radiogroup" aria-label=t("materials.kindAria") margin="6px 16px 4px" padding=3 background-color="push.fill" class=radiusPill
-          for kind in ["all", "doc", "bookmark", "link", "career"] key=kind
-            button role="radio" aria-checked=(tab == kind) press=pickTab(kind) testId=`tab-${kind}` flex=1 padding="8px 0" min-height=44 box-sizing="border-box" class=radiusPill
-              background-color=(tab == kind ? "light-dark(#FFFFFF, #4C5056)" : "transparent")
-              text (kind == "all" ? t("materials.tab.all") : kind == "doc" ? t("materials.tab.doc") : kind == "bookmark" ? t("materials.tab.bookmark") : kind == "link" ? t("materials.tab.link") : t("materials.tab.career")) class=segLabel font-size="min(0.9375rem, 17px)" line-height="min(1.375rem, 22px)" color=(tab == kind ? "push.t1" : "push.t3") text-align="center"
         if tab == "career"
           if failed(evidence)
+            MaterialsKinds(tab=tab, pick=pickTab)
             column flex=1 min-height=0 align-items="center" justify-content="center" gap=8 padding="40px 24px" testId="career-error"
               text keepWords(t("materials.evidence.loadFailed")) overflow-wrap="anywhere" class=b2 color="push.t3" text-align="center"
               button press=retry testId="career-retry"
                 text keepWords(t("materials.evidence.retry")) overflow-wrap="anywhere" class=c1 font-weight=700
-          else if not current(evidence)
+          else if not current(evidence) and not evidenceSaved
+            MaterialsKinds(tab=tab, pick=pickTab)
             column flex=1 min-height=0 align-items="center" justify-content="center" padding="40px 24px" testId="career-loading"
               progress aria-label=t("materials.evidence.loading")
           else
-            CareerEvidenceList(view=evidence, open=openEvidence)
+            CareerEvidenceList(view=(evidenceSaved ? keptEvidence : evidence), open=openEvidence)
+              MaterialsKinds(tab=tab, pick=pickTab)
         else
-          MaterialsList(view=shown, waiting=saved, loading=(not fresh and not failed(lib) and not saved), fault=fault, notice=notice, moreBusy=pending(more), moreFailed=moreFailed, open=open, remove=ask, act=emptyAction, retry=retry, more=loadMore, showAll=pickTab, chat=false)
+          MaterialsList(view=shown, waiting=saved, loading=(not fresh and not failed(lib) and not saved), fault=fault, notice=notice, moreBusy=pending(more), moreFailed=moreFailed, open=open, remove=ask, act=emptyAction, retry=retry, more=loadMore, showAll=pickTab, chat=false, kinds=true)
+            MaterialsKinds(tab=tab, pick=pickTab)
       if line != ""
         UpdatedLine(line=line, testId="materials-updated", lift=68)
-      if tab != "career"
-        SearchDock(value=text, input=search, focus=openSearch, lostFocus=closeSearch, open=searchOpen, placeholder=t("materials.search.placeholder"), label=t("materials.search.label"), testId="materials-search", clear=clearSearch, cancel=closeSearch)
       if toast != ""
         row position="absolute" left=16 right=16 bottom="calc(var(--materials-bottom) + 60px)" padding="12px 16px" align-items="center" gap=12 background-color="push.toastBg" color="push.toastText" class=radiusSm animation=(media.prefersReducedMotion ? "none" : "toastIn 250ms cubic-bezier(0.23, 1, 0.32, 1)") -exact-exit-animation=(media.prefersReducedMotion ? "none" : "toastOut 200ms cubic-bezier(0.23, 1, 0.32, 1) both") swipe=hideToast swipe-flick="up" aria-live="polite" testId="toast"
           text keepWords(toast) role="alert" aria-live="polite" overflow-wrap="anywhere" class=c1 flex=1 min-width=0

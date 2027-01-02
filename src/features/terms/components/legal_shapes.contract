@@ -22,6 +22,7 @@ shape LegalDocuments
   dateText: string
   documents: LegalDocumentSet
   previous: option<LegalPrevious>
+  countries: bool
 
 shape LegalLinks
   termsOfService: string
@@ -35,3 +36,4 @@ shape LegalLinks
   updateDate: string
 
 fn legalUrl(links: LegalLinks, kind: string): string = kind == "termsOfService" ? links.termsOfService : kind == "privacyPolicy" ? links.privacyPolicy : kind == "privacyConsent" ? links.privacyConsent : kind == "marketingConsent" ? links.marketingConsent : kind == "paidTerms" ? links.paidTerms : ""
+fn legalPath(kind: string): string = path("terms", kind == "paidTerms" ? "paidService" : kind) + "?from=my"

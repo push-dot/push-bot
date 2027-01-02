@@ -75,6 +75,7 @@ test "the notice button opens the updated notice only for a changed notice"
   expect name "user-file-notice-m1-0" == "안내 보기"
   tap "user-file-notice-m1-0"
   clock data
+  clock data
   expect tree has "consent-sheet"
   expect text "consent-updated" == "정⁠보⁠를 받⁠는 회⁠사⁠와 하⁠는 일⁠이 바⁠뀌⁠어⁠서 다⁠시 알⁠려 드⁠려⁠요⁠."
 
@@ -84,6 +85,7 @@ test "the notice button for a first agreement has no updated line"
   at "/bots/b1"
   clock data
   tap "user-file-notice-m1-0"
+  clock data
   clock data
   expect tree has "consent-sheet"
   expect tree missing "consent-updated"
@@ -95,6 +97,7 @@ test "agreeing reads the transcript again and keeps what the server says"
   at "/bots/b1"
   clock data
   tap "user-file-notice-m1-0"
+  clock data
   clock data
   clock +400
   tap "consent-agree"

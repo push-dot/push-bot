@@ -1,0 +1,76 @@
+fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion" method GET with 200 {"data": {"enabled": true, "connected": false, "needsReauth": false, "files": [], "pageIds": []}}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive" method GET with 200 {"data": {"enabled": true, "connected": false, "needsReauth": false, "files": [], "pageIds": []}}
+answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [], "careerDrafts": []}
+answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "PRO", "usage": "크레딧 42% 사용", "toneKey": "friendly", "accessKey": "AUTO", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": "2개"}
+answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [], "marketing": false, "conversationMemory": false, "memoryCoversSaved": false, "memoryConsentVersion": "", "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": []}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"limits": [], "blocked": null, "purchasedMicroCredits": 0}}
+time-zone "Asia/Seoul"
+epoch "2026-01-01T00:00:00Z"
+answer source meBilling with {"loaded": true, "plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "1월 5일에 다시 채워져요.", "topupText": "", "open": true, "bots": [], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "wonText": "14,000원", "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
+answer source meUsage with {"hasUsage": false, "buckets": [], "models": []}
+answer source getDetails with []
+
+test "the connection modal is short, names the agreement and opens the whole text"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null, "consentRequired": true, "consentVersion": "1.0"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  at "/my/connections"
+  clock data
+  clock settle
+  tap "connection-google-connect"
+  clock settle
+  clock data
+  expect tree has "consent-line-0"
+  expect tree has "consent-line-1"
+  expect tree has "consent-line-2"
+  expect tree missing "consent-body-get"
+  expect layout "consent-not-now" right <= layout "consent-agree" left
+  expect layout "consent-not-now" width == layout "consent-agree" width within 0.5
+  expect layout "consent-not-now" top == layout "consent-agree" top
+  tap "consent-details"
+  clock settle
+  clock data
+  expect tree has "consent-body-get"
+  tap "consent-text-close"
+  clock settle
+  clock data
+  expect tree has "consent-line-0"
+  expect sent connectionConsent times == 0
+
+test "the short Notion modal keeps the note"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": false, "connected": false, "scopes": [], "gmailStatus": "DISABLED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer source notionIntegration with {"enabled": true, "connected": false, "needsReauth": false, "pageIds": [], "consentRequired": true, "consentVersion": "1.0", "consentCurrent": true}
+  at "/my/connections"
+  clock data
+  clock settle
+  tap "connection-notion-connect"
+  clock settle
+  clock data
+  expect tree has "consent-line-0"
+  expect tree has "consent-note"
+
+test "the typed key is still there after the whole text is closed"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys" method GET with 200 {"data": {"available": true, "reason": null, "serverCreditsPer30Min": 7, "keys": [], "companies": [{"company": "ANTHROPIC", "models": [], "defaultModel": null, "consentRequired": true, "consentVersion": "1.0"}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/connections/anthropic" method PUT with 200 {"data": {}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-keys/ANTHROPIC" method PUT with 200 {"data": {}}
+  at "/my/connections/code-keys"
+  clock data
+  clock settle
+  tap "code-key-add-ANTHROPIC"
+  clock settle
+  clock data
+  type "code-key-input" "sk-test-aaaaaaaaaaaaaaaaaaaaaaaa"
+  tap "code-key-details"
+  clock settle
+  clock data
+  expect tree has "consent-body-refuse"
+  back
+  clock settle
+  clock data
+  expect text "code-key-input" == "•••"
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/connections/anthropic" method PUT times == 0

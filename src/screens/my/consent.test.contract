@@ -9,10 +9,10 @@ answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-li
 
 test "calendar consent shows the full Korean text"
   locale "ko-KR"
-  at "/my/connections/consent/calendar"
+  at "/my/connections/consent-text/calendar"
   clock data
   clock settle
-  expect text "title-connection-consent" == "Google 캘린더"
+  expect text "title-consent-text" == "동의 내용"
   expect text "consent-title" == "Google 캘⁠린⁠더⁠를 연⁠결⁠할⁠까⁠요⁠?"
   expect text "consent-heading-get" == "가⁠져⁠오⁠는 정⁠보"
   expect text "consent-body-get" == "기⁠본 캘⁠린⁠더⁠의 이⁠름⁠(⁠보⁠통 Google 계⁠정 이⁠메⁠일 주⁠소⁠)⁠과 일⁠정 제⁠목⁠, 시⁠작⁠·⁠끝 시⁠간⁠, 시⁠간⁠대⁠를 가⁠져⁠와⁠요⁠. 30⁠일 전⁠부⁠터 180⁠일 뒤⁠까⁠지⁠의 일⁠정⁠이⁠에⁠요⁠. 참⁠석⁠자⁠, 장⁠소⁠, 설⁠명⁠은 저⁠장⁠하⁠지 않⁠아⁠요⁠. 연⁠결⁠에 필⁠요⁠한 접⁠근 키⁠는 암⁠호⁠화⁠해 저⁠장⁠해⁠요⁠."
@@ -26,15 +26,13 @@ test "calendar consent shows the full Korean text"
   expect text "consent-body-refuse" == "동⁠의⁠하⁠지 않⁠으⁠면 캘⁠린⁠더 연⁠결⁠만 쓸 수 없⁠고⁠, 다⁠른 기⁠능⁠은 그⁠대⁠로 쓸 수 있⁠어⁠요⁠."
   expect tree missing "consent-note"
   expect text "consent-privacy" == "개⁠인⁠정⁠보 처⁠리⁠방⁠침"
-  expect text "consent-agree" == "동⁠의⁠하⁠고 연⁠결⁠하⁠기"
-  expect text "consent-not-now" == "나⁠중⁠에 할⁠게⁠요"
 
 test "calendar consent shows the full English text"
   locale "en-US"
-  at "/my/connections/consent/calendar"
+  at "/my/connections/consent-text/calendar"
   clock data
   clock settle
-  expect text "title-connection-consent" == "Google Calendar"
+  expect text "title-consent-text" == "Consent details"
   expect text "consent-title" == "Connect Google Calendar?"
   expect text "consent-heading-get" == "What we get"
   expect text "consent-body-get" == "The name of your primary calendar (usually your Google account email) and each event's title, start and end time, and time zone. This covers events from 30 days ago to 180 days ahead. We don't store guests, locations, or descriptions. We store the access key for the connection in encrypted form."
@@ -48,15 +46,13 @@ test "calendar consent shows the full English text"
   expect text "consent-body-refuse" == "Only the calendar connection won't work. Everything else stays the same."
   expect tree missing "consent-note"
   expect text "consent-privacy" == "Privacy Policy"
-  expect text "consent-agree" == "Agree and connect"
-  expect text "consent-not-now" == "Not now"
 
 test "notion consent shows the full Korean text"
   locale "ko-KR"
-  at "/my/connections/consent/notion"
+  at "/my/connections/consent-text/notion"
   clock data
   clock settle
-  expect text "title-connection-consent" == "Notion"
+  expect text "title-consent-text" == "동의 내용"
   expect text "consent-title" == "Notion⁠을 연⁠결⁠할⁠까⁠요⁠?"
   expect text "consent-heading-get" == "가⁠져⁠오⁠는 정⁠보"
   expect text "consent-body-get" == "내⁠가 고⁠른 페⁠이⁠지⁠의 제⁠목⁠, 링⁠크⁠, 본⁠문 글⁠자⁠를 가⁠져⁠와⁠요⁠. 페⁠이⁠지⁠는 100⁠개⁠까⁠지 고⁠를 수 있⁠어⁠요⁠. 고⁠를 수 있⁠게 보⁠여 주⁠려⁠고⁠, Notion⁠에⁠서 허⁠용⁠한 페⁠이⁠지⁠의 목⁠록⁠을 불⁠러⁠와⁠요⁠. 연⁠결⁠에 필⁠요⁠한 접⁠근 키⁠는 암⁠호⁠화⁠해 저⁠장⁠해⁠요⁠."
@@ -70,15 +66,13 @@ test "notion consent shows the full Korean text"
   expect text "consent-body-refuse" == "동⁠의⁠하⁠지 않⁠으⁠면 Notion 연⁠결⁠만 쓸 수 없⁠고⁠, 다⁠른 기⁠능⁠은 그⁠대⁠로 쓸 수 있⁠어⁠요⁠."
   expect text "consent-note" == "주⁠민⁠등⁠록⁠번⁠호⁠나 건⁠강 정⁠보⁠가 든 페⁠이⁠지⁠는 고⁠르⁠지 말⁠아 주⁠세⁠요⁠."
   expect text "consent-privacy" == "개⁠인⁠정⁠보 처⁠리⁠방⁠침"
-  expect text "consent-agree" == "동⁠의⁠하⁠고 연⁠결⁠하⁠기"
-  expect text "consent-not-now" == "나⁠중⁠에 할⁠게⁠요"
 
 test "notion consent shows the full English text"
   locale "en-US"
-  at "/my/connections/consent/notion"
+  at "/my/connections/consent-text/notion"
   clock data
   clock settle
-  expect text "title-connection-consent" == "Notion"
+  expect text "title-consent-text" == "Consent details"
   expect text "consent-title" == "Connect Notion?"
   expect text "consent-heading-get" == "What we get"
   expect text "consent-body-get" == "The title, link, and text of the pages you pick. You can pick up to 100 pages. To show you what you can pick, we load the list of pages you allow in Notion. We store the access key for the connection in encrypted form."
@@ -90,17 +84,15 @@ test "notion consent shows the full English text"
   expect text "consent-body-retention" == "We delete the copied content when you remove the page, disconnect, or delete your account. If you only delete the original in Notion, our copy stays. Anything already in a chat or chat memory stays until you delete that chat. Anything the Bot saved to its memory stays until you delete that memory or your account."
   expect text "consent-heading-refuse" == "You can say no"
   expect text "consent-body-refuse" == "Only the Notion connection won't work. Everything else stays the same."
-  expect text "consent-note" == "Please don't pick pages with resident registration numbers or health information."
+  expect text "consent-note" == "Please don't pick pages with Social Security numbers, resident registration numbers, or health information."
   expect text "consent-privacy" == "Privacy Policy"
-  expect text "consent-agree" == "Agree and connect"
-  expect text "consent-not-now" == "Not now"
 
 test "drive consent shows the full Korean text"
   locale "ko-KR"
-  at "/my/connections/consent/drive"
+  at "/my/connections/consent-text/drive"
   clock data
   clock settle
-  expect text "title-connection-consent" == "Google Drive"
+  expect text "title-consent-text" == "동의 내용"
   expect text "consent-title" == "Google Drive⁠를 연⁠결⁠할⁠까⁠요⁠?"
   expect text "consent-heading-get" == "가⁠져⁠오⁠는 정⁠보"
   expect text "consent-body-get" == "내⁠가 고⁠른 파⁠일⁠의 이⁠름⁠, 종⁠류⁠, 크⁠기⁠, 링⁠크⁠, 본⁠문 글⁠자⁠를 가⁠져⁠와⁠요⁠. 고⁠르⁠지 않⁠은 파⁠일⁠은 볼 수 없⁠어⁠요⁠. 파⁠일⁠은 100⁠개⁠까⁠지 고⁠를 수 있⁠어⁠요⁠. 연⁠결⁠에 필⁠요⁠한 접⁠근 키⁠는 암⁠호⁠화⁠해 저⁠장⁠해⁠요⁠."
@@ -114,15 +106,13 @@ test "drive consent shows the full Korean text"
   expect text "consent-body-refuse" == "동⁠의⁠하⁠지 않⁠으⁠면 Drive 연⁠결⁠만 쓸 수 없⁠고⁠, 다⁠른 기⁠능⁠은 그⁠대⁠로 쓸 수 있⁠어⁠요⁠."
   expect text "consent-note" == "주⁠민⁠등⁠록⁠번⁠호⁠나 건⁠강 정⁠보⁠가 든 파⁠일⁠은 고⁠르⁠지 말⁠아 주⁠세⁠요⁠."
   expect text "consent-privacy" == "개⁠인⁠정⁠보 처⁠리⁠방⁠침"
-  expect text "consent-agree" == "동⁠의⁠하⁠고 연⁠결⁠하⁠기"
-  expect text "consent-not-now" == "나⁠중⁠에 할⁠게⁠요"
 
 test "drive consent shows the full English text"
   locale "en-US"
-  at "/my/connections/consent/drive"
+  at "/my/connections/consent-text/drive"
   clock data
   clock settle
-  expect text "title-connection-consent" == "Google Drive"
+  expect text "title-consent-text" == "Consent details"
   expect text "consent-title" == "Connect Google Drive?"
   expect text "consent-heading-get" == "What we get"
   expect text "consent-body-get" == "The name, type, size, link, and text of the files you pick. We can't see files you don't pick. You can pick up to 100 files. We store the access key for the connection in encrypted form."
@@ -134,10 +124,8 @@ test "drive consent shows the full English text"
   expect text "consent-body-retention" == "We delete the copied content when you remove the file, disconnect, or delete your account. If you only delete the original in Drive, our copy stays. Anything already in a chat or chat memory stays until you delete that chat. Anything the Bot saved to its memory stays until you delete that memory or your account."
   expect text "consent-heading-refuse" == "You can say no"
   expect text "consent-body-refuse" == "Only the Drive connection won't work. Everything else stays the same."
-  expect text "consent-note" == "Please don't pick files with resident registration numbers or health information."
+  expect text "consent-note" == "Please don't pick files with Social Security numbers, resident registration numbers, or health information."
   expect text "consent-privacy" == "Privacy Policy"
-  expect text "consent-agree" == "Agree and connect"
-  expect text "consent-not-now" == "Not now"
 
 test "calendar Not now sends nothing and returns to the row"
   locale "ko-KR"
@@ -147,7 +135,7 @@ test "calendar Not now sends nothing and returns to the row"
   clock data
   clock settle
   tap "connection-google-connect"
-  clock data
+  clock settle
   expect text "consent-title" == "Google 캘⁠린⁠더⁠를 연⁠결⁠할⁠까⁠요⁠?"
   tap "consent-not-now"
   clock data
@@ -180,7 +168,7 @@ test "calendar agreement sends the consent and opens OAuth after the page closes
   clock data
   clock settle
   tap "connection-google-connect"
-  clock data
+  clock settle
   hold fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/connections/calendar" method PUT
   tap "consent-agree"
   expect sent meGoogleReconnect times == 0
@@ -201,7 +189,7 @@ test "a failed consent PUT stays on the screen and can be retried"
   clock data
   clock settle
   tap "connection-google-connect"
-  clock data
+  clock settle
   tap "consent-agree"
   clock data
   expect text "consent-error" == "동⁠의⁠를 저⁠장⁠하⁠지 못⁠했⁠어⁠요⁠. 다⁠시 시⁠도⁠해 주⁠세⁠요⁠."
@@ -226,7 +214,7 @@ test "a second tap while the consent is saving sends nothing"
   clock data
   clock settle
   tap "connection-google-connect"
-  clock data
+  clock settle
   hold fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/connections/calendar" method PUT
   tap "consent-agree"
   expect disabled "consent-agree"
@@ -246,7 +234,7 @@ test "a version 400 shows the update text and turns the agree button off"
   clock data
   clock settle
   tap "connection-google-connect"
-  clock data
+  clock settle
   tap "consent-agree"
   clock data
   expect text "consent-error" == "이 연⁠결⁠을 쓰⁠려⁠면 동⁠의⁠가 필⁠요⁠해⁠요⁠. 앱⁠을 최⁠신 버⁠전⁠으⁠로 업⁠데⁠이⁠트⁠해 주⁠세⁠요⁠."
@@ -334,9 +322,9 @@ test "a retry sync 403 with the current version opens the agreement"
   clock data
   clock settle
   tap "connection-google-reconnect"
+  tap "connection-google-sheet-reconnect"
   clock data
   tap "connection-google-row"
-  clock settle
   expect text "connection-google-sheet-import-failed" == "일⁠정⁠을 가⁠져⁠오⁠지 못⁠했⁠어⁠요"
   tap "connection-google-sync-again"
   clock data
@@ -351,7 +339,7 @@ test "a failed status read after consent starts nothing"
   clock data
   clock settle
   tap "connection-google-connect"
-  clock data
+  clock settle
   hold fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/connections/calendar" method PUT
   tap "consent-agree"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 500 {"error": {"code": "INTERNAL", "message": "x"}}
@@ -370,7 +358,7 @@ test "the consent grant starts OAuth only once"
   clock data
   clock settle
   tap "connection-google-connect"
-  clock data
+  clock settle
   hold fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/connections/calendar" method PUT
   tap "consent-agree"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null, "consentRequired": false, "consentVersion": "1.0"}}
@@ -412,7 +400,7 @@ test "Notion Not now sends nothing and returns to the row"
   clock data
   clock settle
   tap "connection-notion-connect"
-  clock data
+  clock settle
   expect text "consent-title" == "Notion⁠을 연⁠결⁠할⁠까⁠요⁠?"
   tap "consent-not-now"
   clock data
@@ -431,7 +419,7 @@ test "Notion agreement sends the consent and opens OAuth"
   clock data
   clock settle
   tap "connection-notion-connect"
-  clock data
+  clock settle
   answer source notionIntegration with {"enabled": true, "connected": false, "needsReauth": false, "pageIds": [], "consentRequired": false, "consentVersion": "1.0", "consentCurrent": false}
   tap "consent-agree"
   clock data
@@ -451,10 +439,10 @@ test "a connected Notion agreement refreshes without OAuth"
   expect text "connection-notion-consent-needed" == "계⁠속 쓰⁠려⁠면 동⁠의⁠가 필⁠요⁠해⁠요"
   expect text "connection-notion-consent-review" == "확인하기"
   tap "connection-notion-consent-review"
-  clock data
+  tap "connection-notion-sheet-consent-review"
+  clock settle
   answer source notionIntegration with {"enabled": true, "connected": true, "needsReauth": false, "pageIds": ["p1"], "consentRequired": false, "consentVersion": "1.0", "consentCurrent": false}
   tap "consent-agree"
-  clock data
   expect sent notionConnect times == 0
   expect text "connection-notion-open" == "연결됨"
 
@@ -496,7 +484,7 @@ test "a failed Notion consent PUT stays on the screen"
   clock data
   clock settle
   tap "connection-notion-connect"
-  clock data
+  clock settle
   tap "consent-agree"
   clock data
   expect text "consent-error" == "동⁠의⁠를 저⁠장⁠하⁠지 못⁠했⁠어⁠요⁠. 다⁠시 시⁠도⁠해 주⁠세⁠요⁠."
@@ -513,7 +501,7 @@ test "a second Notion consent tap sends one consent and one OAuth"
   clock data
   clock settle
   tap "connection-notion-connect"
-  clock data
+  clock settle
   answer source notionIntegration with {"enabled": true, "connected": false, "needsReauth": false, "pageIds": [], "consentRequired": false, "consentVersion": "1.0", "consentCurrent": false}
   hold fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/connections/notion" method PUT
   tap "consent-agree"
@@ -534,7 +522,7 @@ test "a Notion version 400 turns the agree button off"
   clock data
   clock settle
   tap "connection-notion-connect"
-  clock data
+  clock settle
   tap "consent-agree"
   clock data
   expect text "consent-error" == "이 연⁠결⁠을 쓰⁠려⁠면 동⁠의⁠가 필⁠요⁠해⁠요⁠. 앱⁠을 최⁠신 버⁠전⁠으⁠로 업⁠데⁠이⁠트⁠해 주⁠세⁠요⁠."
@@ -551,7 +539,7 @@ test "a cancelled Google OAuth keeps the agreement and the next Connect opens OA
   clock data
   clock settle
   tap "connection-google-connect"
-  clock data
+  clock settle
   hold fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/connections/calendar" method PUT
   tap "consent-agree"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null, "consentRequired": false, "consentVersion": "1.0"}}
@@ -578,7 +566,7 @@ test "a cancelled Notion OAuth keeps the agreement and the next Connect opens OA
   clock data
   clock settle
   tap "connection-notion-connect"
-  clock data
+  clock settle
   answer source notionIntegration with {"enabled": true, "connected": false, "needsReauth": false, "pageIds": [], "consentRequired": false, "consentVersion": "1.0", "consentCurrent": false}
   tap "consent-agree"
   clock data
@@ -595,14 +583,14 @@ test "a cancelled Notion OAuth keeps the agreement and the next Connect opens OA
 test "with the server's address the connection agreement's privacy link opens no page inside"
   locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/legal" method GET with 200 {"data": {"version": "1.4", "effectiveOn": "2027-03-01", "documents": {"termsOfService": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/terms/1.4"}, "privacyPolicy": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/privacy/1.4"}, "privacyConsent": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/privacy-consent/1.4"}, "marketingConsent": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/marketing-consent/1.4"}, "paidTerms": {"version": "1.3", "effectiveOn": "2027-01-20", "url": "https://push.devcyjoon.tech/paid-terms/1.3"}}, "previous": null}}
-  at "/my/connections/consent/calendar"
+  at "/my/connections/consent-text/calendar"
   clock data
   clock settle
   tap "consent-privacy"
   clock settle
   clock data
   expect tree missing "terms-document"
-  expect tree has "consent-agree"
+  expect tree has "consent-privacy"
 
 test "the notion consent page of a service that is off shows one line"
   locale "ko-KR"

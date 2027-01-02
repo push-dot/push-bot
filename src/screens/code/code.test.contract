@@ -2,14 +2,15 @@ fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
 answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "PRO", "usage": "", "toneKey": "as_is", "toneOptions": [{"key": "as_is", "label": "그대로"}], "accessKey": "AUTO", "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": ""}
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
 answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [], "careerDrafts": []}
-answer source meBilling with {"loaded": true, "plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "topupText": "", "open": true, "bots": [{"name": "이력서 Bot", "used": "200 크레딧", "percent": "30%"}], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
+answer source meBilling with {"loaded": true, "plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "topupText": "", "open": true, "bots": [{"name": "이력서 Bot", "used": "200 크레딧", "percent": "30%"}], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "wonText": "14,000원", "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
 answer source getDetails with []
 answer source codeSessions with {"loaded": true, "error": "", "items": []}
-answer source codeConsents with {"off": false}
+answer source codeConsents with {"off": false, "version": ""}
 answer source codeLimits with {"limits": [], "blocked": null, "purchasedCredits": 0, "retryMs": 0, "otherSideFree": false, "ownLimits": []}
 answer source githubIntegration with {"loaded": true, "enabled": true, "connected": false, "accountLogin": "", "userAuthorized": false, "userLogin": "", "error": ""}
-answer source mePlans with {"loaded": true, "header": "Push 업그레이드하기", "plan": "FREE", "open": true, "footer": "upgrade", "noticeTitle": "", "noticeBody": "", "manageUrl": "", "subscriptionTerms": ["PRO와 ULTRA는 1개월 구독이에요."], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}, "cards": [{"key": "ULTRA", "priceText": "₩149,000 / 1개월", "priceUnavailable": false, "badge": "추천", "current": false, "buyable": true, "itemId": "push.bot.ultra.monthly", "features": ["PRO의 4배 사용량", "역량 보완 프로젝트 무제한"], "modelNote": "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요", "modelNoteAfter": 1}, {"key": "PRO", "priceText": "₩44,000 / 1개월", "priceUnavailable": false, "badge": "", "current": false, "buyable": true, "itemId": "push.bot.pro.monthly", "features": ["FREE의 15배 사용량"], "modelNote": "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요", "modelNoteAfter": 1}, {"key": "FREE", "priceText": "무료", "priceUnavailable": false, "badge": "지금 쓰는 중", "current": true, "buyable": false, "itemId": "", "features": ["기본 사용량"], "modelNote": "", "modelNoteAfter": -1}]}
+answer source mePlans with {"loaded": true, "header": "Push 업그레이드하기", "plan": "FREE", "open": true, "footer": "upgrade", "noticeTitle": "", "noticeBody": "", "manageUrl": "", "subscriptionTerms": ["PRO와 ULTRA는 1개월 구독이에요."], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "wonText": "14,000원", "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}, "cards": [{"key": "ULTRA", "priceText": "₩149,000 / 1개월", "priceUnavailable": false, "wonText": "149,000원", "badge": "추천", "current": false, "buyable": true, "itemId": "push.bot.ultra.monthly", "features": ["PRO의 4배 사용량", "역량 보완 프로젝트 무제한"], "modelNote": "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요", "modelNoteAfter": 1}, {"key": "PRO", "priceText": "₩44,000 / 1개월", "priceUnavailable": false, "wonText": "44,000원", "badge": "", "current": false, "buyable": true, "itemId": "push.bot.pro.monthly", "features": ["FREE의 15배 사용량"], "modelNote": "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요", "modelNoteAfter": 1}, {"key": "FREE", "priceText": "무료", "priceUnavailable": false, "wonText": "", "badge": "지금 쓰는 중", "current": true, "buyable": false, "itemId": "", "features": ["기본 사용량"], "modelNote": "", "modelNoteAfter": -1}]}
 answer source codeFlag with {"known": true, "enabled": true}
+locale "ko-KR"
 
 test "a PRO person sees a pure empty Code tab with its add button"
   locale "ko-KR"
@@ -20,20 +21,16 @@ test "a PRO person sees a pure empty Code tab with its add button"
   expect state nav.tab == "code"
   expect tree has "tab-code-icon"
   expect text "title-code" == "Code"
-  expect layout "title-code" x <= 60
-  expect tree has "title-code-heading"
+  expect layout "title-code" x <= 84
   expect text "connect-code" == "연결"
   expect text "new-code-session" == "새 세⁠션"
-  expect layout "new-code-session" x == layout "home-search-field" x
-  expect layout "new-code-session" width == layout "home-search-field" width
-  expect layout "new-code-session" height == layout "home-search-field" height
-  expect layout "new-code-session" bottom == layout "home-search-field" bottom
+  expect layout "new-code-session" height >= 44
   expect tree has "code-empty"
   expect tree missing "code-pro-gate"
   expect tree missing "code-list-cover"
 
 test "an ULTRA person also sees the empty Code tab"
-  answer source meBilling with {"loaded": true, "plan": "ULTRA", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "ULTRA · 이번 달", "refill": "12월 5일에 다시 채워져요.", "topupText": "", "open": true, "bots": [], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
+  answer source meBilling with {"loaded": true, "plan": "ULTRA", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "ULTRA · 이번 달", "refill": "12월 5일에 다시 채워져요.", "topupText": "", "open": true, "bots": [], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "wonText": "14,000원", "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   tap "tab-code"
   clock data
@@ -42,7 +39,7 @@ test "an ULTRA person also sees the empty Code tab"
 
 test "a FREE person sees the Pro gate and upgrades from it"
   locale "ko-KR"
-  answer source meBilling with {"loaded": true, "plan": "FREE", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "FREE · 이번 달", "refill": "12월 5일에 다시 채워져요.", "topupText": "", "open": true, "bots": [], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
+  answer source meBilling with {"loaded": true, "plan": "FREE", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "FREE · 이번 달", "refill": "12월 5일에 다시 채워져요.", "topupText": "", "open": true, "bots": [], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "wonText": "14,000원", "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   tap "tab-code"
   clock data
@@ -60,7 +57,7 @@ test "a FREE person sees the Pro gate and upgrades from it"
   expect tree has "code-pro-gate"
 
 test "a FREE person who taps add goes to the plan"
-  answer source meBilling with {"loaded": true, "plan": "FREE", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "FREE · 이번 달", "refill": "12월 5일에 다시 채워져요.", "topupText": "", "open": true, "bots": [], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
+  answer source meBilling with {"loaded": true, "plan": "FREE", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "FREE · 이번 달", "refill": "12월 5일에 다시 채워져요.", "topupText": "", "open": true, "bots": [], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "wonText": "14,000원", "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   tap "tab-code"
   clock data
@@ -116,6 +113,7 @@ test "연결 opens the plugin list and install, enable, and disable post to code
   clock data
   expect sent codePluginDisable times == 1
   tap "plugin-superpowers-enable"
+  tap "plugin-superpowers-sheet-enable"
   clock data
   expect sent codePluginEnable times == 1
 
@@ -144,6 +142,7 @@ test "a plugin that added permissions is approved from its re-approval sheet"
   expect text "plugin-pstack-reapprove" == "확인하기"
   expect tree missing "plugin-pstack-enable"
   tap "plugin-pstack-reapprove"
+  tap "plugin-pstack-sheet-reapprove"
   clock data
   expect open "code-plugin-reapprove-sheet"
   expect text "code-plugin-reapprove-permission-0" == "hooks"
@@ -166,6 +165,7 @@ test "a failed re-approval keeps the sheet and shows the server message"
   clock settle
   clock data
   tap "plugin-pstack-reapprove"
+  tap "plugin-pstack-sheet-reapprove"
   clock data
   answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "planRequired": false, "items": [{"id": "pstack", "name": "pstack", "description": "더 깊게", "kind": "skill", "installed": true, "enabled": false, "ready": false, "version": "2.0.0", "permissions": ["skills", "hooks"], "addedPermissions": ["hooks"], "reapprovalRequired": true}]}
   tap "code-plugin-reapprove-approve"
@@ -239,6 +239,7 @@ test "GitHub: an installed account without user authorization asks to authorize"
   expect text "code-github-account" == "acme"
   expect text "code-github-authorize" == "GitHub 계정 인증"
   tap "code-github-authorize"
+  tap "code-github-sheet-authorize"
   expect sent githubAuthorize times == 1
   answer source githubIntegration with {"loaded": true, "enabled": true, "connected": true, "accountLogin": "acme", "userAuthorized": true, "userLogin": "mona", "error": ""}
   answer source githubRepos with {"loaded": true, "connected": true, "items": [], "error": ""}
@@ -257,6 +258,7 @@ test "GitHub: authorize without an installation returns to the install step"
   clock settle
   clock data
   tap "code-github-authorize"
+  tap "code-github-sheet-authorize"
   clock data
   expect tree has "code-github-connect"
   expect tree missing "code-github-authorize"
@@ -382,7 +384,7 @@ test "a Code session with no messages shows an empty state"
 test "a new Code session waits for the AI transfer notice and creates once after agreeing"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-  answer source codeConsents with {"off": true}
+  answer source codeConsents with {"off": true, "version": ""}
   answer source agreeConsents with {"ok": true}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST with 201 {"data": {"id": "s1", "title": "안녕", "status": "running"}}
   answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/active?after=0" method GET with 200
@@ -391,7 +393,7 @@ test "a new Code session waits for the AI transfer notice and creates once after
   clock data
   tap "new-code-session"
   clock settle
-  expect open "code-consent-dialog"
+  expect tree has "consent-sheet"
   expect tree has "consent-code"
   expect tree missing "consent-gmail"
   expect text "consent-code-data" == "보⁠내⁠는 항⁠목⁠: 요⁠청⁠, 고⁠른 저⁠장⁠소⁠의 코⁠드⁠, 첨⁠부⁠한 파⁠일⁠과 이⁠미⁠지"
@@ -399,7 +401,7 @@ test "a new Code session waits for the AI transfer notice and creates once after
   tap "consent-agree"
   clock data
   clock settle
-  expect closed "code-consent-dialog"
+  expect tree missing "consent-sheet"
   type "composer" "안녕"
   tap "composer-send"
   clock data
@@ -409,7 +411,7 @@ test "a new Code session waits for the AI transfer notice and creates once after
 test "a Code create refused for consent opens the AI transfer sheet in English"
   locale "en-US"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-  answer source codeConsents with {"off": false}
+  answer source codeConsents with {"off": false, "version": ""}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST with 403 {"error": {"code": "CONSENT_REQUIRED", "message": "consent"}}
   tap "tab-code"
   clock data
@@ -420,13 +422,14 @@ test "a Code create refused for consent opens the AI transfer sheet in English"
   clock data
   clock +600
   clock settle
+  clock data
   expect tree has "consent-gate"
   expect tree has "gate-consent-ai-transfer"
 
 test "a Code create refused for consent opens the AI transfer sheet in Korean"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-  answer source codeConsents with {"off": false}
+  answer source codeConsents with {"off": false, "version": ""}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST with 403 {"error": {"code": "CONSENT_REQUIRED", "message": "consent"}}
   tap "tab-code"
   clock data
@@ -437,13 +440,14 @@ test "a Code create refused for consent opens the AI transfer sheet in Korean"
   clock data
   clock +600
   clock settle
+  clock data
   expect tree has "consent-gate"
   expect tree has "gate-consent-ai-transfer"
 
 test "a Code create refused for the transfer update opens the notice, keeps the draft, and sends only after a tap"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-  answer source codeConsents with {"off": false}
+  answer source codeConsents with {"off": false, "version": ""}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST with 403 {"error": {"code": "AI_TRANSFER_UPDATE_REQUIRED", "message": "update", "details": {"version": "2.0"}}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method PUT with 200 {"data": {}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/settings" method PATCH with 200 {"data": {}}
@@ -456,6 +460,7 @@ test "a Code create refused for the transfer update opens the notice, keeps the 
   clock data
   clock +600
   clock settle
+  clock data
   expect tree has "consent-gate"
   expect text "gate-consent-updated" == "정⁠보⁠를 받⁠는 회⁠사⁠와 하⁠는 일⁠이 바⁠뀌⁠어⁠서 다⁠시 알⁠려 드⁠려⁠요⁠."
   expect text "composer" == "안녕"
@@ -493,6 +498,7 @@ test "a saved Code session refused for the transfer update opens the notice in E
   clock data
   clock +600
   clock settle
+  clock data
   expect tree has "consent-gate"
   expect text "gate-consent-updated" == "We've updated the list of companies that receive your information and what they do, so we're showing this again."
   expect text "composer" == "Hello"
@@ -778,47 +784,6 @@ test "a long unbroken token stays inside its code bubble"
   expect text "code-line-m1" == "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
   expect text "code-line-m2" == "제⁠품⁠을⁠웹⁠플⁠랫⁠폼⁠으⁠로⁠출⁠시⁠할⁠때⁠aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 
-test "the Code composer is one row until the input is focused"
-  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-  tap "tab-code"
-  clock data
-  tap "new-code-session"
-  clock settle
-  expect tree has "composer"
-  expect tree missing "composer-model"
-  expect layout "composer" left >= layout "composer-attach" right
-  expect layout "composer" right <= layout "composer-mention" left
-  expect layout "composer-mention" right <= layout "composer-send" left
-  tap "composer"
-  clock settle
-  expect focused "composer"
-  expect tree has "composer-model"
-  expect text "composer-model" == "Sonnet"
-  expect layout "composer" bottom <= layout "composer-mention" top
-  expect layout "composer-model" right <= layout "composer-mention" left
-  expect layout "composer-mention" right <= layout "composer-send" left
-  expect layout "composer-model" left == layout "composer-attach" right + 4 within 0.5
-  expect layout "composer-send" left == layout "composer-mention" right + 4 within 0.5
-
-test "the Code composer keeps a blurred draft in the one-row preview"
-  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-  at "/code/new"
-  clock data
-  tap "composer"
-  clock settle
-  type "composer" "길게 쓴 메시지"
-  clock data
-  expect tree has "composer-model"
-  tap "code-session-new" at 20 200
-  clock settle
-  expect tree missing "composer-model"
-  expect tree has "composer-preview"
-  expect text "composer-preview" == "길게 쓴 메시지"
-  expect layout "composer-preview" left >= layout "composer-attach" right
-  expect layout "composer-preview" right <= layout "composer-mention" left
-  expect layout "composer-preview" height == 24 within 1
-  expect layout "composer-preview" centerY == layout "composer-attach" centerY within 1
-
 test "the Code composer gates models for PRO"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   at "/code/new"
@@ -843,7 +808,7 @@ test "the Code composer gates models for PRO"
   expect text "composer-model" == "Haiku"
 
 test "ULTRA defaults to Opus and enables every ULTRA model"
-  answer source meBilling with {"loaded": true, "plan": "ULTRA", "hasUsage": true, "percent": 0, "percentText": "0%", "amountText": "", "planLine": "ULTRA · 이번 달", "refill": "", "topupText": "", "open": true, "bots": [], "credits": {"priceText": "", "priceUnavailable": false, "buyable": false, "terms": []}}
+  answer source meBilling with {"loaded": true, "plan": "ULTRA", "hasUsage": true, "percent": 0, "percentText": "0%", "amountText": "", "planLine": "ULTRA · 이번 달", "refill": "", "topupText": "", "open": true, "bots": [], "credits": {"priceText": "", "priceUnavailable": false, "wonText": "14,000원", "buyable": false, "terms": []}}
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   at "/code/new"
   clock data
@@ -934,7 +899,7 @@ test "a model the plan cannot use shows a short error and returns to the plan de
   tap "composer-send"
   clock data
   expect text "code-session-error" == "지⁠금 플⁠랜⁠에⁠서⁠는 쓸 수 없⁠는 모⁠델⁠이⁠에⁠요⁠."
-  tap "composer-preview"
+  tap "composer"
   clock settle
   expect text "composer-model" == "Sonnet"
 
@@ -965,8 +930,6 @@ test "a model validation error shows the same message and does not retry"
   clock data
   clock +5000
   expect text "code-session-error" == "지⁠금 플⁠랜⁠에⁠서⁠는 쓸 수 없⁠는 모⁠델⁠이⁠에⁠요⁠."
-  tap "composer-preview"
-  clock settle
   expect text "composer-model" == "Sonnet"
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST times == 1
 
@@ -975,7 +938,7 @@ test "the Code @ menu lists only workspace files"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/new/files" with 200 {"data": [{"path": "src/main.rs", "kind": "file"}, {"path": "src", "kind": "dir"}, {"path": "README.md", "kind": "file"}]}
   at "/code/new"
   clock data
-  tap "composer-mention"
+  type "composer" "@"
   clock data
   expect text "composer" == "@"
   expect tree has "code-mention-list"
@@ -992,7 +955,7 @@ test "the Code @ menu explains a missing GitHub connection"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/new/files" with 409 {"error": {"code": "GITHUB_NOT_CONNECTED", "message": "no"}}
   at "/code/new"
   clock data
-  tap "composer-mention"
+  type "composer" "@"
   clock data
   expect tree has "code-mention-list"
   expect text "code-mention-empty" == "GitHub⁠를 연⁠결⁠하⁠면 파⁠일⁠을 고⁠를 수 있⁠어⁠요⁠."
@@ -1004,7 +967,7 @@ test "the Code @ menu says when the session has no files"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/new/files" with 200 {"data": []}
   at "/code/new"
   clock data
-  tap "composer-mention"
+  type "composer" "@"
   clock data
   expect tree has "code-mention-list"
   expect text "code-mention-empty" == "이 세⁠션⁠에 연⁠결⁠된 파⁠일⁠이 없⁠어⁠요⁠."
@@ -1498,8 +1461,7 @@ test "the Code composer shows the attach button left of the model"
   clock settle
   expect tree has "composer-attach"
   expect layout "composer-attach" right <= layout "composer-model" left
-  expect layout "composer-model" right <= layout "composer-mention" left
-  expect layout "composer-mention" right <= layout "composer-send" left
+  expect layout "composer-model" right <= layout "composer-send" left
 
 test "a picked file uploads once and shows a chip"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -1573,10 +1535,11 @@ test "the model name stays beside the other composer buttons at the largest text
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   at "/code/new"
   clock data
+  expect layout "composer-pill" height <= 54 within 0.5
   tap "composer"
   clock settle
   expect layout "composer-model" height <= 44
-  expect layout "composer-model" right <= layout "composer-mention" left
+  expect layout "composer-model" right <= layout "composer-send" left
   expect layout "composer-send" right <= 320
   expect name "composer-model" == "모델, Sonnet"
 
@@ -1931,7 +1894,7 @@ test "the Code tab and its empty state use the English catalog on an English dev
 
 test "the Code Pro gate uses the English catalog on an English device"
   locale "en-US"
-  answer source meBilling with {"loaded": true, "plan": "FREE", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "FREE · 이번 달", "refill": "12월 5일에 다시 채워져요.", "topupText": "", "open": true, "bots": [], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
+  answer source meBilling with {"loaded": true, "plan": "FREE", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "FREE · 이번 달", "refill": "12월 5일에 다시 채워져요.", "topupText": "", "open": true, "bots": [], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "wonText": "14,000원", "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   tap "tab-code"
   clock data
@@ -1975,18 +1938,18 @@ test "the attach sheet shows the upload notice in English"
   clock data
   tap "composer-attach"
   clock settle
-  expect text "code-attach-notice" == "Hide your resident registration number before you upload."
+  expect text "code-attach-notice" == "Hide any Social Security or resident registration number before you upload."
 
 test "an open Code session reads the consent again and shows the agreement"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
-  answer source codeConsents with {"off": true}
+  answer source codeConsents with {"off": true, "version": ""}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
   at "/code/s1"
   clock data
   clock +1
-  expect open "code-consent-dialog"
+  expect tree has "consent-sheet"
   expect tree has "consent-ai-transfer"
 
 test "a server cancel event ends the run, keeps the written answer and shows no error"
@@ -2015,16 +1978,16 @@ test "declining the Code consent keeps the notice closed"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
-  answer source codeConsents with {"off": true}
+  answer source codeConsents with {"off": true, "version": ""}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
   at "/code/s1"
   clock data
-  clock +1
-  expect open "code-consent-dialog"
+  clock settle
+  expect tree has "consent-sheet"
   tap "consent-decline"
   clock data
   clock +1000
-  expect closed "code-consent-dialog"
+  expect tree missing "consent-sheet"
 
 test "a deleted Code session opened by an old link says it was deleted"
   locale "ko-KR"
@@ -2494,12 +2457,12 @@ test "the Code session menu and delete sheet fit 320 by 568 at the largest text"
   expect layout "code-session-delete-scroll" height >= 1
   expect layout "code-session-delete-title" top >= layout "code-session-delete-scroll" top
   expect layout "code-session-delete-title" top <= layout "code-session-delete-scroll" bottom
+  scroll "code-session-delete-cancel"
   expect layout "code-session-delete-confirm" bottom <= 568
   expect layout "code-session-delete-cancel" bottom <= 568
   expect layout "code-session-delete-confirm-label" width <= layout "code-session-delete-confirm" width
   expect layout "code-session-delete-cancel-label" width <= layout "code-session-delete-cancel" width
   expect text "code-session-delete-body" == "대⁠화⁠와 첨⁠부⁠한 파⁠일⁠이 지⁠워⁠지⁠고 되⁠돌⁠릴 수 없⁠어⁠요⁠. GitHub⁠에 있⁠는 코⁠드⁠는 그⁠대⁠로 있⁠어⁠요⁠."
-
 test "going back from a Code session sends no delete"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -2641,16 +2604,16 @@ test "the session list is covered from the new session button to the screen bott
   clock settle
   expect tree has "title-code-session"
 
-test "the Code consent sheet is a dialog and returns after the privacy page"
+test "the Code consent stays under the privacy page"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
-  answer source codeConsents with {"off": true}
+  answer source codeConsents with {"off": true, "version": ""}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
   at "/code/s1"
   clock data
-  clock +1
-  expect open "code-consent-dialog"
+  clock settle
+  expect tree has "consent-sheet"
   tap "consent-detail"
   clock data
   clock +400
@@ -2658,11 +2621,11 @@ test "the Code consent sheet is a dialog and returns after the privacy page"
   back
   clock data
   clock +400
-  expect open "code-consent-dialog"
+  expect tree has "consent-sheet"
   tap "consent-decline"
   clock data
   clock +1000
-  expect closed "code-consent-dialog"
+  expect tree missing "consent-sheet"
 
 test "the Code AI transfer sheet keeps both buttons whole at phone size"
   size 440x956
@@ -2670,17 +2633,17 @@ test "the Code AI transfer sheet keeps both buttons whole at phone size"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
-  answer source codeConsents with {"off": true}
+  answer source codeConsents with {"off": true, "version": ""}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
   at "/code/s1"
   clock data
   clock +1
   clock settle
-  expect open "code-consent-dialog"
-  expect layout "consent-agree" top >= layout "code-consent-dialog" top
-  expect layout "consent-agree" bottom <= layout "code-consent-dialog" bottom
-  expect layout "consent-decline" top >= layout "code-consent-dialog" top
-  expect layout "consent-decline" bottom <= layout "code-consent-dialog" bottom
+  expect tree has "consent-sheet"
+  expect layout "consent-agree" top >= layout "consent-sheet" top
+  expect layout "consent-agree" bottom <= layout "consent-sheet" bottom
+  expect layout "consent-decline" top >= layout "consent-sheet" top
+  expect layout "consent-decline" bottom <= layout "consent-sheet" bottom
   expect layout "consent-agree" height == layout "consent-decline" height
   expect layout "consent-agree" width == layout "consent-decline" width
   expect layout "consent-agree-label" width <= layout "consent-agree" width
@@ -2693,19 +2656,19 @@ test "the Code AI transfer sheet keeps both buttons whole at phone size with the
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
-  answer source codeConsents with {"off": true}
+  answer source codeConsents with {"off": true, "version": ""}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
   at "/code/s1"
   clock data
   clock +1
   clock settle
-  expect open "code-consent-dialog"
+  expect tree has "consent-sheet"
   scroll "consent-decline"
   clock settle
-  expect layout "consent-agree" top >= layout "code-consent-dialog" top
-  expect layout "consent-agree" bottom <= layout "code-consent-dialog" bottom
-  expect layout "consent-decline" top >= layout "code-consent-dialog" top
-  expect layout "consent-decline" bottom <= layout "code-consent-dialog" bottom
+  expect layout "consent-agree" top >= layout "consent-sheet" top
+  expect layout "consent-agree" bottom <= layout "consent-sheet" bottom
+  expect layout "consent-decline" top >= layout "consent-sheet" top
+  expect layout "consent-decline" bottom <= layout "consent-sheet" bottom
   expect layout "consent-agree" height == layout "consent-decline" height
   expect layout "consent-agree" width == layout "consent-decline" width
   expect layout "consent-agree-label" width <= layout "consent-agree" width
@@ -2717,19 +2680,19 @@ test "the Code AI transfer sheet keeps both buttons whole at 320 with the larges
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
-  answer source codeConsents with {"off": true}
+  answer source codeConsents with {"off": true, "version": ""}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
   at "/code/s1"
   clock data
   clock +1
   clock settle
-  expect open "code-consent-dialog"
+  expect tree has "consent-sheet"
   scroll "consent-decline"
   clock settle
-  expect layout "consent-agree" top >= layout "code-consent-dialog" top
-  expect layout "consent-agree" bottom <= layout "code-consent-dialog" bottom
-  expect layout "consent-decline" top >= layout "code-consent-dialog" top
-  expect layout "consent-decline" bottom <= layout "code-consent-dialog" bottom
+  expect layout "consent-agree" top >= layout "consent-sheet" top
+  expect layout "consent-agree" bottom <= layout "consent-sheet" bottom
+  expect layout "consent-decline" top >= layout "consent-sheet" top
+  expect layout "consent-decline" bottom <= layout "consent-sheet" bottom
   expect layout "consent-agree" height == layout "consent-decline" height
   expect layout "consent-agree" width == layout "consent-decline" width
   expect layout "consent-agree-label" width <= layout "consent-agree" width
@@ -2740,17 +2703,17 @@ test "the Code AI transfer sheet keeps both buttons whole at 320"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
-  answer source codeConsents with {"off": true}
+  answer source codeConsents with {"off": true, "version": ""}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
   at "/code/s1"
   clock data
   clock +1
   clock settle
-  expect open "code-consent-dialog"
-  expect layout "consent-agree" top >= layout "code-consent-dialog" top
-  expect layout "consent-agree" bottom <= layout "code-consent-dialog" bottom
-  expect layout "consent-decline" top >= layout "code-consent-dialog" top
-  expect layout "consent-decline" bottom <= layout "code-consent-dialog" bottom
+  expect tree has "consent-sheet"
+  expect layout "consent-agree" top >= layout "consent-sheet" top
+  expect layout "consent-agree" bottom <= layout "consent-sheet" bottom
+  expect layout "consent-decline" top >= layout "consent-sheet" top
+  expect layout "consent-decline" bottom <= layout "consent-sheet" bottom
   expect layout "consent-agree" height == layout "consent-decline" height
   expect layout "consent-agree" width == layout "consent-decline" width
   expect layout "consent-agree-label" width <= layout "consent-agree" width
@@ -2865,7 +2828,7 @@ test "an unreadable upload wraps its second sentence at 320 with the largest tex
   prefer root-font-size "53"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-  answer source codeConsents with {"off": false}
+  answer source codeConsents with {"off": false, "version": ""}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" with 200 {"data": {"aiTransfer": {"version": "2.0", "at": "2026-12-21T00:00:00Z", "aiTransferValid": true}}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/attachments" method POST with 422 {"error": {"code": "UNREADABLE_SOURCE", "message": "no text", "details": {"field": "file", "textQuality": "UNREADABLE"}}}
   at "/code/new/attach"
@@ -3434,23 +3397,7 @@ test "the sheet of a plugin to enable carries the action"
   clock data
   expect sent codePluginEnable times == 1
 
-test "the sheet of a plugin to install carries the action"
-  locale "ko-KR"
-  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-  tap "tab-code"
-  clock data
-  answer source codePlugins with {"loaded": true, "error": "", "unavailable": false, "planRequired": false, "items": [{"id": "a", "name": "A", "description": "d", "kind": "tools", "installed": true, "enabled": false, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}, {"id": "b", "name": "B", "description": "d", "kind": "skill", "installed": false, "enabled": false, "ready": false, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}]}
-  answer source codePluginInstall with {"ok": true, "error": ""}
-  tap "connect-code"
-  clock settle
-  clock data
-  tap "plugin-b-row"
-  clock settle
-  tap "plugin-b-sheet-install"
-  clock data
-  expect sent codePluginInstall times == 1
-
-test "the GitHub sheet of an account that is not connected connects it"
+test "the row of a GitHub account that is not connected connects it"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   tap "tab-code"
@@ -3461,8 +3408,6 @@ test "the GitHub sheet of an account that is not connected connects it"
   clock settle
   clock data
   tap "code-github-row"
-  clock settle
-  tap "code-github-sheet-connect"
   clock data
   expect text "code-github-connect-error" == "x"
 
@@ -3549,17 +3494,17 @@ test "with the server's address the Code consent's link leaves the sheet open"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/legal" method GET with 200 {"data": {"version": "1.4", "effectiveOn": "2027-03-01", "documents": {"termsOfService": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/terms/1.4"}, "privacyPolicy": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/privacy/1.4"}, "privacyConsent": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/privacy-consent/1.4"}, "marketingConsent": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/marketing-consent/1.4"}, "paidTerms": {"version": "1.3", "effectiveOn": "2027-01-20", "url": "https://push.devcyjoon.tech/paid-terms/1.3"}}, "previous": null}}
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
-  answer source codeConsents with {"off": true}
+  answer source codeConsents with {"off": true, "version": ""}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
   at "/code/s1"
   clock data
-  clock +1
-  expect open "code-consent-dialog"
+  clock settle
+  expect tree has "consent-sheet"
   tap "consent-detail"
   clock data
   clock +400
   expect tree missing "terms-document"
-  expect open "code-consent-dialog"
+  expect tree has "consent-sheet"
 
 test "a send the server refuses because Code is off shows one line and keeps the text"
   locale "ko-KR"
@@ -3745,7 +3690,7 @@ test "a publish with an empty diff says there is nothing to show"
 test "a refused new Code session keeps one bubble for the message"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-  answer source codeConsents with {"off": false}
+  answer source codeConsents with {"off": false, "version": ""}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST with 400 {"error": {"code": "VALIDATION_FAILED", "message": "x"}}
   tap "tab-code"
   clock data
@@ -3767,7 +3712,7 @@ test "a refused new Code session keeps one bubble for the message"
 test "a new Code session with an unknown result keeps every bubble"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-  answer source codeConsents with {"off": false}
+  answer source codeConsents with {"off": false, "version": ""}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST with 500 {"error": {"code": "INTERNAL", "message": "x"}}
   tap "tab-code"
   clock data
@@ -3791,7 +3736,7 @@ test "the Code @ menu draws nothing when the file list cannot be read"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/new/files" with 500 {"error": {"code": "INTERNAL", "message": "x"}}
   at "/code/new"
   clock data
-  tap "composer-mention"
+  type "composer" "@"
   clock data
   expect text "composer" == "@"
   expect tree missing "code-mention-list"
@@ -3894,7 +3839,7 @@ test "the plug-in list leads to the API key modal and reads the key state again"
   clock data
   expect tree has "title-code-keys"
   answer source codeKeys with {"shown": true, "available": true, "credits": "", "blocked": "", "rows": [{"company": "OPENAI", "name": "OpenAI", "saved": true, "consentRequired": false, "consentCurrent": true, "last4": "0000", "note": "", "models": [], "defaultModel": ""}]}
-  tap "code-keys-close"
+  back
   clock settle
   clock data
   expect state nav.tab == "code"

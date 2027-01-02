@@ -1,0 +1,39 @@
+use LoadingRows from "./loading_rows.contract"
+
+shape ConnectionSource
+  known: bool
+  failed: bool
+  busy: bool
+
+fn sourceSettled(s: ConnectionSource): bool = s.known or s.failed
+fn sourceLost(s: ConnectionSource): bool = s.failed or not s.known
+
+component ConnectionGate
+  props
+    ready: bool
+    active: bool
+    opened: action
+    label: string
+    testId: string
+    rows: number
+  slot
+  state late = false
+  state held = false
+  derive show = ready or late or held
+  task giveUp when active and not show
+    after(5000, markLate)
+  task hold when show and not held
+    after(1, markHeld)
+  action markLate
+    late = true
+  action markHeld
+    held = true
+    opened()
+  view
+    if show
+      children
+    else if rows == 0
+      column flex=1 min-height=0 display="flex" flex-direction="column" align-items="center" justify-content="center" padding="40px 24px" testId=testId
+        progress aria-label=label
+    else
+      LoadingRows(count=rows, height=44, label=label, testId=testId)

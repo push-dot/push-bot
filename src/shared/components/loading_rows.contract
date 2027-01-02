@@ -1,0 +1,11 @@
+component LoadingRows
+  props
+    count: number
+    height: number
+    label: string
+    testId: string
+  view
+    column role="progressbar" aria-label=label testId=testId display="flex" flex-direction="column"
+      for i in [1, 2, 3, 4].slice(0, count) key=i
+        row min-height=height display="flex" align-items="center"
+          column height=16 width="60%" border-radius=8 background-color="push.fill" aria-hidden=true

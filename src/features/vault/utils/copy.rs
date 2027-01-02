@@ -17,6 +17,7 @@ fn site_name(name: &str, domain: &str) -> String {
     }
 }
 
+#[cfg(test)]
 pub fn secret_use_title(name: &str, domain: &str) -> String {
     secret_use_title_in("ko", name, domain)
 }
@@ -28,6 +29,7 @@ pub fn secret_use_title_in(language: &str, name: &str, domain: &str) -> String {
     }
 }
 
+#[cfg(test)]
 pub fn delete_title(label: &str) -> String {
     delete_title_in("ko", label)
 }
@@ -38,6 +40,7 @@ pub fn delete_title_in(language: &str, label: &str) -> String {
     catalog_text(language, "vault.copy.deleteTitle", &[("label", &label)])
 }
 
+#[cfg(test)]
 pub fn disconnect_title(name: &str, domain: &str) -> String {
     disconnect_title_in("ko", name, domain)
 }

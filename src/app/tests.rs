@@ -6,7 +6,7 @@ use exact_runner::{Answer, Changed, DataError, DataSource, Runner, Store, Target
 
 use crate::app::{App, ZONE_TOPIC};
 use crate::shared::infra::constants::{ENV_FILES, ORIGIN_SETTING, TRUST_SETTING};
-use crate::shared::infra::http::{Exchange, Method, Options, API_ORIGIN};
+use crate::shared::infra::http::{Exchange, Method, Options, API_ORIGIN, SHORT_ORIGIN};
 use crate::shared::infra::origin::resolve_origin;
 use crate::shared::testing::{header, reply};
 use crate::{shapes, PushBot};
@@ -24,10 +24,16 @@ fn the_build_names_one_origin_and_the_grants_fetch_only_from_it() {
     let grants = PushBot::default().grants().to_string();
     assert_eq!(grants.lines().next(), Some(format!("net.fetch {API_ORIGIN}").as_str()));
     let net = format!("net.fetch {API_ORIGIN}");
+    let short = if SHORT_ORIGIN.is_empty() {
+        net.clone()
+    } else {
+        format!("net.fetch {SHORT_ORIGIN}")
+    };
     assert_eq!(
         grants.lines().collect::<Vec<_>>(),
         [
             net.as_str(),
+            short.as_str(),
             "net.fetch https://exp.host",
             "net.fetch https://itunes.apple.com",
             "auth.session https://accounts.google.com",
@@ -93,16 +99,15 @@ fn face_id_purpose_names_the_saved_login_it_unlocks() {
 }
 
 #[test]
-fn the_english_table_has_every_korean_key_except_the_fallback_proof() {
+fn the_english_table_has_every_korean_key() {
     let ko: serde_json::Value = serde_json::from_str(include_str!("../../strings/ko.json")).unwrap();
     let en: serde_json::Value = serde_json::from_str(include_str!("../../strings/en.json")).unwrap();
-    let fallback_proof_keys = ["tab.code"];
     let missing: Vec<&str> = ko
         .as_object()
         .unwrap()
         .keys()
         .map(String::as_str)
-        .filter(|key| !fallback_proof_keys.contains(key) && en.get(*key).is_none())
+        .filter(|key| en.get(*key).is_none())
         .collect();
     assert!(missing.is_empty(), "English is missing: {missing:?}");
 }
@@ -114,7 +119,7 @@ fn the_english_table_holds_no_korean() {
         .as_object()
         .unwrap()
         .iter()
-        .filter(|(_, text)| text.as_str().unwrap_or_default().chars().any(|c| ('가'..='힣').contains(&c)))
+        .filter(|(_, text)| text.as_str().unwrap_or_default().chars().any(is_hangul))
         .map(|(key, _)| key.as_str())
         .collect();
     assert!(korean.is_empty(), "Korean in the English table: {korean:?}");
@@ -124,7 +129,7 @@ fn the_english_table_holds_no_korean() {
 fn every_api_request_carries_the_client_version() {
     let mut app = App::new("https://api.test/api/v1", |_| "key".into(), Default::default());
     app.set_client_version("1.10.0");
-    let chat = crate::features::chat::stream_request(&app, "bots/b1/messages/stream", vec![], None, Some("t"));
+    let chat = crate::features::chat::stream_request(&app, "bots/b1/messages/stream", vec![], None, Some("t"), 0.0);
     assert_eq!(header(&chat, "X-Client-Version"), Some("1.10.0"));
     assert_eq!(header(&chat, "X-Client-App"), Some("push-bot"));
 }
@@ -133,22 +138,82 @@ fn every_api_request_carries_the_client_version() {
 fn api_requests_carry_the_app_language_after_it_is_set() {
     let mut app = App::new("https://api.test/api/v1", |_| "key".into(), Default::default());
     app.set_language("en");
-    let chat = crate::features::chat::stream_request(&app, "bots/b1/messages/stream", vec![], None, Some("t"));
+    let chat = crate::features::chat::stream_request(&app, "bots/b1/messages/stream", vec![], None, Some("t"), 0.0);
     assert_eq!(header(&chat, "Accept-Language"), Some("en"));
     let mut get = Exchange::new(Method::Get, "me", Options::default(), || "key".into());
-    let request = get.send_with_context(&app.auth.base, Some("t"), &app.version, &app.language);
+    let request = get.send_with_context(&app.auth.base, Some("t"), &app.version, &app.language, &app.time_zone);
     assert_eq!(header(&request, "Accept-Language"), Some("en"));
 }
 
 #[test]
-fn api_requests_default_to_korean_before_a_language_is_set() {
+fn api_requests_default_to_english_before_a_language_is_set() {
     let app = App::new("https://api.test/api/v1", |_| "key".into(), Default::default());
-    assert_eq!(app.language, "ko");
-    let chat = crate::features::chat::stream_request(&app, "bots/b1/messages/stream", vec![], None, Some("t"));
-    assert_eq!(header(&chat, "Accept-Language"), Some("ko"));
+    assert_eq!(app.language, "en");
+    let chat = crate::features::chat::stream_request(&app, "bots/b1/messages/stream", vec![], None, Some("t"), 0.0);
+    assert_eq!(header(&chat, "Accept-Language"), Some("en"));
     let mut get = Exchange::new(Method::Get, "me", Options::default(), || "key".into());
-    let request = get.send_with_context(&app.auth.base, Some("t"), &app.version, &app.language);
-    assert_eq!(header(&request, "Accept-Language"), Some("ko"));
+    let request = get.send_with_context(&app.auth.base, Some("t"), &app.version, &app.language, &app.time_zone);
+    assert_eq!(header(&request, "Accept-Language"), Some("en"));
+}
+
+#[test]
+fn api_requests_carry_the_time_zone_only_after_it_is_set() {
+    let mut app = App::new("https://api.test/api/v1", |_| "key".into(), Default::default());
+    let mut get = Exchange::new(Method::Get, "me", Options::default(), || "key".into());
+    let before = get.send_with_context(&app.auth.base, Some("t"), &app.version, &app.language, &app.time_zone);
+    assert_eq!(header(&before, "X-Time-Zone"), None);
+    app.set_time_zone("America/New_York");
+    let after = get.send_with_context(&app.auth.base, Some("t"), &app.version, &app.language, &app.time_zone);
+    assert_eq!(header(&after, "X-Time-Zone"), Some("America/New_York"));
+}
+
+#[test]
+fn a_chat_stream_carries_the_time_zone_only_after_it_is_set() {
+    let mut app = App::new("https://api.test/api/v1", |_| "key".into(), Default::default());
+    let before = crate::features::chat::stream_request(&app, "bots/b1/messages/stream", vec![], None, Some("t"), 0.0);
+    assert_eq!(header(&before, "X-Time-Zone"), None);
+    app.set_time_zone("America/New_York");
+    let after = crate::features::chat::stream_request(&app, "bots/b1/messages/stream", vec![], None, Some("t"), 0.0);
+    assert_eq!(header(&after, "X-Time-Zone"), Some("America/New_York"));
+}
+
+#[test]
+fn only_a_korean_tag_selects_korean() {
+    let mut app = App::new("https://api.test/api/v1", |_| "key".into(), Default::default());
+    for tag in ["ko-KR", "KO"] {
+        app.set_language(tag);
+        assert_eq!(app.language, "ko", "{tag}");
+    }
+    for tag in ["en-US", "ja-JP", "es", ""] {
+        app.set_language(tag);
+        assert_eq!(app.language, "en", "{tag}");
+    }
+}
+
+#[test]
+fn update_gate_applies_a_locale_and_leaves_the_language_when_it_is_absent() {
+    let mut bot = PushBot::default();
+    let mut store = crate::shared::testing::store(&[]);
+    bot.answer_for(
+        Target::Resource(0),
+        &mut store,
+        "updateGate",
+        &[Value::str("2.0.0"), Value::str("1.0.0"), Value::str("ko-KR")],
+    )
+    .unwrap();
+    assert_eq!(bot.0.app.language, "ko");
+    bot.answer_for(
+        Target::Resource(0),
+        &mut store,
+        "updateGate",
+        &[Value::str("2.0.0"), Value::str("1.0.0"), Value::str("ja-JP")],
+    )
+    .unwrap();
+    assert_eq!(bot.0.app.language, "en");
+    bot.0.app.set_language("ko");
+    bot.answer_for(Target::Resource(0), &mut store, "updateGate", &[Value::str("2.0.0"), Value::str("1.0.0")])
+        .unwrap();
+    assert_eq!(bot.0.app.language, "ko");
 }
 
 #[test]
@@ -301,7 +366,10 @@ const KOREAN_EXEMPTIONS: &[(&str, &str)] = &[
     ("src/features/terms/utils/table.rs", "legal document parsing"),
     ("src/features/vault/utils/copy.rs:을/를", "Korean object particle"),
     ("src/features/vault/utils/refusal.rs", "sensitive-info keyword parsing"),
+    ("src/shared/utils/sensitive/american.rs", "it reads what people write"),
+    ("src/shared/utils/sensitive/american/shapes.rs", "it reads what people write"),
     ("src/shared/components/text.contract:isHangul", "Hangul range check"),
+    ("src/shared/components/text.contract:continues", "Hangul range check"),
     ("src/shared/infra/mock/account.rs", "mock data"),
     ("src/shared/infra/mock/bots.rs", "mock data"),
     ("src/shared/infra/mock/cards.rs", "mock data"),
@@ -320,6 +388,17 @@ const KOREAN_EXEMPTIONS: &[(&str, &str)] = &[
     ("src/shared/utils/text.rs", "text parsing"),
 ];
 
+fn is_hangul(c: char) -> bool {
+    ('가'..='힣').contains(&c) || ('\u{1100}'..='\u{11FF}').contains(&c) || ('\u{3130}'..='\u{318F}').contains(&c)
+}
+
+fn kept_source(name: &str) -> bool {
+    if name == "tests.rs" || name.ends_with("_tests.rs") || name.ends_with("_test.rs") || name.ends_with(".test.contract") {
+        return false;
+    }
+    name.ends_with(".rs") || name.ends_with(".contract") || name.ends_with(".swift")
+}
+
 fn source_files(dir: &Path, out: &mut Vec<PathBuf>) {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return;
@@ -332,10 +411,27 @@ fn source_files(dir: &Path, out: &mut Vec<PathBuf>) {
             if name != "tests" && name != "fixtures" {
                 source_files(&path, out);
             }
-        } else if (name.ends_with(".rs") || name.ends_with(".contract")) && !name.contains("test") {
+        } else if kept_source(&name) {
             out.push(path);
         }
     }
+}
+
+fn rust_before_tests(text: &str) -> &str {
+    let marker = "#[cfg(test)]\nmod ";
+    let mut rest = text;
+    let mut base = 0;
+    while let Some(at) = rest.find(marker) {
+        let after = &rest[at + marker.len()..];
+        let name_len = after.bytes().take_while(|byte| byte.is_ascii_alphanumeric() || *byte == b'_').count();
+        if name_len > 0 && after[name_len..].starts_with(" {") {
+            return &text[..base + at];
+        }
+        let next = at + marker.len();
+        base += next;
+        rest = &rest[next..];
+    }
+    text
 }
 
 fn string_literals(line: &str) -> Vec<String> {
@@ -361,7 +457,7 @@ fn string_literals(line: &str) -> Vec<String> {
         }
         if end <= bytes.len() {
             let literal = &line[start..end.min(line.len())];
-            if literal.chars().any(|c| ('가'..='힣').contains(&c)) {
+            if literal.chars().any(is_hangul) {
                 found.push(literal.to_string());
             }
         }
@@ -380,15 +476,25 @@ fn korean_is_exempt(path: &str, line: &str) -> bool {
 #[test]
 fn korean_strings_live_in_the_catalog_or_an_exempt_parser() {
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let root = manifest.parent().unwrap();
     let mut files = Vec::new();
     source_files(manifest, &mut files);
+    for name in ["app.contract", "app.json"] {
+        let path = root.join(name);
+        if path.is_file() {
+            files.push(path);
+        }
+    }
+    source_files(&root.join("modules"), &mut files);
     let mut violations = Vec::new();
     for path in files {
-        let relative = path.strip_prefix(manifest).unwrap();
-        let name = format!("src/{}", relative.display());
+        let name = path
+            .strip_prefix(manifest)
+            .map(|relative| format!("src/{}", relative.display()))
+            .unwrap_or_else(|_| path.strip_prefix(root).unwrap_or(&path).display().to_string());
         let text = std::fs::read_to_string(&path).unwrap();
         let text = if path.extension().is_some_and(|ext| ext == "rs") {
-            text.split("#[cfg(test)]").next().unwrap_or(&text)
+            rust_before_tests(&text)
         } else {
             &text
         };
@@ -407,7 +513,10 @@ fn korean_strings_live_in_the_catalog_or_an_exempt_parser() {
 fn every_file_the_scan_reader_answers_with_lies_below_a_granted_read_path() {
     let grants = PushBot::default().grants().to_string();
     let readable: Vec<&str> = grants.lines().filter_map(|line| line.strip_prefix("fs.read ")).collect();
-    let swift = include_str!("../../modules/apple/ScanReader.swift");
+    let swift = concat!(
+        include_str!("../../modules/apple/ScanReader.swift"),
+        include_str!("../../modules/apple/ScanReaderCore.swift")
+    );
     let answered: Vec<&str> = swift
         .split("Path = \"")
         .chain(swift.split("path = \""))

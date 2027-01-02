@@ -6,7 +6,9 @@ use serde_json::json;
 use crate::features::auth::constants::{REFRESH_FAILED, REFRESH_MAX_BYTES, REFRESH_PATH};
 use crate::shared::api::errors::{failure_from, malformed_failure, network_failure, ApiFailure, ErrorKind};
 use crate::shared::api::session::{is_access_expiring, parse_grant, session_from_grant, SessionGrant};
-use crate::shared::infra::constants::{ACCEPT_HEADER, ACCEPT_LANGUAGE_HEADER, CLIENT_VERSION_HEADER, CONTENT_TYPE_HEADER, JSON_TYPE, NETWORK_ERROR_MESSAGE};
+use crate::shared::infra::constants::{
+    ACCEPT_HEADER, ACCEPT_LANGUAGE_HEADER, CLIENT_VERSION_HEADER, CONTENT_TYPE_HEADER, JSON_TYPE, NETWORK_ERROR_MESSAGE, TIME_ZONE_HEADER,
+};
 use crate::shared::infra::http::{json_of, url_of};
 use crate::shared::infra::secret::Sessions;
 use crate::shared::utils::version::DEFAULT_APP_VERSION;
@@ -52,6 +54,7 @@ pub struct Refresher {
     next: u64,
     client_version: Option<String>,
     language: Option<String>,
+    time_zone: Option<String>,
 }
 
 impl Refresher {
@@ -63,24 +66,36 @@ impl Refresher {
         self.language = Some(language.into());
     }
 
+    pub fn set_time_zone(&mut self, name: &str) {
+        self.time_zone = Some(name.into());
+    }
+
     fn client_version(&self) -> &str {
         self.client_version.as_deref().unwrap_or(DEFAULT_APP_VERSION)
     }
 
     fn language(&self) -> &str {
-        self.language.as_deref().unwrap_or("ko")
+        self.language.as_deref().unwrap_or("en")
+    }
+
+    fn time_zone(&self) -> &str {
+        self.time_zone.as_deref().unwrap_or("")
     }
 }
 
-pub fn exchange_request(base: &str, refresh_token: &str, version: &str, language: &str) -> Request {
+pub fn exchange_request(base: &str, refresh_token: &str, version: &str, language: &str, time_zone: &str) -> Request {
+    let mut headers = vec![
+        (ACCEPT_HEADER.into(), JSON_TYPE.into()),
+        (CONTENT_TYPE_HEADER.into(), JSON_TYPE.into()),
+        (CLIENT_VERSION_HEADER.into(), version.into()),
+        (ACCEPT_LANGUAGE_HEADER.into(), language.into()),
+    ];
+    if !time_zone.is_empty() {
+        headers.push((TIME_ZONE_HEADER.into(), time_zone.into()));
+    }
     let request = Request {
         method: "POST".into(),
-        headers: vec![
-            (ACCEPT_HEADER.into(), JSON_TYPE.into()),
-            (CONTENT_TYPE_HEADER.into(), JSON_TYPE.into()),
-            (CLIENT_VERSION_HEADER.into(), version.into()),
-            (ACCEPT_LANGUAGE_HEADER.into(), language.into()),
-        ],
+        headers,
         body: json!({ "refreshToken": refresh_token }).to_string().into_bytes(),
         ..Request::get(&url_of(base, REFRESH_PATH, &[]))
     };
@@ -146,7 +161,10 @@ impl Refresher {
             access_token: current.access_token,
             waiters: vec![waiter],
         });
-        Ask::Start(id, exchange_request(base, &current.refresh_token, self.client_version(), self.language()))
+        Ask::Start(
+            id,
+            exchange_request(base, &current.refresh_token, self.client_version(), self.language(), self.time_zone()),
+        )
     }
 
     pub fn fresh(&mut self, store: &Store, sessions: &Sessions, base: &str, now: f64, renew: bool, waiter: Waiter) -> Ask {

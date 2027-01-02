@@ -9,6 +9,7 @@ use crate::features::code::api::{
 };
 use crate::shared::infra::constants::{
     ACCEPT_HEADER, ACCEPT_LANGUAGE_HEADER, AUTHORIZATION_HEADER, CLIENT_APP, CLIENT_APP_HEADER, CLIENT_VERSION_HEADER, CONTENT_TYPE_HEADER, JSON_TYPE,
+    TIME_ZONE_HEADER,
 };
 use crate::shared::infra::http::{url_of, Method, Options};
 
@@ -26,8 +27,12 @@ pub fn post_create(body: Json, key: &str) -> Next {
     ))
 }
 
-pub fn get_one(id: &str) -> Next {
-    Next::Need(Need::Api(Method::Get, session_path(id), Options::default()))
+pub fn open_need(id: &str) -> Next {
+    Next::Need(Need::All(vec![
+        (Method::Get, session_path(id), Options::default()),
+        (Method::Get, publish_path(id), Options::default()),
+        (Method::Get, actions_path(id), Options::default()),
+    ]))
 }
 
 pub fn post_cancel(id: &str) -> Next {
@@ -97,23 +102,44 @@ pub fn action_discard_need(id: &str, action_id: &str) -> Next {
     ))
 }
 
-pub fn message_stream(app: &App, id: &str, body: &Json, token: Option<&str>) -> Request {
-    stream_request(app, &message_stream_path(id), vec![], Some(body), token, None)
+pub fn message_stream(app: &App, id: &str, body: &Json, token: Option<&str>, now: f64) -> Request {
+    stream_request(app, &message_stream_path(id), vec![], Some(body), token, None, now)
 }
 
-pub fn active_stream(app: &App, id: &str, seq: f64, token: Option<&str>) -> Request {
+pub fn active_stream(app: &App, id: &str, seq: f64, token: Option<&str>, now: f64) -> Request {
     let after = seq_text(seq);
-    stream_request(app, &active_stream_path(id), vec![("after".into(), after.clone())], None, token, Some(&after))
+    stream_request(
+        app,
+        &active_stream_path(id),
+        vec![("after".into(), after.clone())],
+        None,
+        token,
+        Some(&after),
+        now,
+    )
 }
 
-fn stream_request(app: &App, path: &str, query: Vec<(String, String)>, body: Option<&Json>, token: Option<&str>, last_event: Option<&str>) -> Request {
-    let mut request = Request::get(&url_of(&app.auth.base, path, &query));
+fn stream_request(
+    app: &App,
+    path: &str,
+    query: Vec<(String, String)>,
+    body: Option<&Json>,
+    token: Option<&str>,
+    last_event: Option<&str>,
+    now: f64,
+) -> Request {
+    let method = if body.is_some() { Method::Post } else { Method::Get };
+    let base = app.route.base(app.route.way(method, path, true, now), &app.auth.base);
+    let mut request = Request::get(&url_of(&base, path, &query));
     let mut headers = vec![
         (ACCEPT_HEADER.to_string(), EVENT_STREAM.to_string()),
         (CLIENT_APP_HEADER.to_string(), CLIENT_APP.to_string()),
         (CLIENT_VERSION_HEADER.to_string(), app.version.clone()),
         (ACCEPT_LANGUAGE_HEADER.to_string(), app.language.clone()),
     ];
+    if !app.time_zone.is_empty() {
+        headers.push((TIME_ZONE_HEADER.to_string(), app.time_zone.clone()));
+    }
     if let Some(body) = body {
         request.method = "POST".into();
         request.body = body.to_string().into_bytes();
@@ -139,9 +165,19 @@ mod tests {
         let mut app = App::new("https://api.test/api/v1", |_| "key".into(), Default::default());
         app.set_client_version("1.10.0");
         app.set_language("en");
-        let request = message_stream(&app, "s1", &Json::Object(Default::default()), Some("t"));
+        let request = message_stream(&app, "s1", &Json::Object(Default::default()), Some("t"), 0.0);
         assert_eq!(header(&request, "X-Client-Version"), Some("1.10.0"));
         assert_eq!(header(&request, "X-Client-App"), Some("push-bot"));
         assert_eq!(header(&request, "Accept-Language"), Some("en"));
+    }
+
+    #[test]
+    fn a_code_stream_carries_the_time_zone_only_after_it_is_set() {
+        let mut app = App::new("https://api.test/api/v1", |_| "key".into(), Default::default());
+        let before = message_stream(&app, "s1", &Json::Object(Default::default()), Some("t"), 0.0);
+        assert_eq!(header(&before, "X-Time-Zone"), None);
+        app.set_time_zone("America/New_York");
+        let after = message_stream(&app, "s1", &Json::Object(Default::default()), Some("t"), 0.0);
+        assert_eq!(header(&after, "X-Time-Zone"), Some("America/New_York"));
     }
 }

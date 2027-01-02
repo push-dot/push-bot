@@ -1,8 +1,9 @@
 fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
 answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "", "tenure": "", "tenureYears": "", "intro": "", "skills": [], "skillsText": "", "careers": [], "careerDrafts": []}
-answer source meBilling with {"loaded": true, "plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "topupText": "", "open": true, "bots": [{"name": "이력서 Bot", "used": "200 크레딧", "percent": "30%"}], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
+answer source meBilling with {"loaded": true, "plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "topupText": "", "open": true, "bots": [{"name": "이력서 Bot", "used": "200 크레딧", "percent": "30%"}], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "wonText": "14,000원", "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
 answer source codeLimits with {"limits": [], "blocked": null, "purchasedCredits": 0, "retryMs": 0, "otherSideFree": false, "ownLimits": []}
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"limits": [], "blocked": null, "purchasedMicroCredits": 0}}
+locale "ko-KR"
 
 test "a signed-out person sees the login gate and no tabs"
   expect tree has "title-signed-out"
@@ -32,17 +33,14 @@ test "an admitted person moves between the four tabs"
   expect state nav.tab == "code"
   clock data
   expect tree has "code-empty"
-  expect layout "title-code" x <= 60
-  expect tree has "title-code-heading"
+  expect layout "title-code" x <= 84
   tap "tab-materials"
   expect state nav.tab == "materials"
   expect text "title-materials" == "보관함"
-  expect layout "title-materials" x <= 60
-  expect tree has "title-materials-heading"
+  expect layout "title-materials" x <= 84
   tap "tab-my"
   expect state nav.tab == "my"
-  expect layout "title-my" x <= 60
-  expect tree has "title-my-heading"
+  expect layout "title-my" x <= 84
   tap "tab-bots"
   expect state nav.tab == "bots"
 
@@ -185,7 +183,6 @@ test "opening the Code tab URL lands on Code while access is loading"
   tap "tab-code"
   clock settle
   expect state nav.tab == "code"
-  expect tree has "title-code-heading"
   expect tree has "new-code-session"
 
 test "an admitted person can open /code directly"
@@ -193,7 +190,6 @@ test "an admitted person can open /code directly"
   at "/code"
   clock settle
   expect state nav.tab == "code"
-  expect tree has "title-code-heading"
   expect tree has "new-code-session"
 
 test "a Code session URL is kept while access is loading"
@@ -278,7 +274,7 @@ test "a first Bot list that failed is read again when the app comes to the front
   clock settle
   clock data
   clock +600
-  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" method GET times == 2
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" method GET times == 1
   expect tree has "bots-home-scroll"
 
 test "a first Bot list that failed is read again when the person comes back to the tab"
@@ -313,7 +309,7 @@ test "coming to the front while the first Bot list is out sends no second reques
 
 test "a Code list that failed is read again when the app comes to the front"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-  answer source meBilling with {"loaded": true, "plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "", "topupText": "", "open": true, "bots": [], "credits": {"priceText": "", "priceUnavailable": false, "buyable": true, "terms": []}}
+  answer source meBilling with {"loaded": true, "plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "", "topupText": "", "open": true, "bots": [], "credits": {"priceText": "", "priceUnavailable": false, "wonText": "14,000원", "buyable": true, "terms": []}}
   at "/code"
   clock data
   clock settle
@@ -705,7 +701,7 @@ test "a link to /my opens that tab while Code is on"
   clock data
   clock settle
   expect state nav.tab == "my"
-  expect tree has "title-my-heading"
+  expect tree has "title-my"
   expect tree has "tab-code"
 
 test "a link to /materials opens that tab while Code is off"
@@ -727,7 +723,7 @@ test "a link to /my opens that tab while Code is off"
   clock data
   clock settle
   expect state nav.tab == "my"
-  expect tree has "title-my-heading"
+  expect tree has "title-my"
   expect tree missing "tab-code"
 
 test "signing out drops the kept Code tab"

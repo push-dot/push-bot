@@ -9,6 +9,7 @@ theme
   push.card = light-dark(#FFFFFF, #1C1E22)
   push.fill = light-dark(#F2F3F5, #24272C)
   push.fill2 = light-dark(#E9EBEE, #2E3238)
+  push.composer = light-dark(#FFFFFF, #1C1E22)
   push.line = light-dark(#EBEDF0, #2A2D33)
   push.t1 = light-dark(#16191D, #F3F4F6)
   push.t2 = light-dark(#4B525C, #C2C7CE)
@@ -112,3 +113,4 @@ theme
 
 icons
   icon.menu = icon(sf "equal", svg "icons/menu.svg")
+  icon.my = icon(svg "icons/my.svg")

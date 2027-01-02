@@ -9,10 +9,10 @@ use crate::features::chat::constants::*;
 use crate::features::chat::ServerError;
 use crate::shared::infra::constants::{
     ACCEPT_HEADER, ACCEPT_LANGUAGE_HEADER, AUTHORIZATION_HEADER, CLIENT_APP, CLIENT_APP_HEADER, CLIENT_VERSION_HEADER, CONTENT_TYPE_HEADER,
-    IDEMPOTENCY_KEY_HEADER, JSON_TYPE,
+    IDEMPOTENCY_KEY_HEADER, JSON_TYPE, TIME_ZONE_HEADER,
 };
 use crate::shared::infra::http::{url_of, Method, Options};
-use crate::shared::utils::constants::AI_TRANSFER_VERSION;
+
 use crate::shared::utils::text::encode_uri_component;
 
 pub fn bot_path(bot: &str, rest: &str) -> String {
@@ -39,8 +39,10 @@ pub fn code_sessions_need() -> Need {
     Need::Api(Method::Get, "code/sessions".into(), Options::default())
 }
 
-pub fn stream_request(app: &App, path: &str, query: Vec<(String, String)>, send: Option<(&Json, &str)>, token: Option<&str>) -> Request {
-    let mut request = Request::get(&url_of(&app.auth.base, path, &query));
+pub fn stream_request(app: &App, path: &str, query: Vec<(String, String)>, send: Option<(&Json, &str)>, token: Option<&str>, now: f64) -> Request {
+    let method = if send.is_some() { Method::Post } else { Method::Get };
+    let base = app.route.base(app.route.way(method, path, true, now), &app.auth.base);
+    let mut request = Request::get(&url_of(&base, path, &query));
     let mut headers = vec![
         (ACCEPT_HEADER.to_string(), EVENT_STREAM.to_string()),
         (CLIENT_APP_HEADER.to_string(), CLIENT_APP.to_string()),
@@ -48,6 +50,9 @@ pub fn stream_request(app: &App, path: &str, query: Vec<(String, String)>, send:
         (ACCEPT_LANGUAGE_HEADER.to_string(), app.language.clone()),
         (A2UI_VERSION_HEADER.to_string(), A2UI_VERSION.to_string()),
     ];
+    if !app.time_zone.is_empty() {
+        headers.push((TIME_ZONE_HEADER.to_string(), app.time_zone.clone()));
+    }
     if let Some((body, key)) = send {
         request.method = "POST".into();
         request.body = body.to_string().into_bytes();
@@ -109,12 +114,20 @@ pub fn delete_transcript(bot: &str) -> Next {
     need(Method::Delete, bot_path(bot, "transcript"), None)
 }
 
-pub fn put_consents(ai_transfer: bool) -> Next {
+pub fn read_consents() -> Next {
+    need(Method::Get, "me/consents".into(), None)
+}
+
+pub fn put_consents(ai_transfer: bool, version: &str) -> Next {
     let mut body = json!({ "aiTransfer": ai_transfer });
     if ai_transfer {
-        body["aiTransferVersion"] = json!(AI_TRANSFER_VERSION);
+        body["aiTransferVersion"] = json!(version);
     }
     need(Method::Put, "me/consents".into(), Some(body))
+}
+
+pub fn put_transfer_declined(version: &str) -> Next {
+    need(Method::Put, "me/consents".into(), Some(json!({ "aiTransferDeclinedVersion": version })))
 }
 
 pub fn allow_read_files() -> Next {

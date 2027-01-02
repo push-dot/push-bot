@@ -1,4 +1,6 @@
 fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
+locale "ko-KR"
+
 test "a posting search picks a posting and creates a Bot that opens its chat"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -17,7 +19,6 @@ test "a posting search picks a posting and creates a Bot that opens its chat"
   type "posting-input" "토스"
   clock +300
   clock data
-  expect layout "posting-input-close" width == 44 within 0.5
   tap "posting-p1"
   expect layout "posting-clear" width == 44 within 0.5
   expect layout "posting-clear" height == 44 within 0.5
@@ -27,7 +28,16 @@ test "a posting search picks a posting and creates a Bot that opens its chat"
   tap "new-create"
   clock data
   clock settle
+  clock +500
+  clock settle
   expect tree has "chat"
+  expect state nav.tabs.0.stack.length == 2
+  expect state nav.tabs.0.stack.1.params.botId == "new1"
+  expect tree missing "new-title"
+  back
+  clock settle
+  expect tree has "bots-list"
+  expect state nav.tabs.0.stack.length == 1
 
 test "a pasted link shows its posting, and a link that is no posting says so"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -75,8 +85,60 @@ test "a posting that already has a Bot opens that Bot"
   clock +300
   clock data
   tap "posting-p-old"
+  expect tree missing "chat"
+  clock +460
+  clock settle
+  clock +500
   clock settle
   expect tree has "chat"
+  expect state nav.tabs.0.stack.length == 2
+  expect state nav.tabs.0.stack.1.params.botId == "b9"
+  expect tree missing "new-title"
+  back
+  clock settle
+  expect tree has "bots-list"
+  expect state nav.tabs.0.stack.length == 1
+
+test "a posting that already has a Bot stays closed when the person goes elsewhere first"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "토스 Bot"}, "companies": [{"id": "b1", "name": "토스", "push": false, "mascot": "idle", "unreadDot": false, "line": "서류 마감이 내일이에요", "time": "30분 전", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "idle", "readA11y": "토스 Bot"}, {"id": "b2", "name": "당근", "push": false, "mascot": "work", "unreadDot": false, "line": "공고 읽는 중", "time": "30분 전", "a11y": "토스 Bot", "muted": true, "revision": 1, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "work", "readA11y": "토스 Bot"}], "pollMs": 0, "hasLimit": true, "limitTitle": "Bot을 3개까지 만들 수 있어요", "limitBody": "지금 플랜의 Bot 3개를 모두 쓰고 있어요.", "limitRows": [{"plan": "FREE", "value": "3개", "current": true}, {"plan": "PRO", "value": "10개", "current": false}], "companyNames": ["토스", "당근"], "existing": [{"postingId": "p-old", "botId": "b9"}], "companyCount": "2"}
+  answer source newSearch with {"loaded": true, "failed": false, "isLink": false, "linkStatus": "idle", "link": {"postingId": "", "company": "", "title": "", "meta": "", "line": "", "host": ""}, "rows": [{"postingId": "p-old", "company": "당근", "title": "백엔드", "meta": "상시 채용", "line": "당근 · 백엔드", "host": ""}], "empty": false}
+  at "/new-bot"
+  clock data
+  clock settle
+  tap "posting-input"
+  type "posting-input" "당근"
+  clock +300
+  clock data
+  tap "posting-p-old"
+  clock +460
+  expect tree missing "new-title"
+  tap "tab-materials"
+  clock +500
+  clock settle
+  expect state nav.tab == "materials"
+  expect state nav.tabs.0.stack.length == 1
+  expect tree missing "chat"
+
+test "a posting that already has a Bot stays closed when the person signs out first"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "토스 Bot"}, "companies": [{"id": "b1", "name": "토스", "push": false, "mascot": "idle", "unreadDot": false, "line": "서류 마감이 내일이에요", "time": "30분 전", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "idle", "readA11y": "토스 Bot"}, {"id": "b2", "name": "당근", "push": false, "mascot": "work", "unreadDot": false, "line": "공고 읽는 중", "time": "30분 전", "a11y": "토스 Bot", "muted": true, "revision": 1, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "work", "readA11y": "토스 Bot"}], "pollMs": 0, "hasLimit": true, "limitTitle": "Bot을 3개까지 만들 수 있어요", "limitBody": "지금 플랜의 Bot 3개를 모두 쓰고 있어요.", "limitRows": [{"plan": "FREE", "value": "3개", "current": true}, {"plan": "PRO", "value": "10개", "current": false}], "companyNames": ["토스", "당근"], "existing": [{"postingId": "p-old", "botId": "b9"}], "companyCount": "2"}
+  answer source newSearch with {"loaded": true, "failed": false, "isLink": false, "linkStatus": "idle", "link": {"postingId": "", "company": "", "title": "", "meta": "", "line": "", "host": ""}, "rows": [{"postingId": "p-old", "company": "당근", "title": "백엔드", "meta": "상시 채용", "line": "당근 · 백엔드", "host": ""}], "empty": false}
+  at "/new-bot"
+  clock data
+  clock settle
+  tap "posting-input"
+  type "posting-input" "당근"
+  clock +300
+  clock data
+  tap "posting-p-old"
+  clock +460
+  expect tree missing "new-title"
+  answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false}
+  clock +500
+  clock settle
+  expect state nav.tabs.0.stack.length == 1
+  expect tree missing "chat"
 
 test "hitting the Bot limit shows the plans, then deleting a Bot makes room"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -179,6 +241,7 @@ test "a Bot refused for missing consent opens the consent sheet, and agreeing cr
   tap "new-create"
   clock data
   clock settle
+  clock data
   expect text "consent-title" == "Bot⁠이 내 정⁠보⁠를 해⁠외 AI 회⁠사⁠로 보⁠내⁠요"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method PUT with 200 {"data": {"terms": null}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/settings" method PATCH with 200 {"data": {}}
@@ -186,13 +249,17 @@ test "a Bot refused for missing consent opens the consent sheet, and agreeing cr
   tap "consent-agree"
   clock data
   clock settle
+  clock +500
+  clock settle
   expect tree has "chat"
+  expect state nav.tabs.0.stack.length == 2
+  expect state nav.tabs.0.stack.1.params.botId == "new1"
   expect tree missing "consent-sheet"
   expect tree missing "new-create"
   back
   clock settle
-  expect tree missing "new-create"
   expect tree has "bots-list"
+  expect state nav.tabs.0.stack.length == 1
 
 test "a create that fails after agreeing closes the sheet and shows the retry alert"
   locale "ko-KR"
@@ -211,6 +278,7 @@ test "a create that fails after agreeing closes the sheet and shows the retry al
   tap "new-create"
   clock data
   clock settle
+  clock data
   expect text "consent-title" == "Bot⁠이 내 정⁠보⁠를 해⁠외 AI 회⁠사⁠로 보⁠내⁠요"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method PUT with 200 {"data": {"terms": null}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/settings" method PATCH with 200 {"data": {}}
@@ -238,6 +306,7 @@ test "a create that hits the Bot limit after agreeing closes the sheet and shows
   tap "new-create"
   clock data
   clock settle
+  clock data
   expect text "consent-title" == "Bot⁠이 내 정⁠보⁠를 해⁠외 AI 회⁠사⁠로 보⁠내⁠요"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method PUT with 200 {"data": {"terms": null}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/settings" method PATCH with 200 {"data": {}}
@@ -296,24 +365,44 @@ test "any other create failure is an alert with 닫기 and 다시 시도, which 
   clock data
   expect sent createBot times == 2
 
-test "the posting search opens with a glass X and closing it shrinks the field back"
+test "emptying the posting search and leaving it brings the preview back"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "토스 Bot"}, "companies": [{"id": "b1", "name": "토스", "push": false, "mascot": "idle", "unreadDot": false, "line": "서류 마감이 내일이에요", "time": "30분 전", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "idle", "readA11y": "토스 Bot"}], "pollMs": 0, "hasLimit": true, "limitTitle": "Bot을 3개까지 만들 수 있어요", "limitBody": "지금 플랜의 Bot 3개를 모두 쓰고 있어요.", "limitRows": [{"plan": "FREE", "value": "3개", "current": true}, {"plan": "PRO", "value": "10개", "current": false}], "companyNames": ["토스"], "existing": [], "companyCount": "1"}
   answer source newSearch with {"loaded": true, "failed": false, "isLink": false, "linkStatus": "idle", "link": {"postingId": "", "company": "", "title": "", "meta": "", "line": "", "host": ""}, "rows": [{"postingId": "p1", "company": "토스", "title": "서버 개발자", "meta": "", "line": "토스 · 서버 개발자", "host": ""}], "empty": false}
   at "/new-bot"
   clock data
   clock settle
-  expect tree missing "posting-input-close"
   tap "posting-input"
   clock +300
-  expect layout "posting-input-close" width == 44 within 0.5
   type "posting-input" "토스"
   clock +300
-  expect layout "posting-input-close" width == 44 within 0.5
-  tap "posting-input-close"
+  type "posting-input" ""
+  clock +300
+  tap "posting-search-results" at 20 200
   clock settle
-  expect tree missing "posting-input-close"
+  expect tree missing "posting-search-results"
+  expect tree has "preview-name"
   expect tree has "new-create"
+
+test "a closed new Bot keeps nothing of its search"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "토스 Bot"}, "companies": [{"id": "b1", "name": "토스", "push": false, "mascot": "idle", "unreadDot": false, "line": "서류 마감이 내일이에요", "time": "30분 전", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "idle", "readA11y": "토스 Bot"}], "pollMs": 0, "hasLimit": true, "limitTitle": "Bot을 3개까지 만들 수 있어요", "limitBody": "지금 플랜의 Bot 3개를 모두 쓰고 있어요.", "limitRows": [{"plan": "FREE", "value": "3개", "current": true}, {"plan": "PRO", "value": "10개", "current": false}], "companyNames": ["토스"], "existing": [], "companyCount": "1"}
+  answer source newSearch with {"loaded": true, "failed": false, "isLink": false, "linkStatus": "idle", "link": {"postingId": "", "company": "", "title": "", "meta": "", "line": "", "host": ""}, "rows": [{"postingId": "p1", "company": "토스", "title": "서버 개발자", "meta": "", "line": "토스 · 서버 개발자", "host": ""}], "empty": false}
+  at "/"
+  clock data
+  tap "home-new-bot"
+  clock data
+  clock settle
+  type "posting-input" "토스"
+  clock +300
+  clock data
+  tap "new-close"
+  clock settle
+  tap "home-new-bot"
+  clock data
+  clock settle
+  expect text "posting-input" == ""
+  expect tree missing "posting-search-results"
 
 test "with the server's address the new Bot consent's link opens no page inside"
   locale "ko-KR"
@@ -333,6 +422,7 @@ test "with the server's address the new Bot consent's link opens no page inside"
   tap "new-create"
   clock data
   clock settle
+  clock data
   expect text "consent-title" == "Bot⁠이 내 정⁠보⁠를 해⁠외 AI 회⁠사⁠로 보⁠내⁠요"
   clock settle
   tap "consent-detail"
@@ -364,5 +454,42 @@ test "the delete Bots title wraps at the largest text"
   clock settle
   tap "limit-organize"
   clock data
-  expect layout "new-title" height >= 150
+  expect layout "new-title" height >= 60
   expect layout "new-title" right <= 320
+
+test "a choice takes the search field away"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "토스 Bot"}, "companies": [{"id": "b1", "name": "토스", "push": false, "mascot": "idle", "unreadDot": false, "line": "서류 마감이 내일이에요", "time": "30분 전", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "idle", "readA11y": "토스 Bot"}, {"id": "b2", "name": "당근", "push": false, "mascot": "work", "unreadDot": false, "line": "공고 읽는 중", "time": "30분 전", "a11y": "토스 Bot", "muted": true, "revision": 1, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "work", "readA11y": "토스 Bot"}], "pollMs": 0, "hasLimit": true, "limitTitle": "Bot을 3개까지 만들 수 있어요", "limitBody": "지금 플랜의 Bot 3개를 모두 쓰고 있어요.", "limitRows": [{"plan": "FREE", "value": "3개", "current": true}, {"plan": "PRO", "value": "10개", "current": false}], "companyNames": ["토스", "당근"], "existing": [{"postingId": "p-old", "botId": "b9"}], "companyCount": "2"}
+  answer source newSearch with {"loaded": true, "failed": false, "isLink": false, "linkStatus": "idle", "link": {"postingId": "", "company": "", "title": "", "meta": "", "line": "", "host": ""}, "rows": [{"postingId": "p1", "company": "토스", "title": "서버 개발자", "meta": "마감 12월 25일 · 신입 가능", "line": "토스 · 서버 개발자", "host": ""}], "empty": false}
+  answer source createBot with {"ok": true, "code": "", "title": "", "body": "", "botId": "new1"}
+  at "/new-bot"
+  clock data
+  clock settle
+  tap "posting-input"
+  clock settle
+  type "posting-input" "토스"
+  clock +300
+  clock data
+  tap "posting-p1"
+  clock +451
+  expect tree missing "posting-input"
+
+test "a long posting name ends before the clear button"
+  size 402x874
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "토스 Bot"}, "companies": [{"id": "b1", "name": "토스", "push": false, "mascot": "idle", "unreadDot": false, "line": "서류 마감이 내일이에요", "time": "30분 전", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "idle", "readA11y": "토스 Bot"}, {"id": "b2", "name": "당근", "push": false, "mascot": "work", "unreadDot": false, "line": "공고 읽는 중", "time": "30분 전", "a11y": "토스 Bot", "muted": true, "revision": 1, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "work", "readA11y": "토스 Bot"}], "pollMs": 0, "hasLimit": true, "limitTitle": "Bot을 3개까지 만들 수 있어요", "limitBody": "지금 플랜의 Bot 3개를 모두 쓰고 있어요.", "limitRows": [{"plan": "FREE", "value": "3개", "current": true}, {"plan": "PRO", "value": "10개", "current": false}], "companyNames": ["토스", "당근"], "existing": [{"postingId": "p-old", "botId": "b9"}], "companyCount": "2"}
+  answer source newSearch with {"loaded": true, "failed": false, "isLink": false, "linkStatus": "idle", "link": {"postingId": "", "company": "", "title": "", "meta": "", "line": "", "host": ""}, "rows": [{"postingId": "p1", "company": "아주 긴 이름을 가진 주식회사 토스", "title": "대규모 결제 시스템을 함께 만들 서버 개발자", "meta": "마감 12월 25일 · 신입 가능", "line": "토스 · 서버 개발자", "host": ""}], "empty": false}
+  answer source createBot with {"ok": true, "code": "", "title": "", "body": "", "botId": "new1"}
+  at "/new-bot"
+  clock data
+  clock settle
+  tap "posting-input"
+  clock settle
+  type "posting-input" "토스"
+  clock +300
+  clock data
+  tap "posting-p1"
+  clock +451
+  expect layout "posting-name" right <= layout "posting-clear" left

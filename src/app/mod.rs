@@ -5,6 +5,7 @@ pub mod drafts;
 pub mod flow;
 pub mod intents;
 pub mod keeping;
+pub mod kept_views;
 #[cfg(test)]
 pub mod kit;
 pub mod library;
@@ -19,11 +20,15 @@ pub mod outgoing;
 mod outgoing_tests;
 #[cfg(test)]
 pub mod parity;
+pub mod replies;
+#[cfg(test)]
+mod route_tests;
 pub mod runtime;
 pub mod sent;
 pub mod seq;
 #[cfg(test)]
 mod server_paths;
+pub mod shape;
 pub mod steps;
 #[cfg(test)]
 mod stream_tests;
@@ -47,6 +52,7 @@ use crate::features::chat::Chat;
 use crate::features::code::Desk;
 use crate::shared::infra::expo::Expo;
 use crate::shared::infra::gate::RequiredGate;
+use crate::shared::infra::route::Route;
 use crate::shared::infra::update::UpdateGate;
 use crate::shared::utils::time::{Zone, KOREA, MAX_OFFSET_MIN};
 use crate::shared::utils::version::DEFAULT_APP_VERSION;
@@ -76,6 +82,7 @@ pub struct App {
     pub user_id: String,
     pub version: String,
     pub language: String,
+    pub time_zone: String,
     pub build: String,
     pub startup: Startup,
     pub crash: Crash,
@@ -89,6 +96,7 @@ pub struct App {
     pub ai_transfer_off_at: f64,
     pub logs: Vec<String>,
     pub web: bool,
+    pub route: Route,
 }
 
 impl App {
@@ -110,7 +118,8 @@ impl App {
             library: Library::default(),
             user_id: String::new(),
             version: DEFAULT_APP_VERSION.into(),
-            language: "ko".into(),
+            language: "en".into(),
+            time_zone: String::new(),
             build: String::new(),
             startup: Startup::default(),
             crash: Crash::default(),
@@ -124,7 +133,13 @@ impl App {
             ai_transfer_off_at: 0.0,
             logs: Vec::new(),
             web: cfg!(target_arch = "wasm32"),
+            route: Route::default(),
         }
+    }
+
+    pub fn routed(mut self, short_origin: &str) -> App {
+        self.route = Route::new(short_origin);
+        self
     }
 
     pub fn log(&mut self, line: impl Into<String>) {
@@ -142,14 +157,22 @@ impl App {
 
     pub fn set_language(&mut self, language: &str) {
         let language = language.trim();
-        let normalized = if language.get(..2).is_some_and(|prefix| prefix.eq_ignore_ascii_case("en")) {
-            "en"
-        } else {
+        let normalized = if language.get(..2).is_some_and(|prefix| prefix.eq_ignore_ascii_case("ko")) {
             "ko"
+        } else {
+            "en"
         };
         self.language = normalized.into();
         self.code.set_language(normalized);
         self.auth.refresher.set_language(normalized);
+    }
+
+    pub fn set_time_zone(&mut self, name: &str) {
+        let name = name.trim();
+        let ok = (1..=64).contains(&name.len()) && name.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '/' | '_' | '+' | '-'));
+        let name = if ok { name } else { "" };
+        self.time_zone = name.into();
+        self.auth.refresher.set_time_zone(name);
     }
 
     pub fn set_build(&mut self, build: &str) {
@@ -173,6 +196,11 @@ impl App {
     pub fn library(&mut self) -> &mut Library {
         self.library.sync(self.auth.sessions.sign_in());
         &mut self.library
+    }
+
+    pub fn views(&mut self) -> &mut kept_views::Views {
+        self.library.views.sync(self.auth.sessions.sign_in());
+        &mut self.library.views
     }
 
     pub fn time_zone(&self, store: &Store) -> Zone {

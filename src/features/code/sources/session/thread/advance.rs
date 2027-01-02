@@ -7,12 +7,14 @@ use crate::features::code::api::{
 use crate::features::code::constants::{MODEL_NOT_ALLOWED_MESSAGE, SEND_FAILED, SESSIONS_FAILED};
 use crate::features::code::sources::session::frames::{apply_actions, apply_frame, apply_publish, apply_saved, fold_live, frame_of, Frame};
 use crate::features::code::sources::session::request::{accept, is_attachment_failure, model_rejected_outcome, model_rejection, send_failure};
-use crate::features::code::sources::session::thread::{fill_session, stream_gone, used_own_key, After, AfterActions, AfterPublish, Keep, Step, Then, Thread};
+use crate::features::code::sources::session::thread::{fill_session, stream_gone, used_own_key, After, Keep, Step, Then, Thread};
 use crate::features::code::sources::session::view::{consent_refusal, mark_unstarted, surely_refused};
-use crate::shared::api::errors::failure_text;
+use crate::shared::api::errors::{failure_text, ApiFailure};
 use crate::shared::infra::language::app_text;
 use crate::shared::utils::catalog::catalog_text;
-use exact_runner::Store;
+use exact_runner::{Response, Store};
+
+type Answered = Result<Response, ApiFailure>;
 
 impl Thread {
     pub(super) fn advance(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Next {
@@ -71,7 +73,7 @@ impl Thread {
                 self.at = Step::Keep(Keep::Write, after);
                 Next::Need(sent::write(&file, &app.user_id, &route, kept.as_ref()))
             }
-            (Step::Keep(Keep::Write, after), _) => self.kept_then(app, after),
+            (Step::Keep(Keep::Write, after), _) => self.kept_then(app, now, after),
             (Step::Recall(loaded), got) => {
                 let kept = sent::found(&got, &app.user_id, &route);
                 let slot = app.code().slot(&route);
@@ -82,7 +84,7 @@ impl Thread {
             }
             (Step::Token(then), Got::Access(token)) => match then {
                 Then::Send(text) => self.begin_send(app, store, now, token.as_deref(), text),
-                Then::Follow => self.follow(app, token.as_deref()),
+                Then::Follow => self.follow(app, token.as_deref(), now),
             },
             (Step::Creating, Got::Api(result)) => match data_of(Got::Api(result)) {
                 Ok(Some(body)) => match read_session(&body) {
@@ -103,7 +105,7 @@ impl Thread {
                             slot.forget = slot.kept.is_some();
                             (slot.cancel, session.id.clone())
                         };
-                        self.keep(app, After::Created(cancel, session_id))
+                        self.keep(app, now, After::Created(cancel, session_id))
                     }
                     None => self.fail_send(app, "", app_text(app, SEND_FAILED, &[]), None),
                 },
@@ -129,156 +131,44 @@ impl Thread {
                     }
                 }
             },
-            (Step::Loading, got @ Got::Api(Ok(_))) if !app.user_id.is_empty() && !app.code().slot(&route).recalled => {
-                self.at = Step::Recall(Box::new(got));
+            (Step::Loading, Got::All(results)) if matches!(results.first(), Some(Ok(_))) && !app.user_id.is_empty() && !app.code().slot(&route).recalled => {
+                self.at = Step::Recall(Box::new(Got::All(results)));
                 Next::Need(sent::read(&app.user_id, sent::CODE))
             }
-            (Step::Loading, Got::Api(result)) => match data_of(Got::Api(result.clone())) {
-                Ok(Some(body)) => {
-                    let session = read_session(&body);
-                    let messages = read_messages(&body);
-                    let events = read_events(&body);
-                    let zone = app.unwatched_time_zone();
-                    let running = {
-                        let slot = app.code().slot(&route);
-                        if let Some(session) = session.as_ref() {
-                            fill_session(&mut slot.view, session);
-                        }
-                        let language = slot.view.language.clone();
-                        slot.view.error.clear();
-                        slot.view.error_code.clear();
-                        slot.view.error_limit.clear();
-                        slot.view.error_reason.clear();
-                        slot.view.error_opens_at.clear();
-                        slot.view.error_key_source.clear();
-                        if let Some(kept) = slot.kept.clone().filter(|kept| {
-                            kept.stored_in(
-                                messages
-                                    .iter()
-                                    .filter(|message| message.role == "user")
-                                    .map(|message| (message.id.as_str(), message.body.as_str())),
-                            )
-                        }) {
-                            slot.view.taken = kept.text;
-                            slot.unsure = false;
-                            accept(slot);
-                            slot.forget = true;
-                        }
-                        apply_saved(&language, now, zone, &mut slot.view, messages, events);
-                        slot.view.loaded = true;
-                        slot.view.deleted = false;
-                        slot.view.status == "running"
-                    };
-                    self.adopt_session_route(app);
-                    let id = app.code().slot(&self.route).view.id.clone();
-                    if !id.is_empty() {
-                        app.code().slot(&self.route).view.running = running;
-                        self.at = Step::Publish(AfterPublish::Open);
-                        return get_publish_need(&id);
-                    }
-                    let slot = app.code().slot(&self.route);
-                    if running {
-                        slot.view.running = true;
-                        self.token(Then::Follow)
-                    } else {
-                        fold_live(&mut slot.view);
-                        slot.view.live.clear();
-                        slot.view.running = false;
-                        slot.view.note.clear();
-                        slot.view.link.clear();
-                        self.done(app)
-                    }
-                }
-                Ok(None) => {
-                    let slot = app.code().slot(&route);
-                    slot.view.loaded = true;
-                    slot.view.error = catalog_text(&slot.view.language, SESSIONS_FAILED, &[]);
-                    self.done(app)
-                }
-                Err(failure) => {
-                    let retry = {
-                        let slot = app.code().slot(&route);
-                        slot.view.loaded = true;
-                        if failure.status == 404 {
-                            slot.resume = false;
-                            slot.reload = false;
-                            slot.gone_once = false;
-                            slot.reconnect_since = None;
-                            slot.retries = 0;
-                            slot.view.deleted = true;
-                            slot.view.error.clear();
-                            slot.view.error_code.clear();
-                            slot.view.plan_gate = false;
-                            slot.view.running = false;
-                            slot.view.link.clear();
-                            slot.view.note.clear();
-                            false
-                        } else if slot.gone_once {
-                            true
-                        } else {
-                            slot.view.plan_gate = failure.code == "CODE_PLAN_REQUIRED";
-                            slot.view.error = if slot.view.plan_gate {
-                                String::new()
-                            } else {
-                                failure_text(&slot.view.language, &failure, SESSIONS_FAILED)
-                            };
-                            false
-                        }
-                    };
-                    if retry {
-                        return self.retry_load(app, now);
-                    }
-                    self.done(app)
-                }
-            },
-            (Step::Publish(after), Got::Api(result)) => {
+            (Step::Loading, Got::All(results)) => {
+                let Ok([session, publish, actions]) = <[_; 3]>::try_from(results) else {
+                    return self.done(app);
+                };
+                self.opened(app, now, session, publish, actions)
+            }
+            (Step::Publish, Got::Api(result)) => {
                 {
                     let slot = app.code().slot(&route);
                     apply_publish(&mut slot.view, data_of(Got::Api(result)));
                     slot.view.bump();
                 }
-                match after {
-                    AfterPublish::Open => {
-                        let id = app.code().slot(&route).view.id.clone();
-                        if !id.is_empty() {
-                            self.at = Step::Actions(AfterActions::Open);
-                            return get_actions_need(&id);
-                        }
-                        self.finish_open(app, now)
-                    }
-                    AfterPublish::Stream => {
-                        let (id, dirty) = {
-                            let slot = app.code().slot(&route);
-                            (slot.view.id.clone(), slot.actions_dirty)
-                        };
-                        if dirty && !id.is_empty() {
-                            let slot = app.code().slot(&route);
-                            slot.actions_dirty = false;
-                            self.at = Step::Actions(AfterActions::Stream);
-                            return get_actions_need(&id);
-                        }
-                        let slot = app.code().slot(&route);
-                        slot.view.running = false;
-                        slot.view.link.clear();
-                        self.done(app)
-                    }
-                }
-            }
-            (Step::Actions(after), Got::Api(result)) => {
-                {
+                let (id, dirty) = {
                     let slot = app.code().slot(&route);
-                    apply_actions(&mut slot.view, data_of(Got::Api(result)));
-                    slot.view.bump();
+                    (slot.view.id.clone(), slot.actions_dirty)
+                };
+                if dirty && !id.is_empty() {
+                    let slot = app.code().slot(&route);
+                    slot.actions_dirty = false;
+                    self.at = Step::Actions;
+                    return get_actions_need(&id);
                 }
-                match after {
-                    AfterActions::Open => self.finish_open(app, now),
-                    AfterActions::Stream => {
-                        let slot = app.code().slot(&route);
-                        slot.view.running = false;
-                        slot.view.link.clear();
-                        self.done(app)
-                    }
-                }
+                let slot = app.code().slot(&route);
+                slot.view.running = false;
+                slot.view.link.clear();
+                self.done(app)
+            }
+            (Step::Actions, Got::Api(result)) => {
+                let slot = app.code().slot(&route);
+                apply_actions(&mut slot.view, data_of(Got::Api(result)));
+                slot.view.bump();
+                slot.view.running = false;
+                slot.view.link.clear();
+                self.done(app)
             }
             (Step::Streaming, Got::Message(message)) => {
                 let cancel = app.code().slot(&route).cancel;
@@ -324,12 +214,12 @@ impl Thread {
                     let id = slot.view.id.clone();
                     if slot.publish_dirty && !id.is_empty() {
                         slot.publish_dirty = false;
-                        self.at = Step::Publish(AfterPublish::Stream);
+                        self.at = Step::Publish;
                         return get_publish_need(&id);
                     }
                     if slot.actions_dirty && !id.is_empty() {
                         slot.actions_dirty = false;
-                        self.at = Step::Actions(AfterActions::Stream);
+                        self.at = Step::Actions;
                         return get_actions_need(&id);
                     }
                     return self.done(app);
@@ -365,6 +255,13 @@ impl Thread {
                     slot.view.bump();
                     return self.done(app);
                 }
+                if !slot.accepted && !self.following {
+                    if let Some(failure) = outcome_failure(&outcome).filter(|failure| surely_refused(failure.status) && failure.code != "NO_ACTIVE_STREAM") {
+                        let message = send_failure(&slot.view.language, &failure).0;
+                        mark_unstarted(slot);
+                        return self.fail_send(app, &failure.code, message, failure.user_message.clone());
+                    }
+                }
                 if self.following && stream_gone(&outcome) {
                     if !slot.gone_once {
                         slot.gone_once = true;
@@ -381,6 +278,111 @@ impl Thread {
                 self.lost(app, now)
             }
             _ => self.done(app),
+        }
+    }
+
+    fn opened(&mut self, app: &mut App, now: f64, session: Answered, publish: Answered, actions: Answered) -> Next {
+        let route = self.route.clone();
+        match data_of(Got::Api(session)) {
+            Ok(Some(body)) => {
+                let session = read_session(&body);
+                let messages = read_messages(&body);
+                let events = read_events(&body);
+                let zone = app.unwatched_time_zone();
+                let running = {
+                    let slot = app.code().slot(&route);
+                    if let Some(session) = session.as_ref() {
+                        fill_session(&mut slot.view, session);
+                    }
+                    let language = slot.view.language.clone();
+                    slot.view.error.clear();
+                    slot.view.error_code.clear();
+                    slot.view.error_limit.clear();
+                    slot.view.error_reason.clear();
+                    slot.view.error_opens_at.clear();
+                    slot.view.error_key_source.clear();
+                    if let Some(kept) = slot.kept.clone().filter(|kept| {
+                        kept.stored_in(
+                            messages
+                                .iter()
+                                .filter(|message| message.role == "user")
+                                .map(|message| (message.id.as_str(), message.body.as_str())),
+                        )
+                    }) {
+                        slot.view.taken = kept.text;
+                        slot.unsure = false;
+                        accept(slot);
+                        slot.forget = true;
+                    }
+                    apply_saved(&language, now, zone, &mut slot.view, messages, events);
+                    slot.view.loaded = true;
+                    slot.view.deleted = false;
+                    slot.view.status == "running"
+                };
+                self.adopt_session_route(app);
+                let id = app.code().slot(&self.route).view.id.clone();
+                if !id.is_empty() {
+                    let slot = app.code().slot(&self.route);
+                    slot.view.running = running;
+                    apply_publish(&mut slot.view, data_of(Got::Api(publish)));
+                    apply_actions(&mut slot.view, data_of(Got::Api(actions)));
+                    slot.view.bump();
+                    return self.finish_open(app, now);
+                }
+                let slot = app.code().slot(&self.route);
+                if running {
+                    slot.view.running = true;
+                    self.token(Then::Follow)
+                } else {
+                    fold_live(&mut slot.view);
+                    slot.view.live.clear();
+                    slot.view.running = false;
+                    slot.view.note.clear();
+                    slot.view.link.clear();
+                    self.done(app)
+                }
+            }
+            Ok(None) => {
+                let slot = app.code().slot(&route);
+                slot.view.loaded = true;
+                slot.view.error = catalog_text(&slot.view.language, SESSIONS_FAILED, &[]);
+                self.done(app)
+            }
+            Err(failure) => {
+                let retry = {
+                    let slot = app.code().slot(&route);
+                    slot.view.loaded = true;
+                    if failure.status == 404 {
+                        slot.resume = false;
+                        slot.reload = false;
+                        slot.gone_once = false;
+                        slot.reconnect_since = None;
+                        slot.retries = 0;
+                        slot.view.deleted = true;
+                        slot.view.error.clear();
+                        slot.view.error_code.clear();
+                        slot.view.plan_gate = false;
+                        slot.view.running = false;
+                        slot.view.link.clear();
+                        slot.view.note.clear();
+                        false
+                    } else if slot.gone_once {
+                        true
+                    } else {
+                        slot.view.plan_gate = failure.code == "CODE_PLAN_REQUIRED";
+                        slot.view.error = if slot.view.plan_gate {
+                            String::new()
+                        } else {
+                            failure_text(&slot.view.language, &failure, SESSIONS_FAILED)
+                        };
+                        false
+                    }
+                };
+                if retry {
+                    return self.retry_load(app, now);
+                }
+                self.done(app)
+            }
         }
     }
 }

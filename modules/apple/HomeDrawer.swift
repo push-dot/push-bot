@@ -6,33 +6,6 @@
 import UIKit
 #endif
 
-final class AppHatches: ExactModule {
-    #if os(iOS)
-    private lazy var drawer = DrawerDriver(context: context)
-    override func element(_ element: ExactElement) {
-        drawer.element(element)
-    }
-    override func elementEnded(_ element: ExactElement) {
-        drawer.elementEnded(element)
-    }
-    override func tabs(_ tabs: ExactTabs) { drawer.tabs(tabs) }
-    override func window(_ window: ExactWindow) { drawer.window(window) }
-    override func destroy() {
-        drawer.destroy()
-    }
-    #endif
-    required init(context: ExactModuleContext) {
-        super.init(context: context)
-        TemporaryFileCleanup.start(resolve: { context.file($0) })
-    }
-    private lazy var scanReader = ScanReader(context: context)
-    override func later(_ request: [String: Any], reply: ExactReply) {
-        if !PhoneNotifications.took(request, reply: reply) { scanReader.later(request, reply: reply) }
-    }
-}
-
-let exactModule: ExactModule.Type = AppHatches.self
-
 #if os(iOS)
 final class DrawerDriver: NSObject, UIGestureRecognizerDelegate {
     private let context: ExactModuleContext
@@ -285,7 +258,6 @@ final class DrawerDriver: NSObject, UIGestureRecognizerDelegate {
         let controller = tabs.controller
         guard let view = controller.view else { return }
         context.diagnostics.log("drawer: tabs hook \(type(of: view))")
-        stopAnimation()
         if tabsView !== view {
             removeDim()
             tabsView?.layer.sublayerTransform = CATransform3DIdentity
@@ -293,6 +265,7 @@ final class DrawerDriver: NSObject, UIGestureRecognizerDelegate {
         setup(controller)
         apply(progress)
         layoutCorner()
+        finishOwedMove()
     }
 
     func window(_ window: ExactWindow) {
@@ -302,6 +275,7 @@ final class DrawerDriver: NSObject, UIGestureRecognizerDelegate {
         lastWindowSize = size
         layoutCorner()
         if !hasLiveController { scheduleSearch() }
+        finishOwedMove()
         guard !window.isNew, resized else { return }
         guard target > 0 || frameTicket != nil || dragging else { return }
         closeFromHost(logWindow: true)
@@ -431,7 +405,7 @@ final class DrawerDriver: NSObject, UIGestureRecognizerDelegate {
             panel?.isHidden = hidden
         }
         CATransaction.commit()
-        if p == 0 { removeDim() }
+        if p == 0 && !dragging { removeDim() }
         updateCorner(p)
     }
 
@@ -544,6 +518,12 @@ final class DrawerDriver: NSObject, UIGestureRecognizerDelegate {
         frameTicket = nil
     }
 
+    private func finishOwedMove() {
+        if drawerOwesMove(progress: Double(progress), target: Double(target), dragging: dragging, moving: frameTicket != nil) {
+            animate(to: target)
+        }
+    }
+
     private func settle(open: Bool, velocity: CGFloat) {
         animate(to: open ? 1 : 0, velocity: velocity / max(drawerWidth, 1))
         if open {
@@ -583,7 +563,7 @@ final class DrawerDriver: NSObject, UIGestureRecognizerDelegate {
         case .changed:
             let value = dragStart + gesture.translation(in: tabsView).x / max(drawerWidth, 1)
             apply(value)
-        case .ended, .cancelled:
+        case .ended, .cancelled, .failed:
             dragging = false
             let velocity = gesture.velocity(in: tabsView).x
             settle(open: decidedOpen(velocity), velocity: velocity)
@@ -631,94 +611,6 @@ final class DrawerDriver: NSObject, UIGestureRecognizerDelegate {
     private func removeEdge() {
         if let edge { edge.view?.removeGestureRecognizer(edge) }
         edge = nil
-    }
-}
-
-/// Two non-interactive cut-outs that paint the drawer's background over the
-/// moved content's leading top and bottom corners, so the content reads as
-/// rounded while it slides. Each is one even-odd shape: the corner's r x r
-/// square minus the content's rounded corner. It lives inside the tab
-/// controller's view, above the dim, and moves with the content through
-/// `sublayerTransform`.
-private final class CornerCutoutsView: UIView {
-    private let topPatch = CAShapeLayer()
-    private let bottomPatch = CAShapeLayer()
-
-    var radius: CGFloat = 0 { didSet { setNeedsLayout() } }
-    var cutColor: UIColor? {
-        didSet {
-            let color = cutColor?.cgColor
-            topPatch.fillColor = color
-            bottomPatch.fillColor = color
-        }
-    }
-    var onTraitChange: (() -> Void)?
-
-    override func traitCollectionDidChange(_ previous: UITraitCollection?) {
-        super.traitCollectionDidChange(previous)
-        onTraitChange?()
-    }
-
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        isUserInteractionEnabled = false
-        backgroundColor = .clear
-        for patch in [topPatch, bottomPatch] {
-            patch.fillRule = .evenOdd
-            patch.actions = [
-                "path": NSNull(),
-                "fillColor": NSNull(),
-                "bounds": NSNull(),
-                "position": NSNull(),
-            ]
-            layer.addSublayer(patch)
-        }
-    }
-
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
-    }
-
-    override func layoutSubviews() {
-        super.layoutSubviews()
-        let r = max(0, min(radius, bounds.width, bounds.height / 2))
-        let scale = window?.screen.scale ?? traitCollection.displayScale
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        for patch in [topPatch, bottomPatch] {
-            patch.contentsScale = scale > 0 ? scale : 2
-        }
-        topPatch.frame = CGRect(x: 0, y: 0, width: r, height: r)
-        topPatch.path = Self.cutPath(r: r, top: true)
-        bottomPatch.frame = CGRect(x: 0, y: bounds.height - r, width: r, height: r)
-        bottomPatch.path = Self.cutPath(r: r, top: false)
-        CATransaction.commit()
-    }
-
-    /// The square plus the content's rounded corner, even-odd: the corner
-    /// region outside the arc. Core Graphics measures angles counter-
-    /// clockwise, so both arcs use `clockwise: false`.
-    private static func cutPath(r: CGFloat, top: Bool) -> CGPath {
-        let path = CGMutablePath()
-        guard r > 0 else { return path }
-        path.addRect(CGRect(x: 0, y: 0, width: r, height: r))
-        let shape = CGMutablePath()
-        if top {
-            shape.move(to: CGPoint(x: r, y: 0))
-            shape.addLine(to: CGPoint(x: r, y: r))
-            shape.addLine(to: CGPoint(x: 0, y: r))
-            shape.addArc(center: CGPoint(x: r, y: r), radius: r,
-                         startAngle: .pi, endAngle: 3 * .pi / 2, clockwise: false)
-        } else {
-            shape.move(to: CGPoint(x: 0, y: 0))
-            shape.addLine(to: CGPoint(x: r, y: 0))
-            shape.addLine(to: CGPoint(x: r, y: r))
-            shape.addArc(center: CGPoint(x: r, y: 0), radius: r,
-                         startAngle: .pi / 2, endAngle: .pi, clockwise: false)
-        }
-        shape.closeSubpath()
-        path.addPath(shape)
-        return path
     }
 }
 #endif

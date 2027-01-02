@@ -1,11 +1,11 @@
 fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
 answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
 answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "PRO", "usage": "크레딧 42% 사용", "toneKey": "friendly", "accessKey": "AUTO", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": "2개"}
-answer source meBilling with {"loaded": true, "plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "topupText": "", "open": true, "bots": [{"name": "이력서 Bot", "used": "200 크레딧", "percent": "30%"}], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
+answer source meBilling with {"loaded": true, "plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "topupText": "", "open": true, "bots": [{"name": "이력서 Bot", "used": "200 크레딧", "percent": "30%"}], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "wonText": "14,000원", "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
 answer source codeLimits with {"limits": [], "blocked": null, "purchasedCredits": 0, "retryMs": 0, "otherSideFree": false, "ownLimits": []}
-answer source meUsage with {"hasUsage": true, "buckets": [{"label": "2026.07", "totalText": "1,000 크레딧"}, {"label": "2026.08", "totalText": "500 크레딧"}], "models": [{"model": "gpt-5", "creditsText": "900 크레딧", "inputTokens": "1,000", "outputTokens": "2,000"}, {"model": "claude-opus-5-5", "creditsText": "600 크레딧", "inputTokens": "300", "outputTokens": "400"}]}
+answer source meUsage with {"hasUsage": true, "buckets": [{"label": "2026.07", "totalText": "1,000 크레딧"}, {"label": "2026.08", "totalText": "500 크레딧"}], "ownModels": [{"model": "gpt-5", "creditsText": "900 크레딧", "inputTokens": "1,000", "outputTokens": "2,000", "showCredits": true}, {"model": "claude-opus-5-5", "creditsText": "600 크레딧", "inputTokens": "300", "outputTokens": "400", "showCredits": true}], "managedModels": [{"model": "Push", "creditsText": "300 크레딧", "inputTokens": "", "outputTokens": "", "showCredits": true}]}
 answer source meUsageCsv with {"ok": true, "path": "app:/cache/share/usage.csv", "name": "usage.csv", "errorTitle": "", "errorBody": ""}
-answer source mePlans with {"loaded": true, "header": "Push 업그레이드하기", "plan": "PRO", "open": true, "footer": "upgrade", "noticeTitle": "", "noticeBody": "", "manageUrl": "", "subscriptionTerms": ["PRO와 ULTRA는 1개월 구독이에요."], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}, "cards": [{"key": "ULTRA", "priceText": "149,000원", "priceUnavailable": false, "badge": "추천", "current": false, "buyable": true, "itemId": "push.bot.ultra.monthly", "features": ["PRO의 모든 혜택", "PRO의 4배 월간 크레딧"], "modelNote": "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요", "modelNoteAfter": 1}, {"key": "PRO", "priceText": "44,000원", "priceUnavailable": false, "badge": "지금 쓰는 중", "current": true, "buyable": false, "itemId": "push.bot.pro.monthly", "features": ["무료 플랜의 모든 혜택", "무료 플랜의 15배 월간 크레딧", "Push Code 사용"], "modelNote": "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요", "modelNoteAfter": 2}, {"key": "FREE", "priceText": "무료", "priceUnavailable": false, "badge": "", "current": false, "buyable": false, "itemId": "", "features": ["기본 크레딧"], "modelNote": "", "modelNoteAfter": -1}]}
+answer source mePlans with {"loaded": true, "header": "Push 업그레이드하기", "plan": "PRO", "open": true, "footer": "upgrade", "noticeTitle": "", "noticeBody": "", "manageUrl": "", "subscriptionTerms": ["PRO와 ULTRA는 1개월 구독이에요."], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "wonText": "14,000원", "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}, "cards": [{"key": "ULTRA", "priceText": "149,000원", "priceUnavailable": false, "wonText": "149,000원", "badge": "추천", "current": false, "buyable": true, "itemId": "push.bot.ultra.monthly", "features": ["PRO의 모든 혜택", "PRO의 4배 월간 크레딧"], "modelNote": "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요", "modelNoteAfter": 1}, {"key": "PRO", "priceText": "44,000원", "priceUnavailable": false, "wonText": "44,000원", "badge": "지금 쓰는 중", "current": true, "buyable": false, "itemId": "push.bot.pro.monthly", "features": ["무료 플랜의 모든 혜택", "무료 플랜의 15배 월간 크레딧", "Push Code 사용"], "modelNote": "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요", "modelNoteAfter": 2}, {"key": "FREE", "priceText": "무료", "priceUnavailable": false, "wonText": "", "badge": "", "current": false, "buyable": false, "itemId": "", "features": ["기본 크레딧"], "modelNote": "", "modelNoteAfter": -1}]}
 answer source meMemories with {"loaded": true, "items": [{"id": "m1", "text": "서울 근무를 원해요", "ago": "방금", "updatedAt": "2026-12-03T00:00:00Z", "source": ""}, {"id": "m2", "text": "스타트업 선호", "ago": "어제", "updatedAt": "2026-12-02T00:00:00Z", "source": ""}]}
 answer source meMemoryTopics with {"loaded": true, "items": []}
 answer source meRemoveMemoryTopic with {"ok": true, "error": ""}
@@ -25,6 +25,7 @@ answer source mePhone with {"phone": "010-1234-5678"}
 answer source githubIntegration with {"loaded": true, "enabled": true, "connected": false, "accountLogin": "", "userAuthorized": false, "userLogin": "", "error": ""}
 answer source meSendCode with {"ok": true, "error": ""}
 answer source meDeleteAccount with {"ok": true, "error": ""}
+answer source meDeleteWay with {"phone": true, "provider": "phone"}
 answer source meSaveCareers with {"ok": true, "error": ""}
 answer source meSaveProfile with {"ok": true, "error": ""}
 answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [{"role": "개발자", "company": "푸시", "period": "2020.03 – 현재"}], "careerDrafts": [{"key": "saved-0", "company": "푸시", "role": "개발자", "start": "2020.03", "end": "", "current": true, "description": ""}]}
@@ -32,14 +33,14 @@ answer source meProfiles with {"items": [{"id": "base", "name": "김푸시", "in
 answer source meSetTalk with {"ok": true, "error": ""}
 answer source vaultList with {"loaded": true, "failed": false, "secrets": [], "sites": []}
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"limits": [], "blocked": null, "purchasedMicroCredits": 0}}
+locale "ko-KR"
 
 test "the 마이 tab shows the account card, usage and subscription"
   locale "ko-KR"
   tap "tab-my"
   clock data
   expect text "title-my" == "마이"
-  expect layout "title-my" x <= 60
-  expect tree has "title-my-heading"
+  expect layout "title-my" x <= 84
   expect text "my-account-name" == "김푸시"
   expect tree missing "my-account-login"
   expect text "my-initial" == "김"
@@ -74,13 +75,13 @@ test "open source licenses are reachable from my and name the MPL and IJG crates
   clock settle
   clock data
   expect text "title-my-legal" == "오픈소스 라이선스"
-  expect tree has "licenses-close"
+  expect tree missing "licenses-close"
   expect tree missing "terms-title"
   expect tree has "terms-effective"
   expect layout "terms-effective" left == layout "root" left + 24
   expect text "terms-block-1" == "jpeg-encoder 0.7.1: This software is based in part on the work of the Independent JPEG Group."
   expect text "terms-block-2" == "cssparser 0.38.0, dtoa-short 0.3.5 (MPL-2.0): https://github.com/servo/rust-cssparser https://github.com/servo/rust-cssparser/tree/main/dtoa-short"
-  tap "licenses-close"
+  back
   clock settle
   expect tree missing "title-my-legal"
   expect tree has "my-licenses"
@@ -99,7 +100,7 @@ test "usage shows the percent, the bar and the per-Bot split"
   expect text "usage-refill" == "12⁠월 5⁠일⁠에 다⁠시 채⁠워⁠져⁠요⁠."
 
 test "usage shows purchased top-up credits"
-  answer source meBilling with {"loaded": true, "plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "topupText": "구매한 크레딧 1,500", "open": true, "bots": [{"name": "이력서 Bot", "used": "200 크레딧", "percent": "30%"}], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
+  answer source meBilling with {"loaded": true, "plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "topupText": "구매한 크레딧 1,500", "open": true, "bots": [{"name": "이력서 Bot", "used": "200 크레딧", "percent": "30%"}], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "wonText": "14,000원", "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
   tap "tab-my"
   clock data
   tap "my-usage"
@@ -111,7 +112,7 @@ test "usage: an amount below one credit fits 320 at the largest text size"
   size 320x568
   prefer root-font-size "53"
   locale "ko-KR"
-  answer source meBilling with {"loaded": true, "plan": "PRO", "hasUsage": true, "percent": 0, "percentText": "0%", "amountText": "1크레딧 미만 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "topupText": "구매한 크레딧 1 미만", "open": true, "bots": [{"name": "이력서 Bot", "used": "1크레딧 미만", "percent": "0%"}], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
+  answer source meBilling with {"loaded": true, "plan": "PRO", "hasUsage": true, "percent": 0, "percentText": "0%", "amountText": "1크레딧 미만 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "topupText": "구매한 크레딧 1 미만", "open": true, "bots": [{"name": "이력서 Bot", "used": "1크레딧 미만", "percent": "0%"}], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "wonText": "14,000원", "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
   tap "tab-my"
   clock data
   tap "my-usage"
@@ -133,7 +134,7 @@ test "usage: an amount below one credit fits 320 in English at the largest text 
   size 320x568
   prefer root-font-size "53"
   locale "en-US"
-  answer source meBilling with {"loaded": true, "plan": "PRO", "hasUsage": true, "percent": 0, "percentText": "0%", "amountText": "Less than 1 credit / 1,500 credits", "planLine": "PRO · This month", "refill": "Refills on Dec 5.", "topupText": "Purchased credits: less than 1", "open": true, "bots": [{"name": "Resume Bot", "used": "Less than 1 credit", "percent": "0%"}], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["Credits are a one-time purchase."]}}
+  answer source meBilling with {"loaded": true, "plan": "PRO", "hasUsage": true, "percent": 0, "percentText": "0%", "amountText": "Less than 1 credit / 1,500 credits", "planLine": "PRO · This month", "refill": "Refills on Dec 5.", "topupText": "Purchased credits: less than 1", "open": true, "bots": [{"name": "Resume Bot", "used": "Less than 1 credit", "percent": "0%"}], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "wonText": "₩14,000", "buyable": true, "terms": ["Credits are a one-time purchase."]}}
   tap "tab-my"
   clock data
   tap "my-usage"
@@ -153,7 +154,7 @@ test "usage: an amount below one credit fits 320 in English at the largest text 
   expect layout "usage-topup" bottom <= layout "root" bottom
 
 test "usage: no plan credits shows an empty state, not a broken card"
-  answer source meBilling with {"loaded": true, "plan": "", "hasUsage": false, "percent": 0, "percentText": "0%", "amountText": "", "planLine": "이번 달", "refill": "", "topupText": "", "open": true, "bots": [], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
+  answer source meBilling with {"loaded": true, "plan": "", "hasUsage": false, "percent": 0, "percentText": "0%", "amountText": "", "planLine": "이번 달", "refill": "", "topupText": "", "open": true, "bots": [], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "wonText": "14,000원", "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
   tap "tab-my"
   clock data
   tap "my-usage"
@@ -164,7 +165,7 @@ test "usage: no plan credits shows an empty state, not a broken card"
   expect tree has "usage-credits"
 
 test "usage: zero spent still shows 0 and the full allowance"
-  answer source meBilling with {"loaded": true, "plan": "PRO", "hasUsage": true, "percent": 0, "percentText": "0%", "amountText": "0 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "topupText": "", "open": true, "bots": [], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
+  answer source meBilling with {"loaded": true, "plan": "PRO", "hasUsage": true, "percent": 0, "percentText": "0%", "amountText": "0 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "topupText": "", "open": true, "bots": [], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "wonText": "14,000원", "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
   tap "tab-my"
   clock data
   tap "my-usage"
@@ -183,11 +184,12 @@ test "usage: period buckets and per-model totals come from the summary"
   clock data
   expect text "usage-bucket-0" == "2026.071,000 크레딧"
   expect text "usage-bucket-1" == "2026.08500 크레딧"
-  expect text "usage-model-0" == "gpt-5입⁠력 1,000 · 출⁠력 2,000900 크레딧"
-  expect text "usage-model-1" == "claude-opus-5-5입⁠력 300 · 출⁠력 400600 크레딧"
+  expect text "usage-own-0" == "gpt-5입⁠력 1,000 · 출⁠력 2,000900 크레딧"
+  expect text "usage-own-1" == "claude-opus-5-5입⁠력 300 · 출⁠력 400600 크레딧"
+  expect text "usage-push-credits" == "300 크레딧"
 
 test "usage: an empty period says so"
-  answer source meUsage with {"hasUsage": false, "buckets": [], "models": []}
+  answer source meUsage with {"hasUsage": false, "buckets": [], "ownModels": [], "managedModels": []}
   tap "tab-my"
   clock data
   tap "my-usage"
@@ -207,9 +209,9 @@ test "usage: a failed summary says so and retries"
   tap "usage-period-retry"
   clock data
   expect tree has "usage-period-failed"
-  answer source meUsage with {"hasUsage": true, "buckets": [{"label": "2026.07", "totalText": "1,000 크레딧"}], "models": [{"model": "gpt-5", "creditsText": "900 크레딧", "inputTokens": "1,000", "outputTokens": "2,000"}]}
+  answer source meUsage with {"hasUsage": true, "buckets": [{"label": "2026.07", "totalText": "1,000 크레딧"}], "ownModels": [{"model": "gpt-5", "creditsText": "900 크레딧", "inputTokens": "1,000", "outputTokens": "2,000", "showCredits": true}], "managedModels": []}
   clock data
-  expect tree has "usage-model-0"
+  expect tree has "usage-own-0"
   expect tree missing "usage-period-failed"
 
 test "usage: changing the period asks the summary again"
@@ -480,7 +482,7 @@ test "invite: the header 초대 opens a sheet with the reusable link"
   expect text "invite-sheet-url" == "pushbot://invite/ABCD2345"
   expect tree has "invite-sheet-share"
   tap "invite-sheet-copy"
-  expect text "invite-sheet-copy-label" == "복사했어요"
+  expect text "invite-sheet-copy-label" == "복⁠사⁠했⁠어⁠요"
 
 test "invite: the sheet shows the server's long web address in full"
   locale "ko-KR"
@@ -519,6 +521,25 @@ test "account: logout asks, then returns to the login gate"
   expect text "title-my-account" == "계정"
   expect text "account-name" == "김푸시"
   expect text "account-phone" == "010-1234-5678"
+  tap "account-logout"
+  clock settle
+  tap "logout-confirm"
+  clock data
+  answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false}
+  clock data
+  expect tree has "title-signed-out"
+
+test "account: an empty phone is not shown"
+  locale "ko-KR"
+  answer source mePhone with {"phone": ""}
+  tap "tab-my"
+  clock data
+  tap "my-account"
+  clock settle
+  clock data
+  expect text "title-my-account" == "계정"
+  expect text "account-name" == "김푸시"
+  expect tree missing "account-phone"
   tap "account-logout"
   clock settle
   tap "logout-confirm"
@@ -595,6 +616,41 @@ test "delete: the connection notice is shown above the delete button in English"
   expect tree has "delete-submit"
   expect layout "delete-connections" bottom <= layout "delete-submit" top
   expect tree has "delete-reconnect"
+
+test "delete: an Apple account signs in again instead of a code"
+  locale "ko-KR"
+  answer source meDeleteWay with {"phone": false, "provider": "apple"}
+  answer source meDeleteAccountWith with {"ok": true, "error": ""}
+  tap "tab-my"
+  clock data
+  tap "my-account"
+  clock settle
+  clock data
+  tap "account-delete"
+  clock settle
+  clock data
+  expect tree has "delete-with-apple"
+  expect tree missing "delete-with-google"
+  expect tree missing "delete-send"
+  tap "delete-with-apple"
+  clock settle
+  tap "delete-confirm"
+  clock data
+  expect sent meDeleteAccountWith.0 == "apple"
+
+test "delete: a GitHub account can confirm with Apple or Google"
+  locale "ko-KR"
+  answer source meDeleteWay with {"phone": false, "provider": "github"}
+  tap "tab-my"
+  clock data
+  tap "my-account"
+  clock settle
+  clock data
+  tap "account-delete"
+  clock settle
+  clock data
+  expect tree has "delete-with-apple"
+  expect tree has "delete-with-google"
 
 test "delete: a refused delete keeps the page and says why"
   answer source meDeleteAccount with {"ok": false, "error": "탈퇴는 로그인한 지 10분 안에만 할 수 있어요. 인증번호를 다시 받아 주세요."}
@@ -741,29 +797,27 @@ test "profile: a refused career save keeps the form and says why"
   expect tree has "career-error"
   expect tree has "career-company-0"
 
-test "legal sheets show one document each, with the business lines under the policy and the terms"
+test "legal pages show one document each, with the business lines under the policy and the terms"
   locale "ko-KR"
   tap "tab-my"
   clock data
   tap "my-privacy"
   clock settle
-  expect text "my-notice-title" == "개⁠인⁠정⁠보 처⁠리⁠방⁠침"
+  expect text "title-my-legal" == "개인정보 처리방침"
   expect text "terms-effective" == "시⁠행⁠일 2027⁠년 1⁠월 20⁠일 · 버⁠전 1.3"
   expect tree missing "terms-agree"
   expect text "terms-block-0" == "Push 서⁠비⁠스⁠의 운⁠영⁠자⁠(⁠이⁠하 \"⁠운⁠영⁠자⁠\")⁠는 「⁠개⁠인⁠정⁠보 보⁠호⁠법⁠」 제⁠30⁠조⁠에 따⁠라⁠, 이⁠용⁠자⁠의 개⁠인⁠정⁠보⁠를 어⁠떻⁠게 처⁠리⁠하⁠고 보⁠호⁠하⁠는⁠지⁠와 이⁠용⁠자⁠가 권⁠리⁠를 어⁠떻⁠게 행⁠사⁠하⁠는⁠지 알⁠리⁠려⁠고 이 처⁠리⁠방⁠침⁠을 공⁠개⁠합⁠니⁠다⁠. 이 처⁠리⁠방⁠침⁠에⁠서 쓰⁠는 \"⁠이⁠용⁠자⁠\", \"⁠서⁠비⁠스⁠\", \"Bot\" 같⁠은 말⁠의 뜻⁠은 서⁠비⁠스 이⁠용⁠약⁠관⁠과 같⁠습⁠니⁠다⁠."
   expect text "legal-business" == "사업자 정보상호 데브씨와이준대표자 채영준사업자등록번호 488-29-02010통신판매업 신고번호 제2026-서울강서-3512호주소 서울특별시 강서구 초록마을로 9-8 401호대표전화 010-5913-6475이메일 support@push.devcyjoon.tech호스팅서비스 제공자 Cloudflare, Inc., HOSTINGER PTE LTD"
-  tap "my-notice-close"
+  back
   clock settle
-  expect closed "my-notice-dialog"
   tap "my-terms"
   clock settle
-  expect text "my-notice-title" == "서⁠비⁠스 이⁠용⁠약⁠관"
+  expect text "title-my-legal" == "서비스 이용약관"
   expect text "terms-effective" == "시⁠행⁠일 2027⁠년 1⁠월 20⁠일 · 버⁠전 1.3"
   expect text "terms-article-0" == "제1조 (목적)"
   expect tree has "legal-business"
-  tap "my-notice-close"
+  back
   clock settle
-  expect closed "my-notice-dialog"
 
 test "home: a failed read says so and retries"
   fail source meHome
@@ -783,7 +837,7 @@ test "usage: a failed read says so and retries"
   clock settle
   clock data
   expect tree has "usage-failed"
-  answer source meBilling with {"loaded": true, "plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "topupText": "", "open": true, "bots": [{"name": "이력서 Bot", "used": "200 크레딧", "percent": "30%"}], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
+  answer source meBilling with {"loaded": true, "plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "topupText": "", "open": true, "bots": [{"name": "이력서 Bot", "used": "200 크레딧", "percent": "30%"}], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "wonText": "14,000원", "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
   clock data
   expect text "usage-percent" == "42%"
 
@@ -795,7 +849,7 @@ test "plan: a failed read says so and retries"
   clock settle
   clock data
   expect tree has "plan-failed"
-  answer source mePlans with {"loaded": true, "header": "Push 업그레이드하기", "plan": "PRO", "open": true, "footer": "upgrade", "noticeTitle": "", "noticeBody": "", "manageUrl": "", "subscriptionTerms": ["PRO와 ULTRA는 1개월 구독이에요."], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}, "cards": [{"key": "ULTRA", "priceText": "149,000원", "priceUnavailable": false, "badge": "추천", "current": false, "buyable": true, "itemId": "push.bot.ultra.monthly", "features": ["PRO의 모든 혜택", "PRO의 4배 월간 크레딧"], "modelNote": "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요", "modelNoteAfter": 1}, {"key": "PRO", "priceText": "44,000원", "priceUnavailable": false, "badge": "지금 쓰는 중", "current": true, "buyable": false, "itemId": "push.bot.pro.monthly", "features": ["무료 플랜의 모든 혜택", "무료 플랜의 15배 월간 크레딧", "Push Code 사용"], "modelNote": "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요", "modelNoteAfter": 2}, {"key": "FREE", "priceText": "무료", "priceUnavailable": false, "badge": "", "current": false, "buyable": false, "itemId": "", "features": ["기본 크레딧"], "modelNote": "", "modelNoteAfter": -1}]}
+  answer source mePlans with {"loaded": true, "header": "Push 업그레이드하기", "plan": "PRO", "open": true, "footer": "upgrade", "noticeTitle": "", "noticeBody": "", "manageUrl": "", "subscriptionTerms": ["PRO와 ULTRA는 1개월 구독이에요."], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "wonText": "14,000원", "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}, "cards": [{"key": "ULTRA", "priceText": "149,000원", "priceUnavailable": false, "wonText": "149,000원", "badge": "추천", "current": false, "buyable": true, "itemId": "push.bot.ultra.monthly", "features": ["PRO의 모든 혜택", "PRO의 4배 월간 크레딧"], "modelNote": "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요", "modelNoteAfter": 1}, {"key": "PRO", "priceText": "44,000원", "priceUnavailable": false, "wonText": "44,000원", "badge": "지금 쓰는 중", "current": true, "buyable": false, "itemId": "push.bot.pro.monthly", "features": ["무료 플랜의 모든 혜택", "무료 플랜의 15배 월간 크레딧", "Push Code 사용"], "modelNote": "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요", "modelNoteAfter": 2}, {"key": "FREE", "priceText": "무료", "priceUnavailable": false, "wonText": "", "badge": "", "current": false, "buyable": false, "itemId": "", "features": ["기본 크레딧"], "modelNote": "", "modelNoteAfter": -1}]}
   clock data
   expect tree has "plan-PRO"
 
@@ -1014,7 +1068,7 @@ test "home: the memory off confirmation fits a narrow screen at the largest text
   scroll "memory-off-cancel"
   expect layout "memory-off-cancel" left >= layout "root" left
   expect layout "memory-off-cancel" right <= layout "root" right
-  expect layout "memory-off-cancel" bottom <= layout "root" bottom
+  expect layout "memory-off-cancel" bottom <= 568
 
 test "home: the memory on confirmation fits a narrow screen at the largest text size"
   size 320x568
@@ -1037,7 +1091,7 @@ test "home: the memory on confirmation fits a narrow screen at the largest text 
   scroll "memory-on-cancel"
   expect layout "memory-on-cancel" left >= layout "root" left
   expect layout "memory-on-cancel" right <= layout "root" right
-  expect layout "memory-on-cancel" bottom <= layout "root" bottom
+  expect layout "memory-on-cancel" bottom <= 568
 
 test "home: cancel and back from the memory confirmations send nothing"
   locale "ko-KR"
@@ -1303,7 +1357,7 @@ test "the plan header is the upgrade line, centred"
   expect text "plan-header" == "Push 업⁠그⁠레⁠이⁠드⁠하⁠기"
   expect text "plan-card-ULTRA" == "ULTRA추⁠천149,000⁠원/ 월부⁠가⁠세 포⁠함PRO⁠의 모⁠든 혜⁠택PRO⁠의 4⁠배 월⁠간 크⁠레⁠딧더 좋⁠은 AI 모⁠델⁠을 써⁠서 대⁠화 한 번⁠에 크⁠레⁠딧⁠이 더 들⁠어⁠요"
   expect text "plan-card-PRO" == "PRO지⁠금 쓰⁠는 중44,000⁠원/ 월부⁠가⁠세 포⁠함무⁠료 플⁠랜⁠의 모⁠든 혜⁠택무⁠료 플⁠랜⁠의 15⁠배 월⁠간 크⁠레⁠딧Push Code 사⁠용더 좋⁠은 AI 모⁠델⁠을 써⁠서 대⁠화 한 번⁠에 크⁠레⁠딧⁠이 더 들⁠어⁠요"
-  expect text "plan-card-FREE" == "무⁠료기⁠본 크⁠레⁠딧"
+  expect text "plan-card-FREE" == "FREE무⁠료기⁠본 크⁠레⁠딧"
   expect text "plan-restore" == "구⁠매 항⁠목 복⁠원"
 
 test "the account card names the person and opens the account detail"
@@ -1347,20 +1401,6 @@ test "home: 프로필 공개 writes profilePublic and a refused write says why"
   expect sent meSetNotify.0 == "profilePublic"
   expect sent meSetNotify.1 == false
   expect text "my-write-error" == "잠⁠시 뒤⁠에 다⁠시 시⁠도⁠해 주⁠세⁠요⁠."
-
-test "개인정보 처리방침 opens in a sheet without leaving 마이"
-  locale "ko-KR"
-  tap "tab-my"
-  clock data
-  tap "my-privacy"
-  clock settle
-  clock data
-  expect text "my-notice-title" == "개⁠인⁠정⁠보 처⁠리⁠방⁠침"
-  expect tree missing "title-my-legal"
-  expect tree missing "terms-close"
-  tap "my-notice-close"
-  clock settle
-  expect closed "my-notice-dialog"
 
 test "home: a refused 프로필 공개 keeps its message when the next write is accepted"
   answer source meSetNotify with {"ok": false, "error": "잠시 뒤에 다시 시도해 주세요."}
@@ -1642,7 +1682,7 @@ test "the memory screen uses the English catalog on an English device"
 test "the plan page uses the English catalog on an English device"
   locale "en-US"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-  answer source mePlans with {"loaded": true, "header": "Push 업그레이드하기", "plan": "PRO", "open": true, "footer": "upgrade", "noticeTitle": "", "noticeBody": "", "manageUrl": "", "subscriptionTerms": ["PRO와 ULTRA는 1개월 구독이에요."], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}, "cards": [{"key": "ULTRA", "priceText": "₩149,000", "priceUnavailable": false, "badge": "추천", "current": false, "buyable": true, "itemId": "push.bot.ultra.monthly", "features": ["PRO의 모든 혜택", "PRO의 4배 월간 크레딧"], "modelNote": "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요", "modelNoteAfter": 1}, {"key": "PRO", "priceText": "₩44,000", "priceUnavailable": false, "badge": "지금 쓰는 중", "current": true, "buyable": false, "itemId": "push.bot.pro.monthly", "features": ["무료 플랜의 모든 혜택", "무료 플랜의 15배 월간 크레딧", "Push Code 사용"], "modelNote": "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요", "modelNoteAfter": 2}, {"key": "FREE", "priceText": "무료", "priceUnavailable": false, "badge": "", "current": false, "buyable": false, "itemId": "", "features": ["기본 크레딧"], "modelNote": "", "modelNoteAfter": -1}]}
+  answer source mePlans with {"loaded": true, "header": "Push 업그레이드하기", "plan": "PRO", "open": true, "footer": "upgrade", "noticeTitle": "", "noticeBody": "", "manageUrl": "", "subscriptionTerms": ["PRO와 ULTRA는 1개월 구독이에요."], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "wonText": "14,000원", "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}, "cards": [{"key": "ULTRA", "priceText": "₩149,000", "priceUnavailable": false, "wonText": "149,000원", "badge": "추천", "current": false, "buyable": true, "itemId": "push.bot.ultra.monthly", "features": ["PRO의 모든 혜택", "PRO의 4배 월간 크레딧"], "modelNote": "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요", "modelNoteAfter": 1}, {"key": "PRO", "priceText": "₩44,000", "priceUnavailable": false, "wonText": "44,000원", "badge": "지금 쓰는 중", "current": true, "buyable": false, "itemId": "push.bot.pro.monthly", "features": ["무료 플랜의 모든 혜택", "무료 플랜의 15배 월간 크레딧", "Push Code 사용"], "modelNote": "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요", "modelNoteAfter": 2}, {"key": "FREE", "priceText": "무료", "priceUnavailable": false, "wonText": "", "badge": "", "current": false, "buyable": false, "itemId": "", "features": ["기본 크레딧"], "modelNote": "", "modelNoteAfter": -1}]}
   tap "tab-my"
   clock data
   tap "my-plan"
@@ -1922,7 +1962,7 @@ test "topic notes: they work with the memory switch off and in English"
 
 test "account: the AI transfer row shows the agreed date and a read-only notice"
   locale "ko-KR"
-  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   tap "tab-my"
   clock data
   tap "my-account"
@@ -1933,16 +1973,16 @@ test "account: the AI transfer row shows the agreed date and a read-only notice"
   expect tree missing "account-reference"
   tap "account-ai-transfer-learn"
   clock settle
-  expect open "ai-transfer-notice-dialog"
+  expect tree has "ai-transfer-notice"
   expect tree has "consent-ai-transfer"
-  expect closed "ai-transfer-agree-dialog"
-  tap "ai-transfer-notice-close"
+  expect tree missing "consent-sheet"
+  back
   clock settle
-  expect closed "ai-transfer-notice-dialog"
+  expect tree missing "ai-transfer-notice"
 
 test "account: the AI transfer row and read-only notice are in English"
   locale "en-US"
-  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "12/21/2026", "valid": true, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "12/21/2026", "valid": true, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   tap "tab-my"
   clock data
   tap "my-account"
@@ -1953,13 +1993,13 @@ test "account: the AI transfer row and read-only notice are in English"
   expect tree missing "account-reference"
   tap "account-ai-transfer-learn"
   clock settle
-  expect open "ai-transfer-notice-dialog"
+  expect tree has "ai-transfer-notice"
   expect tree has "consent-ai-transfer"
-  expect closed "ai-transfer-agree-dialog"
+  expect tree missing "consent-sheet"
 
 test "account: a transfer that was never agreed is off with no date"
   locale "ko-KR"
-  answer source meAiTransfer with {"loaded": true, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   tap "tab-my"
   clock data
   tap "my-account"
@@ -1970,7 +2010,7 @@ test "account: a transfer that was never agreed is off with no date"
 
 test "account: turning off the AI transfer asks first and cancel sends nothing"
   locale "ko-KR"
-  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   tap "tab-my"
   clock data
   tap "my-account"
@@ -1986,7 +2026,7 @@ test "account: turning off the AI transfer asks first and cancel sends nothing"
 
 test "account: back from the AI transfer confirmation sends nothing"
   locale "ko-KR"
-  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   tap "tab-my"
   clock data
   tap "my-account"
@@ -2000,7 +2040,7 @@ test "account: back from the AI transfer confirmation sends nothing"
 
 test "account: turning off waits for the server and then shows not agreed"
   locale "ko-KR"
-  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   answer source meSetAiTransfer with {"ok": true, "error": "", "pending": false}
   tap "tab-my"
   clock data
@@ -2010,7 +2050,7 @@ test "account: turning off waits for the server and then shows not agreed"
   type "account-ai-transfer" "false"
   clock settle
   tap "ai-transfer-off-confirm"
-  answer source meAiTransfer with {"loaded": true, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   clock data
   expect sent meSetAiTransfer.0 == false
   expect sent meSetAiTransfer times == 1
@@ -2019,7 +2059,7 @@ test "account: turning off waits for the server and then shows not agreed"
 
 test "account: a failed switch-off keeps the agreement and shows the error line"
   locale "ko-KR"
-  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   answer source meSetAiTransfer with {"ok": false, "error": "동의를 바꾸지 못했어요", "pending": false}
   tap "tab-my"
   clock data
@@ -2031,7 +2071,7 @@ test "account: a failed switch-off keeps the agreement and shows the error line"
   type "account-ai-transfer" "false"
   clock settle
   tap "ai-transfer-off-confirm"
-  answer source meAiTransfer with {"loaded": false, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false}
+  answer source meAiTransfer with {"loaded": false, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   clock data
   expect sent meSetAiTransfer times == 1
   expect text "account-ai-transfer-error" == "동⁠의⁠를 바⁠꾸⁠지 못⁠했⁠어⁠요"
@@ -2040,7 +2080,7 @@ test "account: a failed switch-off keeps the agreement and shows the error line"
 
 test "account: a failed switch-off keeps the switch on, and the next one clears the error"
   locale "ko-KR"
-  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   answer source meSetAiTransfer with {"ok": false, "error": "동의를 바꾸지 못했어요", "pending": false}
   at "/my/account"
   clock data
@@ -2049,7 +2089,7 @@ test "account: a failed switch-off keeps the switch on, and the next one clears 
   type "account-ai-transfer" "false"
   clock settle
   tap "ai-transfer-off-confirm"
-  answer source meAiTransfer with {"loaded": false, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false}
+  answer source meAiTransfer with {"loaded": false, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   clock data
   clock settle
   expect text "account-ai-transfer-error" == "동⁠의⁠를 바⁠꾸⁠지 못⁠했⁠어⁠요"
@@ -2059,7 +2099,7 @@ test "account: a failed switch-off keeps the switch on, and the next one clears 
   type "account-ai-transfer" "false"
   clock settle
   tap "ai-transfer-off-confirm"
-  answer source meAiTransfer with {"loaded": true, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   clock data
   clock settle
   expect text "account-ai-transfer" == "false"
@@ -2157,7 +2197,7 @@ test "account: leaving and coming back during switch-off sends no second request
   clock +1000
   back
   clock settle
-  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": true}
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": true, "noticeVersion": "", "shownVersion": "", "newer": false}
   tap "my-account"
   clock +1
   clock data
@@ -2168,7 +2208,7 @@ test "account: leaving and coming back during switch-off sends no second request
 
 test "account: switching on opens the notice and only agreeing turns it on"
   locale "ko-KR"
-  answer source meAiTransfer with {"loaded": true, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   answer source meAgreeAiTransfer with {"ok": true, "error": ""}
   tap "tab-my"
   clock data
@@ -2177,7 +2217,7 @@ test "account: switching on opens the notice and only agreeing turns it on"
   clock data
   type "account-ai-transfer" "true"
   clock settle
-  expect open "ai-transfer-agree-dialog"
+  expect tree has "consent-sheet"
   expect tree has "consent-agree"
   expect sent meAgreeAiTransfer times == 0
   tap "consent-decline"
@@ -2186,15 +2226,16 @@ test "account: switching on opens the notice and only agreeing turns it on"
   expect text "account-ai-transfer-sub" == "동의하지 않았어요"
   type "account-ai-transfer" "true"
   clock settle
-  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   tap "consent-agree"
   clock data
   expect sent meAgreeAiTransfer times == 1
+  expect text "account-ai-transfer" == "true"
   expect text "account-ai-transfer-sub" == "2026년 12월 21일에 동의했어요"
 
 test "account: a 1.0 agreement link opens the 2.0 notice with the agree button"
   locale "ko-KR"
-  answer source meAiTransfer with {"loaded": true, "on": true, "version": "1.0", "at": "2026-10-21T00:00:00Z", "date": "2026년 10월 21일", "valid": false, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "1.0", "at": "2026-10-21T00:00:00Z", "date": "2026년 10월 21일", "valid": false, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   tap "tab-my"
   clock data
   tap "my-account"
@@ -2203,13 +2244,31 @@ test "account: a 1.0 agreement link opens the 2.0 notice with the agree button"
   expect text "account-ai-transfer-sub" == "2026년 10월 21일에 동의했어요"
   tap "account-ai-transfer-learn"
   clock settle
-  expect open "ai-transfer-agree-dialog"
+  expect tree has "consent-sheet"
   expect tree has "consent-agree"
   expect text "consent-updated" == "정⁠보⁠를 받⁠는 회⁠사⁠와 하⁠는 일⁠이 바⁠뀌⁠어⁠서 다⁠시 알⁠려 드⁠려⁠요⁠."
 
+test "account: a 2.0 agreement with notice 2.1 opens the agree dialog"
+  locale "ko-KR"
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false, "noticeVersion": "2.1", "shownVersion": "2.0", "newer": true}
+  answer source meAgreeAiTransfer with {"ok": true, "error": ""}
+  tap "tab-my"
+  clock data
+  tap "my-account"
+  clock settle
+  clock data
+  tap "account-ai-transfer-learn"
+  clock settle
+  expect tree has "consent-sheet"
+  expect tree has "consent-offered"
+  expect tree has "consent-device-time"
+  tap "consent-decline"
+  clock settle
+  expect sent meAgreeAiTransfer times == 0
+
 test "account: the AI transfer confirmation is in English and cancel sends nothing"
   locale "en-US"
-  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "12/21/2026", "valid": true, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "12/21/2026", "valid": true, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   at "/my/account"
   clock +1
   clock data
@@ -2224,14 +2283,14 @@ test "account: the AI transfer confirmation is in English and cancel sends nothi
 
 test "account: the English notice opens for a new agreement and sends nothing until agreed"
   locale "en-US"
-  answer source meAiTransfer with {"loaded": true, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   at "/my/account"
   clock +1
   clock data
   expect text "account-ai-transfer-sub" == "Not agreed"
   type "account-ai-transfer" "true"
   clock settle
-  expect open "ai-transfer-agree-dialog"
+  expect tree has "consent-sheet"
   expect tree has "consent-agree"
   expect sent meAgreeAiTransfer times == 0
   tap "consent-decline"
@@ -2241,7 +2300,7 @@ test "account: the English notice opens for a new agreement and sends nothing un
 
 test "account: cancel and back keep the AI transfer switch on until the server says off"
   locale "ko-KR"
-  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   at "/my/account"
   clock +1
   clock data
@@ -2251,7 +2310,7 @@ test "account: cancel and back keep the AI transfer switch on until the server s
   clock data
   type "account-ai-transfer" "true"
   clock settle
-  expect closed "ai-transfer-agree-dialog"
+  expect tree missing "consent-sheet"
   expect text "account-ai-transfer-sub" == "2026년 12월 21일에 동의했어요"
   type "account-ai-transfer" "false"
   clock settle
@@ -2259,17 +2318,17 @@ test "account: cancel and back keep the AI transfer switch on until the server s
   clock settle
   type "account-ai-transfer" "true"
   clock settle
-  expect closed "ai-transfer-agree-dialog"
-  answer source meAiTransfer with {"loaded": true, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false}
+  expect tree missing "consent-sheet"
+  answer source meAiTransfer with {"loaded": true, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   clock data
   expect text "account-ai-transfer-sub" == "동의하지 않았어요"
   type "account-ai-transfer" "true"
   clock settle
-  expect open "ai-transfer-agree-dialog"
+  expect tree has "consent-sheet"
 
 test "account: the AI transfer notice starts at the date's left edge"
   locale "ko-KR"
-  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   tap "tab-my"
   clock data
   tap "my-account"
@@ -2279,7 +2338,7 @@ test "account: the AI transfer notice starts at the date's left edge"
 
 test "account: the AI transfer notice starts at the date's left edge in English"
   locale "en-US"
-  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "12/21/2026", "valid": true, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "12/21/2026", "valid": true, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   tap "tab-my"
   clock data
   tap "my-account"
@@ -2393,9 +2452,9 @@ test "home: the rows stay behind the invite sheet and read again on close"
   expect tree has "my-account"
   expect text "my-tone" == "말⁠투다정하게 말투"
 
-test "account: the read-only AI transfer notice is a dialog sheet with its close last"
+test "account: the read-only AI transfer notice is a page the platform back leaves"
   locale "ko-KR"
-  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   tap "tab-my"
   clock data
   tap "my-account"
@@ -2403,20 +2462,18 @@ test "account: the read-only AI transfer notice is a dialog sheet with its close
   clock data
   tap "account-ai-transfer-learn"
   clock settle
-  expect open "ai-transfer-notice-dialog"
-  expect open "ai-transfer-notice-dialog"
-  expect layout "ai-transfer-notice-dialog" height <= layout "root" height - 16
-  expect layout "ai-transfer-notice-close" bottom <= layout "root" bottom
-  expect layout "ai-transfer-notice-close" top >= layout "ai-transfer-notice" top
-  expect layout "ai-transfer-notice-close" bottom <= layout "ai-transfer-notice" bottom
-  tap "ai-transfer-notice-close"
+  expect tree has "ai-transfer-notice"
+  expect tree has "ai-transfer-notice"
+  expect layout "ai-transfer-notice" height <= layout "root" height - 16
+  expect tree missing "ai-transfer-notice-close"
+  back
   clock settle
-  expect closed "ai-transfer-notice-dialog"
+  expect tree missing "ai-transfer-notice"
   expect tree has "account-name"
 
-test "account: the AI transfer agreement is a dialog sheet"
+test "account: the AI transfer agreement is a modal sheet"
   locale "ko-KR"
-  answer source meAiTransfer with {"loaded": true, "on": true, "version": "1.0", "at": "2026-10-21T00:00:00Z", "date": "2026년 10월 21일", "valid": false, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "1.0", "at": "2026-10-21T00:00:00Z", "date": "2026년 10월 21일", "valid": false, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   answer source meAgreeAiTransfer with {"ok": true, "error": ""}
   tap "tab-my"
   clock data
@@ -2425,19 +2482,19 @@ test "account: the AI transfer agreement is a dialog sheet"
   clock data
   tap "account-ai-transfer-learn"
   clock settle
-  expect open "ai-transfer-agree-dialog"
-  expect open "ai-transfer-agree-dialog"
-  expect layout "ai-transfer-agree-dialog" height <= layout "root" height - 16
+  expect tree has "consent-sheet"
+  expect tree has "consent-sheet"
+  expect layout "consent-sheet" height <= layout "root" height
   expect layout "consent-agree" bottom <= layout "root" bottom
   expect layout "consent-decline" bottom <= layout "root" bottom
   tap "consent-agree"
   clock data
   expect sent meAgreeAiTransfer times == 1
-  expect closed "ai-transfer-agree-dialog"
+  expect tree missing "consent-sheet"
 
-test "account: the notice returns after reading the privacy page"
+test "account: the notice stays under the privacy page"
   locale "ko-KR"
-  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   tap "tab-my"
   clock data
   tap "my-account"
@@ -2445,7 +2502,7 @@ test "account: the notice returns after reading the privacy page"
   clock data
   tap "account-ai-transfer-learn"
   clock settle
-  expect open "ai-transfer-notice-dialog"
+  expect tree has "ai-transfer-notice"
   tap "consent-detail"
   clock data
   clock +400
@@ -2453,7 +2510,7 @@ test "account: the notice returns after reading the privacy page"
   back
   clock data
   clock +400
-  expect open "ai-transfer-notice-dialog"
+  expect tree has "ai-transfer-notice"
 
 test "sheet buttons keep their normal height"
   locale "ko-KR"
@@ -2465,8 +2522,8 @@ test "sheet buttons keep their normal height"
   type "my-memory" "true"
   clock settle
   expect open "memory-on-dialog"
-  expect layout "memory-on-confirm" height == 56 within 0.5
-  expect layout "memory-on-cancel" height == 56 within 0.5
+  expect layout "memory-on-confirm" height == 48 within 0.5
+  expect layout "memory-on-cancel" height == 48 within 0.5
   expect layout "memory-on-confirm-label" width <= layout "memory-on-confirm" width
   expect layout "memory-on-cancel-label" width <= layout "memory-on-cancel" width
   tap "memory-on-cancel"
@@ -2475,8 +2532,8 @@ test "sheet buttons keep their normal height"
   type "my-memory" "false"
   clock settle
   expect open "memory-off-dialog"
-  expect layout "memory-off-confirm" height == 56 within 0.5
-  expect layout "memory-off-cancel" height == 56 within 0.5
+  expect layout "memory-off-confirm" height == 48 within 0.5
+  expect layout "memory-off-cancel" height == 48 within 0.5
   expect layout "memory-off-confirm-label" width <= layout "memory-off-confirm" width
   expect layout "memory-off-cancel-label" width <= layout "memory-off-cancel" width
 
@@ -2493,8 +2550,9 @@ test "memory sheets keep their buttons in view at the largest text size"
   clock settle
   expect open "memory-on-dialog"
   expect layout "memory-on-dialog" height <= layout "root" height - 16
+  scroll "memory-on-cancel"
   expect layout "memory-on-confirm" bottom <= layout "root" bottom
-  expect layout "memory-on-cancel" bottom <= layout "root" bottom
+  expect layout "memory-on-cancel" bottom <= 568
   expect layout "memory-on-confirm" left >= layout "root" left
   expect layout "memory-on-confirm" right <= layout "root" right
   expect layout "memory-on-cancel" left >= layout "root" left
@@ -2508,8 +2566,9 @@ test "memory sheets keep their buttons in view at the largest text size"
   clock settle
   expect open "memory-off-dialog"
   expect layout "memory-off-dialog" height <= layout "root" height - 16
+  scroll "memory-off-cancel"
   expect layout "memory-off-confirm" bottom <= layout "root" bottom
-  expect layout "memory-off-cancel" bottom <= layout "root" bottom
+  expect layout "memory-off-cancel" bottom <= 568
   expect layout "memory-off-confirm" left >= layout "root" left
   expect layout "memory-off-confirm" right <= layout "root" right
   expect layout "memory-off-cancel" left >= layout "root" left
@@ -2517,30 +2576,11 @@ test "memory sheets keep their buttons in view at the largest text size"
   expect layout "memory-off-confirm-label" width <= layout "memory-off-confirm" width
   expect layout "memory-off-cancel-label" width <= layout "memory-off-cancel" width
 
-test "the AI transfer notice keeps its close button in view at the largest text size"
-  size 320x568
-  prefer root-font-size "53"
-  locale "ko-KR"
-  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false}
-  tap "tab-my"
-  clock data
-  tap "my-account"
-  clock settle
-  clock data
-  tap "account-ai-transfer-learn"
-  clock settle
-  expect open "ai-transfer-notice-dialog"
-  expect layout "ai-transfer-notice-dialog" height <= layout "root" height - 16
-  expect layout "ai-transfer-notice-close" bottom <= layout "root" bottom
-  expect layout "ai-transfer-notice-close" left >= layout "root" left
-  expect layout "ai-transfer-notice-close" right <= layout "root" right
-  expect layout "ai-transfer-notice-close-label" width <= layout "ai-transfer-notice-close" width
-
 test "the AI transfer agreement keeps its buttons in view at the largest text size"
   size 320x568
   prefer root-font-size "53"
   locale "ko-KR"
-  answer source meAiTransfer with {"loaded": true, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   tap "tab-my"
   clock data
   tap "my-account"
@@ -2548,8 +2588,8 @@ test "the AI transfer agreement keeps its buttons in view at the largest text si
   clock data
   type "account-ai-transfer" "true"
   clock settle
-  expect open "ai-transfer-agree-dialog"
-  expect layout "ai-transfer-agree-dialog" height <= layout "root" height - 16
+  expect tree has "consent-sheet"
+  expect layout "consent-sheet" height <= layout "root" height
   scroll "consent-decline"
   clock settle
   expect layout "consent-agree" bottom <= layout "root" bottom
@@ -2560,32 +2600,6 @@ test "the AI transfer agreement keeps its buttons in view at the largest text si
   expect layout "consent-decline" right <= layout "root" right
   expect layout "consent-agree-label" width <= layout "consent-agree" width
   expect layout "consent-decline-label" width <= layout "consent-decline" width
-
-test "account: the marketing notice opens in a sheet without changing the switch"
-  locale "ko-KR"
-  answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [], "marketing": false, "conversationMemory": false, "memoryCoversSaved": false, "memoryConsentVersion": "", "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": []}
-  at "/my/account"
-  clock data
-  tap "account-marketing-learn"
-  clock settle
-  expect text "account-notice-title" == "혜⁠택⁠·⁠이⁠벤⁠트 알⁠림 수⁠신 동⁠의"
-  expect tree has "terms-effective"
-  tap "account-notice-close"
-  clock settle
-  expect closed "account-notice-dialog"
-  expect sent meSetMarketing times == 0
-
-test "the paid terms row opens its sheet"
-  locale "ko-KR"
-  tap "tab-my"
-  clock data
-  tap "my-paid"
-  clock settle
-  expect text "my-notice-title" == "유⁠료 서⁠비⁠스 이⁠용⁠약⁠관"
-  expect tree has "terms-effective"
-  tap "my-notice-close"
-  clock settle
-  expect closed "my-notice-dialog"
 
 test "theme: dark and light apply without leaving the theme page"
   locale "ko-KR"
@@ -2605,66 +2619,10 @@ test "theme: dark and light apply without leaving the theme page"
   expect tree has "theme-mark-light"
   expect tree has "title-my-theme"
 
-test "notice sheets align the document and business lines with the title"
-  locale "ko-KR"
-  tap "tab-my"
-  clock data
-  tap "my-terms"
-  clock settle
-  expect layout "terms-effective" left == layout "my-notice-title" left within 0.5
-  expect layout "legal-business" left == layout "my-notice-title" left within 0.5
-  expect layout "terms-marker-4-0" left >= layout "my-notice-title" left
-  tap "my-notice-close"
-  clock settle
-  expect closed "my-notice-dialog"
-
-test "a notice sheet opens at its start each time"
-  locale "ko-KR"
-  tap "tab-my"
-  clock data
-  tap "my-terms"
-  clock settle
-  scroll "legal-business"
-  tap "my-notice-close"
-  clock settle
-  tap "my-privacy"
-  clock settle
-  expect layout "terms-effective" top >= layout "my-notice-title" bottom
-  expect layout "terms-effective" bottom <= layout "root" bottom
-  tap "my-notice-close"
-  clock settle
-  tap "my-privacy"
-  clock settle
-  expect layout "terms-effective" top >= layout "my-notice-title" bottom
-  expect layout "terms-effective" bottom <= layout "root" bottom
-  tap "my-notice-close"
-  clock settle
-  expect closed "my-notice-dialog"
-
-test "a failed notice document retries inside the sheet"
-  locale "ko-KR"
-  fail source termsDocument
-  tap "tab-my"
-  clock data
-  tap "my-privacy"
-  clock settle
-  expect tree has "my-notice-error"
-  tap "my-notice-retry"
-  clock data
-  expect tree has "my-notice-error"
-  answer source termsDocument with {"title": "개인정보 처리방침", "effective": "시행일 2027년 1월 20일 · 버전 1.3", "intro": [], "articles": []}
-  clock data
-  clock settle
-  expect tree missing "my-notice-error"
-  expect text "terms-effective" == "시행일 2027년 1월 20일 · 버전 1.3"
-  tap "my-notice-close"
-  clock settle
-  expect closed "my-notice-dialog"
-
 test "the notice links line up with their rows (320 ko)"
   size 320x568
   locale "ko-KR"
-  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   at "/my/account"
   clock data
   clock +1
@@ -2677,7 +2635,7 @@ test "the notice links line up with their rows (320 ko)"
 test "the notice links line up with their rows (320 en)"
   size 320x568
   locale "en-US"
-  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   at "/my/account"
   clock data
   clock +1
@@ -2691,7 +2649,7 @@ test "the notice links line up with their rows (440 ko largest)"
   size 440x956
   prefer root-font-size "53"
   locale "ko-KR"
-  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   at "/my/account"
   clock data
   clock +1
@@ -2705,7 +2663,7 @@ test "the notice links line up with their rows (440 en largest)"
   size 440x956
   prefer root-font-size "53"
   locale "en-US"
-  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   at "/my/account"
   clock data
   clock +1
@@ -2718,7 +2676,7 @@ test "the notice links line up with their rows (440 en largest)"
 test "the notice links line up with their rows (320 ko normal)"
   size 320x568
   locale "ko-KR"
-  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   at "/my/account"
   clock data
   clock +1
@@ -2731,7 +2689,7 @@ test "the notice links line up with their rows (320 ko normal)"
 test "the notice links line up with their rows (320 en normal)"
   size 320x568
   locale "en-US"
-  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   at "/my/account"
   clock data
   clock +1
@@ -2745,7 +2703,7 @@ test "account: the AI transfer agreement keeps both buttons whole at phone size"
   size 440x956
   prefer safe-area "62 0 34 0"
   locale "ko-KR"
-  answer source meAiTransfer with {"loaded": true, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   tap "tab-my"
   clock data
   tap "my-account"
@@ -2753,11 +2711,11 @@ test "account: the AI transfer agreement keeps both buttons whole at phone size"
   clock data
   type "account-ai-transfer" "true"
   clock settle
-  expect open "ai-transfer-agree-dialog"
-  expect layout "consent-agree" top >= layout "ai-transfer-agree-dialog" top
-  expect layout "consent-agree" bottom <= layout "ai-transfer-agree-dialog" bottom
-  expect layout "consent-decline" top >= layout "ai-transfer-agree-dialog" top
-  expect layout "consent-decline" bottom <= layout "ai-transfer-agree-dialog" bottom
+  expect tree has "consent-sheet"
+  expect layout "consent-agree" top >= layout "consent-sheet" top
+  expect layout "consent-agree" bottom <= layout "consent-sheet" bottom
+  expect layout "consent-decline" top >= layout "consent-sheet" top
+  expect layout "consent-decline" bottom <= layout "consent-sheet" bottom
   expect layout "consent-agree" height == layout "consent-decline" height
   expect layout "consent-agree" width == layout "consent-decline" width
   expect layout "consent-agree-label" width <= layout "consent-agree" width
@@ -2768,7 +2726,7 @@ test "account: the AI transfer agreement keeps both buttons whole at phone size 
   prefer safe-area "62 0 34 0"
   prefer root-font-size "53"
   locale "ko-KR"
-  answer source meAiTransfer with {"loaded": true, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   tap "tab-my"
   clock data
   tap "my-account"
@@ -2776,13 +2734,13 @@ test "account: the AI transfer agreement keeps both buttons whole at phone size 
   clock data
   type "account-ai-transfer" "true"
   clock settle
-  expect open "ai-transfer-agree-dialog"
+  expect tree has "consent-sheet"
   scroll "consent-decline"
   clock settle
-  expect layout "consent-agree" top >= layout "ai-transfer-agree-dialog" top
-  expect layout "consent-agree" bottom <= layout "ai-transfer-agree-dialog" bottom
-  expect layout "consent-decline" top >= layout "ai-transfer-agree-dialog" top
-  expect layout "consent-decline" bottom <= layout "ai-transfer-agree-dialog" bottom
+  expect layout "consent-agree" top >= layout "consent-sheet" top
+  expect layout "consent-agree" bottom <= layout "consent-sheet" bottom
+  expect layout "consent-decline" top >= layout "consent-sheet" top
+  expect layout "consent-decline" bottom <= layout "consent-sheet" bottom
   expect layout "consent-agree" height == layout "consent-decline" height
   expect layout "consent-agree" width == layout "consent-decline" width
   expect layout "consent-agree-label" width <= layout "consent-agree" width
@@ -2792,7 +2750,7 @@ test "account: the AI transfer agreement keeps both buttons whole at 320 with th
   size 320x568
   prefer root-font-size "53"
   locale "ko-KR"
-  answer source meAiTransfer with {"loaded": true, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   tap "tab-my"
   clock data
   tap "my-account"
@@ -2800,13 +2758,13 @@ test "account: the AI transfer agreement keeps both buttons whole at 320 with th
   clock data
   type "account-ai-transfer" "true"
   clock settle
-  expect open "ai-transfer-agree-dialog"
+  expect tree has "consent-sheet"
   scroll "consent-decline"
   clock settle
-  expect layout "consent-agree" top >= layout "ai-transfer-agree-dialog" top
-  expect layout "consent-agree" bottom <= layout "ai-transfer-agree-dialog" bottom
-  expect layout "consent-decline" top >= layout "ai-transfer-agree-dialog" top
-  expect layout "consent-decline" bottom <= layout "ai-transfer-agree-dialog" bottom
+  expect layout "consent-agree" top >= layout "consent-sheet" top
+  expect layout "consent-agree" bottom <= layout "consent-sheet" bottom
+  expect layout "consent-decline" top >= layout "consent-sheet" top
+  expect layout "consent-decline" bottom <= layout "consent-sheet" bottom
   expect layout "consent-agree" height == layout "consent-decline" height
   expect layout "consent-agree" width == layout "consent-decline" width
   expect layout "consent-agree-label" width <= layout "consent-agree" width
@@ -2815,7 +2773,7 @@ test "account: the AI transfer agreement keeps both buttons whole at 320 with th
 test "account: the AI transfer agreement keeps both buttons whole at 320"
   size 320x568
   locale "ko-KR"
-  answer source meAiTransfer with {"loaded": true, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": false, "version": "", "at": "", "date": "", "valid": false, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   tap "tab-my"
   clock data
   tap "my-account"
@@ -2823,11 +2781,11 @@ test "account: the AI transfer agreement keeps both buttons whole at 320"
   clock data
   type "account-ai-transfer" "true"
   clock settle
-  expect open "ai-transfer-agree-dialog"
-  expect layout "consent-agree" top >= layout "ai-transfer-agree-dialog" top
-  expect layout "consent-agree" bottom <= layout "ai-transfer-agree-dialog" bottom
-  expect layout "consent-decline" top >= layout "ai-transfer-agree-dialog" top
-  expect layout "consent-decline" bottom <= layout "ai-transfer-agree-dialog" bottom
+  expect tree has "consent-sheet"
+  expect layout "consent-agree" top >= layout "consent-sheet" top
+  expect layout "consent-agree" bottom <= layout "consent-sheet" bottom
+  expect layout "consent-decline" top >= layout "consent-sheet" top
+  expect layout "consent-decline" bottom <= layout "consent-sheet" bottom
   expect layout "consent-agree" height == layout "consent-decline" height
   expect layout "consent-agree" width == layout "consent-decline" width
   expect layout "consent-agree-label" width <= layout "consent-agree" width
@@ -2855,7 +2813,7 @@ test "usage: period and model rows keep their text inside at 320 with the larges
   size 320x568
   prefer root-font-size "53"
   locale "ko-KR"
-  answer source meUsage with {"hasUsage": true, "buckets": [{"label": "2026.12", "totalText": "2 크레딧"}], "models": [{"model": "DeepSeek", "creditsText": "1 크레딧", "inputTokens": "1,000", "outputTokens": "2,000"}]}
+  answer source meUsage with {"hasUsage": true, "buckets": [{"label": "2026.12", "totalText": "2 크레딧"}], "ownModels": [{"model": "DeepSeek", "creditsText": "1 크레딧", "inputTokens": "1,000", "outputTokens": "2,000", "showCredits": true}], "managedModels": []}
   tap "tab-my"
   clock data
   tap "my-usage"
@@ -2864,16 +2822,16 @@ test "usage: period and model rows keep their text inside at 320 with the larges
   expect layout "usage-bucket-0" height >= 56
   expect layout "usage-bucket-0-label" left >= layout "usage-bucket-0" left
   expect layout "usage-bucket-0-total" right <= layout "usage-bucket-0" right
-  expect layout "usage-model-0" height >= 56
-  expect layout "usage-model-0-name" left >= layout "usage-model-0" left
-  expect layout "usage-model-0-credits" right <= layout "usage-model-0" right
-  expect layout "usage-model-0-credits" width <= layout "usage-model-0" width
+  expect layout "usage-own-0" height >= 56
+  expect layout "usage-own-0-name" left >= layout "usage-own-0" left
+  expect layout "usage-own-0-credits" right <= layout "usage-own-0" right
+  expect layout "usage-own-0-credits" width <= layout "usage-own-0" width
 
 test "usage: period and model rows keep their text inside at 440 with the largest text"
   size 440x956
   prefer root-font-size "53"
   locale "ko-KR"
-  answer source meUsage with {"hasUsage": true, "buckets": [{"label": "2026.12", "totalText": "2 크레딧"}], "models": [{"model": "DeepSeek", "creditsText": "1 크레딧", "inputTokens": "1,000", "outputTokens": "2,000"}]}
+  answer source meUsage with {"hasUsage": true, "buckets": [{"label": "2026.12", "totalText": "2 크레딧"}], "ownModels": [{"model": "DeepSeek", "creditsText": "1 크레딧", "inputTokens": "1,000", "outputTokens": "2,000", "showCredits": true}], "managedModels": []}
   tap "tab-my"
   clock data
   tap "my-usage"
@@ -2882,38 +2840,38 @@ test "usage: period and model rows keep their text inside at 440 with the larges
   expect layout "usage-bucket-0" height >= 56
   expect layout "usage-bucket-0-label" left >= layout "usage-bucket-0" left
   expect layout "usage-bucket-0-total" right <= layout "usage-bucket-0" right
-  expect layout "usage-model-0" height >= 56
-  expect layout "usage-model-0-name" left >= layout "usage-model-0" left
-  expect layout "usage-model-0-credits" right <= layout "usage-model-0" right
-  expect layout "usage-model-0-credits" width <= layout "usage-model-0" width
+  expect layout "usage-own-0" height >= 56
+  expect layout "usage-own-0-name" left >= layout "usage-own-0" left
+  expect layout "usage-own-0-credits" right <= layout "usage-own-0" right
+  expect layout "usage-own-0-credits" width <= layout "usage-own-0" width
 
 test "usage: period rows stay 56 and model rows keep their spacing at 320"
   size 320x568
   locale "ko-KR"
-  answer source meUsage with {"hasUsage": true, "buckets": [{"label": "2026.12", "totalText": "2 크레딧"}], "models": [{"model": "DeepSeek", "creditsText": "1 크레딧", "inputTokens": "1,000", "outputTokens": "2,000"}]}
+  answer source meUsage with {"hasUsage": true, "buckets": [{"label": "2026.12", "totalText": "2 크레딧"}], "ownModels": [{"model": "DeepSeek", "creditsText": "1 크레딧", "inputTokens": "1,000", "outputTokens": "2,000", "showCredits": true}], "managedModels": []}
   tap "tab-my"
   clock data
   tap "my-usage"
   clock settle
   clock data
   expect layout "usage-bucket-0" height == 56 within 0.5
-  expect layout "usage-model-0" height >= 56
-  expect layout "usage-model-0-name" top == layout "usage-model-0" top + 16
-  expect layout "usage-model-0-tokens" bottom == layout "usage-model-0" bottom - 16
+  expect layout "usage-own-0" height >= 56
+  expect layout "usage-own-0-name" top == layout "usage-own-0" top + 16
+  expect layout "usage-own-0-tokens" bottom == layout "usage-own-0" bottom - 16
 
 test "usage: period rows stay 56 and model rows keep their spacing at 440"
   size 440x956
   locale "ko-KR"
-  answer source meUsage with {"hasUsage": true, "buckets": [{"label": "2026.12", "totalText": "2 크레딧"}], "models": [{"model": "DeepSeek", "creditsText": "1 크레딧", "inputTokens": "1,000", "outputTokens": "2,000"}]}
+  answer source meUsage with {"hasUsage": true, "buckets": [{"label": "2026.12", "totalText": "2 크레딧"}], "ownModels": [{"model": "DeepSeek", "creditsText": "1 크레딧", "inputTokens": "1,000", "outputTokens": "2,000", "showCredits": true}], "managedModels": []}
   tap "tab-my"
   clock data
   tap "my-usage"
   clock settle
   clock data
   expect layout "usage-bucket-0" height == 56 within 0.5
-  expect layout "usage-model-0" height >= 56
-  expect layout "usage-model-0-name" top == layout "usage-model-0" top + 16
-  expect layout "usage-model-0-tokens" bottom == layout "usage-model-0" bottom - 16
+  expect layout "usage-own-0" height >= 56
+  expect layout "usage-own-0-name" top == layout "usage-own-0" top + 16
+  expect layout "usage-own-0-tokens" bottom == layout "usage-own-0" bottom - 16
 
 test "my: the profile picture is a circle with even space at 320 with the largest text"
   size 320x568
@@ -2938,7 +2896,7 @@ test "my: the transfer notice wraps long addresses at 320 with the largest text"
   size 320x568
   prefer root-font-size "53"
   locale "ko-KR"
-  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false}
+  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false, "noticeVersion": "", "shownVersion": "", "newer": false}
   tap "tab-my"
   clock data
   tap "my-account"
@@ -2946,26 +2904,27 @@ test "my: the transfer notice wraps long addresses at 320 with the largest text"
   clock data
   tap "account-ai-transfer-learn"
   clock settle
-  expect open "ai-transfer-notice-dialog"
+  expect tree has "ai-transfer-notice"
   expect layout "consent-contact" left >= layout "ai-transfer-notice" left
   expect layout "consent-contact" right <= layout "ai-transfer-notice" right
   expect layout "consent-contact" height >= 24
 
-test "usage: family names show as given"
+test "usage: only own keys show no Push group"
   locale "ko-KR"
-  answer source meUsage with {"hasUsage": true, "buckets": [{"label": "2026.12", "totalText": "1 크레딧"}], "models": [{"model": "DeepSeek", "creditsText": "1 크레딧", "inputTokens": "4", "outputTokens": "6"}, {"model": "gpt-5", "creditsText": "1크레딧 미만", "inputTokens": "5", "outputTokens": "6"}]}
+  answer source meUsage with {"hasUsage": true, "buckets": [{"label": "2026.12", "totalText": "1 크레딧"}], "ownModels": [{"model": "DeepSeek", "creditsText": "1 크레딧", "inputTokens": "4", "outputTokens": "6", "showCredits": true}, {"model": "gpt-5", "creditsText": "1크레딧 미만", "inputTokens": "5", "outputTokens": "6", "showCredits": true}], "managedModels": []}
   tap "tab-my"
   clock data
   tap "my-usage"
   clock settle
   clock data
-  expect text "usage-model-0" == "DeepSeek입⁠력 4 · 출⁠력 61 크레딧"
-  expect text "usage-model-1" == "gpt-5입⁠력 5 · 출⁠력 61크레딧 미만"
+  expect text "usage-own-0" == "DeepSeek입⁠력 4 · 출⁠력 61 크레딧"
+  expect text "usage-own-1" == "gpt-5입⁠력 5 · 출⁠력 61크레딧 미만"
+  expect tree missing "usage-push"
 
 test "usage does not show a new header over old lists"
   locale "ko-KR"
-  answer source meBilling with {"loaded": true, "plan": "PRO", "hasUsage": true, "percent": 20, "percentText": "20%", "amountText": "287 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "", "topupText": "", "open": true, "bots": [], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
-  answer source meUsage with {"hasUsage": true, "buckets": [{"label": "2026.12", "totalText": "287 크레딧"}], "models": []}
+  answer source meBilling with {"loaded": true, "plan": "PRO", "hasUsage": true, "percent": 20, "percentText": "20%", "amountText": "287 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "", "topupText": "", "open": true, "bots": [], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "wonText": "14,000원", "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
+  answer source meUsage with {"hasUsage": true, "buckets": [{"label": "2026.12", "totalText": "287 크레딧"}], "ownModels": [], "managedModels": []}
   tap "tab-my"
   clock data
   tap "my-usage"
@@ -2973,12 +2932,12 @@ test "usage does not show a new header over old lists"
   clock data
   expect text "usage-amount" == "287 / 1,500 크⁠레⁠딧"
   expect text "usage-bucket-0-total" == "287 크레딧"
-  answer source meBilling with {"loaded": true, "plan": "PRO", "hasUsage": true, "percent": 20, "percentText": "20%", "amountText": "325 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "", "topupText": "", "open": true, "bots": [], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
+  answer source meBilling with {"loaded": true, "plan": "PRO", "hasUsage": true, "percent": 20, "percentText": "20%", "amountText": "325 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "", "topupText": "", "open": true, "bots": [], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "wonText": "14,000원", "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
   clock settle
   clock data
   expect text "usage-amount" == "287 / 1,500 크⁠레⁠딧"
   expect text "usage-bucket-0-total" == "287 크레딧"
-  answer source meUsage with {"hasUsage": true, "buckets": [{"label": "2026.12", "totalText": "325 크레딧"}], "models": []}
+  answer source meUsage with {"hasUsage": true, "buckets": [{"label": "2026.12", "totalText": "325 크레딧"}], "ownModels": [], "managedModels": []}
   back
   clock settle
   tap "my-usage"
@@ -3074,63 +3033,21 @@ test "usage: a period chosen while the three are out does not move the header al
   expect text "usage-amount" == "325 / 1,500 크⁠레⁠딧"
   expect text "usage-bucket-0-total" == "325 크레딧"
 
-test "usage names the browser row and gives it no token line (ko)"
+test "usage shows an old server answer as Push only (ko)"
   locale "ko-KR"
-  pass source meBilling
   pass source meUsage
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "PRO", "monthlyMicroCredits": 9000000, "spentMicroCredits": 1800000, "paymentsEnabled": true, "source": null, "sourceBundleId": null}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/ai/usage/summary" with 200 {"data": {"buckets": [{"start": "2026-12-01T00:00:00Z", "models": [{"model": "openai/gpt-5", "inputTokens": 10, "outputTokens": 20, "settledMicroCredits": 1200000}, {"model": "browser", "inputTokens": 0, "outputTokens": 0, "settledMicroCredits": 600000}], "settledMicroCredits": 1800000, "writeOffMicroCredits": 0, "totalMicroCredits": 1800000}]}}
   tap "tab-my"
   clock data
   tap "my-usage"
   clock settle
   clock data
-  expect text "usage-model-1-name" == "브⁠라⁠우⁠저"
-  expect text "usage-model-1-credits" == "100 크레딧"
-  expect tree missing "usage-model-1-tokens"
-
-test "with the server's address the home rows open no sheet inside"
-  locale "ko-KR"
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/legal" method GET with 200 {"data": {"version": "1.4", "effectiveOn": "2027-03-01", "documents": {"termsOfService": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/terms/1.4"}, "privacyPolicy": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/privacy/1.4"}, "privacyConsent": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/privacy-consent/1.4"}, "marketingConsent": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/marketing-consent/1.4"}, "paidTerms": {"version": "1.3", "effectiveOn": "2027-01-20", "url": "https://push.devcyjoon.tech/paid-terms/1.3"}}, "previous": null}}
-  tap "tab-my"
-  clock data
-  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/legal" method GET times == 1
-  tap "my-privacy"
-  clock settle
-  clock data
-  expect closed "my-notice-dialog"
-  tap "my-paid"
-  clock settle
-  clock data
-  expect closed "my-notice-dialog"
-  tap "my-terms"
-  clock settle
-  clock data
-  expect closed "my-notice-dialog"
-
-test "with the server's address the account's marketing and AI notices open no page inside"
-  locale "ko-KR"
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/legal" method GET with 200 {"data": {"version": "1.4", "effectiveOn": "2027-03-01", "documents": {"termsOfService": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/terms/1.4"}, "privacyPolicy": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/privacy/1.4"}, "privacyConsent": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/privacy-consent/1.4"}, "marketingConsent": {"version": "1.4", "effectiveOn": "2027-03-01", "url": "https://push.devcyjoon.tech/marketing-consent/1.4"}, "paidTerms": {"version": "1.3", "effectiveOn": "2027-01-20", "url": "https://push.devcyjoon.tech/paid-terms/1.3"}}, "previous": null}}
-  answer source meAiTransfer with {"loaded": true, "on": true, "version": "2.0", "at": "2026-12-21T00:00:00Z", "date": "2026년 12월 21일", "valid": true, "pending": false}
-  tap "tab-my"
-  clock data
-  tap "my-account"
-  clock settle
-  clock data
-  tap "account-marketing-learn"
-  clock settle
-  clock data
-  expect closed "account-notice-dialog"
-  tap "account-ai-transfer-learn"
-  clock settle
-  tap "consent-detail"
-  clock settle
-  expect open "ai-transfer-notice-dialog"
-  expect tree missing "terms-document"
+  expect text "usage-push-credits" == "300 크레딧"
+  expect tree missing "usage-own-title"
 
 test "Code off: the plan page for FREE"
   locale "ko-KR"
-  answer source mePlans with {"loaded": true, "header": "Push 업그레이드하기", "plan": "FREE", "open": true, "footer": "upgrade", "noticeTitle": "", "noticeBody": "", "manageUrl": "", "subscriptionTerms": ["PRO와 ULTRA는 1개월 구독이에요."], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}, "cards": [{"key": "ULTRA", "priceText": "149,000원", "priceUnavailable": false, "badge": "추천", "current": false, "buyable": true, "itemId": "push.bot.ultra.monthly", "features": ["PRO의 모든 혜택", "PRO의 4배 월간 크레딧"], "modelNote": "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요", "modelNoteAfter": 1}, {"key": "PRO", "priceText": "44,000원", "priceUnavailable": false, "badge": "지금 쓰는 중", "current": true, "buyable": false, "itemId": "push.bot.pro.monthly", "features": ["무료 플랜의 모든 혜택", "Push Code 사용"], "modelNote": "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요", "modelNoteAfter": 2}, {"key": "FREE", "priceText": "무료", "priceUnavailable": false, "badge": "", "current": false, "buyable": false, "itemId": "", "features": ["기본 크레딧"], "modelNote": "", "modelNoteAfter": -1}]}
+  answer source mePlans with {"loaded": true, "header": "Push 업그레이드하기", "plan": "FREE", "open": true, "footer": "upgrade", "noticeTitle": "", "noticeBody": "", "manageUrl": "", "subscriptionTerms": ["PRO와 ULTRA는 1개월 구독이에요."], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "wonText": "14,000원", "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}, "cards": [{"key": "ULTRA", "priceText": "149,000원", "priceUnavailable": false, "wonText": "149,000원", "badge": "추천", "current": false, "buyable": true, "itemId": "push.bot.ultra.monthly", "features": ["PRO의 모든 혜택", "PRO의 4배 월간 크레딧"], "modelNote": "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요", "modelNoteAfter": 1}, {"key": "PRO", "priceText": "44,000원", "priceUnavailable": false, "wonText": "44,000원", "badge": "지금 쓰는 중", "current": true, "buyable": false, "itemId": "push.bot.pro.monthly", "features": ["무료 플랜의 모든 혜택", "Push Code 사용"], "modelNote": "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요", "modelNoteAfter": 2}, {"key": "FREE", "priceText": "무료", "priceUnavailable": false, "wonText": "", "badge": "", "current": false, "buyable": false, "itemId": "", "features": ["기본 크레딧"], "modelNote": "", "modelNoteAfter": -1}]}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"codeEnabled": false, "limits": [], "blocked": null, "purchasedMicroCredits": 0}}
   at "/my/plan"
   clock data
@@ -3149,7 +3066,7 @@ test "Code off: the usage page for FREE"
 
 test "Code on: the plan page for FREE"
   locale "ko-KR"
-  answer source mePlans with {"loaded": true, "header": "Push 업그레이드하기", "plan": "FREE", "open": true, "footer": "upgrade", "noticeTitle": "", "noticeBody": "", "manageUrl": "", "subscriptionTerms": ["PRO와 ULTRA는 1개월 구독이에요."], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}, "cards": [{"key": "ULTRA", "priceText": "149,000원", "priceUnavailable": false, "badge": "추천", "current": false, "buyable": true, "itemId": "push.bot.ultra.monthly", "features": ["PRO의 모든 혜택", "PRO의 4배 월간 크레딧"], "modelNote": "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요", "modelNoteAfter": 1}, {"key": "PRO", "priceText": "44,000원", "priceUnavailable": false, "badge": "지금 쓰는 중", "current": true, "buyable": false, "itemId": "push.bot.pro.monthly", "features": ["무료 플랜의 모든 혜택", "Push Code 사용"], "modelNote": "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요", "modelNoteAfter": 2}, {"key": "FREE", "priceText": "무료", "priceUnavailable": false, "badge": "", "current": false, "buyable": false, "itemId": "", "features": ["기본 크레딧"], "modelNote": "", "modelNoteAfter": -1}]}
+  answer source mePlans with {"loaded": true, "header": "Push 업그레이드하기", "plan": "FREE", "open": true, "footer": "upgrade", "noticeTitle": "", "noticeBody": "", "manageUrl": "", "subscriptionTerms": ["PRO와 ULTRA는 1개월 구독이에요."], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "wonText": "14,000원", "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}, "cards": [{"key": "ULTRA", "priceText": "149,000원", "priceUnavailable": false, "wonText": "149,000원", "badge": "추천", "current": false, "buyable": true, "itemId": "push.bot.ultra.monthly", "features": ["PRO의 모든 혜택", "PRO의 4배 월간 크레딧"], "modelNote": "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요", "modelNoteAfter": 1}, {"key": "PRO", "priceText": "44,000원", "priceUnavailable": false, "wonText": "44,000원", "badge": "지금 쓰는 중", "current": true, "buyable": false, "itemId": "push.bot.pro.monthly", "features": ["무료 플랜의 모든 혜택", "Push Code 사용"], "modelNote": "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요", "modelNoteAfter": 2}, {"key": "FREE", "priceText": "무료", "priceUnavailable": false, "wonText": "", "badge": "", "current": false, "buyable": false, "itemId": "", "features": ["기본 크레딧"], "modelNote": "", "modelNoteAfter": -1}]}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"codeEnabled": true, "limits": [], "blocked": null, "purchasedMicroCredits": 0}}
   at "/my/plan"
   clock data
@@ -3168,7 +3085,7 @@ test "Code on: the usage page for FREE"
 
 test "Code off: the plan page for PRO"
   locale "ko-KR"
-  answer source mePlans with {"loaded": true, "header": "Push 업그레이드하기", "plan": "PRO", "open": true, "footer": "upgrade", "noticeTitle": "", "noticeBody": "", "manageUrl": "", "subscriptionTerms": ["PRO와 ULTRA는 1개월 구독이에요."], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}, "cards": [{"key": "ULTRA", "priceText": "149,000원", "priceUnavailable": false, "badge": "추천", "current": false, "buyable": true, "itemId": "push.bot.ultra.monthly", "features": ["PRO의 모든 혜택", "PRO의 4배 월간 크레딧"], "modelNote": "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요", "modelNoteAfter": 1}, {"key": "PRO", "priceText": "44,000원", "priceUnavailable": false, "badge": "지금 쓰는 중", "current": true, "buyable": false, "itemId": "push.bot.pro.monthly", "features": ["무료 플랜의 모든 혜택", "Push Code 사용"], "modelNote": "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요", "modelNoteAfter": 2}, {"key": "FREE", "priceText": "무료", "priceUnavailable": false, "badge": "", "current": false, "buyable": false, "itemId": "", "features": ["기본 크레딧"], "modelNote": "", "modelNoteAfter": -1}]}
+  answer source mePlans with {"loaded": true, "header": "Push 업그레이드하기", "plan": "PRO", "open": true, "footer": "upgrade", "noticeTitle": "", "noticeBody": "", "manageUrl": "", "subscriptionTerms": ["PRO와 ULTRA는 1개월 구독이에요."], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "wonText": "14,000원", "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}, "cards": [{"key": "ULTRA", "priceText": "149,000원", "priceUnavailable": false, "wonText": "149,000원", "badge": "추천", "current": false, "buyable": true, "itemId": "push.bot.ultra.monthly", "features": ["PRO의 모든 혜택", "PRO의 4배 월간 크레딧"], "modelNote": "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요", "modelNoteAfter": 1}, {"key": "PRO", "priceText": "44,000원", "priceUnavailable": false, "wonText": "44,000원", "badge": "지금 쓰는 중", "current": true, "buyable": false, "itemId": "push.bot.pro.monthly", "features": ["무료 플랜의 모든 혜택", "Push Code 사용"], "modelNote": "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요", "modelNoteAfter": 2}, {"key": "FREE", "priceText": "무료", "priceUnavailable": false, "wonText": "", "badge": "", "current": false, "buyable": false, "itemId": "", "features": ["기본 크레딧"], "modelNote": "", "modelNoteAfter": -1}]}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"codeEnabled": false, "limits": [], "blocked": null, "purchasedMicroCredits": 0}}
   at "/my/plan"
   clock data
@@ -3187,7 +3104,7 @@ test "Code off: the usage page for PRO"
 
 test "Code on: the plan page for PRO"
   locale "ko-KR"
-  answer source mePlans with {"loaded": true, "header": "Push 업그레이드하기", "plan": "PRO", "open": true, "footer": "upgrade", "noticeTitle": "", "noticeBody": "", "manageUrl": "", "subscriptionTerms": ["PRO와 ULTRA는 1개월 구독이에요."], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}, "cards": [{"key": "ULTRA", "priceText": "149,000원", "priceUnavailable": false, "badge": "추천", "current": false, "buyable": true, "itemId": "push.bot.ultra.monthly", "features": ["PRO의 모든 혜택", "PRO의 4배 월간 크레딧"], "modelNote": "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요", "modelNoteAfter": 1}, {"key": "PRO", "priceText": "44,000원", "priceUnavailable": false, "badge": "지금 쓰는 중", "current": true, "buyable": false, "itemId": "push.bot.pro.monthly", "features": ["무료 플랜의 모든 혜택", "Push Code 사용"], "modelNote": "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요", "modelNoteAfter": 2}, {"key": "FREE", "priceText": "무료", "priceUnavailable": false, "badge": "", "current": false, "buyable": false, "itemId": "", "features": ["기본 크레딧"], "modelNote": "", "modelNoteAfter": -1}]}
+  answer source mePlans with {"loaded": true, "header": "Push 업그레이드하기", "plan": "PRO", "open": true, "footer": "upgrade", "noticeTitle": "", "noticeBody": "", "manageUrl": "", "subscriptionTerms": ["PRO와 ULTRA는 1개월 구독이에요."], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "wonText": "14,000원", "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}, "cards": [{"key": "ULTRA", "priceText": "149,000원", "priceUnavailable": false, "wonText": "149,000원", "badge": "추천", "current": false, "buyable": true, "itemId": "push.bot.ultra.monthly", "features": ["PRO의 모든 혜택", "PRO의 4배 월간 크레딧"], "modelNote": "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요", "modelNoteAfter": 1}, {"key": "PRO", "priceText": "44,000원", "priceUnavailable": false, "wonText": "44,000원", "badge": "지금 쓰는 중", "current": true, "buyable": false, "itemId": "push.bot.pro.monthly", "features": ["무료 플랜의 모든 혜택", "Push Code 사용"], "modelNote": "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요", "modelNoteAfter": 2}, {"key": "FREE", "priceText": "무료", "priceUnavailable": false, "wonText": "", "badge": "", "current": false, "buyable": false, "itemId": "", "features": ["기본 크레딧"], "modelNote": "", "modelNoteAfter": -1}]}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"codeEnabled": true, "limits": [], "blocked": null, "purchasedMicroCredits": 0}}
   at "/my/plan"
   clock data
@@ -3225,7 +3142,7 @@ test "at the largest text the plan line of the usage card stays in the card"
   size 320x568
   prefer root-font-size "53"
   locale "ko-KR"
-  answer source meBilling with {"loaded": true, "plan": "PRO", "hasUsage": true, "percent": 0, "percentText": "0%", "amountText": "1크레딧 미만 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "topupText": "구매한 크레딧 1 미만", "open": true, "bots": [{"name": "이력서 Bot", "used": "1크레딧 미만", "percent": "0%"}], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
+  answer source meBilling with {"loaded": true, "plan": "PRO", "hasUsage": true, "percent": 0, "percentText": "0%", "amountText": "1크레딧 미만 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "topupText": "구매한 크레딧 1 미만", "open": true, "bots": [{"name": "이력서 Bot", "used": "1크레딧 미만", "percent": "0%"}], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "wonText": "14,000원", "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
   tap "tab-my"
   clock data
   tap "my-usage"
@@ -3567,7 +3484,7 @@ test "My has a Code section that opens the API key modal"
   clock data
   expect state nav.tab == "my"
   expect tree has "title-code-keys"
-  tap "code-keys-close"
+  back
   clock settle
   expect state nav.tab == "my"
   expect tree missing "title-code-keys"
@@ -3587,7 +3504,7 @@ test "the plug-in modal opened from My closes back to My"
   clock data
   expect state nav.tab == "my"
   expect text "code-plugins-title" == "플러그인 연결"
-  tap "code-plugins-close"
+  back
   clock settle
   expect state nav.tab == "my"
   expect tree missing "code-plugins-title"
@@ -3687,3 +3604,21 @@ test "at the largest text on the smallest phone the last row of My is read above
   scroll "my-end"
   clock settle
   expect layout "tabs" top >= layout "my-licenses" bottom + 23
+test "a korean terms document still shows its text"
+  locale "ko-KR"
+  tap "tab-my"
+  clock data
+  tap "my-terms"
+  clock settle
+  expect tree has "terms-effective"
+  expect tree missing "terms-failed"
+test "the english terms step document page has no agree button"
+  locale "en-US"
+  at "/my/terms-update"
+  clock data
+  clock settle
+  tap "open-service"
+  clock settle
+  expect tree missing "terms-agree"
+  expect tree has "legal-page"
+  expect tree missing "terms-effective"

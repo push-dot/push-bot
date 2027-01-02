@@ -1,0 +1,13 @@
+use segLabel, radiusPill from "../../../theme/tokens.contract"
+
+component MaterialsKinds
+  props
+    tab: string
+    pick: action
+  view
+    column padding="16px 16px 8px" width="100%" box-sizing="border-box"
+      row role="radiogroup" aria-label=t("materials.kindAria") gap=4 overflow-x="auto" scrollbar-width="none"
+        for kind in ["all", "doc", "bookmark", "link", "career"] key=kind
+          button role="radio" aria-checked=(tab == kind) press=pick(kind) testId=`tab-${kind}` flex-grow=0 flex-shrink=0 flex-basis="auto" padding="8px 14px" min-height=44 box-sizing="border-box" class=radiusPill
+            background-color=(tab == kind ? "push.fill" : "transparent")
+            text (kind == "all" ? t("materials.tab.all") : kind == "doc" ? t("materials.tab.doc") : kind == "bookmark" ? t("materials.tab.bookmark") : kind == "link" ? t("materials.tab.link") : t("materials.tab.career")) class=segLabel font-size="min(0.9375rem, 17px)" line-height="min(1.375rem, 22px)" color=(tab == kind ? "push.t1" : "push.t3") text-align="center" white-space="nowrap" testId=`tab-label-${kind}`

@@ -327,7 +327,7 @@ impl Flow for Settle {
                 purchases.running = Some((self.run, self.sign_in));
                 purchases.again = None;
                 self.step = Step::Status;
-                Next::Need(Need::Native(purchases::purchases_status()))
+                Next::Need(Need::Native(purchases::purchases_status().independent_http(1 << 20)))
             }
             Step::Awaiting(run) => {
                 let failed = app_text(app, "billing.failed", &[]);

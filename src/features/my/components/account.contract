@@ -1,12 +1,9 @@
 use keepWords from "../../../shared/components/text.contract"
 use b1, b2, c1 from "../../../theme/tokens.contract"
 use MyPage, MyGroup, MyFact, MySwitch, MyLogout from "./parts.contract"
-use Reply, MarketingReply, MySettings, MyPhone, AiTransferState, AiTransferReply from "./shapes.contract"
+use MarketingReply, MySettings, MyPhone, AiTransferState, AiTransferReply from "./shapes.contract"
 use MyProfile from "./profile.contract"
-use ConsentView, TransferNoticeBody from "../../bots/index.contract"
-use SheetBody from "../../../shared/components/sheet_body.contract"
-use NoticeSheet from "./legal.contract"
-use LegalLinks, legalUrl from "../../terms/index.contract"
+use legalPath from "../../terms/index.contract"
 
 component AiTransferRow
   props
@@ -43,50 +40,66 @@ component MyAccountScreen
     birthDate: string
     country: string
     open: action
-  resource links = legalLinks(termsAgreed) as shape LegalLinks else empty() transient
   state toast = ""
   resource settings = meSettings() as shape MySettings else empty() transient
   resource profile = meProfile() as shape MyProfile else empty() transient
   resource contact = mePhone() as shape MyPhone else empty() transient
+  resource keptSettings = meSettingsKept() as shape MySettings else empty() transient
+  derive settingsShown = settings.loaded or not keptSettings.loaded ? settings : keptSettings
+  resource keptProfile = meProfileKept() as shape MyProfile else empty() transient
+  derive profileShown = profile.loaded or not keptProfile.loaded ? profile : keptProfile
   mutation marketed as shape MarketingReply queue refreshes settings then afterMarketed
   resource aiTransfer = meAiTransfer(active) when active as shape AiTransferState else empty() transient
+  resource keptAi = meAiTransferKept() as shape AiTransferState else empty() transient
+  derive aiView = aiTransfer.loaded or not keptAi.loaded ? aiTransfer : keptAi
   mutation aiOff as shape AiTransferReply then afterAiOff
-  mutation aiAgreed as shape Reply then afterAiAgreed
   state aiCheck = false
-  state aiAgreeFailed = false
-  state reopenSheet = ""
-  state notice = ""
-  state noticeSeq = 0
   state aiShownOn = false
   state aiShownDate = ""
   derive aiBusy = pending(aiOff) or (current(aiTransfer) and aiTransfer.pending)
-  derive hasData = settings.loaded and profile.loaded
-  derive aiOn = aiTransfer.loaded ? aiTransfer.on : aiShownOn
-  derive aiSub = not aiTransfer.loaded ? (aiShownDate != "" ? t("my.account.aiTransferDate", date=aiShownDate) : "") : aiTransfer.on ? (aiTransfer.date != "" ? t("my.account.aiTransferDate", date=aiTransfer.date) : "") : t("my.account.aiTransferOff")
+  derive hasData = settingsShown.loaded and profileShown.loaded
+  derive aiOn = aiView.loaded ? aiView.on : aiShownOn
+  derive aiSub = not aiView.loaded ? (aiShownDate != "" ? t("my.account.aiTransferDate", date=aiShownDate) : "") : aiView.on ? (aiView.date != "" ? t("my.account.aiTransferDate", date=aiView.date) : "") : t("my.account.aiTransferOff")
   task rememberAi when aiTransfer.loaded key=`${aiTransfer.on}:${aiTransfer.date}`
     after(1, rememberAiAction)
   action rememberAiAction
     aiShownOn = aiTransfer.on
     aiShownDate = aiTransfer.date
   derive aiError = aiCheck and current(aiTransfer) and not pending(aiTransfer) and (not aiTransfer.loaded or aiTransfer.on) ? t("my.failed.aiTransfer") : ""
-  task showRefresh when active key=active
-    after(1, reload)
-  task reopenSheetWhenActive when active key=active
-    after(1, reopenSheetAction)
-  action reopenSheetAction
-    if reopenSheet == "notice"
-      reopenSheet = ""
-      showModal(`ai-transfer-notice-${scope}`)
-    else if reopenSheet == "agree"
-      reopenSheet = ""
-      showModal(`ai-transfer-agree-${scope}`)
+  state wasAway = false
+  task noteAway when not active key=active
+    after(1, markAway)
+  task showRefresh when active and wasAway key=active
+    after(1, readOnReturn)
+  action markAway
+    wasAway = true
+  action readOnReturn
+    wasAway = false
+    refresh settings
+    refresh profile
+    refresh contact
   action reload
     refresh settings
     refresh profile
     refresh contact
     refresh aiTransfer
+  state early = ""
+  state earlyOn = false
+  task carryEarly when early != "" and (early == "marketing" ? current(settings) : current(aiTransfer)) key=early
+    after(1, carry)
+  action carry
+    let what = early
+    early = ""
+    if what == "marketing"
+      toggleMarketing(earlyOn)
+    else
+      toggleAiTransfer(earlyOn)
   action toggleMarketing(on: bool)
-    send marketed = meSetMarketing(on)
+    if current(settings)
+      send marketed = meSetMarketing(on)
+    else
+      early = "marketing"
+      earlyOn = on
   action afterMarketed
     match marketed
       case some(r)
@@ -96,20 +109,16 @@ component MyAccountScreen
   action hideToast
     toast = ""
   action openMarketingNotice
-    if links.marketingConsent != ""
-      openURL(links.marketingConsent)
-    else
-      notice = "marketingConsent"
-      noticeSeq = noticeSeq + 1
-      showModal(`account-notice-${scope}`)
-  action closeNotice
-    close(`account-notice-${scope}`)
-  derive noticeTitle = t("my.marketingTerms")
+    open(legalPath("marketingConsent"))
+  action openAiAgree
+    open(path("aiTransferAgree") + `?version=${aiTransfer.noticeVersion}${current(aiTransfer) and aiTransfer.on and not aiTransfer.valid ? "&updated=1" : ""}${current(aiTransfer) and aiTransfer.newer ? "&offered=1" : ""}`)
   action toggleAiTransfer(on: bool)
-    if not aiBusy
+    if not current(aiTransfer)
+      early = "ai"
+      earlyOn = on
+    else if not aiBusy
       if on
-        aiAgreeFailed = false
-        showModal(`ai-transfer-agree-${scope}`)
+        openAiAgree()
       else
         showModal(`ai-transfer-off-${scope}`)
   action confirmAiTransferOff
@@ -129,43 +138,11 @@ component MyAccountScreen
     every(1000, pollAiTransfer)
   action pollAiTransfer
     refresh aiTransfer
-  action agreeAiTransfer
-    aiAgreeFailed = false
-    send aiAgreed = meAgreeAiTransfer()
-  action afterAiAgreed
-    match aiAgreed
-      case some(r)
-        if r.ok
-          close(`ai-transfer-agree-${scope}`)
-          refresh aiTransfer
-        else
-          aiAgreeFailed = true
-      case none
-        aiAgreeFailed = false
-  action closeAiAgree
-    close(`ai-transfer-agree-${scope}`)
   action openAiNotice
-    if aiTransfer.on and not aiTransfer.valid
-      aiAgreeFailed = false
-      showModal(`ai-transfer-agree-${scope}`)
+    if (aiTransfer.on and not aiTransfer.valid) or (current(aiTransfer) and aiTransfer.newer)
+      openAiAgree()
     else
-      showModal(`ai-transfer-notice-${scope}`)
-  action closeAiNotice
-    close(`ai-transfer-notice-${scope}`)
-  action readAiNotice
-    if legalUrl(links, "privacyConsent") != ""
-      openURL(legalUrl(links, "privacyConsent"))
-    else
-      reopenSheet = "notice"
-      close(`ai-transfer-notice-${scope}`)
-      open(path("terms", "privacyConsent"))
-  action readAiAgree
-    if legalUrl(links, "privacyConsent") != ""
-      openURL(legalUrl(links, "privacyConsent"))
-    else
-      reopenSheet = "agree"
-      close(`ai-transfer-agree-${scope}`)
-      open(path("terms", "privacyConsent"))
+      open(path("aiTransferNotice") + `?version=${aiView.shownVersion}`)
   view
     MyPage(toast=toast, dismiss=hideToast)
       if not hasData and (failed(settings) or failed(profile))
@@ -178,13 +155,14 @@ component MyAccountScreen
           progress aria-label=t("my.account.loading")
       else
         MyGroup()
-          MyFact(label=t("my.account.name"), value=profile.name, first=true, testId="account-name")
-          MyFact(label=t("my.account.phone"), value=contact.phone, first=false, testId="account-phone")
+          MyFact(label=t("my.account.name"), value=profileShown.name, first=true, testId="account-name")
+          if contact.phone != ""
+            MyFact(label=t("my.account.phone"), value=contact.phone, first=false, testId="account-phone")
           if birthDate != ""
             MyFact(label=t("my.account.birthDate"), value=birthDate, first=false, testId="account-birth")
           if country != ""
             MyFact(label=t("my.account.country"), value=country, first=false, testId="account-country")
-          MySwitch(label=t("my.account.marketing"), sub=t("my.account.marketingSub"), learn=t("common.learnMore"), href="", on=settings.marketing, first=false, testId="account-marketing", toggle=toggleMarketing, learnAction=openMarketingNotice, loaded=settings.loaded)
+          MySwitch(label=t("my.account.marketing"), sub=t("my.account.marketingSub"), learn=t("common.learnMore"), href="", on=settingsShown.marketing, first=false, testId="account-marketing", toggle=toggleMarketing, learnAction=openMarketingNotice, loaded=settingsShown.loaded)
           AiTransferRow(label=t("my.account.aiTransfer"), sub=aiSub, learn=t("my.account.aiTransferLink"), busyLabel=t("my.account.aiTransferBusy"), on=aiOn, busy=aiBusy, testId="account-ai-transfer", toggle=toggleAiTransfer, openNotice=openAiNotice)
           if aiError != ""
             text keepWords(aiError) overflow-wrap="anywhere" color="push.red" class=c1 padding="0 0 8px 0" testId="account-ai-transfer-error"
@@ -200,9 +178,3 @@ component MyAccountScreen
           text t("my.account.aiTransferOffConfirm")
         button commandfor=`ai-transfer-off-${scope}` command="close" testId="ai-transfer-off-cancel"
           text t("common.cancel")
-      dialog id=`ai-transfer-notice-${scope}` testId="ai-transfer-notice-dialog" width="100%" box-sizing="border-box" cancel=closeAiNotice max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"
-        SheetBody(title=t("bot.consent.title"), description="", titleId="ai-transfer-notice-title", testId="ai-transfer-notice", gap=14, page=false, scrollBody=true, scrollTitle=true, actionLabel="", action=closeAiNotice, actionId="", actionDisabled=false, secondaryLabel=t("common.close"), secondary=closeAiNotice, secondaryId="ai-transfer-notice-close", secondaryDisabled=false, slimAction=false, actionTone="brand")
-          TransferNoticeBody(updated=false, readMore=readAiNotice, prefix="")
-      dialog id=`ai-transfer-agree-${scope}` testId="ai-transfer-agree-dialog" width="100%" box-sizing="border-box" cancel=closeAiAgree max-width="100%" max-height="calc(100vh - 16px)" display="flex" flex-direction="column"
-        ConsentView(failed=aiAgreeFailed, busy=pending(aiAgreed), updated=(current(aiTransfer) and aiTransfer.on and not aiTransfer.valid), agree=agreeAiTransfer, decline=closeAiAgree, readMore=readAiAgree, prefix="")
-      NoticeSheet(termsAgreed=termsAgreed, dialogId=`account-notice-${scope}`, testId="account-notice", title=noticeTitle, lines=[], docKind=notice, openSeq=noticeSeq, close=closeNotice)

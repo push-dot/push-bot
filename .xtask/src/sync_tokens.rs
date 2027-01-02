@@ -2,7 +2,7 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use crate::js_literal::{exports, Value};
-use crate::upstream::{write_or_check, Output, Upstream};
+use crate::upstream::{with_icons, write_or_check, Output, Upstream};
 
 const DESIGN_TOKENS: &str = "packages/design-system/src/tokens.ts";
 const FO_MOBILE: &str = "apps/fo-mobile";
@@ -745,7 +745,7 @@ pub fn run(root: &Path, write: bool) -> Result<ExitCode, String> {
                 "{DESIGN_TOKENS} and fo-mobile {MOBILE_TOKENS}, {CHAT_CONSTANTS} ({})",
                 up.submodule_commit(FO_MOBILE)?
             )),
-            body: forma_body(&tokens, &mobile, &chat, &constants),
+            body: with_icons(root, forma_body(&tokens, &mobile, &chat, &constants)),
         },
         Output {
             target: root.join("src/theme/tokens.contract"),

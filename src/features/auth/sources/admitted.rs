@@ -44,6 +44,16 @@ pub(super) fn remember(app: &App, store: &mut Store, access: &Access) {
     }
 }
 
+pub(crate) fn remember_now(app: &App, store: &mut Store) {
+    let entry = &app.auth.entry;
+    if entry.sign_in != app.auth.sessions.sign_in() || !entry.admitted || entry.terms_valid != Some(true) {
+        return;
+    }
+    let mut access = access_of(BotAccessStatus::Admitted, false);
+    access.terms_version = entry.terms_version.clone();
+    remember(app, store, &access);
+}
+
 pub(super) fn unanswered(failure: &ApiFailure) -> bool {
     matches!(failure.kind, ErrorKind::Network | ErrorKind::Server)
 }

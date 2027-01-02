@@ -8,6 +8,7 @@ answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1" w
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [], "page": {"nextCursor": null, "hasMore": false}, "live": null}
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/sources?kind=UPLOAD&limit=100" with 200 {"data": [{"id": "s1", "fileName": "이력서.pdf", "size": 120400, "createdAt": "2026-12-01T00:00:00Z"}], "page": {"nextCursor": null, "hasMore": false}}
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/bookmarks?limit=50" with 200 {"data": [{"id": "p1", "company": "토스", "title": "서버 개발자", "location": "서울", "careerMin": 3, "careerMax": 5, "deadline": null}], "page": {"nextCursor": null, "hasMore": false}}
+locale "ko-KR"
 
 test "a file stored on the server shows its chip when the transcript is read"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "이 파일 봐 줘", "attachments": [{"kind": "file", "id": "s9", "title": "normal-resume.pdf"}]}, "answer": null, "events": [], "assistant": null}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
@@ -278,7 +279,7 @@ test "the upload notice under 파일에서 고르기 is English on an English de
   at "/bots/b1/pick"
   clock data
   clock settle
-  expect text "attach-file-notice" == "Hide your resident registration number before you upload."
+  expect text "attach-file-notice" == "Hide any Social Security or resident registration number before you upload."
 
 test "a file whose original was removed shows the notice in the chat picker"
   locale "ko-KR"
@@ -398,7 +399,7 @@ test "the first upload notice keeps its title once in English"
   clock data
   tap "composer-attach"
   clock settle
-  expect name "chat-attach-notice-b1" == "Hide your resident registration number before you upload."
+  expect name "chat-attach-notice-b1" == "Hide any Social Security or resident registration number before you upload."
   expect text "chat-attach-notice-body" == "We hide the numbers we find, but we may miss some."
 
 test "+ opens the file window at once, after the resident number notice the first time only"

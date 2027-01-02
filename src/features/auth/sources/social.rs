@@ -18,7 +18,7 @@ fn signed_in(ok: bool, message: String) -> Next {
     Next::Done(Reply::Answer(Ok(shapes::SignInReply { ok, message }.to_value())))
 }
 
-fn secret_text(app: &mut App, store: &Store) -> String {
+pub(crate) fn secret_text(app: &mut App, store: &Store) -> String {
     format!("{}{}", app.auth.key(store), app.auth.key(store))
 }
 
@@ -138,7 +138,7 @@ pub(crate) enum AppleCode {
     Failed,
 }
 
-fn apple_credential(app: &mut App, outcome: &Outcome) -> Result<Value, AppleCode> {
+pub(crate) fn apple_credential(app: &mut App, outcome: &Outcome) -> Result<Value, AppleCode> {
     exact_data::modules::reply("passkeys.get", outcome).map_err(|error| {
         let body = match outcome {
             Outcome::Response(response) => serde_json::from_slice::<Value>(&response.body).unwrap_or_default(),

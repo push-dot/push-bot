@@ -1,6 +1,6 @@
 use keepWords from "../../../shared/components/text.contract"
 use b1, b2, c1 from "../../../theme/tokens.contract"
-use SheetBody from "../../../shared/components/sheet_body.contract"
+use PageModal, ModalButton from "../../../shared/components/modal.contract"
 
 shape CareerEvidenceDetail
   found: bool
@@ -60,7 +60,7 @@ component EvidenceEditSheet
       case none
         back()
   view
-    SheetBody(title="", description="", titleId="evidence-edit-title", testId="evidence-edit-sheet", gap=12, page=true, scrollBody=false, scrollTitle=true, actionLabel=t("materials.evidence.save"), action=save, actionId="evidence-edit-save", actionDisabled=(not canSave), secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
+    PageModal(title="", titleId="", testId="evidence-edit-sheet", body="fill", actionLabel=t("materials.evidence.save"), action=save, actionId="evidence-edit-save", actionDisabled=(not canSave), actionBusy=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false)
       if loaded
         column gap=12 display="flex" flex-direction="column"
           row align-items="center" gap=10 height=52 box-sizing="border-box" padding="0 16px" border-radius=26 backgroundMaterial="glass" box-shadow="push.shadow.glass" testId="evidence-edit-title-field"
@@ -73,7 +73,6 @@ component EvidenceEditSheet
       else
         column flex=1 min-height=0 align-items="center" justify-content="center" gap=8 padding="32px 24px" testId="evidence-edit-error"
           text keepWords(t("materials.evidence.loadFailed")) overflow-wrap="anywhere" class=b2 color="push.t3" text-align="center"
-          button press=retry testId="evidence-edit-retry"
-            text keepWords(t("materials.evidence.retry")) overflow-wrap="anywhere" class=c1 font-weight=700
+          ModalButton(label=t("materials.evidence.retry"), press=retry, disabled=false, busy=false, tone="plain", testId="evidence-edit-retry", grow=false)
       if error != ""
         text keepWords(error) overflow-wrap="anywhere" class=c1 color="push.red" role="alert" testId="evidence-edit-save-error"

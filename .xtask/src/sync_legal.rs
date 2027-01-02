@@ -7,6 +7,19 @@ use crate::upstream::{write_or_check, Output, Upstream};
 
 const SOURCE_DIR: &str = "packages/shared/src/legal/md/app";
 const NEWER_DIR: &str = "packages/shared/src/legal/md/1.4/app";
+const WEB_DIR: &str = "packages/shared/src/legal/md/1.4/web";
+const WEB_KEYS: [&str; 2] = ["termsOfService", "privacyPolicy"];
+const PUBLISHED: [(&str, &str); 3] = [
+    (
+        "은 공개하기 전에 가입한",
+        "은 2026년 12월 25일에 공개했습니다. 공개하기 전에 가입한",
+    ),
+    (
+        "공개하고 30일 뒤부터 적용",
+        "공개하고 30일 뒤인 2027년 1월 24일부터 적용",
+    ),
+    ("공개하고 30일 뒤", "2027년 1월 24일"),
+];
 const KEYS: [&str; 5] = [
     "termsOfService",
     "privacyConsent",
@@ -129,14 +142,32 @@ fn documents_json(source: &str, documents: &[(&str, Document)]) -> String {
     out
 }
 
+fn published(markdown: &str) -> Result<String, String> {
+    PUBLISHED
+        .iter()
+        .try_fold(markdown.to_string(), |text, (from, to)| {
+            let mut parts = text.split(from);
+            let mut out = parts.next().unwrap_or_default().to_string();
+            let mut found = false;
+            for part in parts {
+                let kept = part.starts_with('인');
+                found |= !kept;
+                out.push_str(if kept { from } else { to });
+                out.push_str(part);
+            }
+            found
+                .then_some(out)
+                .ok_or_else(|| format!("the web text has no \"{from}\""))
+        })
+}
+
 fn import(
-    up: &Upstream,
-    dir: &str,
     keys: &[&'static str],
+    read: impl Fn(&str) -> Result<String, String>,
 ) -> Result<(Vec<(&'static str, Document)>, String), String> {
     let mut documents = Vec::new();
     for key in keys {
-        documents.push((*key, legal_document(&up.show(&format!("{dir}/{key}.md"))?)));
+        documents.push((*key, legal_document(&read(key)?)));
     }
     let effectives: Vec<(&str, &str)> = documents
         .iter()
@@ -149,10 +180,16 @@ fn import(
 pub fn run(root: &Path, write: bool) -> Result<ExitCode, String> {
     let up = Upstream::from_env(root);
     let commit = up.commit()?;
-    let (documents, version) = import(&up, SOURCE_DIR, &KEYS)?;
+    let (documents, version) = import(&KEYS, |key| up.show(&format!("{SOURCE_DIR}/{key}.md")))?;
     let newer_keys: Vec<&'static str> =
         KEYS.into_iter().filter(|key| *key != "paidTerms").collect();
-    let (newer, _) = import(&up, NEWER_DIR, &newer_keys)?;
+    let (newer, _) = import(&newer_keys, |key| {
+        if WEB_KEYS.contains(&key) {
+            published(&up.show(&format!("{WEB_DIR}/{key}.md"))?)
+        } else {
+            up.show(&format!("{NEWER_DIR}/{key}.md"))
+        }
+    })?;
     let mut outputs = vec![Output {
         target: root.join("src/features/terms/documents.json"),
         header: String::new(),
@@ -161,7 +198,10 @@ pub fn run(root: &Path, write: bool) -> Result<ExitCode, String> {
     outputs.push(Output {
         target: root.join("src/features/terms/documents-1.4.json"),
         header: String::new(),
-        body: documents_json(&format!("push-fe {NEWER_DIR} at {commit}"), &newer),
+        body: documents_json(
+            &format!("push-fe {WEB_DIR} and {NEWER_DIR} at {commit}"),
+            &newer,
+        ),
     });
     let version_file = root.join("domain/legal-version.ts");
     if version_file.exists() || fs::metadata(root.join("domain")).is_ok() {
@@ -188,6 +228,16 @@ mod tests {
             ("약관", "시행일 2026년 1월 1일 · 버전 1.0")
         );
         assert_eq!(d.blocks, ["## 제1조", "본문", "1. 하나\n2. 둘"]);
+    }
+
+    #[test]
+    fn the_web_text_gets_its_two_dates_or_is_refused() {
+        let text = "시행일 공개하고 30일 뒤 · 이 약관은 공개하기 전에 가입한 이용자에게는 공개하고 30일 뒤부터 적용합니다.";
+        assert_eq!(
+            published(text).unwrap(),
+            "시행일 2027년 1월 24일 · 이 약관은 2026년 12월 25일에 공개했습니다. 공개하기 전에 가입한 이용자에게는 공개하고 30일 뒤인 2027년 1월 24일부터 적용합니다."
+        );
+        assert!(published("시행일 공개하고 30일 뒤").is_err());
     }
 
     #[test]

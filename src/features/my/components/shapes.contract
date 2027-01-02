@@ -42,6 +42,9 @@ shape AiTransferState
   date: string
   valid: bool
   pending: bool
+  noticeVersion: string
+  shownVersion: string
+  newer: bool
 
 shape AiTransferReply
   ok: bool
@@ -99,6 +102,10 @@ shape MarketingReply
 shape MyPhone
   phone: string
 
+shape MyDeleteWay
+  phone: bool
+  provider: string
+
 shape MyDesk
   business: string[]
   paid: string[]
@@ -121,3 +128,24 @@ shape CareerFormDraft
   found: bool
   stale: bool
   items: MyCareerDraft[]
+
+shape GoogleConnection
+  enabled: bool
+  connected: bool
+  state: string
+  status: string
+  synced: string
+  gmailDisabled: bool
+  error: string
+  consentRequired: bool
+  consentVersion: string
+  consentCurrent: bool
+
+shape NotionConnection
+  enabled: bool
+  connected: bool
+  needsReauth: bool
+  pageIds: string[]
+  consentRequired: bool
+  consentVersion: string
+  consentCurrent: bool

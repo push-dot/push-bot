@@ -66,6 +66,7 @@ fn credits_shape(c: CreditsView) -> shapes::MyCredits {
     shapes::MyCredits {
         price_text: c.price_text,
         price_unavailable: c.price_unavailable,
+        won_text: c.won_text,
         buyable: c.buyable,
         terms: c.terms,
     }
@@ -117,6 +118,7 @@ fn plans_value(language: &str, got: Fetched) -> Result<Value, ApiFailure> {
                 key: c.key.as_str().into(),
                 price_text: c.price_text,
                 price_unavailable: c.price_unavailable,
+                won_text: c.won_text,
                 badge: c.badge,
                 current: c.current,
                 buyable: c.buyable,
@@ -174,7 +176,7 @@ impl Flow for FakeBuy {
     fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
         if !self.asked {
             self.asked = true;
-            return Next::Need(Need::Native(purchases::purchases_status()));
+            return Next::Need(Need::Native(purchases::purchases_status().independent_http(1 << 20)));
         }
         let none = matches!(got, Got::Native(ref o) if purchases::purchases_status_reply(o).is_ok_and(|s| s.store == "none"));
         if !none {
@@ -203,6 +205,8 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
                 }),
             ))
         }
+        "meBillingRead" => flow(Steps::new(vec![get_billing()], |app, _, _, mut got| billing_value(app, got.remove(0)))),
+        "mePlansRead" => flow(Steps::new(vec![get_billing()], |app, _, _, mut got| plans_value(&app.language, got.remove(0)))),
         "meFakeBuy" => flow(FakeBuy {
             item: text(args, 0),
             asked: false,

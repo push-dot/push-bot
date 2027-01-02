@@ -7,6 +7,7 @@ answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "
 answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": [], "skillsText": "", "careers": [], "careerDrafts": []}
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"limits": [], "blocked": null, "purchasedMicroCredits": 0}}
 
+locale "ko-KR"
 
 test "Google NEEDS_REAUTH shows the reauth line"
   locale "ko-KR"
@@ -21,6 +22,7 @@ test "Google NEEDS_REAUTH shows the reauth line"
   expect text "connection-google-reconnect" == "다시 연결"
 
 test "Google CONNECTED shows 연결됨"
+  locale "en-US"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "scopes": [], "gmailStatus": "CONNECTED", "calendarStatus": "CONNECTED", "needsReauth": false, "lastSyncedAt": "2026-12-03T09:00:00+09:00"}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
   at "/my/connections"
@@ -67,7 +69,6 @@ test "services the server disabled are hidden and the empty line shows"
   expect tree missing "connection-notion-row"
   expect text "connections-none" == "지⁠금 연⁠결⁠할 수 있⁠는 앱⁠이 없⁠어⁠요⁠."
   expect tree missing "connections-chip-all"
-  expect tree missing "connections-search"
   expect tree missing "connections-count"
 
 test "a disabled GitHub row is hidden while Google stays"
@@ -129,10 +130,12 @@ test "a failed first sync shows the import failure and retry"
   clock settle
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "scopes": [], "gmailStatus": "CONNECTED", "calendarStatus": "CONNECTED", "needsReauth": false, "lastSyncedAt": "2026-12-20T09:00:00+09:00"}}
   tap "connection-google-reconnect"
+  tap "connection-google-sheet-reconnect"
   clock data
   expect text "connection-google-import-failed" == "일⁠정⁠을 가⁠져⁠오⁠지 못⁠했⁠어⁠요"
   expect tree has "connection-google-sync-retry"
   tap "connection-google-sync-retry"
+  tap "connection-google-sheet-sync-retry"
   clock data
   expect tree missing "connection-google-import-failed"
   tap "connection-google-open"
@@ -218,6 +221,7 @@ test "a failed status read shows its row with the error and Try again"
   expect text "connection-google-retry" == "다시 시도"
 
 test "a successful Google reconnect clears the reauth line"
+  locale "en-US"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "scopes": [], "gmailStatus": "NEEDS_REAUTH", "calendarStatus": "CONNECTED", "needsReauth": true, "lastSyncedAt": null}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
   answer source meGoogleReconnect with {"ok": true, "error": "", "syncFailed": false, "syncReauth": false}
@@ -227,6 +231,7 @@ test "a successful Google reconnect clears the reauth line"
   expect tree has "connection-google-reconnect"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "scopes": [], "gmailStatus": "CONNECTED", "calendarStatus": "CONNECTED", "needsReauth": false, "lastSyncedAt": "2026-12-20T09:00:00+09:00"}}
   tap "connection-google-reconnect"
+  tap "connection-google-sheet-reconnect"
   clock data
   expect tree missing "connection-google-reconnect"
   expect tree missing "connection-google-reauth"
@@ -241,6 +246,7 @@ test "a failed Google reconnect keeps the reauth line and shows the retry toast"
   clock data
   clock settle
   tap "connection-google-reconnect"
+  tap "connection-google-sheet-reconnect"
   clock data
   expect text "toast" == "연⁠결⁠하⁠지 못⁠했⁠어⁠요⁠. 다⁠시 시⁠도⁠해 주⁠세⁠요⁠."
   expect text "connection-google-reauth" == "다⁠시 연⁠결⁠이 필⁠요⁠해⁠요"
@@ -439,6 +445,7 @@ test "Google sync consent keeps the text on the row and no retry"
   clock settle
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "scopes": [], "gmailStatus": "CONNECTED", "calendarStatus": "CONNECTED", "needsReauth": false, "lastSyncedAt": null}}
   tap "connection-google-reconnect"
+  tap "connection-google-sheet-reconnect"
   clock data
   expect text "connection-google-consent" == "이 연⁠결⁠을 쓰⁠려⁠면 동⁠의⁠가 필⁠요⁠해⁠요⁠. 앱⁠을 최⁠신 버⁠전⁠으⁠로 업⁠데⁠이⁠트⁠해 주⁠세⁠요⁠."
   tap "connection-google-row"
@@ -457,9 +464,9 @@ test "Google sync retry consent opens the agreement"
   clock data
   clock settle
   tap "connection-google-reconnect"
+  tap "connection-google-sheet-reconnect"
   clock data
   tap "connection-google-row"
-  clock settle
   expect text "connection-google-sheet-import-failed" == "일⁠정⁠을 가⁠져⁠오⁠지 못⁠했⁠어⁠요"
   tap "connection-google-sync-again"
   clock data
@@ -554,7 +561,7 @@ test "opening and returning to connections reads Google, GitHub and Notion again
   clock data
   clock settle
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET times == 2
-  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET times == 2
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET times == 3
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion" method GET times == 2
   back
   clock settle
@@ -563,9 +570,9 @@ test "opening and returning to connections reads Google, GitHub and Notion again
   clock +1
   clock data
   clock settle
-  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET times == 4
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET times == 3
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET times == 4
-  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion" method GET times == 4
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion" method GET times == 3
 
 test "a refresh keeps the old answers until the new ones arrive"
   locale "ko-KR"
@@ -708,7 +715,7 @@ test "Drive connect consent opens the agreement before sign-in"
   clock data
   clock settle
   tap "connection-drive-connect"
-  clock data
+  clock settle
   expect text "consent-title" == "Google Drive⁠를 연⁠결⁠할⁠까⁠요⁠?"
   expect sent connectionConsent times == 0
   expect sent driveConnect times == 0
@@ -730,7 +737,8 @@ test "a connected Drive agreement refreshes without a new sign-in"
   expect text "connection-drive-consent-needed" == "계⁠속 쓰⁠려⁠면 동⁠의⁠가 필⁠요⁠해⁠요"
   expect text "connection-drive-consent-review" == "확인하기"
   tap "connection-drive-consent-review"
-  clock data
+  tap "connection-drive-sheet-consent-review"
+  clock settle
   answer source driveIntegration with {"enabled": true, "connected": true, "needsReauth": false, "files": [], "consentRequired": false, "consentVersion": "1.0", "consentCurrent": false}
   tap "consent-agree"
   clock data
@@ -999,7 +1007,7 @@ test "a GitHub connection shows while the server has GitHub off"
   expect tree missing "connection-github-open"
   expect tree missing "connections-count"
 
-test "the sheet of a service that is not connected connects it"
+test "the row of a service that is not connected connects it"
   locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
@@ -1008,10 +1016,6 @@ test "the sheet of a service that is not connected connects it"
   clock data
   clock settle
   tap "connection-github-row"
-  clock settle
-  expect text "connection-github-sheet-connect" == "연결"
-  expect tree missing "connection-github-disconnect"
-  tap "connection-github-sheet-connect"
   clock data
   expect text "toast" == "x"
 
@@ -1091,7 +1095,7 @@ test "chips, the connected count and the search filter the services"
   expect tree has "connection-notion-row"
   type "connections-search" "zzz"
   expect text "connections-no-results" == "검⁠색 결⁠과⁠가 없⁠어⁠요"
-  tap "connections-search-close"
+  type "connections-search" ""
   expect tree has "connection-github-row"
   expect tree has "connection-notion-row"
 
@@ -1175,7 +1179,7 @@ test "each service row has its own tile in the dark look"
 
 test "a sheet shows the tile beside a title that keeps its words"
   locale "ko-KR"
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "scopes": [], "gmailStatus": "CONNECTED", "calendarStatus": "CONNECTED", "needsReauth": false, "lastSyncedAt": null}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/plugins" method GET with 200 {"data": [{"id": "pstack", "name": "pstack", "description": "if you want to go fast, go deep first.", "kind": "tools", "installed": false, "enabled": false, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}, {"id": "superpowers", "name": "superpowers", "description": "Test-driven development and debugging.", "kind": "tools", "installed": true, "enabled": false, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}, {"id": "x", "name": "Unknown", "description": "Server words stay.", "kind": "tools", "installed": true, "enabled": false, "ready": true, "version": "1", "permissions": [], "addedPermissions": [], "reapprovalRequired": false}]}
   at "/my/connections"
@@ -1200,7 +1204,7 @@ test "the GitHub sheet on the connections page asks an unauthorised account to a
   expect text "connection-github-status" == "연⁠결⁠됨 (octocat)"
   expect tree has "connection-github-need-auth"
   expect tree has "connection-github-sheet-authorize"
-  expect text "connection-github-disconnect" == "연결 끊기"
+  expect text "connection-github-disconnect" == "연⁠결 끊⁠기"
   expect tree has "connection-github-heading-tile-logo-black"
 
 test "the GitHub sheet on the connections page lists the repositories"
@@ -1217,20 +1221,18 @@ test "the GitHub sheet on the connections page lists the repositories"
   expect text "connection-github-user" == "someone 계⁠정⁠으⁠로 인⁠증⁠됨"
   expect tree has "connection-github-repo-octocat/hello"
 
-test "the GitHub sheet after a failed read offers only the line and 다시 시도"
+test "the row of GitHub after a failed read reads again and opens no sheet"
   locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 500 {"error": {"code": "INTERNAL", "message": "x"}}
   at "/my/connections"
   clock data
   clock settle
+  expect tree has "connection-github-retry"
   tap "connection-github-row"
-  clock settle
-  expect text "connection-github-sheet-line" == "불⁠러⁠오⁠지 못⁠했⁠어⁠요"
-  expect text "connection-github-sheet-retry" == "다시 시도"
-  expect tree missing "connection-github-sheet-connect"
-  expect tree missing "connection-github-status"
-  expect tree missing "connection-github-disconnect"
+  clock data
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET times == 3
+  expect tree missing "connection-github-sheet-line"
 
 test "at the largest text the private mark of a repository stays on one line"
   size 402x874
@@ -1279,6 +1281,15 @@ test "the connections button keeps its place before the count"
   expect tree has "connections-count"
   expect tree missing "connections-count-place"
 
+test "the iOS connections title has no hidden text beside it, which the bar would take as a subtitle"
+  answer source exactPage with {"platform": "ios", "visibilityState": "visible"}
+  at "/my/connections"
+  clock data
+  clock settle
+  expect tree has "title-my-connections"
+  expect tree missing "connections-count"
+  expect tree missing "connections-count-place"
+
 test "connections lists and counts apps only, with no plugin and no API key row"
   locale "ko-KR"
   answer source githubIntegration with {"loaded": true, "enabled": true, "connected": true, "accountLogin": "acme", "userAuthorized": true, "userLogin": "mona", "error": ""}
@@ -1305,7 +1316,7 @@ test "a plugin does not fill a connections page that has no app"
   expect tree has "connections-none"
   expect tree missing "plugin-pstack-row"
 
-test "connections is a modal with a close button and goes back to where it was opened"
+test "connections from My is a page that the platform back leaves for where it was opened"
   locale "ko-KR"
   tap "tab-my"
   clock data
@@ -1313,7 +1324,7 @@ test "connections is a modal with a close button and goes back to where it was o
   clock data
   clock settle
   expect tree has "title-my-connections"
-  tap "connections-close"
+  back
   clock settle
   expect tree missing "title-my-connections"
   expect tree has "my-connections"

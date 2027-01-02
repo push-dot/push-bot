@@ -1116,6 +1116,27 @@ fn an_english_site_row_shows_the_real_host() {
 }
 
 #[test]
+fn an_english_secret_use_card_names_the_site() {
+    let card = VaultCard {
+        id: "vault-1".into(),
+        flow: "secretUse".into(),
+        kind: "saved".into(),
+        site_name: "LinkedIn".into(),
+        ..VaultCard::default()
+    };
+    let s = ChatState {
+        items: vec![ChatItem::Vault(card)],
+        ..empty_chat()
+    };
+    let row = thread_of("en", &s, 0.0, &Edits::new(), false)
+        .rows
+        .into_iter()
+        .find(|r| r.kind == RowKind::Vault)
+        .unwrap();
+    assert_eq!(row.vault.title, "Use the info saved from LinkedIn?");
+}
+
+#[test]
 fn site_action_cards_are_hidden_while_site_actions_are_off() {
     let mut tool = tool_card(None);
     tool.tool = "site_submit".into();

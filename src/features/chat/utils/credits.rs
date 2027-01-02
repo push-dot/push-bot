@@ -1,4 +1,4 @@
-use crate::features::my::{month_day_text, BillingLike, PlanKey};
+use crate::features::my::{month_day_text_in, BillingLike, PlanKey};
 use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::time::Zone;
 
@@ -30,7 +30,7 @@ pub fn credit_banner(language: &str, billing: &BillingLike, zone: Zone) -> Credi
         },
         Some(PlanKey::Ultra) => banner(spent_text, &catalog_text(language, "billing.buyCredits", &[])),
         Some(_) => {
-            let day = month_day_text(billing.credits_refill_at.as_deref(), zone);
+            let day = month_day_text_in(language, billing.credits_refill_at.as_deref(), zone);
             let text = if day.is_empty() {
                 spent_text
             } else {
@@ -79,6 +79,7 @@ mod tests {
             ..billing(Some(PlanKey::Pro))
         };
         assert_eq!(credit_banner("ko", &pro, KST), banner(true, "크레딧을 모두 썼어요", "플랜 업그레이드"));
+        assert!(credit_banner("en", &billing(FREE), KST).text.ends_with("Refills on 12/31"));
     }
 
     #[test]

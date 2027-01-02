@@ -291,7 +291,7 @@ pub struct VersionDiff {
     pub lines: Vec<crate::features::materials::VersionDiffLine>,
 }
 
-pub fn version_list(v: &Value, zone: crate::shared::utils::time::Zone) -> VersionList {
+pub fn version_list(language: &str, v: &Value, zone: crate::shared::utils::time::Zone) -> VersionList {
     let mut rows: Vec<VersionRow> = v
         .as_array()
         .into_iter()
@@ -302,7 +302,13 @@ pub fn version_list(v: &Value, zone: crate::shared::utils::time::Zone) -> Versio
             note: text(item, "changeNote"),
             created_at: zone
                 .parse(&text(item, "createdAt"))
-                .map(|at| format!("{} {}", crate::shared::utils::time::month_day(&at), crate::shared::utils::time::clock_text(&at)))
+                .map(|at| {
+                    format!(
+                        "{} {}",
+                        crate::shared::utils::time::month_day_in(language, &at),
+                        crate::shared::utils::time::clock_text_in(language, &at)
+                    )
+                })
                 .unwrap_or_default(),
             latest: false,
         })

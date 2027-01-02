@@ -202,7 +202,7 @@ test "Drive needs reauth keeps the files and offers reconnect"
   at "/my/connections/drive"
   clock data
   expect text "drive-reauth" == "다⁠시 연⁠결⁠이 필⁠요⁠해⁠요"
-  expect text "drive-reconnect" == "다시 연결"
+  expect text "drive-reconnect" == "다⁠시 연⁠결"
   expect text "drive-file-name-f1" == "이력서"
   tap "drive-reconnect"
   clock data
@@ -255,7 +255,7 @@ test "Drive first answer shows loading, no empty text, and a disabled button"
   clock data
   expect tree has "drive-loading"
   expect tree missing "drive-empty"
-  expect disabled "drive-pick"
+  expect tree missing "drive-pick"
   clock +200
   clock data
   expect tree missing "drive-loading"

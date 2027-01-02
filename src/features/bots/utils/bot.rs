@@ -1,5 +1,4 @@
 use std::borrow::Cow;
-use std::fmt::Write as _;
 
 use super::localized::{self, Slot};
 use super::palette::{color_of, palette_of, Palette};
@@ -176,7 +175,15 @@ pub fn row_time(language: &str, at: &Local, now: &Local) -> String {
             &[("m", Slot::Number(at.month as f64)), ("d", Slot::Number(at.day as f64))],
         );
     } else {
-        let _ = write!(out, "{}. {}. {}.", at.year, at.month, at.day);
+        localized::push_template(
+            &mut out,
+            localized::full_date(language),
+            &[
+                ("y", Slot::Number(at.year as f64)),
+                ("m", Slot::Number(at.month as f64)),
+                ("d", Slot::Number(at.day as f64)),
+            ],
+        );
     }
     out
 }

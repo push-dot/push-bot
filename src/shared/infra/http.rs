@@ -4,9 +4,11 @@ use serde_json::Value;
 
 use super::constants::{
     ACCEPT_HEADER, ACCEPT_LANGUAGE_HEADER, API_PATH, AUTHORIZATION_HEADER, CLIENT_APP, CLIENT_APP_HEADER, CLIENT_VERSION_HEADER, CONTENT_TYPE_HEADER,
-    IDEMPOTENCY_KEY_HEADER, JSON_TYPE, NETWORK_ERROR_MESSAGE, READ_TIMEOUT_MS, SESSION_SECRET, SLOW_READ_TIMEOUT_MS, STREAM_SUFFIX, TRANSFER_REPLY_MAX_BYTES,
+    IDEMPOTENCY_KEY_HEADER, JSON_TYPE, NETWORK_ERROR_MESSAGE, READ_TIMEOUT_MS, SESSION_SECRET, SLOW_READ_TIMEOUT_MS, STREAM_SUFFIX, TIME_ZONE_HEADER,
+    TRANSFER_REPLY_MAX_BYTES,
 };
 use super::envelope::unwrap;
+use super::route::{Way, CONNECT_MS};
 use crate::shared::api::errors::{aborted_failure, failure_from, malformed_failure, network_failure, user_message_of, ApiFailure};
 use crate::shared::utils::constants::{BODY_FROM_OPTION, BODY_REFUSED, HTTP_NO_CONTENT, HTTP_UNAUTHORIZED, REQUEST_FAILED};
 use crate::shared::utils::version::DEFAULT_APP_VERSION;
@@ -14,6 +16,7 @@ use crate::shared::utils::version::DEFAULT_APP_VERSION;
 pub mod body;
 
 pub const API_ORIGIN: &str = env!("PUSH_BOT_API_ORIGIN");
+pub const SHORT_ORIGIN: &str = env!("PUSH_BOT_API_SHORT_ORIGIN");
 
 const MAX_READ_RETRIES: u8 = 2;
 const RETRY_AFTER_MAX_SEC: u64 = 10;
@@ -63,6 +66,8 @@ pub enum Step {
 #[derive(Debug, Clone)]
 pub struct Exchange {
     pub intent: Option<String>,
+    pub lead: Option<u64>,
+    pub way: Way,
     method: Method,
     path: String,
     options: Options,
@@ -72,6 +77,8 @@ pub struct Exchange {
     refused: Option<Response>,
     version: String,
     language: String,
+    time_zone: String,
+    sign_in: u64,
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -202,6 +209,8 @@ impl Exchange {
         }
         Exchange {
             intent: None,
+            lead: None,
+            way: Way::Present,
             method,
             path: path.into(),
             options,
@@ -210,17 +219,65 @@ impl Exchange {
             sent: None,
             refused: None,
             version: DEFAULT_APP_VERSION.into(),
-            language: "ko".into(),
+            language: "en".into(),
+            time_zone: String::new(),
+            sign_in: 0,
         }
+    }
+
+    pub fn at(mut self, sign_in: u64) -> Exchange {
+        self.sign_in = sign_in;
+        self
+    }
+
+    pub fn sign_in(&self) -> u64 {
+        self.sign_in
+    }
+
+    pub fn method(&self) -> Method {
+        self.method
+    }
+
+    pub fn path(&self) -> &str {
+        &self.path
+    }
+
+    pub fn options(&self) -> &Options {
+        &self.options
+    }
+
+    pub fn writes(&self) -> bool {
+        self.method != Method::Get
+    }
+
+    pub fn slow(&self) -> bool {
+        is_slow(&self.path) || self.options.body_to.is_some()
+    }
+
+    pub fn may_repeat(&self, outcome: &Outcome) -> bool {
+        self.method == Method::Get
+            || self.options.headers.iter().any(|(name, _)| name == IDEMPOTENCY_KEY_HEADER)
+            || matches!(
+                outcome,
+                Outcome::Failed {
+                    kind: FailureKind::Network,
+                    ..
+                }
+            )
+    }
+
+    pub fn free(&mut self, max_bytes: u32) {
+        self.options.independent.get_or_insert(max_bytes);
     }
 
     pub fn send(&mut self, base: &str, token: Option<&str>) -> Request {
         self.send_inner(base, token)
     }
 
-    pub fn send_with_context(&mut self, base: &str, token: Option<&str>, version: &str, language: &str) -> Request {
+    pub fn send_with_context(&mut self, base: &str, token: Option<&str>, version: &str, language: &str, time_zone: &str) -> Request {
         self.version = version.into();
         self.language = language.into();
+        self.time_zone = time_zone.into();
         self.send_inner(base, token)
     }
 
@@ -234,6 +291,9 @@ impl Exchange {
             (CLIENT_VERSION_HEADER, self.version.clone()),
             (ACCEPT_LANGUAGE_HEADER, self.language.clone()),
         ];
+        if !self.time_zone.is_empty() {
+            defaults.push((TIME_ZONE_HEADER, self.time_zone.clone()));
+        }
         if o.body.is_some() {
             defaults.push((CONTENT_TYPE_HEADER, JSON_TYPE.into()));
         }
@@ -245,14 +305,15 @@ impl Exchange {
             (None, Some(json)) => json.to_string().into_bytes(),
             (None, None) => Vec::new(),
         };
+        let connect = (self.way == Way::Short && self.method == Method::Get && !self.slow()).then_some(CONNECT_MS);
         let request = Request {
             method: self.method.as_str().into(),
             headers: merged(defaults, &o.headers),
             body,
             body_from: o.body_from.clone(),
             body_to: o.body_to.clone(),
-            timeout_ms: o
-                .timeout_ms
+            timeout_ms: connect
+                .or(o.timeout_ms)
                 .or((self.method == Method::Get && o.body_to.is_none()).then(|| read_limit(&self.path))),
             ..Request::get(&url_of(base, &self.path, &o.query))
         };
@@ -318,6 +379,10 @@ impl Exchange {
             _ => Step::Send(self.send(base, bearer)),
         }
     }
+}
+
+pub fn is_slow(path: &str) -> bool {
+    read_limit(path) == SLOW_READ_TIMEOUT_MS
 }
 
 fn read_limit(path: &str) -> u32 {

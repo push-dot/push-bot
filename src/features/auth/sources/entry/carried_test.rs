@@ -1,7 +1,7 @@
 use exact_runner::Response;
 
 use super::*;
-use crate::features::auth::{AppleSignIn, OAuthSignIn, Provider, APPLE_CONFIG_URL};
+use crate::features::auth::{AppleSignIn, LinkCountry, OAuthSignIn, Provider, APPLE_CONFIG_URL};
 
 fn verify_body(extra: Value) -> Outcome {
     let mut data = json!({ "accessToken": "A", "refreshToken": "R", "expiresIn": 900 });
@@ -96,6 +96,7 @@ fn agree(world: &mut World) {
         marketing: true,
         version: "1.4".into(),
         retried: false,
+        country: String::new(),
     });
     assert!(matches!(agreed, Reply::Agreed { ok: true, .. }));
 }
@@ -261,6 +262,48 @@ fn apple_return(extra: Value) -> World {
     let posted = world.calls.iter().find(|call| call.path == "/auth/apple/native").unwrap();
     assert_eq!(posted.body["profilePublic"], json!(false));
     world
+}
+
+#[test]
+fn a_country_link_keeps_terms_and_bot_access_so_the_next_step_is_the_terms() {
+    let mut body = carried_fields("NONE", true, false);
+    body["country"] = json!("US");
+    let mut world = World::new(&signed_in(), router(vec![("PUT /me/contact/country", reply(200, json!({ "data": body })))]));
+    let linked = phone_of(world.run(LinkCountry::new("US".into())));
+    assert!(linked.ok, "{}", linked.message);
+    assert_eq!(world.calls[0].body, json!({ "country": "US" }));
+    assert_eq!(read_access(&mut world).unwrap().step, Step::Terms);
+    assert_eq!(world.paths(), ["PUT /me/contact/country"]);
+}
+
+fn refused_country(me: Outcome) -> (PhoneReply, Vec<String>) {
+    let mut world = World::new(
+        &signed_in(),
+        router(vec![
+            (
+                "PUT /me/contact/country",
+                reply(403, json!({ "error": { "code": "PHONE_REQUIRED", "message": "phone" } })),
+            ),
+            ("GET /auth/me", me),
+        ]),
+    );
+    let linked = phone_of(world.run(LinkCountry::new("US".into())));
+    (linked, world.paths())
+}
+
+#[test]
+fn a_refused_country_asks_for_a_phone_from_apple_or_google_and_for_a_sign_in_otherwise() {
+    for provider in ["apple", "google"] {
+        let (linked, paths) = refused_country(reply(200, json!({ "data": { "provider": provider } })));
+        assert_eq!(linked.kind, "needs-phone", "{provider}");
+        assert_eq!(paths, ["PUT /me/contact/country", "GET /auth/me"]);
+    }
+    let (linked, paths) = refused_country(reply(200, json!({ "data": { "provider": "github" } })));
+    assert_eq!(linked.kind, "needs-login");
+    assert_eq!(paths, ["PUT /me/contact/country", "GET /auth/me"]);
+    let (linked, paths) = refused_country(reply(500, json!({ "error": { "code": "INTERNAL", "message": "down" } })));
+    assert_eq!(linked.kind, "needs-phone");
+    assert_eq!(paths, ["PUT /me/contact/country", "GET /auth/me"]);
 }
 
 fn link(body: Value, routes: Vec<(&'static str, Outcome)>) -> World {
