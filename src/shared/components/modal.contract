@@ -109,7 +109,7 @@ component PageModal
   view
     column display="flex" flex-direction="column" flex=1 min-height=0 box-sizing="border-box" position="relative" padding-bottom=(body == "list" ? "0px" : viewport.keyboardHeight > 0 ? "12px" : "calc(var(--exact-safe-area-inset-bottom) + 4px)") background-color="push.bg" color="push.t1" testId=testId -exact-safe-area-ignore=(body == "list" ? "none" : "container bottom")
       if body == "scroll"
-        scroll flex=1 min-height=0 class=headerEdge testId=`${testId}-scroll`
+        scroll background-color="push.bg" flex=1 min-height=0 class=headerEdge testId=`${testId}-scroll`
           column display="flex" flex-direction="column" gap=12 padding="0 16px 12px"
             if title != ""
               ModalTitle(title=title, titleId=titleId)

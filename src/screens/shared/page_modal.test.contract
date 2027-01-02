@@ -1,0 +1,147 @@
+fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
+answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "PRO", "usage": "크레딧 42% 사용", "toneKey": "friendly", "accessKey": "AUTO", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": "2개"}
+answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [], "marketing": false, "conversationMemory": false, "memoryCoversSaved": false, "memoryConsentVersion": "", "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": []}
+answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": [], "skillsText": "", "careers": [], "careerDrafts": []}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/code-limits" method GET with 200 {"data": {"limits": [], "blocked": null, "purchasedMicroCredits": 0}}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/drive" method GET with 404 {"error": {"code": "NOT_FOUND", "message": ""}}
+answer source notionIntegration with {"enabled": true, "connected": true, "needsReauth": false, "pageIds": ["p1"], "consentRequired": false, "consentVersion": "", "consentCurrent": false}
+
+test "link add: the docked button has the same height and edges as every other"
+  size 390x844
+  at "/materials/link"
+  clock data
+  clock settle
+  clock +300
+  clock data
+  expect layout "link-submit" height == 48 within 0.5
+  expect layout "link-submit" left == 16 within 0.5
+  expect layout "link-submit" right == 374 within 0.5
+
+test "rename: the docked button has the same height and edges as every other"
+  size 390x844
+  answer source docName with {"found": true, "title": "서준_이력서"}
+  at "/materials/rename/file/f1"
+  clock data
+  clock settle
+  clock +300
+  clock data
+  expect layout "doc-rename-save" height == 48 within 0.5
+  expect layout "doc-rename-save" left == 16 within 0.5
+  expect layout "doc-rename-save" right == 374 within 0.5
+
+test "new bot: the docked button has the same height and edges as every other"
+  size 390x844
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "토스 Bot"}, "companies": [{"id": "b1", "name": "토스", "push": false, "mascot": "idle", "unreadDot": false, "line": "서류 마감이 내일이에요", "time": "30분 전", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "idle", "readA11y": "토스 Bot"}, {"id": "b2", "name": "당근", "push": false, "mascot": "work", "unreadDot": false, "line": "공고 읽는 중", "time": "30분 전", "a11y": "토스 Bot", "muted": true, "revision": 1, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "work", "readA11y": "토스 Bot"}], "pollMs": 0, "hasLimit": true, "limitTitle": "Bot을 3개까지 만들 수 있어요", "limitBody": "지금 플랜의 Bot 3개를 모두 쓰고 있어요.", "limitRows": [{"plan": "FREE", "value": "3개", "current": true}, {"plan": "PRO", "value": "10개", "current": false}], "companyNames": ["토스", "당근"], "existing": [{"postingId": "p-old", "botId": "b9"}], "companyCount": "2"}
+  at "/new-bot"
+  clock data
+  clock settle
+  clock +300
+  clock data
+  expect layout "new-create" height == 48 within 0.5
+  expect layout "new-create" left == 16 within 0.5
+  expect layout "new-create" right == 374 within 0.5
+
+test "Notion pages: the docked button has the same height and edges as every other"
+  size 390x844
+  answer source notionSearch with {"ok": true, "error": "", "reconnect": false, "toConnections": false, "seq": 1, "stale": false, "append": true, "pages": [{"key": "p1", "id": "p1", "title": "이미 가져온 페이지", "untitled": false, "edited": "", "lastEditedAt": "", "picked": true, "sourceId": "src-1", "url": ""}, {"key": "p2", "id": "p2", "title": "새 페이지", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}], "hasMore": false, "nextCursor": ""}
+  at "/my/connections/notion"
+  clock data
+  clock settle
+  clock +300
+  clock data
+  expect layout "notion-import" height == 48 within 0.5
+  expect layout "notion-import" left == 16 within 0.5
+  expect layout "notion-import" right == 374 within 0.5
+
+test "Drive files: the docked button has the same height and edges as every other"
+  size 390x844
+  answer source driveIntegration with {"enabled": true, "connected": true, "needsReauth": false, "files": [], "consentRequired": false, "consentVersion": "", "consentCurrent": false}
+  at "/my/connections/drive"
+  clock data
+  clock settle
+  clock +300
+  clock data
+  expect layout "drive-pick" height == 48 within 0.5
+  expect layout "drive-pick" left == 16 within 0.5
+  expect layout "drive-pick" right == 374 within 0.5
+
+test "link add: the docked button stays inside the window at the largest text"
+  size 320x568
+  prefer root-font-size "53"
+  at "/materials/link"
+  clock data
+  clock settle
+  clock +300
+  clock data
+  expect layout "link-submit" left >= layout "root" left
+  expect layout "link-submit" right <= layout "root" right
+  expect layout "link-submit" bottom <= layout "root" bottom
+  expect layout "link-submit" height >= 48
+
+test "rename: the docked button stays inside the window at the largest text"
+  size 320x568
+  prefer root-font-size "53"
+  answer source docName with {"found": true, "title": "서준_이력서"}
+  at "/materials/rename/file/f1"
+  clock data
+  clock settle
+  clock +300
+  clock data
+  expect layout "doc-rename-save" left >= layout "root" left
+  expect layout "doc-rename-save" right <= layout "root" right
+  expect layout "doc-rename-save" bottom <= layout "root" bottom
+  expect layout "doc-rename-save" height >= 48
+
+test "new bot: the docked button stays inside the window at the largest text"
+  size 320x568
+  prefer root-font-size "53"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "토스 Bot"}, "companies": [{"id": "b1", "name": "토스", "push": false, "mascot": "idle", "unreadDot": false, "line": "서류 마감이 내일이에요", "time": "30분 전", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "idle", "readA11y": "토스 Bot"}, {"id": "b2", "name": "당근", "push": false, "mascot": "work", "unreadDot": false, "line": "공고 읽는 중", "time": "30분 전", "a11y": "토스 Bot", "muted": true, "revision": 1, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "work", "readA11y": "토스 Bot"}], "pollMs": 0, "hasLimit": true, "limitTitle": "Bot을 3개까지 만들 수 있어요", "limitBody": "지금 플랜의 Bot 3개를 모두 쓰고 있어요.", "limitRows": [{"plan": "FREE", "value": "3개", "current": true}, {"plan": "PRO", "value": "10개", "current": false}], "companyNames": ["토스", "당근"], "existing": [{"postingId": "p-old", "botId": "b9"}], "companyCount": "2"}
+  at "/new-bot"
+  clock data
+  clock settle
+  clock +300
+  clock data
+  expect layout "new-create" left >= layout "root" left
+  expect layout "new-create" right <= layout "root" right
+  expect layout "new-create" bottom <= layout "root" bottom
+  expect layout "new-create" height >= 48
+
+test "Notion pages: the docked button stays inside the window at the largest text"
+  size 320x568
+  prefer root-font-size "53"
+  answer source notionSearch with {"ok": true, "error": "", "reconnect": false, "toConnections": false, "seq": 1, "stale": false, "append": true, "pages": [{"key": "p1", "id": "p1", "title": "이미 가져온 페이지", "untitled": false, "edited": "", "lastEditedAt": "", "picked": true, "sourceId": "src-1", "url": ""}, {"key": "p2", "id": "p2", "title": "새 페이지", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}], "hasMore": false, "nextCursor": ""}
+  at "/my/connections/notion"
+  clock data
+  clock settle
+  clock +300
+  clock data
+  expect layout "notion-import" left >= layout "root" left
+  expect layout "notion-import" right <= layout "root" right
+  expect layout "notion-import" bottom <= layout "root" bottom
+  expect layout "notion-import" height >= 48
+
+test "Drive files: the docked button stays inside the window at the largest text"
+  size 320x568
+  prefer root-font-size "53"
+  answer source driveIntegration with {"enabled": true, "connected": true, "needsReauth": false, "files": [], "consentRequired": false, "consentVersion": "", "consentCurrent": false}
+  at "/my/connections/drive"
+  clock data
+  clock settle
+  clock +300
+  clock data
+  expect layout "drive-pick" left >= layout "root" left
+  expect layout "drive-pick" right <= layout "root" right
+  expect layout "drive-pick" bottom <= layout "root" bottom
+  expect layout "drive-pick" height >= 48
+
+test "link add: the button stands above the keyboard" on macos, ios, linux, android, windows
+  size 390x844
+  at "/materials/link"
+  clock data
+  clock settle
+  keyboard height 300
+  clock settle
+  expect layout "link-submit" bottom <= 544

@@ -1,5 +1,5 @@
 use TermsUpdateLink from "../../auth/index.contract"
-use b1, b2, c1, h3 from "../../../theme/tokens.contract"
+use b1, c1, h3 from "../../../theme/tokens.contract"
 use ConnectionRow, ConnectionRowView, connectionKind, connectionLine, connectionLineId, connectionPill, connectionPillId, connectionShows, serviceOff, offKind, serviceTile from "../../../shared/components/connection_row.contract"
 use Toast from "../../../shared/components/toast.contract"
 use keepWords from "../../../shared/components/text.contract"
@@ -8,10 +8,8 @@ use GoogleLinkReply, GoogleSyncReply, Reply, ConnectionGrant, ConnectionGrantUse
 use ConnectionDialogs, ConnectionSheetBody from "./connection_dialogs.contract"
 use ConnectionGate, ConnectionSource, sourceSettled, sourceLost from "../../../shared/components/connection_gate.contract"
 use PageModal from "../../../shared/components/modal.contract"
-
 shape ConnectionsPage
   visibilityState: string
-
 component MyConnectionsScreen
   props
     query: string

@@ -7,7 +7,6 @@ use Reply, ConnectionGrant, ConnectionGrantUse, NotionConnection from "./shapes.
 use ConnectionGate, ConnectionSource, sourceSettled from "../../../shared/components/connection_gate.contract"
 use NotionDeleteDialog from "./notion_delete_dialog.contract"
 use PageModal from "../../../shared/components/modal.contract"
-
 shape NotionPageRow
   key: string
   id: string
@@ -161,6 +160,7 @@ component NotionPagesScreen
     looked = true
     reread("notion")
   action giveUpSearch
+    gateOpen = true
     if not loaded and not failed and not searchFailure
       failed = true
       errorText = t("common.loadFailed")
@@ -486,9 +486,6 @@ component NotionPagesScreen
     toast = t("my.notion.deleteFailed")
   action hideToast
     toast = ""
-  action noteGate
-    gateOpen = true
-    giveUpSearch()
   view
     PageModal(title="", titleId="", testId="notion-modal", body="list", actionLabel=(source.known and not source.failed and not integration.enabled or not (sourceSettled(source) and (loaded or failed or searchFailure) or gateOpen) ? "" : t("notion.importCount", count=toImportIds.length)), action=importPicked, actionId="notion-import", actionDisabled=(not canImport), actionBusy=false, secondaryLabel="", secondary=hideToast, secondaryId="")
       column flex=1 min-height=0 display="flex" flex-direction="column" accent-color="push.ac"
@@ -499,7 +496,7 @@ component NotionPagesScreen
           column flex=1 min-height=0 display="flex" flex-direction="column"
             if toast != ""
               Toast(message=toast, dismiss=hideToast, seq=0)
-            ConnectionGate(ready=(sourceSettled(source) and (loaded or failed or searchFailure)), active=active, opened=noteGate, label=t("common.loading"), testId="notion-loading")
+            ConnectionGate(ready=(sourceSettled(source) and (loaded or failed or searchFailure)), active=active, opened=giveUpSearch, label=t("common.loading"), testId="notion-loading")
               if reconnect and reconnectMessage != ""
                 row display="flex" align-items="center" gap=8 margin="0 20px 8px" padding="10px 12px" background-color="push.fill" class=radiusCard
                   text keepWords(reconnectMessage) overflow-wrap="anywhere" class=c1 color="push.t2" flex=1 min-width=0 testId="notion-reconnect-message"

@@ -59,7 +59,7 @@ test "posting copies sit under their base and open the copy"
   expect text "material-title" == "이⁠력⁠서 v3"
   expect text "material-fact-공고" == "Backend"
   expect tree missing "material-send"
-  expect text "material-open" == "서류로 들어가기"
+  expect text "material-open" == "서⁠류⁠로 들⁠어⁠가⁠기"
   tap "material-open"
   clock data
   clock settle
@@ -228,7 +228,7 @@ test "a detail sheet reads its material and sends it to a chosen Bot"
   expect text "material-title" == "서⁠준⁠_⁠이⁠력⁠서"
   expect tree has "material-facts"
   expect tree missing "material-share"
-  expect text "material-open" == "서류로 들어가기"
+  expect text "material-open" == "서⁠류⁠로 들⁠어⁠가⁠기"
   tap "material-send"
   clock data
   clock settle
@@ -297,14 +297,14 @@ test "a posting detail opens its page and a link detail its address"
   tap "open-posting-p1"
   clock data
   clock settle
-  expect text "material-open" == "공고로 이동"
+  expect text "material-open" == "공⁠고⁠로 이⁠동"
   tap "material-open"
   back
   clock settle
   tap "open-link-l1"
   clock data
   clock settle
-  expect text "material-open" == "바로가기"
+  expect text "material-open" == "바⁠로⁠가⁠기"
 
 test "a link starts with 공고 chosen, cannot be unchosen, and sends that kind"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
