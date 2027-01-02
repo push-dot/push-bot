@@ -16,29 +16,52 @@ final class LargeTitle {
     /// What this hatch took off each controller's top safe area. Exact keeps its own part of the inset.
     private let raised = NSMapTable<UIViewController, NSNumber>.weakToStrongObjects()
 
+    private final class Watch {
+        let seen: [NSKeyValueObservation]
+        init(_ seen: [NSKeyValueObservation]) { self.seen = seen }
+    }
+    private let watched = NSMapTable<UIViewController, Watch>.weakToStrongObjects()
+    private var applying = false
+
     func route(_ route: ExactRoute) {
         apply(route.controller)
-        // Exact paints a new route's title after the hatch.
-        DispatchQueue.main.async { [weak self, weak controller = route.controller] in
-            if let controller { self?.apply(controller) }
+        watch(route.controller)
+    }
+
+    /// Exact paints again after the hatch and after a transition. The lift goes back in the same turn, before a
+    /// frame is drawn.
+    private func watch(_ controller: UIViewController) {
+        guard raised.object(forKey: controller) != nil, watched.object(forKey: controller) == nil else { return }
+        let item = controller.navigationItem
+        let seen = Self.appearances.map { path in
+            item.observe(path) { [weak self, weak controller] _, _ in
+                if let controller { self?.apply(controller) }
+            }
         }
+        watched.setObject(Watch(seen), forKey: controller)
     }
 
     private func apply(_ controller: UIViewController) {
+        guard !applying else { return }
         let item = controller.navigationItem
         let large = item.largeTitleDisplayMode == .always
         let before = raised.object(forKey: controller)?.doubleValue
         guard large || before != nil else { return }
+        applying = true
+        defer { applying = false }
         var top = 0.0
-        for path in Self.appearances {
+        for (index, path) in Self.appearances.enumerated() {
             guard let appearance = item[keyPath: path] else { continue }
             let font = appearance.largeTitleTextAttributes[.font] as? UIFont
             let lift = large ? largeTitleLift(fontSize: Double(font?.pointSize ?? 34)) : 0
             top = max(top, lift)
             let now = (appearance.largeTitleTextAttributes[.baselineOffset] as? NSNumber)?.doubleValue ?? 0
-            guard now != lift else { continue }
+            // Exact drops an edit that equals what the slot would inherit, so each slot gets its own value, a
+            // thousandth of a point apart.
+            let wanted = lift == 0 ? 0 : lift + Double(index) * 0.001
+            guard now != wanted else { continue }
             let copy = appearance.copy()
-            copy.largeTitleTextAttributes[.baselineOffset] = lift == 0 ? nil : NSNumber(value: lift)
+            copy.largeTitleTextAttributes[.baselineOffset] = wanted == 0 ? nil : NSNumber(value: wanted)
             item[keyPath: path] = copy
         }
         let was = before ?? 0
