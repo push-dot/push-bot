@@ -1631,6 +1631,7 @@
   "code.limit.clock": "{hour}:{minute} {half}",
   "code.limit.months": "Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep,Oct,Nov,Dec",
   "codeKeys.connect.title": "Connect your {company} API key?",
+  "codeKeys.connect.header": "Connect {company}",
   "codeKeys.connect.stored": "We encrypt and store your API key, and show only its last 4 characters.",
   "codeKeys.connect.use": "We use it when you pick an {company} model in Code.",
   "codeKeys.connect.sends.anthropic": "We send your Code requests and code to Anthropic in the United States.",

@@ -69,7 +69,7 @@ test "the typed key is still there after the whole text is closed"
   clock settle
   clock data
   expect tree has "consent-body-refuse"
-  tap "consent-text-close"
+  back
   clock settle
   clock data
   expect text "code-key-input" == "•••"

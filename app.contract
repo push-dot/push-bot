@@ -877,10 +877,10 @@ component PushBot
                           if e.params.sessionId != "new"
                             button buttonStyle="glass" width=44 height=44 popovertarget=`code-session-menu-${e.id}` aria-label=t("agenda.more") testId="code-session-more"
                               image "symbol:ellipsis" font-size=22
-                      else if ["codeKey", "connectionConsent", "codeConsent", "aiTransferAgree", "materials", "bots"].includes(e.name)
+                      else if ["connectionConsent", "codeConsent", "aiTransferAgree", "materials", "bots"].includes(e.name) or (e.name == "codeKey" and (kindOf(e, onWeb) == "normal" or not isCodeCompany(e.params.service)))
                         text "" display="none"
                       else if ownsMy(e.name)
-                        MyHeader(route=e.name, section=e.params.section, drawerId=(nav.tab == t.name ? "home-drawer-open" : `home-drawer-open-${t.name}`), openDrawer=openDrawer, invite=follow(path("inviteLink")), back=back, closeAll=closeModal(false), nested=nestedIn(t.stack, e.id, onWeb), plain=(presentedIn(t.stack, e.id, onWeb) != "modal"), search=search, setSearch=setSearch, web=onWeb, connectionsCount=connectionsCount, connectionsOnly=connectionsOnly, toggleConnectionsOnly=toggleConnectionsOnly)
+                        MyHeader(route=e.name, section=(e.name == "codeKey" ? e.params.service : e.params.section), drawerId=(nav.tab == t.name ? "home-drawer-open" : `home-drawer-open-${t.name}`), openDrawer=openDrawer, invite=follow(path("inviteLink")), back=back, closeAll=closeModal(false), nested=nestedIn(t.stack, e.id, onWeb), plain=(presentedIn(t.stack, e.id, onWeb) != "modal"), search=search, setSearch=setSearch, web=onWeb, connectionsCount=connectionsCount, connectionsOnly=connectionsOnly, toggleConnectionsOnly=toggleConnectionsOnly)
                       if isCrashReport(e.name)
                         CrashReportSheet(appVersion=crash.appVersion, build=crash.build, osVersion=crash.osVersion, message=crash.message, stackPreview=crash.stackPreview, canSend=crash.canSend, busy=pending(crashSent), notice=crash.notice, send=sendCrash, dismiss=dismissCrash)
                       else if e.name == "notfound"

@@ -4,7 +4,7 @@ use ChatMaterials from "../../features/materials/index.contract"
 use modalKind from "../../shared/components/modal_rule.contract"
 
 fn ownsChat(route: string): bool = ["chat", "chatConsent", "chatNotify", "quickStart", "quickAll", "chatReview", "chatFile", "chatPick", "chatChange", "secureInput", "chatMaterials"].includes(route)
-fn isQuickInput(qs: string): bool = ["link", "exp", "post"].includes(qs)
+fn isQuickInput(qs: string): bool = ["link", "exp", "post", "match"].includes(qs)
 
 shape ChatPage
   platform: string

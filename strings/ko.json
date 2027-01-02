@@ -1631,6 +1631,7 @@
   "code.limit.clock": "{half} {hour}:{minute}",
   "code.limit.months": "1,2,3,4,5,6,7,8,9,10,11,12",
   "codeKeys.connect.title": "{company} API 키를 연결할까요?",
+  "codeKeys.connect.header": "{company} 연결",
   "codeKeys.connect.stored": "API 키를 암호화해 저장하고, 화면에는 끝 4자리만 보여 줘요.",
   "codeKeys.connect.use": "Code에서 {company} 모델을 쓸 때 써요.",
   "codeKeys.connect.sends.anthropic": "Code에 쓴 요청과 코드를 미국의 Anthropic으로 보내요.",

@@ -168,8 +168,10 @@ fn openings(source: &str, app: &str) -> Vec<Opening> {
 }
 
 fn kind(rule: &str, route: &str, part: &str) -> &'static str {
-    let page_part = (route == "quickStart" && ["link", "exp", "post"].contains(&part)) || (route == "terms" && part == "openSourceLicenses");
-    if page_part || list(rule, "pageModals").iter().any(|name| name == route) {
+    let page_part = (route == "quickStart" && ["link", "exp", "post", "match"].contains(&part)) || (route == "terms" && part == "openSourceLicenses");
+    if route == "codeKey" && part == "session" {
+        "normal"
+    } else if page_part || list(rule, "pageModals").iter().any(|name| name == route) {
         "page"
     } else if list(rule, "normalModals").iter().any(|name| name == route) {
         "normal"
@@ -265,6 +267,9 @@ const ANSWERS: &[(&str, &str)] = &[
     (r#"modalKind("quickStart", "exp", false)"#, "page"),
     (r#"modalKind("quickStart", "post", false)"#, "page"),
     (r#"modalKind("quickStart", "interview", false)"#, "normal"),
+    (r#"modalKind("quickStart", "match", false)"#, "page"),
+    (r#"modalKind("codeKey", "", false)"#, "page"),
+    (r#"modalKind("codeKey", "session", false)"#, "normal"),
     (r#"modalKind("connections", "", true)"#, ""),
     (r#"modalKind("connections", "", false)"#, "page"),
     (r#"modalKind("material", "", false)"#, "page"),

@@ -120,7 +120,7 @@ test "adding a key sends it once and says it was saved"
   tap "code-key-add-ANTHROPIC"
   clock settle
   clock data
-  expect text "code-key-title" == "Anthropic API 키⁠를 연⁠결⁠할⁠까⁠요⁠?"
+  expect text "title-code-key" == "Anthropic 연결"
   expect tree has "code-key-credits"
   type "code-key-input" "sk-test-aaaaaaaaaaaaaaaaaaaaaaaa"
   tap "code-key-save"
@@ -158,7 +158,7 @@ test "a first key stops at the agreement and nothing is sent"
   type "code-key-input" "sk-test-aaaaaaaaaaaaaaaaaaaaaaaa"
   expect tree has "code-key-details"
   expect sent codeKeySave times == 0
-  tap "code-key-not-now"
+  back
   clock settle
   tap "code-key-add-ANTHROPIC"
   clock settle
@@ -274,7 +274,7 @@ test "a first key shows the agreement and saves only after the tap"
   expect tree has "consent-heading-stored"
   expect tree has "consent-body-refuse"
   expect tree has "consent-privacy"
-  tap "consent-text-close"
+  back
   clock settle
   clock data
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/connections/anthropic" method PUT times == 0
@@ -297,7 +297,7 @@ test "not now at the agreement drops the key and sends nothing"
   clock settle
   clock data
   type "code-key-input" "sk-test-aaaaaaaaaaaaaaaaaaaaaaaa"
-  tap "code-key-not-now"
+  tap "code-key-close"
   clock settle
   clock data
   expect tree missing "code-key-add"
@@ -491,7 +491,7 @@ test "a failed agreement keeps the typed key until the sheet is closed"
   clock settle
   clock data
   expect text "consent-title" == "내 Anthropic API 키⁠를 저⁠장⁠할⁠까⁠요⁠?"
-  tap "consent-text-close"
+  back
   clock settle
   clock data
   tap "code-key-save"
@@ -572,7 +572,7 @@ test "a tap closes the banner at once"
   tap "code-key-add-ANTHROPIC"
   clock settle
   clock data
-  expect text "code-key-title" == "Anthropic API 키⁠를 연⁠결⁠할⁠까⁠요⁠?"
+  expect text "title-code-key" == "Anthropic 연결"
   expect tree has "code-key-credits"
   type "code-key-input" "sk-test-aaaaaaaaaaaaaaaaaaaaaaaa"
   tap "code-key-save"
@@ -594,7 +594,7 @@ test "a touch that is no tap leaves the banner timer running"
   tap "code-key-add-ANTHROPIC"
   clock settle
   clock data
-  expect text "code-key-title" == "Anthropic API 키⁠를 연⁠결⁠할⁠까⁠요⁠?"
+  expect text "title-code-key" == "Anthropic 연결"
   expect tree has "code-key-credits"
   type "code-key-input" "sk-test-aaaaaaaaaaaaaaaaaaaaaaaa"
   tap "code-key-save"

@@ -1,3 +1,4 @@
+use codeCompanyName from "../../features/my/index.contract"
 use AppHeader from "../../shared/components/app_header.contract"
 use PageHeader, pageLead from "../../shared/components/page_header.contract"
 use SearchHeader, Search from "../../shared/components/search_header.contract"
@@ -62,6 +63,8 @@ component MyHeader
           text t("connections.count", count=1) padding="0 12px" opacity=0 aria-hidden=true font-size="min(0.9375rem, 15px)" font-weight=700 testId="connections-count-place"
     else if route == "codeKeys"
       PageHeader(nested=nested, plain=plain, leadId="code-keys-close", back=back, closeAll=closeAll, title=t("codeKeys.title"), titleId="title-code-keys")
+    else if route == "codeKey"
+      PageHeader(nested=nested, plain=false, leadId="code-key-close", back=back, closeAll=closeAll, title=t("codeKeys.connect.header", company=codeCompanyName(section)), titleId="title-code-key")
     else if route == "notionPages"
       SearchHeader(lead=pageLead(nested, plain), leadId="notion-pages-close", press=leave, title=t("notion.title"), titleId="title-notion-pages", large=false, route="notionPages", search=search, setSearch=setSearch, shown=true, placeholder=t("notion.searchPlaceholder"), label=t("notion.searchPlaceholder"), testId="notion-search")
     else if route == "driveFiles"
