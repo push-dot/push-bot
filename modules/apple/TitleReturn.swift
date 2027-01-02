@@ -1,4 +1,5 @@
-// A large title page that stood at its top before another page covered it stands there again after the way back.
+// A large title page that stood at its top before another page covered it slides back in with the small title and
+// opens the large one after the slide.
 // Exact keeps such a page at the start of the pushed page's smaller bar, which UIKit takes for a scrolled page.
 #if os(iOS)
 import UIKit
@@ -31,15 +32,18 @@ final class TitleReturn: UIView {
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        if window != nil, top != nil { back(again: true) }
+        // At the start of a push UIKit takes the page out and puts it in again. That is not the way back.
+        if window != nil, top != nil, let controller, controller.navigationController?.topViewController === controller {
+            back(again: true)
+        }
     }
 
     /// The transition may not exist yet in the turn the page comes back, so one more turn is allowed.
     private func back(again: Bool) {
         if let coordinator = controller?.navigationController?.transitionCoordinator {
-            coordinator.animate(alongsideTransition: { [weak self] _ in self?.hold() }, completion: { [weak self] context in
+            coordinator.animate(alongsideTransition: nil) { [weak self] context in
                 if !context.isCancelled { self?.open() }
-            })
+            }
             return
         }
         DispatchQueue.main.async { [weak self] in
@@ -47,18 +51,12 @@ final class TitleReturn: UIView {
         }
     }
 
-    /// The page slides in where it will stand.
-    private func hold() {
-        guard let top, let scroll, !scroll.isTracking, scroll.contentOffset.y > 0.5 - top else { return }
-        UIView.performWithoutAnimation { scroll.contentOffset.y = -top }
-    }
-
     private func open() {
-        let was = top
-        top = nil
-        guard let top = was, window != nil, let controller, let nav = controller.navigationController,
-              nav.topViewController === controller, !nav.isNavigationBarHidden,
-              controller.navigationItem.largeTitleDisplayMode == .always,
+        // A page that is not the shown one keeps `top` for its way back.
+        guard let top, window != nil, let controller, let nav = controller.navigationController,
+              nav.topViewController === controller else { return }
+        self.top = nil
+        guard !nav.isNavigationBarHidden, controller.navigationItem.largeTitleDisplayMode == .always,
               controller.navigationItem.searchController?.isActive != true,
               let scroll, !scroll.isTracking, !scroll.isDragging, !scroll.isDecelerating,
               scroll.contentOffset.y <= 0.5 - scroll.adjustedContentInset.top else { return }
@@ -69,7 +67,7 @@ final class TitleReturn: UIView {
             return
         }
         // The bar came back collapsed. Pull the page down until the bar stops growing, as Exact's restAtTop does.
-        UIView.performWithoutAnimation {
+        let grow = {
             for _ in 0..<4 {
                 let before = scroll.adjustedContentInset.top
                 scroll.contentOffset.y = -before - nav.navigationBar.frame.height
@@ -80,6 +78,12 @@ final class TitleReturn: UIView {
                 if scroll.adjustedContentInset.top <= before + 0.5 { break }
             }
             scroll.contentOffset.y = -scroll.adjustedContentInset.top
+        }
+        // Without the animation the title and the page jump about 50 points in one frame.
+        if UIAccessibility.isReduceMotionEnabled {
+            UIView.performWithoutAnimation(grow)
+        } else {
+            UIView.animate(withDuration: 0.25, delay: 0, options: [.curveEaseOut, .allowUserInteraction], animations: grow)
         }
     }
 }
