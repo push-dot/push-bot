@@ -240,7 +240,10 @@ fn no_normal_modal_opens_a_normal_modal() {
 #[test]
 fn a_page_modal_stands_on_the_app_ground() {
     let app = read("../app.contract");
-    let column = app.lines().find(|line| line.contains("navigationKey=") && line.contains("navigationPresentation=")).expect("the column of a route");
+    let column = app
+        .lines()
+        .find(|line| line.contains("navigationKey=") && line.contains("navigationPresentation="))
+        .expect("the column of a route");
     assert!(column.contains(r#"background-color=(kindOf(e, onWeb) == "normal" ? "transparent" : "push.bg")"#));
 }
 

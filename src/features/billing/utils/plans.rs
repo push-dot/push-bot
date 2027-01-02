@@ -400,7 +400,10 @@ mod tests {
     #[test]
     fn a_plan_bought_here_links_to_subscriptions_without_a_notice() {
         let v = plan_view(&billing(PRO, Some("APP_STORE"), Some(BOT_BUNDLE_ID)));
-        assert_eq!((v.notice_title.as_str(), v.notice_body.as_str(), v.manage_url.as_str()), ("", "", MANAGE_SUBSCRIPTIONS_URL));
+        assert_eq!(
+            (v.notice_title.as_str(), v.notice_body.as_str(), v.manage_url.as_str()),
+            ("", "", MANAGE_SUBSCRIPTIONS_URL)
+        );
         assert_eq!(plan_view(&billing(PRO, Some("STRIPE"), None)).manage_url, "");
     }
 

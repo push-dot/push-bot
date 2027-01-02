@@ -6,9 +6,10 @@ fn indent(line: &str) -> usize {
 
 fn own_button(line: &str) -> bool {
     let line = line.trim_start();
-    let height = line.split("min-height=").nth(1).and_then(|rest| {
-        rest.split(|c: char| !c.is_ascii_digit()).next().and_then(|n| n.parse::<u32>().ok())
-    });
+    let height = line
+        .split("min-height=")
+        .nth(1)
+        .and_then(|rest| rest.split(|c: char| !c.is_ascii_digit()).next().and_then(|n| n.parse::<u32>().ok()));
     let pill = ["14", "22", "24", "26", "28"]
         .iter()
         .any(|r| line.split_whitespace().any(|word| word == format!("border-radius={r}")));
@@ -34,9 +35,7 @@ fn own_buttons(source: &str) -> Vec<usize> {
         if !head.contains("page=false") {
             continue;
         }
-        let body = lines[at + 1..]
-            .iter()
-            .take_while(|line| line.trim().is_empty() || indent(line) > indent(call));
+        let body = lines[at + 1..].iter().take_while(|line| line.trim().is_empty() || indent(line) > indent(call));
         found.extend(body.enumerate().filter(|(_, line)| own_button(line)).map(|(below, _)| at + below + 2));
     }
     found
