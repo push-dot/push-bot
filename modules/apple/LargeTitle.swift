@@ -26,6 +26,7 @@ final class LargeTitle {
     func route(_ route: ExactRoute) {
         apply(route.controller)
         watch(route.controller)
+        if route.controller.navigationItem.largeTitleDisplayMode == .always { TitleReturn.watch(route.controller) }
     }
 
     /// Exact paints again after the hatch and after a transition. The lift goes back in the same turn, before a
