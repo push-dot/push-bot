@@ -35,6 +35,8 @@ component MyHome
     active: bool
     theme: string
     codeTab: bool
+    keyRowKept: string
+    noteKeys: action
     siteActions: bool
     scope: string
     sessionChanged: action
@@ -46,7 +48,7 @@ component MyHome
     shown = true
   view
     if active or shown
-      MyHomeLive(termsAgreed=termsAgreed, active=active, theme=theme, codeTab=codeTab, siteActions=siteActions, scope=scope, sessionChanged=sessionChanged, openPlugins=openPlugins)
+      MyHomeLive(termsAgreed=termsAgreed, active=active, theme=theme, codeTab=codeTab, keyRowKept=keyRowKept, noteKeys=noteKeys, siteActions=siteActions, scope=scope, sessionChanged=sessionChanged, openPlugins=openPlugins)
     else
       column flex=1 min-height=0
 
@@ -56,6 +58,8 @@ component MyHomeLive
     active: bool
     theme: string
     codeTab: bool
+    keyRowKept: string
+    noteKeys: action
     siteActions: bool
     scope: string
     sessionChanged: action
@@ -77,14 +81,13 @@ component MyHomeLive
   derive homeShown = home.toneOptions.length > 0 or keptHome.toneOptions.length == 0 ? home : keptHome
   resource keptSettings = meSettingsKept() as shape MySettings else empty() transient
   derive settingsShown = settings.loaded or not keptSettings.loaded ? settings : keptSettings
-  state keysKnown = false
-  state keysShown = false
+  derive keysKnown = keyRowKept != ""
+  derive keysShown = keyRowKept == "on"
   state keysHeld = false
-  task noteKeys when current(keys) key=`${keys.shown}`
+  task keepKeys when current(keys) and not failed(keys) key=`${keys.shown}`
     after(1, rememberKeys)
   action rememberKeys
-    keysKnown = true
-    keysShown = keys.shown
+    noteKeys(keys.shown)
   derive keyRow = not keysHeld and ((current(keys) and keys.shown) or (((not current(keys)) or failed(keys)) and keysKnown and keysShown) or (failed(keys) and (not keysKnown)))
   resource memories = meMemories() when active as shape MyMemories else empty() transient
   resource memoryTopics = meMemoryTopics() when active as shape MyMemoryTopics else empty() transient
@@ -111,7 +114,7 @@ component MyHomeLive
   derive noneSaved = memoriesShown.loaded and topicsView.loaded and memoriesShown.items.length == 0 and topicsView.items.length == 0
   derive restReady = settingsShown.loaded and homeShown.toneOptions.length > 0 and (settingsShown.conversationMemory or savedSettled)
   derive hasData = restReady
-  task holdKeys when active and page.visibilityState != "hidden" and codeTab and restReady and pending(keys) and not current(keys) and not failed(keys) and not keysKnown and not keysHeld
+  task holdKeys when active and page.visibilityState != "hidden" and codeTab and restReady and pending(keys) and not current(keys) and not failed(keys) and not keysShown and not keysHeld
     after(1, holdLateKeys)
   task releaseKeys when not active and keysHeld
     after(600, releaseLateKeys)
@@ -122,7 +125,7 @@ component MyHomeLive
   action releaseLateTerms
     termsHeld = false
   action holdLateKeys
-    if pending(keys) and not current(keys) and not failed(keys) and not keysKnown
+    if pending(keys) and not current(keys) and not failed(keys) and not keysShown
       keysHeld = true
   action releaseLateKeys
     keysHeld = false

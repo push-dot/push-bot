@@ -27,6 +27,7 @@ component BotsScreens
     setOrganizing: action
     overlay: action
     offline: bool
+    noteKeys: action
   state ahead = false
   state aheadDone = false
   action homeFilled
@@ -37,7 +38,7 @@ component BotsScreens
     column flex=1 min-height=0 display="flex" flex-direction="column"
       if route == "bots"
         ChatHome(active=active, scope=scope, open=open, text=searchText(search, route), finding=searchFinding(search, route), overlay=overlay, offline=offline, filled=homeFilled)
-        ReadAhead(on=(ahead and not aheadDone), done=aheadRead)
+        ReadAhead(on=(ahead and not aheadDone), done=aheadRead, noteKeys=noteKeys)
       else if route == "agenda"
         AgendaScreen(open=open, openApplications=openApplications, recordOutcome=recordOutcome, noteStarted=noteStarted)
       else if route == "botProfile"
